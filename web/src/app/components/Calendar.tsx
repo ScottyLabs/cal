@@ -53,13 +53,16 @@ const Calendar: FC<Props> = ({ events }) => {
     const extendedProps = event.extendedProps as Partial<EventType> & { event_id: number };
     const eventId = extendedProps.event_id;
 
-    // Construct event data from FullCalendar event to avoid API fetch
+    // What is already known, shown while the full event loads
     const eventData: Partial<EventType> = {
       id: eventId,
       title: event.title,
       start_datetime: event.start?.toISOString() ?? "",
-      end_datetime: event.end?.toISOString() ?? "",
+      end_datetime: (event.end ?? event.start)?.toISOString() ?? "",
       is_all_day: event.allDay,
+      // FullCalendar puts all-day events at the viewer's midnight, so they read in the viewer's zone.
+      event_timezone: event.allDay ? undefined : extendedProps.event_timezone,
+      org: extendedProps.org,
       location: extendedProps.location ?? "",
       description: extendedProps.description ?? "",
       source_url: extendedProps.source_url,
