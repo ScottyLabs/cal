@@ -27,16 +27,23 @@ function jwt(claims: Record<string, unknown>) {
   return `${body}.${sign("RSA-SHA256", Buffer.from(body), keys.privateKey).toString("base64url")}`;
 }
 
-function chooseUser(url: URL) {
-  const links = Object.entries(USERS).map(([username, { given_name }]) => {
-    const target = new URL(url.searchParams.get("redirect_uri")!);
-    target.searchParams.set("state", url.searchParams.get("state")!);
-    target.searchParams.set("code", encode({ username, nonce: url.searchParams.get("nonce") }));
-    return `<p><a href="${target.href.replaceAll("&", "&amp;")}">Sign in as ${given_name}</a></p>`;
-  });
-  return new Response(`<title>Dev sign-in</title><h1>Dev sign-in</h1>${links.join("")}`, {
-    headers: { "Content-Type": "text/html" },
-  });
+async function chooseUser(request: Request) {
+  if (request.method === "POST") {
+    const url = new URL(request.url);
+    const username = (await request.formData()).get("username");
+    const callback = new URL("/oauth2/callback", url);
+    callback.searchParams.set("state", url.searchParams.get("state") ?? "");
+    callback.searchParams.set("code", encode({ username, nonce: url.searchParams.get("nonce") }));
+    return Response.redirect(callback, 303);
+  }
+  const buttons = Object.entries(USERS).map(
+    ([username, { given_name }]) =>
+      `<p><button name="username" value="${username}">Sign in as ${given_name}</button></p>`,
+  );
+  return new Response(
+    `<title>Dev sign-in</title><h1>Dev sign-in</h1><form method="post">${buttons.join("")}</form>`,
+    { headers: { "Content-Type": "text/html" } },
+  );
 }
 
 async function token(request: Request, issuer: string) {
@@ -84,7 +91,7 @@ export function standInLogin(request: Request, issuer: string) {
         keys: [{ ...keys.publicKey.export({ format: "jwk" }), kid, alg: "RS256", use: "sig" }],
       });
     case "/auth":
-      return chooseUser(url);
+      return chooseUser(request);
     case "/token":
       return token(request, issuer);
     case "/revoke":
