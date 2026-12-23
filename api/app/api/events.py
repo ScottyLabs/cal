@@ -365,6 +365,8 @@ def create_recurrence_rules():
             ), 400
 
         event = db.query(Event).filter(Event.id == event_id).first()
+        if not event:
+            return jsonify({"error": "Event not found"}), 404
         rule = add_recurrence_rule(
             db,
             event_id=event_id,
@@ -417,13 +419,13 @@ def create_single_event_occurrence():
             return jsonify({"error": "Missing required fields"}), 400
 
         event = db.query(Event).filter(Event.id == event_id).first()
+        if not event:
+            return jsonify({"error": "Event not found"}), 404
         event_tz = ZoneInfo(event.event_timezone)
         if not recurrence == "EXCEPTION":
             event_saved_at = event.last_updated_at
         else:
             event_saved_at = datetime.now(timezone.utc)
-        if not event:
-            return jsonify({"error": "Event not found"}), 404
 
         start_dt = _parse_iso_aware(start_datetime, event_tz)
         end_dt = _parse_iso_aware(end_datetime, event_tz)
@@ -958,6 +960,8 @@ def get_event_category(category_id):
     db = g.db
     try:
         category = get_category_by_id(db, category_id)
+        if not category:
+            return jsonify({"error": "Category not found"}), 404
         return jsonify(category_to_dict(category))
 
     except Exception:
@@ -987,10 +991,12 @@ def get_events_by_organization(org_id: int):
             if ev.start_datetime
             else None,
             "end_datetime": ev.end_datetime.isoformat() if ev.end_datetime else None,
-            "all_day": ev.all_day,
+            "all_day": ev.is_all_day,
             "calendar_source_id": ev.calendar_source_id,
             "created_at": ev.created_at.isoformat() if ev.created_at else None,
-            "updated_at": ev.updated_at.isoformat() if ev.updated_at else None,
+            "updated_at": ev.last_updated_at.isoformat()
+            if ev.last_updated_at
+            else None,
         }
 
     return jsonify({"events": [event_to_dict(e) for e in events]}), 200
