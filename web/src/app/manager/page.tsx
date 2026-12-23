@@ -1,6 +1,7 @@
 // src/app/manager/page.tsx
 "use client";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
+import { useRouter } from "next/navigation";
 
 function ManagerPageSkeleton() {
   return (
@@ -56,7 +57,8 @@ function ManagerPageSkeleton() {
     </div>
   );
 }
-import { useMultipleRoleRedirect } from "../utils/redirect";
+import MobileSidebarDrawer from "../components/MobileSidebarDrawer";
+import { useIsMobile } from "../hooks/useIsMobile";
 import TwoColumnLayout from "../components/TwoColumnLayout";
 import { useAuth } from "~/context/AuthContext";
 import { getUserRole } from "../utils/api/users";
@@ -65,61 +67,91 @@ import ManagerContent from "../components/ManagerDashboard";
 import type { Org } from "../utils/types";
 
 export default function ManagerPage() {
-  const [userRole, setUserRole] = useState<string | null>(null);
+  const router = useRouter();
   const [managedOrgIds, setManagedOrgIds] = useState<Set<number> | null>(null);
+  const [roleFailed, setRoleFailed] = useState(false);
   const { isSignedIn } = useAuth();
+  const isMobile = useIsMobile();
 
   const [selectedOrg, setSelectedOrg] = useState<Org | null>(null);
   const [sidebarRefreshKey, setSidebarRefreshKey] = useState(0);
 
-  useEffect(() => {
-    if (!isSignedIn) return;
-    const fetchUserRole = async () => {
-      const response = await getUserRole();
-      if (response.is_manager) {
-        setUserRole("manager");
-      } else if (response.is_admin) {
-        setUserRole("admin");
+  const loadRole = useCallback(async () => {
+    setRoleFailed(false);
+    try {
+      const { is_manager, is_admin, roles } = await getUserRole();
+      if (is_manager || is_admin) {
+        setManagedOrgIds(new Set(roles.map((r) => r.org_id)));
       } else {
-        setUserRole("user");
+        router.replace("/");
       }
-      // Collect all org IDs the user manages or admins
-      const orgIds = new Set<number>(response.roles.map((r) => r.org_id));
-      setManagedOrgIds(orgIds);
-    };
-    void fetchUserRole();
-  }, [isSignedIn]);
+    } catch (error) {
+      console.error("Failed to load role:", error);
+      setRoleFailed(true);
+    }
+  }, [router]);
 
-  useMultipleRoleRedirect(["manager", "admin"], userRole); // Redirect non-managers
+  useEffect(() => {
+    if (isSignedIn) void loadRole();
+  }, [isSignedIn, loadRole]);
 
-  if (!userRole) return <ManagerPageSkeleton />;
+  if (roleFailed) {
+    return (
+      <div className="p-6">
+        <p className="text-sm text-gray-500 dark:text-gray-400">
+          Your organizations could not be loaded.
+        </p>
+        <button
+          onClick={() => void loadRole()}
+          className="mt-3 rounded-lg bg-gray-100 px-4 py-2 text-sm hover:bg-gray-200 dark:bg-gray-700 dark:text-white dark:hover:bg-gray-600"
+        >
+          Retry
+        </button>
+      </div>
+    );
+  }
+
+  if (!managedOrgIds) return <ManagerPageSkeleton />;
+
+  const sidebar = (
+    <ManagerSidebar
+      handleOrgSelect={(org) => {
+        setSelectedOrg(org);
+        if (isMobile && selectedOrg) window.dispatchEvent(new CustomEvent("toggleMobileSidebar"));
+      }}
+      selectedOrgId={selectedOrg?.id ?? null}
+      allowedOrgIds={managedOrgIds}
+      refreshKey={sidebarRefreshKey}
+      onOrgListChange={(orgs) => {
+        if (selectedOrg && !orgs.find((o) => o.id === selectedOrg.id)) {
+          setSelectedOrg(null);
+        }
+      }}
+    />
+  );
+  const content = (
+    <ManagerContent
+      selectedOrg={selectedOrg}
+      onOrgDeleted={() => {
+        setSelectedOrg(null);
+        setSidebarRefreshKey((k) => k + 1);
+      }}
+    />
+  );
+
+  if (isMobile) {
+    if (!selectedOrg) return sidebar;
+    return (
+      <>
+        <MobileSidebarDrawer title="Manager Dashboard">{sidebar}</MobileSidebarDrawer>
+        {content}
+      </>
+    );
+  }
 
   return (
-    <div className="flex h-[calc(100vh-65px)]">
-      <TwoColumnLayout
-        leftContent={
-          <ManagerSidebar
-            handleOrgSelect={(org) => setSelectedOrg(org)}
-            selectedOrgId={selectedOrg?.id ?? null}
-            allowedOrgIds={managedOrgIds}
-            refreshKey={sidebarRefreshKey}
-            onOrgListChange={(orgs) => {
-              if (selectedOrg && !orgs.find((o) => o.id === selectedOrg.id)) {
-                setSelectedOrg(null);
-              }
-            }}
-          />
-        }
-        rightContent={
-          <ManagerContent
-            selectedOrg={selectedOrg}
-            onOrgDeleted={() => {
-              setSelectedOrg(null);
-              setSidebarRefreshKey((k) => k + 1);
-            }}
-          />
-        }
-      />
+    <div className="h-full">
+      <TwoColumnLayout leftContent={sidebar} rightContent={content} />
     </div>
   );
 }

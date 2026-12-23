@@ -12,6 +12,7 @@ import logging
 import os
 import sys
 import traceback
+from collections import Counter
 
 from app.env import get_api_base_url, load_env
 
@@ -19,7 +20,11 @@ ENV = load_env()
 
 from scraper.helpers.semester import infer_semester_label  # noqa: E402
 from scraper.monitors.academic import ScheduleOfClassesScraper  # noqa: E402
-from scraper.transforms.soc_events import build_events_and_rrules  # noqa: E402
+from scraper.transforms.soc_events import (  # noqa: E402
+    SOC_SOURCE_URL,
+    build_events_and_rrules,
+    orgs_by_category,
+)
 from scraper.transforms.soc_org_course import build_orgs_and_courses  # noqa: E402
 
 logger = logging.getLogger(__name__)
@@ -42,10 +47,7 @@ def scrape(semester_label: str):
         raise RuntimeError(
             f"Scraped 0 sessions for {semester_label}; refusing to continue"
         )
-    print(
-        f"[ok] {len(resources)} sessions for {semester_label} "
-        f"({scraper.sem_start.date()} to {scraper.sem_end.date()})"
-    )
+    print(f"[ok] {len(resources)} sessions for {semester_label}")
     return resources
 
 
@@ -53,8 +55,9 @@ def export_soc(semester_label=None, dry_run=False):
     """Scrape the Schedule of Classes and export to Supabase
     - Note that nothing rolls back automatically.
     - The system is designed to heal itself on rerun, and does not rely on rollback
-    - Only upserts. Nothing belonging to other semesters is deleted; recurrence
-      rules are replaced only for the events this run upserted.
+    - Other semesters are not touched. In this one, events are matched to the
+      stored ones and updated in place, and sections that left the Schedule of
+      Classes are deleted.
     """
     semester_label = (
         semester_label or os.getenv("SOC_SEMESTER") or infer_semester_label()
@@ -68,9 +71,12 @@ def export_soc(semester_label=None, dry_run=False):
     # Imported here so a dry run needs no Supabase credentials or client.
     from scraper.persistence.api_occurrences import regenerate_occurrences
     from scraper.persistence.supabase_agent_run import insert_agent_run
-    from scraper.persistence.supabase_categories import ensure_lecture_category
-    from scraper.persistence.supabase_events import insert_events
-    from scraper.persistence.supabase_org_course import upsert_courses, upsert_orgs
+    from scraper.persistence.supabase_categories import ensure_category
+    from scraper.persistence.supabase_events import sync_semester_events
+    from scraper.persistence.supabase_org_course import (
+        upsert_course_orgs,
+        upsert_courses,
+    )
     from scraper.persistence.supabase_recurrence import replace_recurrence_rules
     from scraper.persistence.supabase_writer import get_supabase
 
@@ -83,19 +89,24 @@ def export_soc(semester_label=None, dry_run=False):
 
     # orgs + courses
     orgs, courses = build_orgs_and_courses(resources)
-    org_id_by_key = upsert_orgs(db, orgs)
+    org_id_by_key = upsert_course_orgs(db, orgs)
     upsert_courses(db, courses, org_id_by_key)
     print(f"[ok] {len(orgs)} orgs and {len(courses)} courses")
 
     # categories
-    category_id_by_org = ensure_lecture_category(db, org_id_by_key)
-    print(f"[ok] {len(category_id_by_org)} categories")
+    category_ids = {
+        name: ensure_category(db, org_ids, name)
+        for name, org_ids in orgs_by_category(resources, org_id_by_key).items()
+    }
+    print(f"[ok] {sum(map(len, category_ids.values()))} categories")
 
     # events + recurrence rules
     events, rrules = build_events_and_rrules(
-        resources, org_id_by_key, category_id_by_org, agent_run_id
+        resources, org_id_by_key, category_ids, agent_run_id
     )
-    event_id_by_identity = insert_events(db, events)
+    event_id_by_identity = sync_semester_events(
+        db, events, semester_label, SOC_SOURCE_URL
+    )
     replace_recurrence_rules(db, rrules, event_id_by_identity)
     print(f"[ok] {len(events)} events and {len(rrules)} recurrence rules")
 
@@ -105,7 +116,7 @@ def export_soc(semester_label=None, dry_run=False):
         raise RuntimeError(
             f"Occurrence regeneration failed for {len(failed)} of "
             f"{len(affected_event_ids)} events. Events and rules are saved; "
-            "rerun to retry (upserts are idempotent)."
+            "rerun to retry."
         )
 
 
@@ -113,7 +124,8 @@ def dry_run_report(resources):
     orgs, courses = build_orgs_and_courses(resources)
     fake_org_ids = {key: n for n, key in enumerate(orgs)}
     fake_category_ids = {
-        n: {"LECTURE": n, "RECITATION": n} for n in fake_org_ids.values()
+        name: dict.fromkeys(org_ids, name)
+        for name, org_ids in orgs_by_category(resources, fake_org_ids).items()
     }
     events, rrules = build_events_and_rrules(
         resources, fake_org_ids, fake_category_ids, agent_run_id=None
@@ -124,6 +136,10 @@ def dry_run_report(resources):
     print("[dry-run] nothing was written")
     print(f"[dry-run] {len(orgs)} orgs, {len(courses)} courses")
     print(f"[dry-run] {len(events)} events, {len(rrules)} recurrence rules")
+    print(f"[dry-run] by category: {dict(Counter(e['category_id'] for e in events))}")
+    dates = Counter((r["start_datetime"].date(), r["until"].date()) for r in rrules)
+    for (first, last), count in sorted(dates.items()):
+        print(f"[dry-run] {first} to {last}: {count} events")
     print(f"[dry-run] duplicate event identities: {duplicates}")
     if duplicates:
         raise RuntimeError("Duplicate event identities would break the upsert")

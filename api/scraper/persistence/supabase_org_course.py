@@ -32,6 +32,36 @@ def upsert_orgs(db, orgs: dict) -> dict:
     return {key: name_to_id[org["name"]] for key, org in orgs.items()}
 
 
+def upsert_course_orgs(db, orgs: dict) -> dict:
+    """
+    upsert_orgs for {(course_num, semester): org}. The org a course already has
+    is updated in place, so a new title renames it and its admins, categories
+    and schedule entries stay.
+    """
+    org_id_by_number = {}
+    for batch in chunked([course_num for course_num, _ in orgs], 200):
+        res = (
+            db.table("courses")
+            .select("course_number, org_id")
+            .in_("course_number", batch)
+            .execute()
+        )
+        org_id_by_number.update(
+            {row["course_number"]: row["org_id"] for row in res.data}
+        )
+
+    known = {key: org for key, org in orgs.items() if key[0] in org_id_by_number}
+    for batch in chunked(list(known), 200):
+        rows = [{**known[key], "id": org_id_by_number[key[0]]} for key in batch]
+        db.table("organizations").upsert(rows, on_conflict="id").execute()
+
+    new = {key: org for key, org in orgs.items() if key not in known}
+    return {
+        **{key: org_id_by_number[key[0]] for key in known},
+        **upsert_orgs(db, new),
+    }
+
+
 def upsert_courses(db, courses: dict, org_id_by_key: dict):
     """
     Upserts courses and appends semester if it already exists.
