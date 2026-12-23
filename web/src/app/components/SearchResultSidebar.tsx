@@ -12,6 +12,7 @@ import { useTheme } from "next-themes";
 import { EventClickArg } from "@fullcalendar/core";
 import { EventType } from "../types/EventType";
 import { useEventState } from "../../context/EventStateContext";
+import LocationLink from "./LocationLink";
 
 import React from "react";
 import dynamic from "next/dynamic";
@@ -333,9 +334,16 @@ export default function SearchResultsSidebar({ events, setEvents }: Props) {
                 {event.event_type && <p className="text-sm text-gray-400">{event.event_type}</p>}
                 <p className="text-lg">{event.title}</p>
                 <p className="text-base text-gray-500">
-                  {formatTimeRange(event.start_datetime, event.end_datetime)}
+                  {formatTimeRange(
+                    event.start_datetime,
+                    event.end_datetime,
+                    event.event_timezone,
+                    event.is_all_day,
+                  )}
                 </p>
-                <p className="text-base text-gray-500">{event.location}</p>
+                <p className="text-base text-gray-500">
+                  <LocationLink location={event.location} />
+                </p>
                 <button
                   // onClick={() => toggleAdded(event.id)}
                   onClick={() => toggleAdded(event)}
@@ -346,7 +354,10 @@ export default function SearchResultsSidebar({ events, setEvents }: Props) {
                   {savedEventIds.has(event.id) ? "Remove" : "Add"}
                 </button>
                 <button
-                  onClick={() => openDetails(event.id, event)}
+                  onClick={(e) => {
+                    const rect = e.currentTarget.getBoundingClientRect();
+                    openDetails(event.id, event, { x: rect.right, y: rect.top, anchorRect: rect });
+                  }}
                   className="mt-2 mx-2 px-3 py-1.5 rounded-lg bg-gray-200 dark:bg-gray-700 dark:text-white hover:bg-gray-300 dark:hover:bg-gray-600"
                 >
                   Learn more
