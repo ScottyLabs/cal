@@ -38,14 +38,16 @@ def event_occurrence_to_dict(occurrence: EventOccurrence):
 @schedule_bp.route("/", methods=["GET"])
 def get_schedule_route():
     """returns the user's schedule with courses and clubs, their categories, and event occurrences"""
-    schedule_id = request.args.get("schedule_id")
+    schedule_id = request.args.get("schedule_id", type=int)
+    if schedule_id is None and request.args.get("schedule_id"):
+        return jsonify({"error": "schedule_id must be an integer"}), 400
     user = current_user()
 
     db = g.db
     try:
         # Get specific schedule or user's first schedule
         schedule_query = db.query(Schedule).filter(Schedule.user_id == user.id)
-        if schedule_id:
+        if schedule_id is not None:
             schedule = schedule_query.filter(Schedule.id == schedule_id).first()
         else:
             schedule = schedule_query.first()

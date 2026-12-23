@@ -619,17 +619,23 @@ def bulk_create_admins():
         return jsonify({"error": "Internal server error"}), 500
 
 
+def _bad_org_id():
+    if request.args.get("org_id"):
+        return jsonify({"error": "org_id must be an integer"}), 400
+    return jsonify({"error": "Missing org_id"}), 400
+
+
 @orgs_bp.route("/get_admins_in_org", methods=["GET"])
 def get_admins_in_org():
     db = g.db
     try:
-        org_id = request.args.get("org_id")
-        if not org_id:
-            return jsonify({"error": "Missing org_id"}), 400
+        org_id = request.args.get("org_id", type=int)
+        if org_id is None:
+            return _bad_org_id()
         if not is_org_member(db, org_id):
             return forbidden()
 
-        admins = get_admins_by_org(db, org_id=int(org_id))
+        admins = get_admins_by_org(db, org_id=org_id)
 
         admins_list = []
         for admin in admins:
@@ -660,11 +666,11 @@ def get_user_role_in_org():
     try:
         user = current_user()
 
-        org_id = request.args.get("org_id")
-        if not org_id:
-            return jsonify({"error": "Missing org_id"}), 400
+        org_id = request.args.get("org_id", type=int)
+        if org_id is None:
+            return _bad_org_id()
 
-        admin = get_admin_by_org_and_user(db, org_id=int(org_id), user_id=int(user.id))
+        admin = get_admin_by_org_and_user(db, org_id=org_id, user_id=user.id)
         if not admin:
             return jsonify({"role": "member"}), 200
 
