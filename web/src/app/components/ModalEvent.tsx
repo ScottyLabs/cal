@@ -156,7 +156,7 @@ export default function ModalEvent({ show, onClose, savedEventDetails }: ModalEv
                   </button>
 
                   <button
-                    className={`px-4 py-2 rounded-md ${isAdmin ? "flex-1" : "hidden"}  bg-gray-200`}
+                    className={`px-4 py-2 rounded-md ${isAdmin ? "flex-1" : "hidden"} bg-gray-200 dark:bg-gray-700 dark:text-white dark:hover:bg-gray-600`}
                     onClick={() => {
                       openUpdate(eventDetails, selectedTags);
                     }}

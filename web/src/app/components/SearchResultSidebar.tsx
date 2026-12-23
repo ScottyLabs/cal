@@ -329,7 +329,10 @@ export default function SearchResultsSidebar({ events, setEvents }: Props) {
               <li className="p-3 rounded text-gray-500 italic">No matching events found.</li>
             )}
             {paginatedEvents.map((event) => (
-              <li key={event.id} className="p-3 rounded border">
+              <li
+                key={event.id}
+                className="p-3 rounded border border-gray-200 dark:border-gray-700"
+              >
                 {event.event_type && <p className="text-sm text-gray-400">{event.event_type}</p>}
                 <p className="text-lg">{event.title}</p>
                 <p className="text-base text-gray-500">
