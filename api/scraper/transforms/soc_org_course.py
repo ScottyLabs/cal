@@ -14,10 +14,10 @@ def build_orgs_and_courses(rows):
                 "tags": ["SOC"],
             }
 
-        courses[key] = {
-            "course_number": soc.course_num,
-            "course_name": soc.course_name,
-            "semesters": [soc.semester],
-        }
+            courses[key] = {
+                "course_number": soc.course_num,
+                "course_name": soc.course_name,
+                "semesters": [soc.semester],
+            }
 
     return orgs, courses
