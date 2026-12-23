@@ -3,9 +3,8 @@
 
 import Modal from "./Modal";
 import { useEventState } from "../../context/EventStateContext";
-import { ReactNode, useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 
-import axios from "axios";
 import { useAuth } from "~/context/AuthContext";
 import { getAdminCategories } from "../utils/api/users";
 import { CategoryOrg } from "../utils/types";
@@ -19,38 +18,50 @@ export default function ModalUploadOne({ show, onClose }: ModalProps) {
   const [selectedOption, setSelectedOption] = useState<CategoryOrg | null>(null);
   const { isSignedIn } = useAuth();
   const [loading, setLoading] = useState<boolean>(true);
+  const [failed, setFailed] = useState(false);
   const [adminCategories, setAdminCategories] = useState<CategoryOrg[]>([]);
   const { openUploadLink } = useEventState();
 
+  const loadCategories = useCallback(async () => {
+    setLoading(true);
+    setFailed(false);
+    try {
+      setAdminCategories(await getAdminCategories());
+    } catch (error) {
+      console.error("Failed to load calendars:", error);
+      setFailed(true);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
   useEffect(() => {
-    const fetchAdminCategories = async () => {
-      if (!isSignedIn) return;
-
-      try {
-        const categories = await getAdminCategories();
-        if (categories) {
-          setAdminCategories(categories);
-        }
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    void fetchAdminCategories();
-  }, [isSignedIn]);
+    if (isSignedIn) void loadCategories();
+  }, [isSignedIn, loadCategories]);
 
   if (!isSignedIn) return null;
 
   if (loading) {
     return (
-      <div className="fixed inset-0 z-50 flex items-center justify-center">
-        <div className="bg-white dark:bg-gray-800 p-6 rounded-lg shadow-lg max-w-md w-full">
-          <h2 className="text-lg font-semibold mb-4">Loading Calendars...</h2>
-          <p className="text-gray-600 dark:text-gray-400">
-            Please wait while we fetch your authorized calendars.
-          </p>
-        </div>
-      </div>
+      <Modal show={show} onClose={onClose}>
+        <p className="text-sm text-gray-500 dark:text-gray-400">Loading calendars...</p>
+      </Modal>
+    );
+  }
+
+  if (failed) {
+    return (
+      <Modal show={show} onClose={onClose}>
+        <p className="text-sm text-gray-500 dark:text-gray-400">
+          Your calendars could not be loaded.
+        </p>
+        <button
+          className="mt-3 rounded-lg bg-gray-100 px-4 py-2 text-sm hover:bg-gray-200 dark:bg-gray-700 dark:text-white dark:hover:bg-gray-600"
+          onClick={() => void loadCategories()}
+        >
+          Retry
+        </button>
+      </Modal>
     );
   }
 

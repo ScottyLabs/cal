@@ -1,6 +1,8 @@
 # app/models/admin.py
 from typing import List
 
+from sqlalchemy import or_
+
 from app.models.models import Admin, Category
 
 
@@ -136,10 +138,7 @@ def get_admins_by_org(db, org_id: int) -> List[Admin]:
 
 def get_categories_for_admin_user(db, user_id: int):
     """
-    Retrieve all categories where the user is an admin or manager.
-
-    - 'manager': access to all categories in the org
-    - 'admin': access to the specific category_id
+    Retrieve all categories the user's org roles let them edit, by the same rule as can_edit_category: a role without a category_id covers the whole org, one with it covers only that category.
 
     Args:
         db: Database session
@@ -148,26 +147,13 @@ def get_categories_for_admin_user(db, user_id: int):
     Returns:
         A list of Category objects
     """
-
-    # Get all relevant admin entries
-    admin_entries = (
-        db.query(Admin)
-        .filter(Admin.user_id == user_id, Admin.role.in_(["admin", "manager"]))
+    return (
+        db.query(Category)
+        .join(Admin, Admin.org_id == Category.org_id)
+        .filter(
+            Admin.user_id == user_id,
+            Admin.role.in_(["admin", "manager"]),
+            or_(Admin.category_id.is_(None), Admin.category_id == Category.id),
+        )
         .all()
     )
-
-    # Collect category IDs
-    category_ids = set()
-
-    for admin in admin_entries:
-        if admin.role == "manager":
-            # Add all categories in the org
-            org_category_ids = (
-                db.query(Category.id).filter(Category.org_id == admin.org_id).all()
-            )
-            category_ids.update(cid for (cid,) in org_category_ids)
-        elif admin.role == "admin" and admin.category_id is not None:
-            category_ids.add(admin.category_id)
-
-    categories = db.query(Category).filter(Category.id.in_(category_ids)).all()
-    return categories

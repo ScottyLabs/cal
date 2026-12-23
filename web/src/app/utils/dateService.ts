@@ -266,3 +266,21 @@ export function isLastWeekdayInMonth(date: Dayjs): boolean {
 
   return last.date() === date.date();
 }
+
+// The pickers hold wall-clock values, which count in the event's timezone, not the browser's.
+export function toEventTimes(
+  date: Dayjs,
+  startTime: Dayjs | null,
+  endTime: Dayjs | null,
+  allDay: boolean,
+  timezone: string,
+  extraDays = 0,
+): { start: Dayjs; end: Dayjs } {
+  const at = (day: Dayjs, time: Dayjs | null) =>
+    dayjs.tz(`${day.format("YYYY-MM-DD")}T${time?.format("HH:mm") ?? "00:00"}`, timezone);
+  const lastDay = date.add(extraDays, "day");
+  // An all-day event ends at midnight after its last day.
+  return allDay
+    ? { start: at(date, null), end: at(lastDay.add(1, "day"), null) }
+    : { start: at(date, startTime), end: at(lastDay, endTime) };
+}
