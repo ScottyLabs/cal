@@ -62,12 +62,12 @@ def make_soc(location="Pittsburgh, Pennsylvania"):
 def test_build_events_timezone_aware():
     soc = make_soc()
     org_id_by_key = {("15112", "Spring_26"): 1}
-    category_id_by_org = {1: {"LECTURE": 10, "RECITATION": 11}}
+    category_ids = {"Lectures": {1: 10}, "Recitations": {1: 11}}
 
     events, rrules = build_events_and_rrules(
         [soc],
         org_id_by_key,
-        category_id_by_org,
+        category_ids,
         agent_run_id=None,
     )
 
@@ -81,12 +81,12 @@ def test_build_events_timezone_aware():
 def test_dst_transition_new_york():
     soc = make_soc()
     org_id_by_key = {("15112", "Spring_26"): 1}
-    category_id_by_org = {1: {"LECTURE": 10, "RECITATION": 11}}
+    category_ids = {"Lectures": {1: 10}, "Recitations": {1: 11}}
 
     events, _ = build_events_and_rrules(
         [soc],
         org_id_by_key,
-        category_id_by_org,
+        category_ids,
         agent_run_id=None,
     )
 
@@ -103,7 +103,7 @@ def test_dst_transition_new_york():
     events, _ = build_events_and_rrules(
         [soc],
         org_id_by_key,
-        category_id_by_org,
+        category_ids,
         agent_run_id=None,
     )
     start = events[0]["start_datetime"]
@@ -118,12 +118,12 @@ def test_event_and_rrule_timezone_consistency():
     soc = make_soc("Pittsburgh, Pennsylvania")
 
     org_id_by_key = {("15112", "Spring_26"): 1}
-    category_id_by_org = {1: {"LECTURE": 10, "RECITATION": 11}}
+    category_ids = {"Lectures": {1: 10}, "Recitations": {1: 11}}
 
     events, rrules = build_events_and_rrules(
         [soc],
         org_id_by_key,
-        category_id_by_org,
+        category_ids,
         agent_run_id=None,
     )
 
@@ -148,14 +148,14 @@ def test_rrule_dst_transition_new_york():
     soc = make_soc("Pittsburgh, Pennsylvania")
 
     org_id_by_key = {("15112", "Spring_26"): 1}
-    category_id_by_org = {1: {"LECTURE": 10, "RECITATION": 11}}
+    category_ids = {"Lectures": {1: 10}, "Recitations": {1: 11}}
 
     # ---- Pre-DST (EST) ----
     soc.sem_start = datetime(2026, 1, 12)  # EST
     events, rrules = build_events_and_rrules(
         [soc],
         org_id_by_key,
-        category_id_by_org,
+        category_ids,
         agent_run_id=None,
     )
 
@@ -170,7 +170,7 @@ def test_rrule_dst_transition_new_york():
     events, rrules = build_events_and_rrules(
         [soc],
         org_id_by_key,
-        category_id_by_org,
+        category_ids,
         agent_run_id=None,
     )
 
