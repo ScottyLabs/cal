@@ -5,14 +5,14 @@ import Calendar from "@components/Calendar";
 import SearchResultsSidebar from "@components/SearchResultSidebar";
 import ProfileSidebar from "@components/ProfileSidebar";
 import MobileSidebarDrawer from "@components/MobileSidebarDrawer";
-import { useEventState } from "~/context/EventStateContext";
+import { useCalendarEvents } from "../hooks/useCalendarEvents";
 import { useIsMobile } from "../hooks/useIsMobile";
 import { useUser } from "~/context/UserContext";
 // import ModalEvent from "../components/ModalEvent";
 // import ModalEventForm from "../components/ModalEventForm"
 
 export default function ExplorePage() {
-  const { calendarEvents } = useEventState();
+  const calendarEvents = useCalendarEvents();
   const isMobile = useIsMobile();
   const { courses, clubs, currentScheduleId, visibleCategories, toggleCategoryVisibility } =
     useUser();

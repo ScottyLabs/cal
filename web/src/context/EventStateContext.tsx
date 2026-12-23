@@ -3,7 +3,6 @@ import { createContext, useContext, useEffect, useState } from "react";
 import axios from "axios";
 import { useAuth } from "./AuthContext";
 import { EventType } from "../app/types/EventType";
-import { EventInput } from "@fullcalendar/core";
 import { List } from "lucide-react";
 import { API_BASE_URL } from "~/app/utils/api/api";
 import { useGcalEvents } from "./GCalEventsContext";
@@ -35,8 +34,6 @@ type EventStateContextType = {
   setModalData: (data: ModalData) => void;
   savedEventIds: Set<number>;
   toggleAdded: (event: EventType) => Promise<void>;
-  calendarEvents: EventInput[];
-  setCalendarEvents: (events: EventInput[]) => void;
   popoverPosition: PopoverPosition;
   setPopoverPosition: (position: PopoverPosition) => void;
 };
@@ -50,7 +47,6 @@ export const EventStateProvider: React.FC<{ children: React.ReactNode }> = ({ ch
   const [modalView, setModalView] = useState<ModalView>(null);
   const [modalData, setModalData] = useState<ModalData>({});
   const [savedEventIds, setSavedEventIds] = useState(new Set<number>());
-  const [calendarEvents, setCalendarEvents] = useState<EventInput[]>([]);
   const [popoverPosition, setPopoverPosition] = useState<PopoverPosition>(null);
 
   // console.log("😮Fetching saved events for user:", user?.id);
@@ -171,8 +167,6 @@ export const EventStateProvider: React.FC<{ children: React.ReactNode }> = ({ ch
         setModalData,
         savedEventIds,
         toggleAdded,
-        calendarEvents,
-        setCalendarEvents,
         popoverPosition,
         setPopoverPosition,
       }}
@@ -232,8 +226,6 @@ export const useEventState = () => {
     modalData: context.modalData,
     savedEventIds: context.savedEventIds,
     toggleAdded: context.toggleAdded,
-    calendarEvents: context.calendarEvents,
-    setCalendarEvents: context.setCalendarEvents,
     popoverPosition: context.popoverPosition,
     openDetails,
     openUpdate,

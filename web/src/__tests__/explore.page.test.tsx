@@ -1,8 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { EventInput } from "@fullcalendar/core";
 import axios from "axios";
 import Explore from "../app/explore/page";
+import { useUser } from "../context/UserContext";
 import { fetchEvents } from "../app/utils/api/events";
 import { Providers } from "./test-utils";
 
@@ -50,10 +51,16 @@ const found = (title: string) => ({
   ],
 });
 
+function CategoryToggle() {
+  const { toggleCategoryVisibility } = useUser();
+  return <button onClick={() => toggleCategoryVisibility(5)}>toggle category</button>;
+}
+
 function renderExplore() {
   render(
     <Providers>
       <Explore />
+      <CategoryToggle />
     </Providers>,
   );
 }
@@ -64,6 +71,14 @@ describe("Explore page", () => {
     vi.restoreAllMocks();
     vi.spyOn(axios, "get").mockResolvedValue({ data: [] });
     vi.mocked(fetchEvents).mockReset().mockResolvedValue(found("Tartan Tuesday"));
+  });
+
+  it("shows the schedule on the calendar without visiting home, and follows category toggles", async () => {
+    renderExplore();
+    await waitFor(() => expect(screen.getByTestId("calendar")).toHaveTextContent("15210 A"));
+
+    fireEvent.click(screen.getByText("toggle category"));
+    expect(screen.getByTestId("calendar")).toBeEmptyDOMElement();
   });
 
   it("ignores a response that arrives after a newer one", async () => {
