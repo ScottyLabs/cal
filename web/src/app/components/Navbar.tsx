@@ -161,6 +161,13 @@ export default function Navbar() {
     }
   };
 
+  // The sidebar's empty state asks for the create-schedule form.
+  useEffect(() => {
+    const open = () => setShowNewScheduleInput(true);
+    window.addEventListener("createSchedule", open);
+    return () => window.removeEventListener("createSchedule", open);
+  }, []);
+
   // Handle dark mode mounting
   useEffect(() => {
     setMounted(true);
