@@ -8,6 +8,11 @@
   color: #e5e7eb; /* Tailwind gray-200 */
 }
 
+/* react-datepicker sets Helvetica Neue; body outranks its stylesheet, which loads after this one */
+body .react-datepicker {
+  font-family: inherit;
+}
+
 /* react-datepicker popup in dark mode */
 .dark .react-datepicker {
   background-color: #1f2937; /* Tailwind gray-800 */

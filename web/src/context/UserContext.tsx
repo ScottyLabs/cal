@@ -2,7 +2,7 @@
 import { createContext, useContext, useEffect, useState, useCallback, useRef } from "react";
 import { useAuth } from "~/context/AuthContext";
 import { Course, Club } from "~/app/utils/types";
-import { getSchedule, removeCategoryFromSchedule } from "~/app/utils/api/schedules";
+import { getSchedule } from "~/app/utils/api/schedules";
 import { getOrganizationData } from "~/app/utils/api/organizations";
 import { EventType } from "~/app/types/EventType";
 import { api } from "~/app/utils/api/api";
