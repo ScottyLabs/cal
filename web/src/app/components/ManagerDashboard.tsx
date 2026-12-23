@@ -24,7 +24,7 @@ import {
   deleteCategory,
 } from "../utils/api/organizations";
 import { readIcalLink, deleteEvent } from "../utils/api/events";
-import { formatDateRange } from "../utils/formatters";
+import { formatTimeRange } from "../utils/dateService";
 import Modal from "./Modal";
 import ModalEventForm from "./ModalEventForm";
 
@@ -708,7 +708,12 @@ function EventsSection({
                       : "Uncategorized"}
                   </td>
                   <td className="px-4 py-3">
-                    {formatDateRange(event.start_datetime, event.end_datetime)}
+                    {formatTimeRange(
+                      event.start_datetime,
+                      event.end_datetime,
+                      event.event_timezone,
+                      event.is_all_day,
+                    )}
                   </td>
                   <td className="px-4 py-3">{event.location || "-"}</td>
                   <td className="px-4 py-3 text-right space-x-2">

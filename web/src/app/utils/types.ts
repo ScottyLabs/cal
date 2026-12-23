@@ -146,6 +146,7 @@ export interface EventOccurrence {
   end_datetime: string;
   location: string;
   is_all_day: boolean;
+  event_timezone: string;
   source_url: string | null;
   recurrence: string;
   event_id: number;

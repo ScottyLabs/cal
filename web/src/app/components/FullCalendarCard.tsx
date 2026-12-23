@@ -4,6 +4,14 @@ import { EventContentArg } from "@fullcalendar/core";
 function FullCalendarCard(eventContent: EventContentArg) {
   const isSaved = eventContent.event.extendedProps?.isSaved === true;
 
+  if (eventContent.view.type === "dayGridMonth") {
+    return (
+      <p className="truncate">
+        <span className="hidden md:inline">{eventContent.timeText}</span> {eventContent.event.title}
+      </p>
+    );
+  }
+
   return (
     <div className="w-full h-full relative overflow-hidden">
       {/* Indicator dot - filled for saved events, hollow for unsaved */}

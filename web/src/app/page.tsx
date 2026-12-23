@@ -178,6 +178,8 @@ export default function Home() {
               classNames: ["temp-course-event"],
               extendedProps: {
                 location: event.location,
+                org: course.name,
+                event_timezone: event.event_timezone,
                 description: event.description,
                 source_url: event.source_url,
                 event_id: eventId,
@@ -216,6 +218,8 @@ export default function Home() {
               classNames: ["temp-club-event"],
               extendedProps: {
                 location: event.location,
+                org: club.name,
+                event_timezone: event.event_timezone,
                 description: event.description,
                 source_url: event.source_url,
                 event_id: eventId,
