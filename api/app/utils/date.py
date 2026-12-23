@@ -122,10 +122,6 @@ def _parse_iso_aware(s: str = None, timezone: ZoneInfo = None) -> Optional[datet
     return dt
 
 
-def convert_to_iso8601(dt_str):
-    return datetime.strptime(dt_str, "%a, %d %b %Y %H:%M:%S %Z").isoformat() + "Z"
-
-
 def infer_semester_from_datetime(dt: datetime | str) -> str:
     if isinstance(dt, str):
         # Handles "2026-01-05T05:00:00.000Z"
