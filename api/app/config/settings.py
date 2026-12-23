@@ -23,6 +23,10 @@ class BaseConfig:
     SUPABASE_API_KEY = os.getenv("SUPABASE_API_KEY")
     SUPABASE_DB_URL = os.getenv("SUPABASE_DB_URL")
 
+    SESSION_COOKIE_SAMESITE = "Lax"
+    # A slow unrelated response must not put back credentials that were just removed.
+    SESSION_REFRESH_EACH_REQUEST = False
+
     TESTING = False
     DEBUG = False
 
@@ -36,4 +40,4 @@ class TestingConfig(BaseConfig):
 
 
 class ProductionConfig(BaseConfig):
-    pass
+    SESSION_COOKIE_SECURE = True

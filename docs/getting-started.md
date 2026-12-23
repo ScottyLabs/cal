@@ -76,6 +76,7 @@ If you are not on the team in governance yet, or the login fails because ScottyL
 | -- | -- |
 | Login works, but secretspec reports permission denied | Governance has not added you to the CMU Cal team yet. |
 | Pages load, but data never does | Some CMU networks block outbound Postgres. Try CMU-SECURE, eduroam, or a hotspot. |
+| Connect Google Calendar ends on a Google `redirect_uri_mismatch` page | Google only returns to registered addresses. The Google OAuth client must list `http://localhost:8080/api/google/oauth/callback`, and `GOOGLE_REDIRECT_URI` must be set to it. |
 | `bao is not installed`, or the same for another tool | Open a new terminal. If it still happens, repeat the install step. |
 | `Port 8090 is in use` | Another `deno task dev` is still running. Stop it first. |
 

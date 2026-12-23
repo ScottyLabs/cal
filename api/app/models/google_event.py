@@ -26,6 +26,10 @@ def get_google_event_by_local_id(db, user_id, local_event_id):
     )
 
 
+def delete_google_events_for_user(db, user_id):
+    db.query(SyncedEvent).filter_by(user_id=user_id).delete()
+
+
 def delete_google_event_by_local_id(db, user_id, local_event_id):
     event = (
         db.query(SyncedEvent)
