@@ -51,6 +51,7 @@ export default function ModalRender() {
           show={true}
           onClose={closeModal}
           selectedCategory={modalData.selectedCategory}
+          eventType={modalData.eventType}
         />
       )}
     </>

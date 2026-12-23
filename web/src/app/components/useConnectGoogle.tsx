@@ -1,4 +1,4 @@
-// components/ConnectGoogleButton.tsx
+// components/useConnectGoogle.tsx
 "use client";
 
 import axios from "axios";
@@ -30,7 +30,7 @@ const MenuProps = {
   },
 };
 
-export function ConnectGoogleButton() {
+export function useConnectGoogle() {
   // https://mui.com/material-ui/react-select/
   const [loading, setLoading] = useState(true);
   const hasFetchedCalendars = React.useRef(false); // Track if we've already fetched calendars
@@ -195,7 +195,7 @@ export function ConnectGoogleButton() {
     }
   }, [selectedCalendarIds, setGcalEvents]);
 
-  return (
+  const modals = (
     <>
       {/* Welcome Modal for brand new users */}
       <Modal show={showWelcomeModal} onClose={() => setShowWelcomeModal(false)}>
@@ -377,25 +377,17 @@ export function ConnectGoogleButton() {
           </button>
         </div>
       </Modal>
-
-      {/* Main Connect/Manage Button */}
-      <button
-        onClick={() => {
-          if (!loading && !isGoogleConnected) {
-            authorizeGoogle();
-          } else if (isGoogleConnected) {
-            setShowCalendarSelector(true);
-          }
-        }}
-        disabled={loading}
-        className="h-10 px-4 py-2 text-sm font-medium border border-gray-300 rounded-lg bg-white dark:bg-gray-700 dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-600 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-      >
-        {loading
-          ? "Checking..."
-          : isGoogleConnected
-            ? "Manage Calendars"
-            : "Connect Google Calendar"}
-      </button>
     </>
   );
+
+  return {
+    modals,
+    loading,
+    label: loading
+      ? "Checking..."
+      : isGoogleConnected
+        ? "Manage Calendars"
+        : "Connect Google Calendar",
+    open: isGoogleConnected ? () => setShowCalendarSelector(true) : authorizeGoogle,
+  };
 }

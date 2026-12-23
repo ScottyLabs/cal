@@ -4,7 +4,8 @@ import pytest
 
 from scraper.helpers.semester import (
     check_soc_page_matches,
-    get_current_semester,
+    get_academic_calendar,
+    get_soc_layout,
     infer_semester_label,
     soc_header_semester,
 )
@@ -15,18 +16,19 @@ FALL_HEADER = (
 )
 
 
-def test_fall_26_dates():
-    layout, label, start, end = get_current_semester("Fall_26")
-    assert layout == "sched_layout_fall"
-    assert label == "Fall_26"
-    assert start == datetime.datetime(2026, 8, 24)
-    assert end == datetime.datetime(2026, 12, 4)
+def test_soc_layout():
+    assert get_soc_layout("Fall_26") == "sched_layout_fall"
+
+
+def test_semester_without_a_calendar_is_refused():
+    with pytest.raises(ValueError, match="No academic calendar for Fall_27"):
+        get_academic_calendar("Fall_27")
 
 
 @pytest.mark.parametrize("label", ["Fall26", "Autumn_26", "Fall_2026", ""])
 def test_rejects_bad_labels(label):
     with pytest.raises(ValueError):
-        get_current_semester(label)
+        get_soc_layout(label)
 
 
 @pytest.mark.parametrize(

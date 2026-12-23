@@ -49,10 +49,12 @@ export default function ManagerSidebar({
   }, [refreshKey]);
 
   return (
-    <div className="h-[82vh]">
+    <div>
       {/* Header */}
       <div className="mb-8 flex items-center justify-between px-4 pt-4">
-        <h2 className="text-sm font-semibold text-gray-700">All Organizations</h2>
+        <h2 className="text-sm font-semibold text-gray-700 dark:text-gray-300">
+          All Organizations
+        </h2>
       </div>
 
       {/* Search */}
@@ -64,7 +66,7 @@ export default function ManagerSidebar({
           placeholder="Search organizations"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          className="w-full rounded-full bg-gray-100 py-2 pl-10 pr-4 text-sm placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
+          className="w-full rounded-full bg-gray-100 py-2 pl-10 pr-4 text-sm placeholder-gray-500 dark:bg-gray-800 dark:placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500"
         />
       </div>
 
@@ -81,8 +83,8 @@ export default function ManagerSidebar({
                 onClick={() => handleOrgSelect(org)}
                 className={`text-left cursor-pointer rounded-xl border px-4 py-3 text-sm font-medium w-full  ${
                   selectedOrgId === org.id
-                    ? "border-gray-500 bg-gray-100 text-gray-700"
-                    : "border-gray-200 text-gray-800 hover:bg-gray-50"
+                    ? "border-gray-500 bg-gray-100 text-gray-700 dark:bg-gray-700 dark:text-white"
+                    : "border-gray-200 text-gray-800 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-200 dark:hover:bg-gray-800"
                 }`}
               >
                 {org.name}

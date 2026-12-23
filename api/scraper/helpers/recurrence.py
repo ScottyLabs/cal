@@ -1,9 +1,10 @@
-from datetime import datetime, time
-from typing import Optional
+from datetime import date, datetime, time
+from typing import Iterable, Optional
 from zoneinfo import ZoneInfo
 
 from app.models import FrequencyType
 
+WEEKDAYS = ("MO", "TU", "WE", "TH", "FR", "SA", "SU")
 SOC_DAY_MAP = {
     "M": "MO",
     "T": "TU",
@@ -26,6 +27,7 @@ def build_rrule_from_parts(
     sem_end,
     start_time: time,
     tz: ZoneInfo,
+    days_off: Iterable[date] = (),
 ) -> Optional[dict]:
 
     if not lecture_days:
@@ -55,4 +57,10 @@ def build_rrule_from_parts(
         "by_month": None,
         "by_month_day": None,
         "orig_until": until_dt,
+        # Written to recurrence_exdates, not a recurrence_rules column.
+        "_exdates": [
+            datetime.combine(day, start_time, tzinfo=tz)
+            for day in sorted(days_off)
+            if WEEKDAYS[day.weekday()] in by_day
+        ],
     }
