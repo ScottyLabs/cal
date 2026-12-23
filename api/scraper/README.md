@@ -17,6 +17,7 @@
 SASC (Student Academic Success Center) has three imports, each with `--dry-run`:
 
 - `scraper.scripts.export_supplemental_instruction` and `scraper.scripts.export_peer_tutoring` (drop-in tutoring) read the semester from the page. After its last day of classes they write nothing, and they fail without writing while the page has no schedule.
+
 - `scraper.scripts.export_sasc_events` reads the feed behind https://www.cmu.edu/student-success/calendar.html.
 
 - If need to delete, run this:
