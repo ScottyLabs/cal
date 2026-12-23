@@ -43,6 +43,10 @@ body .react-datepicker {
   color: #e5e7eb;
 }
 
+.dark .react-datepicker__day--disabled {
+  color: #6b7280;
+}
+
 .dark .react-datepicker__day--keyboard-selected,
 .dark
   .react-datepicker__day:not([aria-disabled="true"]):not(.react-datepicker__day--selected):hover {

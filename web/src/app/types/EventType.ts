@@ -9,6 +9,7 @@ export type EventType = {
   user_edited?: string; // i forgot what this is
   org_id: string;
   org?: string;
+  org_type?: string;
   category_id: string;
   source_url?: string;
   description?: string;
