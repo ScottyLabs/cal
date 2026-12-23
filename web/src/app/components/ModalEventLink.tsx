@@ -186,10 +186,12 @@ export default function ModalEventLink({ show, onClose, selectedCategory }: Moda
       {/* Manually fill out the form */}
       <div
         onClick={() => {
-          reset(); // reset all other states
           setSelectManual(true);
-          setGcalLink(""); // mutually exclusive: clear gcal link
-          setGcalSelected(false); // reset gcal selection
+          setGcalLink("");
+          setGcalSelected(false);
+          setEventTypeError(false);
+          setGcalLinkError(false);
+          setOptionError(false);
         }}
         className={`mb-4 w-full cursor-pointer rounded-md border-2 p-4 transition-colors ${selectManual ? "border-blue-200 bg-amber-100 dark:bg-gray-800" : "border-gray-300 hover:border-blue-200 hover:bg-amber-100 dark:hover:bg-gray-800"}`}
       >

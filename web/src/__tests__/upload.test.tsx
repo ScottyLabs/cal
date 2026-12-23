@@ -66,4 +66,20 @@ describe("Upload", () => {
       await screen.findByRole("option", { name: "ScottyLabs - Meetings" }),
     ).toBeInTheDocument();
   });
+
+  it.each([
+    ["before", ["Career", "Manually fill out the form"]],
+    ["after", ["Manually fill out the form", "Career"]],
+  ])("keeps the event type picked %s choosing the manual form", async (_, clicks) => {
+    openUploadDialog();
+    fireEvent.change(await screen.findByRole("combobox"), { target: { value: "5" } });
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    clicks.forEach((name) => fireEvent.click(screen.getByText(name)));
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+
+    // The host field only shows for career events.
+    expect(await screen.findByLabelText("Add host")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Club" }));
+    expect(screen.queryByLabelText("Add host")).not.toBeInTheDocument();
+  });
 });
