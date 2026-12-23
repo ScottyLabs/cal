@@ -77,20 +77,16 @@ export const EventStateProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     if (!event) return;
     const isCurrentlySaved = savedEventIds.has(event.id);
 
-    // 1. Toggle locally - update attribute
-    // event.user_saved = !event.user_saved;
-    // setEvents(updatedEvents);
-    if (isCurrentlySaved) {
-      // Remove the event from the saved IDs Set
+    const setSaved = (saved: boolean) =>
       setSavedEventIds((prevSet) => {
         const newSet = new Set(prevSet);
-        newSet.delete(event.id);
+        if (saved) newSet.add(event.id);
+        else newSet.delete(event.id);
         return newSet;
       });
-    } else {
-      // Add the event to saved Ids Set
-      setSavedEventIds((prevSet) => new Set(prevSet).add(event.id));
-    }
+
+    // 1. Toggle locally
+    setSaved(!isCurrentlySaved);
 
     // 2. Update the User_saved_events table in database
     try {
@@ -117,6 +113,9 @@ export const EventStateProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       }
     } catch (err) {
       console.error("Error saving / unsaving the event to user_saved_events, ", err);
+      setSaved(isCurrentlySaved);
+      alert(`Failed to ${isCurrentlySaved ? "remove" : "save"} event. Please try again.`);
+      return;
     }
 
     // 3. Update calendar view

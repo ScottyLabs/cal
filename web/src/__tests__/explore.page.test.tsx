@@ -103,4 +103,25 @@ describe("Explore page", () => {
     fireEvent.click(await screen.findByText("Try again"));
     expect(await screen.findByText("Tartan Tuesday")).toBeInTheDocument();
   });
+
+  it.each([
+    { saved: [] as number[], label: "Add", during: "Remove", message: /save event/ },
+    { saved: [7], label: "Remove", during: "Add", message: /remove event/ },
+  ])("puts $label back and says so when the request fails", async (test) => {
+    let fail: (error: Error) => void = () => undefined;
+    const pending = new Promise<never>((_, reject) => (fail = reject));
+    vi.spyOn(axios, "get").mockResolvedValue({ data: test.saved });
+    vi.spyOn(axios, "post").mockReturnValue(pending);
+    vi.spyOn(axios, "delete").mockReturnValue(pending);
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const alert = vi.spyOn(window, "alert").mockImplementation(() => undefined);
+    renderExplore();
+
+    fireEvent.click(await screen.findByRole("button", { name: test.label }));
+    expect(screen.getByRole("button", { name: test.during })).toBeInTheDocument();
+
+    await act(async () => fail(new Error("500")));
+    expect(screen.getByRole("button", { name: test.label })).toBeInTheDocument();
+    expect(alert).toHaveBeenCalledWith(expect.stringMatching(test.message));
+  });
 });
