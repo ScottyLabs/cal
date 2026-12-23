@@ -9,6 +9,7 @@ from sqlalchemy.orm import joinedload
 
 from app.models.calendar_source import create_calendar_source
 from app.models.category import category_to_dict, get_category_by_id
+from app.models.enums import FrequencyType
 from app.models.event import get_event_by_id, save_event
 from app.models.event_occurrence import (
     populate_event_occurrences,
@@ -30,7 +31,11 @@ from app.models.models import (
     RecurrenceRule,
     UserSavedEvent,
 )
-from app.models.recurrence_rule import add_recurrence_rule
+from app.models.recurrence_rule import (
+    add_recurrence_rule,
+    move_recurrence,
+    save_recurrence_rule,
+)
 from app.models.tag import get_all_tags, get_tag_by_name, save_tag
 from app.services.db import get_session
 from app.services.ical import (
@@ -47,7 +52,7 @@ from app.utils.auth import (
     site_admin_or_service_required,
     site_admin_required,
 )
-from app.utils.date import _parse_iso_aware
+from app.utils.date import _parse_iso_aware, ensure_aware_datetime
 
 log = logging.getLogger(__name__)
 
@@ -822,11 +827,23 @@ def update_event(event_id):
             if not can_edit_category(db, event.org_id, new_category):
                 return forbidden()
 
+        before = event.as_dict()
         for key, value in event_data.items():
-            if key in IMMUTABLE_EVENT_FIELDS:
+            column = Event.__table__.columns.get(key)
+            if column is None or key in IMMUTABLE_EVENT_FIELDS:
                 continue
-            if hasattr(event, key):
-                setattr(event, key, value)
+            if value is None and not column.nullable:
+                return jsonify({"error": f"{key} cannot be null"}), 400
+            try:
+                if key in ("start_datetime", "end_datetime"):
+                    value = ensure_aware_datetime(value)
+                elif key == "event_timezone":
+                    ZoneInfo(value)
+            except (AttributeError, KeyError, TypeError, ValueError):
+                return jsonify({"error": f"Invalid {key}"}), 400
+            setattr(event, key, value)
+        if event.end_datetime < event.start_datetime:
+            return jsonify({"error": "end_datetime is before start_datetime"}), 400
 
         # update event tag
         if tag_data:
@@ -853,10 +870,36 @@ def update_event(event_id):
                     tag = get_tag_by_name(db, tag_name)
                     delete_event_tag(db, event_id=event_id, tag_id=tag.id)
 
-        # TODO: update recurrence table
+        rule = db.query(RecurrenceRule).filter_by(event_id=event_id).first()
+        if rule:
+            move_recurrence(db, rule, before, event)
+        if recurrence_data:
+            if recurrence_data.get("frequency") not in FrequencyType.__members__:
+                return jsonify({"error": "Invalid updated_recurrence.frequency"}), 400
+            rule = save_recurrence_rule(
+                db,
+                rule or RecurrenceRule(event_id=event_id),
+                frequency=recurrence_data["frequency"],
+                interval=recurrence_data.get("interval") or 1,
+                start_datetime=event.start_datetime,
+                count=recurrence_data.get("count"),
+                until=recurrence_data.get("until"),
+                by_day=recurrence_data.get("by_day"),
+                by_month_day=recurrence_data.get("by_month_day"),
+                by_month=recurrence_data.get("by_month"),
+            )
 
-        # update event last_updated_at
         event.last_updated_at = datetime.now(timezone.utc)
+        db.flush()
+        regenerate_event_occurrences_by_event_ids(db, [event_id])
+        rescheduled = (
+            recurrence_data or before["start_datetime"] != event.start_datetime
+        )
+        if (
+            rescheduled
+            and not db.query(EventOccurrence.id).filter_by(event_id=event_id).first()
+        ):
+            return jsonify({"error": "The event would have no dates"}), 400
         db.commit()
 
         event_dict = event.as_dict()
