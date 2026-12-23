@@ -89,6 +89,7 @@ export default function ModalEventLink({ show, onClose, selectedCategory }: Moda
           gcal_link: gcalLink,
           org_id: selectedCategory.org_id,
           category_id: selectedCategory.id,
+          event_type: eventTypesDict[selectedEventType as EventTypeLabel],
         };
 
         try {
@@ -96,7 +97,7 @@ export default function ModalEventLink({ show, onClose, selectedCategory }: Moda
 
           await readIcalLink(payload);
 
-          alert("Events created successfully!");
+          alert("Import started. The manager dashboard shows when it is done.");
           onClose(); // close modal on success
         } catch (err) {
           console.error("readIcalLink failed:", err);
@@ -113,15 +114,6 @@ export default function ModalEventLink({ show, onClose, selectedCategory }: Moda
 
   if (!show || !selectedCategory || !isSignedIn) return null;
 
-  if (isSubmitting) {
-    return (
-      <div className="flex flex-col items-center py-8">
-        <Spinner />
-        <p className="mt-2 text-sm text-gray-500">Importing calendar events...</p>
-      </div>
-    );
-  }
-
   return (
     <Modal show={show} onClose={onClose}>
       <h2 className="mb-4 text-xl font-semibold">
@@ -133,7 +125,7 @@ export default function ModalEventLink({ show, onClose, selectedCategory }: Moda
         {["Academic", "Career", "Club"].map((eventType) => (
           <button
             key={eventType}
-            className={`rounded px-3 py-1 text-sm ${
+            className={`rounded px-3 py-1 text-sm text-gray-900 ${
               eventType === selectedEventType ? "bg-blue-400" : "bg-blue-200"
             }`}
             onClick={() => setSelectedEventType(eventType)}

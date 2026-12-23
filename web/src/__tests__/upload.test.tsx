@@ -1,9 +1,9 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import axios from "axios";
 import ModalRender from "../app/components/ModalRender";
 import { api } from "../app/utils/api/api";
-import { fetchAllTags } from "../app/utils/api/events";
+import { fetchAllTags, readIcalLink } from "../app/utils/api/events";
 import { getAdminCategories } from "../app/utils/api/users";
 import type { CategoryOrg } from "../app/utils/types";
 import { useEventState } from "../context/EventStateContext";
@@ -81,5 +81,21 @@ describe("Upload", () => {
     expect(await screen.findByLabelText("Add host")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Club" }));
     expect(screen.queryByLabelText("Add host")).not.toBeInTheDocument();
+  });
+
+  it("sends the event type with an import, and does not claim it is done", async () => {
+    const alert = vi.spyOn(window, "alert").mockImplementation(() => undefined);
+    const link = "https://calendar.google.com/calendar/ical/x/public/basic.ics";
+    openUploadDialog();
+    fireEvent.change(await screen.findByRole("combobox"), { target: { value: "5" } });
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    fireEvent.click(screen.getByRole("button", { name: "Career" }));
+    fireEvent.change(screen.getByRole("textbox"), { target: { value: link } });
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+
+    await waitFor(() => expect(alert).toHaveBeenCalledWith(expect.stringContaining("started")));
+    expect(readIcalLink).toHaveBeenCalledWith(
+      expect.objectContaining({ gcal_link: link, event_type: "CAREER" }),
+    );
   });
 });

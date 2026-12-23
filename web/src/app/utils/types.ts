@@ -78,6 +78,7 @@ export interface GCalLinkPayloadType {
   gcal_link: string;
   org_id: string;
   category_id: string | number;
+  event_type: string;
   course_num?: string;
   course_name?: string;
   instructors?: string[];
