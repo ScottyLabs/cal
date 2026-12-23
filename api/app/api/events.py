@@ -64,6 +64,15 @@ IMMUTABLE_EVENT_FIELDS = {
 }
 
 
+# The routes answer any exception with a 500, including the 400/415 that get_json() raises on a bad body, so check it before they run.
+@events_bp.before_request
+def require_json_object():
+    if request.method in ("POST", "PATCH") and not isinstance(
+        request.get_json(silent=True), dict
+    ):
+        return jsonify({"error": "Body must be a JSON object"}), 400
+
+
 def _category_in_org(db, org_id, category_id) -> bool:
     try:
         org_id, category_id = int(org_id), int(category_id)
@@ -130,9 +139,6 @@ def create_event_record():
     db = g.db
     try:
         data = request.get_json()
-
-        if not request.is_json:
-            return jsonify({"error": "Invalid JSON body"}), 400
         title = data.get("title")
         description = data.get("description", None)
         start_datetime = data.get("start_datetime")
@@ -260,15 +266,16 @@ def read_gcal_link():
         data = request.get_json()
         gcal_link = data.get("gcal_link")
         event_type = data.get("event_type", None)
-        org_id = int(data.get("org_id"))
-        category_id = int(data.get("category_id"))
+        org_id = data.get("org_id")
+        category_id = data.get("category_id")
         semester = data.get("semester", None)
         notes = data.get("notes", None)
 
-        if not gcal_link:
-            return jsonify({"error": "Missing gcal_link"}), 400
+        if not gcal_link or not org_id or not category_id:
+            return jsonify({"error": "Missing gcal_link, org_id or category_id"}), 400
         if not _category_in_org(db, org_id, category_id):
             return jsonify({"error": "Category does not belong to that org"}), 400
+        org_id, category_id = int(org_id), int(category_id)
         if not can_edit_category(db, org_id, category_id):
             return forbidden()
         user = current_user()
@@ -798,7 +805,7 @@ def update_event(event_id):
         tag_data = data.get("updated_tags", None)
         recurrence_data = data.get("updated_recurrence", None)
 
-        if not event_data:
+        if not event_data or not isinstance(event_data, dict):
             return jsonify({"error": "No event data provided"}), 400
 
         # update the event itself
@@ -823,6 +830,12 @@ def update_event(event_id):
 
         # update event tag
         if tag_data:
+            if not all(
+                isinstance(t, dict) and isinstance(t.get("name"), str) for t in tag_data
+            ):
+                return jsonify(
+                    {"error": 'updated_tags must look like [{"name": "x"}]'}
+                ), 400
             desired_tags = [t["name"].strip().lower() for t in tag_data]
             current_tags = [
                 t.name.strip().lower() for t in get_tags_by_event(db, event_id)
