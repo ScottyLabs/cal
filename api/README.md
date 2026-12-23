@@ -1,12 +1,8 @@
 # Backend
 
-The dev shell installs this directory's Python dependencies, and `pitchfork start --local` from the repository root starts the API on :8080. The root [README](../README.md) covers setup.
+See [Getting Started](../docs/getting-started.md) for setup, running, and testing.
 
-Add runtime dependencies to `[project.dependencies]` in `pyproject.toml`, and test-only ones to `[project.optional-dependencies].dev`.
-
-## Tests
-
-Run `pytest` in this directory. The tests use the cmucal-test project on Supabase.
+Add a dependency with `uv add <package>`, or `uv add --optional dev <package>` if only the tests need it.
 
 ## Supabase
 
@@ -18,13 +14,13 @@ Run `pytest` in this directory. The tests use the cmucal-test project on Supabas
 
 ## Database Migrations
 
-Create a migration with:
+Create a migration in this directory with:
 
 ```
-APP_ENV=development alembic revision --autogenerate -m "<insert your message>"
+secretspec run -P dev -p openbao -- uv run alembic revision --autogenerate -m "<insert your message>"
 ```
 
-Apply it with `migrate` and undo the latest one with `migrate-down`, both from the dev shell.
+Apply it with `deno task migrate`. To undo the latest one, ask the tech lead, then run the command above with `alembic downgrade -1`.
 
 ## Course data
 

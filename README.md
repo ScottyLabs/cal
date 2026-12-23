@@ -10,12 +10,11 @@ Both services are declared and built in `flake.nix`.
 
 ## Getting started
 
-Install Lix and log in to OpenBao by following kennel's [local development](https://docs.kennel.scottylabs.org/guides/local-development/#installing-nix) and [secrets](https://docs.kennel.scottylabs.org/guides/secrets/#local-development) guides, then enter the dev shell and start the API, the frontend, and the sign-in relay. The full walkthrough is in [`docs/getting-started.md`](docs/getting-started.md).
-
 ```bash
-nix develop
-pitchfork start --local   # API on :8080, frontend on :3000
+deno task dev   # the site on localhost:3000, the API on localhost:8080
 ```
+
+[`docs/getting-started.md`](docs/getting-started.md) covers the one-time setup and the other commands.
 
 ## Deployment
 
