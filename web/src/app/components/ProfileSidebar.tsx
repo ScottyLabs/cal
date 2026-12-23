@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { FiChevronUp, FiChevronDown, FiEye, FiEdit3, FiSearch } from "react-icons/fi";
+import Link from "next/link";
 import Accordion from "./Accordion";
 import ToggleItem from "./ToggleItem";
 import { Course, Club, ClubOrganization, CourseOption } from "../utils/types";
@@ -17,7 +18,7 @@ interface ProfileSidebarProps {
   courses: Course[];
   clubs: Club[];
   onCategoryToggle?: (categoryId: number, isVisible: boolean) => void;
-  currentScheduleId?: number;
+  currentScheduleId?: number | null;
   visibleCategories?: Set<number>;
 }
 
@@ -231,6 +232,27 @@ const ProfileSidebar: React.FC<ProfileSidebarProps> = ({
       courseSearchTerm === "" || course.name.toLowerCase().includes(courseSearchTerm.toLowerCase()),
   );
 
+  const hasSchedule = currentScheduleId != null && currentScheduleId !== -1;
+
+  if (!hasSchedule) {
+    return (
+      <div className="px-8 py-6">
+        <p className="text-sm text-gray-500 dark:text-gray-400">
+          Create a schedule to add your courses and clubs.
+        </p>
+        <button
+          type="button"
+          onClick={() => window.dispatchEvent(new Event("createSchedule"))}
+          className="mt-3 rounded-lg bg-blue-500 px-3 py-1.5 text-sm text-white hover:bg-blue-600"
+        >
+          Create schedule
+        </button>
+      </div>
+    );
+  }
+
+  const emptyAction = "text-sm font-medium text-blue-600 hover:underline dark:text-blue-400";
+
   return (
     <div className="h-full dark:text-gray-200 overflow-y-auto">
       <div className="my-6 px-8 ">
@@ -281,6 +303,7 @@ const ProfileSidebar: React.FC<ProfileSidebarProps> = ({
                   <input
                     type="text"
                     placeholder="Search courses..."
+                    autoFocus
                     className="w-full pl-10 pr-4 py-2 border rounded-md bg-white dark:bg-gray-600 dark:text-white dark:border-gray-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
                     value={courseSearchTerm}
                     onChange={(e) => setCourseSearchTerm(e.target.value)}
@@ -355,7 +378,18 @@ const ProfileSidebar: React.FC<ProfileSidebarProps> = ({
                   )}
                 </div>
               ) : courses.length === 0 ? (
-                <div className="text-gray-500 text-sm">No courses in your schedule</div>
+                <div>
+                  <p className="text-sm text-gray-500 dark:text-gray-400">No courses yet</p>
+                  <div className="mt-1 flex gap-4">
+                    <button
+                      type="button"
+                      onClick={() => setIsCoursesEditMode(true)}
+                      className={emptyAction}
+                    >
+                      Add a course
+                    </button>
+                  </div>
+                </div>
               ) : (
                 courses.map((course, index) => (
                   <Accordion
@@ -436,6 +470,7 @@ const ProfileSidebar: React.FC<ProfileSidebarProps> = ({
                   <input
                     type="text"
                     placeholder="Search clubs..."
+                    autoFocus
                     className="w-full pl-10 pr-4 py-2 border rounded-md bg-white dark:bg-gray-600 dark:text-white dark:border-gray-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
                     value={clubSearchTerm}
                     onChange={(e) => setClubSearchTerm(e.target.value)}
@@ -509,7 +544,21 @@ const ProfileSidebar: React.FC<ProfileSidebarProps> = ({
                   )}
                 </div>
               ) : clubs.length === 0 ? (
-                <div className="text-gray-500 text-sm">No clubs in your schedule</div>
+                <div>
+                  <p className="text-sm text-gray-500 dark:text-gray-400">No clubs yet</p>
+                  <div className="mt-1 flex gap-4">
+                    <button
+                      type="button"
+                      onClick={() => setIsClubsEditMode(true)}
+                      className={emptyAction}
+                    >
+                      Add a club
+                    </button>
+                    <Link href="/explore" className={emptyAction}>
+                      Browse events
+                    </Link>
+                  </div>
+                </div>
               ) : (
                 clubs.map((club, index) => (
                   <Accordion
