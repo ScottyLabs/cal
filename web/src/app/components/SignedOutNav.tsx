@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import { FiMoon, FiSun } from "react-icons/fi"; // dark mode icons
 
 export default function SignedOutNav() {
-  const { theme, setTheme } = useTheme(); // Get the current theme
+  const { resolvedTheme: theme, setTheme } = useTheme();
   const [mounted, setMounted] = useState(false); // Prevents hydration mismatch
   const pathname = usePathname(); // Get the current route
 

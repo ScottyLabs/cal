@@ -82,7 +82,9 @@ const issuer = `${LOGIN_URL}/realms/${Deno.env.get("KEYCLOAK_REALM")}`;
 try {
   Deno.serve({ hostname: "127.0.0.1", port: 8090, onListen: () => {} }, (request) => {
     if (standIn && request.url.startsWith(`${issuer}/`)) return standInLogin(request, issuer);
-    const { search } = new URL(request.url);
+    const { pathname, search } = new URL(request.url);
+    // Browsers also ask this port for a favicon, and a callback without a code cancels the sign-in.
+    if (pathname !== "/oauth2/callback") return new Response("Not found", { status: 404 });
     return Response.redirect(`${APP_URL}/api/auth/callback${search}`, 302);
   });
 } catch (error) {

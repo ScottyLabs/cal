@@ -6,11 +6,8 @@ import ModalEventForm from "./ModalEventForm";
 import ModalEventUpdate from "./ModalEventUpdate";
 import EventPopover from "./EventPopover";
 
-import dynamic from "next/dynamic";
 import ModalEventLink from "./ModalEventLink";
-const ModalUploadOne = dynamic(() => import("./ModalUploadOne"), {
-  ssr: false,
-});
+import ModalUploadOne from "./ModalUploadOne";
 
 export default function ModalRender() {
   const { modalView, closeModal, modalData, popoverPosition } = useEventState();

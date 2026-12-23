@@ -1,6 +1,8 @@
 import logging
+from calendar import monthrange
 from datetime import datetime, timedelta, timezone
 from typing import List, Optional, Union
+from zoneinfo import ZoneInfo
 
 from dateutil.parser import parse as parse_datetime
 from dateutil.rrule import (
@@ -20,15 +22,20 @@ from dateutil.rrule import (
 )
 
 from app.models.enums import FrequencyType
-from app.models.models import RecurrenceRule
+from app.models.models import (
+    EventOverride,
+    RecurrenceExdate,
+    RecurrenceRdate,
+    RecurrenceRule,
+)
 from app.utils.date import _ensure_aware, ensure_aware_datetime
 
 log = logging.getLogger(__name__)
 
 
-def add_recurrence_rule(
+def save_recurrence_rule(
     db,
-    event_id: int,
+    rule: RecurrenceRule,
     frequency: FrequencyType,
     interval: int,
     start_datetime: str,
@@ -39,7 +46,7 @@ def add_recurrence_rule(
     by_day: List[str] = None,
 ):
     """
-    Adds a recurrence rule to the database. If count is set, it will respect the count.
+    Writes a recurrence pattern to a new or existing rule. If count is set, it will respect the count.
     If count is not set and until is set, it will respect the until date with a 6-month cap, and add orig_until to the database.
     If both count and until are not set, it will use a 6-month cap from now, and add orig_until to the database.
 
@@ -61,23 +68,24 @@ def add_recurrence_rule(
         else:
             until = min(until, six_months_later)
 
-    new_rule = RecurrenceRule(
-        frequency=frequency,
-        interval=interval,
-        start_datetime=start_dt,
-        count=count,
-        until=until,
-        event_id=event_id,
-        by_month=by_month,
-        by_month_day=by_month_day,
-        by_day=by_day,
-        orig_until=orig_until,  # Store the original until date if applicable
-    )
+    rule.frequency = frequency
+    rule.interval = interval
+    rule.start_datetime = start_dt
+    rule.count = count
+    rule.until = until
+    rule.by_month = by_month
+    rule.by_month_day = by_month_day
+    rule.by_day = by_day
+    rule.orig_until = orig_until  # Store the original until date if applicable
 
-    db.add(new_rule)
+    db.add(rule)
     db.flush()
-    db.refresh(new_rule)
-    return new_rule
+    db.refresh(rule)
+    return rule
+
+
+def add_recurrence_rule(db, event_id: int, **pattern):
+    return save_recurrence_rule(db, RecurrenceRule(event_id=event_id), **pattern)
 
 
 # Mapping for weekday strings to dateutil constants
@@ -179,3 +187,82 @@ def get_rrule_from_db_rule(rule, event_tz) -> rrule:
     assert kwargs["dtstart"].tzinfo == event_tz
 
     return rrule(**kwargs)
+
+
+def _shift_day(code: str, new_start: datetime, days: int) -> str:
+    """Move a by_day entry ("MO", "2TU", "-1FR") along with the start date."""
+    weekdays = list(WEEKDAY_MAP)
+    day = weekdays[(weekdays.index(code[-2:]) + days) % 7]
+    if len(code) == 2:
+        return day
+    if code.startswith("-"):
+        month_days = monthrange(new_start.year, new_start.month)[1]
+        return f"-{(month_days - new_start.day) // 7 + 1}{day}"
+    return f"{(new_start.day - 1) // 7 + 1}{day}"
+
+
+def move_recurrence(db, rule: RecurrenceRule, before: dict, event) -> None:
+    """
+    Make a series follow an edit of its event. `before` is the event's as_dict() from before the edit.
+
+    Exceptions (EXDATE, RDATE, overrides) are matched to occurrences by exact time, so they move with the series.
+    Moving the start off the pattern moves the pattern too (Mondays become Tuesdays). Moving it to another date on the pattern only changes when the series starts, and so does any move of a start that was never on it (SOC sections start on the first day of the semester, not of class).
+    """
+    overrides = db.query(EventOverride).filter_by(rrule_id=rule.id).all()
+
+    # Imported overrides copy every field of the event, changed or not. Clear the copies so the new values show through.
+    duration = before["end_datetime"] - before["start_datetime"]
+    for o in overrides:
+        for field in ("title", "description", "location"):
+            if getattr(o, f"new_{field}") == before[field]:
+                setattr(o, f"new_{field}", None)
+        if o.new_end == (o.new_start or o.recurrence_date) + duration:
+            o.new_end = None
+        if o.new_start == o.recurrence_date:
+            o.new_start = None
+
+    old_tz = ZoneInfo(before["event_timezone"])
+    new_tz = ZoneInfo(event.event_timezone)
+    old_start = before["start_datetime"].astimezone(old_tz)
+    new_start = event.start_datetime.astimezone(new_tz)
+    delta = new_start.replace(tzinfo=None) - old_start.replace(tzinfo=None)
+    days = (new_start.date() - old_start.date()).days
+
+    if days:
+        weekly = FrequencyType(rule.frequency) == FrequencyType.WEEKLY
+        if weekly and not rule.by_day:
+            rule.by_day = [list(WEEKDAY_MAP)[old_start.weekday()]]
+        pattern = get_rrule_from_db_rule(rule, old_tz).replace(count=None, until=None)
+        old_fits, new_fits = (
+            next(iter(pattern.replace(dtstart=start))).date() == start.date()
+            for start in (old_start, new_start)
+        )
+        if new_fits or not old_fits:
+            delta -= timedelta(days=days)
+        else:
+            if rule.by_day:
+                rule.by_day = [_shift_day(d, new_start, days) for d in rule.by_day]
+            if rule.by_month_day:
+                rule.by_month_day = new_start.day
+            if rule.by_month:
+                rule.by_month = new_start.month
+    rule.start_datetime = event.start_datetime
+
+    def moved(dt):
+        local = dt.astimezone(old_tz).replace(tzinfo=None) + delta
+        return local.replace(tzinfo=new_tz)
+
+    for exdate in db.query(RecurrenceExdate).filter_by(rrule_id=rule.id):
+        exdate.exdate = moved(exdate.exdate)
+    for rdate in db.query(RecurrenceRdate).filter_by(rrule_id=rule.id):
+        rdate.rdate = moved(rdate.rdate)
+    for o in overrides:
+        o.recurrence_date = moved(o.recurrence_date)
+        if o.new_end and not o.new_start:
+            o.new_end = moved(o.new_end)
+    # Without this a later start time would drop the last date.
+    if rule.until:
+        rule.until = moved(rule.until)
+    if rule.orig_until:
+        rule.orig_until = moved(rule.orig_until)
+    db.flush()

@@ -76,7 +76,7 @@ function SkeletonEventCard() {
 export default function SearchResultsSidebar({ events, setEvents }: Props) {
   const { isSignedIn } = useAuth();
   const { allEvents: globalEvents, eventsLoading: globalEventsLoading, refetchEvents } = useUser();
-  const { theme } = useTheme();
+  const { resolvedTheme: theme } = useTheme();
   const [allTags, setAllTags] = useState<{ id: number; name: string }[]>([]);
   const [selectedTags, setSelectedTags] = useState<OptionType[]>([]);
   const [selectedDate, setSelectedDate] = useState<Date | null>(null);

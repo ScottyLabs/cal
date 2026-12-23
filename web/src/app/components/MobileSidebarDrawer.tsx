@@ -20,10 +20,15 @@ export default function MobileSidebarDrawer({
       setIsOpen((prev) => !prev);
     };
 
+    // The create form opens in the navbar, behind this drawer.
+    const handleClose = () => setIsOpen(false);
+
     window.addEventListener("toggleMobileSidebar", handleToggle);
+    window.addEventListener("createSchedule", handleClose);
 
     return () => {
       window.removeEventListener("toggleMobileSidebar", handleToggle);
+      window.removeEventListener("createSchedule", handleClose);
     };
   }, []);
 
