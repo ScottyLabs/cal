@@ -4,8 +4,6 @@
 2. Run:
 `python exporters/handshake_export_to_excel.py`
 `python exporters/tartanconnect_export_to_excel.py`
-`python exporters/si_export_to_excel.py`
-`python exporters/peer_tutoring_export_to_excel.py`
 `python exporters/schedule_of_classes_export_to_excel.py` -->
 
 ## Development Environment
@@ -14,6 +12,11 @@
 1. Dry run first: `uv run python -m scraper.scripts.export_soc --semester Fall_26 --dry-run`
    - `--semester` accepts `Spring_xx`, `Fall_xx`, `Summer1_xx`, `Summer2_xx`; it defaults to the semester in session. Semester dates live in `scraper/helpers/semester.py`.
 1. Run without `--dry-run` to write. Needs `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` and `API_BASE_URL` (e.g. `https://api.cmucal.com`). Reruns are safe.
+
+SASC (Student Academic Success Center) has three imports, each with `--dry-run`:
+
+- `scraper.scripts.export_supplemental_instruction` and `scraper.scripts.export_peer_tutoring` (drop-in tutoring) read the semester from the page. After its last day of classes they write nothing, and they fail without writing while the page has no schedule.
+- `scraper.scripts.export_sasc_events` reads the feed behind https://www.cmu.edu/student-success/calendar.html.
 
 - If need to delete, run this:
 
