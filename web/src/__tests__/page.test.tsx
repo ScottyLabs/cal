@@ -17,7 +17,6 @@ vi.mock("../app/utils/api/schedules", () => ({
     courses: [],
     clubs: [],
   }),
-  removeCategoryFromSchedule: vi.fn(),
 }));
 
 describe("Home page", () => {
