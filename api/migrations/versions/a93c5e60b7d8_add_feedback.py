@@ -35,6 +35,8 @@ def upgrade() -> None:
             ["user_id"], ["users.id"], name="feedback_user_id_fkey", ondelete="CASCADE"
         ),
     )
+    # Supabase can expose new tables to its public anon key. With no policies, only the owner (the API) can read this one.
+    op.execute("ALTER TABLE feedback ENABLE ROW LEVEL SECURITY")
 
 
 def downgrade() -> None:
