@@ -225,10 +225,10 @@ export const UserProvider: React.FC<{ children: React.ReactNode }> = ({ children
         const orgData = await getOrganizationData(orgId);
 
         // Add to appropriate list based on type
-        if (orgData.type === "CLUB") {
-          setClubs((prev) => [...prev, orgData]);
-        } else {
+        if (orgData.type === "COURSE" || orgData.type === "ACADEMIC") {
           setCourses((prev) => [...prev, orgData]);
+        } else {
+          setClubs((prev) => [...prev, orgData as Club]);
         }
 
         return orgData;

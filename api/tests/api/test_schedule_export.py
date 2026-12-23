@@ -3,7 +3,7 @@ from datetime import date, datetime, timezone
 import pytest
 from icalendar import Calendar
 
-from app.models.models import EventOccurrence, Schedule, ScheduleOrg
+from app.models.models import EventOccurrence, Organization, Schedule, ScheduleOrg
 
 from .conftest import ALICE, BOB
 
@@ -73,3 +73,17 @@ def test_export_hides_other_users_schedules(client, bearer, schedule_id):
         f"/api/schedule/export?schedule_id={schedule_id}", headers=bearer(**BOB)
     )
     assert response.status_code == 404
+
+
+def test_a_department_in_the_schedule_is_shown_and_exported(
+    client, bearer, db, world, schedule_id
+):
+    db.get(Organization, world["org1"]).type = "DEPARTMENT"
+    db.commit()
+
+    query = f"schedule_id={schedule_id}"
+    schedule = client.get(f"/api/schedule/?{query}", headers=bearer(**ALICE)).get_json()
+    export = client.get(f"/api/schedule/export?{query}", headers=bearer(**ALICE))
+
+    assert [org["name"] for org in schedule["clubs"]] == ["Org One"]
+    assert b"SUMMARY:Meeting" in export.data

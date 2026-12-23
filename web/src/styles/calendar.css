@@ -168,6 +168,11 @@
   background-color: #719f94;
 }
 
+.fc-event.preview-event {
+  /* not in the schedule yet */
+  opacity: 0.7;
+}
+
 /* Hide time text on small/narrow event cards */
 .fc-timegrid-event {
   container-type: size;

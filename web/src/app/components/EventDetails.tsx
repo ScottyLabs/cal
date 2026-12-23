@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { DialogTitle } from "@headlessui/react";
 
 import { useEventState } from "../../context/EventStateContext";
@@ -67,7 +68,20 @@ export default function EventDetails({ onClose }: { onClose: () => void }) {
             <LocationLink location={event.location} />
           </p>
         )}
-        {(event.org || loading) && <p>{event.org ? `Hosted by ${event.org}` : "\u00a0"}</p>}
+        {event.org ? (
+          <p>
+            Hosted by{" "}
+            <Link
+              href={`/orgs/${event.org_id}`}
+              onClick={onClose}
+              className="underline decoration-gray-300 underline-offset-2 hover:decoration-current dark:decoration-gray-600"
+            >
+              {event.org}
+            </Link>
+          </p>
+        ) : (
+          loading && <p>{"\u00a0"}</p>
+        )}
       </div>
       {(event.description || loading) && (
         <p className="max-h-28 overflow-y-auto whitespace-pre-line break-words text-gray-700 dark:text-gray-300">
