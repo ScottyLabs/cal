@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import date, datetime
 from typing import Dict, List, Optional
 
 
@@ -122,8 +122,9 @@ class ScheduleOfClasses:
         lecture_time_end: str,
         location: str,
         semester: str,
-        sem_start: datetime,
-        sem_end: datetime,
+        sem_start: date,
+        sem_end: date,
+        days_off: frozenset[date] = frozenset(),
     ):
         self.id = id
         self.course_num = course_num
@@ -136,6 +137,7 @@ class ScheduleOfClasses:
         self.semester = semester
         self.sem_start = sem_start
         self.sem_end = sem_end
+        self.days_off = days_off
 
     def to_json(self):
         json = {
