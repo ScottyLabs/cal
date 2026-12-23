@@ -1,45 +1,35 @@
 "use client";
 
 import { useEventState } from "../../context/EventStateContext";
-import ModalEvent from "./ModalEvent";
+import { useIsMobile } from "../hooks/useIsMobile";
+import EventDetails from "./EventDetails";
+import Modal from "./Modal";
 import ModalEventForm from "./ModalEventForm";
 import ModalEventUpdate from "./ModalEventUpdate";
 import EventPopover from "./EventPopover";
 
-import dynamic from "next/dynamic";
 import ModalEventLink from "./ModalEventLink";
-const ModalUploadOne = dynamic(() => import("./ModalUploadOne"), {
-  ssr: false,
-});
+import ModalUploadOne from "./ModalUploadOne";
 
 export default function ModalRender() {
   const { modalView, closeModal, modalData, popoverPosition } = useEventState();
+
+  const isMobile = useIsMobile();
 
   if (!modalView) return null;
 
   return (
     <>
-      {modalView === "details" && (
-        // Use popover on desktop, modal on mobile
-        // Render both to avoid hydration issues and content flash
-        <>
-          <div className="md:hidden">
-            <ModalEvent
-              show={true}
-              onClose={closeModal}
-              savedEventDetails={modalData.savedEventDetails}
-            />
-          </div>
-          <div className="hidden md:block">
-            <EventPopover
-              show={true}
-              onClose={closeModal}
-              position={popoverPosition}
-              savedEventDetails={modalData.savedEventDetails}
-            />
-          </div>
-        </>
-      )}
+      {modalView === "details" &&
+        (popoverPosition && !isMobile ? (
+          <EventPopover anchor={popoverPosition.anchorRect} onClose={closeModal}>
+            <EventDetails onClose={closeModal} />
+          </EventPopover>
+        ) : (
+          <Modal show={true} onClose={closeModal}>
+            <EventDetails onClose={closeModal} />
+          </Modal>
+        ))}
       {modalView === "update" && modalData.eventInfo && modalData.selectedTags && (
         <ModalEventUpdate
           show={true}
