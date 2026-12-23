@@ -36,6 +36,7 @@ from app.models.user import (
 )
 from app.services.ical import delete_events_for_calendar_source
 from app.utils.auth import (
+    CMU_EMAIL_DOMAINS,
     ORG_ROLES,
     can_edit_category,
     can_manage_org,
@@ -525,69 +526,80 @@ def bulk_create_admins():
 
         # Parse comma-separated emails
         user_emails = [
-            email.strip() for email in user_emails_str.split(",") if email.strip()
+            email.strip().lower()
+            for email in user_emails_str.split(",")
+            if email.strip()
         ]
 
         if not user_emails:
             return jsonify({"error": "No valid emails provided"}), 400
 
-        # Find or create organization
+        # Only a CMU address can ever sign in and claim the row
+        invalid = [
+            email
+            for email in user_emails
+            if email.partition("@")[2] not in CMU_EMAIL_DOMAINS
+        ]
+        if invalid:
+            return jsonify({"error": f"Not a CMU email: {', '.join(invalid)}"}), 400
+
         organization = existing_org
         if not organization:
-            # Create new organization
             organization = create_organization(db, name=organization_name, type="CLUB")
+            db.flush()
 
-        # Get or create categories for this organization
         categories = get_categories_by_org_id(db, organization.id)
         if not categories:
-            # Create default "Main" category
-            main_category = create_category(db, org_id=organization.id, name="Main")
-            categories = [main_category]
+            categories = [create_category(db, org_id=organization.id, name="Main")]
+            db.flush()
+        category_id = categories[0].id
 
         created_users = []
         created_admins = []
+        existing_admins = []
         errors = []
 
         for email in user_emails:
             try:
-                # Find or create user
-                user = get_user_by_email(db, email)
-                if not user:
-                    # Placeholder row; its owner claims it on first login
-                    user = create_placeholder_user(db, email=email)
-                    created_users.append(user.email)
-
-                # Check if admin relationship already exists
-                existing_admin = get_admin_by_org_and_user(db, organization.id, user.id)
-                if existing_admin:
-                    # Update existing admin with category if needed
-                    if not existing_admin.category_id and categories:
-                        existing_admin.category_id = categories[0].id
-                        db.add(existing_admin)
-                        db.commit()
-                    continue
-
-                # Create admin relationship
-                category_id = categories[0].id if categories else None
-                admin = create_admin(
-                    db,
-                    org_id=organization.id,
-                    user_id=user.id,
-                    role=role,
-                    category_id=category_id,
-                )
-                created_admins.append(
-                    {
-                        "user_email": user.email,
-                        "user_id": user.id,
-                        "org_id": organization.id,
-                        "category_id": category_id,
-                    }
-                )
-
-            except Exception as e:
-                errors.append(f"Error processing {email}: {str(e)}")
+                # The user and admin rows are saved together or not at all
+                with db.begin_nested():
+                    user = get_user_by_email(db, email)
+                    is_new_user = user is None
+                    if is_new_user:
+                        # Placeholder row; its owner claims it on first login
+                        user = create_placeholder_user(db, email=email)
+                        db.flush()
+                    is_admin = get_admin_by_org_and_user(db, organization.id, user.id)
+                    if not is_admin:
+                        create_admin(
+                            db,
+                            org_id=organization.id,
+                            user_id=user.id,
+                            role=role,
+                            category_id=category_id,
+                        )
+            except Exception:
+                log.exception("bulk_create_admins could not add one email")
+                errors.append(f"Could not add {email}")
                 continue
+
+            if is_admin:
+                existing_admins.append(user.email)
+                continue
+            if is_new_user:
+                created_users.append(user.email)
+            created_admins.append(
+                {
+                    "user_email": user.email,
+                    "user_id": user.id,
+                    "org_id": organization.id,
+                    "category_id": category_id,
+                }
+            )
+
+        if not created_admins and not existing_admins:
+            db.rollback()
+            return jsonify({"error": "No admins were added", "errors": errors}), 500
 
         response_data = {
             "status": "success",
@@ -595,6 +607,7 @@ def bulk_create_admins():
             "categories": [{"id": cat.id, "name": cat.name} for cat in categories],
             "created_users": created_users,
             "created_admins": created_admins,
+            "existing_admins": existing_admins,
             "errors": errors,
         }
 
