@@ -193,6 +193,10 @@ def resolve_user(db, claims: dict) -> User:
     )
     # Prefer the claimed email over the username fallback, then the oldest row (the same row get_user_by_email and bulk_create_admins would pick).
     candidates.sort(key=lambda u: emails.index((u.email or "").strip().lower()))
+    for candidate in candidates:
+        # A parallel first request linked this account after the lookup above.
+        if candidate.oidc_sub == sub:
+            return candidate
     unlinked = [u for u in candidates if u.oidc_sub is None]
 
     if unlinked:

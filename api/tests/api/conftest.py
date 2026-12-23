@@ -10,8 +10,10 @@ import json
 import re
 import time
 
+import httplib2
 import jwt
 import pytest
+import requests
 from cryptography.hazmat.primitives.asymmetric import rsa
 from sqlalchemy import BigInteger, create_engine, text
 from sqlalchemy.dialects.postgresql import JSONB
@@ -23,6 +25,7 @@ from sqlalchemy.types import ARRAY
 
 from app.models import Base
 from app.utils.auth import TokenVerifier
+from tests.api.google_fake import SITE, FakeGoogle
 
 KID = "test-kid"
 SERVICE_TOKEN = "s" * 48
@@ -87,12 +90,12 @@ def db(session_factory):
 
 @pytest.fixture(scope="session")
 def rsa_key():
-    return rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    return rsa.generate_private_key(public_exponent=65537, key_size=3072)
 
 
 @pytest.fixture(scope="session")
 def attacker_key():
-    return rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    return rsa.generate_private_key(public_exponent=65537, key_size=3072)
 
 
 @pytest.fixture(scope="session")
@@ -171,6 +174,26 @@ def bearer(make_token):
         return {"Authorization": f"Bearer {make_token(**kwargs)}"}
 
     return _bearer
+
+
+@pytest.fixture
+def google(auth_app, monkeypatch):
+    fake = FakeGoogle()
+    monkeypatch.setattr(
+        requests.Session, "request", lambda *a, **kw: fake.oauth(*a, **kw)
+    )
+    monkeypatch.setattr(
+        httplib2.Http, "request", lambda *a, **kw: fake.calendar(*a, **kw)
+    )
+    for name, value in {
+        "GOOGLE_CLIENT_ID": "client-id",
+        "GOOGLE_CLIENT_SECRET": "client-secret",
+        "GOOGLE_REDIRECT_URI": "http://localhost/api/google/oauth/callback",
+        "FRONTEND_REDIRECT_URI": SITE,
+        "CORS_ORIGINS": [SITE],
+    }.items():
+        monkeypatch.setitem(auth_app.config, name, value)
+    return fake
 
 
 # --- A small world: two orgs, their admins, and a plain user ------------------
