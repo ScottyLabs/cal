@@ -10,6 +10,8 @@ import {
 import { EventType } from "../../types/EventType";
 import type { AxiosResponse } from "axios";
 
+export const fetchEvent = (eventId: number) => apiGet<EventType>(`/events/${eventId}`);
+
 export const fetchTagsForEvent = (eventId: number) => apiGet<TagType[]>(`/events/${eventId}/tags`);
 
 export const fetchAllTags = () => apiGet<TagType[]>(`/events/tags`);
