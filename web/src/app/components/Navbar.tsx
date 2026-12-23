@@ -31,7 +31,7 @@ import { fetchRole } from "../utils/authService";
 // };
 
 export default function Navbar() {
-  const { theme, setTheme } = useTheme();
+  const { resolvedTheme: theme, setTheme } = useTheme();
   const [mounted, setMounted] = useState(false);
   // const [showUploadModalOne, setShowUploadModalOne] = useState(false);
   // const [showUploadModalTwo, setShowUploadModalTwo] = useState(false);
