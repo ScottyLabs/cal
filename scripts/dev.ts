@@ -4,8 +4,11 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { parseEnv } from "node:util";
 
+import { standInLogin } from "./stand-in-login.ts";
+
 const OPENBAO = "https://secrets.scottylabs.org";
 const APP_URL = "http://localhost:3000";
+const LOGIN_URL = "http://localhost:8090";
 const root = join(import.meta.dirname!, "..");
 
 function fail(message: string): never {
@@ -34,32 +37,51 @@ async function loggedIn() {
   return response.ok;
 }
 
-// A .env file in the repository root replaces OpenBao.
+let stopping = false;
+// Ctrl-C reaches every child process too, so wait for them to finish.
+Deno.addSignalListener("SIGINT", () => {
+  stopping = true;
+});
+
+// A .env file in the repository root replaces OpenBao. Otherwise run this script again with the secrets in its environment.
 const envFile = join(root, ".env");
-let env: Record<string, string> = {};
-let withSecrets: string[] = [];
 if (existsSync(envFile)) {
   console.log("Using the secrets in .env");
-  env = parseEnv(readFileSync(envFile, "utf8")) as Record<string, string>;
-} else {
+  for (const [name, value] of Object.entries(parseEnv(readFileSync(envFile, "utf8")))) {
+    Deno.env.set(name, value!);
+  }
+} else if (!Deno.env.has("CAL_HAS_SECRETS")) {
   if (!(await loggedIn())) {
     console.log("Log in with your CMU account in the browser window that opens.");
     const login = start(["bao", "login", `-address=${OPENBAO}`, "-method=oidc", "-no-print"]);
-    if (!(await login.status).success) fail("Login failed.");
+    if (!(await login.status).success) {
+      fail(
+        "Login failed. If ScottyLabs sign-in is down, use a .env file: docs/getting-started.md.",
+      );
+    }
   }
-  withSecrets = ["secretspec", "run", "-P", "dev", "-p", "openbao", "--"];
+  const secrets = ["secretspec", "run", "-P", "dev", "-p", "openbao", "--"];
+  const self = ["deno", "run", "-A", import.meta.filename!, ...Deno.args];
+  const child = start([...secrets, ...self], root, { CAL_HAS_SECRETS: "1" });
+  Deno.exit((await child.status).code);
 }
 
-const api = [...withSecrets, "uv", "run", "--locked"];
+const api = ["uv", "run", "--locked"];
 
 if (Deno.args[0] === "migrate") {
-  const migrate = start([...api, "alembic", "upgrade", "head"], join(root, "api"), env);
+  const migrate = start([...api, "alembic", "upgrade", "head"], join(root, "api"));
   Deno.exit((await migrate.status).code);
 }
+
+// Temporary: sign in with made-up accounts while ScottyLabs Keycloak is down. `deno task dev --keycloak` uses the real one.
+const standIn = !Deno.args.includes("--keycloak");
+if (standIn) Deno.env.set("KEYCLOAK_URL", LOGIN_URL);
+const issuer = `${LOGIN_URL}/realms/${Deno.env.get("KEYCLOAK_REALM")}`;
 
 // Keycloak only sends dev sign-ins back to port 8090, so pass them on to the website.
 try {
   Deno.serve({ hostname: "127.0.0.1", port: 8090, onListen: () => {} }, (request) => {
+    if (standIn && request.url.startsWith(`${issuer}/`)) return standInLogin(request, issuer);
     const { search } = new URL(request.url);
     return Response.redirect(`${APP_URL}/api/auth/callback${search}`, 302);
   });
@@ -69,15 +91,10 @@ try {
 }
 
 const services = [
-  start([...api, "python", "run.py"], join(root, "api"), env),
-  start([...withSecrets, "deno", "task", "dev"], join(root, "web"), env),
+  start([...api, "python", "run.py"], join(root, "api")),
+  start(["deno", "task", "dev"], join(root, "web")),
 ];
 
-// Ctrl-C reaches the services too, so wait for them to finish.
-let stopping = false;
-Deno.addSignalListener("SIGINT", () => {
-  stopping = true;
-});
 await Promise.race(services.map((service) => service.status));
 for (const service of services) {
   try {

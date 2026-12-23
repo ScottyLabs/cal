@@ -44,6 +44,8 @@ Run these from the repository root. They are the same on macOS, Linux and Window
 
 The first `deno task dev` opens a browser to log in with your CMU account, then installs the dependencies, which takes a minute or two. Later runs start in seconds. The site is at http://localhost:3000 and reloads as you edit.
 
+**Signing in:** ScottyLabs sign-in is down, so for now the site offers two made-up accounts instead, a student and a site admin. Everyone shares them. `deno task dev --keycloak` uses the real sign-in.
+
 If you know npm, Deno works the same way: `npm run dev` is `deno task dev`, and `npm install <package>` is `deno add npm:<package>` in `web/`. For Python, run `uv add <package>` in `api/`.
 
 ## Making a change
@@ -66,7 +68,7 @@ Everyone shares one dev database, so ask the tech lead before undoing a migratio
 
 ## Without OpenBao
 
-If you are not on the team in governance yet, ask the tech lead for a `.env` file and put it in the repository root. `deno task dev` then skips the login and uses that file, so you only need Deno and uv. Never commit it.
+If you are not on the team in governance yet, or the login fails because ScottyLabs sign-in is down, ask the tech lead for a `.env` file and put it in the repository root. `deno task dev` then skips the login and uses that file, so you only need Deno and uv. Never commit it.
 
 ## Troubleshooting
 

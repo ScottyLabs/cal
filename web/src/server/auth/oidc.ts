@@ -13,7 +13,11 @@ let configPromise: Promise<client.Configuration> | null = null;
 
 export function getOidcClient(config: AuthConfig): Promise<client.Configuration> {
   configPromise ??= client
-    .discovery(new URL(config.issuer), config.clientId, config.clientSecret)
+    .discovery(new URL(config.issuer), config.clientId, config.clientSecret, undefined, {
+      // The stand-in login in `deno task dev` has no HTTPS.
+      execute:
+        new URL(config.issuer).hostname === "localhost" ? [client.allowInsecureRequests] : [],
+    })
     .catch((err: unknown) => {
       configPromise = null; // don't cache a failed discovery
       throw err;
