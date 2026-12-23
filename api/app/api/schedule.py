@@ -27,6 +27,7 @@ def event_occurrence_to_dict(occurrence: EventOccurrence):
         "end_datetime": occurrence.end_datetime.isoformat(),
         "location": occurrence.location,
         "is_all_day": occurrence.is_all_day,
+        "event_timezone": occurrence.event.event_timezone,
         "source_url": occurrence.source_url,
         "recurrence": occurrence.recurrence.name if occurrence.recurrence else None,
         "event_id": occurrence.event_id,

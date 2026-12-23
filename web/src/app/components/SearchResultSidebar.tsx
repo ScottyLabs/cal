@@ -333,7 +333,12 @@ export default function SearchResultsSidebar({ events, setEvents }: Props) {
                 {event.event_type && <p className="text-sm text-gray-400">{event.event_type}</p>}
                 <p className="text-lg">{event.title}</p>
                 <p className="text-base text-gray-500">
-                  {formatTimeRange(event.start_datetime, event.end_datetime)}
+                  {formatTimeRange(
+                    event.start_datetime,
+                    event.end_datetime,
+                    event.event_timezone,
+                    event.is_all_day,
+                  )}
                 </p>
                 <p className="text-base text-gray-500">{event.location}</p>
                 <button
