@@ -1,3 +1,5 @@
+from datetime import datetime, timedelta, timezone
+
 import pytest
 
 from tests.api.conftest import ALICE, BOB
@@ -45,3 +47,23 @@ def test_unsaving_leaves_other_users_alone(client, bearer, save, saved, world):
     assert resp.status_code == 200
     assert saved(ALICE) == []
     assert saved(BOB) == [world["ev1"]]
+
+
+def test_saved_occurrences_are_every_date_of_my_events(
+    client, bearer, save, world, occurrence_factory, db
+):
+    start = datetime(2027, 1, 19, 17, tzinfo=timezone.utc)
+    dates = [start, start + timedelta(weeks=1)]
+    ids = [occurrence_factory(world["ev1"], date).id for date in dates]
+    occurrence_factory(world["ev2"], start)
+    db.commit()
+
+    added = save(ALICE, event_id=world["ev1"]).get_json()["occurrences"]
+    save(BOB, event_id=world["ev2"])
+    mine = client.get(
+        "/api/events/user_saved_event_occurrences", headers=bearer(**ALICE)
+    ).get_json()
+
+    assert added == mine
+    assert [o["id"] for o in mine] == ids
+    assert {(o["event_id"], o["org"]) for o in mine} == {(world["ev1"], "Org One")}

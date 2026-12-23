@@ -8,6 +8,7 @@ from sqlalchemy import Date, and_, cast, delete, false, func, or_, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import joinedload
 
+from app.api.schedule import event_occurrence_to_dict
 from app.models.calendar_source import create_calendar_source
 from app.models.category import category_to_dict, get_category_by_id
 from app.models.event import get_event_by_id, save_event
@@ -947,36 +948,31 @@ def get_all_saved_events():
         return jsonify({"error": "Internal server error"}), 500
 
 
+def _saved_occurrences(db, user_id, event_id=None):
+    """Every occurrence of the events a user saved, or of one of them, in the shape /schedule/ uses."""
+    query = (
+        db.query(EventOccurrence)
+        .join(UserSavedEvent, UserSavedEvent.event_id == EventOccurrence.event_id)
+        .filter(UserSavedEvent.user_id == user_id)
+        .options(joinedload(EventOccurrence.org), joinedload(EventOccurrence.event))
+    )
+    if event_id is not None:
+        query = query.filter(EventOccurrence.event_id == event_id)
+    return [
+        {
+            **event_occurrence_to_dict(occurrence),
+            "event_timezone": occurrence.event.event_timezone,
+            "org": occurrence.org.name,
+        }
+        for occurrence in query
+    ]
+
+
 @events_bp.route("/user_saved_event_occurrences", methods=["GET"])
 def get_all_saved_events_occurrences():
     db = g.db
     try:
-        user = current_user()
-
-        event_occurrences = (
-            db.query(
-                EventOccurrence.id,
-                EventOccurrence.title,
-                EventOccurrence.start_datetime,
-                EventOccurrence.end_datetime,
-                Event.id,
-            )
-            .join(Event, EventOccurrence.event_id == Event.id)
-            .join(UserSavedEvent, UserSavedEvent.event_id == Event.id)
-            .filter(UserSavedEvent.user_id == user.id)
-            .all()
-        )
-
-        return [
-            {
-                "id": e[0],
-                "title": e[1],
-                "start": e[2].isoformat(),
-                "end": e[3].isoformat(),
-                "event_id": e[4],
-            }
-            for e in event_occurrences
-        ]
+        return jsonify(_saved_occurrences(db, current_user().id))
 
     except Exception:
         log.exception("get_all_saved_events_occurrences failed")
@@ -993,13 +989,19 @@ def user_save_event():
         if not get_event_by_id(db, event_id):
             return jsonify({"error": "Event not found"}), 404
 
+        user_id = current_user().id
         db.execute(
             insert(UserSavedEvent)
-            .values(user_id=current_user().id, event_id=event_id)
+            .values(user_id=user_id, event_id=event_id)
             .on_conflict_do_nothing()
         )
         db.commit()
-        return jsonify({"message": "Event added to user's saved events."}), 200
+        return jsonify(
+            {
+                "message": "Event added to user's saved events.",
+                "occurrences": _saved_occurrences(db, user_id, event_id),
+            }
+        ), 200
 
     except Exception:
         log.exception("user_save_event failed")

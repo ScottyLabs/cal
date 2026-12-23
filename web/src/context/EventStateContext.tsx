@@ -6,7 +6,7 @@ import { EventType } from "../app/types/EventType";
 import { List } from "lucide-react";
 import { API_BASE_URL } from "~/app/utils/api/api";
 import { useGcalEvents } from "./GCalEventsContext";
-import { CategoryOrg } from "~/app/utils/types";
+import { CategoryOrg, EventOccurrence } from "~/app/utils/types";
 
 export type ModalView = "details" | "update" | "pre_upload" | "upload" | "uploadLink" | null;
 type Tag = { id?: number; name: string };
@@ -25,6 +25,8 @@ export type PopoverPosition = {
   anchorRect: DOMRect;
 } | null;
 
+export type SavedOccurrence = EventOccurrence & { org: string };
+
 type EventStateContextType = {
   selectedEvent: number | null;
   setSelectedEvent: (id: number | null) => void;
@@ -33,6 +35,7 @@ type EventStateContextType = {
   modalData: ModalData;
   setModalData: (data: ModalData) => void;
   savedEventIds: Set<number>;
+  savedOccurrences: SavedOccurrence[];
   toggleAdded: (event: EventType) => Promise<void>;
   popoverPosition: PopoverPosition;
   setPopoverPosition: (position: PopoverPosition) => void;
@@ -47,6 +50,8 @@ export const EventStateProvider: React.FC<{ children: React.ReactNode }> = ({ ch
   const [modalView, setModalView] = useState<ModalView>(null);
   const [modalData, setModalData] = useState<ModalData>({});
   const [savedEventIds, setSavedEventIds] = useState(new Set<number>());
+  // May still hold events that were just removed: savedEventIds decides.
+  const [savedOccurrences, setSavedOccurrences] = useState<SavedOccurrence[]>([]);
   const [popoverPosition, setPopoverPosition] = useState<PopoverPosition>(null);
 
   // console.log("😮Fetching saved events for user:", user?.id);
@@ -57,10 +62,12 @@ export const EventStateProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     async function fetchSaved() {
       try {
         // console.log("😮Fetching saved events for user:", user?.id);
-        const response = await axios.get<number[]>(`${API_BASE_URL}/events/user_saved_events`, {
-          withCredentials: true,
-        });
-        setSavedEventIds(new Set(response.data));
+        const [ids, occurrences] = await Promise.all([
+          axios.get<number[]>(`${API_BASE_URL}/events/user_saved_events`),
+          axios.get<SavedOccurrence[]>(`${API_BASE_URL}/events/user_saved_event_occurrences`),
+        ]);
+        setSavedEventIds(new Set(ids.data));
+        setSavedOccurrences(occurrences.data);
       } catch (err) {
         console.error("😔Error loading saved events", err);
       }
@@ -92,13 +99,17 @@ export const EventStateProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     try {
       if (!isCurrentlySaved) {
         // Add the event to current user's calendar
-        await axios.post(
+        const { data } = await axios.post<{ occurrences: SavedOccurrence[] }>(
           `${API_BASE_URL}/events/user_saved_events`,
           { event_id: event.id },
           {
             withCredentials: true,
           },
         );
+        setSavedOccurrences((prev) => [
+          ...prev.filter((occurrence) => occurrence.event_id !== event.id),
+          ...data.occurrences,
+        ]);
       } else {
         // Remove the event from current user's calendar
         await axios.delete(`${API_BASE_URL}/events/user_saved_events/${event.id}`, {
@@ -112,10 +123,7 @@ export const EventStateProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       return;
     }
 
-    // 3. Update calendar view
-    // fetchCalendarEvents();
-
-    // 4. Sync with Google Calendar (only if connected)
+    // 3. Sync with Google Calendar (only if connected)
     if (isGoogleConnected) {
       try {
         if (!isCurrentlySaved) {
@@ -159,6 +167,7 @@ export const EventStateProvider: React.FC<{ children: React.ReactNode }> = ({ ch
         modalData,
         setModalData,
         savedEventIds,
+        savedOccurrences,
         toggleAdded,
         popoverPosition,
         setPopoverPosition,
@@ -218,6 +227,7 @@ export const useEventState = () => {
     modalView: context.modalView,
     modalData: context.modalData,
     savedEventIds: context.savedEventIds,
+    savedOccurrences: context.savedOccurrences,
     toggleAdded: context.toggleAdded,
     popoverPosition: context.popoverPosition,
     openDetails,

@@ -9,7 +9,9 @@ import { Providers } from "./test-utils";
 
 vi.mock("../app/components/Calendar", () => ({
   default: ({ events }: { events: EventInput[] }) => (
-    <div data-testid="calendar">{events.map((event) => event.title).join()}</div>
+    <div data-testid="calendar">
+      {events.map((event) => `${event.title} ${event.backgroundColor}`).join()}
+    </div>
   ),
 }));
 
@@ -23,7 +25,7 @@ vi.mock("../app/utils/api/schedules", () => ({
         name: "15-210",
         type: "COURSE",
         categories: [{ id: 5, name: "Lectures" }],
-        events: { Lectures: [{ id: 10, event_id: 2, title: "15210 A" }] },
+        events: { Lectures: [{ id: 10, event_id: 2, org_id: 1, title: "15210 A" }] },
       },
     ],
   }),
@@ -34,6 +36,14 @@ vi.mock("../app/utils/api/events", () => ({
   fetchAllTags: vi.fn().mockResolvedValue([]),
   fetchEvents: vi.fn(),
 }));
+
+// The API answers saved ids and saved occurrences on two routes.
+const saved =
+  (occurrences: { id: number; event_id: number; org_id?: number; title?: string }[]) =>
+  (url: string) =>
+    Promise.resolve({
+      data: url.endsWith("occurrences") ? occurrences : occurrences.map((o) => o.event_id),
+    });
 
 const found = (title: string) => ({
   total: 1,
@@ -81,6 +91,32 @@ describe("Explore page", () => {
     expect(screen.getByTestId("calendar")).toBeEmptyDOMElement();
   });
 
+  it("shows an added event from an org outside the schedule until it is removed", async () => {
+    const occurrence = { id: 70, event_id: 7, org_id: 9, org: "Chess", title: "Tartan Tuesday" };
+    vi.spyOn(axios, "post").mockResolvedValue({ data: { occurrences: [occurrence] } });
+    vi.spyOn(axios, "delete").mockResolvedValue({ data: {} });
+    renderExplore();
+
+    fireEvent.click(await screen.findByRole("button", { name: "Add" }));
+    await waitFor(() =>
+      expect(screen.getByTestId("calendar")).toHaveTextContent("Tartan Tuesday #6b7280"),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Remove" }));
+    expect(screen.getByTestId("calendar")).not.toHaveTextContent("Tartan Tuesday");
+  });
+
+  it("shows an added event of a scheduled org once, in its color, even with its category off", async () => {
+    vi.spyOn(axios, "get").mockImplementation(
+      saved([{ id: 10, event_id: 2, org_id: 1, title: "15210 A" }]),
+    );
+    renderExplore();
+    const calendar = await screen.findByTestId("calendar");
+    await waitFor(() => expect(calendar.textContent).toBe("15210 A #f26d6d"));
+
+    fireEvent.click(screen.getByText("toggle category"));
+    expect(calendar.textContent).toBe("15210 A #f26d6d");
+  });
+
   it("ignores a response that arrives after a newer one", async () => {
     let answerFirst: (page: ReturnType<typeof found>) => void = () => undefined;
     vi.mocked(fetchEvents).mockReturnValueOnce(new Promise((resolve) => (answerFirst = resolve)));
@@ -105,12 +141,12 @@ describe("Explore page", () => {
   });
 
   it.each([
-    { saved: [] as number[], label: "Add", during: "Remove", message: /save event/ },
-    { saved: [7], label: "Remove", during: "Add", message: /remove event/ },
+    { ids: [] as number[], label: "Add", during: "Remove", message: /save event/ },
+    { ids: [7], label: "Remove", during: "Add", message: /remove event/ },
   ])("puts $label back and says so when the request fails", async (test) => {
     let fail: (error: Error) => void = () => undefined;
     const pending = new Promise<never>((_, reject) => (fail = reject));
-    vi.spyOn(axios, "get").mockResolvedValue({ data: test.saved });
+    vi.spyOn(axios, "get").mockImplementation(saved(test.ids.map((id) => ({ id, event_id: id }))));
     vi.spyOn(axios, "post").mockReturnValue(pending);
     vi.spyOn(axios, "delete").mockReturnValue(pending);
     vi.spyOn(console, "error").mockImplementation(() => undefined);
