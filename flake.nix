@@ -33,7 +33,6 @@
         }:
         let
           node = pkgs.nodejs_22;
-          curl = lib.getExe pkgs.curl;
         in
         {
           scottylabs = {
@@ -64,22 +63,6 @@
 
             # every deployment would share the one Supabase database
             previewDeployments = false;
-
-            processes = {
-              api = {
-                run = "cd api && exec secretspec run -P dev -- python run.py";
-                ready = "${curl} -sf http://localhost:8080/api/health";
-              };
-              web = {
-                run = "cd web && exec secretspec run -P dev -- deno task dev";
-                ready = "${curl} -s -o /dev/null http://localhost:3000";
-              };
-            };
-
-            shell.scripts = {
-              migrate = "cd api && APP_ENV=development alembic upgrade head";
-              migrate-down = "cd api && APP_ENV=development alembic downgrade -1";
-            };
           };
 
           # scraper fixtures are saved copies of real (malformed) pages
@@ -91,16 +74,16 @@
             oxlint.enable = lib.mkForce false;
             ty.enable = lib.mkForce false;
             deno-check.enable = lib.mkForce false;
-            # the dev shell exports the shared dev database as SUPABASE_DB_URL, so point the tests at the local one instead (`pitchfork start --local`)
+            # the dev shell exports the shared dev database as SUPABASE_DB_URL, so point the tests at the local one instead (`pitchfork start postgres-setup`)
             pytest.entry = lib.mkForce (
               lib.getExe (
                 pkgs.writeShellApplication {
                   name = "pytest-local-db";
                   text = ''
-                    export SUPABASE_DB_URL="''${DATABASE_URL:?no local database; run pitchfork start --local}"
+                    export SUPABASE_DB_URL="''${DATABASE_URL:?no local database; run pitchfork start postgres-setup}"
                     cd api
                     if ! alembic upgrade head >/dev/null 2>&1; then
-                      echo "pytest: local database unreachable; run pitchfork start --local" >&2
+                      echo "pytest: local database unreachable; run pitchfork start postgres-setup" >&2
                       exit 1
                     fi
                     rc=0
