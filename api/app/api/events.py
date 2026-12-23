@@ -5,6 +5,7 @@ from zoneinfo import ZoneInfo
 
 from flask import Blueprint, g, jsonify, request
 from sqlalchemy import Date, and_, cast, delete, false, func, or_, select
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import joinedload
 
 from app.models.calendar_source import create_calendar_source
@@ -986,16 +987,17 @@ def get_all_saved_events_occurrences():
 def user_save_event():
     db = g.db
     try:
-        data = request.get_json()
-        user = current_user()
+        event_id = request.get_json().get("event_id")
+        if not isinstance(event_id, int):
+            return jsonify({"error": "event_id must be an integer"}), 400
+        if not get_event_by_id(db, event_id):
+            return jsonify({"error": "Event not found"}), 404
 
-        new_entry = UserSavedEvent(
-            user_id=user.id,
-            event_id=data["event_id"],
-            google_event_id=data["google_event_id"],
-            saved_at=datetime.now(timezone.utc),
+        db.execute(
+            insert(UserSavedEvent)
+            .values(user_id=current_user().id, event_id=event_id)
+            .on_conflict_do_nothing()
         )
-        db.add(new_entry)
         db.commit()
         return jsonify({"message": "Event added to user's saved events."}), 200
 
