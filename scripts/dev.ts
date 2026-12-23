@@ -81,7 +81,9 @@ Deno.addSignalListener("SIGINT", () => {
 await Promise.race(services.map((service) => service.status));
 for (const service of services) {
   try {
-    service.kill();
+    // Killing a process on Windows leaves its children running.
+    if (Deno.build.os === "windows") start(["taskkill", "/T", "/F", "/PID", `${service.pid}`]);
+    else service.kill();
   } catch {
     // already stopped
   }

@@ -6,13 +6,23 @@ Run CMU Cal on your laptop. After a one-time setup, everything is one command: `
 
 1. **Get access.** [Sign up on git.cmu.dev](https://git.cmu.dev/user/sign_up), add an SSH key, and [join the CMU Cal team through governance](https://git.cmu.dev/ScottyLabs/governance#joining-a-team).
 
-1. **Install the tools.** On macOS, or on Linux with [Homebrew](https://brew.sh):
+1. **Install the tools.**
+
+   macOS, or Linux and WSL with [Homebrew](https://brew.sh):
 
    ```bash
    brew install deno uv openbao secretspec
    ```
 
-   On Windows, install [Deno](https://docs.deno.com/runtime/getting_started/installation/) and [uv](https://docs.astral.sh/uv/getting-started/installation/), then put `bao` and `secretspec` on your PATH from the [OpenBao](https://github.com/openbao/openbao/releases) and [secretspec](https://github.com/cachix/secretspec/releases) releases.
+   Windows, in PowerShell (not as administrator). The first two lines install [Scoop](https://scoop.sh), a package manager like Homebrew, so skip them if you have it:
+
+   ```powershell
+   Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope CurrentUser
+   irm get.scoop.sh | iex
+   scoop install git deno uv openbao secretspec
+   ```
+
+   Open a new terminal afterwards so it finds the new commands.
 
 1. **Clone the repository.**
 
@@ -23,7 +33,7 @@ Run CMU Cal on your laptop. After a one-time setup, everything is one command: `
 
 ## Commands
 
-Run these from the repository root.
+Run these from the repository root. They are the same on macOS, Linux and Windows.
 
 | Command | What it does |
 | -- | -- |
@@ -39,11 +49,14 @@ If you know npm, Deno works the same way: `npm run dev` is `deno task dev`, and 
 ## Making a change
 
 ```bash
-git switch main && git pull
+git switch main
+git pull
 git switch -c my-change
 # edit, then
-deno task format && deno task test
-git add -A && git commit -m "fix: say what changed"
+deno task format
+deno task test
+git add -A
+git commit -m "fix: say what changed"
 git push -u origin my-change
 ```
 
@@ -61,6 +74,7 @@ If you are not on the team in governance yet, ask the tech lead for a `.env` fil
 | -- | -- |
 | Login works, but secretspec reports permission denied | Governance has not added you to the CMU Cal team yet. |
 | Pages load, but data never does | Some CMU networks block outbound Postgres. Try CMU-SECURE, eduroam, or a hotspot. |
+| `bao is not installed`, or the same for another tool | Open a new terminal. If it still happens, repeat the install step. |
 | `Port 8090 is in use` | Another `deno task dev` is still running. Stop it first. |
 
 ## Nix (optional)
