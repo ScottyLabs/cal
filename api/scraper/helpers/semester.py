@@ -53,10 +53,10 @@ class AcademicCalendar:
 
 
 # Every campus not listed follows Pittsburgh. A break runs through the weekend before classes resume. Sources, linked from https://www.cmu.edu/hub/calendar/:
-# Pittsburgh https://www.cmu.edu/hub/calendar/docs/2627-academic-calendar.pdf
-# Heinz https://www.heinz.cmu.edu/heinz-shared/_files/img/current-students/heinz-college-academic-calendar-summary-2026-2027.pdf
-# Qatar https://www.qatar.cmu.edu/wp-content/uploads/2026/08/CMUQ-2026-2027-Academic-Calendar_19Aug2026.pdf
-# Rwanda https://www.africa.engineering.cmu.edu/_files/documents/academics/academic-calendar-list-view.pdf
+# - Pittsburgh: https://www.cmu.edu/hub/calendar/docs/2627-academic-calendar.pdf
+# - Heinz: https://www.heinz.cmu.edu/heinz-shared/_files/img/current-students/heinz-college-academic-calendar-summary-2026-2027.pdf
+# - Qatar: https://www.qatar.cmu.edu/wp-content/uploads/2026/08/CMUQ-2026-2027-Academic-Calendar_19Aug2026.pdf
+# - Rwanda: https://www.africa.engineering.cmu.edu/_files/documents/academics/academic-calendar-list-view.pdf
 PITTSBURGH = "Pittsburgh, Pennsylvania"
 CALENDARS = {
     "Fall_26": {
