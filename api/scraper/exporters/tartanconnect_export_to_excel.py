@@ -4,7 +4,6 @@ from datetime import datetime
 import pandas as pd
 
 from scraper.monitors.academic import (
-    DropInScraper,
     OfficeHoursScraper,
     PeerTutoringScraper,
     SIScraper,
@@ -18,7 +17,6 @@ def scrape_and_export():
     # Initialize scrapers WITHOUT database connection - just pass None
     academic_scrapers = [
         SIScraper(None),
-        DropInScraper(None),
         OfficeHoursScraper(None),
         PeerTutoringScraper(None),
     ]

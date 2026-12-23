@@ -4,7 +4,6 @@ import time
 import traceback
 
 from monitors.academic import (
-    DropInScraper,
     OfficeHoursScraper,
     ScheduleOfClassesScraper,
     SIScraper,
@@ -63,7 +62,6 @@ class ScraperBot:
         # Initialize scrapers
         academic_scrapers = [
             SIScraper(self.db),
-            DropInScraper(self.db),
             OfficeHoursScraper(self.db),
             ScheduleOfClassesScraper(self.db),
             # PeerTutoringScraper(self.db)
