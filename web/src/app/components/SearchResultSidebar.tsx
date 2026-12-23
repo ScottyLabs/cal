@@ -12,6 +12,7 @@ import { useTheme } from "next-themes";
 import { EventClickArg } from "@fullcalendar/core";
 import { EventType } from "../types/EventType";
 import { useEventState } from "../../context/EventStateContext";
+import LocationLink from "./LocationLink";
 
 import React from "react";
 import dynamic from "next/dynamic";
@@ -340,7 +341,9 @@ export default function SearchResultsSidebar({ events, setEvents }: Props) {
                     event.is_all_day,
                   )}
                 </p>
-                <p className="text-base text-gray-500">{event.location}</p>
+                <p className="text-base text-gray-500">
+                  <LocationLink location={event.location} />
+                </p>
                 <button
                   // onClick={() => toggleAdded(event.id)}
                   onClick={() => toggleAdded(event)}
