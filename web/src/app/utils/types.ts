@@ -78,6 +78,7 @@ export interface GCalLinkPayloadType {
   gcal_link: string;
   org_id: string;
   category_id: string | number;
+  event_type: string;
   course_num?: string;
   course_name?: string;
   instructors?: string[];
@@ -145,6 +146,7 @@ export interface EventOccurrence {
   end_datetime: string;
   location: string;
   is_all_day: boolean;
+  event_timezone: string;
   source_url: string | null;
   recurrence: string;
   event_id: number;

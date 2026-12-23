@@ -8,37 +8,36 @@ import timezone from "dayjs/plugin/timezone";
 dayjs.extend(utc);
 dayjs.extend(timezone);
 
-export function formatDate(dateString: string): string {
-  const date = new Date(dateString);
-  return new Intl.DateTimeFormat("en-US", {
-    month: "short", // "Feb"
-    day: "numeric", // "2"
-    hour: "numeric", // "10"
-    minute: "2-digit", // "00"
-    hour12: true, // "AM/PM"
-  }).format(date);
-}
+const zoneName = (date: Date, timeZone?: string) =>
+  new Intl.DateTimeFormat("en-US", { timeZone, timeZoneName: "short" })
+    .formatToParts(date)
+    .find((part) => part.type === "timeZoneName")?.value;
 
-// Same-day ranges read "Mon, Feb 16, 6:30 - 7:45 AM"; longer ranges keep the full date on both ends.
-export function formatTimeRange(startString: string, endString: string): string {
+// "Mon, Feb 16, 6:30 - 7:45 PM" in timeZone, plus a zone label when the viewer's zone differs.
+export function formatTimeRange(
+  startString: string,
+  endString: string,
+  timeZone?: string,
+  isAllDay = false,
+): string {
   const start = new Date(startString);
-  const end = new Date(endString);
-  if (start.toDateString() !== end.toDateString()) {
-    return `${formatDate(startString)} - ${formatDate(endString)}`;
+  let end = new Date(endString);
+  if (isAllDay) {
+    // An all-day event ends at midnight after its last day.
+    end = new Date(Math.max(start.getTime(), end.getTime() - 1));
   }
-  const day = new Intl.DateTimeFormat("en-US", {
+  const range = new Intl.DateTimeFormat("en-US", {
     weekday: "short",
     month: "short",
     day: "numeric",
-  }).format(start);
-  const time = new Intl.DateTimeFormat("en-US", {
-    hour: "numeric",
-    minute: "2-digit",
-    hour12: true,
-  });
-  const sameMeridiem = start.getHours() < 12 === end.getHours() < 12;
-  const startTime = sameMeridiem ? time.format(start).replace(/\s[AP]M$/, "") : time.format(start);
-  return `${day}, ${startTime} - ${time.format(end)}`;
+    ...(!isAllDay && { hour: "numeric", minute: "2-digit" }),
+    timeZone,
+  })
+    .formatRange(start, end)
+    .replace(/\s*\u2013\s*/gu, " - ")
+    .replace(/\s/gu, " ");
+  const zone = zoneName(end, timeZone);
+  return isAllDay || zone === zoneName(end) ? range : `${range} ${zone}`;
 }
 
 export const getDateString = (date: string) => {
@@ -266,4 +265,22 @@ export function isLastWeekdayInMonth(date: Dayjs): boolean {
   }
 
   return last.date() === date.date();
+}
+
+// The pickers hold wall-clock values, which count in the event's timezone, not the browser's.
+export function toEventTimes(
+  date: Dayjs,
+  startTime: Dayjs | null,
+  endTime: Dayjs | null,
+  allDay: boolean,
+  timezone: string,
+  extraDays = 0,
+): { start: Dayjs; end: Dayjs } {
+  const at = (day: Dayjs, time: Dayjs | null) =>
+    dayjs.tz(`${day.format("YYYY-MM-DD")}T${time?.format("HH:mm") ?? "00:00"}`, timezone);
+  const lastDay = date.add(extraDays, "day");
+  // An all-day event ends at midnight after its last day.
+  return allDay
+    ? { start: at(date, null), end: at(lastDay.add(1, "day"), null) }
+    : { start: at(date, startTime), end: at(lastDay, endTime) };
 }

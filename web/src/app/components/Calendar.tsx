@@ -4,7 +4,6 @@ import { FC } from "react";
 import FullCalendar from "@fullcalendar/react";
 import dayGridPlugin from "@fullcalendar/daygrid";
 import timeGridPlugin from "@fullcalendar/timegrid";
-import interactionPlugin from "@fullcalendar/interaction";
 import { EventClickArg, EventInput } from "@fullcalendar/core";
 import { useGcalEvents } from "../../context/GCalEventsContext";
 import { useEventState } from "../../context/EventStateContext";
@@ -54,13 +53,16 @@ const Calendar: FC<Props> = ({ events }) => {
     const extendedProps = event.extendedProps as Partial<EventType> & { event_id: number };
     const eventId = extendedProps.event_id;
 
-    // Construct event data from FullCalendar event to avoid API fetch
+    // What is already known, shown while the full event loads
     const eventData: Partial<EventType> = {
       id: eventId,
       title: event.title,
       start_datetime: event.start?.toISOString() ?? "",
-      end_datetime: event.end?.toISOString() ?? "",
+      end_datetime: (event.end ?? event.start)?.toISOString() ?? "",
       is_all_day: event.allDay,
+      // FullCalendar puts all-day events at the viewer's midnight, so they read in the viewer's zone.
+      event_timezone: event.allDay ? undefined : extendedProps.event_timezone,
+      org: extendedProps.org,
       location: extendedProps.location ?? "",
       description: extendedProps.description ?? "",
       source_url: extendedProps.source_url,
@@ -82,7 +84,7 @@ const Calendar: FC<Props> = ({ events }) => {
   return (
     <div className={isMobile ? "dark:text-gray-300 h-full" : "p-8 dark:text-gray-300 h-full"}>
       <FullCalendar
-        plugins={[dayGridPlugin, timeGridPlugin, interactionPlugin]}
+        plugins={[dayGridPlugin, timeGridPlugin]}
         initialView="timeGridWeek"
         headerToolbar={{
           left: "today prev,next",
@@ -91,8 +93,20 @@ const Calendar: FC<Props> = ({ events }) => {
         }}
         // events={events}
         events={mergedEvents}
-        editable={true}
-        selectable={true}
+        eventDisplay="block"
+        moreLinkClick="day"
+        moreLinkContent={({ num, text }) => (isMobile ? `+${num}` : text)}
+        views={{
+          dayGridMonth: {
+            dayMaxEvents: true,
+            eventTimeFormat: {
+              hour: "numeric",
+              minute: "2-digit",
+              omitZeroMinute: true,
+              meridiem: "narrow",
+            },
+          },
+        }}
         eventClick={handleEventClick}
         eventContent={FullCalendarCard}
         eventTimeFormat={{ hour: "numeric", minute: "2-digit", meridiem: "short" }}

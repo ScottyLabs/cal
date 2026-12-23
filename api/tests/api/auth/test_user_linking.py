@@ -1,6 +1,7 @@
 """First Keycloak login links an existing users row by email, or creates one."""
 
 import pytest
+from sqlalchemy import event
 
 from app.models.models import Admin, User
 
@@ -125,3 +126,20 @@ def test_no_cmu_identity_fails_private_routes_but_not_public_ones(client, db, be
     # A public route must still work rather than blanking the whole app.
     assert client.get("/api/events/", headers=bearer(**claims)).status_code == 200
     assert db.query(User).count() == 0
+
+
+def test_placeholder_linked_by_a_parallel_first_request(
+    client, db, bearer, user_factory
+):
+    """The first page load sends several requests at once; all must succeed."""
+    placeholder = user_factory(email="erin@andrew.cmu.edu")
+    db.commit()
+
+    @event.listens_for(db.get_bind(), "after_cursor_execute", once=True)
+    def other_request_links_first(conn, cursor, *_):
+        conn.connection.cursor().execute("UPDATE users SET oidc_sub = 'kc-erin'")
+
+    resp = _me(client, bearer, sub="kc-erin", email="erin@andrew.cmu.edu")
+
+    assert resp.status_code == 200
+    assert resp.get_json()["id"] == placeholder.id

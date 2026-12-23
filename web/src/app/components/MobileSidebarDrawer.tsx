@@ -5,10 +5,14 @@ import Drawer from "@mui/material/Drawer";
 import { FiX } from "react-icons/fi";
 
 interface MobileSidebarDrawerProps {
+  title?: string;
   children: React.ReactNode;
 }
 
-export default function MobileSidebarDrawer({ children }: MobileSidebarDrawerProps) {
+export default function MobileSidebarDrawer({
+  title = "My Schedule",
+  children,
+}: MobileSidebarDrawerProps) {
   const [isOpen, setIsOpen] = useState(false);
 
   useEffect(() => {
@@ -16,10 +20,15 @@ export default function MobileSidebarDrawer({ children }: MobileSidebarDrawerPro
       setIsOpen((prev) => !prev);
     };
 
+    // The create form opens in the navbar, behind this drawer.
+    const handleClose = () => setIsOpen(false);
+
     window.addEventListener("toggleMobileSidebar", handleToggle);
+    window.addEventListener("createSchedule", handleClose);
 
     return () => {
       window.removeEventListener("toggleMobileSidebar", handleToggle);
+      window.removeEventListener("createSchedule", handleClose);
     };
   }, []);
 
@@ -40,7 +49,7 @@ export default function MobileSidebarDrawer({ children }: MobileSidebarDrawerPro
       <div className="h-full bg-white dark:bg-gray-800 relative flex flex-col">
         {/* Close button */}
         <div className="flex-shrink-0 bg-white dark:bg-gray-800 border-b border-gray-300 dark:border-gray-600 px-4 py-3 flex items-center justify-between">
-          <h2 className="text-lg font-semibold text-gray-800 dark:text-white">My Schedule</h2>
+          <h2 className="text-lg font-semibold text-gray-800 dark:text-white">{title}</h2>
           <button
             onClick={() => setIsOpen(false)}
             className="flex items-center justify-center w-10 h-10 rounded-md hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"

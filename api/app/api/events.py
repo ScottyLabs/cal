@@ -9,6 +9,7 @@ from sqlalchemy.orm import joinedload
 
 from app.models.calendar_source import create_calendar_source
 from app.models.category import category_to_dict, get_category_by_id
+from app.models.enums import FrequencyType
 from app.models.event import get_event_by_id, save_event
 from app.models.event_occurrence import (
     populate_event_occurrences,
@@ -30,7 +31,11 @@ from app.models.models import (
     RecurrenceRule,
     UserSavedEvent,
 )
-from app.models.recurrence_rule import add_recurrence_rule
+from app.models.recurrence_rule import (
+    add_recurrence_rule,
+    move_recurrence,
+    save_recurrence_rule,
+)
 from app.models.tag import get_all_tags, get_tag_by_name, save_tag
 from app.services.db import get_session
 from app.services.ical import (
@@ -47,7 +52,7 @@ from app.utils.auth import (
     site_admin_or_service_required,
     site_admin_required,
 )
-from app.utils.date import _parse_iso_aware
+from app.utils.date import _parse_iso_aware, ensure_aware_datetime
 
 log = logging.getLogger(__name__)
 
@@ -62,6 +67,15 @@ IMMUTABLE_EVENT_FIELDS = {
     "last_updated_at",
     "user_edited",
 }
+
+
+# The routes answer any exception with a 500, including the 400/415 that get_json() raises on a bad body, so check it before they run.
+@events_bp.before_request
+def require_json_object():
+    if request.method in ("POST", "PATCH") and not isinstance(
+        request.get_json(silent=True), dict
+    ):
+        return jsonify({"error": "Body must be a JSON object"}), 400
 
 
 def _category_in_org(db, org_id, category_id) -> bool:
@@ -130,9 +144,6 @@ def create_event_record():
     db = g.db
     try:
         data = request.get_json()
-
-        if not request.is_json:
-            return jsonify({"error": "Invalid JSON body"}), 400
         title = data.get("title")
         description = data.get("description", None)
         start_datetime = data.get("start_datetime")
@@ -260,15 +271,16 @@ def read_gcal_link():
         data = request.get_json()
         gcal_link = data.get("gcal_link")
         event_type = data.get("event_type", None)
-        org_id = int(data.get("org_id"))
-        category_id = int(data.get("category_id"))
+        org_id = data.get("org_id")
+        category_id = data.get("category_id")
         semester = data.get("semester", None)
         notes = data.get("notes", None)
 
-        if not gcal_link:
-            return jsonify({"error": "Missing gcal_link"}), 400
+        if not gcal_link or not org_id or not category_id:
+            return jsonify({"error": "Missing gcal_link, org_id or category_id"}), 400
         if not _category_in_org(db, org_id, category_id):
             return jsonify({"error": "Category does not belong to that org"}), 400
+        org_id, category_id = int(org_id), int(category_id)
         if not can_edit_category(db, org_id, category_id):
             return forbidden()
         user = current_user()
@@ -365,6 +377,8 @@ def create_recurrence_rules():
             ), 400
 
         event = db.query(Event).filter(Event.id == event_id).first()
+        if not event:
+            return jsonify({"error": "Event not found"}), 404
         rule = add_recurrence_rule(
             db,
             event_id=event_id,
@@ -417,13 +431,13 @@ def create_single_event_occurrence():
             return jsonify({"error": "Missing required fields"}), 400
 
         event = db.query(Event).filter(Event.id == event_id).first()
+        if not event:
+            return jsonify({"error": "Event not found"}), 404
         event_tz = ZoneInfo(event.event_timezone)
         if not recurrence == "EXCEPTION":
             event_saved_at = event.last_updated_at
         else:
             event_saved_at = datetime.now(timezone.utc)
-        if not event:
-            return jsonify({"error": "Event not found"}), 404
 
         start_dt = _parse_iso_aware(start_datetime, event_tz)
         end_dt = _parse_iso_aware(end_datetime, event_tz)
@@ -796,7 +810,7 @@ def update_event(event_id):
         tag_data = data.get("updated_tags", None)
         recurrence_data = data.get("updated_recurrence", None)
 
-        if not event_data:
+        if not event_data or not isinstance(event_data, dict):
             return jsonify({"error": "No event data provided"}), 400
 
         # update the event itself
@@ -813,14 +827,32 @@ def update_event(event_id):
             if not can_edit_category(db, event.org_id, new_category):
                 return forbidden()
 
+        before = event.as_dict()
         for key, value in event_data.items():
-            if key in IMMUTABLE_EVENT_FIELDS:
+            column = Event.__table__.columns.get(key)
+            if column is None or key in IMMUTABLE_EVENT_FIELDS:
                 continue
-            if hasattr(event, key):
-                setattr(event, key, value)
+            if value is None and not column.nullable:
+                return jsonify({"error": f"{key} cannot be null"}), 400
+            try:
+                if key in ("start_datetime", "end_datetime"):
+                    value = ensure_aware_datetime(value)
+                elif key == "event_timezone":
+                    ZoneInfo(value)
+            except (AttributeError, KeyError, TypeError, ValueError):
+                return jsonify({"error": f"Invalid {key}"}), 400
+            setattr(event, key, value)
+        if event.end_datetime < event.start_datetime:
+            return jsonify({"error": "end_datetime is before start_datetime"}), 400
 
         # update event tag
         if tag_data:
+            if not all(
+                isinstance(t, dict) and isinstance(t.get("name"), str) for t in tag_data
+            ):
+                return jsonify(
+                    {"error": 'updated_tags must look like [{"name": "x"}]'}
+                ), 400
             desired_tags = [t["name"].strip().lower() for t in tag_data]
             current_tags = [
                 t.name.strip().lower() for t in get_tags_by_event(db, event_id)
@@ -838,10 +870,36 @@ def update_event(event_id):
                     tag = get_tag_by_name(db, tag_name)
                     delete_event_tag(db, event_id=event_id, tag_id=tag.id)
 
-        # TODO: update recurrence table
+        rule = db.query(RecurrenceRule).filter_by(event_id=event_id).first()
+        if rule:
+            move_recurrence(db, rule, before, event)
+        if recurrence_data:
+            if recurrence_data.get("frequency") not in FrequencyType.__members__:
+                return jsonify({"error": "Invalid updated_recurrence.frequency"}), 400
+            rule = save_recurrence_rule(
+                db,
+                rule or RecurrenceRule(event_id=event_id),
+                frequency=recurrence_data["frequency"],
+                interval=recurrence_data.get("interval") or 1,
+                start_datetime=event.start_datetime,
+                count=recurrence_data.get("count"),
+                until=recurrence_data.get("until"),
+                by_day=recurrence_data.get("by_day"),
+                by_month_day=recurrence_data.get("by_month_day"),
+                by_month=recurrence_data.get("by_month"),
+            )
 
-        # update event last_updated_at
         event.last_updated_at = datetime.now(timezone.utc)
+        db.flush()
+        regenerate_event_occurrences_by_event_ids(db, [event_id])
+        rescheduled = (
+            recurrence_data or before["start_datetime"] != event.start_datetime
+        )
+        if (
+            rescheduled
+            and not db.query(EventOccurrence.id).filter_by(event_id=event_id).first()
+        ):
+            return jsonify({"error": "The event would have no dates"}), 400
         db.commit()
 
         event_dict = event.as_dict()
@@ -958,6 +1016,8 @@ def get_event_category(category_id):
     db = g.db
     try:
         category = get_category_by_id(db, category_id)
+        if not category:
+            return jsonify({"error": "Category not found"}), 404
         return jsonify(category_to_dict(category))
 
     except Exception:
@@ -987,10 +1047,12 @@ def get_events_by_organization(org_id: int):
             if ev.start_datetime
             else None,
             "end_datetime": ev.end_datetime.isoformat() if ev.end_datetime else None,
-            "all_day": ev.all_day,
+            "all_day": ev.is_all_day,
             "calendar_source_id": ev.calendar_source_id,
             "created_at": ev.created_at.isoformat() if ev.created_at else None,
-            "updated_at": ev.updated_at.isoformat() if ev.updated_at else None,
+            "updated_at": ev.last_updated_at.isoformat()
+            if ev.last_updated_at
+            else None,
         }
 
     return jsonify({"events": [event_to_dict(e) for e in events]}), 200

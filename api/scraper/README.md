@@ -10,8 +10,9 @@
 
 1. Work from `api/`.
 1. Dry run first: `uv run python -m scraper.scripts.export_soc --semester Fall_26 --dry-run`
-   - `--semester` accepts `Spring_xx`, `Fall_xx`, `Summer1_xx`, `Summer2_xx`; it defaults to the semester in session. Semester dates live in `scraper/helpers/semester.py`.
-1. Run without `--dry-run` to write. Needs `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` and `API_BASE_URL` (e.g. `https://api.cmucal.com`). Reruns are safe.
+   - `--semester` accepts `Spring_xx`, `Fall_xx`, `Summer1_xx`, `Summer2_xx`; it defaults to the semester in session. Each semester needs its dates in `CALENDARS` in `scraper/helpers/semester.py`, copied from the HUB, Qatar and Rwanda calendars linked there.
+1. Run without `--dry-run` to write. Needs `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` and `API_BASE_URL` (e.g. `https://api.cmucal.com`). A rerun updates the stored sections and deletes the ones that left the Schedule of Classes.
+1. `uv run python -m scraper.scripts.repair_course_orgs` merges course orgs duplicated by older exports. It needs `SUPABASE_DB_URL` and changes nothing without `--apply`. Run it before the export: a duplicate can hold the name the export wants to give the course.
 
 SASC (Student Academic Success Center) has three imports, each with `--dry-run`:
 
