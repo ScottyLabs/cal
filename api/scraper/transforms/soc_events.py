@@ -123,6 +123,7 @@ def build_events_and_rrules(
             sem_end=soc0.sem_end,
             start_time=parse_soc_time(time_start),
             tz=tz,
+            days_off=soc0.days_off,
         )
 
         if rrule:

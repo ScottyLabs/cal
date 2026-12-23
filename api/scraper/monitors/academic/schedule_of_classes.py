@@ -4,48 +4,23 @@ import bs4
 import requests
 import urllib3  # <-- 1. Import urllib3 to suppress warnings
 
-from scraper.helpers.semester import check_soc_page_matches, get_current_semester
+from scraper.helpers.recurrence import parse_soc_time
+from scraper.helpers.semester import (
+    check_soc_page_matches,
+    get_academic_calendar,
+    get_soc_layout,
+)
+from scraper.models import ScheduleOfClasses
 from scraper.monitors.base_scraper import BaseScraper
-
-
-class ScheduleOfClasses:
-    def __init__(
-        self,
-        id,
-        course_num,
-        course_name,
-        lecture_section,
-        lecture_days,
-        lecture_time_start,
-        lecture_time_end,
-        location,
-        semester,
-        sem_start,
-        sem_end,
-    ):
-        self.id = id
-        self.course_num = course_num
-        self.course_name = course_name
-        self.lecture_section = lecture_section
-        self.lecture_days = lecture_days
-        self.lecture_time_start = lecture_time_start
-        self.lecture_time_end = lecture_time_end
-        self.location = location
-        self.semester = semester
-        self.sem_start = sem_start
-        self.sem_end = sem_end
 
 
 class ScheduleOfClassesScraper(BaseScraper):
     def __init__(self, db, semester_label: str):
         super().__init__(db, "Schedule of Classes", "SOC")
 
-        (
-            self.soc_layout,
-            self.semester_label,
-            self.sem_start,
-            self.sem_end,
-        ) = get_current_semester(semester_label)
+        self.soc_layout = get_soc_layout(semester_label)
+        self.semester_label = semester_label
+        get_academic_calendar(semester_label)  # fail before the download
 
         self.session = requests.Session()
         self.headers = {
@@ -198,6 +173,8 @@ class ScheduleOfClassesScraper(BaseScraper):
         if days == "TBA" or not time_start:
             return last_course_num, last_course_name
 
+        calendar = get_academic_calendar(self.semester_label, location)
+        first_day, last_day = calendar.section_dates(lecture_section)
         resource = ScheduleOfClasses(
             id=None,
             course_num=last_course_num,
@@ -208,8 +185,9 @@ class ScheduleOfClassesScraper(BaseScraper):
             lecture_time_end=time_end,
             location=location,
             semester=self.semester_label,
-            sem_start=self.sem_start,
-            sem_end=self.sem_end,
+            sem_start=first_day,
+            sem_end=last_day,
+            days_off=calendar.days_off(last_course_num, parse_soc_time(time_start)),
         )
         resources.append(resource)
 
