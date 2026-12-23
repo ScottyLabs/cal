@@ -1,13 +1,13 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import type { ReactNode } from "react";
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import ManagerPage from "../app/manager/page";
 import { getUserRole, type RoleResponse } from "../app/utils/api/users";
 
 // IMPORTANT: mocks
-const { push } = vi.hoisted(() => ({ push: vi.fn() }));
+const { router } = vi.hoisted(() => ({ router: { replace: vi.fn() } }));
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ push, replace: vi.fn(), prefetch: vi.fn() }),
+  useRouter: () => router,
   usePathname: () => "/manager",
 }));
 vi.mock("../app/utils/api/users");
@@ -57,7 +57,7 @@ describe("ManagerPage", () => {
     expect(await screen.findByTestId("manager-sidebar")).toHaveTextContent("7");
     expect(screen.getByTestId("manager-content")).toBeInTheDocument();
     expect(container.querySelector(".animate-pulse")).not.toBeInTheDocument();
-    expect(push).not.toHaveBeenCalled();
+    expect(router.replace).not.toHaveBeenCalled();
   });
 
   it("does not redirect when user is admin", async () => {
@@ -68,16 +68,37 @@ describe("ManagerPage", () => {
     render(<ManagerPage />);
 
     expect(await screen.findByTestId("manager-sidebar")).toHaveTextContent("3");
-    expect(push).not.toHaveBeenCalled();
+    expect(router.replace).not.toHaveBeenCalled();
   });
 
-  it("redirects when user is user", async () => {
+  it("sends a normal user home once, without mounting manager content", async () => {
     vi.mocked(getUserRole).mockResolvedValue(roleResponse({}));
 
-    render(<ManagerPage />);
+    const { container, rerender } = render(<ManagerPage />);
 
     await waitFor(() => {
-      expect(push).toHaveBeenCalledWith("/unauthorized");
+      expect(router.replace).toHaveBeenCalledWith("/");
     });
+    rerender(<ManagerPage />);
+    expect(router.replace).toHaveBeenCalledTimes(1);
+    expect(screen.queryByTestId("manager-sidebar")).not.toBeInTheDocument();
+    expect(container.querySelector(".animate-pulse")).toBeInTheDocument();
+  });
+
+  it("shows an error when the role request fails, and retries", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    vi.mocked(getUserRole)
+      .mockRejectedValueOnce(new Error("500"))
+      .mockResolvedValueOnce(
+        roleResponse({ is_manager: true, roles: [{ role: "manager", org_id: 7 }] }),
+      );
+
+    const { container } = render(<ManagerPage />);
+
+    const retry = await screen.findByRole("button", { name: "Retry" });
+    expect(container.querySelector(".animate-pulse")).not.toBeInTheDocument();
+    fireEvent.click(retry);
+
+    expect(await screen.findByTestId("manager-sidebar")).toHaveTextContent("7");
   });
 });

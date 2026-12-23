@@ -26,6 +26,11 @@ import {
 import { readIcalLink, deleteEvent } from "../utils/api/events";
 import { formatTimeRange } from "../utils/dateService";
 import Modal from "./Modal";
+import ModalEventForm from "./ModalEventForm";
+
+// On a phone each table row becomes a stacked block with its action in the corner.
+const STACKED_TABLE =
+  "w-full text-sm max-md:block max-md:[&_:is(tbody,tr,td)]:block max-md:[&_thead]:hidden max-md:[&_tr:first-child]:border-t-0 max-md:[&_tr]:relative max-md:[&_tr]:py-3 max-md:[&_td]:py-0.5 max-md:[&_td:last-child:not([colspan])]:absolute max-md:[&_td:last-child:not([colspan])]:right-0 max-md:[&_td:last-child:not([colspan])]:top-3 max-md:[&_td:first-child:not([colspan])]:pr-16";
 
 interface Props {
   selectedOrg: Org | null;
@@ -47,6 +52,7 @@ export default function ManagerContent({ selectedOrg, onOrgDeleted }: Props) {
   const [showAddAdmin, setShowAddAdmin] = useState(false);
   const [showEditAdmin, setShowEditAdmin] = useState(false);
   const [showAddIcal, setShowAddIcal] = useState(false);
+  const [showAddEvent, setShowAddEvent] = useState(false);
   const [showAddCategory, setShowAddCategory] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [editingAdmin, setEditingAdmin] = useState<AdminInOrg | null>(null);
@@ -165,8 +171,16 @@ export default function ManagerContent({ selectedOrg, onOrgDeleted }: Props) {
     return <OrgSkeleton />;
   }
 
+  const isClub = selectedOrg.type === "CLUB";
+  const uploadCategories = allowedCategories.map((c) => ({
+    ...c,
+    org_id: String(selectedOrg.id),
+    organization_name: selectedOrg.name,
+    created_at: null,
+  }));
+
   return (
-    <div className="h-[82vh] overflow-y-auto p-6 max-w-5xl">
+    <div className="h-full overflow-y-auto p-4 md:p-6 max-w-5xl">
       <h1 className="text-xl font-semibold mb-6">Manager Dashboard</h1>
 
       {/* Organization name */}
@@ -174,7 +188,7 @@ export default function ManagerContent({ selectedOrg, onOrgDeleted }: Props) {
         <p className="text-sm text-gray-500 mb-1">Organization Name</p>
         <p className="text-base font-medium">{selectedOrg.name}</p>
         {selectedOrg.type && (
-          <span className="inline-block mt-1 rounded-full bg-gray-100 px-3 py-0.5 text-xs text-gray-600">
+          <span className="inline-block mt-1 rounded-full bg-gray-100 px-3 py-0.5 text-xs text-gray-600 dark:bg-gray-800 dark:text-gray-300">
             {selectedOrg.type}
           </span>
         )}
@@ -237,6 +251,7 @@ export default function ManagerContent({ selectedOrg, onOrgDeleted }: Props) {
         allowedCategoryId={allowedCategoryId}
         search={eventSearch}
         onSearchChange={setEventSearch}
+        onAdd={() => setShowAddEvent(true)}
         onDelete={(event) => {
           setDeleteTarget({ type: "event", id: event.event_id, name: event.title });
           setShowDeleteConfirm(true);
@@ -250,7 +265,7 @@ export default function ManagerContent({ selectedOrg, onOrgDeleted }: Props) {
             setDeleteTarget({ type: "org", name: selectedOrg.name });
             setShowDeleteConfirm(true);
           }}
-          className="rounded-full border border-red-200 px-5 py-2 text-sm text-red-600 hover:bg-red-50"
+          className="rounded-full border border-red-200 px-5 py-2 text-sm text-red-600 hover:bg-red-50 dark:border-red-900 dark:text-red-400 dark:hover:bg-red-950"
         >
           Delete organization
         </button>
@@ -290,10 +305,24 @@ export default function ManagerContent({ selectedOrg, onOrgDeleted }: Props) {
         onClose={() => setShowAddIcal(false)}
         orgId={selectedOrgId!}
         categories={allowedCategories}
+        defaultEventType={isClub ? "CLUB" : "ACADEMIC"}
         onSuccess={async () => {
           await fetchCalendarSources();
         }}
       />
+
+      {showAddEvent && uploadCategories[0] && (
+        <ModalEventForm
+          show={true}
+          onClose={() => {
+            setShowAddEvent(false);
+            void fetchEvents();
+          }}
+          selectedCategory={uploadCategories[0]}
+          categories={uploadCategories}
+          eventType={isClub ? "Club" : "Academic"}
+        />
+      )}
 
       {/* Delete Confirmation Modal */}
       <DeleteConfirmModal
@@ -305,27 +334,22 @@ export default function ManagerContent({ selectedOrg, onOrgDeleted }: Props) {
         target={deleteTarget}
         onConfirm={async () => {
           if (!deleteTarget) return;
-          try {
-            if (deleteTarget.type === "admin" && deleteTarget.id) {
-              await deleteAdmin(deleteTarget.id, selectedOrgId!);
-              void fetchAdmins();
-            } else if (deleteTarget.type === "category" && deleteTarget.id) {
-              await deleteCategory(selectedOrgId!, deleteTarget.id);
-              void fetchEvents();
-            } else if (deleteTarget.type === "ical" && deleteTarget.id) {
-              await deleteCalendarSource(selectedOrgId!, deleteTarget.id);
-              void fetchCalendarSources();
-              void fetchEvents();
-            } else if (deleteTarget.type === "event" && deleteTarget.id) {
-              await deleteEvent(deleteTarget.id);
-              void fetchEvents();
-            } else if (deleteTarget.type === "org") {
-              await deleteOrganization(selectedOrgId!);
-              onOrgDeleted();
-            }
-          } catch (error) {
-            // Template literal, already interpolated - not a util.format specifier string.
-            console.error(`Failed to delete ${deleteTarget.type}:`, error); // nosemgrep: javascript.lang.security.audit.unsafe-formatstring.unsafe-formatstring
+          if (deleteTarget.type === "admin" && deleteTarget.id) {
+            await deleteAdmin(deleteTarget.id, selectedOrgId!);
+            void fetchAdmins();
+          } else if (deleteTarget.type === "category" && deleteTarget.id) {
+            await deleteCategory(selectedOrgId!, deleteTarget.id);
+            void fetchEvents();
+          } else if (deleteTarget.type === "ical" && deleteTarget.id) {
+            await deleteCalendarSource(selectedOrgId!, deleteTarget.id);
+            void fetchCalendarSources();
+            void fetchEvents();
+          } else if (deleteTarget.type === "event" && deleteTarget.id) {
+            await deleteEvent(deleteTarget.id);
+            void fetchEvents();
+          } else if (deleteTarget.type === "org") {
+            await deleteOrganization(selectedOrgId!);
+            onOrgDeleted();
           }
           setShowDeleteConfirm(false);
           setDeleteTarget(null);
@@ -339,27 +363,30 @@ export default function ManagerContent({ selectedOrg, onOrgDeleted }: Props) {
 
 function OrgSkeleton() {
   return (
-    <div className="h-[82vh] overflow-y-auto p-6 max-w-5xl animate-pulse">
+    <div className="h-full overflow-y-auto p-4 md:p-6 max-w-5xl animate-pulse">
       {/* Title */}
-      <div className="h-6 w-48 bg-gray-200 rounded mb-6" />
+      <div className="h-6 w-48 bg-gray-200 dark:bg-gray-700 rounded mb-6" />
       {/* Org name section */}
       <div className="mb-8">
-        <div className="h-3 w-28 bg-gray-200 rounded mb-2" />
-        <div className="h-5 w-40 bg-gray-200 rounded" />
+        <div className="h-3 w-28 bg-gray-200 dark:bg-gray-700 rounded mb-2" />
+        <div className="h-5 w-40 bg-gray-200 dark:bg-gray-700 rounded" />
       </div>
       {/* Three table sections */}
       {[4, 3, 5].map((rows, i) => (
         <div key={i} className="mb-10">
           <div className="flex items-center justify-between mb-3">
-            <div className="h-4 w-24 bg-gray-200 rounded" />
-            <div className="h-8 w-28 bg-gray-200 rounded-full" />
+            <div className="h-4 w-24 bg-gray-200 dark:bg-gray-700 rounded" />
+            <div className="h-8 w-28 bg-gray-200 dark:bg-gray-700 rounded-full" />
           </div>
-          <div className="rounded-xl border overflow-hidden">
-            <div className="h-10 bg-gray-50 border-b" />
+          <div className="rounded-xl border overflow-hidden dark:border-gray-700">
+            <div className="h-10 bg-gray-50 border-b dark:border-gray-700 dark:bg-gray-800" />
             {Array.from({ length: rows }).map((_, j) => (
-              <div key={j} className="h-12 border-t bg-white flex items-center px-4 gap-4">
-                <div className="h-3 flex-1 bg-gray-100 rounded" />
-                <div className="h-3 w-24 bg-gray-100 rounded" />
+              <div
+                key={j}
+                className="h-12 border-t bg-white dark:border-gray-800 dark:bg-gray-900 flex items-center px-4 gap-4"
+              >
+                <div className="h-3 flex-1 bg-gray-100 dark:bg-gray-800 rounded" />
+                <div className="h-3 w-24 bg-gray-100 dark:bg-gray-800 rounded" />
               </div>
             ))}
           </div>
@@ -393,16 +420,16 @@ function AdminsSection({
         {isAdmin && (
           <button
             onClick={onAdd}
-            className="flex items-center gap-2 rounded-full bg-black px-4 py-2 text-sm text-white hover:bg-gray-800"
+            className="flex items-center gap-2 rounded-full bg-black px-4 py-2 text-sm text-white hover:bg-gray-800 dark:bg-gray-700 dark:hover:bg-gray-600"
           >
             <FiPlus /> Add Admin
           </button>
         )}
       </div>
 
-      <div className="rounded-xl border overflow-hidden">
+      <div className="rounded-xl border overflow-hidden dark:border-gray-700">
         <table className="w-full text-sm">
-          <thead className="bg-gray-50 text-gray-500">
+          <thead className="bg-gray-50 text-gray-500 dark:bg-gray-800 dark:text-gray-400">
             <tr>
               <th className="px-4 py-3 text-left">Andrew ID</th>
               <th className="px-4 py-3 text-left">Role</th>
@@ -420,7 +447,7 @@ function AdminsSection({
               admins.map((admin, i) => {
                 const isSelf = admin.user_id === myDbUserId;
                 return (
-                  <tr key={i} className="border-t">
+                  <tr key={i} className="border-t dark:border-gray-700">
                     <td className="px-4 py-3">
                       {admin.andrew_id}
                       {isSelf && <span className="ml-2 text-xs text-gray-400">(you)</span>}
@@ -470,16 +497,16 @@ function CategoriesSection({
         {canManage && (
           <button
             onClick={onAdd}
-            className="flex items-center gap-2 rounded-full bg-black px-4 py-2 text-sm text-white hover:bg-gray-800"
+            className="flex items-center gap-2 rounded-full bg-black px-4 py-2 text-sm text-white hover:bg-gray-800 dark:bg-gray-700 dark:hover:bg-gray-600"
           >
             <FiPlus /> Add Category
           </button>
         )}
       </div>
 
-      <div className="rounded-xl border overflow-hidden">
+      <div className="rounded-xl border overflow-hidden dark:border-gray-700">
         <table className="w-full text-sm">
-          <thead className="bg-gray-50 text-gray-500">
+          <thead className="bg-gray-50 text-gray-500 dark:bg-gray-800 dark:text-gray-400">
             <tr>
               <th className="px-4 py-3 text-left">Name</th>
               {canManage && <th className="px-4 py-3 text-right">Actions</th>}
@@ -494,7 +521,7 @@ function CategoriesSection({
               </tr>
             ) : (
               categories.map((cat) => (
-                <tr key={cat.id} className="border-t">
+                <tr key={cat.id} className="border-t dark:border-gray-700">
                   <td className="px-4 py-3">{cat.name}</td>
                   {canManage && (
                     <td className="px-4 py-3 text-right">
@@ -536,7 +563,7 @@ function ICalSection({
         <h2 className="font-medium">iCal Links</h2>
         <button
           onClick={onAdd}
-          className="flex items-center gap-2 rounded-full bg-black px-4 py-2 text-sm text-white hover:bg-gray-800"
+          className="flex items-center gap-2 rounded-full bg-black px-4 py-2 text-sm text-white hover:bg-gray-800 dark:bg-gray-700 dark:hover:bg-gray-600"
         >
           <FiPlus /> Add iCal Link
         </button>
@@ -546,9 +573,9 @@ function ICalSection({
         events.
       </p>
 
-      <div className="rounded-xl border overflow-hidden">
-        <table className="w-full text-sm">
-          <thead className="bg-gray-50 text-gray-500">
+      <div className="rounded-xl border overflow-hidden dark:border-gray-700">
+        <table className={STACKED_TABLE}>
+          <thead className="bg-gray-50 text-gray-500 dark:bg-gray-800 dark:text-gray-400">
             <tr>
               <th className="px-4 py-3 text-left">Calendar URL</th>
               <th className="px-4 py-3 text-left">Category</th>
@@ -565,7 +592,7 @@ function ICalSection({
               </tr>
             ) : (
               calendarSources.map((cs) => (
-                <tr key={cs.id} className="border-t">
+                <tr key={cs.id} className="border-t dark:border-gray-700">
                   <td className="px-4 py-3 text-gray-500 max-w-xs">
                     <div className="flex items-center gap-2">
                       <span className="truncate" title={cs.url}>
@@ -586,7 +613,8 @@ function ICalSection({
                   <td className="px-4 py-3 text-gray-500">
                     {cs.category_id ? (categoryMap.get(cs.category_id) ?? "-") : "-"}
                   </td>
-                  <td className="px-4 py-3 text-center">
+                  <td className="px-4 py-3 md:text-center">
+                    <span className="mr-2 align-super text-gray-500 md:hidden">Active</span>
                     <Toggle
                       active={cs.active}
                       onClick={() => onToggle(cs)}
@@ -617,6 +645,7 @@ function EventsSection({
   allowedCategoryId,
   search,
   onSearchChange,
+  onAdd,
   onDelete,
 }: {
   events: EventOccurrence[];
@@ -624,6 +653,7 @@ function EventsSection({
   allowedCategoryId: number | null;
   search: string;
   onSearchChange: (val: string) => void;
+  onAdd: () => void;
   onDelete: (event: EventOccurrence) => void;
 }) {
   const categoryMap = useMemo(() => new Map(categories.map((c) => [c.id, c.name])), [categories]);
@@ -632,6 +662,12 @@ function EventsSection({
     <section className="mb-12">
       <div className="flex items-center justify-between mb-3">
         <h2 className="font-medium">Events</h2>
+        <button
+          onClick={onAdd}
+          className="flex items-center gap-2 rounded-full bg-black px-4 py-2 text-sm text-white hover:bg-gray-800 dark:bg-gray-700 dark:hover:bg-gray-600"
+        >
+          <FiPlus /> Add Event
+        </button>
       </div>
 
       <div className="relative mb-4">
@@ -640,13 +676,13 @@ function EventsSection({
           placeholder="Search events"
           value={search}
           onChange={(e) => onSearchChange(e.target.value)}
-          className="w-full rounded-full border bg-gray-50 py-2 pl-10 pr-4 text-sm focus:outline-none"
+          className="w-full rounded-full border bg-gray-50 dark:border-gray-700 dark:bg-gray-800 py-2 pl-10 pr-4 text-sm focus:outline-none"
         />
       </div>
 
-      <div className="rounded-xl border overflow-hidden">
-        <table className="w-full text-sm">
-          <thead className="bg-gray-50 text-gray-500">
+      <div className="rounded-xl border overflow-hidden dark:border-gray-700">
+        <table className={STACKED_TABLE}>
+          <thead className="bg-gray-50 text-gray-500 dark:bg-gray-800 dark:text-gray-400">
             <tr>
               <th className="px-4 py-3 text-left">Event Title</th>
               <th className="px-4 py-3 text-left">Category</th>
@@ -664,7 +700,7 @@ function EventsSection({
               </tr>
             ) : (
               events.map((event) => (
-                <tr key={event.id} className="border-t">
+                <tr key={event.id} className="border-t dark:border-gray-700">
                   <td className="px-4 py-3">{event.title}</td>
                   <td className="px-4 py-3 text-gray-500">
                     {event.category_id
@@ -750,21 +786,25 @@ function AddAdminModal({
       <h2 className="text-lg font-semibold mb-4">Add Admin</h2>
       <div className="space-y-4">
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">Andrew ID</label>
+          <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+            Andrew ID
+          </label>
           <input
             type="text"
             value={andrewId}
             onChange={(e) => setAndrewId(e.target.value)}
             placeholder="e.g. jdoe"
-            className="w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+            className="w-full rounded-lg border px-3 py-2 text-sm dark:border-gray-600 dark:bg-gray-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
           />
         </div>
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">Role</label>
+          <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+            Role
+          </label>
           <select
             value={role}
             onChange={(e) => setRole(e.target.value)}
-            className="w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+            className="w-full rounded-lg border px-3 py-2 text-sm dark:border-gray-600 dark:bg-gray-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
           >
             <option value="admin">Admin</option>
             <option value="manager">Manager</option>
@@ -774,14 +814,14 @@ function AddAdminModal({
         <div className="flex justify-end gap-3 pt-2">
           <button
             onClick={handleClose}
-            className="rounded-lg border px-4 py-2 text-sm text-gray-600 hover:bg-gray-50"
+            className="rounded-lg border px-4 py-2 text-sm text-gray-600 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-800"
           >
             Cancel
           </button>
           <button
             onClick={handleSubmit}
             disabled={loading}
-            className="rounded-lg bg-black px-4 py-2 text-sm text-white hover:bg-gray-800 disabled:opacity-50"
+            className="rounded-lg bg-black px-4 py-2 text-sm text-white hover:bg-gray-800 dark:bg-gray-700 dark:hover:bg-gray-600 disabled:opacity-50"
           >
             {loading ? "Adding..." : "Add Admin"}
           </button>
@@ -837,15 +877,19 @@ function EditAdminModal({
       {admin && (
         <div className="space-y-4">
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Andrew ID</label>
-            <p className="text-sm text-gray-600">{admin.andrew_id}</p>
+            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+              Andrew ID
+            </label>
+            <p className="text-sm text-gray-600 dark:text-gray-300">{admin.andrew_id}</p>
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Role</label>
+            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+              Role
+            </label>
             <select
               value={role}
               onChange={(e) => setRole(e.target.value)}
-              className="w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="w-full rounded-lg border px-3 py-2 text-sm dark:border-gray-600 dark:bg-gray-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
             >
               <option value="admin">Admin</option>
               <option value="manager">Manager</option>
@@ -853,11 +897,13 @@ function EditAdminModal({
           </div>
           {categories.length > 0 && (
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Category</label>
+              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                Category
+              </label>
               <select
                 value={categoryId ?? ""}
                 onChange={(e) => setCategoryId(e.target.value ? Number(e.target.value) : undefined)}
-                className="w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="w-full rounded-lg border px-3 py-2 text-sm dark:border-gray-600 dark:bg-gray-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
               >
                 <option value="">All categories</option>
                 {categories.map((cat) => (
@@ -872,14 +918,14 @@ function EditAdminModal({
           <div className="flex justify-end gap-3 pt-2">
             <button
               onClick={onClose}
-              className="rounded-lg border px-4 py-2 text-sm text-gray-600 hover:bg-gray-50"
+              className="rounded-lg border px-4 py-2 text-sm text-gray-600 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-800"
             >
               Cancel
             </button>
             <button
               onClick={handleSubmit}
               disabled={loading}
-              className="rounded-lg bg-black px-4 py-2 text-sm text-white hover:bg-gray-800 disabled:opacity-50"
+              className="rounded-lg bg-black px-4 py-2 text-sm text-white hover:bg-gray-800 dark:bg-gray-700 dark:hover:bg-gray-600 disabled:opacity-50"
             >
               {loading ? "Saving..." : "Save Changes"}
             </button>
@@ -895,23 +941,27 @@ function AddICalModal({
   onClose,
   orgId,
   categories,
+  defaultEventType,
   onSuccess,
 }: {
   show: boolean;
   onClose: () => void;
   orgId: number;
   categories: Category[];
+  defaultEventType: string;
   onSuccess: () => Promise<void>;
 }) {
   const [url, setUrl] = useState("");
   const [categoryId, setCategoryId] = useState<string>("");
+  const [eventType, setEventType] = useState(defaultEventType);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
   // Reset category selection when the org changes (categories list changes)
   useEffect(() => {
     setCategoryId(categories.length > 0 && categories[0] ? String(categories[0].id) : "");
-  }, [categories]);
+    setEventType(defaultEventType);
+  }, [categories, defaultEventType]);
 
   const handleSubmit = async () => {
     if (!url.trim()) {
@@ -929,6 +979,7 @@ function AddICalModal({
         gcal_link: url.trim(),
         org_id: String(orgId),
         category_id: categoryId,
+        event_type: eventType,
       });
       setUrl("");
       await onSuccess();
@@ -952,27 +1003,49 @@ function AddICalModal({
       ) : (
         <div className="space-y-4">
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Calendar URL</label>
+            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+              Calendar URL
+            </label>
             <input
               type="url"
               value={url}
               onChange={(e) => setUrl(e.target.value)}
               placeholder="https://calendar.google.com/calendar/ical/..."
-              className="w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="w-full rounded-lg border px-3 py-2 text-sm dark:border-gray-600 dark:bg-gray-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
             />
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Category</label>
+            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+              Category
+            </label>
             <select
               value={categoryId}
               onChange={(e) => setCategoryId(e.target.value)}
-              className="w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="w-full rounded-lg border px-3 py-2 text-sm dark:border-gray-600 dark:bg-gray-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
             >
               {categories.map((cat) => (
                 <option key={cat.id} value={cat.id}>
                   {cat.name}
                 </option>
               ))}
+            </select>
+          </div>
+          <div>
+            <label
+              htmlFor="ical-event-type"
+              className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1"
+            >
+              Event type
+            </label>
+            <select
+              id="ical-event-type"
+              value={eventType}
+              onChange={(e) => setEventType(e.target.value)}
+              className="w-full rounded-lg border px-3 py-2 text-sm dark:border-gray-600 dark:bg-gray-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
+            >
+              <option value="ACADEMIC">Academic</option>
+              <option value="CAREER">Career</option>
+              <option value="CLUB">Club</option>
             </select>
           </div>
           {error && <p className="text-sm text-red-600">{error}</p>}
@@ -982,7 +1055,7 @@ function AddICalModal({
         <button
           onClick={onClose}
           disabled={loading}
-          className="rounded-lg border px-4 py-2 text-sm text-gray-600 hover:bg-gray-50 disabled:opacity-50"
+          className="rounded-lg border px-4 py-2 text-sm text-gray-600 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-800 disabled:opacity-50"
         >
           Cancel
         </button>
@@ -990,7 +1063,7 @@ function AddICalModal({
           <button
             onClick={handleSubmit}
             disabled={loading}
-            className="rounded-lg bg-black px-4 py-2 text-sm text-white hover:bg-gray-800 disabled:opacity-50"
+            className="rounded-lg bg-black px-4 py-2 text-sm text-white hover:bg-gray-800 dark:bg-gray-700 dark:hover:bg-gray-600 disabled:opacity-50"
           >
             {loading ? "Adding..." : "Import Calendar"}
           </button>
@@ -1046,13 +1119,15 @@ function AddCategoryModal({
       <h2 className="text-lg font-semibold mb-4">Add Category</h2>
       <div className="space-y-4">
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">Name</label>
+          <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+            Name
+          </label>
           <input
             type="text"
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder="e.g. Office Hours"
-            className="w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+            className="w-full rounded-lg border px-3 py-2 text-sm dark:border-gray-600 dark:bg-gray-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
           />
         </div>
         {error && <p className="text-sm text-red-600">{error}</p>}
@@ -1063,14 +1138,14 @@ function AddCategoryModal({
               setError("");
               onClose();
             }}
-            className="rounded-lg border px-4 py-2 text-sm text-gray-600 hover:bg-gray-50"
+            className="rounded-lg border px-4 py-2 text-sm text-gray-600 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-800"
           >
             Cancel
           </button>
           <button
             onClick={handleSubmit}
             disabled={loading}
-            className="rounded-lg bg-black px-4 py-2 text-sm text-white hover:bg-gray-800 disabled:opacity-50"
+            className="rounded-lg bg-black px-4 py-2 text-sm text-white hover:bg-gray-800 dark:bg-gray-700 dark:hover:bg-gray-600 disabled:opacity-50"
           >
             {loading ? "Creating..." : "Create Category"}
           </button>
@@ -1092,6 +1167,12 @@ function DeleteConfirmModal({
   onConfirm: () => Promise<void>;
 }) {
   const [loading, setLoading] = useState(false);
+  const [failed, setFailed] = useState(false);
+
+  const handleClose = () => {
+    setFailed(false);
+    onClose();
+  };
 
   const getMessage = () => {
     if (!target) return "";
@@ -1113,23 +1194,28 @@ function DeleteConfirmModal({
 
   const handleConfirm = async () => {
     setLoading(true);
+    setFailed(false);
     try {
       await onConfirm();
+    } catch (error) {
+      console.error("Failed to delete:", error);
+      setFailed(true);
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <Modal show={show} onClose={onClose}>
+    <Modal show={show} onClose={handleClose}>
       <h2 className="text-lg font-semibold mb-4">
         {target?.type === "org" ? "Delete Organization" : "Confirm Delete"}
       </h2>
-      <p className="text-sm text-gray-600 mb-6">{getMessage()}</p>
+      <p className="text-sm text-gray-600 dark:text-gray-300 mb-6">{getMessage()}</p>
+      {failed && <p className="mb-4 text-sm text-red-600">Could not delete. Try again.</p>}
       <div className="flex justify-end gap-3">
         <button
-          onClick={onClose}
-          className="rounded-lg border px-4 py-2 text-sm text-gray-600 hover:bg-gray-50"
+          onClick={handleClose}
+          className="rounded-lg border px-4 py-2 text-sm text-gray-600 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-800"
         >
           Cancel
         </button>
@@ -1160,7 +1246,7 @@ function IconButton({
     <button
       onClick={onClick}
       disabled={disabled}
-      className="inline-flex items-center justify-center rounded-lg border p-2 text-gray-600 hover:bg-gray-100 disabled:opacity-30 disabled:cursor-not-allowed"
+      className="inline-flex items-center justify-center rounded-lg border p-2 text-gray-600 hover:bg-gray-100 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-700 disabled:opacity-30 disabled:cursor-not-allowed"
     >
       {children}
     </button>
@@ -1181,7 +1267,7 @@ function Toggle({
       onClick={onClick}
       disabled={disabled}
       className={`h-6 w-10 rounded-full p-1 transition inline-flex disabled:opacity-30 disabled:cursor-not-allowed ${
-        active ? "bg-black" : "bg-gray-300"
+        active ? "bg-black dark:bg-gray-500" : "bg-gray-300 dark:bg-gray-700"
       }`}
     >
       <div

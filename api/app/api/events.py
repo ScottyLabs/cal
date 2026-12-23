@@ -83,15 +83,6 @@ def require_json_object():
         return jsonify({"error": "Body must be a JSON object"}), 400
 
 
-# The routes answer any exception with a 500, including the 400/415 that get_json() raises on a bad body, so check it before they run.
-@events_bp.before_request
-def require_json_object():
-    if request.method in ("POST", "PATCH") and not isinstance(
-        request.get_json(silent=True), dict
-    ):
-        return jsonify({"error": "Body must be a JSON object"}), 400
-
-
 def _category_in_org(db, org_id, category_id) -> bool:
     try:
         org_id, category_id = int(org_id), int(category_id)

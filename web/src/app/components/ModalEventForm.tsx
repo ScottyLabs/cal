@@ -39,6 +39,7 @@ import { getCourseOrgs } from "../utils/api/organizations";
 import {
   formatRecurrence,
   toDBRecurrenceEnds,
+  toEventTimes,
   toRRuleFrequency,
   getNthDayOfWeekInMonth,
   isLastWeekdayInMonth,
@@ -50,6 +51,7 @@ interface ModalProps {
   show: boolean;
   onClose: () => void;
   selectedCategory: CategoryOrg;
+  categories?: CategoryOrg[]; // offers a choice, starting from selectedCategory
   eventType?: string; // Optional prop for event type
 }
 
@@ -61,7 +63,14 @@ type EventTypeValue = (typeof eventTypesDict)[EventTypeLabel];
 
 const weekdays = ["S", "M", "T", "W", "T", "F", "S"];
 
-export default function ModalEventForm({ show, onClose, selectedCategory, eventType }: ModalProps) {
+export default function ModalEventForm({
+  show,
+  onClose,
+  selectedCategory: initialCategory,
+  categories = [],
+  eventType,
+}: ModalProps) {
+  const [selectedCategory, setSelectedCategory] = useState(initialCategory);
   const containerRef = useRef<HTMLDivElement>(null);
   const { isSignedIn } = useAuth();
 
@@ -172,7 +181,7 @@ export default function ModalEventForm({ show, onClose, selectedCategory, eventT
 
   const [dateError, setDateError] = useState(false);
   const [startError, setStartError] = useState(false);
-  const [endError, setEndError] = useState(false);
+  const [endError, setEndError] = useState("");
 
   const reset = () => {
     setSelectedEventType("");
@@ -204,7 +213,13 @@ export default function ModalEventForm({ show, onClose, selectedCategory, eventT
     const isTitleInvalid = !title.trim();
     const isDateInvalid = !date;
     const isStartInvalid = !allDay && !startTime;
-    const isEndInvalid = !allDay && !endTime;
+    const newEndError = allDay
+      ? ""
+      : !endTime
+        ? "End time is required"
+        : startTime && endTime.format("HH:mm") < startTime.format("HH:mm")
+          ? "End time is before the start"
+          : "";
     const isLocationInvalid = !location.trim();
 
     setEventTypeError(isEventTypeInvalid);
@@ -212,7 +227,7 @@ export default function ModalEventForm({ show, onClose, selectedCategory, eventT
     setTitleError(isTitleInvalid);
     setDateError(isDateInvalid);
     setStartError(isStartInvalid);
-    setEndError(isEndInvalid);
+    setEndError(newEndError);
     setLocationError(isLocationInvalid);
 
     return !(
@@ -221,40 +236,25 @@ export default function ModalEventForm({ show, onClose, selectedCategory, eventT
       isTitleInvalid ||
       isDateInvalid ||
       isStartInvalid ||
-      isEndInvalid ||
+      newEndError ||
       isLocationInvalid
     );
   };
 
   const handleSubmit = async () => {
-    const isValid = validate();
-    if (!isValid) {
-      alert("Please fill in all required fields.");
-      return;
-    }
+    if (!validate() || !date) return;
     if (!isSignedIn) {
       alert("Please sign in first.");
       return;
     }
 
     try {
+      const times = toEventTimes(date, startTime, endTime, allDay, timezone);
       const payload: EventPayloadType = {
         title: title,
         description: description,
-        start_datetime:
-          date && startTime
-            ? dayjs
-                .tz(date.format("YYYY-MM-DD") + "T" + startTime.format("HH:mm"), timezone)
-                .utc()
-                .toISOString()
-            : null,
-        end_datetime:
-          date && endTime
-            ? dayjs
-                .tz(date.format("YYYY-MM-DD") + "T" + endTime.format("HH:mm"), timezone)
-                .utc()
-                .toISOString()
-            : null,
+        start_datetime: times.start.toISOString(),
+        end_datetime: times.end.toISOString(),
         is_all_day: allDay,
         event_timezone: timezone,
         location: location,
@@ -267,13 +267,6 @@ export default function ModalEventForm({ show, onClose, selectedCategory, eventT
         org_id: selectedCategory.org_id,
         event_tags: selectedTags.map((tag) => tag.name),
       };
-
-      if (allDay && !startTime && !endTime) {
-        payload.start_datetime = date ? dayjs(date).startOf("day").utc().toISOString() : null;
-        payload.end_datetime = date
-          ? dayjs(date).add(1, "day").startOf("day").utc().toISOString()
-          : null;
-      }
 
       if (selectedEventType === "Academic") {
         payload.course_num = courseNum;
@@ -487,12 +480,33 @@ export default function ModalEventForm({ show, onClose, selectedCategory, eventT
         Upload to {selectedCategory.organization_name} - {selectedCategory.name}
       </h2>
 
+      {categories.length > 1 && (
+        <TextField
+          select
+          label="Category"
+          fullWidth
+          size="small"
+          sx={{ mb: 2 }}
+          value={selectedCategory.id}
+          onChange={(e) => {
+            const category = categories.find((c) => c.id === Number(e.target.value));
+            if (category) setSelectedCategory(category);
+          }}
+        >
+          {categories.map((category) => (
+            <MenuItem key={category.id} value={category.id}>
+              {category.name}
+            </MenuItem>
+          ))}
+        </TextField>
+      )}
+
       {/* Event Type */}
       <div className="flex space-x-2 mb-3">
         {["Academic", "Career", "Club"].map((eventType) => (
           <button
             key={eventType}
-            className={`px-3 py-1 rounded text-sm ${
+            className={`px-3 py-1 rounded text-sm text-gray-900 ${
               eventType === selectedEventType ? "bg-blue-400" : "bg-blue-200"
             }`}
             onClick={() => setSelectedEventType(eventType)}
@@ -526,7 +540,7 @@ export default function ModalEventForm({ show, onClose, selectedCategory, eventT
         <InputLabel
           shrink={false}
           sx={{
-            color: "blue",
+            color: "text.secondary",
             fontWeight: 500,
             fontSize: "0.875rem", // Small text (14px)
             "&.Mui-focused": { color: "grey" },
@@ -541,7 +555,7 @@ export default function ModalEventForm({ show, onClose, selectedCategory, eventT
           disableUnderline
           displayEmpty
           sx={{
-            color: "blue",
+            color: "text.secondary",
             fontWeight: 500,
             fontSize: "0.875rem", // Small text (14px)
             "& .MuiSelect-icon": {
@@ -566,9 +580,17 @@ export default function ModalEventForm({ show, onClose, selectedCategory, eventT
 
       {/* Date & Time */}
       <LocalizationProvider dateAdapter={AdapterDayjs}>
-        <Box display="flex" alignItems="center" gap={2} mt={2}>
+        <Box
+          display="flex"
+          flexWrap={{ xs: "wrap", sm: "nowrap" }}
+          alignItems="flex-start"
+          columnGap={{ xs: 1, sm: 2 }}
+          rowGap={2}
+          mt={2}
+        >
           <DatePicker
             label="Date"
+            sx={{ flex: { xs: "1 1 100%", sm: 1 } }}
             value={date}
             onChange={(newDate: Dayjs | null) => {
               setDate(newDate);
@@ -584,6 +606,7 @@ export default function ModalEventForm({ show, onClose, selectedCategory, eventT
           />
 
           <TimePicker
+            sx={{ flex: 1 }}
             label="Start Time"
             value={startTime}
             onChange={(newTime: Dayjs | null) => {
@@ -600,21 +623,22 @@ export default function ModalEventForm({ show, onClose, selectedCategory, eventT
             }}
           />
 
-          <Typography>-</Typography>
+          <Typography mt={2}>-</Typography>
 
           <TimePicker
+            sx={{ flex: 1 }}
             label="End Time"
             value={endTime}
             onChange={(newTime: Dayjs | null) => {
               setEndTime(newTime);
-              setEndError(false);
+              setEndError("");
             }}
             disabled={allDay}
             slotProps={{
               textField: {
                 required: !allDay,
-                error: endError,
-                helperText: endError ? "End time is required" : "",
+                error: !!endError,
+                helperText: endError,
               },
             }}
           />
