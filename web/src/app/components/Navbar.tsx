@@ -239,7 +239,7 @@ export default function Navbar() {
                       shadow-md dark:shadow-lg"
       >
         {/* Left Section */}
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-1 md:gap-3">
           {/* Mobile Hamburger Menu */}
           {isMobile && (
             <button
@@ -248,16 +248,22 @@ export default function Navbar() {
                 window.dispatchEvent(new CustomEvent("toggleMobileSidebar"));
               }}
               aria-label="Toggle sidebar"
-              className="flex items-center justify-center w-10 h-10 rounded-md hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
+              className="-ml-2 flex items-center justify-center w-10 h-10 rounded-md hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
             >
               <FiMenu className="text-gray-600 dark:text-gray-300" size={24} />
             </button>
           )}
 
           {/* CMUCal Title */}
-          <Link href="/" className="flex items-center gap-1 mr-2">
-            <img src="/newLogo.png" alt="CMUCal Logo" className="w-10 h-10 object-contain" />
-            <h1 className="text-xl font-semibold text-gray-800 dark:text-[#E6E8EC]">CMUCal</h1>
+          <Link href="/" className="flex items-center gap-1 md:mr-2">
+            <img
+              src="/newLogo.png"
+              alt="CMUCal Logo"
+              className="w-8 h-8 md:w-10 md:h-10 object-contain"
+            />
+            <h1 className="text-lg md:text-xl font-semibold text-gray-800 dark:text-[#E6E8EC]">
+              CMUCal
+            </h1>
           </Link>
 
           {/* Segmented Selector for Home/Explore - Desktop only */}
@@ -497,10 +503,11 @@ export default function Navbar() {
                 // Show button when no schedules exist
                 <button
                   onClick={() => setShowNewScheduleInput(true)}
-                  className="h-10 px-4 py-2 text-sm font-medium border border-gray-300 rounded-lg bg-white dark:bg-gray-700 dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-600 transition-colors flex items-center gap-2"
+                  aria-label="Create schedule"
+                  className="h-10 px-3 py-2 text-sm font-medium border border-gray-300 rounded-lg bg-white dark:bg-gray-700 dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-600 transition-colors flex items-center gap-2"
                 >
                   <BsCalendar3 className="text-gray-600 dark:text-gray-300" size={16} />
-                  <span>Create Schedule</span>
+                  <span>Create</span>
                 </button>
               ) : (
                 // Show dropdown when schedules exist
@@ -596,7 +603,7 @@ export default function Navbar() {
               )}
 
               {showNewScheduleInput && (
-                <div className="absolute top-full left-0 mt-2 p-3 bg-white dark:bg-gray-800 border rounded-md shadow-lg z-50 min-w-[250px]">
+                <div className="absolute top-full right-0 mt-2 p-3 bg-white dark:bg-gray-800 border rounded-md shadow-lg z-50 min-w-[250px]">
                   <input
                     type="text"
                     value={newScheduleName}
@@ -670,7 +677,7 @@ export default function Navbar() {
           </button>
 
           {/* User Button */}
-          <div className="mx-2 flex flex-col justify-end">
+          <div className="ml-1 md:mx-2 flex flex-col justify-end">
             <UserMenu
               showAdminDashboard={userRole === "manager" || userRole === "admin"}
               onOpenAdminDashboard={handleAdminDashboardRedirect}
