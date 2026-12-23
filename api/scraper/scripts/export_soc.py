@@ -70,7 +70,10 @@ def export_soc(semester_label=None, dry_run=False):
     from scraper.persistence.supabase_agent_run import insert_agent_run
     from scraper.persistence.supabase_categories import ensure_lecture_category
     from scraper.persistence.supabase_events import insert_events
-    from scraper.persistence.supabase_org_course import upsert_courses, upsert_orgs
+    from scraper.persistence.supabase_org_course import (
+        upsert_course_orgs,
+        upsert_courses,
+    )
     from scraper.persistence.supabase_recurrence import replace_recurrence_rules
     from scraper.persistence.supabase_writer import get_supabase
 
@@ -83,7 +86,7 @@ def export_soc(semester_label=None, dry_run=False):
 
     # orgs + courses
     orgs, courses = build_orgs_and_courses(resources)
-    org_id_by_key = upsert_orgs(db, orgs)
+    org_id_by_key = upsert_course_orgs(db, orgs)
     upsert_courses(db, courses, org_id_by_key)
     print(f"[ok] {len(orgs)} orgs and {len(courses)} courses")
 
