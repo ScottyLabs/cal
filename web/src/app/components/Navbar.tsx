@@ -15,7 +15,7 @@ import { useEventState } from "../../context/EventStateContext";
 import { useAuth } from "~/context/AuthContext";
 import { useUser } from "~/context/UserContext";
 
-import { ConnectGoogleButton } from "./ConnectGoogleButton";
+import { useConnectGoogle } from "./useConnectGoogle";
 import UserMenu from "./UserMenu";
 
 import MenuItem from "@mui/material/MenuItem";
@@ -48,6 +48,7 @@ export default function Navbar() {
   const [isCreatingSchedule, setIsCreatingSchedule] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
   const isMobile = useIsMobile();
+  const google = useConnectGoogle();
 
   const { isSignedIn } = useAuth();
   const router = useRouter();
@@ -691,7 +692,13 @@ export default function Navbar() {
           {/* Desktop: Connect Google, Upload, Dark Mode */}
           {!isMobile && (
             <>
-              <div className="mx-2">{isSignedIn && <ConnectGoogleButton />}</div>
+              <button
+                onClick={google.open}
+                disabled={google.loading}
+                className="mx-2 h-10 px-4 py-2 text-sm font-medium border border-gray-300 rounded-lg bg-white dark:bg-gray-700 dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-600 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                {google.label}
+              </button>
               {/* Dark Mode Toggle */}
               {mounted && (
                 <button
@@ -724,10 +731,12 @@ export default function Navbar() {
             <UserMenu
               showAdminDashboard={userRole === "manager" || userRole === "admin"}
               onOpenAdminDashboard={handleAdminDashboardRedirect}
+              google={isMobile ? google : undefined}
             />
           </div>
         </div>
       </nav>
+      {google.modals}
     </>
   );
 }

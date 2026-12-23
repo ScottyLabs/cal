@@ -1,8 +1,8 @@
 "use client";
 
-// Account menu in the navbar: who is signed in, admin dashboard, sign out.
+// Account menu in the navbar.
 import { Menu, MenuButton, MenuItem, MenuItems } from "@headlessui/react";
-import { FiLogOut } from "react-icons/fi";
+import { FiCalendar, FiLogOut } from "react-icons/fi";
 import { GrUserManager } from "react-icons/gr";
 
 import { useAuth } from "~/context/AuthContext";
@@ -10,10 +10,11 @@ import { useAuth } from "~/context/AuthContext";
 type Props = {
   showAdminDashboard: boolean;
   onOpenAdminDashboard: () => void;
+  google?: { label: string; loading: boolean; open: () => void };
 };
 
 const ITEM =
-  "flex w-full items-center gap-3 px-4 py-2 text-left text-sm text-gray-700 data-[focus]:bg-gray-100 dark:text-gray-200 dark:data-[focus]:bg-[#232733]";
+  "flex w-full items-center gap-3 px-4 py-2 text-left text-sm text-gray-700 data-[focus]:bg-gray-100 data-[disabled]:opacity-50 dark:text-gray-200 dark:data-[focus]:bg-[#232733]";
 
 function initials(name?: string, email?: string): string {
   const source = [name?.trim(), email?.split("@")[0]].find(Boolean) ?? "?";
@@ -23,7 +24,7 @@ function initials(name?: string, email?: string): string {
   return letters.toUpperCase();
 }
 
-export default function UserMenu({ showAdminDashboard, onOpenAdminDashboard }: Props) {
+export default function UserMenu({ showAdminDashboard, onOpenAdminDashboard, google }: Props) {
   const { user, signOut } = useAuth();
 
   if (!user) return null;
@@ -48,6 +49,17 @@ export default function UserMenu({ showAdminDashboard, onOpenAdminDashboard }: P
         {showAdminDashboard && (
           <MenuItem as="button" type="button" onClick={onOpenAdminDashboard} className={ITEM}>
             <GrUserManager /> Open Admin Dashboard
+          </MenuItem>
+        )}
+        {google && (
+          <MenuItem
+            as="button"
+            type="button"
+            disabled={google.loading}
+            onClick={google.open}
+            className={ITEM}
+          >
+            <FiCalendar /> {google.label}
           </MenuItem>
         )}
         <MenuItem as="button" type="button" onClick={() => void signOut()} className={ITEM}>
