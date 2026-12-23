@@ -165,14 +165,14 @@ def revoke_user_google_credentials():
     creds = session.get("credentials")
     if not creds:
         return
-    token = creds.get("token")
-    if token:
-        # Revoke the token via Google's API
-        requests.post(
-            "https://oauth2.googleapis.com/revoke",
-            params={"token": token},
-            headers={"content-type": "application/x-www-form-urlencoded"},
-        )
+    # Revoking the refresh token ends the whole grant; the access token may have expired.
+    resp = requests.post(
+        "https://oauth2.googleapis.com/revoke",
+        data={"token": creds.get("refresh_token") or creds["token"]},
+        timeout=10,
+    )
+    # 400 means the token is already revoked or expired
+    if resp.status_code != 400:
+        resp.raise_for_status()
 
-    # Clear credentials from session
     session.pop("credentials", None)

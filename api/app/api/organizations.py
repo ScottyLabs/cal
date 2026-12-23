@@ -47,7 +47,6 @@ from app.utils.auth import (
     public,
     site_admin_required,
 )
-from app.utils.course_data import get_course_data
 
 log = logging.getLogger(__name__)
 
@@ -259,22 +258,6 @@ def get_club_orgs():
         return jsonify({"error": "Internal server error"}), 500
 
 
-@orgs_bp.route("/get_courses", methods=["GET"])
-@public
-def get_courses_from_soc():
-    """
-    Endpoint to fetch course data from the JSON file.
-    To update the JSON file, follow the instructions in the README in the rust directory.
-    """
-    try:
-        courses = get_course_data()
-        return jsonify(courses), 200
-    except FileNotFoundError as e:
-        return jsonify({"error": str(e)}), 404
-    except Exception:
-        return jsonify({"error": "An error occurred while fetching course data."}), 500
-
-
 @orgs_bp.route("/create_org", methods=["POST"])
 @site_admin_required
 def create_org_record():
@@ -389,8 +372,9 @@ def delete_events_and_deactivate_calendar(org_id: int, calendar_source_id: int):
             }
         ), 200
 
-    except ValueError as e:
-        return jsonify({"error": str(e)}), 404
+    except ValueError:
+        log.exception("delete_events_and_deactivate_calendar found no source")
+        return jsonify({"error": "Calendar source not found"}), 404
 
     except Exception:
         log.exception("delete_events_and_deactivate_calendar failed")

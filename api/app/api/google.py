@@ -62,13 +62,12 @@ def authorize():
 
 @google_bp.route("/unauthorize", methods=["DELETE", "OPTIONS"])
 def unauthorize_google():
-    # your logic to revoke credentials, e.g.:
     try:
         revoke_user_google_credentials()
         return jsonify({"message": "Google account unauthorized"}), 200
-    except Exception as e:
+    except Exception:
         log.exception("unauthorize_google failed")
-        return jsonify({"error": str(e)}), 400
+        return jsonify({"error": "Could not disconnect Google"}), 502
 
 
 @google_bp.route("/oauth/callback")
