@@ -10,8 +10,8 @@
 
 ## Development Environment
 
-1. Work from `api/` in the dev shell.
-1. Dry run first: `python -m scraper.scripts.export_soc --semester Fall_26 --dry-run`
+1. Work from `api/`.
+1. Dry run first: `uv run python -m scraper.scripts.export_soc --semester Fall_26 --dry-run`
    - `--semester` accepts `Spring_xx`, `Fall_xx`, `Summer1_xx`, `Summer2_xx`; it defaults to the semester in session. Semester dates live in `scraper/helpers/semester.py`.
 1. Run without `--dry-run` to write. Needs `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` and `API_BASE_URL` (e.g. `https://api.cmucal.com`). Reruns are safe.
 
@@ -29,11 +29,11 @@ curl -X DELETE http://localhost:5001/api/events/batch_delete_events_by_params \
 
 # Old README
 
-Run it from `api/scraper` in the dev shell, which installs the dependencies.
+Run it from `api/scraper`.
 
 Then create a file `config.ini` that contains the link to the MONGO database in the format seen in `config.ini.example`.
 
-Then launch the scraper: `python3 main.py`
+Then launch the scraper: `uv run python main.py`
 
 ______________________________________________________________________
 

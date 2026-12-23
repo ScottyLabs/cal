@@ -1,0 +1,21 @@
+{
+  "tasks": {
+    "dev": {
+      "description": "Run the API and the website",
+      "command": "deno run -A scripts/dev.ts"
+    },
+    "test": {
+      "description": "Run the website and API tests",
+      "command": "deno task --cwd web test --run && unset SUPABASE_DB_URL && cd api && uv run --locked --extra dev pytest -q"
+    },
+    "format": {
+      "description": "Format the code the way CI expects",
+      "command": "deno run -A --no-lock npm:oxfmt@0.68.0 web/src scripts && uvx ruff@0.17.3 format api"
+    },
+    "migrate": {
+      "description": "Apply new migrations to the shared dev database",
+      "command": "deno run -A scripts/dev.ts migrate"
+    }
+  },
+  "exclude": [".scottylabs", "web"]
+}

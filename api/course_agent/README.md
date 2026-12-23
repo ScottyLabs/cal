@@ -58,7 +58,7 @@ ______________________________________________________________________
 
 ### 1. Install dependencies
 
-The dev shell installs them.
+`uv run` installs them the first time you use it.
 
 ### 2. Environment Variables
 
@@ -78,7 +78,7 @@ SERPER_API_KEY=...
 
 ### 3. Run the command in `api/`
 
-`python -m course_agent.scripts.run_all_courses`
+`uv run python -m course_agent.scripts.run_all_courses`
 
 ## Trouble shooting
 

@@ -1,44 +1,68 @@
 # Getting Started
 
-Run the CMU Cal frontend and backend on your laptop.
+Run CMU Cal on your laptop. After a one-time setup, everything is one command: `deno task dev`.
 
-## 1. Join the org
+## One-time setup
 
-1. [Sign up on git.cmu.dev](https://git.cmu.dev/user/sign_up) and add an SSH key to your account.
-1. [Join the CMU Cal team through governance](https://git.cmu.dev/ScottyLabs/governance#joining-a-team).
+1. **Get access.** [Sign up on git.cmu.dev](https://git.cmu.dev/user/sign_up), add an SSH key, and [join the CMU Cal team through governance](https://git.cmu.dev/ScottyLabs/governance#joining-a-team).
 
-## 2. Prerequisites
+1. **Install the tools.** On macOS, or on Linux with [Homebrew](https://brew.sh):
 
-Install Lix by following kennel's [local development guide](https://docs.kennel.scottylabs.org/guides/local-development/#installing-nix). The dev shell provides Node 22, Python, uv, and the OpenBao and secretspec CLIs.
+   ```bash
+   brew install deno uv openbao secretspec
+   ```
 
-## 3. Secrets
+   On Windows, install [Deno](https://docs.deno.com/runtime/getting_started/installation/) and [uv](https://docs.astral.sh/uv/getting-started/installation/), then put `bao` and `secretspec` on your PATH from the [OpenBao](https://github.com/openbao/openbao/releases) and [secretspec](https://github.com/cachix/secretspec/releases) releases.
 
-Dev secrets live in OpenBao. Once governance has added you to the CMU Cal team, log in as described in kennel's [secrets guide](https://docs.kennel.scottylabs.org/guides/secrets/#local-development). Then clone the repository and enter the dev shell:
+1. **Clone the repository.**
+
+   ```bash
+   git clone git@git.cmu.dev:ScottyLabs/cal.git
+   cd cal
+   ```
+
+## Commands
+
+Run these from the repository root.
+
+| Command | What it does |
+| -- | -- |
+| `deno task dev` | Runs the site and the API. Ctrl-C stops both. |
+| `deno task test` | Runs the tests. The ones that need a database are skipped, and CI runs them. |
+| `deno task format` | Formats the code. Run it before you commit. |
+| `deno task migrate` | Updates the dev database when a pull request adds a migration. |
+
+The first `deno task dev` opens a browser to log in with your CMU account, then installs the dependencies, which takes a minute or two. Later runs start in seconds. The site is at http://localhost:3000 and reloads as you edit.
+
+If you know npm, Deno works the same way: `npm run dev` is `deno task dev`, and `npm install <package>` is `deno add npm:<package>` in `web/`. For Python, run `uv add <package>` in `api/`.
+
+## Making a change
 
 ```bash
-git clone git@git.cmu.dev:ScottyLabs/cal.git
-cd cal
-nix develop
+git switch main && git pull
+git switch -c my-change
+# edit, then
+deno task format && deno task test
+git add -A && git commit -m "fix: say what changed"
+git push -u origin my-change
 ```
 
-## 4. Run
+Then open a pull request from the link that `git push` prints. Start commit messages with a type such as `feat:`, `fix:` or `docs:`. Merging to `main` deploys to [cmucal.com](https://cmucal.com).
 
-```bash
-pitchfork start --local
-```
+Everyone shares one dev database, so ask the tech lead before undoing a migration, and never point a local checkout at production.
 
-This starts the API on http://localhost:8080, the frontend on http://localhost:3000, and the [Ricochet](https://docs.kennel.scottylabs.org/guides/local-development/#oauth-relay) relay that sign-in through ScottyLabs Keycloak goes through. Open http://localhost:3000 and sign in with your CMU account. Kennel's [local development guide](https://docs.kennel.scottylabs.org/guides/local-development/#local-services) covers following and stopping the processes.
+## Without OpenBao
 
-## 5. Migrations
-
-When a pull request adds an Alembic migration, run `migrate` in the dev shell.
-
-Everyone shares one dev database. Ask the tech lead before running `migrate-down`, and keep local checkouts off the production database.
+If you are not on the team in governance yet, ask the tech lead for a `.env` file and put it in the repository root. `deno task dev` then skips the login and uses that file, so you only need Deno and uv. Never commit it.
 
 ## Troubleshooting
 
 | Symptom | Fix |
 | -- | -- |
-| secretspec reports permission denied | Your OpenBao token expired, so run the login command again. If it still fails, governance has not added you to the CMU Cal team yet. |
-| Sign-in ends on a connection error at `localhost:8090` | Ricochet is not running. `pitchfork status` shows whether it started. |
-| Pages load but data never does | Some CMU networks block outbound Postgres. Try CMU-SECURE, eduroam, or a hotspot. |
+| Login works, but secretspec reports permission denied | Governance has not added you to the CMU Cal team yet. |
+| Pages load, but data never does | Some CMU networks block outbound Postgres. Try CMU-SECURE, eduroam, or a hotspot. |
+| `Port 8090 is in use` | Another `deno task dev` is still running. Stop it first. |
+
+## Nix (optional)
+
+CI and deployment use Nix, but you do not need it to work on CMU Cal. With it, `nix develop` provides every tool above plus the git hooks CI runs. To run them all, start a local database with `pitchfork start postgres-setup`, then run `prek run --all-files`. Kennel's [local development guide](https://docs.kennel.scottylabs.org/guides/local-development/) covers installing it.
