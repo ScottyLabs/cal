@@ -22,7 +22,6 @@ import MenuItem from "@mui/material/MenuItem";
 import FormControl from "@mui/material/FormControl";
 import Select, { SelectChangeEvent } from "@mui/material/Select";
 import axios, { AxiosError } from "axios";
-import { getUserID } from "../utils/api/users";
 import { api, API_BASE_URL } from "../utils/api/api";
 import { fetchRole } from "../utils/authService";
 
@@ -38,7 +37,6 @@ export default function Navbar() {
   const { openPreUpload } = useEventState();
   const { currentScheduleId, setCurrentScheduleId } = useUser();
   const [selectedCategory, setSelectedCategory] = useState(null);
-  const [userId, setUserId] = useState<string | number>("n/a");
   const pathname = usePathname();
   const newScheduleRef = useRef<HTMLDivElement | null>(null);
 
@@ -212,23 +210,16 @@ export default function Navbar() {
       if (!isSignedIn) return;
 
       try {
-        const { user_id: id } = await getUserID();
-        if (id) {
-          setUserId(id);
+        // Parallel API calls for faster loading
+        const [schedulesResponse, role] = await Promise.all([
+          axios.get<Array<{ id: number; name: string }>>(`${API_BASE_URL}/users/schedules`, {
+            withCredentials: true,
+          }),
+          fetchRole(),
+        ]);
 
-          // Parallel API calls for faster loading
-          const [schedulesResponse, role] = await Promise.all([
-            axios.get<Array<{ id: number; name: string }>>(`${API_BASE_URL}/users/schedules`, {
-              withCredentials: true,
-            }),
-            fetchRole(),
-          ]);
-
-          setSchedules(schedulesResponse.data);
-          setUserRole(role);
-        } else {
-          console.error("Failed to retrieve the signed-in user's id");
-        }
+        setSchedules(schedulesResponse.data);
+        setUserRole(role);
       } catch (error) {
         console.error("Error fetching user data:", error);
       } finally {
@@ -255,11 +246,8 @@ export default function Navbar() {
     };
   }, [showNewScheduleInput]);
 
-  if (!userId) {
-    return <div>Loading...</div>;
-  }
   // Render navbar immediately, show skeleton for schedule selector
-  // Only show loading if we haven't fetched userId yet, or if we have schedules but no currentScheduleId
+  // Only show loading until the schedules have loaded, or if we have schedules but no currentScheduleId
   const isLoading = schedulesLoading || (schedules.length > 0 && currentScheduleId === null);
 
   const handleAdminDashboardRedirect = () => {

@@ -1007,14 +1007,11 @@ class UserSavedEvent(Base):
             name="user_saved_events_schedule_id_fkey",
         ),
         PrimaryKeyConstraint("user_id", "event_id", name="user_saved_events_pkey"),
-        UniqueConstraint(
-            "google_event_id", name="user_saved_events_google_event_id_key"
-        ),
     )
 
     user_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
     event_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
-    google_event_id: Mapped[str] = mapped_column(Text)
+    google_event_id: Mapped[Optional[str]] = mapped_column(Text)
     saved_at: Mapped[datetime.datetime] = mapped_column(
         DateTime(True), server_default=text("now()")
     )

@@ -12,6 +12,22 @@ import type { AxiosResponse } from "axios";
 
 export const fetchEvent = (eventId: number) => apiGet<EventType>(`/events/${eventId}`);
 
+export type EventFilters = {
+  term: string;
+  tags: string; // comma-separated ids
+  date: string; // YYYY-MM-DD
+  event_type: string | null;
+  page: number;
+};
+
+export const EVENTS_PER_PAGE = 20;
+
+export const fetchEvents = (filters: EventFilters, signal: AbortSignal) =>
+  apiGet<{ events: EventType[]; total: number }>("/events/", {
+    params: { ...filters, limit: EVENTS_PER_PAGE },
+    signal,
+  });
+
 export const fetchTagsForEvent = (eventId: number) => apiGet<TagType[]>(`/events/${eventId}/tags`);
 
 export const fetchAllTags = () => apiGet<TagType[]>(`/events/tags`);

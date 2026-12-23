@@ -20,7 +20,7 @@ type Props = {
 
 const Calendar: FC<Props> = ({ events }) => {
   // Define state with EventInput type
-  const { gcalEvents } = useGcalEvents();
+  const { gcalEvents, cmuCalendarId } = useGcalEvents();
   const { openDetails } = useEventState();
   const isMobile = useIsMobile();
 
@@ -28,6 +28,8 @@ const Calendar: FC<Props> = ({ events }) => {
 
   // First add gcalEvents (lower priority)
   gcalEvents.forEach((event) => {
+    // That calendar holds Google's copies of added events, which are in `events`.
+    if (event.extendedProps.calendarId === cmuCalendarId) return;
     // mergedEventsMap.set(event.id as string, event);
     const key = event.id?.toString() || `${event.title}-${String(event.start)}`;
     mergedEventsMap.set(key, event);

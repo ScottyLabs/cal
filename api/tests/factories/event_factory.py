@@ -4,7 +4,7 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-from app.models.models import Event
+from app.models.models import Event, EventOccurrence
 
 
 @pytest.fixture
@@ -51,3 +51,28 @@ def event_factory(db, org_factory, category_factory):
 
     create_event.create_batch = create_batch
     return create_event
+
+
+@pytest.fixture
+def occurrence_factory(db):
+    def create_occurrence(event_id, start, length=timedelta(hours=1)):
+        event = db.get(Event, event_id)
+        occurrence = EventOccurrence(
+            event_id=event.id,
+            org_id=event.org_id,
+            category_id=event.category_id,
+            title=event.title,
+            description=event.description,
+            location=event.location,
+            source_url=event.source_url,
+            start_datetime=start,
+            end_datetime=start + length,
+            is_all_day=event.is_all_day,
+            recurrence="ONETIME",
+            event_saved_at=start,
+        )
+        db.add(occurrence)
+        db.flush()
+        return occurrence
+
+    return create_occurrence
