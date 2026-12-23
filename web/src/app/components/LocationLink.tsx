@@ -1,5 +1,4 @@
-// What imports put in the location of an event that has no findable place: placeholders, online
-// events, and course sections that only name their campus's city.
+// What imports put in the location of an event that has no findable place: placeholders, online events, and course sections that only name their campus's city.
 const NOT_A_PLACE =
   /^(see |tb[ad]\b|dnm\b|n\/a\b|virtual\b|online\b|remote\b|zoom\b|unknown\b|no location\b)|^[^,]+, (Pennsylvania|New York|California|District of Columbia|Qatar|Rwanda|Portugal)\b/i;
 
