@@ -394,9 +394,10 @@ export default function Navbar() {
                           "& .delete-icon": {
                             opacity: 0,
                           },
-                          "&:hover .delete-icon": {
-                            opacity: 1,
-                          },
+                          "&:hover .delete-icon, &.Mui-focusVisible .delete-icon, & .delete-icon:focus-visible":
+                            {
+                              opacity: 1,
+                            },
                         }}
                       >
                         <div className="flex items-center justify-between w-full gap-2">
@@ -407,6 +408,8 @@ export default function Navbar() {
                             </span>
                           </div>
                           <button
+                            type="button"
+                            aria-label={`Delete schedule ${schedule.name}`}
                             className="delete-icon transition-opacity"
                             onClick={(e) => handleDeleteSchedule(schedule.id, schedule.name, e)}
                           >
@@ -565,18 +568,7 @@ export default function Navbar() {
                     }}
                   >
                     {schedules.map((schedule) => (
-                      <MenuItem
-                        key={schedule.id}
-                        value={String(schedule.id)}
-                        sx={{
-                          "& .delete-icon": {
-                            opacity: 0,
-                          },
-                          "&:hover .delete-icon": {
-                            opacity: 1,
-                          },
-                        }}
-                      >
+                      <MenuItem key={schedule.id} value={String(schedule.id)}>
                         <div className="flex items-center justify-between w-full gap-2">
                           <div className="flex items-center gap-2">
                             <BsCalendar3 className="text-gray-600 dark:text-white" size={16} />
@@ -585,7 +577,8 @@ export default function Navbar() {
                             </span>
                           </div>
                           <button
-                            className="delete-icon transition-opacity"
+                            type="button"
+                            aria-label={`Delete schedule ${schedule.name}`}
                             onClick={(e) => handleDeleteSchedule(schedule.id, schedule.name, e)}
                           >
                             <FiTrash2 className="text-gray-400 hover:text-red-500" size={16} />
