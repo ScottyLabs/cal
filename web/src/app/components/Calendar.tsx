@@ -4,7 +4,6 @@ import { FC } from "react";
 import FullCalendar from "@fullcalendar/react";
 import dayGridPlugin from "@fullcalendar/daygrid";
 import timeGridPlugin from "@fullcalendar/timegrid";
-import interactionPlugin from "@fullcalendar/interaction";
 import { EventClickArg, EventInput } from "@fullcalendar/core";
 import { useGcalEvents } from "../../context/GCalEventsContext";
 import { useEventState } from "../../context/EventStateContext";
@@ -82,7 +81,7 @@ const Calendar: FC<Props> = ({ events }) => {
   return (
     <div className={isMobile ? "dark:text-gray-300 h-full" : "p-8 dark:text-gray-300 h-full"}>
       <FullCalendar
-        plugins={[dayGridPlugin, timeGridPlugin, interactionPlugin]}
+        plugins={[dayGridPlugin, timeGridPlugin]}
         initialView="timeGridWeek"
         headerToolbar={{
           left: "today prev,next",
@@ -91,8 +90,20 @@ const Calendar: FC<Props> = ({ events }) => {
         }}
         // events={events}
         events={mergedEvents}
-        editable={true}
-        selectable={true}
+        eventDisplay="block"
+        moreLinkClick="day"
+        moreLinkContent={({ num, text }) => (isMobile ? `+${num}` : text)}
+        views={{
+          dayGridMonth: {
+            dayMaxEvents: true,
+            eventTimeFormat: {
+              hour: "numeric",
+              minute: "2-digit",
+              omitZeroMinute: true,
+              meridiem: "narrow",
+            },
+          },
+        }}
         eventClick={handleEventClick}
         eventContent={FullCalendarCard}
         eventTimeFormat={{ hour: "numeric", minute: "2-digit", meridiem: "short" }}

@@ -5,7 +5,6 @@
     "npm:@emotion/styled@^11.14.0": "11.14.1_@emotion+react@11.14.0_react@19.3.1",
     "npm:@fullcalendar/core@^6.1.15": "6.1.22",
     "npm:@fullcalendar/daygrid@^6.1.15": "6.1.22_@fullcalendar+core@6.1.22",
-    "npm:@fullcalendar/interaction@^6.1.15": "6.1.22_@fullcalendar+core@6.1.22",
     "npm:@fullcalendar/react@^6.1.15": "6.1.22_@fullcalendar+core@6.1.22_react@19.3.1_react-dom@19.3.1",
     "npm:@fullcalendar/timegrid@^6.1.15": "6.1.22_@fullcalendar+core@6.1.22",
     "npm:@headlessui/react@^2.2.4": "2.2.10_react@19.3.1_react-dom@19.3.1",
@@ -423,12 +422,6 @@
     },
     "@fullcalendar/daygrid@6.1.22_@fullcalendar+core@6.1.22": {
       "integrity": "sha512-cpom5+bAvsGG5nX+snsCtpMIyyhAr+QlseD9mhz5Vq7rMBTzx43mSkz6IBvQ3vz5h2idbDmT1cggEn/dzZwt9Q==",
-      "dependencies": [
-        "@fullcalendar/core@6.1.22"
-      ]
-    },
-    "@fullcalendar/interaction@6.1.22_@fullcalendar+core@6.1.22": {
-      "integrity": "sha512-r8Njw8aPNFGRwDjVAh9NTh3ZJib5tcUoLi/BM4uYJt5Cs9tDiirmImaqxhx56hclVFX7ktd5CdaMX0+ArSbm5A==",
       "dependencies": [
         "@fullcalendar/core@6.1.22"
       ]
@@ -2716,7 +2709,6 @@
         "npm:@emotion/styled@^11.14.0",
         "npm:@fullcalendar/core@^6.1.15",
         "npm:@fullcalendar/daygrid@^6.1.15",
-        "npm:@fullcalendar/interaction@^6.1.15",
         "npm:@fullcalendar/react@^6.1.15",
         "npm:@fullcalendar/timegrid@^6.1.15",
         "npm:@headlessui/react@^2.2.4",
