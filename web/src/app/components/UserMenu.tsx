@@ -2,10 +2,12 @@
 
 // Account menu in the navbar.
 import { Menu, MenuButton, MenuItem, MenuItems } from "@headlessui/react";
-import { FiCalendar, FiLogOut } from "react-icons/fi";
+import { useCallback, useState } from "react";
+import { FiCalendar, FiLogOut, FiMessageSquare } from "react-icons/fi";
 import { GrUserManager } from "react-icons/gr";
 
 import { useAuth } from "~/context/AuthContext";
+import FeedbackModal from "./FeedbackModal";
 
 type Props = {
   showAdminDashboard: boolean;
@@ -26,6 +28,8 @@ function initials(name?: string, email?: string): string {
 
 export default function UserMenu({ showAdminDashboard, onOpenAdminDashboard, google }: Props) {
   const { user, signOut } = useAuth();
+  const [feedbackOpen, setFeedbackOpen] = useState(false);
+  const closeFeedback = useCallback(() => setFeedbackOpen(false), []);
 
   if (!user) return null;
 
@@ -62,10 +66,14 @@ export default function UserMenu({ showAdminDashboard, onOpenAdminDashboard, goo
             <FiCalendar /> {google.label}
           </MenuItem>
         )}
+        <MenuItem as="button" type="button" onClick={() => setFeedbackOpen(true)} className={ITEM}>
+          <FiMessageSquare /> Send feedback
+        </MenuItem>
         <MenuItem as="button" type="button" onClick={() => void signOut()} className={ITEM}>
           <FiLogOut /> Sign out
         </MenuItem>
       </MenuItems>
+      {feedbackOpen && <FeedbackModal onClose={closeFeedback} />}
     </Menu>
   );
 }

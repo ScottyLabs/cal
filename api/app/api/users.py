@@ -4,7 +4,7 @@ from flask import Blueprint, g, jsonify, request
 
 from app.models.admin import get_categories_for_admin_user, get_role
 from app.models.category import join_org_and_to_dict
-from app.models.models import Schedule
+from app.models.models import Feedback, Schedule
 from app.models.schedule import create_schedule, delete_schedule
 from app.models.schedule_org import create_schedule_org, remove_schedule_org
 from app.models.user import user_to_dict
@@ -13,6 +13,8 @@ from app.utils.auth import current_user, is_site_admin
 log = logging.getLogger(__name__)
 
 users_bp = Blueprint("users", __name__)
+
+MAX_FEEDBACK_LENGTH = 2000
 
 # Every route here acts on the caller, who is always g.user: authenticate_request has already verified the bearer token and rejected the request without one.
 
@@ -206,4 +208,26 @@ def get_user_role():
         ), 200
     except Exception:
         log.exception("get_user_role failed")
+        return jsonify({"error": "Internal server error"}), 500
+
+
+@users_bp.route("/feedback", methods=["POST"])
+def send_feedback():
+    db = g.db
+    try:
+        data = request.get_json(silent=True) or {}
+        message = data.get("message")
+        page = data.get("page")
+        if not isinstance(message, str) or not message.strip():
+            return jsonify({"error": "Missing message"}), 400
+        if len(message) > MAX_FEEDBACK_LENGTH:
+            return jsonify({"error": "Message is too long"}), 400
+        if not isinstance(page, str) or not page:
+            return jsonify({"error": "Missing page"}), 400
+
+        db.add(Feedback(user_id=current_user().id, message=message.strip(), page=page))
+        db.commit()
+        return jsonify({"status": "feedback saved"}), 201
+    except Exception:
+        log.exception("send_feedback failed")
         return jsonify({"error": "Internal server error"}), 500
