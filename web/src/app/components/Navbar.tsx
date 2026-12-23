@@ -662,8 +662,9 @@ export default function Navbar() {
           {/* Upload Button - Both mobile and desktop */}
           <button
             onClick={() => openPreUpload()}
+            disabled={!mounted}
             aria-label="Upload events"
-            className="flex items-center justify-center w-10 h-10 rounded-md hover:bg-gray-100 dark:hover:bg-[#232733] transition-colors"
+            className="flex items-center justify-center w-10 h-10 rounded-md hover:bg-gray-100 dark:hover:bg-[#232733] transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
           >
             <FiUpload className="text-gray-600 dark:text-gray-300" size={20} />
           </button>
