@@ -240,9 +240,9 @@ export default function Navbar() {
       }
     }
 
-    document.addEventListener("mousedown", handleClickOutside);
+    document.addEventListener("pointerdown", handleClickOutside);
     return () => {
-      document.removeEventListener("mousedown", handleClickOutside);
+      document.removeEventListener("pointerdown", handleClickOutside);
     };
   }, [showNewScheduleInput]);
 
@@ -643,7 +643,10 @@ export default function Navbar() {
               )}
 
               {showNewScheduleInput && (
-                <div className="absolute top-full right-0 mt-2 p-3 bg-white dark:bg-gray-800 border rounded-md shadow-lg z-50 min-w-[250px]">
+                <div
+                  ref={newScheduleRef}
+                  className="absolute top-full right-0 mt-2 p-3 bg-white dark:bg-gray-800 border rounded-md shadow-lg z-50 min-w-[250px]"
+                >
                   <input
                     type="text"
                     value={newScheduleName}
