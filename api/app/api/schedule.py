@@ -120,8 +120,7 @@ def get_schedule_download():
                     vevent.add("dtstamp", datetime.now(timezone.utc))
 
                     if occ.is_all_day:
-                        # All-day events are dates, not times. Take the date in
-                        # campus time so a UTC conversion can't shift the day.
+                        # All-day events are dates, not times. Take the date in campus time so a UTC conversion can't shift the day.
                         start = occ.start_datetime.astimezone(CAMPUS_TZ).date()
                         end = occ.end_datetime.astimezone(CAMPUS_TZ).date()
                         # DTEND is exclusive for dates, so a one-day event ends the next day
