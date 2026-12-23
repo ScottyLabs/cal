@@ -17,8 +17,7 @@ NY = ZoneInfo("America/New_York")
 
 
 def _snapshot(db, event_ids):
-    # event_saved_at is left out: it records the event's last_updated_at, which
-    # every regeneration bumps, so it differs between any two runs.
+    # event_saved_at is left out: it records the event's last_updated_at, which every regeneration bumps, so it differs between any two runs.
     return sorted(
         (
             o.event_id,
@@ -99,8 +98,7 @@ def test_batch_regeneration_matches_per_event(
     assert counts[ids[2]] == 11
     assert any(row[3] == "Moved" and row[5] == "Elsewhere" for row in per_event)
 
-    # The batch path skips rules generated after the event's last update, so
-    # clear that marker to make it rebuild everything.
+    # The batch path skips rules generated after the event's last update, so clear that marker to make it rebuild everything.
     for _, rule, _ in events:
         rule.last_generated_at = None
     db.flush()
@@ -135,3 +133,34 @@ def test_batch_regeneration_skips_fresh_rules(
     db.flush()
     assert regenerate_event_occurrences_by_event_ids(db, ids) == (0, 0)
     assert _snapshot(db, ids) == first
+
+
+def test_batch_regeneration_builds_one_occurrence_for_one_time_events(
+    db, event_factory
+):
+    event = event_factory(
+        source_url="https://tartanconnect.cmu.edu/rsvp_boot?id=1",
+        description="Free Food",
+    )
+
+    # Reruns replace the occurrence instead of adding another.
+    for _ in range(2):
+        assert regenerate_event_occurrences_by_event_ids(db, [event.id]) == (1, 0)
+        db.flush()
+
+    rows = _snapshot(db, [event.id])
+    assert rows == [
+        (
+            event.id,
+            event.start_datetime,
+            event.end_datetime,
+            event.title,
+            "Free Food",
+            event.location,
+            event.org_id,
+            event.category_id,
+            False,
+            "https://tartanconnect.cmu.edu/rsvp_boot?id=1",
+            "RecurrenceType.ONETIME",
+        )
+    ]
