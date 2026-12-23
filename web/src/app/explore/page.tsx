@@ -1,12 +1,10 @@
 "use client";
-import { useState } from "react";
 
 import TwoColumnLayout from "@components/TwoColumnLayout";
 import Calendar from "@components/Calendar";
 import SearchResultsSidebar from "@components/SearchResultSidebar";
 import ProfileSidebar from "@components/ProfileSidebar";
 import MobileSidebarDrawer from "@components/MobileSidebarDrawer";
-import type { EventType } from "../types/EventType";
 import { useEventState } from "~/context/EventStateContext";
 import { useIsMobile } from "../hooks/useIsMobile";
 import { useUser } from "~/context/UserContext";
@@ -14,9 +12,7 @@ import { useUser } from "~/context/UserContext";
 // import ModalEventForm from "../components/ModalEventForm"
 
 export default function ExplorePage() {
-  const [events, setEvents] = useState<EventType[]>([]);
   const { calendarEvents } = useEventState();
-  const { toggleAdded } = useEventState();
   const isMobile = useIsMobile();
   const { courses, clubs, currentScheduleId, visibleCategories, toggleCategoryVisibility } =
     useUser();
@@ -25,9 +21,7 @@ export default function ExplorePage() {
     toggleCategoryVisibility(categoryId);
   };
 
-  const searchSidebar = (
-    <SearchResultsSidebar events={events} setEvents={setEvents} toggleAdded={toggleAdded} />
-  );
+  const searchSidebar = <SearchResultsSidebar />;
   const calendarView = <Calendar events={calendarEvents} />;
   const courseSidebar = (
     <ProfileSidebar

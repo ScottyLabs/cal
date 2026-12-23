@@ -4,16 +4,12 @@ import { useAuth } from "~/context/AuthContext";
 import { Course, Club } from "~/app/utils/types";
 import { getSchedule, removeCategoryFromSchedule } from "~/app/utils/api/schedules";
 import { getOrganizationData } from "~/app/utils/api/organizations";
-import { EventType } from "~/app/types/EventType";
-import { api } from "~/app/utils/api/api";
 
 type UserContextType = {
   courses: Course[];
   clubs: Club[];
   currentScheduleId: string | number | null;
   loading: boolean;
-  allEvents: EventType[];
-  eventsLoading: boolean;
   setCourses: (courses: Course[]) => void;
   setClubs: (clubs: Club[]) => void;
   setCurrentScheduleId: (id: string | number | null) => void;
@@ -23,7 +19,6 @@ type UserContextType = {
   toggleCategoryVisibility: (categoryId: number) => void;
   addOrganization: (orgId: number) => Promise<Course | Club | undefined>;
   removeOrganization: (orgId: number) => void;
-  refetchEvents: () => Promise<void>;
 };
 
 export const UserContext = createContext<UserContextType | null>(null);
@@ -35,8 +30,6 @@ export const UserProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [clubs, setClubs] = useState<Club[]>([]);
   const [currentScheduleId, setCurrentScheduleId] = useState<string | number | null>(null);
   const [loading, setLoading] = useState(true);
-  const [allEvents, setAllEvents] = useState<EventType[]>([]);
-  const [eventsLoading, setEventsLoading] = useState(false);
 
   // Store visibility per schedule: { scheduleId: Set<categoryId> }
   const [visibilityBySchedule, setVisibilityBySchedule] = useState<
@@ -176,33 +169,6 @@ export const UserProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   }, [isSignedIn, currentScheduleId, fetchSchedule]);
 
-  // Fetch all events on mount
-  const fetchEvents = useCallback(async () => {
-    if (!isSignedIn) return;
-    setEventsLoading(true);
-    try {
-      const res = await api.get<EventType[]>(`/events/`, {
-        params: {
-          term: "",
-          tags: "",
-          date: "",
-        },
-        withCredentials: true,
-      });
-      setAllEvents(res.data);
-    } catch (error) {
-      console.error("Failed to fetch events", error);
-    } finally {
-      setEventsLoading(false);
-    }
-  }, [isSignedIn]);
-
-  useEffect(() => {
-    if (isSignedIn) {
-      void fetchEvents();
-    }
-  }, [isSignedIn, fetchEvents]);
-
   const setVisibleCategories = useCallback(
     (updater: Set<number> | ((prev: Set<number>) => Set<number>)) => {
       const scheduleKey = currentScheduleId ?? "default";
@@ -287,8 +253,6 @@ export const UserProvider: React.FC<{ children: React.ReactNode }> = ({ children
         clubs,
         currentScheduleId,
         loading,
-        allEvents,
-        eventsLoading,
         setCourses,
         setClubs,
         setCurrentScheduleId,
@@ -298,7 +262,6 @@ export const UserProvider: React.FC<{ children: React.ReactNode }> = ({ children
         toggleCategoryVisibility,
         addOrganization,
         removeOrganization,
-        refetchEvents: fetchEvents,
       }}
     >
       {children}

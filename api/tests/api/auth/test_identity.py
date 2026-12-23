@@ -4,6 +4,8 @@ Headers, query parameters and JSON fields that name a user (the Clerk-era
 `Clerk-User-Id`, `user_id` and `clerk_id`) play no part in who the caller is.
 """
 
+from datetime import datetime, timedelta, timezone
+
 import pytest
 
 from app.models.models import Schedule, UserSavedEvent
@@ -133,8 +135,11 @@ def test_cannot_touch_someone_elses_schedule(client, world, bearer, db):
 
 
 def test_event_browsing_is_public_and_personalised_when_signed_in(
-    client, world, bearer, db
+    client, world, bearer, db, occurrence_factory
 ):
+    tomorrow = datetime.now(timezone.utc) + timedelta(days=1)
+    occurrence_factory(world["ev1"], tomorrow)
+    occurrence_factory(world["ev2"], tomorrow)
     db.add(
         UserSavedEvent(
             user_id=world["alice"], event_id=world["ev1"], google_event_id="g1"
@@ -144,10 +149,10 @@ def test_event_browsing_is_public_and_personalised_when_signed_in(
 
     anon = client.get("/api/events/")
     assert anon.status_code == 200
-    assert not any(e["user_saved"] for e in anon.get_json())
+    assert not any(e["user_saved"] for e in anon.get_json()["events"])
 
     signed_in = client.get("/api/events/", headers=bearer(**ALICE))
-    saved = {e["id"] for e in signed_in.get_json() if e["user_saved"]}
+    saved = {e["id"] for e in signed_in.get_json()["events"] if e["user_saved"]}
     assert saved == {world["ev1"]}
 
 
