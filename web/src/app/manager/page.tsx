@@ -57,6 +57,8 @@ function ManagerPageSkeleton() {
     </div>
   );
 }
+import MobileSidebarDrawer from "../components/MobileSidebarDrawer";
+import { useIsMobile } from "../hooks/useIsMobile";
 import TwoColumnLayout from "../components/TwoColumnLayout";
 import { useAuth } from "~/context/AuthContext";
 import { getUserRole } from "../utils/api/users";
@@ -69,6 +71,7 @@ export default function ManagerPage() {
   const [managedOrgIds, setManagedOrgIds] = useState<Set<number> | null>(null);
   const [roleFailed, setRoleFailed] = useState(false);
   const { isSignedIn } = useAuth();
+  const isMobile = useIsMobile();
 
   const [selectedOrg, setSelectedOrg] = useState<Org | null>(null);
   const [sidebarRefreshKey, setSidebarRefreshKey] = useState(0);
@@ -110,32 +113,45 @@ export default function ManagerPage() {
 
   if (!managedOrgIds) return <ManagerPageSkeleton />;
 
+  const sidebar = (
+    <ManagerSidebar
+      handleOrgSelect={(org) => {
+        setSelectedOrg(org);
+        if (isMobile && selectedOrg) window.dispatchEvent(new CustomEvent("toggleMobileSidebar"));
+      }}
+      selectedOrgId={selectedOrg?.id ?? null}
+      allowedOrgIds={managedOrgIds}
+      refreshKey={sidebarRefreshKey}
+      onOrgListChange={(orgs) => {
+        if (selectedOrg && !orgs.find((o) => o.id === selectedOrg.id)) {
+          setSelectedOrg(null);
+        }
+      }}
+    />
+  );
+  const content = (
+    <ManagerContent
+      selectedOrg={selectedOrg}
+      onOrgDeleted={() => {
+        setSelectedOrg(null);
+        setSidebarRefreshKey((k) => k + 1);
+      }}
+    />
+  );
+
+  if (isMobile) {
+    if (!selectedOrg) return sidebar;
+    return (
+      <>
+        <MobileSidebarDrawer title="Manager Dashboard">{sidebar}</MobileSidebarDrawer>
+        {content}
+      </>
+    );
+  }
+
   return (
-    <div className="flex h-[calc(100vh-65px)]">
-      <TwoColumnLayout
-        leftContent={
-          <ManagerSidebar
-            handleOrgSelect={(org) => setSelectedOrg(org)}
-            selectedOrgId={selectedOrg?.id ?? null}
-            allowedOrgIds={managedOrgIds}
-            refreshKey={sidebarRefreshKey}
-            onOrgListChange={(orgs) => {
-              if (selectedOrg && !orgs.find((o) => o.id === selectedOrg.id)) {
-                setSelectedOrg(null);
-              }
-            }}
-          />
-        }
-        rightContent={
-          <ManagerContent
-            selectedOrg={selectedOrg}
-            onOrgDeleted={() => {
-              setSelectedOrg(null);
-              setSidebarRefreshKey((k) => k + 1);
-            }}
-          />
-        }
-      />
+    <div className="h-full">
+      <TwoColumnLayout leftContent={sidebar} rightContent={content} />
     </div>
   );
 }
