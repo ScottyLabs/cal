@@ -1,15 +1,8 @@
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect } from "react";
 import Modal from "./Modal";
-import ModalEventForm from "./ModalEventForm";
 import { useEventState } from "../../context/EventStateContext";
 import { EventType } from "../types/EventType";
-import {
-  formatRecurrence,
-  toDBRecurrenceEnds,
-  toRRuleFrequency,
-  getNthDayOfWeekInMonth,
-  isLastWeekdayInMonth,
-} from "../utils/dateService";
+import { toEventTimes } from "../utils/dateService";
 
 import {
   TextField,
@@ -25,12 +18,15 @@ import {
   Checkbox,
 } from "@mui/material";
 import dayjs, { Dayjs } from "dayjs";
+import utc from "dayjs/plugin/utc";
+import timezonePlugin from "dayjs/plugin/timezone";
 import { DatePicker, TimePicker, LocalizationProvider } from "@mui/x-date-pickers";
 import { AdapterDayjs } from "@mui/x-date-pickers/AdapterDayjs";
 
-import axios from "axios";
-import { fetchAllTags } from "../utils/api/events";
-import { API_BASE_URL } from "../utils/api/api";
+import { fetchAllTags, updateEvent } from "../utils/api/events";
+
+dayjs.extend(utc);
+dayjs.extend(timezonePlugin);
 
 type Tag = { id?: number; name: string };
 
@@ -47,11 +43,7 @@ export default function ModalEventUpdate({
   oldEventInfo,
   savedEventTags,
 }: ModalEventProps) {
-  const { selectedEvent, openDetails, closeModal } = useEventState();
-  // const [currentCategory, setCurrentCategory] = useState(null);
-  // const [oldEventInfo, setCurrentInfo] = useState();
-
-  // const eventId = selectedEvent;
+  const { openDetails } = useEventState();
   const [title, setTitle] = useState(oldEventInfo?.title || "");
   const [titleError, setTitleError] = useState(false);
   const [location, setLocation] = useState(oldEventInfo?.location || "");
@@ -62,22 +54,9 @@ export default function ModalEventUpdate({
   const [sourceURLError, setSourceURLError] = useState(false);
   const [description, setDescription] = useState(oldEventInfo?.description ?? "");
 
-  const [date, setDate] = useState<Dayjs | null>(null);
-  const [startTime, setStartTime] = useState<Dayjs | null>(null);
-  const [endTime, setEndTime] = useState<Dayjs | null>(null);
-  const [allDay, setAllDay] = useState(false);
-  const [repeat, setRepeat] = useState("none");
-
-  // recurrence settings
-  const [showCustomRecurrence, setShowCustomRecurrence] = useState(false);
-  const [customRecurrenceSummary, setCustomRecurrenceSummary] = useState<string | null>(null);
-
-  // by default timezone is set to the user's current local time zone as detected by the browser.
-  const [timezone, setTimezone] = useState(
-    oldEventInfo?.event_timezone == null || oldEventInfo.event_timezone === ""
-      ? Intl.DateTimeFormat().resolvedOptions().timeZone
-      : oldEventInfo.event_timezone,
-  );
+  const oldTimezone =
+    oldEventInfo.event_timezone ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const [timezone, setTimezone] = useState(oldTimezone);
   const timezones = Intl.supportedValuesOf?.("timeZone") || [
     "America/New_York",
     "America/Chicago",
@@ -89,50 +68,27 @@ export default function ModalEventUpdate({
     "Asia/Qatar",
   ];
 
-  const [interval, setInterval] = useState(1);
-  const [frequency, setFrequency] = useState("WEEKLY"); // default to weekly
-  const [selectedDays, setSelectedDays] = useState<number[]>([1, 2, 3, 4, 5]); // M-F
-  const [nthWeek, setNthWeek] = useState<number | null>(null);
-  const [ends, setEnds] = useState("never");
-  const [endDate, setEndDate] = useState<Dayjs | null>(null);
-  const [occurrences, setOccurrences] = useState<number>(13);
+  // The pickers show the event's own wall-clock times, whatever timezone the browser is in.
+  const wallClock = (iso: string) => dayjs(dayjs(iso).tz(oldTimezone).format("YYYY-MM-DDTHH:mm"));
+  const oldStart = wallClock(oldEventInfo.start_datetime);
+  const oldEnd = wallClock(oldEventInfo.end_datetime);
+  const wasAllDay = oldEventInfo.is_all_day;
+  // The form has one date, so an event that spans days keeps its length.
+  const extraDays = Math.max(
+    0,
+    oldEnd.startOf("day").diff(oldStart.startOf("day"), "day") - (wasAllDay ? 1 : 0),
+  );
 
-  const recurrenceOptions = useMemo(() => {
-    if (!date) return [];
-
-    const nth = getNthDayOfWeekInMonth(date);
-    const nthSuffix = ["th", "st", "nd", "rd"][
-      nth % 10 > 3 || (nth >= 11 && nth <= 13) ? 0 : nth % 10
-    ];
-
-    return [
-      { value: "none", label: "Does not repeat" },
-      { value: "daily", label: "Daily" },
-      { value: "weekly", label: `Weekly on ${date.format("dddd")}` },
-      {
-        value: "monthly_nth",
-        label: `Monthly on the ${nth}${nthSuffix} ${date.format("dddd")}`,
-      },
-      {
-        value: "monthly_last",
-        label: `Monthly on the last ${date.format("dddd")}`,
-        hidden: !isLastWeekdayInMonth(date),
-      },
-      {
-        value: "yearly",
-        label: `Annually on ${date.format("MMMM D")}`,
-      },
-      { value: "weekdays", label: "Every weekday (Monday to Friday)" },
-      {
-        value: "custom",
-        label: customRecurrenceSummary ? `Custom: ${customRecurrenceSummary}` : "Custom...",
-      },
-    ];
-  }, [date, customRecurrenceSummary]);
+  const [date, setDate] = useState<Dayjs | null>(oldStart);
+  const [startTime, setStartTime] = useState<Dayjs | null>(wasAllDay ? null : oldStart);
+  const [endTime, setEndTime] = useState<Dayjs | null>(wasAllDay ? null : oldEnd);
+  const [allDay, setAllDay] = useState(wasAllDay);
 
   const [dateError, setDateError] = useState(false);
   const [startError, setStartError] = useState(false);
-  const [endError, setEndError] = useState(false);
+  const [endError, setEndError] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [saveFailed, setSaveFailed] = useState(false);
 
   useEffect(() => {
     const fetchTags = async () => {
@@ -149,22 +105,7 @@ export default function ModalEventUpdate({
       }
     };
     void fetchTags();
-
-    if (oldEventInfo?.event_timezone) {
-      setTimezone(oldEventInfo.event_timezone);
-    }
-    if (oldEventInfo?.start_datetime) {
-      const start_datetime = dayjs(oldEventInfo.start_datetime);
-      setDate(start_datetime); // DatePicker will only care about the calendar date
-      setStartTime(start_datetime); // TimePicker will only care about hours/minutes
-    }
-    if (oldEventInfo?.end_datetime) {
-      const end_datetime = dayjs(oldEventInfo.end_datetime);
-      setEndTime(end_datetime);
-    }
-  }, [oldEventInfo]);
-
-  // if (!eventInfo || !currentCategory) return null;
+  }, []);
 
   const reset = () => {
     setTitle(oldEventInfo.title || "");
@@ -173,66 +114,50 @@ export default function ModalEventUpdate({
     setSourceURL(oldEventInfo?.source_url ?? "");
     setDescription(oldEventInfo.description ?? "");
 
-    const start_datetime = dayjs(oldEventInfo.start_datetime);
-    setDate(start_datetime);
-    setStartTime(start_datetime);
-    const end_datetime = dayjs(oldEventInfo.end_datetime);
-    setEndTime(end_datetime);
-  };
-
-  const validate = () => {
-    // TODO
-    return true;
+    setTimezone(oldTimezone);
+    setDate(oldStart);
+    setStartTime(wasAllDay ? null : oldStart);
+    setEndTime(wasAllDay ? null : oldEnd);
+    setAllDay(wasAllDay);
   };
 
   const handleSubmit = async () => {
-    const isValid = validate();
-    if (!isValid) {
-      alert("Please fill in all required fields.");
+    setTitleError(!title.trim());
+    setDateError(!date);
+    setStartError(!allDay && !startTime);
+    setEndError(!allDay && !endTime ? "End time is required" : "");
+    if (!title.trim() || !date || (!allDay && (!startTime || !endTime))) return;
+
+    const { start, end } = toEventTimes(date, startTime, endTime, allDay, timezone, extraDays);
+    if (end.isBefore(start)) {
+      setEndError("End time is before the start");
       return;
     }
 
-    if (!date || !startTime || !endTime) {
-      console.error("Date or time is not selected");
-      return;
-    }
-    const combinedStartDT = date
-      .set("hour", startTime.hour())
-      .set("minute", startTime.minute())
-      .set("second", startTime.second());
-    const combinedEndDT = date
-      .set("hour", endTime.hour())
-      .set("minute", endTime.minute())
-      .set("second", endTime.second());
-
-    const updatedEventData = {
-      updated_event: {
-        id: oldEventInfo.id,
-        title: title,
-        start_datetime: combinedStartDT.toISOString(),
-        end_datetime: combinedEndDT.toISOString(),
-        is_all_day: oldEventInfo.is_all_day, // TODO: needa edit
-        event_timezone: timezone,
-        location: location,
-        org_id: oldEventInfo.org_id, // TODO: needa edit
-        category_id: oldEventInfo.category_id, // TODO: needa edit
-        source_url: sourceURL,
-        description: description,
-        user_is_admin: oldEventInfo.user_is_admin,
-      },
-      updated_tags: selectedTags,
-      updated_recurrence: {},
-      updated_child: {},
-      update_scope: "all", // TODO: later will add an option to edit specific instances
+    const updatedEvent = {
+      title,
+      start_datetime: start.toISOString(),
+      end_datetime: end.toISOString(),
+      is_all_day: allDay,
+      event_timezone: timezone,
+      location,
+      source_url: sourceURL,
+      description,
     };
+    setSaving(true);
+    setSaveFailed(false);
     try {
-      // will need to update later to include in events.ts
-      const res = await axios.patch(`${API_BASE_URL}/events/${oldEventInfo.id}`, updatedEventData);
+      await updateEvent(oldEventInfo.id, {
+        updated_event: updatedEvent,
+        updated_tags: selectedTags,
+      });
     } catch (err) {
       console.error("Error updating event: ", oldEventInfo.id, err);
+      setSaveFailed(true);
+      setSaving(false);
+      return;
     }
-    openDetails(oldEventInfo.id, updatedEventData.updated_event);
-    return;
+    openDetails(oldEventInfo.id, { ...oldEventInfo, ...updatedEvent });
   };
 
   return (
@@ -269,7 +194,7 @@ export default function ModalEventUpdate({
               <InputLabel
                 shrink={false}
                 sx={{
-                  color: "blue",
+                  color: "text.secondary",
                   fontWeight: 500,
                   fontSize: "0.875rem", // Small text (14px)
                   "&.Mui-focused": { color: "grey" },
@@ -284,7 +209,7 @@ export default function ModalEventUpdate({
                 disableUnderline
                 displayEmpty
                 sx={{
-                  color: "blue",
+                  color: "text.secondary",
                   fontWeight: 500,
                   fontSize: "0.875rem", // Small text (14px)
                   "& .MuiSelect-icon": {
@@ -309,9 +234,17 @@ export default function ModalEventUpdate({
 
             {/* Date & Time */}
             <LocalizationProvider dateAdapter={AdapterDayjs}>
-              <Box display="flex" alignItems="center" gap={2} mt={2}>
+              <Box
+                display="flex"
+                flexWrap={{ xs: "wrap", sm: "nowrap" }}
+                alignItems="flex-start"
+                columnGap={{ xs: 1, sm: 2 }}
+                rowGap={2}
+                mt={2}
+              >
                 <DatePicker
                   label="Date"
+                  sx={{ flex: { xs: "1 1 100%", sm: 1 } }}
                   value={date}
                   onChange={(newDate: Dayjs | null) => {
                     setDate(newDate);
@@ -327,6 +260,7 @@ export default function ModalEventUpdate({
                 />
 
                 <TimePicker
+                  sx={{ flex: 1 }}
                   label="Start Time"
                   value={startTime}
                   onChange={(newTime: Dayjs | null) => {
@@ -343,21 +277,22 @@ export default function ModalEventUpdate({
                   }}
                 />
 
-                <Typography>-</Typography>
+                <Typography mt={2}>-</Typography>
 
                 <TimePicker
+                  sx={{ flex: 1 }}
                   label="End Time"
                   value={endTime}
                   onChange={(newTime: Dayjs | null) => {
                     setEndTime(newTime);
-                    setEndError(false);
+                    setEndError("");
                   }}
                   disabled={allDay}
                   slotProps={{
                     textField: {
                       required: !allDay,
-                      error: endError,
-                      helperText: endError ? "End time is required" : "",
+                      error: !!endError,
+                      helperText: endError,
                     },
                   }}
                 />
@@ -383,39 +318,6 @@ export default function ModalEventUpdate({
                 />
               } */}
               </Box>
-
-              <FormControl fullWidth sx={{ mb: 2 }}>
-                <InputLabel>Repeats</InputLabel>
-                <Select
-                  value={repeat}
-                  label="Repeats"
-
-                  onChange={(e) => {
-                    const value = e.target.value;
-                    setRepeat(value);
-                    if (value === "custom") {
-                      setShowCustomRecurrence(true); // <-- show modal when "Custom..." selected
-                    }
-                  }}
-                  size="small"
-                >
-                  {recurrenceOptions
-                    .filter((option) => !option.hidden)
-                    .map((option) => (
-                      <MenuItem
-                        key={option.value}
-                        value={option.value}
-                        onClick={() => {
-                          if (option.value === "custom" && repeat === "custom") {
-                            setShowCustomRecurrence(true);
-                          }
-                        }}
-                      >
-                        {option.label}
-                      </MenuItem>
-                    ))}
-                </Select>
-              </FormControl>
             </LocalizationProvider>
 
             {/* Location */}
@@ -521,6 +423,10 @@ export default function ModalEventUpdate({
               }}
             />
 
+            {saveFailed && (
+              <p className="text-sm text-red-500">Your changes could not be saved. Try again.</p>
+            )}
+
             {/* Buttons */}
             <div className="flex justify-end gap-4">
               <button
@@ -538,8 +444,9 @@ export default function ModalEventUpdate({
               </button>
 
               <button
-                className="px-4 py-2 bg-gray-300 text-gray-700 rounded-md hover:bg-gray-400 dark:bg-gray-700 dark:text-white dark:hover:bg-gray-600"
+                className="px-4 py-2 bg-gray-300 text-gray-700 rounded-md hover:bg-gray-400 disabled:opacity-50 dark:bg-gray-700 dark:text-white dark:hover:bg-gray-600"
                 type="button"
+                disabled={saving}
                 onClick={() => {
                   void handleSubmit();
                 }}
