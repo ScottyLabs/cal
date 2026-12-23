@@ -3,7 +3,9 @@ import {
   AdminInOrg,
   ClubOrganization,
   CourseOption,
+  CourseSummary,
   Org,
+  OrgSummary,
   Course,
   Club,
   CalendarSourceType,
@@ -56,6 +58,15 @@ export const getAdminsInOrg = async (orgId: number): Promise<AdminInOrg[]> => {
 export const getOrganizationData = async (orgId: number): Promise<Course | Club> => {
   return apiGet<Course | Club>(`/organizations/org/${orgId}`);
 };
+
+export const getOrgSummary = (orgId: string) =>
+  apiGet<OrgSummary>(`/organizations/${encodeURIComponent(orgId)}/summary`);
+
+export const getCourse = (courseNumber: string) =>
+  apiGet<CourseSummary>(`/organizations/courses/${encodeURIComponent(courseNumber)}`);
+
+// COURSE orgs are named "15-122 Principles of Imperative Computation".
+export const coursePath = (orgName: string) => `/courses/${orgName.split(" ")[0]}`;
 
 // Admin management
 export const bulkCreateAdmins = async (

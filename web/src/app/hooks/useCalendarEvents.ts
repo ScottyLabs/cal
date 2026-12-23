@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import type { EventInput } from "@fullcalendar/core";
-import { useEventState } from "~/context/EventStateContext";
+import { type SavedOccurrence, useEventState } from "~/context/EventStateContext";
 import { useUser } from "~/context/UserContext";
 import type { EventOccurrence } from "../utils/types";
 
@@ -13,8 +13,10 @@ function getColorForIndex(index: number): string {
   return accordionColorHexValues[index % accordionColorHexValues.length] ?? "#f26d6d";
 }
 
-/** The current schedule's events plus the ones the user added, as shown on the calendar of every page. */
-export function useCalendarEvents(): EventInput[] {
+const NO_PREVIEW: SavedOccurrence[] = [];
+
+/** The current schedule's events plus the ones the user added, as shown on the calendar of every page. Events in `preview` are shown faded unless their org is in the schedule. */
+export function useCalendarEvents(preview = NO_PREVIEW): EventInput[] {
   const { courses, clubs, visibleCategories, loading } = useUser();
   const { savedEventIds, savedOccurrences } = useEventState();
 
@@ -62,8 +64,15 @@ export function useCalendarEvents(): EventInput[] {
       savedOccurrences
         .filter((event) => savedEventIds.has(event.event_id) && !calendarEvents.has(event.id))
         .forEach((event) => show(event, event.org));
+
+      preview
+        .filter((event) => !orgColors.has(event.org_id) && !calendarEvents.has(event.id))
+        .forEach((event) => {
+          show(event, event.org);
+          calendarEvents.get(event.id)!.classNames = "preview-event";
+        });
     }
 
     return [...calendarEvents.values()];
-  }, [courses, clubs, visibleCategories, loading, savedEventIds, savedOccurrences]);
+  }, [courses, clubs, visibleCategories, loading, savedEventIds, savedOccurrences, preview]);
 }

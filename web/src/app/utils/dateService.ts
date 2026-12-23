@@ -40,6 +40,10 @@ export function formatTimeRange(
   return isAllDay || zone === zoneName(end) ? range : `${range} ${zone}`;
 }
 
+// The hours of formatTimeRange without the dates: "6:30 - 7:45 PM".
+export const formatHours = (start: string, end: string, timeZone?: string) =>
+  formatTimeRange(start, end, timeZone).replace(/\w{3}, \w{3} \d{1,2}, /g, "");
+
 export const getDateString = (date: string) => {
   // return: 2024-08-02
   return new Date(date).toISOString().slice(0, 10);

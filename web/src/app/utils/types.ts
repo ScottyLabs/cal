@@ -182,6 +182,35 @@ export interface Club extends Organization {
   description?: string | null;
 }
 
+export interface OrgSummary {
+  org_id: number;
+  name: string;
+  type: string | null;
+  description: string | null;
+  upcoming: (EventOccurrence & { org: string })[];
+  // Only filled when nothing is upcoming.
+  past: (EventOccurrence & { org: string })[];
+}
+
+export interface CourseSection {
+  id: number;
+  name: string;
+  semester: string;
+  days: string[];
+  start_datetime: string;
+  end_datetime: string;
+  event_timezone: string;
+  location: string;
+}
+
+export interface CourseSummary {
+  org_id: number;
+  number: string;
+  name: string;
+  last_offered: string | null;
+  sections: CourseSection[];
+}
+
 export interface CourseOption {
   id: string;
   number: string;

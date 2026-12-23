@@ -14,15 +14,20 @@ import { EventType } from "../types/EventType";
 
 type Props = {
   events: EventInput[];
+  /** Opens with this time in view instead of this morning. */
+  date?: string;
   // setEvents: React.Dispatch<React.SetStateAction<any[]>>;
   // setEventId: (eventId: string) => void;
 };
 
-const Calendar: FC<Props> = ({ events }) => {
+const Calendar: FC<Props> = ({ events, date }) => {
   // Define state with EventInput type
   const { gcalEvents, cmuCalendarId } = useGcalEvents();
   const { openDetails } = useEventState();
   const isMobile = useIsMobile();
+
+  // About twelve hours fit on a laptop, and club meetings are in the evening.
+  const firstHour = Math.max(6, (date ? new Date(date).getHours() : 0) - 8);
 
   const mergedEventsMap = new Map<string, EventInput>();
 
@@ -86,6 +91,9 @@ const Calendar: FC<Props> = ({ events }) => {
   return (
     <div className={isMobile ? "dark:text-gray-300 h-full" : "p-8 dark:text-gray-300 h-full"}>
       <FullCalendar
+        key={date}
+        initialDate={date}
+        scrollTime={`${firstHour}:00`}
         plugins={[dayGridPlugin, timeGridPlugin]}
         initialView="timeGridWeek"
         headerToolbar={{

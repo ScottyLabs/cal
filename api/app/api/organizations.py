@@ -1,8 +1,9 @@
 import logging
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from flask import Blueprint, g, jsonify, request
-from sqlalchemy import or_
+from sqlalchemy import func, or_
+from sqlalchemy.orm import contains_eager
 
 from app.models.admin import (
     create_admin,
@@ -19,9 +20,11 @@ from app.models.category import (
 from app.models.models import (
     CalendarSource,
     Category,
+    Course,
     Event,
     EventOccurrence,
     Organization,
+    RecurrenceRule,
 )
 from app.models.organization import (
     create_organization,
@@ -177,6 +180,129 @@ def get_organization_data(org_id):
 
     except Exception:
         log.exception("get_organization_data failed")
+        return jsonify({"error": "Internal server error"}), 500
+
+
+@orgs_bp.route("/<int:org_id>/summary", methods=["GET"])
+@public
+def get_organization_summary(org_id: int):
+    """What an org is and its next events, or its last ones when none are scheduled"""
+    db = g.db
+    try:
+        org = db.get(Organization, org_id)
+        if not org:
+            return jsonify({"error": "Organization not found"}), 404
+
+        now = datetime.now(timezone.utc)
+        occurrences = (
+            db.query(EventOccurrence)
+            .join(EventOccurrence.event)
+            .outerjoin(CalendarSource, Event.calendar_source_id == CalendarSource.id)
+            .options(contains_eager(EventOccurrence.event))
+            .filter(
+                EventOccurrence.org_id == org_id,
+                or_(Event.calendar_source_id.is_(None), CalendarSource.active),
+            )
+        )
+        upcoming = (
+            occurrences.filter(EventOccurrence.end_datetime >= now)
+            .order_by(EventOccurrence.start_datetime, EventOccurrence.id)
+            .limit(200)
+            .all()
+        )
+        past = []
+        if not upcoming:
+            past = (
+                occurrences.filter(
+                    EventOccurrence.end_datetime >= now - timedelta(days=180)
+                )
+                .order_by(EventOccurrence.start_datetime.desc(), EventOccurrence.id)
+                .limit(50)
+                .all()
+            )
+
+        return jsonify(
+            {
+                "org_id": org.id,
+                "name": org.name,
+                "type": org.type,
+                "description": org.description,
+                "upcoming": [
+                    {**event_occurrence_to_dict(o), "org": org.name} for o in upcoming
+                ],
+                "past": [
+                    {**event_occurrence_to_dict(o), "org": org.name} for o in past
+                ],
+            }
+        )
+    except Exception:
+        log.exception("get_organization_summary failed")
+        return jsonify({"error": "Internal server error"}), 500
+
+
+@orgs_bp.route("/courses/<course_number>", methods=["GET"])
+@public
+def get_course(course_number: str):
+    """A course and its sections in every semester that has not ended"""
+    db = g.db
+    try:
+        number = course_number.replace("-", "")
+        course = db.query(Course).filter(Course.course_number == number).first()
+        if not course:
+            return jsonify({"error": "Course not found"}), 404
+
+        # The Schedule of Classes import titles every section "15122 Lec 1"; a course's other events have other titles.
+        prefix = f"{number} "
+        is_section = (Event.org_id == course.org_id, Event.title.startswith(prefix))
+        sections = (
+            db.query(Event, RecurrenceRule.by_day)
+            .outerjoin(RecurrenceRule, RecurrenceRule.event_id == Event.id)
+            .filter(
+                *is_section,
+                func.coalesce(RecurrenceRule.until, Event.end_datetime)
+                >= datetime.now(timezone.utc),
+            )
+            .order_by(
+                Event.title.not_like("% Lec%"),
+                func.length(Event.title),
+                Event.title,
+                Event.start_datetime,
+            )
+            .all()
+        )
+        last_offered = None
+        if not sections:
+            last_offered = (
+                db.query(Event.semester)
+                .filter(*is_section)
+                .order_by(Event.start_datetime.desc())
+                .limit(1)
+                .scalar()
+            )
+
+        return jsonify(
+            {
+                "org_id": course.org_id,
+                "number": f"{number[:2]}-{number[2:]}",
+                "name": course.course_name,
+                "last_offered": last_offered,
+                "sections": [
+                    {
+                        "id": event.id,
+                        "name": event.title.removeprefix(prefix),
+                        "semester": event.semester,
+                        "days": days or [],
+                        "start_datetime": event.start_datetime.isoformat(),
+                        "end_datetime": event.end_datetime.isoformat(),
+                        "event_timezone": event.event_timezone,
+                        "location": event.location,
+                    }
+                    for event, days in sections
+                ],
+            }
+        )
+    except Exception:
+        log.exception("get_course failed")
         return jsonify({"error": "Internal server error"}), 500
 
 

@@ -1,11 +1,13 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { FiChevronDown, FiMoreVertical } from "react-icons/fi";
 import { Menu, Transition } from "@headlessui/react";
 
 interface AccordionProps {
   title: string;
+  href: string;
   subtitle?: string;
   children: React.ReactNode;
   onRemove?: () => void;
@@ -14,6 +16,7 @@ interface AccordionProps {
 
 const Accordion: React.FC<AccordionProps> = ({
   title,
+  href,
   subtitle,
   children,
   onRemove,
@@ -38,7 +41,11 @@ const Accordion: React.FC<AccordionProps> = ({
         <div className="flex items-center">
           <span className={`w-2 h-2 rounded-full mr-3 flex-shrink-0 ${colorClasses[color]}`}></span>
           <div>
-            <h3 className="font-medium text-base">{title}</h3>
+            <h3 className="font-medium text-base">
+              <Link href={href} onClick={(e) => e.stopPropagation()} className="hover:underline">
+                {title}
+              </Link>
+            </h3>
             {subtitle && <p className="text-sm text-gray-500">{subtitle}</p>}
           </div>
         </div>

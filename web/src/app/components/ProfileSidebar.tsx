@@ -11,6 +11,7 @@ import {
   addOrgToSchedule,
   removeOrgFromSchedule,
   getCourseOrgs,
+  coursePath,
 } from "../utils/api/organizations";
 import { useUser } from "~/context/UserContext";
 
@@ -358,7 +359,13 @@ const ProfileSidebar: React.FC<ProfileSidebarProps> = ({
                           >
                             <div>
                               <div className="font-medium text-gray-900 dark:text-gray-100">
-                                {course.title}
+                                <Link
+                                  href={coursePath(course.number)}
+                                  prefetch={false}
+                                  className="hover:underline"
+                                >
+                                  {course.title}
+                                </Link>
                               </div>
                               <div className="text-sm text-gray-500 dark:text-gray-400">
                                 {course.number}
@@ -395,6 +402,7 @@ const ProfileSidebar: React.FC<ProfileSidebarProps> = ({
                   <Accordion
                     key={course.org_id}
                     title={course.name}
+                    href={coursePath(course.name)}
                     onRemove={() => handleRemoveCourse(course.org_id)}
                     color={accordionColors[index % accordionColors.length]}
                   >
@@ -522,7 +530,9 @@ const ProfileSidebar: React.FC<ProfileSidebarProps> = ({
                           >
                             <div>
                               <div className="font-medium text-gray-900 dark:text-gray-100">
-                                {club.name}
+                                <Link href={`/orgs/${club.id}`} className="hover:underline">
+                                  {club.name}
+                                </Link>
                               </div>
                               {club.description && (
                                 <div className="text-sm text-gray-500 dark:text-gray-400">
@@ -564,6 +574,7 @@ const ProfileSidebar: React.FC<ProfileSidebarProps> = ({
                   <Accordion
                     key={club.org_id}
                     title={club.name}
+                    href={`/orgs/${club.org_id}`}
                     onRemove={() => handleRemoveClub(club.org_id)}
                     color={accordionColors[index % accordionColors.length]}
                   >
