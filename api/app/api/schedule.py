@@ -3,6 +3,8 @@ from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
 from flask import Blueprint, g, jsonify, request
+from icalendar import Calendar
+from icalendar import Event as ICalEvent
 from sqlalchemy import or_
 
 from app.models.models import (
@@ -13,8 +15,6 @@ from app.models.models import (
     Schedule,
 )
 from app.utils.auth import current_user
-from icalendar import Calendar, Event as ICalEvent
-
 
 log = logging.getLogger(__name__)
 
@@ -40,19 +40,20 @@ def event_occurrence_to_dict(occurrence: EventOccurrence):
         "category_id": occurrence.category_id,
     }
 
+
 def find_user_schedule(db, user, schedule_id=None):
     schedule_query = db.query(Schedule).filter(Schedule.user_id == user.id)
     if schedule_id:
         schedule = schedule_query.filter(Schedule.id == schedule_id).first()
     else:
         schedule = schedule_query.first()
-        
+
     if not schedule:
         return None
-    
+
     return schedule
-    
-    
+
+
 def org_occurrence(db, org, category):
     # Get events for this category (exclude events from inactive sources)
     events = (
@@ -67,7 +68,7 @@ def org_occurrence(db, org, category):
             or_(
                 Event.calendar_source_id == None,
                 CalendarSource.active == True,
-            ),  
+            ),
         )
         .all()
     )
@@ -81,23 +82,23 @@ def org_occurrence(db, org, category):
             .filter(EventOccurrence.event_id.in_(event_ids))
             .all()
         )
-    
+
     return occurrences
 
-# get_schedule_download -> get_schedule_routebut eith a different route and everything in 
-# Build a Calendar with one VEVENT per EventOccurrence (UID, DTSTART, DTEND, SUMMARY, LOCATION, DESCRIPTION). Return cal.to_ical() with mimetype="text/calendar" and Content-Disposition: attachment; filename="cmucal.ics".
+
 @schedule_bp.route("/export", methods=["GET"])
 def get_schedule_download():
+    """returns the schedule as an .ics file"""
     schedule_id = request.args.get("schedule_id")
     user = current_user()
-    
+
     try:
         db = g.db
         schedule = find_user_schedule(db, user, schedule_id)
-            
+
         if schedule is None:
             return jsonify({"error": "Schedule not found"}), 404
-            
+
         cal = Calendar()
         # PRODID and VERSION are required by RFC 5545; Outlook rejects files without them
         cal.add("prodid", "-//ScottyLabs//CMUCal//EN")
@@ -141,10 +142,16 @@ def get_schedule_download():
                     cal.add_component(vevent)
     except Exception:
         log.exception("get_schedule_download failed")
-        return jsonify({"error": "Internal server error"}), 500                    
-    
+        return jsonify({"error": "Internal server error"}), 500
 
-    return cal.to_ical(), 200, {"Content-Type": "text/calendar", "Content-Disposition": 'attachment; filename="cmucal.ics"'}
+    return (
+        cal.to_ical(),
+        200,
+        {
+            "Content-Type": "text/calendar",
+            "Content-Disposition": 'attachment; filename="cmucal.ics"',
+        },
+    )
 
 
 @schedule_bp.route("/", methods=["GET"])

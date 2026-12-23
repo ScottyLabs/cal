@@ -1,133 +1,84 @@
 # Getting Started
 
-Run the CMUCal frontend and backend on your laptop. You do not need nix or
-devenv; only kennel and CI use them.
+Run CMU Cal on your laptop. After a one-time setup, everything is one command: `deno task dev`.
 
-## 1. Join the org
+## One-time setup
 
-1. [Sign up on git.cmu.dev](https://git.cmu.dev/user/sign_up) and
-   [add an SSH key](https://docs.scottylabs.org/scottylabs/onboarding/forgejo-setup.html).
-1. Ask the tech lead to add you to the CMUCal team in
-   [governance](https://git.cmu.dev/ScottyLabs/governance).
-1. Link all five accounts (CMU, git.cmu.dev, GitHub, Discord, Slack) at
-   [idp.scottylabs.org](https://idp.scottylabs.org/realms/scottylabs/account/account-security/linked-accounts).
-   Governance validation fails if one is missing.
+1. **Get access.** [Sign up on git.cmu.dev](https://git.cmu.dev/user/sign_up), add an SSH key, and [join the CMU Cal team through governance](https://git.cmu.dev/ScottyLabs/governance#joining-a-team).
 
-## 2. Prerequisites
+1. **Install the tools.**
 
-Node 22 with npm, Python 3.10 or newer, [uv](https://docs.astral.sh/uv/),
-and the OpenBao and secretspec CLIs:
+   macOS, or Linux and WSL with [Homebrew](https://brew.sh):
 
-```bash
-brew install uv openbao secretspec
-```
+   ```bash
+   brew install deno uv openbao secretspec
+   ```
 
-On Windows, install uv from its site and take `bao` and `secretspec` from the
-[OpenBao](https://github.com/openbao/openbao/releases) and
-[secretspec](https://github.com/cachix/secretspec/releases) releases.
+   Windows, in PowerShell (not as administrator). The first two lines install [Scoop](https://scoop.sh), a package manager like Homebrew, so skip them if you have it:
 
-## 3. Secrets
+   ```powershell
+   Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope CurrentUser
+   irm get.scoop.sh | iex
+   scoop install git deno uv openbao secretspec
+   ```
 
-Dev secrets live in OpenBao. Once governance has added you to the CMUCal team,
-log in with your CMU account (it opens a browser):
+   Open a new terminal afterwards so it finds the new commands.
 
-```bash
-bao login -address=https://secrets.scottylabs.org -method=oidc
-```
+1. **Clone the repository.**
 
-The token lasts a few weeks; run it again when secretspec reports permission
-denied. Then clone the repository and check that every secret resolves:
+   ```bash
+   git clone git@git.cmu.dev:ScottyLabs/cal.git
+   cd cal
+   ```
 
-```bash
-git clone git@git.cmu.dev:ScottyLabs/cal.git
-cd cal
-secretspec check -P dev
-```
+## Commands
 
-`secretspec run -P dev -- <command>` starts a command with the secrets in its
-environment, so nothing secret is written to disk. If OpenBao does not work
-for you, use the [manual setup](#manual-setup) instead.
+Run these from the repository root. They are the same on macOS, Linux and Windows.
 
-## 4. Backend
+| Command | What it does |
+| -- | -- |
+| `deno task dev` | Runs the site and the API. Ctrl-C stops both. |
+| `deno task test` | Runs the tests. The ones that need a database are skipped, and CI runs them. |
+| `deno task format` | Formats the code. Run it before you commit. |
+| `deno task migrate` | Updates the dev database when a pull request adds a migration. |
 
-```bash
-cd api
-uv sync
-secretspec run -P dev -- uv run python run.py
-```
+The first `deno task dev` opens a browser to log in with your CMU account, then installs the dependencies, which takes a minute or two. Later runs start in seconds. The site is at http://localhost:3000 and reloads as you edit.
 
-The API listens on http://localhost:8080; `curl localhost:8080/api/health`
-checks it.
+**Signing in:** ScottyLabs sign-in is down, so for now the site offers two made-up accounts instead, a student and a site admin. Everyone shares them. `deno task dev --keycloak` uses the real sign-in.
 
-## 5. Frontend
+If you know npm, Deno works the same way: `npm run dev` is `deno task dev`, and `npm install <package>` is `deno add npm:<package>` in `web/`. For Python, run `uv add <package>` in `api/`.
 
-Sign-in goes through ScottyLabs Keycloak and the
-[Ricochet](https://codeberg.org/anish/ricochet) relay, which you run locally.
-Install it once (needs [Rust](https://rustup.rs)):
+## Making a change
 
 ```bash
-cargo install --git https://codeberg.org/anish/ricochet --rev ddc58bcad0bb2b898f900a3c13c94c263e797ad2 --locked
+git switch main
+git pull
+git switch -c my-change
+# edit, then
+deno task format
+deno task test
+git add -A
+git commit -m "fix: say what changed"
+git push -u origin my-change
 ```
 
-Then, in its own terminal:
+Then open a pull request from the link that `git push` prints. Start commit messages with a type such as `feat:`, `fix:` or `docs:`. Merging to `main` deploys to [cmucal.com](https://cmucal.com).
 
-```bash
-RICOCHET_DEV=1 RICOCHET_BIND=127.0.0.1:8090 ricochet
-```
+Everyone shares one dev database, so ask the tech lead before undoing a migration, and never point a local checkout at production.
 
-In another terminal, from the repository root:
+## Without OpenBao
 
-```bash
-cd web
-npm install
-secretspec run -P dev -- npm run dev
-```
-
-Open http://localhost:3000 and sign in with your CMU account.
-
-## 6. Migrations
-
-When a pull request adds an Alembic migration:
-
-```bash
-cd api
-secretspec run -P dev -- uv run alembic upgrade head
-```
-
-Everyone shares one dev database. Never run `alembic downgrade` without asking
-the tech lead, and never point a local checkout at production.
-
-## Manual setup
-
-Without OpenBao, keep the secrets in local env files and run every command
-above without the `secretspec run -P dev --` prefix.
-
-```bash
-cp api/.env.example api/.env.development
-cp web/.env.example web/.env.local
-```
-
-In `api/.env.development`, fill in `SUPABASE_DB_URL` (the shared dev
-database). In `web/.env.local`, fill in `OIDC_CLIENT_SECRET` and
-`SESSION_SECRET` (any random 32+ characters). Ask the tech lead for the
-values, or copy them from `secretspec/cal/dev` in the
-[OpenBao web UI](https://secrets.scottylabs.org/ui/) (sign in with OIDC). Never
-commit these files.
+If you are not on the team in governance yet, or the login fails because ScottyLabs sign-in is down, ask the tech lead for a `.env` file and put it in the repository root. `deno task dev` then skips the login and uses that file, so you only need Deno and uv. Never commit it.
 
 ## Troubleshooting
 
-- **secretspec reports permission denied**: your OpenBao token expired, so
-  run `bao login` again. If it still fails, governance has not added you to
-  the CMUCal team yet.
-- **Sign-in says Keycloak login is not configured**: `npm run dev` was started
-  without `secretspec run -P dev --`, or (manual setup) a value in
-  `web/.env.local` is empty. Next.js reads env files only at startup, so
-  restart `npm run dev` after editing it.
-- **Sign-in ends on a connection error at `localhost:8090`**: Ricochet is not
-  running.
-- **API crashes with `Expected string or URL object, got None`**:
-  `SUPABASE_DB_URL` is missing: the API was started without
-  `secretspec run -P dev --`, or (manual setup) `api/.env.development` does not
-  exist or you did not start the API from `api/`.
-- **Pages load but data never does**: some CMU networks block outbound
-  Postgres. Try CMU-SECURE, eduroam, or a hotspot.
+| Symptom | Fix |
+| -- | -- |
+| Login works, but secretspec reports permission denied | Governance has not added you to the CMU Cal team yet. |
+| Pages load, but data never does | Some CMU networks block outbound Postgres. Try CMU-SECURE, eduroam, or a hotspot. |
+| `bao is not installed`, or the same for another tool | Open a new terminal. If it still happens, repeat the install step. |
+| `Port 8090 is in use` | Another `deno task dev` is still running. Stop it first. |
+
+## Nix (optional)
+
+CI and deployment use Nix, but you do not need it to work on CMU Cal. With it, `nix develop` provides every tool above plus the git hooks CI runs. To run them all, start a local database with `pitchfork start postgres-setup`, then run `prek run --all-files`. Kennel's [local development guide](https://docs.kennel.scottylabs.org/guides/local-development/) covers installing it.
