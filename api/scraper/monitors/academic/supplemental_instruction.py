@@ -1,147 +1,72 @@
-import datetime as dt
 import re
-from zoneinfo import ZoneInfo
 
-import bs4
-import requests
-
-from scraper.models import SupplementalInstruction
+from scraper.monitors.academic.sasc_schedule import (
+    DAY,
+    TIME_RANGE,
+    Schedule,
+    Session,
+    fetch,
+    find_table,
+    parse_course,
+    parse_day,
+    parse_time_range,
+    text_lines,
+)
 from scraper.monitors.base_scraper import BaseScraper
 
-# Timezone constant for CMU events
-SI_TIMEZONE = ZoneInfo("America/New_York")
+SI_URL = "https://www.cmu.edu/student-success/programs/supp-inst.html"
+
+# "Thursdays @ 6:00pm-7:00pm - POS 282", or with a comma or nothing instead of the @.
+_SESSION = re.compile(
+    rf"{DAY}\s*[@,]?\s*{TIME_RANGE}\s*-\s*(?P<location>.+)", re.IGNORECASE
+)
+# "Wednesday 3/26/2025 @ 5:00pm-7:30pm on Zoom"
+_ONE_OFF = re.compile(rf"{DAY},? \d{{1,2}}/\d{{1,2}}", re.IGNORECASE)
 
 
 class SupplementalInstructionScraper(BaseScraper):
     def __init__(self, db):
         super().__init__(db, "Supplemental Instruction", "SASC")
-        # https://www.cmu.edu/student-success/programs/supp-inst.html
 
-    def scrape(self):
-        supplemental_instruction_events = self.scrape_data_only()
-        # TODO: Store in database
+    def scrape_data_only(self) -> Schedule:
+        return parse_si_page(fetch(SI_URL, self.headers))
 
-    def scrape_data_only(self) -> list[SupplementalInstruction]:
-        si_url = "https://www.cmu.edu/student-success/programs/supp-inst.html"
-        si_html = requests.get(si_url).content
 
-        supplemental_instruction_events = self._process_html(si_html)
+def parse_si_page(html) -> Schedule:
+    table, semester, begins = find_table(html, "si-table")
+    sessions, unreadable = [], []
 
-        return supplemental_instruction_events
+    for row in table("tr"):
+        cells = row(["th", "td"])
+        if not row.find("td"):  # column labels
+            continue
+        texts = [text_lines(cell) for cell in cells]
+        course = parse_course(" ".join(texts[0]))
+        if len(cells) != 4 or not course:
+            unreadable.append(" | ".join(" ".join(t) for t in texts))
+            continue
 
-    def _process_html(self, si_html) -> list[SupplementalInstruction]:
-        soup = bs4.BeautifulSoup(si_html, "html.parser")
-
-        table = soup.find(id="si-table").find_all("tr")[
-            1:
-        ]  # ignore first row as it only contains column labels
-
-        all_supp_instr_events = []
-
-        for row in table:
-            header = row.th.string.split(" ", 1)  # split only on first space
-
-            course_num = header[0].replace("-", "")
-            course_name = header[1]
-
-            cols = row.find_all("td")
-
-            # assume names are separated by commas or ampersands "Ramit, Nivedita, & Andrew"
-            professors = [
-                name.strip() for name in re.split(r"[,&]+\s*[,&]*", cols[0].get_text())
-            ]
-            si_leaders = [
-                name.strip() for name in re.split(r"[,&]+\s*[,&]*", cols[1].get_text())
-            ]
-
-            # using stripped_strings to get text nodes split by "<br>" tags
-            time_location_strings = [text.strip() for text in cols[2].stripped_strings]
-            time_locations = []
-
-            for string in time_location_strings:
-                time_location_data = self._generate_time_location(string)
-                time_locations.append(time_location_data)
-
-            # Create SupplementalInstruction object
-            event = SupplementalInstruction(
-                course_num=course_num,
-                course_name=course_name,
-                professors=professors,
-                si_leaders=si_leaders,
-                time_locations=time_locations,
+        course_num, course_name = course
+        professors, leaders, times = " ".join(texts[1]), " ".join(texts[2]), texts[3]
+        for line in times:
+            # "Dates, times & locations ... will be announced in class."
+            if _ONE_OFF.match(line) or not re.search(r"\d", line):
+                print(f"   skipped, not a weekly session: {course_num} {line}")
+                continue
+            m = _SESSION.fullmatch(line)
+            time_range = parse_time_range(line)
+            if not m or not time_range or parse_time_range(m["location"]):
+                unreadable.append(f"{course_num} {line}")
+                continue
+            sessions.append(
+                Session(
+                    course_num=course_num,
+                    description=f"{course_name} ({professors}) with {leaders}",
+                    day=parse_day(line),
+                    start_time=time_range[0],
+                    end_time=time_range[1],
+                    location=m["location"],
+                )
             )
 
-            all_supp_instr_events.append(event)
-            print(f"{course_num} {course_name}: {len(time_locations)} session(s)")
-
-        return all_supp_instr_events
-
-    def _generate_time_location(self, time_location_string) -> dict:
-        """Generate a time location dictionary from a string.
-
-        Example: "Thursdays, 6:00pm - 7:00pm - POS 282"
-        Returns: dict with the following keys:
-            - recurrence_frequency: "WEEKLY"
-            - recurrence_interval: 1
-            - recurrence_by_day: "TH"
-            - start_datetime: datetime object 6pm (date is arbitrary)
-            - end_datetime: datetime object 7pm (date is arbitrary)
-            - location: "POS 282"
-
-
-        TODO: Deal with semester bounds
-        """
-
-        # Split by last "-" to get location
-        parts = time_location_string.rsplit("-", 1)
-        location = parts[1].strip()
-
-        # Split remaining by "@" to get weekday and time range
-        day_time_parts = parts[0].split("@", 1)
-        weekday_name = day_time_parts[0].strip()
-        time_range = day_time_parts[1].strip()
-
-        time_parts = time_range.split("-")  # e.g. "6:00pm - 7:00pm"
-        start_time_str = (
-            time_parts[0].strip().replace(" ", "")
-        )  # remove spaces between time and am/pm
-        end_time_str = time_parts[1].strip().replace(" ", "")
-
-        start_time = dt.datetime.strptime(start_time_str, "%I:%M%p").time()
-        end_time = dt.datetime.strptime(end_time_str, "%I:%M%p").time()
-
-        weekday_code = self._weekday_name_to_code(weekday_name)
-
-        # Create timezone-aware datetime objects (date component is arbitrary)
-        # Using America/New_York timezone to ensure correct event times regardless of server timezone
-        arbitrary_date = dt.date.today()
-        start_datetime = dt.datetime.combine(
-            arbitrary_date, start_time, tzinfo=SI_TIMEZONE
-        )
-        end_datetime = dt.datetime.combine(arbitrary_date, end_time, tzinfo=SI_TIMEZONE)
-
-        time_location_data = {
-            "recurrence_frequency": "WEEKLY",
-            "recurrence_interval": 1,
-            "recurrence_by_day": weekday_code,
-            "start_datetime": start_datetime.isoformat(),
-            "end_datetime": end_datetime.isoformat(),
-            "location": location,
-        }
-
-        return time_location_data
-
-    def _weekday_name_to_code(self, weekday_name) -> str:
-        """Convert weekday name directly to two-letter code ('MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU')."""
-        mapping = {
-            "Monday": "MO",
-            "Tuesday": "TU",
-            "Wednesday": "WE",
-            "Thursday": "TH",
-            "Friday": "FR",
-            "Saturday": "SA",
-            "Sunday": "SU",
-        }
-        # handle both singular and plural forms
-        day = weekday_name.rstrip("s").strip()
-        return mapping.get(day)
+    return Schedule(semester, begins, sessions, unreadable)
