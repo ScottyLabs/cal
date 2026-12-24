@@ -98,7 +98,13 @@ export interface ClubListing {
   tags: string[];
   /** The first sentence of its description, when that is short enough to say what it is. */
   about: string | null;
-  next: { start_datetime: string; is_all_day: boolean; event_timezone: string } | null;
+  next: {
+    title: string;
+    start_datetime: string;
+    is_all_day: boolean;
+    event_timezone: string;
+    location: string;
+  } | null;
 }
 
 /** Something a club holds, however often, with the next of its dates or the last one. */
