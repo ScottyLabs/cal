@@ -86,6 +86,7 @@ def build_org(group: dict, name: str) -> dict:
         "description": description,
         "website": None if website.startswith(BASE_URL) else website,
         "join_url": group_url(group["id"]),
+        "logo_url": group["logo"],
     }
 
 

@@ -83,6 +83,7 @@ class Organization(Base):
     website: Mapped[Optional[str]] = mapped_column(Text)
     # Where someone new joins or gets in touch.
     join_url: Mapped[Optional[str]] = mapped_column(Text)
+    logo_url: Mapped[Optional[str]] = mapped_column(Text)
 
     admins: Mapped[List["Admin"]] = relationship("Admin", back_populates="org")
     courses: Mapped[List["Course"]] = relationship("Course", back_populates="org")
