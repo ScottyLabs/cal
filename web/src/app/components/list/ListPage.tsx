@@ -2,6 +2,7 @@
 
 import type { ReactNode } from "react";
 import { useRememberedScroll } from "../../hooks/useRemembered";
+import { PhoneAccount } from "../frame/Account";
 import { SearchInput } from "../ui/Field";
 
 type Props = {
@@ -31,7 +32,7 @@ export default function ListPage(props: Props) {
     <div {...scroll} className="no-scrollbar h-full overflow-y-auto">
       <header className="sticky top-0 z-10 border-b border-line bg-surface">
         <div
-          className={`flex min-h-[60px] items-center gap-1 pl-[22px] pr-4 max-md:min-h-14 max-md:pl-[18px] max-md:pr-[18px] ${back ? "max-md:flex-wrap max-md:pb-2.5 max-md:pt-3" : ""}`}
+          className={`flex min-h-[60px] items-center gap-1 pl-[22px] pr-4 max-md:min-h-14 max-md:pl-[18px] max-md:pr-2 ${back ? "max-md:flex-wrap max-md:pb-2.5 max-md:pt-3" : ""}`}
         >
           <h1
             className={`title mr-auto min-w-0 max-md:text-[26px] ${back ? "max-md:basis-full" : ""}`}
@@ -53,6 +54,7 @@ export default function ListPage(props: Props) {
             onChange={(e) => search.onChange(e.target.value)}
           />
           {action}
+          <PhoneAccount />
         </div>
         {filters}
       </header>
