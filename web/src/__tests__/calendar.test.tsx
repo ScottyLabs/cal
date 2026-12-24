@@ -123,7 +123,7 @@ it("moves to another section for one week, then for every week", async () => {
   fireEvent.click(await block(/^15-122 B/));
   const card = await screen.findByRole("dialog", { name: "15-122 B" });
   expect(within(card).getByText("Every week")).toBeInTheDocument();
-  expect(within(card).getByText("Room not listed")).toBeInTheDocument();
+  expect(within(card).getByText("Room not listed yet")).toBeInTheDocument();
   // The one that fits comes first, and the other says why not.
   const times = within(card).getAllByRole("listitem");
   expect(times.map((time) => time.textContent)).toEqual([

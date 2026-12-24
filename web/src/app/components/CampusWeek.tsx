@@ -2,7 +2,7 @@ import type { CampusEvent, CampusWeek as Week } from "../utils/api/events";
 import { formatHours, formatTimeRange } from "../utils/dateService";
 import { dayKey, daysFrom, fromKey } from "../utils/days";
 import DayNumber, { weekday } from "./calendar/DayNumber";
-import { isPlace } from "./LocationLink";
+import Place from "./Place";
 import { Skeleton } from "./ui/States";
 
 const DAY = 24 * 3600_000;
@@ -24,9 +24,9 @@ function EventBlock({ event }: { event: CampusEvent }) {
       <p className="line-clamp-3 font-medium">{event.title}</p>
       <p className="mt-0.5 text-muted">{event.org}</p>
       <p className="mt-0.5 text-muted">{timeOf(event)}</p>
-      {event.location && isPlace(event.location) && (
-        <p className="mt-0.5 line-clamp-2 text-muted">{event.location}</p>
-      )}
+      <p className="mt-0.5 line-clamp-2 text-muted empty:hidden">
+        <Place location={event.location ?? ""} compact />
+      </p>
     </li>
   );
 }
