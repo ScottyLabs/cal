@@ -1,147 +1,141 @@
-import { type CSSProperties, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { formatDay } from "../../utils/calendarUtils";
-import { zoneName } from "../../utils/dateService";
-import { dayKey } from "../../utils/days";
+import { useEffect, useLayoutEffect, useRef } from "react";
+import { useCalendar } from "~/context/CalendarContext";
+import { useNow } from "../../hooks/useNow";
+import { useOpen } from "../../hooks/useOpen";
+import { formatStart } from "../../utils/calendarUtils";
+import { dayKey, minutesOn, timeOn } from "../../utils/days";
 import { keyOf, type Session } from "../../utils/session";
-import DayNumber, { isToday, weekday } from "./DayNumber";
-import { allDayOn, layoutDay } from "./placement";
-import SessionBlock from "./SessionBlock";
+import DayColumn from "./DayColumn";
+import DayHead from "./DayHead";
+import { down, HOUR } from "./hours";
+import { allDayOn } from "./placement";
+import { SessionLine } from "./SessionBlock";
+import { useZone } from "./useZone";
 
 const HOURS = Array.from({ length: 23 }, (_, i) => i + 1);
-const hourName = (hour: number) => `${hour % 12 || 12} ${hour < 12 ? "AM" : "PM"}`;
-const minutesNow = () => new Date().getHours() * 60 + new Date().getMinutes();
-
-/** From the top of the grid, whose hours have the height --hour. */
-const down = (minutes: number) => `calc(${minutes / 60} * var(--hour))`;
-
-function NowLine() {
-  const [minutes, setMinutes] = useState(minutesNow);
-  useEffect(() => {
-    const timer = setInterval(() => setMinutes(minutesNow()), 30_000);
-    return () => clearInterval(timer);
-  }, []);
-  return <div aria-hidden className="now-line" style={{ top: down(minutes) }} />;
-}
-
-function Day({ day, sessions }: { day: Date; sessions: Session[] }) {
-  const { blocks, rails } = useMemo(() => layoutDay(sessions, day), [sessions, day]);
-  return (
-    <div role="group" aria-label={formatDay(day)} className="day-column">
-      {isToday(day) && <NowLine />}
-      {blocks.map((block) => (
-        <SessionBlock
-          key={keyOf(block.sessions[0]!)}
-          sessions={block.sessions}
-          shape="block"
-          style={
-            {
-              top: down(block.start),
-              height: down(block.end - block.start),
-              "--left": block.left,
-              "--width": block.width,
-              "--rails": block.rails,
-            } as CSSProperties
-          }
-        />
-      ))}
-      {rails.map((rail) => (
-        <SessionBlock
-          key={keyOf(rail.sessions[0]!)}
-          sessions={rail.sessions}
-          shape="strip"
-          style={
-            {
-              top: down(rail.start),
-              height: down(rail.end - rail.start),
-              "--lane": rail.lane,
-            } as CSSProperties
-          }
-        />
-      ))}
-    </div>
-  );
-}
-
-/** The name of the person's timezone, when something they see is in another one. */
-function useZone(sessions: Session[], day: Date) {
-  return useMemo(() => {
-    const mine = zoneName(day);
-    const zones = new Set(sessions.map(({ timezone }) => timezone));
-    return [...zones].some((zone) => zoneName(day, zone) !== mine) ? mine : undefined;
-  }, [sessions, day]);
-}
+/** Most classes are after 8. */
+const FIRST_HOUR = 7.65;
+/** So near an hour, the time in red takes the place of its name. */
+const NEAR = 18;
 
 type Props = {
   days: Date[];
-  sessions: Session[];
-  /** Off on phones, where a strip of the week is above. */
-  withHeader: boolean;
+  /** What is on the calendar. */
+  shown: Session[];
+  /** With the rest of campus. */
+  all: Session[];
+  /** Nothing is free before it is known what is on. */
+  isLoading: boolean;
   onDay: (day: Date) => void;
 };
 
 /** The hours of one day or a week. */
-export default function TimeGrid({ days, sessions, withHeader, onDay }: Props) {
+export default function TimeGrid({ days, shown, all, isLoading, onDay }: Props) {
+  const head = useRef<HTMLDivElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
-  const allDay = days.map((day) => allDayOn(sessions, day));
-  const zone = useZone(sessions, days[0]!);
+  const headHeight = useRef(0);
+  const found = useRef("");
+  const { selected } = useCalendar();
+  const { open } = useOpen();
+  const now = useNow();
+  const zone = useZone(shown, days[0]!);
+  const first = dayKey(days[0]!);
+  const allDay = days.map((day) => allDayOn(shown, day));
+  const today = days.findIndex((day) => dayKey(day) === dayKey(now));
+  const passed = minutesOn(days[Math.max(0, today)]!, now);
 
-  // Opens where the day starts: most classes are after 8.
   useLayoutEffect(() => {
-    const element = scroller.current!;
-    element.scrollTop = 7.7 * element.querySelector(".hour")!.getBoundingClientRect().height;
+    scroller.current!.scrollTop = FIRST_HOUR * HOUR;
   }, []);
 
+  // A row of all-day events pushes the hours down. They stay where they were to the eye.
+  useLayoutEffect(() => {
+    const height = head.current!.offsetHeight;
+    if (headHeight.current) scroller.current!.scrollTop += height - headHeight.current;
+    headHeight.current = height;
+  });
+
+  // What was opened from a list can be at an hour that is out of sight.
+  const wanted = selected ? keyOf(selected) : "";
+  useEffect(() => {
+    if (found.current === wanted) return;
+    const block = wanted && scroller.current!.querySelector("[aria-current]");
+    if (block) block.scrollIntoView({ block: "nearest" });
+    if (block || !wanted) found.current = wanted;
+  }, [wanted, first]);
+
   return (
-    <div ref={scroller} className="time-grid">
-      <div className="time-grid-head">
+    <div className="flex h-full flex-col">
+      <div ref={head} className="relative flex-shrink-0 border-b border-line-strong">
         {zone && (
           <span
             title="Times are in your timezone"
-            className={`block w-12 text-right text-[11px] text-muted ${withHeader ? "absolute bottom-1 left-0" : "py-0.5"}`}
+            className="absolute bottom-1.5 left-0 w-11 text-right text-[11px] leading-3 text-faint"
           >
             {zone}
           </span>
         )}
-        {withHeader && (
-          <div className="time-grid-row">
-            {days.map((day) => (
-              <button
-                key={dayKey(day)}
-                type="button"
-                aria-label={formatDay(day)}
-                className="flex min-w-0 flex-1 flex-col items-center gap-0.5 rounded-lg pb-2 text-xs text-muted"
-                onClick={() => onDay(day)}
-              >
-                {weekday(day)}
-                <DayNumber date={day} className="h-9 min-w-9 text-[22px]" />
-              </button>
-            ))}
-          </div>
-        )}
+        <div className="hours-row">
+          {days.map((day) => (
+            <DayHead
+              key={dayKey(day)}
+              day={day}
+              now={now}
+              sessions={all}
+              isShown={!open && days.length > 1}
+              onDay={onDay}
+            />
+          ))}
+        </div>
         {allDay.some((list) => list.length > 0) && (
-          <div className="time-grid-row pb-1.5">
+          <div className="hours-row pb-1.5">
             {allDay.map((list, i) => (
-              <div key={dayKey(days[i]!)} className="min-w-0 flex-1 space-y-0.5 px-px">
+              <div key={dayKey(days[i]!)} className="min-w-0 flex-1 space-y-0.5 pl-px pr-0.5">
                 {list.map((session) => (
-                  <SessionBlock key={keyOf(session)} sessions={[session]} shape="line" />
+                  <SessionLine key={keyOf(session)} sessions={[session]} />
                 ))}
               </div>
             ))}
           </div>
         )}
       </div>
-      <div className="time-grid-row time-grid-body">
-        <div aria-hidden className="absolute inset-0">
-          <div className="hour" />
-          {HOURS.map((hour) => (
-            <div key={hour} className="hour">
-              <span>{hourName(hour)}</span>
+      <div ref={scroller} className="hours-scroller no-scrollbar">
+        <div className="relative" style={{ height: 24 * HOUR }}>
+          <div aria-hidden className="absolute inset-0">
+            {HOURS.map((hour) => (
+              <div key={hour} className="hour" style={{ top: hour * HOUR }}>
+                {(today < 0 || Math.abs(hour * 60 - passed) > NEAR) && (
+                  <span>{formatStart(timeOn(days[0]!, hour * 60))}</span>
+                )}
+              </div>
+            ))}
+          </div>
+          <div key={first} className="hours-row slides h-full">
+            {days.map((day) => (
+              <DayColumn
+                key={dayKey(day)}
+                day={day}
+                now={now}
+                shown={shown}
+                all={all}
+                isLoading={isLoading}
+                most={days.length > 1 ? 3 : 8}
+                onDay={onDay}
+              />
+            ))}
+          </div>
+          {today >= 0 && (
+            <div aria-hidden className="now-line" style={{ top: down(passed) }}>
+              <b>{formatStart(now).replace(/ .M/, "")}</b>
+              <i
+                style={{
+                  left: `${(today / days.length) * 100}%`,
+                  width: `${100 / days.length}%`,
+                }}
+              />
             </div>
-          ))}
+          )}
         </div>
-        {days.map((day) => (
-          <Day key={dayKey(day)} day={day} sessions={sessions} />
-        ))}
       </div>
     </div>
   );

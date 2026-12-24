@@ -1,0 +1,58 @@
+import { dayKey, minutesOn } from "../../utils/days";
+import { belongsTo, endOf, overlapOf, type Session, startOf } from "../../utils/session";
+import { type Free, freeOn } from "./free";
+import { allDayOn, during, foldHelp, isOpenHelp, type Item } from "./placement";
+
+export type Entry =
+  | (Item & { kind: "session"; /** What the person goes to at that time. */ overlap?: Session })
+  | (Free & { kind: "free" });
+
+type Options = { now: Date; followed: Set<number> };
+
+const rank = (entry: Entry) => (entry.kind === "free" ? 1 : entry.sessions[0]!.going ? 0 : 2);
+
+/** A day in order of time: what the person goes to, their free time, and everything on campus. Today leaves out what is over. */
+export function agendaOf(sessions: Session[], day: Date, { now, followed }: Options) {
+  const isToday = dayKey(day) === dayKey(now);
+  const passed = minutesOn(day, now);
+  const isHere = (session: Session) =>
+    session.going ||
+    session.kind === "event" ||
+    (session.kind === "help" && followed.has(belongsTo(session)));
+  const there = during(sessions, day).filter(
+    (session) => isHere(session) && (!isToday || endOf(session) > now),
+  );
+  const going = there.filter((session) => session.going);
+
+  const entries: Entry[] = [
+    ...there
+      .filter((session) => !isOpenHelp(session))
+      .map((session): Entry => ({
+        kind: "session",
+        sessions: [session],
+        start: Math.max(0, minutesOn(day, startOf(session))),
+        end: minutesOn(day, endOf(session)),
+        overlap: session.going ? undefined : overlapOf(session, sessions),
+      })),
+    ...foldHelp(there.filter(isOpenHelp), day).map((item): Entry => ({ kind: "session", ...item })),
+    ...freeOn(sessions, day, now).map((free): Entry => ({ kind: "free", ...free })),
+  ].sort((a, b) => a.start - b.start || rank(a) - rank(b));
+
+  const isUnderWay = (entry: Entry) => isToday && entry.kind === "session" && entry.start <= passed;
+  const next = isToday
+    ? going
+        .filter((session) => startOf(session) > now)
+        .sort((a, b) => startOf(a).getTime() - startOf(b).getTime())[0]
+    : undefined;
+  return {
+    isToday,
+    allDay: allDayOn(sessions, day).filter(isHere),
+    underWay: entries.filter(isUnderWay),
+    coming: entries.filter((entry) => !isUnderWay(entry)),
+    /** What the person goes to next today, and in how many minutes. */
+    next: next && {
+      session: next,
+      minutes: Math.ceil((startOf(next).getTime() - now.getTime()) / 60_000),
+    },
+  };
+}

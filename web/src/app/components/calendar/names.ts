@@ -1,0 +1,36 @@
+import { endOf, type Session, startOf, titleOf } from "../../utils/session";
+
+const NUMBER = /\b(\d\d)-?(\d{3})\b/;
+
+/** "15-122" for a class, and for help, which can come from an academic center that names the course in the title. */
+export function courseNumber({ host, title }: Session) {
+  const found = NUMBER.exec(host) ?? NUMBER.exec(title);
+  return found ? `${found[1]}-${found[2]}` : host;
+}
+
+const isOfficeHours = ({ title }: Session) => /office hours|\bOH\b/i.test(title);
+
+/** What help is, without its course: "Office hours". */
+export function helpName(sessions: Session[]) {
+  if (sessions.every(isOfficeHours)) return "Office hours";
+  const names = new Set(
+    sessions.map(({ title }) => title.replace(NUMBER, "").replace(/^[\s:,-]+|[\s:,-]+$/g, "")),
+  );
+  return names.size === 1 ? [...names][0] || "Help" : "Office hours and tutoring";
+}
+
+/** Beside its number on a bracket, where there is room for no more. */
+export const shortHelp = (sessions: Session[]) => (sessions.every(isOfficeHours) ? "OH" : "help");
+
+/** From the first start to the last end. */
+export function hoursOf(sessions: Session[]) {
+  const starts = sessions.map((session) => startOf(session).getTime());
+  const ends = sessions.map((session) => endOf(session).getTime());
+  return { start: new Date(Math.min(...starts)), end: new Date(Math.max(...ends)) };
+}
+
+/** In a line of text: "15-122 Lec 2", "15-122 C, L", "15-122 office hours". */
+export const fullName = (sessions: Session[]) =>
+  sessions[0]!.kind === "help"
+    ? `${courseNumber(sessions[0]!)} ${helpName(sessions).replace(/^Office/, "office")}`
+    : [titleOf(sessions[0]!), ...sessions.slice(1).map(({ section }) => section)].join(", ");
