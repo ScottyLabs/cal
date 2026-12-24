@@ -155,6 +155,7 @@ it("loads further days at the end of the list, without gaps or double rows", asy
 
   act(() => reachEnd!());
   await screen.findByText("Night 28");
+  await waitFor(() => expect(reachEnd).toBeDefined());
   act(() => reachEnd!());
   await screen.findByText("Night 69");
 
