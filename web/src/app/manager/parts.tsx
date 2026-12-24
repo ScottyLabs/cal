@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { Menu, MenuButton } from "@headlessui/react";
-import { FiMoreHorizontal } from "react-icons/fi";
 import { buttonClass } from "@components/ui/Button";
+import Icon from "@components/ui/Icon";
 import { MenuItems } from "@components/ui/Menu";
 import type { Org } from "../utils/types";
 
@@ -19,7 +19,7 @@ export function Section({ title, hint, action, children }: SectionProps) {
   return (
     <section className="mt-9">
       <div className="flex min-h-8 items-center justify-between gap-4">
-        <h2 className="text-[15px] font-bold">{title}</h2>
+        <h3 className="text-[15px] font-semibold tracking-[-0.01em]">{title}</h3>
         {action}
       </div>
       {hint && <p className="text-muted">{hint}</p>}
@@ -49,9 +49,9 @@ export function Row({
         <Menu>
           <MenuButton
             aria-label={`Options for ${name}`}
-            className={`${buttonClass({ variant: "quiet", size: "icon" })} -mr-2`}
+            className={`${buttonClass({ variant: "faint", size: "icon" })} -mr-2`}
           >
-            <FiMoreHorizontal aria-hidden size={16} />
+            <Icon name="more" />
           </MenuButton>
           <MenuItems>{menu}</MenuItems>
         </Menu>

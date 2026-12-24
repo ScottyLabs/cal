@@ -1,8 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { Menu, MenuButton } from "@headlessui/react";
-import { FiCheck, FiChevronDown } from "react-icons/fi";
+import { type ReactNode, useEffect, useState } from "react";
 import { useSchedule } from "~/context/ScheduleContext";
 import { useToast } from "~/context/ToastContext";
 import {
@@ -14,10 +12,9 @@ import {
   type ScheduleName,
 } from "../utils/api/schedules";
 import FormModal from "./FormModal";
-import { buttonClass } from "./ui/Button";
 import Field, { inputClass } from "./ui/Field";
-import { MenuDivider, MenuItem, MenuItems } from "./ui/Menu";
-import { Skeleton } from "./ui/States";
+import Icon from "./ui/Icon";
+import { MenuDivider, MenuItem } from "./ui/Menu";
 
 type Action = "create" | "rename" | "delete";
 
@@ -78,10 +75,16 @@ function download(file: Blob, name: string) {
   URL.revokeObjectURL(link.href);
 }
 
-const TRIGGER = `${buttonClass({ variant: "quiet" })} -ml-3.5 min-w-0 !flex-shrink max-md:ml-0 max-md:!px-2`;
+export type Schedules = {
+  isLoading: boolean;
+  /** Of the current one, if there is one. */
+  name?: string;
+  /** To switch between the person's schedules, and create, rename, export and delete them. */
+  items: ReactNode;
+  dialog: ReactNode;
+};
 
-/** Switches between the person's schedules, and creates, renames, exports and deletes them. */
-export default function ScheduleMenu() {
+export function useSchedules(): Schedules {
   const { currentScheduleId, setCurrentScheduleId, loading } = useSchedule();
   const toast = useToast();
   const [schedules, setSchedules] = useState<ScheduleName[]>();
@@ -138,70 +141,45 @@ export default function ScheduleMenu() {
     }
   };
 
-  let trigger = (
-    <span className={TRIGGER}>
-      <Skeleton className="h-3.5 w-20" />
-    </span>
-  );
-  if (failed) {
-    trigger = (
-      <button type="button" onClick={() => void load()} className={TRIGGER}>
-        Reload schedules
-      </button>
-    );
-  } else if (schedules?.length === 0) {
-    trigger = (
-      <button type="button" onClick={() => setAction("create")} className={TRIGGER}>
-        New schedule
-      </button>
-    );
-  } else if (schedules) {
-    trigger = (
-      <Menu>
-        <MenuButton
-          aria-label={current ? `Schedule: ${current.name}` : undefined}
-          className={TRIGGER}
-        >
-          <span className="truncate">{current?.name ?? "Choose schedule"}</span>
-          <FiChevronDown aria-hidden size={15} className="flex-shrink-0" />
-        </MenuButton>
-        <MenuItems align="start">
-          <div className="w-56">
-            {schedules.map((schedule) => (
-              <MenuItem key={schedule.id} onClick={() => setCurrentScheduleId(schedule.id)}>
-                <span className="min-w-0 flex-1 truncate">{schedule.name}</span>
-                {schedule === current && <FiCheck aria-label="selected" size={15} />}
-              </MenuItem>
-            ))}
-            <MenuItem onClick={() => setAction("create")}>New schedule</MenuItem>
-            {current && (
+  return {
+    isLoading: !schedules && !failed,
+    name: current?.name,
+    items: failed ? (
+      <MenuItem onClick={() => void load()}>Reload schedules</MenuItem>
+    ) : (
+      <>
+        {schedules?.map((schedule) => (
+          <MenuItem key={schedule.id} onClick={() => setCurrentScheduleId(schedule.id)}>
+            <span className="min-w-0 flex-1 truncate">{schedule.name}</span>
+            {schedule === current && (
               <>
-                <MenuDivider />
-                <MenuItem onClick={() => setAction("rename")}>Rename</MenuItem>
-                <MenuItem onClick={() => void exportCurrent()}>Export .ics file</MenuItem>
-                <MenuItem danger onClick={() => setAction("delete")}>
-                  Delete
-                </MenuItem>
+                <Icon name="check" />
+                <span className="sr-only">, selected</span>
               </>
             )}
-          </div>
-        </MenuItems>
-      </Menu>
-    );
-  }
-
-  return (
-    <>
-      {trigger}
-      {action && (
-        <ActionDialog
-          key={action}
-          action={action}
-          scheduleName={current?.name ?? ""}
-          onSubmit={submit}
-          onClose={() => setAction(null)}
-        />
-      )}
-    </>
-  );
+          </MenuItem>
+        ))}
+        <MenuItem onClick={() => setAction("create")}>New schedule</MenuItem>
+        {current && (
+          <>
+            <MenuDivider />
+            <MenuItem onClick={() => setAction("rename")}>Rename schedule</MenuItem>
+            <MenuItem onClick={() => void exportCurrent()}>Export .ics file</MenuItem>
+            <MenuItem danger onClick={() => setAction("delete")}>
+              Delete schedule
+            </MenuItem>
+          </>
+        )}
+      </>
+    ),
+    dialog: action && (
+      <ActionDialog
+        key={action}
+        action={action}
+        scheduleName={current?.name ?? ""}
+        onSubmit={submit}
+        onClose={() => setAction(null)}
+      />
+    ),
+  };
 }

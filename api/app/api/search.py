@@ -1,7 +1,7 @@
 import logging
 import re
 import unicodedata
-from datetime import datetime, time, timezone
+from datetime import datetime, timezone
 
 from flask import Blueprint, g, jsonify, request
 from sqlalchemy import and_, case, func, or_, text
@@ -15,7 +15,6 @@ from app.models.models import (
 )
 from app.models.schedule_sections import SOC_SOURCE_URL
 from app.utils.auth import public
-from app.utils.date import DEFAULT_TZ
 
 log = logging.getLogger(__name__)
 
@@ -112,7 +111,7 @@ def find_clubs(db, patterns: list[str]):
     """By name, then by topic, then by what they say about themselves."""
     name = plain(Organization.name)
     tags = func.array_to_string(Organization.tags, " ")
-    clubs = (
+    return (
         db.query(Organization.id, Organization.name, Organization.logo_url)
         .filter(
             func.coalesce(Organization.type, "").not_in(("COURSE", "PERSON")),
@@ -132,27 +131,6 @@ def find_clubs(db, patterns: list[str]):
         .limit(PER_GROUP)
         .all()
     )
-    today = datetime.combine(datetime.now(DEFAULT_TZ), time(), DEFAULT_TZ)
-    next_events = {
-        event.org_id: event
-        for event in not_over(
-            db,
-            Event.org_id,
-            EventOccurrence.title,
-            EventOccurrence.start_datetime,
-            EventOccurrence.end_datetime,
-            EventOccurrence.is_all_day,
-            Event.event_timezone,
-        )
-        .filter(
-            Event.org_id.in_([club.id for club in clubs]),
-            # Not a sale that has been going on for weeks.
-            EventOccurrence.start_datetime >= today,
-        )
-        .distinct(Event.org_id)
-        .order_by(Event.org_id, EventOccurrence.start_datetime, EventOccurrence.id)
-    }
-    return [(club, next_events.get(club.id)) for club in clubs]
 
 
 def find_events(db, patterns: list[str]):
@@ -170,6 +148,7 @@ def find_events(db, patterns: list[str]):
             Event.org_id,
             Organization.name.label("org"),
             Organization.type.label("org_type"),
+            Organization.logo_url,
         )
         .filter(
             mentions(
@@ -243,13 +222,8 @@ def search():
                     for course in find_courses(db, term, patterns)
                 ],
                 "clubs": [
-                    {
-                        "id": club.id,
-                        "name": club.name,
-                        "logo": club.logo_url,
-                        "next_event": times(event) if event else None,
-                    }
-                    for club, event in find_clubs(db, patterns)
+                    {"id": club.id, "name": club.name, "logo": club.logo_url}
+                    for club in find_clubs(db, patterns)
                 ],
                 "events": [
                     {
@@ -259,6 +233,7 @@ def search():
                         "org_id": event.org_id,
                         "org": event.org,
                         "org_type": event.org_type,
+                        "logo": event.logo_url,
                     }
                     for event in find_events(db, patterns)
                 ],

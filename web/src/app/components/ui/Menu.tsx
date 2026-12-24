@@ -21,7 +21,7 @@ export function MenuDivider() {
 }
 
 const itemClass = (danger: boolean) =>
-  `flex w-full items-center gap-2 rounded-[7px] px-2.5 py-1.5 text-left max-md:py-3 data-[focus]:bg-fill ${danger ? "text-now" : "text-ink"}`;
+  `flex w-full items-center gap-2 rounded-[7px] px-2.5 py-1.5 text-left max-md:py-[11px] data-[focus]:bg-fill ${danger ? "text-now" : "text-ink"}`;
 
 type ItemProps = { children: ReactNode; danger?: boolean } & (
   | { onClick: () => void; href?: never }

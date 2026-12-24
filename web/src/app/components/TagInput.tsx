@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Combobox, ComboboxInput, ComboboxOption, ComboboxOptions } from "@headlessui/react";
-import { FiX } from "react-icons/fi";
+import Icon from "./ui/Icon";
 import { fetchAllTags } from "../utils/api/events";
 import Field, { inputClass } from "./ui/Field";
 
@@ -45,7 +45,7 @@ export default function TagInput({ tags, onChange }: Props) {
                     className="rounded-[7px] p-2 text-muted hover:text-ink"
                     onClick={() => onChange(tags.filter((other) => other !== tag))}
                   >
-                    <FiX size={14} />
+                    <Icon name="close" size={13} />
                   </button>
                 </li>
               ))}

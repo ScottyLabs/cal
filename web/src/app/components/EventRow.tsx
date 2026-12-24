@@ -9,12 +9,6 @@ import { endOf, hasHours, keyOf, nameOf, type Session, startOf, titleOf } from "
 import OpenLink from "./OpenLink";
 import { buttonClass } from "./ui/Button";
 
-/** 36px on phones, with 4px more to touch above and below. */
-const PILL =
-  "relative flex h-[29px] flex-shrink-0 items-center whitespace-nowrap rounded-full text-[12.5px] font-semibold transition-colors before:absolute before:inset-x-0 before:-inset-y-1 max-md:h-9 max-md:text-sm";
-const OPEN =
-  "px-[13px] shadow-[inset_0_0_0_1px_rgb(var(--ink)/0.17)] hover:bg-ink hover:text-surface max-md:px-[17px]";
-
 type GoButtonProps = {
   session: Session;
   name: string;
@@ -29,8 +23,8 @@ export function GoButton({ session, name, insteadOf, isLarge = false }: GoButton
   const { go } = useCalendar();
   const when = formatDay(startOf(session));
   const look = isLarge
-    ? buttonClass({ variant: session.going ? "neutral" : "outline" })
-    : `${PILL} ${session.going ? "px-1" : OPEN}`;
+    ? `${buttonClass({ variant: "outline" })} h-9`
+    : buttonClass({ variant: session.going ? "quiet" : "go", size: "go" });
   if (session.guest_list && !session.going) {
     return (
       <OpenLink to={openOf(session)} aria-label={`Sign up for ${name}, ${when}`} className={look}>

@@ -24,19 +24,16 @@ function EventPoster({ session }: { session: Session }) {
   const { title, host, host_id, logo } = session;
   const start = startOf(session);
   const timed = hasHours(session);
+  const name = [title, formatDay(start), ...(timed ? [formatStart(start)] : []), host].join(", ");
   return (
     <li>
-      <Link href={pathOf(openOf(session))!} className="group block rounded-[3px]">
+      <Link href={pathOf(openOf(session))!} aria-label={name} className="group block rounded-[3px]">
         <Poster
           event={{ title, start, end: endOf(session), allDay: !timed }}
           mark={<ClubLogo id={host_id} name={host} logo={logo} size={26} />}
-          className="transition-transform duration-200 group-hover:-translate-y-1"
+          className="transition-transform duration-200 group-hover:-translate-y-[3px]"
         />
-        <span className="sr-only">
-          {title}, {formatDay(start)}
-          {timed && `, ${formatStart(start)}`},{" "}
-        </span>
-        <span className="mt-1.5 block truncate text-muted">{host}</span>
+        <span className="mt-[7px] block truncate text-[12.5px] text-muted">{host}</span>
       </Link>
     </li>
   );
@@ -53,11 +50,11 @@ export default function CampusPosters() {
 
   return (
     <section aria-label="On campus" aria-busy={!week} className="lg:pt-[13vh]">
-      <h2 className="mb-3 flex h-6 items-baseline gap-2.5">
-        <span className="num text-xl">{week && period(week.start)}</span>
-        {week && <span className="text-muted">On campus</span>}
+      <h2 className="mb-3 flex items-baseline gap-[7px]">
+        <span className="title">{week && period(week.start)}</span>
+        {week && <span className="text-faint">On campus</span>}
       </h2>
-      <ul className="grid grid-cols-2 gap-x-3 gap-y-5 sm:grid-cols-3 md:gap-x-4">
+      <ul className="grid grid-cols-2 gap-x-3.5 gap-y-4 md:grid-cols-[repeat(auto-fill,minmax(158px,1fr))]">
         {week
           ? sessions.map((session) => <EventPoster key={keyOf(session)} session={session} />)
           : Array.from({ length: 9 }, (_, index) => (

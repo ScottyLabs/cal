@@ -259,7 +259,7 @@ describe("people", () => {
   it("says what each person can do", async () => {
     await open();
     expect(section("People").getAllByRole("listitem").map(text)).toEqual([
-      "me (you)Admin: everything, including people and deleting the club",
+      "me (you)Admin: everything, including people",
       "jdoeManager of Meetings: its events and calendar links",
     ]);
   });
@@ -282,7 +282,7 @@ describe("people", () => {
 
   it.each([
     ["400 BAD REQUEST", "Nobody was added. Try again."],
-    ["403 FORBIDDEN", "You no longer have access to do this. Ask an admin of the club."],
+    ["403 FORBIDDEN", "You no longer have access to do this. Ask one of its admins."],
     ["Network Error", "CMU Cal could not be reached. Check your connection, then try again."],
   ])("turns %s into a sentence", async (message, sentence) => {
     vi.mocked(bulkCreateAdmins).mockRejectedValue(new Error(message));
@@ -303,7 +303,7 @@ describe("people", () => {
   it("does not let the only admin leave", async () => {
     await open();
     const dialog = await choose("me", "Leave");
-    expect(dialog.getByText(/needs at least one admin/)).toBeInTheDocument();
+    expect(dialog.getByText(/has to be one admin/)).toBeInTheDocument();
     expect(dialog.getByRole("button", { name: "Leave" })).toBeDisabled();
   });
 
