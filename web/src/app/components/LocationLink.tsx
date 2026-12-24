@@ -4,14 +4,20 @@ const NOT_A_PLACE =
 
 export const isPlace = (location: string) => !NOT_A_PLACE.test(location);
 
-export default function LocationLink({ location }: { location: string }) {
+export default function LocationLink({
+  location,
+  campus = "Pittsburgh",
+}: {
+  location: string;
+  campus?: string;
+}) {
   const isUrl = /^https?:\/\//i.test(location);
   if (!isUrl && !isPlace(location)) return location;
 
   // Room codes like "GHC 4401" only resolve with the campus; full addresses already name the city.
   const place = /pittsburgh/i.test(location)
     ? location
-    : `${location}, Carnegie Mellon University, Pittsburgh`;
+    : `${location}, Carnegie Mellon University, ${campus}`;
 
   return (
     <a

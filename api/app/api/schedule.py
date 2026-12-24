@@ -73,8 +73,8 @@ def get_schedule_download():
 
             vevent.add("summary", occ.title or "Untitled event")
             # Optional fields: leave them out rather than writing "None"
-            if occ.location:
-                vevent.add("location", occ.location)
+            if place := occ.event.room or occ.location:
+                vevent.add("location", place)
             if occ.description:
                 vevent.add("description", occ.description)
             cal.add_component(vevent)

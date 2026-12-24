@@ -29,6 +29,8 @@ export type Session = {
   /** Of a class: "Lec 1" or "A". */
   section?: string;
   semester?: string;
+  /** "Pittsburgh, Pennsylvania". The location of a class is its room, if that is known. */
+  campus?: string;
   /** The course a help session is for. */
   course_id?: number;
 };
@@ -80,7 +82,7 @@ export function sameThing(a: Session, b: Session) {
   if (a.kind === "help") return a.course_id === b.course_id;
   if (a.host_id !== b.host_id) return false;
   if (a.kind === "event") return a.title === b.title;
-  return a.semester === b.semester && a.location === b.location && isLecture(a) === isLecture(b);
+  return a.semester === b.semester && a.campus === b.campus && isLecture(a) === isLecture(b);
 }
 
 const overlap = (a: Session, b: Session) =>

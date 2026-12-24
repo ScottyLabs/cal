@@ -174,7 +174,7 @@ export default function EventCard({ session, onClose }: { session: Session; onCl
         ) : (
           session.location && (
             <p className="break-words">
-              <LocationLink location={session.location} />
+              <LocationLink location={session.location} campus={session.campus} />
             </p>
           )
         )}

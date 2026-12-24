@@ -45,7 +45,7 @@ class Section:
             )
         )
 
-    def to_dict(self) -> dict:
+    def to_dict(self, with_rooms: bool) -> dict:
         tz = ZoneInfo(self.events[0].event_timezone)
         starts_at = min(event.start_datetime for event in self.events)
         return {
@@ -67,6 +67,7 @@ class Section:
                     ),
                     "start_datetime": event.start_datetime.isoformat(),
                     "end_datetime": event.end_datetime.isoformat(),
+                    "room": event.room if with_rooms else None,
                 }
                 for event in self.events
             ],
@@ -200,7 +201,7 @@ def schedule_sections(db, schedule: Schedule) -> tuple[set[int], dict[int, list]
         terms_by_org[link.org_id] = [
             {
                 "semester": semester,
-                "sections": [section.to_dict() for section in sections],
+                "sections": [section.to_dict(with_rooms=True) for section in sections],
                 "chosen": [section.name for section in choices[semester].chosen],
                 "needs": choices[semester].needs,
                 "missing": choices[semester].missing,

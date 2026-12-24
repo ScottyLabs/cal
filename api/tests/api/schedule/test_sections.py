@@ -89,6 +89,7 @@ def test_sections_are_listed_with_their_times(add_course, schedule, load):
                 "days": ["TU"],
                 "start_datetime": NOW.isoformat(),
                 "end_datetime": (NOW + timedelta(hours=2)).isoformat(),
+                "room": None,
             }
         ],
     }

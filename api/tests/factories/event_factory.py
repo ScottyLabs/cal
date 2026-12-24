@@ -28,6 +28,7 @@ def event_factory(db, org_factory, category_factory):
             title=kwargs.pop("title", "Test Event"),
             description=kwargs.pop("description", None),
             location=kwargs.pop("location", "Test Location"),
+            room=kwargs.pop("room", None),
             start_datetime=start,
             end_datetime=kwargs.pop("end_datetime", start + timedelta(hours=2)),
             is_all_day=kwargs.pop("is_all_day", False),

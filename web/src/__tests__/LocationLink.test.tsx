@@ -18,6 +18,12 @@ describe("LocationLink", () => {
     expect(url.searchParams.get("query")).toBe(query);
   });
 
+  it("looks for the room of a class on its campus", () => {
+    render(<LocationLink location="CMB 1185" campus="Doha, Qatar" />);
+    const url = new URL(screen.getByRole<HTMLAnchorElement>("link").href);
+    expect(url.searchParams.get("query")).toBe("CMB 1185, Carnegie Mellon University, Doha, Qatar");
+  });
+
   it("opens a meeting URL directly", () => {
     render(<LocationLink location="https://cmu.zoom.us/j/123?pwd=abc" />);
     expect(screen.getByRole("link", { name: "cmu.zoom.us" })).toHaveAttribute(

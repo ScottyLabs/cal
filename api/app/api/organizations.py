@@ -50,6 +50,7 @@ from app.utils.auth import (
     ORG_ROLES,
     can_edit_category,
     can_manage_org,
+    current_user,
     forbidden,
     is_org_member,
     is_site_admin,
@@ -318,8 +319,9 @@ def get_club_directory():
 @orgs_bp.route("/courses/<course_number>", methods=["GET"])
 @public
 def get_course(course_number: str):
-    """A course and its sections in every semester that has not ended"""
+    """A course and its sections in every semester that has not ended. The rooms are only for people who are signed in."""
     db = g.db
+    with_rooms = current_user() is not None
     try:
         number = course_number.replace("-", "")
         course = db.query(Course).filter(Course.course_number == number).first()
@@ -348,7 +350,7 @@ def get_course(course_number: str):
                 "terms": [
                     {
                         "semester": semester,
-                        "sections": [section.to_dict() for section in sections],
+                        "sections": [s.to_dict(with_rooms) for s in sections],
                     }
                     for semester, sections in current.items()
                 ],

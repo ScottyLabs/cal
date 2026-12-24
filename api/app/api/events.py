@@ -70,6 +70,7 @@ IMMUTABLE_EVENT_FIELDS = {
     "created_at",
     "last_updated_at",
     "user_edited",
+    "room",
 }
 
 CAMPUS_WEEKS_AHEAD = 6
@@ -835,6 +836,8 @@ def update_event(event_id):
             except (AttributeError, KeyError, TypeError, ValueError):
                 return jsonify({"error": f"Invalid {key}"}), 400
             setattr(event, key, value)
+        if event.location != before["location"]:
+            event.room = None
         if error := _end_before_start_error(event.start_datetime, event.end_datetime):
             return error
 

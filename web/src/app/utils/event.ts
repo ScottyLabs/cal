@@ -46,6 +46,7 @@ export function toSession(event: ListedEvent): Session {
     going: false,
     every: false,
     section,
+    campus: section && event.location,
     ...(isCourse && !section && { course_id: hostId }),
   });
 }
