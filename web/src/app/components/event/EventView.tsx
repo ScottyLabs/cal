@@ -176,6 +176,7 @@ function Details({ session }: { session: Session }) {
           <p className="break-words">
             <Place
               location={session.location}
+              campus={session.campus}
               sourceUrl={event && hasPage(event) ? event.source_url : undefined}
             />
           </p>

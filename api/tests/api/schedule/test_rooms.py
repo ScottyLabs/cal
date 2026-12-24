@@ -1,0 +1,121 @@
+"""Rooms are for people from CMU: whoever is signed in sees the room of a class as its place, and nobody else gets it."""
+
+import re
+
+import pytest
+from icalendar import Calendar
+
+from app.models.models import Course, Event
+
+from ..conftest import ALICE, SITE_ADMIN
+from .conftest import PITTSBURGH
+
+ROOM = "GHC 4401"
+
+
+@pytest.fixture
+def course(db, add_course, occurrences):
+    """15-122 with a room for section A and none for B."""
+    org = add_course("A", "B")
+    db.add(Course(course_number="15122", course_name="Principles", org_id=org.id))
+    db.query(Event).filter_by(title="15122 A").one().room = ROOM
+    occurrences()
+    return org
+
+
+def url_of(rule, course, event):
+    """The address of a route about this course or class."""
+    values = {
+        "event_id": event.id,
+        "category_id": event.category_id,
+        "org_id": course.id,
+        "course_number": "15122",
+    }
+    return re.sub(r"<(?:\w+:)?(\w+)>", lambda m: str(values.get(m[1], 1)), rule.rule)
+
+
+def test_nobody_gets_a_room_without_signing_in(app, client, db, course, bearer):
+    event = db.query(Event).filter_by(title="15122 A").one()
+    public = []
+    for rule in app.url_map.iter_rules():
+        if "GET" not in rule.methods or rule.endpoint.startswith(("google", "static")):
+            continue
+        response = client.get(
+            url_of(rule, course, event),
+            query_string={"term": ROOM, "start": "2027-01-01", "end": "2027-02-01"},
+        )
+        assert ROOM not in response.text, rule.rule
+        if response.status_code == 200:
+            public.append(rule.endpoint)
+        else:
+            assert response.status_code == 401, rule.rule
+    assert {
+        "orgs.get_course",
+        "orgs.get_organization_data",
+        "orgs.get_organization_summary",
+        "events.get_specific_events",
+        "search.search",
+    } <= set(public)
+
+    # Someone with an account that is not from CMU counts as nobody.
+    outsider = bearer(sub="sub-x", email="x@example.com")
+    response = client.get("/api/organizations/courses/15122", headers=outsider)
+    assert response.status_code == 200 and ROOM not in response.text
+
+
+def test_public_answers_still_name_the_campus(client, db, course):
+    event = db.query(Event).filter_by(title="15122 A").one()
+
+    page = client.get("/api/organizations/courses/15122").get_json()
+    [a, b] = page["terms"][0]["sections"]
+    assert (a["location"], b["location"]) == (PITTSBURGH, PITTSBURGH)
+    assert a["meetings"][0]["room"] is None
+
+    details = client.get(f"/api/events/{event.id}").get_json()
+    assert details["location"] == PITTSBURGH
+    assert "room" not in details
+
+
+def test_the_room_is_the_place_on_the_calendar(course, schedule, calendar):
+    sessions = calendar(schedule(course))
+    assert {s["section"]: (s["location"], s["campus"]) for s in sessions} == {
+        "A": (ROOM, PITTSBURGH),
+        "B": (PITTSBURGH, PITTSBURGH),
+    }
+
+
+def test_the_course_has_its_rooms(client, bearer, course, schedule, load):
+    page = client.get("/api/organizations/courses/15122", headers=bearer(**ALICE))
+    for terms in (page.get_json()["terms"], load(schedule(course))["terms"]):
+        assert {
+            s["name"]: (s["location"], s["meetings"][0]["room"])
+            for s in terms[0]["sections"]
+        } == {"A": (PITTSBURGH, ROOM), "B": (PITTSBURGH, None)}
+
+
+def test_the_export_has_the_room(client, bearer, course, schedule, choose):
+    schedule_id = schedule(course)
+    choose(schedule_id, course, "A")
+    export = client.get(
+        f"/api/schedule/export?schedule_id={schedule_id}", headers=bearer(**ALICE)
+    )
+    [event] = Calendar.from_ical(export.data).walk("VEVENT")
+    assert event["location"] == ROOM
+
+
+def test_a_place_that_a_person_gives_replaces_the_room(client, bearer, db, course):
+    event = db.query(Event).filter_by(title="15122 A").one()
+
+    def save(**fields):
+        response = client.patch(
+            f"/api/events/{event.id}",
+            json={"updated_event": fields},
+            headers=bearer(**SITE_ADMIN),
+        )
+        assert response.status_code == 200
+        assert "room" not in response.get_json()
+        db.refresh(event)
+        return event.room
+
+    assert save(location=PITTSBURGH, description="New", room="X 1") == ROOM
+    assert save(location="WEH 7500") is None

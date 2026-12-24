@@ -14,6 +14,22 @@
 1. Run without `--dry-run` to write. Needs `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` and `API_BASE_URL` (e.g. `https://api.cmucal.com`). A rerun updates the stored sections and deletes the ones that left the Schedule of Classes.
 1. `uv run python -m scraper.scripts.repair_course_orgs` merges course orgs duplicated by older exports. It needs `SUPABASE_DB_URL` and changes nothing without `--apply`. Run it before the export: a duplicate can hold the name the export wants to give the course.
 
+### Rooms
+
+The public Schedule of Classes no longer lists rooms, so they come from Stellic (https://academicaudit.andrew.cmu.edu), as in [CMU Courses](https://git.cmu.dev/ScottyLabs/courses/src/branch/main/sites/docs/src/courses-scraper/running.md). Run this by hand once or twice a semester, after `export_soc`. Only people who are signed in see the rooms.
+
+1. Use your own session, never that of someone else. Sign in to Stellic, open the Network tab of the developer tools and reload. Click the request `getstudentprofile` and copy the whole value of its `Cookie` request header into `api/stellic-cookie.txt`. Git ignores that name. Whoever has the cookie is signed in as you: do not paste it in a chat or a command, and delete the file when you are done.
+1. `export STELLIC_COOKIE_FILE=stellic-cookie.txt`, or pass `--cookie-file`. The run needs `SUPABASE_DB_URL` too.
+1. Check one course: `uv run python -m scraper.scripts.export_class_rooms --semester Spring_27 --course 15-122 --dry-run`. It prints what Stellic says and what our classes would get, and writes nothing.
+1. Run it without `--course` and `--dry-run`. It waits two seconds before each course, which makes it an hour and a half or more for a semester.
+
+- It stops at the first refusal and says which course to go on with, like `--from 15-122`. After a 429, wait first.
+- A class gets a room only if Stellic has its section with the same days and times, in one room. The others stay without one and are counted at the end.
+- Of the answers it keeps section, days, times, building and room, and nothing about you. It does not write them to a file.
+- `export_soc` keeps the rooms, except that of a class that moved to other days or another time.
+
+### Clubs and tutoring
+
 TartanConnect has two imports, each with `--dry-run`. Run them in this order:
 
 - `scraper.scripts.export_tartanconnect_groups` reads the public group list and makes every group a club or a campus group, with its mission, categories, links and logo. The logo is a link to the image on TartanConnect, not a copy. It needs `SUPABASE_DB_URL`. The list is one page of 3 MB: save it and pass `--page FILE` to try things out. It prints the orgs it found no group for, and skips a group whose name another org has. When a club got a new name before it was ever matched, add its old name to `RENAMED` in `scraper/transforms/tartanconnect_groups.py`.

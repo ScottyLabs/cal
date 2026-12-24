@@ -158,3 +158,9 @@ it("finds an event by the short and the long name of its building", () => {
   expect(matches(session, "doherty")).toBe(true);
   expect(matches({ ...session, location: "See TartanConnect" }, "tartanconnect")).toBe(false);
 });
+
+it("looks for the room of a class on its campus", () => {
+  render(<Place location="CMB 1185" campus="Doha, Qatar" />);
+  const url = new URL(screen.getByRole<HTMLAnchorElement>("link", { name: "CMB 1185" }).href);
+  expect(url.searchParams.get("query")).toBe("CMB 1185, Carnegie Mellon University, Doha, Qatar");
+});

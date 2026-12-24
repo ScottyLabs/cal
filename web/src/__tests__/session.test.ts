@@ -46,6 +46,7 @@ const section = (name: string, day: number, from: number, more: Partial<Session>
     section: name,
     semester: "Spring_27",
     location: PITTSBURGH,
+    campus: PITTSBURGH,
     ...more,
   });
 
@@ -58,8 +59,12 @@ describe("other times", () => {
   const math = session(5, 13, 14, { ...going, host: "21-241 Matrices", host_id: 2 });
 
   test("are the other sections, first what fits, then the nearest", () => {
-    const [far, near, busy] = [section("H", 5, 16), section("C", 5, 11), section("F", 5, 13)];
-    const doha = section("W", 5, 12, { location: "Doha, Qatar" });
+    const [far, near, busy] = [
+      section("H", 5, 16, { location: "WEH 5310" }),
+      section("C", 5, 11, { location: "GHC 4401" }),
+      section("F", 5, 13),
+    ];
+    const doha = section("W", 5, 12, { campus: "Doha, Qatar" });
 
     const times = otherTimes(mine, [mine, lecture, math, busy, far, doha, near], NOW);
 

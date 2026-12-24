@@ -88,6 +88,7 @@ def get_calendar():
                 Event.event_timezone,
                 Event.source_url,
                 Event.semester,
+                Event.room,
                 Organization.name.label("host"),
                 Organization.type.label("host_type"),
                 Organization.logo_url,
@@ -126,7 +127,7 @@ def get_calendar():
                 "end": row.end_datetime.isoformat(),
                 "all_day": row.is_all_day,
                 "timezone": row.event_timezone,
-                "location": row.location,
+                "location": row.room or row.location,
                 "host_id": row.org_id,
                 "host": row.host,
                 "kind": "event",
@@ -140,6 +141,7 @@ def get_calendar():
                 session["every"] = row.event_id in going.by_title
             if row.source_url == SOC_SOURCE_URL:
                 session["kind"] = "class"
+                session["campus"] = row.location
                 session["section"] = section_of(row.title)
                 session["semester"] = row.semester
             elif row.host_type == "COURSE":

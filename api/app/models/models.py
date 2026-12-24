@@ -580,6 +580,8 @@ class Event(Base):
     is_all_day: Mapped[bool] = mapped_column(Boolean)
     event_timezone: Mapped[str] = mapped_column(Text, nullable=False)
     location: Mapped[str] = mapped_column(Text)
+    # Of a class, whose location is only the campus. Rooms are for people from CMU, so only a signed-in person may get one.
+    room: Mapped[Optional[str]] = mapped_column(Text)
     # Can be UNKOWN but not null
     semester: Mapped[str] = mapped_column(Text)
     user_edited: Mapped[Optional[list]] = mapped_column(ARRAY(BigInteger()))
@@ -630,7 +632,12 @@ class Event(Base):
     )
 
     def as_dict(self):
-        return {c.name: getattr(self, c.name) for c in self.__table__.columns}
+        """Every column but the room, which the public event page must not show."""
+        return {
+            c.name: getattr(self, c.name)
+            for c in self.__table__.columns
+            if c.name != "room"
+        }
 
 
 class ScheduleOrg(Base):

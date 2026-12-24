@@ -12,6 +12,7 @@ export type Place = {
 // What imports have when there is no place: words for it, and the city of a course section without a room.
 const UNKNOWN =
   /^(|tb[ad]|dnm|n\/a|none|null|unknown( location)?|no location( recorded)?|[^,\d]+, (Pennsylvania|New York|California|District of Columbia(:\w+)?|Qatar|Rwanda|Portugal))$/i;
+const PITTSBURGH = "Pittsburgh, Pennsylvania";
 const AT_TARTANCONNECT = /^(see tartanconnect$|private location\b)/i;
 const ONLINE = /^(virtual|online|remote|zoom)\b/i;
 const MEETING = /(^|\.)(zoom\.us|teams\.microsoft\.com|meet\.google\.com|webex\.com)$/;
@@ -73,6 +74,12 @@ function onMaps(code: string, room?: string) {
     : undefined;
 }
 
+const onGoogleMaps = (text: string, query: string): Place => ({
+  kind: "address",
+  text,
+  href: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`,
+});
+
 // To the building also for a room, which CMU Maps leaves out of the directions of people who are signed out.
 const directionsTo = (code: string) => `https://cmumaps.com/${code}?src=user&dst=${code}`;
 
@@ -110,7 +117,7 @@ function campusPlace(location: string): Place | undefined {
 }
 
 /** What a place in an import, or one that a person typed, says and where it links. It stays as written unless it is certain. */
-export function placeOf(location: string): Place {
+export function placeOf(location: string, campus = PITTSBURGH): Place {
   const written = location.trim().replace(/\s+/g, " ");
   if (UNKNOWN.test(written)) return { kind: "unknown", text: "Room not listed yet" };
   if (AT_TARTANCONNECT.test(written)) return { kind: "source", text: "Place is on TartanConnect" };
@@ -118,22 +125,19 @@ export function placeOf(location: string): Place {
     return { kind: "source", text: "Place is on the event page" };
   }
 
+  if (campus !== PITTSBURGH) {
+    return onGoogleMaps(written, `${written}, Carnegie Mellon University, ${campus}`);
+  }
+
   const link = written.match(LINK)?.[0];
   const host = link?.split("/")[2]!.replace(/^www\./, "");
   const text = link ? written.replace(link, host!) : written;
 
-  const campus = ELSEWHERE.test(text) ? undefined : campusPlace(text);
-  if (campus) return campus;
+  const known = ELSEWHERE.test(text) ? undefined : campusPlace(text);
+  if (known) return known;
   if (link) return { kind: MEETING.test(host!) ? "online" : "text", text, href: link };
   if (ONLINE.test(text)) return { kind: "online", text };
-  if (ADDRESS.test(text)) {
-    const query = encodeURIComponent(text);
-    return {
-      kind: "address",
-      text,
-      href: `https://www.google.com/maps/search/?api=1&query=${query}`,
-    };
-  }
+  if (ADDRESS.test(text)) return onGoogleMaps(text, text);
   return { kind: "text", text };
 }
 
