@@ -31,13 +31,6 @@ log = logging.getLogger(__name__)
 # How far ahead the dates of a repeating event are stored.
 HORIZON = timedelta(days=180)
 
-TRACE_EVENT_ID = None  # Set to an event ID to enable tracing
-
-
-def trace(event, *msg):
-    if event and event.id == TRACE_EVENT_ID:
-        log.debug("TRACE: %s", " ".join(str(m) for m in msg))
-
 
 def apply_overrides(
     occ_start: datetime,
@@ -231,18 +224,6 @@ def _build_occurrence_rows(
         else None
     )
 
-    trace(event, "event_tz =", event_tz)
-
-    trace(
-        event,
-        "start_datetime =",
-        event.start_datetime,
-        "end_datetime =",
-        event.end_datetime,
-        "tz =",
-        event_tz,
-    )
-
     duration = (end_datetime or start_datetime) - start_datetime
     if duration.total_seconds() < 0:
         duration = timedelta(0)
@@ -254,7 +235,6 @@ def _build_occurrence_rows(
     if not rule.count:
         rrule_iter = takewhile(lambda day: day <= six_months_later, rrule_iter)
     rrule_iter = list(rrule_iter)
-    trace(event, "RRULE count =", len(rrule_iter))
 
     exdates = {_ensure_aware(x.exdate) for x in exdate_rows}
     rdates = {_ensure_aware(x.rdate) for x in rdate_rows}
@@ -284,9 +264,6 @@ def _build_occurrence_rows(
 
     for occ_start in rrule_iter:
         occ_start = normalize_occurrence(occ_start, event_tz)
-
-        if event.id == TRACE_EVENT_ID and len(rows) < 3:
-            log.debug("TRACE: occ_start = %s", occ_start)
 
         if occ_start in exdates:
             continue
@@ -328,8 +305,6 @@ def populate_event_occurrences(db, event: Event, rule: RecurrenceRule):
     Returns:
         A message indicating the number of occurrences populated.
     """
-    if event.id == TRACE_EVENT_ID:
-        log.debug("TRACE: populate_event_occurrences()")
 
     rows = _build_occurrence_rows(
         event,
@@ -347,7 +322,6 @@ def populate_event_occurrences(db, event: Event, rule: RecurrenceRule):
         .filter_by(event_id=event.id)
         .delete(synchronize_session=False)
     )
-    trace(event, "Deleted existing occurrences:", deleted)
 
     for row in rows:
         db.add(EventOccurrence(**row))
@@ -358,12 +332,6 @@ def populate_event_occurrences(db, event: Event, rule: RecurrenceRule):
     event.last_updated_at = now
 
     db.flush()
-    if event.id == TRACE_EVENT_ID:
-        trace(
-            event,
-            "Occurrences in session =",
-            db.query(EventOccurrence).filter_by(event_id=event.id).count(),
-        )
     return f"Populated {len(rows)} occurrences for event {event.id}"
 
 
@@ -429,12 +397,6 @@ def regenerate_event_occurrences_by_event_ids(
             continue
 
         if rule.last_generated_at and rule.last_generated_at > event.last_updated_at:
-            if event_id == TRACE_EVENT_ID:
-                log.debug(
-                    "TRACE: SKIPPED due to timestamps %s %s",
-                    rule.last_generated_at,
-                    event.last_updated_at,
-                )
             continue
 
         todo.append((event, rule))
