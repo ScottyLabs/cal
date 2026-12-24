@@ -22,7 +22,7 @@ from scraper.monitors.career_club.tartanconnect import (  # noqa: E402
 )
 from scraper.transforms.tartanconnect_events import (  # noqa: E402
     build_events,
-    build_orgs,
+    host_names,
 )
 
 CATEGORY_NAME = "TartanConnect"
@@ -39,8 +39,8 @@ def scrape():
 def export_tartanconnect(dry_run=False):
     """Scrape TartanConnect and export to Supabase
     - Nothing rolls back automatically; a rerun heals a failed run.
-    - Upserts one CLUB org per host club, a TartanConnect category in each, and
-      one event per listing.
+    - Finds the org of each host, which export_tartanconnect_groups imports, and
+      upserts a TartanConnect category in each and one event per listing.
     - Then deletes this source's future events that the feed no longer lists.
       Past events and other sources' events are never touched.
     """
@@ -58,7 +58,7 @@ def export_tartanconnect(dry_run=False):
         delete_unlisted_future_events,
         insert_events,
     )
-    from scraper.persistence.supabase_org_course import upsert_orgs
+    from scraper.persistence.supabase_org_course import ensure_group_orgs
     from scraper.persistence.supabase_writer import get_supabase
 
     api_base_url = get_api_base_url()
@@ -67,12 +67,11 @@ def export_tartanconnect(dry_run=False):
     agent_run_id = insert_agent_run(db, agent_version="tartanconnect_v1")
     print(f"[ok] agent run {agent_run_id}")
 
-    orgs = build_orgs(resources)
-    org_id_by_key = upsert_orgs(db, orgs)
-    category_id_by_org = ensure_category(db, org_id_by_key.values(), CATEGORY_NAME)
-    print(f"[ok] {len(orgs)} orgs and {len(category_id_by_org)} categories")
+    org_id_by_group = ensure_group_orgs(db, host_names(resources))
+    category_id_by_org = ensure_category(db, org_id_by_group.values(), CATEGORY_NAME)
+    print(f"[ok] {len(org_id_by_group)} orgs and {len(category_id_by_org)} categories")
 
-    events = build_events(resources, org_id_by_key, category_id_by_org, agent_run_id)
+    events = build_events(resources, org_id_by_group, category_id_by_org, agent_run_id)
     event_id_by_identity = insert_events(db, events)
     print(f"[ok] {len(events)} events")
 
@@ -89,8 +88,7 @@ def export_tartanconnect(dry_run=False):
 
 
 def dry_run_report(resources):
-    orgs = build_orgs(resources)
-    fake_org_ids = {key: n for n, key in enumerate(orgs)}
+    fake_org_ids = {group_id: n for n, group_id in enumerate(host_names(resources))}
     events = build_events(
         resources, fake_org_ids, {n: n for n in fake_org_ids.values()}, None
     )
@@ -98,7 +96,7 @@ def dry_run_report(resources):
     upcoming = sum(e["start_datetime"] > now for e in events)
 
     print("[dry-run] nothing was written")
-    print(f"[dry-run] {len(orgs)} orgs")
+    print(f"[dry-run] {len(fake_org_ids)} orgs")
     print(
         f"[dry-run] {len(events)} events ({upcoming} upcoming), "
         f"{len(resources) - len(events)} duplicate listings dropped"

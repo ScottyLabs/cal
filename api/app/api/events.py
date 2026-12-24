@@ -739,7 +739,7 @@ def get_campus_events():
             .join(Organization, EventOccurrence.org_id == Organization.id)
             .outerjoin(CalendarSource, Event.calendar_source_id == CalendarSource.id)
             .filter(
-                Organization.type == "CLUB",
+                Organization.type.in_(("CLUB", "GROUP")),
                 or_(Event.calendar_source_id.is_(None), CalendarSource.active),
                 EventOccurrence.end_datetime > now,
                 EventOccurrence.start_datetime >= midnight,

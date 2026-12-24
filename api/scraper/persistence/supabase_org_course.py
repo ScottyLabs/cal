@@ -1,4 +1,6 @@
+from scraper.monitors.career_club.tartanconnect import group_url
 from scraper.persistence.supabase_writer import chunked
+from scraper.transforms.tartanconnect_groups import HOST_TYPES, match_orgs
 
 
 def upsert_orgs(db, orgs: dict) -> dict:
@@ -60,6 +62,24 @@ def upsert_course_orgs(db, orgs: dict) -> dict:
         **{key: org_id_by_number[key[0]] for key in known},
         **upsert_orgs(db, new),
     }
+
+
+def ensure_group_orgs(db, names: dict[str, str]) -> dict[str, int]:
+    """{TartanConnect group id: org id} for {group id: name}. A group that is not on the public list, and so was not imported with the others, gets an org here."""
+    rows = (
+        db.table("organizations")
+        .select("id, name, join_url")
+        .in_("type", HOST_TYPES)
+        .execute()
+        .data
+    )
+    matched = match_orgs(names, [(r["id"], r["name"], r["join_url"]) for r in rows])
+    new = {
+        group_id: {"name": name, "type": "GROUP", "join_url": group_url(group_id)}
+        for group_id, name in names.items()
+        if group_id not in matched
+    }
+    return {**matched, **upsert_orgs(db, new)}
 
 
 def upsert_courses(db, courses: dict, org_id_by_key: dict):

@@ -14,6 +14,7 @@ from app.models.models import (
     Organization,
     RecurrenceRule,
 )
+from app.models.recurrence_rule import how_it_repeats
 from app.models.schedule_sections import (
     SOC_SOURCE_URL,
     schedule_sections,
@@ -118,15 +119,12 @@ def get_calendar():
                 "host_id": row.org_id,
                 "host": row.host,
                 "kind": "event",
-                "repeats": None,
+                "repeats": how_it_repeats(row.frequency, row.interval),
                 "going": going.on(
                     row.event_id, day_of(row.start_datetime, row.event_timezone)
                 ),
                 "every": row.event_id in going.series,
             }
-            if row.frequency:
-                weekly = row.frequency.value == "WEEKLY" and (row.interval or 1) == 1
-                session["repeats"] = "weekly" if weekly else "other"
             if row.source_url == SOC_SOURCE_URL:
                 session["kind"] = "class"
                 session["section"] = section_of(row.title)
@@ -134,7 +132,9 @@ def get_calendar():
             elif row.host_type == "COURSE":
                 session["kind"] = "help"
                 session["course_id"] = row.org_id
-            elif row.host_type != "CLUB" and (named := COURSE_NUMBER.search(row.title)):
+            elif row.host_type == "DEPARTMENT" and (
+                named := COURSE_NUMBER.search(row.title)
+            ):
                 # Tutoring comes from an academic center, for one course.
                 course_id = courses.get("-".join(named.groups()))
                 if not course_id and not session["going"]:

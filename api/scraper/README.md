@@ -14,6 +14,12 @@
 1. Run without `--dry-run` to write. Needs `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` and `API_BASE_URL` (e.g. `https://api.cmucal.com`). A rerun updates the stored sections and deletes the ones that left the Schedule of Classes.
 1. `uv run python -m scraper.scripts.repair_course_orgs` merges course orgs duplicated by older exports. It needs `SUPABASE_DB_URL` and changes nothing without `--apply`. Run it before the export: a duplicate can hold the name the export wants to give the course.
 
+TartanConnect has two imports, each with `--dry-run`. Run them in this order:
+
+- `scraper.scripts.export_tartanconnect_groups` reads the public group list and makes every group a club or a campus group, with its mission, categories and links. It needs `SUPABASE_DB_URL`. The list is one page of 3 MB: save it and pass `--page FILE` to try things out. It prints the orgs it found no group for. When a club got a new name before it was ever matched, add its old name to `RENAMED` in `scraper/transforms/tartanconnect_groups.py`.
+
+- `scraper.scripts.export_tartanconnect` reads the events and files each one under the group that hosts it.
+
 SASC (Student Academic Success Center) has three imports, each with `--dry-run`:
 
 - `scraper.scripts.export_supplemental_instruction` and `scraper.scripts.export_peer_tutoring` (drop-in tutoring) read the semester from the page. After its last day of classes they write nothing, and they fail without writing while the page has no schedule.

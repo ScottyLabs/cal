@@ -84,6 +84,14 @@ def save_recurrence_rule(
     return rule
 
 
+def how_it_repeats(frequency: FrequencyType | None, interval: int | None) -> str | None:
+    """ "weekly", "other" or None, for an event that has or does not have a rule."""
+    if not frequency:
+        return None
+    weekly = frequency is FrequencyType.WEEKLY and (interval or 1) == 1
+    return "weekly" if weekly else "other"
+
+
 def recurrence_rule_to_dict(rule: RecurrenceRule) -> dict:
     """`until` is the last date there are occurrences for, which may be earlier than what was asked for (see save_recurrence_rule)."""
     return {

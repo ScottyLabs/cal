@@ -2,6 +2,7 @@ import datetime
 import re
 
 import requests
+from bs4 import BeautifulSoup
 from requests.adapters import HTTPAdapter
 from urllib3.util.retry import Retry
 
@@ -11,6 +12,7 @@ from scraper.monitors.base_scraper import BaseScraper
 
 BASE_URL = "https://tartanconnect.cmu.edu"
 EVENTS_URL = f"{BASE_URL}/mobile_ws/v17/mobile_events_list"
+GROUPS_URL = f"{BASE_URL}/club_signup?view=all"
 PAGE_SIZE = 100
 # "Private Location (sign in to display)" / "(register to display)": the address is only on TartanConnect.
 PRIVATE_LOCATION = "See TartanConnect"
@@ -21,6 +23,7 @@ _DATE_TIME = re.compile(
 )
 _TAG = re.compile(r'aria-description="List all events filtered by ([^"]*)"')
 _GMT_OFFSET = re.compile(r"GMT([+-]\d{1,2})")
+_MISSION_ID = re.compile(r"^club_(\d+)$")
 
 
 class TartanConnectScraper(BaseScraper):
@@ -105,6 +108,7 @@ def parse_events(rows):
                 ),
                 metadata={
                     "event_id": event["eventId"],
+                    "group_id": event["clubId"],
                     "source_url": BASE_URL + event["eventUrl"],
                 },
             )
@@ -151,3 +155,40 @@ def parse_location(location: str) -> str:
     if location == "Online Event":
         return "Virtual"
     return location
+
+
+def group_url(group_id: str) -> str:
+    """The public page of one group, where people join it."""
+    return f"{BASE_URL}/club_signup?club_id={group_id}"
+
+
+def fetch_groups_page() -> str:
+    res = requests.get(
+        GROUPS_URL, headers=TartanConnectScraper(None).headers, timeout=60
+    )
+    res.raise_for_status()
+    return res.content.decode()
+
+
+def parse_groups(html: str) -> list[dict]:
+    """Every group on the public list, once. The officers it names are left out."""
+    groups = {}
+    for item in BeautifulSoup(html, "html.parser").select("li.list-group-item"):
+        mission = item.find("p", id=_MISSION_ID)
+        if not mission:  # the table header
+            continue
+        group_id = _MISSION_ID.match(mission["id"]).group(1)
+        # "Tepper Graduate Organizations - Social, Educational"
+        label = " ".join(item.select_one("p.grey-element").text.split())
+        kind, _, categories = label.partition(" - ")
+        if mission.strong:  # the word "Mission"
+            mission.strong.decompose()
+        groups[group_id] = {
+            "id": group_id,
+            "name": " ".join(item.h2.text.split()),
+            "kind": kind,
+            "categories": [c.strip() for c in categories.split(",") if c.strip()],
+            "mission": mission.decode_contents(),
+            "website": item.select_one("a[aria-label=Website]")["href"].strip(),
+        }
+    return list(groups.values())

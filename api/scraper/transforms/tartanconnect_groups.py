@@ -1,0 +1,110 @@
+import re
+from html import unescape
+
+from scraper.monitors.career_club.tartanconnect import BASE_URL, group_url
+
+# The kinds of group that students run, and the category each one has by definition. The other kinds are offices and programs.
+CLUB_KINDS = {
+    "Student Government Recognized Organizations": None,
+    "Student Governance": None,
+    "Fraternity & Sorority Chapters": "Greek-lettered",
+    "Tepper Graduate Organizations": "Grad-focused",
+}
+
+# The types of the orgs that TartanConnect groups become.
+HOST_TYPES = ("CLUB", "GROUP")
+
+# Groups that have a new name since their events were imported.
+RENAMED = {
+    "68266": "SPIRIT",
+    "71404": "Cin\xe9, Cr\xeapes & Copains",
+}
+
+_PRIVATE = r"zoom\.us|meet\.google|teams\.microsoft|passcode|password|\S+@\S+\.\w+"
+_PRIVATE_ASIDE = re.compile(rf"\s*\([^()]*(?:{_PRIVATE})[^()]*\)", re.IGNORECASE)
+_PRIVATE_SENTENCE = re.compile(_PRIVATE, re.IGNORECASE)
+# Some missions were pasted with a break after every 80 or so characters.
+_WRAPPED = re.compile(r"(?<=[^\n]{55}[^\s.!?:;])\n(?=[a-z])")
+
+
+def fix_encoding(text: str) -> str:
+    """TartanConnect stores some text as UTF-8 read as Windows-1252."""
+    try:
+        return text.encode("cp1252").decode()
+    except UnicodeError:
+        return text
+
+
+def clean_name(name: str) -> str:
+    return re.sub(r'^"([^"]*)"$', r"\1", fix_encoding(name))
+
+
+def clean_mission(html: str) -> str | None:
+    """The mission as plain text with its paragraphs, without meeting links and email addresses."""
+    text = re.sub(r"<br\s*/?>|</p>|</li>", "\n", re.sub(r"\s+", " ", unescape(html)))
+    text = unescape(re.sub(r"</?[a-z][^>]*>", "", text)).replace("\xa0", " ")
+    lines = []
+    for line in fix_encoding(text).split("\n"):
+        sentences = re.split(r"(?<=[.!?])\s+", _PRIVATE_ASIDE.sub("", line.strip()))
+        lines.append(" ".join(s for s in sentences if not _PRIVATE_SENTENCE.search(s)))
+    text = _WRAPPED.sub(" ", "\n".join(" ".join(line.split()) for line in lines))
+    return re.sub(r"\n{3,}", "\n\n", text).strip() or None
+
+
+def name_key(name: str) -> str:
+    return "".join(filter(str.isalnum, fix_encoding(name).casefold()))
+
+
+def build_group_orgs(groups: list[dict]) -> dict[str, dict]:
+    """{group id: org}. Of groups with the same name only one is kept, the one that says more."""
+    orgs = {}
+    names = set()
+    for group in sorted(groups, key=lambda g: (not g["mission"].strip(), g["name"])):
+        name = clean_name(group["name"])
+        if name_key(name) in names:
+            continue
+        names.add(name_key(name))
+        orgs[group["id"]] = build_org(group, name)
+    return orgs
+
+
+def build_org(group: dict, name: str) -> dict:
+    tags = group["categories"]
+    description = clean_mission(group["mission"])
+    # The Tepper list also has mailing lists such as "MBA Part-Time", which say nothing about themselves.
+    is_club = group["kind"] in CLUB_KINDS and (
+        group["kind"] != "Tepper Graduate Organizations" or bool(tags or description)
+    )
+    own_tag = CLUB_KINDS[group["kind"]] if is_club else None
+    if own_tag and own_tag not in tags:
+        tags = [*tags, own_tag]
+    website = group["website"]
+    return {
+        "name": name,
+        "type": "CLUB" if is_club else "GROUP",
+        "tags": tags,
+        "description": description,
+        "website": None if website.startswith(BASE_URL) else website,
+        "join_url": group_url(group["id"]),
+    }
+
+
+def match_orgs(names: dict[str, str], orgs: list[tuple]) -> dict[str, int]:
+    """{group id: org id} for the groups that have an org.
+
+    `names` is {group id: name} and `orgs` has (id, name, join_url) of each. An org that was imported before has the group's id in its join_url. The others came from events and match by name, in any spelling.
+    """
+    by_url = {url: org_id for org_id, _, url in orgs}
+    by_name = {name_key(name): org_id for org_id, name, _ in orgs}
+    matched = {}
+    for find in (
+        lambda group_id: by_url.get(group_url(group_id)),
+        lambda group_id: by_name.get(name_key(names[group_id])),
+        lambda group_id: by_name.get(name_key(RENAMED.get(group_id, ""))),
+    ):
+        taken = set(matched.values())
+        for group_id in names.keys() - matched.keys():
+            org_id = find(group_id)
+            if org_id and org_id not in taken:
+                matched[group_id] = org_id
+    return matched

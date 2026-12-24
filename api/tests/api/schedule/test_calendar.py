@@ -74,7 +74,9 @@ def test_help_is_for_a_course(
 ):
     course = add_course("A")
     center = org_factory(name="SASC", type="DEPARTMENT")
+    office = org_factory(name="Career Center", type="GROUP")
     titles = {
+        "Fair in Pittsburgh 15213": office,
         "Office hours": course,
         "15-122 Supplemental Instruction": center,
         "15-150 Supplemental Instruction": center,
@@ -90,6 +92,7 @@ def test_help_is_for_a_course(
         ("Office hours", "help", course.id),
         ("15-122 Supplemental Instruction", "help", course.id),
         ("How to study", "event", None),
+        ("Fair in Pittsburgh 15213", "event", None),
     }
 
 

@@ -3,12 +3,12 @@ from scraper.helpers.event import event_identity
 from scraper.helpers.timezone import DEFAULT_TZ
 
 
-def build_orgs(resources):
-    """One CLUB org per host club, keyed by club name."""
-    return {r.event_host: {"name": r.event_host, "type": "CLUB"} for r in resources}
+def host_names(resources) -> dict[str, str]:
+    """{group id: name} of every host."""
+    return {r.metadata["group_id"]: r.event_host for r in resources}
 
 
-def build_events(resources, org_id_by_key, category_id_by_org, agent_run_id):
+def build_events(resources, org_id_by_group, category_id_by_org, agent_run_id):
     """One-time CLUB events, one per distinct event identity.
 
     Clubs sometimes post the same event twice (same title, time and place
@@ -18,7 +18,7 @@ def build_events(resources, org_id_by_key, category_id_by_org, agent_run_id):
     events = {}
     for r in sorted(resources, key=lambda r: int(r.metadata["event_id"])):
         e = r.events[0]
-        org_id = org_id_by_key[r.event_host]
+        org_id = org_id_by_group[r.metadata["group_id"]]
         # The API's convention for non-SOC events, e.g. Fall_26.
         semester = infer_semester_from_datetime(e.start_datetime)
         identity = event_identity(
