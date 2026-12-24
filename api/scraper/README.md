@@ -3,7 +3,7 @@
 Reads what others list about campus and makes our database say the same. In production the API runs it every hour (`app/services/scraping.py`), and each source is read once a day.
 
 | Source | What | From |
-| --- | --- | --- |
+| -- | -- | -- |
 | `tartanconnect` | Clubs, campus groups and their events | https://tartanconnect.cmu.edu |
 | `classes` | Courses and when their sections meet | The public Schedule of Classes |
 | `supplemental-instruction`, `tutoring` | Weekly sessions | https://www.cmu.edu/student-success |
