@@ -1109,3 +1109,56 @@ class Feedback(Base):
     created_at: Mapped[datetime.datetime] = mapped_column(
         DateTime(True), server_default=text("now()")
     )
+
+
+class Claim(Base):
+    """Someone asks to run a host. Without an org_id the host is not here yet, and approving creates it."""
+
+    __tablename__ = "claims"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["user_id"], ["users.id"], ondelete="CASCADE", name="claims_user_id_fkey"
+        ),
+        ForeignKeyConstraint(
+            ["org_id"],
+            ["organizations.id"],
+            ondelete="CASCADE",
+            name="claims_org_id_fkey",
+        ),
+        ForeignKeyConstraint(
+            ["decided_by"],
+            ["users.id"],
+            ondelete="SET NULL",
+            name="claims_decided_by_fkey",
+        ),
+        Index(
+            "claims_pending_org_key",
+            "org_id",
+            "user_id",
+            unique=True,
+            postgresql_where=text("status = 'pending'"),
+        ),
+        Index(
+            "claims_pending_name_key",
+            text("lower(name)"),
+            "user_id",
+            unique=True,
+            postgresql_where=text("status = 'pending' AND org_id IS NULL"),
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
+    user_id: Mapped[int] = mapped_column(BigInteger)
+    org_id: Mapped[Optional[int]] = mapped_column(BigInteger)
+    # Of a host that is not here yet.
+    name: Mapped[Optional[str]] = mapped_column(Text)
+    kind: Mapped[Optional[str]] = mapped_column(Text)
+    # Who they are to the host, in their words: "president", "TA".
+    note: Mapped[str] = mapped_column(Text)
+    # "pending", "approved" or "declined"
+    status: Mapped[str] = mapped_column(Text, server_default=text("'pending'"))
+    created_at: Mapped[datetime.datetime] = mapped_column(
+        DateTime(True), server_default=text("now()")
+    )
+    decided_by: Mapped[Optional[int]] = mapped_column(BigInteger)
+    decided_at: Mapped[Optional[datetime.datetime]] = mapped_column(DateTime(True))

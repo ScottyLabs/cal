@@ -171,6 +171,10 @@ def test_a_page_has_what_the_club_is_and_how_to_join(summary, club, db):
         "tags": ["Gaming"],
         "website": "https://chess.test",
         "join_url": "https://join.test",
+        "managed": False,
+        "source": None,
+        "yours": False,
+        "claimed": False,
         "upcoming": [],
         "past": [],
     }
