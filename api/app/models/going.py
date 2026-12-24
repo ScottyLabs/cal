@@ -114,20 +114,15 @@ def going_occurrences(db: Session, going: Going) -> list[EventOccurrence]:
 
 def go_every_time(db: Session, schedule: Schedule, event: Event, going: bool) -> None:
     """Adds or removes a whole event. For a class meeting, moves the schedule to its section."""
-    forget_dates = delete(GoingDate).where(GoingDate.user_id == schedule.user_id)
     if event.source_url == SOC_SOURCE_URL:
         if not going:
             raise ValueError("A class section is left by choosing another one")
         choose_section(
             db, schedule, event.org_id, event.semester, section_of(event.title)
         )
-        # A date moved to another section was moved from the section chosen before.
-        in_course = select(Event.id).where(
-            Event.org_id == event.org_id, Event.source_url == SOC_SOURCE_URL
-        )
-        db.execute(forget_dates.where(GoingDate.event_id.in_(in_course)))
         return
 
+    forget_dates = delete(GoingDate).where(GoingDate.user_id == schedule.user_id)
     if repeats_by_title(db, event):
         dates = same_title(event)
         db.execute(forget_dates.where(GoingDate.event_id.in_(dates)))
@@ -184,4 +179,13 @@ def choose_section(
         [] if name is None else pick_section(sections, picked.get(semester, []), name)
     )
     link.sections = {**picked, semester: picks}
+    # A date moved to another section was moved from the section chosen before.
+    in_course = select(Event.id).where(
+        Event.org_id == org_id, Event.source_url == SOC_SOURCE_URL
+    )
+    db.execute(
+        delete(GoingDate).where(
+            GoingDate.user_id == schedule.user_id, GoingDate.event_id.in_(in_course)
+        )
+    )
     return picks
