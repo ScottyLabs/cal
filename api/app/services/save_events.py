@@ -1,4 +1,4 @@
-"""The one way in which what a source lists gets into the database.
+"""The one way in which events that are listed somewhere else get into the database: by the scraper, and from a linked calendar.
 
 A source says what is listed now, and sync() makes the stored events equal to that. Only what differs is written, so an event keeps its row, and with it who goes there.
 """
@@ -16,13 +16,15 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session, selectinload
 
 from app.models.enums import FrequencyType
-from app.models.event_occurrence import regenerate_event_occurrences_by_event_ids
+from app.models.event_occurrence import build_occurrences
 from app.models.models import (
     AgentRun,
     Category,
     Event,
+    EventOverride,
     GoingTitle,
     RecurrenceExdate,
+    RecurrenceRdate,
     RecurrenceRule,
     UserSavedEvent,
 )
@@ -34,16 +36,35 @@ WEEKDAYS = ("MO", "TU", "WE", "TH", "FR", "SA", "SU")
 BATCH = 500
 
 
-class Weekly(NamedTuple):
-    """When an event repeats."""
+class Change(NamedTuple):
+    """One date of a repeating event that is not like the others. None is as in the others."""
 
-    # {"TU", "TH"}
-    days: frozenset[str]
+    # When it would be.
+    date: datetime
+    start: datetime | None = None
+    end: datetime | None = None
+    title: str | None = None
+    description: str | None = None
+    location: str | None = None
+
+
+class Repeats(NamedTuple):
+    """When an event repeats, as in an iCal rule. Without `until` and `count` it goes on."""
+
     # The first day it can be on, at the time it starts.
     start: datetime
-    until: datetime
-    # The starts that are left out.
+    # ("TU", "TH"), or ("2TU",) for the second Tuesday of a month
+    by_day: tuple[str, ...] = ()
+    until: datetime | None = None
+    count: int | None = None
+    frequency: str = "WEEKLY"
+    interval: int = 1
+    by_month: int | None = None
+    by_month_day: int | None = None
+    # The starts that are left out, and those that are added.
     skip: frozenset[datetime] = frozenset()
+    extra: frozenset[datetime] = frozenset()
+    changes: frozenset[Change] = frozenset()
 
 
 @dataclass(eq=False)
@@ -51,7 +72,7 @@ class Listing:
     """One event of a source. `fields` are columns of events."""
 
     fields: dict
-    weekly: Weekly | None = None
+    repeats: Repeats | None = None
 
     def __post_init__(self):
         self.event = Event(**self.fields)
@@ -90,18 +111,20 @@ def match(
 
 def sync(
     db: Session,
-    run: AgentRun,
+    run: AgentRun | None,
     listings: list[Listing],
     source: ColumnElement[bool],
     keys: Iterable[Callable[[Event], Hashable]],
     *,
     whole: bool = False,
-    most_gone: int | None = None,
-    unsure: frozenset[str] = frozenset(),
+    most_gone: float | None = None,
+    unsure: Callable[[Event], bool] = lambda row: False,
 ) -> None:
     """Make the stored events of a source equal to `listings`.
 
-    `source` finds the stored ones, and `keys` say which of them a listing is. An event that is no longer listed is deleted if it was still to come, or always when a source lists the `whole` of something, like a semester. If more than `most_gone` are missing the list is taken for incomplete, and nothing is deleted. `unsure` are links whose event is listed but could not be saved.
+    `source` finds the stored ones, and `keys` say which of them a listing is. An event that is no longer listed is deleted if it was still to come, or always when a source lists the `whole` of something, like a semester. If more than `most_gone` are missing the list is taken for incomplete, and nothing is deleted. `unsure` is for a row that may still be listed, and stays.
+
+    The scraper has a `run`, and leaves alone what it did not add.
 
     What a manager made of an event stays as it is.
     """
@@ -109,8 +132,13 @@ def sync(
     stored = db.scalars(
         select(Event)
         .options(
-            selectinload(Event.recurrence_rules).selectinload(
-                RecurrenceRule.recurrence_exdates
+            *(
+                selectinload(Event.recurrence_rules).selectinload(dates)
+                for dates in (
+                    RecurrenceRule.recurrence_exdates,
+                    RecurrenceRule.recurrence_rdates,
+                    RecurrenceRule.event_overrides,
+                )
             )
         )
         .where(
@@ -125,11 +153,10 @@ def sync(
         # Older imports could leave several rows for one event. The last is the current one.
         .order_by(Event.agent_run_id.desc(), Event.id.desc())
     ).all()
-    # Without a run it was added by a person or a linked calendar.
-    ids = set(
-        db.scalars(select(Event.id).where(source, Event.agent_run_id.is_not(None)))
-    )
-    imported = [row for row in stored if row.id in ids]
+    ids = set(db.scalars(select(Event.id).where(source)))
+    imported = [
+        row for row in stored if row.id in ids and (row.agent_run_id or not run)
+    ]
     matched = match(listings, imported, keys)
 
     now = datetime.now(timezone.utc)
@@ -137,9 +164,7 @@ def sync(
     gone = [
         row
         for row in imported
-        if row not in found
-        and (whole or row.start_datetime > now)
-        and row.source_url not in unsure
+        if row not in found and (whole or row.start_datetime > now) and not unsure(row)
     ]
     if most_gone is None:
         most_gone = max(25, (len(listings) + len(gone)) // 5)
@@ -151,23 +176,29 @@ def sync(
         )
         gone = []
 
-    # Dates that the source does not have are a manager's too.
+    # No page that is read makes an event stop repeating, so such a rule is a manager's too.
     ours = {
         row: listing
         for listing, row in matched.items()
-        if not row.user_edited and (listing.weekly or not row.recurrence_rules)
+        if not row.user_edited
+        and (listing.repeats or not row.recurrence_rules or not run)
     }
     new = [listing for listing in listings if listing not in matched]
     leaving = {*ours, *gone}
+    # The database allows an event once, and some lists have one twice.
     staying = {identity(row) for row in stored if row not in leaving}
-    while blocked := [r for r in ours if identity(ours[r].event) in staying]:
-        for row in blocked:
-            log.info("Skipped, its host has another such event: %s", row.title)
-            del ours[row]
-            staying.add(identity(row))
-    for listing in [n for n in new if identity(n.event) in staying]:
-        log.info("Skipped, its host has another such event: %s", listing.event.title)
-        new.remove(listing)
+    while blocked := _blocked(ours, staying):
+        log.info("Skipped, its host has another such event: %s", blocked.title)
+        del ours[blocked]
+        staying.add(identity(blocked))
+    staying |= {identity(listing.event) for listing in ours.values()}
+    for listing in list(new):
+        if identity(listing.event) in staying:
+            log.info(
+                "Skipped, its host has another such event: %s", listing.event.title
+            )
+            new.remove(listing)
+        staying.add(identity(listing.event))
 
     for row in gone:
         log.info("Deleted %s (%s)", row.title, row.start_datetime.date())
@@ -179,7 +210,7 @@ def sync(
     changed = {}
     for row, listing in ours.items():
         names = [k for k, v in listing.fields.items() if getattr(row, k) != v]
-        if listing.weekly and not _repeats(row, listing.weekly):
+        if _how(row) != listing.repeats:
             names.append("dates")
         if names:
             changed[row] = listing
@@ -193,19 +224,18 @@ def sync(
     for row, listing in changed.items():
         for name, value in listing.fields.items():
             setattr(row, name, value)
-        row.agent_run_id = run.id
+        row.agent_run_id = run and run.id
         row.last_updated_at = now
     for listing in new:
-        listing.event.agent_run_id = run.id
+        listing.event.agent_run_id = run and run.id
         db.add(listing.event)
     for event, listing in [*changed.items(), *((n.event, n) for n in new)]:
-        if listing.weekly:
-            _repeat(db, event, listing.weekly)
+        _repeat(db, event, listing.repeats)
     db.flush()
 
     build = [event.id for event in [*changed, *(n.event for n in new)]]
     for i in range(0, len(build), BATCH):
-        regenerate_event_occurrences_by_event_ids(db, build[i : i + BATCH])
+        build_occurrences(db, build[i : i + BATCH])
     log.info(
         "%s events: %s new, %s updated, %s deleted",
         len(listings),
@@ -215,35 +245,95 @@ def sync(
     )
 
 
-def _repeats(event: Event, weekly: Weekly) -> bool:
-    """Whether it already does so."""
-    return any(
-        frozenset(rule.by_day or ()) == weekly.days
-        and rule.start_datetime == weekly.start
-        and rule.until == weekly.until
-        and {date.exdate for date in rule.recurrence_exdates} == weekly.skip
-        for rule in event.recurrence_rules
+def _blocked(ours: dict[Event, Listing], staying: set[tuple]) -> Event | None:
+    """A row that would become the same as another one."""
+    taken = set(staying)
+    for row, listing in ours.items():
+        key = identity(listing.event)
+        if key in taken:
+            return row
+        taken.add(key)
+    return None
+
+
+def _how(event: Event) -> Repeats | None:
+    """How a stored event repeats, to compare."""
+    if not event.recurrence_rules:
+        return None
+    rule = event.recurrence_rules[0]
+    return Repeats(
+        start=rule.start_datetime,
+        by_day=in_order(rule.by_day or ()),
+        until=rule.until,
+        count=rule.count,
+        frequency=FrequencyType(rule.frequency).value,
+        interval=rule.interval,
+        by_month=rule.by_month,
+        by_month_day=rule.by_month_day,
+        skip=frozenset(date.exdate for date in rule.recurrence_exdates),
+        extra=frozenset(date.rdate for date in rule.recurrence_rdates),
+        changes=frozenset(
+            Change(
+                o.recurrence_date,
+                o.new_start,
+                o.new_end,
+                o.new_title,
+                o.new_description,
+                o.new_location,
+            )
+            for o in rule.event_overrides
+        ),
     )
 
 
-def _repeat(db: Session, event: Event, weekly: Weekly) -> None:
-    if not event.recurrence_rules:
-        event.recurrence_rules.append(
-            RecurrenceRule(frequency=FrequencyType.WEEKLY, interval=1)
-        )
-    rule = event.recurrence_rules[0]
-    if rule.id:
-        before = rule.start_datetime.astimezone(ZoneInfo(event.event_timezone))
-        if set(rule.by_day) != weekly.days or before.time() != weekly.start.time():
+def in_order(days: Iterable[str]) -> tuple[str, ...]:
+    return tuple(sorted(days, key=lambda day: (WEEKDAYS.index(day[-2:]), day)))
+
+
+def _repeat(db: Session, event: Event, repeats: Repeats | None) -> None:
+    """Writes how an event repeats, if that is not how it is stored."""
+    before = _how(event)
+    if before == repeats:
+        return
+    if before:
+        tz = ZoneInfo(event.event_timezone)
+        if not repeats or (before.by_day, before.start.astimezone(tz).time()) != (
+            repeats.by_day,
+            repeats.start.astimezone(tz).time(),
+        ):
             # It was for the old days and time.
             event.room = None
-        db.execute(delete(RecurrenceExdate).where(RecurrenceExdate.rrule_id == rule.id))
-        db.expire(rule, ["recurrence_exdates"])
-    rule.by_day = [day for day in WEEKDAYS if day in weekly.days]
-    rule.start_datetime = weekly.start
-    rule.until = weekly.until
-    rule.last_generated_at = None
-    db.add_all(RecurrenceExdate(rrule=rule, exdate=day) for day in sorted(weekly.skip))
+        # The database deletes its dates with it.
+        db.execute(delete(RecurrenceRule).where(RecurrenceRule.event_id == event.id))
+        db.expire(event, ["recurrence_rules"])
+    if not repeats:
+        return
+    rule = RecurrenceRule(
+        event=event,
+        frequency=FrequencyType[repeats.frequency],
+        interval=repeats.interval,
+        start_datetime=repeats.start,
+        until=repeats.until,
+        count=repeats.count,
+        by_day=list(repeats.by_day),
+        by_month=repeats.by_month,
+        by_month_day=repeats.by_month_day,
+    )
+    db.add(rule)
+    db.add_all(RecurrenceExdate(rrule=rule, exdate=date) for date in repeats.skip)
+    db.add_all(RecurrenceRdate(rrule=rule, rdate=date) for date in repeats.extra)
+    db.add_all(
+        EventOverride(
+            rrule=rule,
+            recurrence_date=change.date,
+            new_start=change.start,
+            new_end=change.end,
+            new_title=change.title,
+            new_description=change.description,
+            new_location=change.location,
+        )
+        for change in repeats.changes
+    )
 
 
 def _keep_going(db: Session, event: Event) -> None:

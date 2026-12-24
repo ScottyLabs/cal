@@ -6,8 +6,9 @@ from zoneinfo import ZoneInfo
 import pytest
 from sqlalchemy.orm import sessionmaker
 
-from app.models.event_occurrence import regenerate_event_occurrences_by_event_ids
+from app.models.event_occurrence import build_occurrences
 from app.models.models import (
+    CalendarSource,
     Category,
     Event,
     EventOccurrence,
@@ -17,7 +18,7 @@ from app.models.models import (
     RecurrenceRule,
     UserSavedEvent,
 )
-from app.services.ical import import_ical_feed_using_helpers
+from app.services import ical
 from tests.api.conftest import BOB
 
 NY = ZoneInfo("America/New_York")
@@ -63,7 +64,7 @@ def make_event(db, world, event_factory):
                 )
             )
             db.flush()
-        regenerate_event_occurrences_by_event_ids(db, [event.id])
+        build_occurrences(db, [event.id])
         db.commit()
         return event.id
 
@@ -311,17 +312,10 @@ LOCATION:Zoom
 END:VEVENT
 END:VCALENDAR
 """
-    result = import_ical_feed_using_helpers(
-        db_session=db,
-        ical_text_or_url=ics,
-        calendar_source_id=world["cs1"],
-        org_id=world["org1"],
-        category_id=world["cat1"],
-        user_id=world["bob"],
-        source_url="https://x.test/a.ics",
-    )
+    source = db.get(CalendarSource, world["cs1"])
+    ical.save(db, source, ical.read(ics))
     db.commit()
-    [event_id] = result["event_ids"]
+    event_id = db.query(Event.id).filter_by(ical_uid="oh@google.com").scalar()
     assert _dates(shown(event_id)) == [
         f"03-{d} 10:00" for d in ("01", "15", "22", "29")
     ]

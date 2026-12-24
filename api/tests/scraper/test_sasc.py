@@ -136,7 +136,7 @@ def dates(weekly):
     rule = RecurrenceRule(
         frequency="WEEKLY",
         interval=1,
-        by_day=list(weekly.days),
+        by_day=list(weekly.by_day),
         start_datetime=weekly.start,
         until=weekly.until,
     )
@@ -152,7 +152,7 @@ def test_sessions_run_from_the_second_week_to_the_end_of_classes():
     days = {}
     for listing in listings:
         weekday = listing.fields["start_datetime"].strftime("%a")
-        days[weekday] = [f"{d:%m-%d}" for d in dates(listing.weekly)]
+        days[weekday] = [f"{d:%m-%d}" for d in dates(listing.repeats)]
     # Classes run Aug 24 to Dec 4. Labor Day, Fall Break (Oct 12 to 18) and Thanksgiving (Nov 25 to 29) are off, but SASC is back on the Sunday before classes resume.
     assert days["Mon"] == (
         "08-31 09-14 09-21 09-28 10-05 10-19 10-26 11-02 11-09 11-16 11-23 11-30".split()
@@ -177,7 +177,7 @@ def test_start_banner_moves_the_first_session_but_not_the_identity():
     later = html.replace("Tuesday, February 2nd", "")
     without_banner = build(parse_si_page(later))
 
-    assert dates(with_banner[0].weekly)[0] == dt.date(2027, 2, 4)
+    assert dates(with_banner[0].repeats)[0] == dt.date(2027, 2, 4)
     assert [listing.fields for listing in with_banner] == [
         listing.fields for listing in without_banner
     ]

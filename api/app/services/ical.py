@@ -1,626 +1,68 @@
+"""Reads a calendar from its link, as Google, Outlook and Apple publish it."""
+
 import ipaddress
+import logging
+import math
 import re
 import socket
-from datetime import date, datetime, timedelta, timezone
-from typing import Dict, List, Optional
+from datetime import date, datetime, time, timedelta, timezone
+from itertools import takewhile
+from typing import NamedTuple
 from urllib.parse import urljoin, urlsplit
 from zoneinfo import ZoneInfo
 
 import requests
+from dateutil.rrule import rrulestr
 from icalendar import Calendar
+from icalendar import Event as Component
 from requests.exceptions import HTTPError, RequestException, Timeout
+from sqlalchemy.orm import Session
 
 from app.errors.ical import ICalFetchError
-from app.models.event import save_event
-from app.models.event_occurrence import (
-    populate_event_occurrences,
-    save_event_occurrence,
-)
-from app.models.models import (
-    Event,
-    EventOccurrence,
-    EventOverride,
-    RecurrenceExdate,
-    RecurrenceRdate,
-    RecurrenceRule,
-)
-from app.models.recurrence_rule import add_recurrence_rule
-from app.utils.date import (
-    _ensure_aware,
-    _parse_iso,
-    decoded_dt_with_tz,
-    infer_semester_from_datetime,
-)
+from app.models.enums import FrequencyType
+from app.models.event_occurrence import HORIZON
+from app.models.models import CalendarSource, Event
+from app.services.save_events import Change, Listing, Repeats, in_order, sync
+from app.utils.date import DEFAULT_TZ, infer_semester_from_datetime
 
-LOOKAHEAD_DAYS = 180  # window for generating occurrences
+log = logging.getLogger(__name__)
+
 MAX_REDIRECTS = 5
+# What was over before this is not worth showing.
+RECENT = timedelta(days=365)
+# Each date of an event is stored, so of one that began longer ago only the recent ones are.
+MAX_AGE = timedelta(days=5 * 365)
 SECRET_LINK_MESSAGE = "This is a secret link that gives access to a private calendar. Make the calendar public and use its public link."
+MAX_COUNT = 1000
+# The parts of a rule that Repeats has, and all that are read.
+SIMPLE_RULE = {
+    *("FREQ", "INTERVAL", "COUNT", "UNTIL", "WKST"),
+    *("BYDAY", "BYMONTH", "BYMONTHDAY"),
+}
+RULE = SIMPLE_RULE | {"BYSETPOS", "BYWEEKNO", "BYYEARDAY"}
 
 
-def _text(component, key: str) -> str:
-    return str(component.get(key) or "").strip()
+class Entry(NamedTuple):
+    """An event of the calendar, with everything but where it goes."""
+
+    uid: str
+    fields: dict
+    repeats: Repeats | None
 
 
-def normalize_ics_datetime(dt, calendar_tz: ZoneInfo):
-    """
-    Normalize datetime or date parsed from ICS.
-
-    Rules:
-    - If dt is a DATE (all-day): treat as midnight in calendar_tz
-    - If dt is a floating datetime: interpret in calendar_tz
-    - If dt has tzinfo: trust it (do NOT re-localize)
-    - Do NOT convert to UTC here
-    """
-    if isinstance(dt, date) and not isinstance(dt, datetime):
-        # All-day date -> midnight local time
-        return datetime(dt.year, dt.month, dt.day, tzinfo=calendar_tz)
-
-    if isinstance(dt, datetime):
-        if dt.tzinfo is None:
-            return dt.replace(tzinfo=calendar_tz)
-        return dt
-
-    raise TypeError(f"Unsupported ICS datetime type: {type(dt)}")
-
-
-def get_calendar_timezone(cal: Calendar) -> Optional[ZoneInfo]:
-    """
-    Derive calendar timezone from an ICS Calendar object.
-    Should work for Google Calendar, Apple Calendar, Outlook, most RFC-compliant ICS feeds.
-
-    Priority:
-    1. X-WR-TIMEZONE (Google, Apple)
-    2. VTIMEZONE TZID
-    """
-
-    # X-WR-TIMEZONE (most common for Google Calendar)
-    tzname = cal.get("X-WR-TIMEZONE")
-    if tzname:
-        try:
-            return ZoneInfo(str(tzname))
-        except Exception:
-            pass
-
-    # VTIMEZONE component
-    for component in cal.walk("VTIMEZONE"):
-        tzid = component.get("TZID")
-        if tzid:
-            try:
-                return ZoneInfo(str(tzid))
-            except Exception:
-                pass
-
-    return None
+class Feed(NamedTuple):
+    name: str
+    entries: list[Entry]
+    # The UIDs of events that are over for long, and of those that could not be read.
+    too_old: set[str]
+    unreadable: set[str]
 
 
 def is_secret_google_link(url: str) -> bool:
     return bool(re.search(r"calendar\.google\.com/.*/private-", url))
 
 
-def _parse_ical(ical_text: str) -> Calendar:
-    try:
-        return Calendar.from_ical(ical_text)
-    except Exception:
-        raise ICalFetchError("ICAL_PARSE_ERROR", "This link isn't a calendar.")
-
-
-def _group_by_uid(cal: Calendar) -> Dict[str, List]:
-    by_uid: Dict[str, List] = {}
-    for comp in cal.walk("VEVENT"):
-        uid = str(comp.get("UID") or "").strip()
-        if uid:
-            by_uid.setdefault(uid, []).append(comp)
-    return by_uid
-
-
-def _is_too_old(start: datetime) -> bool:
-    return start < datetime.now(timezone.utc) - timedelta(days=365)
-
-
-def preview_ical_feed(url: str) -> dict:
-    """What importing the feed would add: events, those left out as too old, and a few titles, latest first."""
-    cal = _parse_ical(_fetch_ics_text(url))
-    calendar_tz = get_calendar_timezone(cal) or ZoneInfo("UTC")
-    events = []
-    too_old = 0
-    for components in _group_by_uid(cal).values():
-        bases = [c for c in components if not c.get("RECURRENCE-ID")]
-        if not bases:
-            continue
-        base = _pick_base_component(bases)
-        start = normalize_ics_datetime(decoded_dt_with_tz(base, "DTSTART"), calendar_tz)
-        if _is_too_old(start):
-            too_old += 1
-        else:
-            events.append((start, _text(base, "SUMMARY")))
-    events.sort(key=lambda event: event[0], reverse=True)
-    titles = list(dict.fromkeys(title for _, title in events if title))
-    return {
-        "name": str(cal.get("X-WR-CALNAME") or "").strip(),
-        "events": len(events),
-        "too_old": too_old,
-        "titles": titles[:3],
-    }
-
-
-def import_ical_feed_using_helpers(
-    db_session,
-    ical_text_or_url: str,
-    *,
-    org_id: int,
-    category_id: int,
-    calendar_source_id: int,
-    semester: Optional[str] = None,
-    default_event_type: Optional[
-        str
-    ] = None,  # e.g. "CLUB"/"ACADEMIC"/"CAREER"/"OH"/NONE
-    source_url: Optional[str] = None,
-    user_id: Optional[int] = None,
-    delete_missing_uids: bool = False,  # if True, remove events that disappeared from feed
-):
-    """
-    Parse an ICS (string or URL), group by UID, and upsert events using the same logic
-    as /create_event. All datetimes passed to helpers as ISO strings.
-    """
-    # 1) Load ICS (support webcal:// or https:// or raw text)
-    ical_text = _fetch_ics_text(ical_text_or_url)
-
-    try:
-        cal = _parse_ical(ical_text)
-    except ICalFetchError as e:
-        return {"success": False, "error": e.code, "message": e.message}
-
-    calendar_tz = (
-        get_calendar_timezone(cal) or ZoneInfo("UTC")  # last-resort fallback
-    )
-
-    event_ids = []
-
-    # 2) Group VEVENTs by UID
-    by_uid = _group_by_uid(cal)
-    incoming_uids = set(by_uid.keys())
-
-    now = datetime.now(timezone.utc)
-    horizon = now + timedelta(days=LOOKAHEAD_DAYS)
-
-    # 3) Process each UID group
-    for uid, components in by_uid.items():
-        event_id = _process_uid_group_with_helpers(
-            db_session=db_session,
-            uid=uid,
-            calendar_tz=calendar_tz,
-            components=components,
-            now=now,
-            horizon=horizon,
-            org_id=org_id,
-            category_id=category_id,
-            default_event_type=default_event_type,
-            source_url=source_url,
-            user_id=user_id,
-            semester=semester,
-            calendar_source_id=calendar_source_id,
-        )
-        if event_id:
-            event_ids.append(event_id)
-
-    # 4) Optionally delete events no longer present
-    if delete_missing_uids:
-        existing_uids = {
-            row[0]
-            for row in db_session.query(Event.ical_uid)
-            .filter(Event.calendar_source_id == calendar_source_id)
-            .all()
-        }
-        missing = list(existing_uids - incoming_uids)
-        if missing:
-            db_session.query(Event).filter(
-                Event.calendar_source_id == calendar_source_id,
-                Event.ical_uid.in_(missing),
-            ).delete(synchronize_session=False)
-
-    return {
-        "success": True,
-        "event_ids": event_ids,
-    }
-
-
-def _process_uid_group_with_helpers(
-    *,
-    db_session,
-    uid: str,
-    calendar_tz: ZoneInfo,
-    components: List,
-    now: datetime,
-    horizon: datetime,
-    calendar_source_id: int,
-    org_id: int,
-    category_id: int,
-    default_event_type: Optional[str],
-    source_url: Optional[str],
-    user_id: Optional[int],
-    semester: Optional[str],
-):
-    # Split: base components (no RECURRENCE-ID) vs overrides
-    base_candidates = [c for c in components if not c.get("RECURRENCE-ID")]
-    override_components = [c for c in components if c.get("RECURRENCE-ID")]
-
-    if not base_candidates:
-        return
-
-    base = _pick_base_component(base_candidates)
-    dtstart = normalize_ics_datetime(
-        decoded_dt_with_tz(base, "DTSTART"), calendar_tz
-    ).astimezone(timezone.utc)
-
-    event_semester = semester or infer_semester_from_datetime(dtstart)
-
-    if _is_too_old(dtstart):
-        return None
-
-    # Base fields
-    raw_dtstart = decoded_dt_with_tz(base, "DTSTART")
-    raw_dtend = decoded_dt_with_tz(base, "DTEND")
-    dtstart = normalize_ics_datetime(raw_dtstart, calendar_tz)
-    dtend = normalize_ics_datetime(raw_dtend, calendar_tz) if raw_dtend else None
-
-    is_all_day = _is_all_day_component(base)
-
-    # Convert to ISO strings for your helper
-    start_iso = _to_iso_for_helper(dtstart, is_all_day)
-    end_iso = _to_iso_for_helper(dtend, is_all_day) if dtend else start_iso
-
-    title = _text(base, "SUMMARY")
-    description = _text(base, "DESCRIPTION")
-    location = _text(base, "LOCATION")
-
-    seq = int(base.get("SEQUENCE", 0) or 0)
-    lm = base.get("LAST-MODIFIED")
-    last_modified = lm.dt if lm else None
-
-    # --- DEDUPE LOOKUP (scope by org+category; add source_id if you have it) ---
-    existing = (
-        db_session.query(Event)
-        .filter(
-            Event.calendar_source_id == calendar_source_id,
-            Event.ical_uid == uid,
-        )
-        .first()
-    )
-    legacy = None
-    if not existing:
-        # Legacy adoption (backfill)
-        start_utc = normalize_ics_datetime(dtstart, calendar_tz).astimezone(
-            timezone.utc
-        )
-        end_utc = (
-            normalize_ics_datetime(dtend, calendar_tz).astimezone(timezone.utc)
-            if dtend
-            else None
-        )
-
-        legacy = (
-            db_session.query(Event)
-            .filter(
-                Event.calendar_source_id.is_(None),
-                Event.ical_uid.is_(None),
-                Event.org_id == org_id,
-                Event.title == title,
-                Event.start_datetime == start_utc,
-                Event.end_datetime == end_utc,
-                Event.location == location,
-            )
-            .first()
-        )
-    event_row = existing or legacy
-    adopted = legacy is not None
-
-    changed = _should_update(event_row, seq, last_modified, adopted)
-
-    # Upsert the Event by UID (using your helper flow)
-    # We mirror the /create_event argument structure and then set iCal metadata after flush.
-    if adopted:
-        event_row.calendar_source_id = calendar_source_id
-        event_row.ical_uid = uid
-        db_session.flush()
-
-    if event_row:
-        # Decide if we should update (SEQUENCE or LAST-MODIFIED newer)
-        if changed:
-            event_row.title = title
-            event_row.description = description or ""
-            event_row.location = location
-            event_row.start_datetime = _ensure_aware(dtstart)
-            event_row.end_datetime = (
-                _ensure_aware(dtend) if dtend else _ensure_aware(dtstart)
-            )
-            event_row.is_all_day = is_all_day
-            event_row.event_timezone = str(calendar_tz)
-            event_row.source_url = source_url
-            event_row.event_type = default_event_type
-            event_row.semester = event_semester
-            event_row.calendar_source_id = calendar_source_id
-
-            user_edited = event_row.user_edited if event_row.user_edited else []
-            user_edited.append(user_id)
-            event_row.user_edited = user_edited
-
-            event_row.org_id = org_id
-            event_row.category_id = category_id
-            event_row.calendar_source_id = calendar_source_id
-            event_row.ical_uid = uid
-            event_row.ical_sequence = seq
-            event_row.ical_last_modified = (
-                _ensure_aware(last_modified) if last_modified else None
-            )
-            db_session.flush()
-        event = event_row
-
-    else:
-        # Create via your helper (expects ISO strings)
-        event = save_event(
-            db_session,
-            org_id=org_id,
-            category_id=category_id,
-            title=title,
-            description=description or None,
-            start_datetime=start_iso,
-            end_datetime=end_iso,
-            is_all_day=is_all_day,
-            event_timezone=str(calendar_tz),
-            location=location,
-            source_url=source_url,
-            event_type=default_event_type,
-            semester=event_semester,
-            user_edited=[user_id],
-            calendar_source_id=calendar_source_id,
-            ical_uid=uid,
-            ical_sequence=seq,
-            ical_last_modified=_ensure_aware(last_modified) if last_modified else None,
-        )
-        db_session.flush()
-        db_session.flush()
-
-    # Handle recurrence rule (RRULE) + EXDATE + RDATE
-    rrule = base.get("RRULE")
-    rule: Optional[RecurrenceRule] = None
-
-    if rrule:
-        # Prepare recurrence_data for your helper
-        # NOTE: all datetimes passed as ISO
-        until_val = (rrule.get("UNTIL") or [None])[0]
-        # icalendar may give UNTIL as date/datetime; convert to ISO string if present
-        if until_val:
-            until_dt = normalize_ics_datetime(until_val, calendar_tz)
-            until_iso = until_dt.isoformat()
-        else:
-            until_iso = None
-        by_day = rrule.get("BYDAY", [])
-        if isinstance(by_day, str):
-            by_day = [by_day]  # Wrap in list if single string
-
-        recurrence_data = {
-            "frequency": (rrule.get("FREQ") or [None])[0],
-            "interval": (rrule.get("INTERVAL") or [1])[0],
-            "start_datetime": start_iso,
-            "count": (rrule.get("COUNT") or [None])[0],
-            "until": until_iso,
-            "by_day": by_day,
-            "by_month_day": (rrule.get("BYMONTHDAY") or [None])[0],
-            "by_month": (rrule.get("BYMONTH") or [None])[0],
-        }
-
-        # Upsert rule using your helper
-        existing_rule = (
-            db_session.query(RecurrenceRule).filter_by(event_id=event.id).first()
-        )
-        if existing_rule:
-            # Update in place to mirror add_recurrence_rule behavior
-            existing_rule.frequency = recurrence_data["frequency"]
-            existing_rule.interval = recurrence_data["interval"]
-            existing_rule.count = recurrence_data["count"]
-            existing_rule.until = _parse_iso(until_iso) if until_iso else None
-            existing_rule.by_day = recurrence_data["by_day"] or None
-            existing_rule.by_month_day = recurrence_data["by_month_day"]
-            existing_rule.by_month = recurrence_data["by_month"]
-            existing_rule.start_datetime = _parse_iso(start_iso)
-            db_session.flush()
-            rule = existing_rule
-        else:
-            rule = add_recurrence_rule(
-                db_session,
-                event_id=event.id,
-                frequency=recurrence_data["frequency"],
-                interval=recurrence_data["interval"],
-                start_datetime=recurrence_data["start_datetime"],  # ISO
-                count=recurrence_data["count"],
-                until=recurrence_data["until"],  # ISO or None
-                by_day=recurrence_data["by_day"],
-                by_month_day=recurrence_data["by_month_day"],
-                by_month=recurrence_data["by_month"],
-            )
-            db_session.flush()
-
-        # Refresh EXDATEs / RDATEs idempotently
-        db_session.query(RecurrenceExdate).filter_by(rrule_id=rule.id).delete(
-            synchronize_session=False
-        )
-        db_session.query(RecurrenceRdate).filter_by(rrule_id=rule.id).delete(
-            synchronize_session=False
-        )
-
-        # ---- Safe EXDATE normalization ----
-        raw_exdates = base.get("EXDATE")
-
-        exdate_entries = []
-        if raw_exdates:
-            from icalendar.prop import vDDDLists
-
-            # Case A: single vDDDLists -> wrap into list
-            if isinstance(raw_exdates, vDDDLists):
-                exdate_entries = [raw_exdates]
-            else:
-                # Case B: already a list, but items may or may not be vDDDLists
-                # Filter or wrap appropriately
-                for item in raw_exdates:
-                    if isinstance(item, vDDDLists):
-                        exdate_entries.append(item)
-                    else:
-                        # A single EXDATE entry written as literal ical datetime
-                        # Wrap into vDDDLists-like object
-                        exdate_entries.append(item)
-
-        # Iterate safely
-        for ex in exdate_entries:
-            for ex_date in ex.dts:
-                ex_dt = normalize_ics_datetime(ex_date.dt, calendar_tz)
-                db_session.add(
-                    RecurrenceExdate(
-                        rrule_id=rule.id, exdate=ex_dt.astimezone(timezone.utc)
-                    )
-                )
-
-        # ---- Safe RDATE normalization ----
-        raw_rdates = base.get("RDATE")
-
-        rdate_entries = []
-        if raw_rdates:
-            from icalendar.prop import vDDDLists
-
-            if isinstance(raw_rdates, vDDDLists):
-                rdate_entries = [raw_rdates]
-            else:
-                for item in raw_rdates:
-                    if isinstance(item, vDDDLists):
-                        rdate_entries.append(item)
-                    else:
-                        rdate_entries.append(item)
-
-        for entry in rdate_entries:
-            for rd in entry.dts:
-                db_session.add(
-                    RecurrenceRdate(
-                        rrule_id=rule.id,
-                        rdate=normalize_ics_datetime(rd.dt, calendar_tz).astimezone(
-                            timezone.utc
-                        ),
-                    )
-                )
-                db_session.flush()
-
-        # Ensure newly added EXDATE/RDATE rows are visible to dedupe query even when the session has autoflush disabled.
-        db_session.flush()
-
-        # Store overrides for this UID (RECURRENCE-ID)
-        db_session.query(EventOverride).filter_by(rrule_id=rule.id).delete(
-            synchronize_session=False
-        )
-        existing_exdates_utc = {
-            _ensure_aware(x.exdate).astimezone(timezone.utc)
-            for x in db_session.query(RecurrenceExdate)
-            .filter_by(rrule_id=rule.id)
-            .all()
-        }
-        for oc in override_components:
-            rid = oc.get("RECURRENCE-ID")
-            if not rid:
-                continue
-
-            rid_dt_utc = normalize_ics_datetime(rid.dt, calendar_tz).astimezone(
-                timezone.utc
-            )
-            status = str(oc.get("STATUS") or "").strip().upper()
-
-            if status == "CANCELLED":
-                if rid_dt_utc not in existing_exdates_utc:
-                    db_session.add(
-                        RecurrenceExdate(
-                            rrule_id=rule.id,
-                            exdate=rid_dt_utc,
-                        )
-                    )
-                    existing_exdates_utc.add(rid_dt_utc)
-                continue
-
-            db_session.add(
-                EventOverride(
-                    rrule_id=rule.id,
-                    recurrence_date=rid_dt_utc,
-                    new_start=decoded_dt_with_tz(oc, "DTSTART"),
-                    new_end=decoded_dt_with_tz(oc, "DTEND"),
-                    # A changed date lists all of its fields, so one that is missing is empty, not the same as the series.
-                    new_title=_text(oc, "SUMMARY") or None,
-                    new_description=_text(oc, "DESCRIPTION"),
-                    new_location=_text(oc, "LOCATION"),
-                )
-            )
-        db_session.flush()
-
-        # Regenerate occurrences (populate_event_occurrences reads rule + exdates/rdates/overrides)
-        populate_event_occurrences(db_session, event=event, rule=rule)
-
-    else:
-        # One-time event: clean any previous rule + just write one occurrence
-        old_rule = db_session.query(RecurrenceRule).filter_by(event_id=event.id).first()
-        if old_rule and changed:
-            db_session.query(RecurrenceExdate).filter_by(rrule_id=old_rule.id).delete(
-                synchronize_session=False
-            )
-            db_session.query(RecurrenceRdate).filter_by(rrule_id=old_rule.id).delete(
-                synchronize_session=False
-            )
-            # since we set ON DELETE CASCADE for overrides linked to rule, this single delete is enough:
-            db_session.delete(old_rule)
-            db_session.flush()
-
-        if changed or not _has_occurrence(
-            db_session,
-            event.id,
-            normalize_ics_datetime(dtstart, calendar_tz).astimezone(timezone.utc),
-            normalize_ics_datetime(dtend, calendar_tz).astimezone(timezone.utc)
-            if dtend
-            else None,
-        ):
-            # Write a single occurrence via your helper
-            event_saved_at = getattr(
-                event, "last_updated_at", datetime.now(timezone.utc)
-            )
-
-            save_event_occurrence(
-                db_session,
-                event_id=event.id,
-                org_id=org_id,
-                category_id=category_id,
-                title=title,
-                start_datetime=start_iso,  # ISO
-                end_datetime=end_iso,  # ISO
-                recurrence="ONETIME",
-                event_saved_at=event_saved_at,
-                is_all_day=is_all_day,
-                event_timezone=str(calendar_tz),
-                user_edited=[user_id],
-                description=description or None,
-                location=location,
-                source_url=source_url,
-            )
-    return event.id
-
-    # Optional: if you want occurrences only up to `horizon`, keep your populate logic bounded by a horizon.
-
-
-# -----------------------
-# Utilities
-# -----------------------
-
-
-def _has_occurrence(db_session, event_id: int, start_dt, end_dt) -> bool:
-    q = (
-        db_session.query(EventOccurrence.id)
-        .filter_by(event_id=event_id)
-        .filter(EventOccurrence.start_datetime == start_dt)
-    )
-    if end_dt is not None:
-        q = q.filter(EventOccurrence.end_datetime == end_dt)
-    return db_session.query(q.exists()).scalar()
+# ---- Getting it
 
 
 def _is_internal(host: str | None) -> bool:
@@ -645,94 +87,271 @@ def _get_public(url: str) -> requests.Response:
     raise RequestException("The link leads to an internal address or nowhere.")
 
 
-def _fetch_ics_text(ical_text_or_url: str) -> str:
-    s = ical_text_or_url.strip()
-    # Raw ICS text
-    if s.startswith("BEGIN:VCALENDAR"):
-        return s
-    if s.startswith(("http://", "https://", "webcal://")):
-        if s.startswith("webcal://"):
-            s = "https://" + s[len("webcal://") :]
+def fetch(url: str) -> str:
+    """The text behind a link, or an ICalFetchError that says to a person why not."""
+    try:
+        response = _get_public(re.sub(r"^webcal://", "https://", url.strip()))
+        response.raise_for_status()
+    except HTTPError as error:
+        if error.response.status_code in (401, 403, 404):
+            raise ICalFetchError(
+                "This calendar is private or the link is wrong. In Google Calendar settings, turn on Make available to public."
+            ) from None
+        raise ICalFetchError(
+            "The calendar's website isn't responding. Try again in a few minutes."
+        ) from None
+    except Timeout:
+        raise ICalFetchError(
+            "The calendar's website took too long to respond. Try again in a few minutes."
+        ) from None
+    except RequestException:
+        raise ICalFetchError("Couldn't reach this link. Check it for typos.") from None
+    if "text/html" in (response.headers.get("Content-Type") or "").lower():
+        raise ICalFetchError("This link opens a web page, not a calendar.")
+    return response.text
+
+
+# ---- Reading it
+
+
+def read(text: str) -> Feed:
+    try:
+        calendar = Calendar.from_ical(text)
+    except (ValueError, IndexError, KeyError):
+        raise ICalFetchError("This link isn't a calendar.") from None
+    zone = _zone_of(calendar)
+    by_uid = {}
+    for component in calendar.walk("VEVENT"):
+        if uid := _text(component, "UID"):
+            by_uid.setdefault(uid, []).append(component)
+
+    feed = Feed(_text(calendar, "X-WR-CALNAME"), [], set(), set())
+    for uid, components in by_uid.items():
         try:
-            r = _get_public(s)
-            r.raise_for_status()
-            content_type = (r.headers.get("Content-Type") or "").lower()
-            if "text/html" in content_type:
-                raise ICalFetchError(
-                    "ICAL_NOT_ICS",
-                    "This link opens a web page, not a calendar.",
-                )
-            return r.text
-        except HTTPError as e:
-            if e.response.status_code in (401, 403, 404):
-                raise ICalFetchError(
-                    "ICAL_NOT_PUBLIC",
-                    "This calendar is private or the link is wrong. In Google Calendar settings, turn on Make available to public.",
-                )
-            raise ICalFetchError(
-                "ICAL_HTTP_ERROR",
-                "The calendar's website isn't responding. Try again in a few minutes.",
-            )
-        except Timeout:
-            raise ICalFetchError(
-                "ICAL_TIMEOUT",
-                "The calendar's website took too long to respond. Try again in a few minutes.",
-            )
-        except RequestException:
-            raise ICalFetchError(
-                "ICAL_CONNECTION_ERROR",
-                "Couldn't reach this link. Check it for typos.",
-            )
-    # Fallback: treat as raw text
-    return s
+            entry = _read_event(uid, components, zone)
+        except (AttributeError, KeyError, TypeError, ValueError) as error:
+            log.warning("Could not read the event %s: %s", uid, error)
+            feed.unreadable.add(uid)
+            continue
+        if not entry:
+            continue
+        if _is_over(entry):
+            feed.too_old.add(uid)
+        else:
+            feed.entries.append(entry)
+    return feed
 
 
-def _should_update(
-    existing_evt: Event, seq: int, last_modified: datetime, adopted_from_legacy: bool
-) -> bool:
-    # new event
-    if existing_evt is None:
-        return True
-    if adopted_from_legacy:
-        return True
-    if seq is not None and seq > (existing_evt.ical_sequence or 0):
-        return True
-    if last_modified and (
-        existing_evt.ical_last_modified is None
-        or last_modified > existing_evt.ical_last_modified
-    ):
-        return True
-    return False
+def _text(component, key: str) -> str:
+    return str(component.get(key) or "").strip()
 
 
-def _to_iso_for_helper(dt, is_all_day: bool) -> str:
-    """
-    Convert datetime to ISO string for helper. If all-day and time is midnight, keep date part normalized.
-    """
-    if dt is None:
+def _zone_of(calendar: Calendar) -> ZoneInfo:
+    """That of the whole calendar, which times without one are in."""
+    names = [calendar.get("X-WR-TIMEZONE")]
+    names += [zone.get("TZID") for zone in calendar.walk("VTIMEZONE")]
+    for name in filter(None, names):
+        try:
+            return ZoneInfo(str(name))
+        except (KeyError, ValueError):
+            continue
+    return DEFAULT_TZ
+
+
+def _at(value: date | datetime, zone: ZoneInfo) -> datetime:
+    """A whole day starts at midnight."""
+    if not isinstance(value, datetime):
+        return datetime.combine(value, time(), tzinfo=zone)
+    return value if value.tzinfo else value.replace(tzinfo=zone)
+
+
+def _start_and_end(component: Component, zone: ZoneInfo) -> tuple[datetime, datetime]:
+    first = component["DTSTART"].dt
+    start = _at(first, zone)
+    if "DTEND" in component:
+        end = _at(component["DTEND"].dt, zone)
+    elif "DURATION" in component:
+        end = start + component["DURATION"].dt
+    else:
+        end = start if isinstance(first, datetime) else start + timedelta(days=1)
+    return start, max(start, end)
+
+
+def _dates(component: Component, key: str, zone: ZoneInfo) -> frozenset[datetime]:
+    """Those in EXDATE or RDATE, which can be there several times with several dates each."""
+    lists = component.get(key) or []
+    values = [
+        item.dt
+        for each in (lists if isinstance(lists, list) else [lists])
+        for item in each.dts
+    ]
+    # A period has its start first.
+    return frozenset(
+        _at(value[0] if isinstance(value, tuple) else value, zone) for value in values
+    )
+
+
+def _is_cancelled(component: Component) -> bool:
+    return _text(component, "STATUS").upper() == "CANCELLED"
+
+
+def _read_event(uid: str, components: list[Component], zone: ZoneInfo) -> Entry | None:
+    """An event is one component, and one more for each date of it that was changed."""
+    bases = [c for c in components if "RECURRENCE-ID" not in c and not _is_cancelled(c)]
+    if not bases or _text(bases[0], "CLASS").upper() in ("PRIVATE", "CONFIDENTIAL"):
         return None
-    dt = _ensure_aware(dt)
-    # Keep full ISO; your helpers accept ISO strings
-    return dt.isoformat()
+    base = next((c for c in bases if "RRULE" in c), bases[0])
+
+    # The clock that the event is on decides when it is after the clocks change.
+    own = getattr(getattr(base["DTSTART"].dt, "tzinfo", None), "key", None)
+    if own and own not in ("UTC", "GMT", "Etc/UTC", "Etc/GMT"):
+        zone = ZoneInfo(own)
+    start, end = _start_and_end(base, zone)
+    fields = {
+        "title": _text(base, "SUMMARY") or "Untitled event",
+        "description": _text(base, "DESCRIPTION") or None,
+        "location": _text(base, "LOCATION"),
+        "start_datetime": start,
+        "end_datetime": end,
+        "is_all_day": not isinstance(base["DTSTART"].dt, datetime),
+        "event_timezone": zone.key,
+    }
+    changed = [c for c in components if "RECURRENCE-ID" in c]
+    return Entry(uid, fields, _read_repeats(base, changed, start, zone))
 
 
-def _is_all_day_component(component) -> bool:
-    # VALUE=DATE -> all-day; or DTSTART was a date (handled above)
-    dtstart = component.get("DTSTART")
-    if not dtstart:
+def _read_repeats(
+    base: Component, changed: list[Component], start: datetime, zone: ZoneInfo
+) -> Repeats | None:
+    rule, extra = base.get("RRULE"), _dates(base, "RDATE", zone)
+    if not rule and not extra:
+        return None
+    skip = _dates(base, "EXDATE", zone)
+    skip |= {_at(c["RECURRENCE-ID"].dt, zone) for c in changed if _is_cancelled(c)}
+    repeats = Repeats(
+        start,
+        skip=skip,
+        extra=extra,
+        changes=frozenset(
+            _read_change(c, zone) for c in changed if not _is_cancelled(c)
+        ),
+    )
+    if not rule:
+        return repeats._replace(count=1)
+    if isinstance(rule, list):
+        raise ValueError("it has several rules")
+
+    until = rule.get("UNTIL", [None])[0]
+    if until and not isinstance(until, datetime):
+        # That day is still in it.
+        until = datetime.combine(until, time(23, 59, 59), tzinfo=zone)
+    until = until and _at(until, zone)
+    [frequency] = rule["FREQ"]
+    if frequency not in FrequencyType.__members__ or not rule.keys() <= RULE:
+        raise ValueError(f"it repeats in a way we do not have: {rule.to_ical()}")
+    count = rule.get("COUNT", [None])[0]
+    now = datetime.now(timezone.utc)
+    if (
+        rule.keys() <= SIMPLE_RULE
+        and all(len(rule.get(key, [])) < 2 for key in ("BYMONTH", "BYMONTHDAY"))
+        and start > now - MAX_AGE
+        and (count or 0) <= MAX_COUNT
+    ):
+        return repeats._replace(
+            frequency=frequency,
+            interval=rule.get("INTERVAL", [1])[0],
+            count=count,
+            until=until,
+            by_day=in_order(str(day) for day in rule.get("BYDAY", [])),
+            by_month=int(rule["BYMONTH"][0]) if "BYMONTH" in rule else None,
+            by_month_day=rule.get("BYMONTHDAY", [None])[0],
+        )
+
+    # Something else, like the last weekday of a month: its dates one by one. The calendar is read again long before they run out.
+    dates = rrulestr(
+        re.sub(r";?UNTIL=[^;]*", "", rule.to_ical().decode()),
+        dtstart=start.astimezone(zone),
+    )
+    last = min(until or now + HORIZON, now + HORIZON)
+    coming = {
+        day for day in takewhile(lambda day: day <= last, dates) if day > now - RECENT
+    }
+    if not coming:
+        return repeats._replace(count=1, extra=extra)
+    return repeats._replace(start=min(coming), count=1, extra=extra | coming)
+
+
+def _read_change(component: Component, zone: ZoneInfo) -> Change:
+    start, end = _start_and_end(component, zone)
+    # It lists all of its fields, so one that is missing is empty, not the same as the series.
+    return Change(
+        _at(component["RECURRENCE-ID"].dt, zone),
+        start,
+        end,
+        _text(component, "SUMMARY") or None,
+        _text(component, "DESCRIPTION"),
+        _text(component, "LOCATION"),
+    )
+
+
+def _is_over(entry: Entry) -> bool:
+    repeats, limit = entry.repeats, datetime.now(timezone.utc) - RECENT
+    if not repeats:
+        return entry.fields["end_datetime"] < limit
+    if repeats.extra:
+        return max(repeats.extra) < limit
+    if repeats.count:
         return False
-    params = getattr(dtstart, "params", {})
-    return params.get("VALUE") == "DATE"
+    return repeats.until is not None and repeats.until < limit
 
 
-def _pick_base_component(bases: List):
-    """Prefer component with RRULE; else earliest DTSTART."""
-    with_rrule = [b for b in bases if b.get("RRULE")]
-    if with_rrule:
-        return with_rrule[0]
-    return sorted(bases, key=lambda b: decoded_dt_with_tz(b, "DTSTART"))[0]
+def preview(feed: Feed) -> dict:
+    """What linking it would add: events, those left out as too old, and a few titles, latest first."""
+    latest = sorted(
+        (entry.fields for entry in feed.entries),
+        key=lambda fields: fields["start_datetime"],
+        reverse=True,
+    )
+    return {
+        "name": feed.name,
+        "events": len(feed.entries),
+        "too_old": len(feed.too_old),
+        "unreadable": len(feed.unreadable),
+        "titles": list(dict.fromkeys(fields["title"] for fields in latest))[:3],
+    }
 
 
-from app.models.models import (
-    Event,
-)
+# ---- Saving it
+
+
+def save(db: Session, source: CalendarSource, feed: Feed) -> None:
+    """Make the events of a linked calendar equal to what it has now."""
+    left_out = feed.too_old | feed.unreadable
+    sync(
+        db,
+        None,
+        [
+            Listing(
+                {
+                    **entry.fields,
+                    "org_id": source.org_id,
+                    "category_id": source.category_id,
+                    "calendar_source_id": source.id,
+                    "ical_uid": entry.uid,
+                    "source_url": source.url,
+                    "event_type": source.default_event_type,
+                    "semester": infer_semester_from_datetime(
+                        entry.fields["start_datetime"]
+                    ),
+                },
+                entry.repeats,
+            )
+            for entry in feed.entries
+        ],
+        Event.calendar_source_id == source.id,
+        (lambda event: event.ical_uid,),
+        whole=True,
+        # It is theirs, so they can empty it.
+        most_gone=math.inf,
+        unsure=lambda row: row.ical_uid in left_out,
+    )

@@ -2,10 +2,7 @@ from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
 from app.models.enums import FrequencyType
-from app.models.event_occurrence import (
-    populate_event_occurrences,
-    regenerate_event_occurrences_by_event_ids,
-)
+from app.models.event_occurrence import build_occurrences
 from app.models.models import (
     EventOccurrence,
     EventOverride,
@@ -80,64 +77,21 @@ def _make_events(db, event_factory, recurrence_rule_factory):
     return events
 
 
-def test_batch_regeneration_matches_per_event(
-    db, event_factory, recurrence_rule_factory
-):
+def test_dates_left_out_added_and_changed(db, event_factory, recurrence_rule_factory):
     events = _make_events(db, event_factory, recurrence_rule_factory)
     ids = [event.id for event, _, _ in events]
 
-    for event, rule, _ in events:
-        populate_event_occurrences(db, event, rule)
-    db.flush()
-    per_event = _snapshot(db, ids)
+    build_occurrences(db, [*ids, max(ids) + 1000])
 
-    # Sanity: the EXDATE, RDATE and override paths actually ran.
-    counts = {i: sum(1 for row in per_event if row[0] == i) for i in ids}
-    assert counts[ids[0]] == 10
-    assert counts[ids[1]] == 9
-    assert counts[ids[2]] == 11
-    assert any(row[3] == "Moved" and row[5] == "Elsewhere" for row in per_event)
+    rows = _snapshot(db, ids)
+    assert [sum(row[0] == id for row in rows) for id in ids] == [10, 9, 11]
+    assert [row[5] for row in rows if row[3] == "Moved"] == ["Elsewhere"]
 
-    # The batch path skips rules generated after the event's last update, so clear that marker to make it rebuild everything.
-    for _, rule, _ in events:
-        rule.last_generated_at = None
-    db.flush()
-
-    missing_id = max(ids) + 1000
-    regenerated, skipped = regenerate_event_occurrences_by_event_ids(
-        db, ids + [missing_id]
-    )
-    db.flush()
-
-    assert (regenerated, skipped) == (3, 1)
-    assert _snapshot(db, ids) == per_event
+    build_occurrences(db, ids)
+    assert _snapshot(db, ids) == rows
 
 
-def test_batch_regeneration_skips_fresh_rules(
-    db, event_factory, recurrence_rule_factory
-):
-    events = _make_events(db, event_factory, recurrence_rule_factory)
-    ids = [event.id for event, _, _ in events]
-
-    for _, rule, _ in events:
-        rule.last_generated_at = None
-    db.flush()
-    assert regenerate_event_occurrences_by_event_ids(db, ids) == (3, 0)
-    db.flush()
-    first = _snapshot(db, ids)
-
-    # Nothing changed since the last build, so a second call does no work.
-    # Same timestamp rule as populate_event_occurrences' callers relied on.
-    for event, rule, _ in events:
-        rule.last_generated_at = event.last_updated_at + timedelta(seconds=1)
-    db.flush()
-    assert regenerate_event_occurrences_by_event_ids(db, ids) == (0, 0)
-    assert _snapshot(db, ids) == first
-
-
-def test_batch_regeneration_builds_one_occurrence_for_one_time_events(
-    db, event_factory
-):
+def test_an_event_without_a_rule_has_one_date(db, event_factory):
     event = event_factory(
         source_url="https://tartanconnect.cmu.edu/rsvp_boot?id=1",
         description="Free Food",
@@ -145,8 +99,7 @@ def test_batch_regeneration_builds_one_occurrence_for_one_time_events(
 
     # Reruns replace the occurrence instead of adding another.
     for _ in range(2):
-        assert regenerate_event_occurrences_by_event_ids(db, [event.id]) == (1, 0)
-        db.flush()
+        build_occurrences(db, [event.id])
 
     rows = _snapshot(db, [event.id])
     assert rows == [

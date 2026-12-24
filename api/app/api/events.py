@@ -8,7 +8,7 @@ from sqlalchemy import or_
 
 from app.api.request import body, day_arg
 from app.models.enums import FrequencyType
-from app.models.event_occurrence import regenerate_event_occurrences_by_event_ids
+from app.models.event_occurrence import build_occurrences
 from app.models.event_page import event_page, find_date
 from app.models.going import anyone_goes, day_of, who_goes
 from app.models.models import (
@@ -169,7 +169,7 @@ def _save_repeats(db, event: Event, rule: RecurrenceRule, repeats: dict) -> None
 
 def _build_dates(db, event: Event) -> None:
     db.flush()
-    regenerate_event_occurrences_by_event_ids(db, [event.id])
+    build_occurrences(db, [event.id])
     if not db.query(EventOccurrence.id).filter_by(event_id=event.id).first():
         abort(400, "The event would have no dates")
 

@@ -2,7 +2,7 @@ from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
 from app.models.enums import FrequencyType
-from app.models.event_occurrence import populate_event_occurrences
+from app.models.event_occurrence import build_occurrences
 from app.models.models import EventOccurrence
 
 
@@ -36,7 +36,7 @@ def test_recurring_event_occurrences_respect_local_time_across_dst(
         title="DST Test Event",
     )
 
-    rule = recurrence_rule_factory(
+    recurrence_rule_factory(
         event_id=event.id,
         frequency=FrequencyType.WEEKLY,
         interval=1,
@@ -46,7 +46,7 @@ def test_recurring_event_occurrences_respect_local_time_across_dst(
 
     # ── Act ───────────────────────────────────────────────────
 
-    populate_event_occurrences(db, event, rule)
+    build_occurrences(db, [event.id])
     db.flush()
 
     occurrences = (

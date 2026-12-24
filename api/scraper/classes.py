@@ -13,8 +13,15 @@ from sqlalchemy.orm import Session, joinedload
 
 from app.models.models import Admin, AgentRun, Course, Event, Organization
 from app.models.schedule_sections import SOC_SOURCE_URL
+from app.services.save_events import (
+    WEEKDAYS,
+    Listing,
+    Repeats,
+    ensure_categories,
+    in_order,
+    sync,
+)
 from app.utils.date import DEFAULT_TZ
-from scraper.save import WEEKDAYS, Listing, Weekly, ensure_categories, sync
 from scraper.semester import get_academic_calendar, has_begun, terms_ahead
 from scraper.web import fetch
 
@@ -199,7 +206,7 @@ def build(
         first_day, last_day = calendar.section_dates(section)
         tz = TIMEZONES.get(campus, DEFAULT_TZ)
         first = datetime.combine(first_day, start, tzinfo=tz)
-        days = frozenset(DAYS[letter] for row in rows for letter in row.days)
+        days = in_order({DAYS[letter] for row in rows for letter in row.days})
         listings.append(
             Listing(
                 {
@@ -216,11 +223,11 @@ def build(
                     "event_type": "ACADEMIC",
                     "source_url": SOC_SOURCE_URL,
                 },
-                Weekly(
-                    days,
+                Repeats(
                     first,
-                    datetime.combine(last_day, time(23, 59, 59), tzinfo=tz),
-                    frozenset(
+                    days,
+                    until=datetime.combine(last_day, time(23, 59, 59), tzinfo=tz),
+                    skip=frozenset(
                         datetime.combine(day, start, tzinfo=tz)
                         for day in calendar.days_off(number, start)
                         if WEEKDAYS[day.weekday()] in days

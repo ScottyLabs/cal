@@ -9,9 +9,9 @@ import bs4
 from sqlalchemy.orm import Session
 
 from app.models.models import AgentRun, Event
+from app.services.save_events import Listing, ensure_categories, identity, sync
 from app.utils.date import DEFAULT_TZ, infer_semester_from_datetime
 from scraper.sasc import sasc, text_lines
-from scraper.save import Listing, ensure_categories, identity, sync
 from scraper.web import fetch
 
 FEED_URL = (

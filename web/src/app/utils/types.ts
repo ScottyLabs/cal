@@ -264,7 +264,13 @@ export type CoursesClubsResponse = {
 };
 
 /** What an import from a calendar link would add. */
-export type CalendarPreview = { name: string; events: number; too_old: number; titles: string[] };
+export type CalendarPreview = {
+  name: string;
+  events: number;
+  too_old: number;
+  unreadable: number;
+  titles: string[];
+};
 
 export type CalendarImport = { status: string; events: number };
 

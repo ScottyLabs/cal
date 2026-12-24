@@ -9,8 +9,8 @@ from typing import NamedTuple
 from sqlalchemy.orm import Session
 
 from app.models.models import AgentRun, Event, Organization
+from app.services.save_events import Listing, ensure_categories, identity, sync
 from app.utils.date import DEFAULT_TZ, infer_semester_from_datetime
-from scraper.save import Listing, ensure_categories, identity, sync
 from scraper.tartanconnect_groups import (
     BASE_URL,
     HOST_TYPES,
@@ -190,6 +190,7 @@ def save(db: Session, run: AgentRun, found: tuple[list[dict], list[Post]]) -> No
     org_ids = ensure_hosts(db, {post.group_id: post.group for post in posts})
     categories = ensure_categories(db, set(org_ids.values()), "TartanConnect")
     filed = [post for post in posts if post.group_id in org_ids]
+    unfiled = {post.url for post in posts if post not in filed}
     sync(
         db,
         run,
@@ -201,7 +202,7 @@ def save(db: Session, run: AgentRun, found: tuple[list[dict], list[Post]]) -> No
             lambda event: event.source_url,
             identity,
         ),
-        unsure=frozenset(post.url for post in posts if post.group_id not in org_ids),
+        unsure=lambda row: row.source_url in unfiled,
     )
 
 

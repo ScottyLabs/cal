@@ -38,8 +38,6 @@ def event_factory(db, org_factory, category_factory):
             source_url=kwargs.pop("source_url", None),
             event_type=kwargs.pop("event_type", "CLUB"),
             ical_uid=kwargs.pop("ical_uid", f"test-{uuid.uuid4()}"),
-            ical_sequence=kwargs.pop("ical_sequence", 0),
-            ical_last_modified=kwargs.pop("ical_last_modified", None),
             last_updated_at=kwargs.pop("last_updated_at", datetime.now(timezone.utc)),
         )
 

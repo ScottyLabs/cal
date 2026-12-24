@@ -1,0 +1,278 @@
+"""What Google, Outlook and Apple write, and what becomes of it."""
+
+from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
+
+import pytest
+
+from app.errors.ical import ICalFetchError
+from app.models.models import Event, EventOccurrence, UserSavedEvent
+from app.services import ical
+
+NY = ZoneInfo("America/New_York")
+TODAY = datetime.now(NY).replace(hour=18, minute=0, second=0, microsecond=0)
+
+
+def stamp(day: datetime) -> str:
+    return day.strftime("%Y%m%dT%H%M%S")
+
+
+def event(uid="gbm", start=TODAY + timedelta(days=7), *more, title=None, zone=NY.key):
+    title = uid.upper() if title is None else title
+    lines = [f"UID:{uid}", f"DTSTART;TZID={zone}:{stamp(start)}", f"SUMMARY:{title}"]
+    if not any(line.startswith(("DTEND", "DURATION")) for line in more):
+        end = stamp(start + timedelta(hours=1))
+        lines.append(f"DTEND;TZID={zone}:{end}")
+    return "\n".join(["BEGIN:VEVENT", *lines, *more, "END:VEVENT"])
+
+
+def calendar(*events, zone="X-WR-TIMEZONE:America/New_York"):
+    head = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Test//EN", zone]
+    return "\n".join(filter(None, [*head, *events, "END:VCALENDAR"]))
+
+
+@pytest.fixture
+def dates(db):
+    def dates(event):
+        rows = db.query(EventOccurrence).filter_by(event_id=event.id)
+        return sorted(row.start_datetime.astimezone(NY) for row in rows)
+
+    return dates
+
+
+# ---- Again and again
+
+
+def test_an_event_that_moves_is_on_one_day_only(db, link, dates, user_factory):
+    before = link(calendar(event()))["gbm"]
+    id = before.id
+    db.add(UserSavedEvent(user_id=user_factory().id, event_id=id))
+    db.flush()
+
+    later = TODAY + timedelta(days=9)
+    after = link(calendar(event(start=later, title="General meeting")))["gbm"]
+
+    assert (after.id, after.title, dates(after)) == (id, "General meeting", [later])
+    assert db.query(UserSavedEvent).one().event_id == id
+
+
+def test_an_event_that_stops_repeating_has_one_date(link, dates):
+    assert (
+        len(dates(link(calendar(event("a", TODAY, "RRULE:FREQ=DAILY;COUNT=5")))["a"]))
+        == 5
+    )
+    assert dates(link(calendar(event("a", TODAY)))["a"]) == [TODAY]
+
+
+def test_reading_the_same_again_writes_nothing(db, link):
+    text = calendar(
+        event(
+            "a",
+            TODAY,
+            "RRULE:FREQ=WEEKLY;BYDAY=TU,TH;COUNT=9",
+            f"EXDATE:{stamp(TODAY)}",
+        ),
+        event("b", TODAY),
+    )
+    link(text)
+    ids = {id for (id,) in db.query(EventOccurrence.id)}
+    link(text)
+    assert {id for (id,) in db.query(EventOccurrence.id)} == ids
+
+
+def test_what_a_person_changed_here_stays(db, link):
+    link(calendar(event()))["gbm"].user_edited = [1]
+    db.flush()
+    assert link(calendar(event(title="Other")))["gbm"].title == "GBM"
+
+
+def test_an_event_that_is_gone_goes(link):
+    assert link(calendar(event("a"), event("b"))).keys() == {"a", "b"}
+    assert link(calendar(event("b"))).keys() == {"b"}
+    assert link(calendar()) == {}
+    link(calendar(event("a")))
+    assert link(calendar(event("a", TODAY, "STATUS:CANCELLED"))) == {}
+
+
+def test_an_event_that_is_listed_twice_is_there_once(db, link):
+    first = link(calendar(event()))["gbm"]
+    twin = calendar(event(), event("copy", title="GBM"))
+    assert link(twin).keys() == {"gbm"}
+    assert db.query(Event).one().id == first.id
+
+
+# ---- Old ones
+
+
+def test_a_meeting_that_began_years_ago_is_still_on(link, dates):
+    for years in (2, 8):
+        start = TODAY - timedelta(weeks=52 * years)
+        found = dates(link(calendar(event("gbm", start, "RRULE:FREQ=WEEKLY")))["gbm"])
+        assert TODAY in found and TODAY + timedelta(weeks=20) in found
+        assert min(found) > TODAY - timedelta(weeks=52 * 3)
+
+
+def test_only_what_is_over_for_a_year_is_too_old(link):
+    start = TODAY - timedelta(weeks=60)
+    over = f"RRULE:FREQ=WEEKLY;UNTIL={stamp(start + timedelta(weeks=3))}Z"
+    text = calendar(
+        event("once", start), event("over", start, over), event("still", TODAY)
+    )
+    assert ical.preview(ical.read(text)) == {
+        "name": "",
+        "events": 1,
+        "too_old": 2,
+        "unreadable": 0,
+        "titles": ["STILL"],
+    }
+    assert link(text).keys() == {"still"}
+
+
+def test_an_event_stays_when_it_gets_old(db, link):
+    link(calendar(event("a"), event("b")))
+    old = calendar(event("a", TODAY - timedelta(weeks=60)), event("b"))
+    assert link(old).keys() == {"a", "b"}
+
+
+# ---- When
+
+
+@pytest.mark.parametrize(
+    ("rule", "expected"),
+    [
+        ("FREQ=MONTHLY;BYDAY=2TU;COUNT=3", ["01-12", "02-09", "03-09"]),
+        # As Outlook writes it.
+        ("FREQ=MONTHLY;BYDAY=TU;BYSETPOS=2;COUNT=3", ["01-12", "02-09", "03-09"]),
+        ("FREQ=MONTHLY;BYMONTHDAY=12,20;COUNT=3", ["01-12", "01-20", "02-12"]),
+        ("FREQ=WEEKLY;INTERVAL=2;COUNT=3", ["01-12", "01-26", "02-09"]),
+        # The last day is in it, also when only the day is given.
+        ("FREQ=WEEKLY;UNTIL=20270126", ["01-12", "01-19", "01-26"]),
+        ("FREQ=WEEKLY;UNTIL=20270126T230000Z", ["01-12", "01-19", "01-26"]),
+    ],
+)
+def test_rules(link, dates, rule, expected):
+    start = datetime(2027, 1, 12, 18, tzinfo=NY)
+    found = dates(link(calendar(event("a", start, f"RRULE:{rule}")))["a"])
+    assert [f"{day:%m-%d %H:%M}" for day in found] == [
+        f"{day} 18:00" for day in expected
+    ]
+
+
+def test_dates_that_were_added_changed_and_cancelled(link, dates):
+    start = datetime(2027, 1, 12, 18, tzinfo=NY)
+    week = timedelta(weeks=1)
+    days = f"RDATE;TZID={NY.key}:{stamp(start + timedelta(days=2))}"
+    moved = event(
+        "a",
+        start + week + timedelta(hours=2),
+        f"RECURRENCE-ID;TZID={NY.key}:{stamp(start + week)}",
+    )
+    gone = event(
+        "a",
+        start + 2 * week,
+        f"RECURRENCE-ID;TZID={NY.key}:{stamp(start + 2 * week)}",
+        "STATUS:CANCELLED",
+    )
+    text = calendar(event("a", start, "RRULE:FREQ=WEEKLY;COUNT=4", days), moved, gone)
+    assert [f"{day:%m-%d %H}" for day in dates(link(text)["a"])] == [
+        *("01-12 18", "01-14 18", "01-19 20", "02-02 18")
+    ]
+
+
+def test_dates_without_a_rule(link, dates):
+    start = datetime(2027, 1, 12, 18, tzinfo=NY)
+    more = f"RDATE;TZID={NY.key}:{stamp(start + timedelta(days=2))},{stamp(start + timedelta(days=5))}"
+    assert [day.day for day in dates(link(calendar(event("a", start, more)))["a"])] == [
+        12,
+        14,
+        17,
+    ]
+
+
+@pytest.mark.parametrize(
+    ("lines", "hours"),
+    [
+        (["DURATION:PT90M"], 1.5),
+        (["DTEND;TZID=America/New_York:20270112T180000"], 0),
+        # Before the start.
+        (["DTEND;TZID=America/New_York:20270112T170000"], 0),
+    ],
+)
+def test_how_long(link, lines, hours):
+    start = datetime(2027, 1, 12, 18, tzinfo=NY)
+    found = link(calendar(event("a", start, *lines)))["a"]
+    assert found.end_datetime - found.start_datetime == timedelta(hours=hours)
+
+
+def test_a_whole_day(link):
+    text = "BEGIN:VEVENT\nUID:a\nDTSTART;VALUE=DATE:20270112\nSUMMARY:Fair\nEND:VEVENT"
+    fair = link(calendar(text))["a"]
+    start, end = (at.astimezone(NY) for at in (fair.start_datetime, fair.end_datetime))
+    assert fair.is_all_day
+    assert (start.isoformat(), end.isoformat()) == (
+        "2027-01-12T00:00:00-05:00",
+        "2027-01-13T00:00:00-05:00",
+    )
+
+
+@pytest.mark.parametrize(
+    ("zone", "own"),
+    [
+        ("X-WR-TIMEZONE:America/New_York", NY.key),
+        ("", NY.key),
+        ("X-WR-TIMEZONE:UTC", NY.key),
+        # As Outlook names it.
+        ("", "Eastern Standard Time"),
+    ],
+)
+def test_the_hour_stays_when_the_clocks_change(link, dates, zone, own):
+    start = datetime(2027, 3, 8, 18, tzinfo=NY)
+    weekly = event("a", start, "RRULE:FREQ=WEEKLY;COUNT=2", zone=own)
+    if own != NY.key:
+        weekly = weekly.replace("DTEND", "X-END")
+    assert [day.hour for day in dates(link(calendar(weekly, zone=zone))["a"])] == [
+        18,
+        18,
+    ]
+
+
+def test_a_time_without_a_zone_is_on_the_clock_of_the_calendar(link, dates):
+    text = "BEGIN:VEVENT\nUID:a\nDTSTART:20270112T180000\nSUMMARY:x\nEND:VEVENT"
+    [day] = dates(link(calendar(text, zone=""))["a"])
+    assert day.hour == 18
+
+
+# ---- What cannot be
+
+
+def test_one_strange_event_does_not_stop_the_others(link):
+    strange = [
+        event("hourly", TODAY, "RRULE:FREQ=HOURLY"),
+        event("minutes", TODAY, "RRULE:FREQ=DAILY;BYHOUR=1,2,3;BYMINUTE=1,2,3"),
+        "BEGIN:VEVENT\nUID:nostart\nSUMMARY:x\nEND:VEVENT",
+        "BEGIN:VEVENT\nUID:never\nDTSTART:20279999T180000\nSUMMARY:x\nEND:VEVENT",
+    ]
+    text = calendar(*strange, event("fine"))
+    assert link(text).keys() == {"fine"}
+    assert ical.preview(ical.read(text))["unreadable"] == 4
+
+
+def test_private_events_are_not_copied(link):
+    assert link(calendar(event("a", TODAY, "CLASS:PRIVATE"), event("b"))).keys() == {
+        "b"
+    }
+
+
+def test_an_event_without_a_title_or_place(link):
+    found = link(calendar(event("a", title="")))["a"]
+    assert (found.title, found.location, found.description) == (
+        "Untitled event",
+        "",
+        None,
+    )
+
+
+@pytest.mark.parametrize("text", ["", "hello", "<html></html>", "BEGIN:VCALENDAR"])
+def test_what_is_not_a_calendar(text):
+    with pytest.raises(ICalFetchError, match="isn't a calendar"):
+        ical.read(text)

@@ -8,7 +8,7 @@ from zoneinfo import ZoneInfo
 import pytest
 from sqlalchemy.orm import sessionmaker
 
-from app.models.event_occurrence import populate_event_occurrences
+from app.models.event_occurrence import build_occurrences
 from app.models.models import (
     Event,
     EventOccurrence,
@@ -76,7 +76,7 @@ def build(db):
     def populate(event):
         db.flush()
         db.expire_all()
-        populate_event_occurrences(db, event, event.recurrence_rules[0])
+        build_occurrences(db, [event.id])
         db.commit()
 
     return populate
@@ -298,7 +298,8 @@ def test_a_canceled_event_is_removed(schedule, meeting, go, sync, google, db):
     go(event)
     sync()
 
-    db.delete(event)
+    db.query(Event).filter_by(id=event.id).delete()
+    db.commit()
 
     assert sync() == (0, 0, 1)
     assert google.events == []
