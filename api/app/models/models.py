@@ -668,6 +668,9 @@ class EventOccurrence(Base):
             name="event_occurrences_event_id_fkey",
         ),
         Index("event_occurrences_event_id_idx", "event_id"),
+        Index(
+            "event_occurrences_org_id_start_datetime_idx", "org_id", "start_datetime"
+        ),
         ForeignKeyConstraint(
             ["org_id"],
             ["organizations.id"],
