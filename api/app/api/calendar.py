@@ -98,12 +98,7 @@ def get_calendar():
                 EventOccurrence.org_id.in_(courses.values()),
                 EventOccurrence.event_id.in_(going.event_ids),
             ),
-            EventOccurrence.start_datetime < last,
-            # An event with no length is on the day it starts.
-            or_(
-                EventOccurrence.start_datetime >= first,
-                EventOccurrence.end_datetime > first,
-            ),
+            EventOccurrence.is_on(first, last),
         )
         .order_by(EventOccurrence.start_datetime, EventOccurrence.id)
     ).all()
