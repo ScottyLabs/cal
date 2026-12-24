@@ -202,38 +202,41 @@ function Week({ orgId, semester, week, size, name, help, canLeave }: WeekProps) 
               {sectionName(gone)} is no longer offered
             </p>
           ))}
-          <SectionMap
-            orgId={orgId}
-            week={week}
-            size={size}
-            sunday={isPage ? sunday : undefined}
-            chosen={chosen}
-            overlaps={overlaps}
-            help={helpOnDays(helpHere)}
-            helpLabel={isOfficeHours ? "OH" : "Help"}
-            busy={busy}
-            asked={asked}
-            asks={asks}
-            onPick={(slot, block) => {
-              opener.current = block;
-              if (!asks(slot)) pick(slot.sections[0]!.name);
-              setAsked(asks(slot) && asked !== slot ? slot : undefined);
-            }}
-            onPoint={pointAt}
-          />
-          {asked && (
-            <SlotOptions
-              slot={asked}
+          <div className="relative">
+            <SectionMap
+              orgId={orgId}
               week={week}
+              size={size}
+              sunday={isPage ? sunday : undefined}
               chosen={chosen}
               overlaps={overlaps}
-              onChoose={(name) => {
-                pick(name);
-                close();
+              help={helpOnDays(helpHere)}
+              helpLabel={isOfficeHours ? "OH" : "Help"}
+              busy={busy}
+              asked={asked}
+              asks={asks}
+              onPick={(slot, block) => {
+                opener.current = block;
+                if (!asks(slot)) pick(slot.sections[0]!.name);
+                setAsked(asks(slot) && asked !== slot ? slot : undefined);
               }}
-              onClose={close}
+              onPoint={pointAt}
             />
-          )}
+            {asked && (
+              <SlotOptions
+                slot={asked}
+                week={week}
+                chosen={chosen}
+                overlaps={overlaps}
+                beside={isPage ? opener.current! : undefined}
+                onChoose={(name) => {
+                  pick(name);
+                  close();
+                }}
+                onClose={close}
+              />
+            )}
+          </div>
         </div>
         <div className={isPage ? "host-aside" : "mt-3.5 grid gap-0.5"}>
           {week.kinds.map((kind) => (

@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { type CSSProperties, useEffect, useRef } from "react";
 import { type CourseWeek, datesOf, dayName, type Slot, timesOf } from "../../utils/courseWeek";
 import { formatMinutes } from "../../utils/dateService";
 import { sectionName } from "../../utils/sections";
@@ -9,25 +9,59 @@ type Props = {
   week: CourseWeek;
   chosen: string[];
   overlaps: Map<string, string[]>;
+  /** The block it was opened from, on a page. There it floats beside it, because the week is higher than the screen. */
+  beside?: HTMLElement;
   onChoose: (name: string) => void;
   onClose: () => void;
 };
 
+const WIDTH = 288;
+const GAP = 6;
+
+/** Under its block, and inside the week that both are in. */
+function placeUnder(block: HTMLElement): CSSProperties {
+  const week = block.closest(".week")!.getBoundingClientRect();
+  const { left, bottom } = block.getBoundingClientRect();
+  return {
+    width: WIDTH,
+    top: bottom - week.top + GAP,
+    left: Math.max(0, Math.min(left - week.left, week.width - WIDTH)),
+  };
+}
+
 /** The sections that meet at one time, to choose from, with what each overlaps said first. */
-export default function SlotOptions({ slot, week, chosen, overlaps, onChoose, onClose }: Props) {
+export default function SlotOptions(props: Props) {
+  const { slot, week, chosen, overlaps, beside, onChoose, onClose } = props;
   const box = useRef<HTMLDivElement>(null);
   const { day, start, end, sections } = slot;
 
   useEffect(() => {
     box.current?.querySelector("button")?.focus({ preventScroll: true });
+    box.current?.scrollIntoView?.({ block: "nearest" });
   }, [slot]);
+
+  // A click anywhere else is an answer too. One on a block of the week is for that block.
+  useEffect(() => {
+    if (!beside) return;
+    const onPointerDown = ({ target }: PointerEvent) => {
+      if (box.current?.contains(target as Node) || (target as Element).closest(".week")) return;
+      onClose();
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    return () => document.removeEventListener("pointerdown", onPointerDown);
+  }, [beside, onClose]);
 
   return (
     <div
       ref={box}
       role="group"
       aria-label={`${dayName(day)} ${formatMinutes(start, end)}`}
-      className="mt-3 rounded-control bg-fill p-3"
+      className={
+        beside
+          ? "absolute z-20 scroll-my-4 rounded-sheet bg-raised p-3 shadow-float"
+          : "mt-3 rounded-control bg-fill p-3"
+      }
+      style={beside && placeUnder(beside)}
       onKeyDown={(e) => {
         if (e.key !== "Escape") return;
         // Closes this, and not the panel around it.
