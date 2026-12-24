@@ -28,6 +28,8 @@ export type Session = {
   /** On this date, and on every date. */
   going: boolean;
   every: boolean;
+  /** Going is signing up, and the host sees who goes. */
+  guest_list?: boolean;
   /** Of a class: "Lec 1" or "A". */
   section?: string;
   semester?: string;
@@ -138,8 +140,8 @@ export function isVisible(session: Session, { followed, host, selected }: Visibi
   return session.kind !== "class" && followed.has(owner);
 }
 
-/** A change to what the person goes to. Without a day it is about every date. */
-export type Change = { event_id: number; day?: string; going: boolean };
+/** A change to what the person goes to. Without a day it is about every date. `guest_list`: they were told that the host will see their name, without which the API refuses to sign them up. */
+export type Change = { event_id: number; day?: string; going: boolean; guest_list?: boolean };
 
 const isSameSeries = (a: Session, b: Session) =>
   a.event_id === b.event_id || (a.kind === "event" && !!a.repeats && sameThing(a, b));

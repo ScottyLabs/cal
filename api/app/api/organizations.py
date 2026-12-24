@@ -224,6 +224,7 @@ def get_organization_summary(org_id: int):
                 EventOccurrence.location,
                 Event.event_timezone,
                 Event.source_url,
+                Event.guest_list,
                 RecurrenceRule.frequency,
                 RecurrenceRule.interval,
             )
@@ -283,6 +284,7 @@ def get_club_directory():
                 EventOccurrence.is_all_day,
                 EventOccurrence.location,
                 Event.event_timezone,
+                Event.guest_list,
                 RecurrenceRule.frequency,
                 RecurrenceRule.interval,
             )
@@ -512,7 +514,9 @@ def get_course(course_number: str):
 def get_all_orgs():
     db = g.db
     try:
-        orgs = db.query(Organization).all()
+        orgs = db.query(Organization).filter(
+            Organization.type.is_distinct_from("PERSON")
+        )
         orgs_list = []
         for org in orgs:
             orgs_list.append(

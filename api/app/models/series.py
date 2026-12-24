@@ -18,12 +18,14 @@ def group_series(
     rows, repeats: dict[int, str], now: datetime
 ) -> tuple[list[dict], list[dict]]:
     """What is still to come, each with its next date and soonest first, and what is over, each with its last date and latest first. `rows`: the dates of one host in order, `repeats`: from how_events_repeat."""
-    by_title = defaultdict(list)
+    series = defaultdict(list)
     for row in rows:
-        by_title[row.title.strip().casefold()].append(row)
+        # People sign up for one event with a guest list, not for others with its title.
+        key = row.event_id if row.guest_list else row.title.strip().casefold()
+        series[key].append(row)
 
     upcoming, past = [], []
-    for dates in by_title.values():
+    for dates in series.values():
         coming = [row for row in dates if row.end_datetime >= now]
         if coming:
             upcoming.append(

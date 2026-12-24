@@ -2,10 +2,22 @@
 
 from collections import defaultdict
 from dataclasses import dataclass
-from datetime import date, datetime
+from datetime import date, datetime, timezone
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import and_, delete, exists, or_, select, tuple_
+from sqlalchemy import (
+    Date,
+    and_,
+    cast,
+    delete,
+    exists,
+    func,
+    or_,
+    select,
+    tuple_,
+    union,
+    union_all,
+)
 from sqlalchemy.orm import Session, contains_eager
 
 from app.models.models import (
@@ -31,8 +43,8 @@ from app.models.schedule_sections import (
 )
 
 
-def day_of(start: datetime, timezone: str) -> date:
-    return start.astimezone(ZoneInfo(timezone)).date()
+def day_of(start: datetime, tz: str) -> date:
+    return start.astimezone(ZoneInfo(tz)).date()
 
 
 @dataclass
@@ -64,7 +76,12 @@ class Going:
         }
 
 
-HAS_RULE = exists().where(RecurrenceRule.event_id == Event.id)
+HAS_RULE = exists().where(RecurrenceRule.event_id == Event.id).correlate(Event)
+# A guest list is for the one event whose page said so, not for others with its title.
+BY_TITLE = and_(~HAS_RULE, ~Event.guest_list)
+OF_TITLE = and_(
+    GoingTitle.org_id == Event.org_id, GoingTitle.title == Event.title, BY_TITLE
+)
 
 
 def load_going(db: Session, user_id: int, section_events: set[int]) -> Going:
@@ -81,13 +98,8 @@ def load_going(db: Session, user_id: int, section_events: set[int]) -> Going:
     by_title = set(
         db.scalars(
             select(Event.id)
-            .join(
-                GoingTitle,
-                and_(
-                    GoingTitle.org_id == Event.org_id, GoingTitle.title == Event.title
-                ),
-            )
-            .where(GoingTitle.user_id == user_id, ~HAS_RULE)
+            .join(GoingTitle, OF_TITLE)
+            .where(GoingTitle.user_id == user_id)
         )
     )
     dates = db.execute(
@@ -108,15 +120,28 @@ def load_going(db: Session, user_id: int, section_events: set[int]) -> Going:
 def same_title(event: Event):
     """Selects the ids of the events that are dates of the same meeting, this one included."""
     return select(Event.id).where(
-        Event.org_id == event.org_id, Event.title == event.title, ~HAS_RULE
+        Event.org_id == event.org_id, Event.title == event.title, BY_TITLE
     )
 
 
+def stands_alone(event: Event) -> bool:
+    """Whether its dates are all its own, so that others with its title do not matter."""
+    return bool(event.recurrence_rules) or event.guest_list
+
+
 def repeats_by_title(db: Session, event: Event) -> bool:
-    if event.recurrence_rules:
+    if stands_alone(event):
         return False
     another = same_title(event).where(Event.id != event.id).limit(1)
     return db.scalar(another) is not None
+
+
+def how_days_repeat(days: set[date]) -> str | None:
+    """ "weekly", "other" or None, for the days of a meeting that is posted date by date."""
+    if len(days) < 2:
+        return None
+    first = min(days)
+    return "weekly" if all((day - first).days % 7 == 0 for day in days) else "other"
 
 
 def how_events_repeat(db: Session, rows) -> dict[int, str]:
@@ -126,23 +151,89 @@ def how_events_repeat(db: Session, rows) -> dict[int, str]:
     for row in rows:
         if row.frequency:
             repeats[row.event_id] = how_it_repeats(row.frequency, row.interval)
-        else:
+        elif not row.guest_list:
             titles[row.event_id] = (row.org_id, row.title)
 
     dates = defaultdict(set)
-    for org_id, title, start, timezone in db.execute(
+    for org_id, title, start, tz in db.execute(
         select(
             Event.org_id, Event.title, Event.start_datetime, Event.event_timezone
-        ).where(tuple_(Event.org_id, Event.title).in_(set(titles.values())), ~HAS_RULE)
+        ).where(tuple_(Event.org_id, Event.title).in_(set(titles.values())), BY_TITLE)
     ):
-        dates[org_id, title].add(day_of(start, timezone))
+        dates[org_id, title].add(day_of(start, tz))
     for event_id, title in titles.items():
-        days = dates[title]
-        if len(days) > 1:
-            first = min(days)
-            weekly = all((day - first).days % 7 == 0 for day in days)
-            repeats[event_id] = "weekly" if weekly else "other"
+        if how := how_days_repeat(dates[title]):
+            repeats[event_id] = how
     return repeats
+
+
+# Who goes to an event every time, and since when.
+EVERY_TIME = union_all(
+    select(
+        UserSavedEvent.user_id,
+        UserSavedEvent.event_id,
+        UserSavedEvent.saved_at.label("since"),
+    ),
+    select(GoingTitle.user_id, Event.id, GoingTitle.saved_at).join(Event, OF_TITLE),
+).subquery()
+
+
+def anyone_goes(db: Session, event: Event) -> bool:
+    """On any date, over or to come."""
+    every_time = select(EVERY_TIME.c.user_id).where(EVERY_TIME.c.event_id == event.id)
+    once = select(GoingDate.user_id).where(
+        GoingDate.event_id == event.id, GoingDate.going
+    )
+    return any(db.scalar(some.limit(1)) is not None for some in (every_time, once))
+
+
+def who_goes(db: Session, event: Event, day: date) -> set[int]:
+    """The ids of the users who go to an event, not a class section, on this day."""
+    every_time = db.scalars(
+        select(EVERY_TIME.c.user_id).where(EVERY_TIME.c.event_id == event.id)
+    )
+    said = select(GoingDate.user_id, GoingDate.going).where(
+        GoingDate.event_id == event.id
+    )
+    if event.recurrence_rules:
+        said = said.where(GoingDate.day == day)
+    answers = {user_id: True for user_id in every_time}
+    answers.update(db.execute(said).all())
+    return {user_id for user_id, going in answers.items() if going}
+
+
+def count_newcomers(
+    db: Session, user_ids: set[int], org_id: int, before: datetime
+) -> int:
+    """How many of them went to nothing that this host held before then. Class sections do not count."""
+    local_day = cast(
+        func.timezone(Event.event_timezone, EventOccurrence.start_datetime), Date
+    )
+    answer = and_(
+        GoingDate.event_id == Event.id, or_(~HAS_RULE, GoingDate.day == local_day)
+    )
+    earlier = and_(
+        Event.org_id == org_id,
+        Event.source_url.is_distinct_from(SOC_SOURCE_URL),
+        EventOccurrence.start_datetime < before,
+    )
+    once = (
+        select(GoingDate.user_id)
+        .join(Event, Event.id == GoingDate.event_id)
+        .join(EventOccurrence, EventOccurrence.event_id == Event.id)
+        .where(earlier, answer, GoingDate.going)
+    )
+    skipped = exists().where(
+        answer, GoingDate.user_id == EVERY_TIME.c.user_id, ~GoingDate.going
+    )
+    every_time = (
+        select(EVERY_TIME.c.user_id)
+        .join(Event, Event.id == EVERY_TIME.c.event_id)
+        .join(EventOccurrence, EventOccurrence.event_id == Event.id)
+        # Someone who starts to go every week was not there in the weeks before.
+        .where(earlier, EventOccurrence.end_datetime > EVERY_TIME.c.since, ~skipped)
+    )
+    return len(user_ids - set(db.scalars(union(once, every_time))))
 
 
 def schedule_going(db: Session, schedule: Schedule) -> Going:
@@ -179,10 +270,27 @@ def go_every_time(db: Session, schedule: Schedule, event: Event, going: bool) ->
         return
 
     user_id = schedule.user_id
-    ids = [event.id] if event.recurrence_rules else same_title(event)
-    for row in (GoingDate, UserSavedEvent):
-        db.execute(delete(row).where(row.user_id == user_id, row.event_id.in_(ids)))
-    if not event.recurrence_rules:
+    now = datetime.now(timezone.utc)
+    ids = (
+        [event.id]
+        if stands_alone(event)
+        else same_title(event).where(
+            or_(Event.id == event.id, Event.end_datetime > now)
+        )
+    )
+    dates = delete(GoingDate).where(
+        GoingDate.user_id == user_id, GoingDate.event_id.in_(ids)
+    )
+    # Dates that are over keep their answers, which say who has been here before.
+    if event.recurrence_rules:
+        dates = dates.where(GoingDate.day >= day_of(now, event.event_timezone))
+    db.execute(dates)
+    db.execute(
+        delete(UserSavedEvent).where(
+            UserSavedEvent.user_id == user_id, UserSavedEvent.event_id.in_(ids)
+        )
+    )
+    if not stands_alone(event):
         db.execute(
             delete(GoingTitle).where(
                 GoingTitle.user_id == user_id,

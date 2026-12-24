@@ -1,0 +1,127 @@
+"""What the page of an event says to anyone who opens it."""
+
+from datetime import date, datetime, timezone
+
+from sqlalchemy import or_
+from sqlalchemy.orm import Session, contains_eager
+
+from app.models.event_tag import get_tags_by_event
+from app.models.going import (
+    count_newcomers,
+    day_of,
+    how_days_repeat,
+    load_going,
+    same_title,
+    stands_alone,
+    who_goes,
+)
+from app.models.models import CalendarSource, Event, EventOccurrence, User
+from app.models.recurrence_rule import how_it_repeats
+
+NEXT_DATES = 8
+# Fewer people than this could be picked out.
+MIN_COUNT = 3
+
+KINDS = {"COURSE": "course", "CLUB": "club", "PERSON": "person"}
+
+
+def find_date(event: Event, day: date | None) -> EventOccurrence | None:
+    """The one on this day, or without a day the next one, or the last if all are over. An event with one date can have moved since someone shared its day."""
+    dates = sorted(event.event_occurrences, key=lambda o: (o.start_datetime, o.id))
+    if day and event.recurrence_rules:
+        return next(
+            (o for o in dates if day_of(o.start_datetime, event.event_timezone) == day),
+            None,
+        )
+    now = datetime.now(timezone.utc)
+    return next(
+        (o for o in dates if o.end_datetime > now), dates[-1] if dates else None
+    )
+
+
+def _all_dates(db: Session, event: Event) -> list[EventOccurrence]:
+    """Those of the event and, for a meeting that is posted date by date, of the others."""
+    return (
+        db.query(EventOccurrence)
+        .join(EventOccurrence.event)
+        .outerjoin(CalendarSource, Event.calendar_source_id == CalendarSource.id)
+        .filter(
+            Event.id.in_([event.id] if stands_alone(event) else same_title(event)),
+            or_(Event.calendar_source_id.is_(None), CalendarSource.active),
+        )
+        .options(contains_eager(EventOccurrence.event))
+        .order_by(EventOccurrence.start_datetime, EventOccurrence.id)
+        .all()
+    )
+
+
+def _date_to_dict(occurrence: EventOccurrence) -> dict:
+    return {
+        "event_id": occurrence.event_id,
+        "day": day_of(
+            occurrence.start_datetime, occurrence.event.event_timezone
+        ).isoformat(),
+        "start": occurrence.start_datetime.isoformat(),
+        "end": occurrence.end_datetime.isoformat(),
+        "location": occurrence.location,
+    }
+
+
+def event_page(
+    db: Session,
+    event: Event,
+    shown: EventOccurrence,
+    user: User | None,
+    can_edit: bool,
+) -> dict:
+    """`shown`: the date it is about, from find_date."""
+    now = datetime.now(timezone.utc)
+    dates = _all_dates(db, event)
+    day = day_of(shown.start_datetime, event.event_timezone)
+    rule = event.recurrence_rules[0] if event.recurrence_rules else None
+    repeats = (
+        how_it_repeats(rule.frequency, rule.interval)
+        if rule
+        else how_days_repeat(
+            {day_of(o.start_datetime, o.event.event_timezone) for o in dates}
+        )
+    )
+
+    people = who_goes(db, event, day)
+    newcomers = count_newcomers(db, people, event.org_id, shown.start_datetime)
+
+    def count(number: int) -> int | None:
+        return number if can_edit or number >= MIN_COUNT else None
+
+    you = None
+    if user:
+        going = load_going(db, user.id, set())
+        each = going.by_title if repeats and not rule else going.series
+        you = {"going": going.on(event.id, day), "every": event.id in each}
+
+    host = event.org
+    return {
+        "id": event.id,
+        "title": shown.title,
+        "description": shown.description,
+        "host": {
+            "id": host.id,
+            "name": host.name,
+            "kind": KINDS.get(host.type, "group"),
+            "course_number": host.name.split(" ")[0] if host.type == "COURSE" else None,
+        },
+        "tags": [tag.name for tag in get_tags_by_event(db, event.id)],
+        "source_url": event.source_url,
+        "all_day": event.is_all_day,
+        "timezone": event.event_timezone,
+        "repeats": repeats,
+        "date": _date_to_dict(shown),
+        "next_dates": [_date_to_dict(o) for o in dates if o.end_datetime > now][
+            :NEXT_DATES
+        ],
+        "guest_list": event.guest_list,
+        "going": count(len(people)),
+        "first_time": count(newcomers),
+        "you": you,
+        "can_edit": can_edit,
+    }

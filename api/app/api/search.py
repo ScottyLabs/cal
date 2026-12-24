@@ -115,7 +115,7 @@ def find_clubs(db, patterns: list[str]):
     clubs = (
         db.query(Organization.id, Organization.name, Organization.logo_url)
         .filter(
-            Organization.type.is_distinct_from("COURSE"),
+            func.coalesce(Organization.type, "").not_in(("COURSE", "PERSON")),
             mentions(
                 plain(Organization.name, tags, Organization.description), patterns
             ),

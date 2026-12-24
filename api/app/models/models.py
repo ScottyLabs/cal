@@ -16,9 +16,11 @@ from sqlalchemy import (
     SmallInteger,
     Text,
     UniqueConstraint,
+    func,
     text,
 )
 from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.ext.hybrid import hybrid_property
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.enums import FrequencyType, RecurrenceType
@@ -72,7 +74,9 @@ class Organization(Base):
         ),
         primary_key=True,
     )
-    name: Mapped[str] = mapped_column(Text)
+    # Two people can have the same name, so for a person this is "person 12" and `person_name` is what `name` says.
+    unique_name: Mapped[str] = mapped_column("name", Text)
+    person_name: Mapped[Optional[str]] = mapped_column(Text)
     created_at: Mapped[datetime.datetime] = mapped_column(
         DateTime(True), server_default=text("now()")
     )
@@ -100,6 +104,19 @@ class Organization(Base):
     calendar_sources: Mapped[List["CalendarSource"]] = relationship(
         "CalendarSource", back_populates="org"
     )
+
+    @hybrid_property
+    def name(self) -> str:
+        return self.person_name or self.unique_name
+
+    @name.inplace.setter
+    def _set_name(self, name: str) -> None:
+        self.unique_name = name
+
+    @name.inplace.expression
+    @classmethod
+    def _name_expression(cls):
+        return func.coalesce(cls.person_name, cls.unique_name)
 
 
 class Course(Base):
@@ -603,6 +620,8 @@ class Event(Base):
     ical_last_modified: Mapped[Optional[datetime.datetime]] = mapped_column(
         DateTime(True)
     )
+    # Going is signing up: the people who run the host see who goes.
+    guest_list: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
     occurrences_valid_through: Mapped[Optional[datetime.datetime]] = mapped_column(
         DateTime(True)
     )
@@ -1100,6 +1119,9 @@ class GoingTitle(Base):
     user_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
     org_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
     title: Mapped[str] = mapped_column(Text, primary_key=True)
+    saved_at: Mapped[datetime.datetime] = mapped_column(
+        DateTime(True), server_default=text("now()")
+    )
 
 
 class Feedback(Base):
