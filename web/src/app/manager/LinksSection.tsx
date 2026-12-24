@@ -32,7 +32,7 @@ export default function LinksSection({
   return (
     <Section
       title="Calendar links"
-      hint="Events from Google Calendar, Outlook or any .ics address. Sync after you change something there."
+      hint="Events from Google Calendar, Outlook or any .ics address. Read again every few hours."
       action={
         onAdd && (
           <Button size="sm" className="max-md:h-11" onClick={onAdd}>

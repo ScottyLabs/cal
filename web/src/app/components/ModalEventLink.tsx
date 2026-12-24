@@ -143,8 +143,7 @@ export default function ModalEventLink({ categories, selectedCategory, onClose }
           onSubmit={(e) => void look(e)}
         >
           <p className="text-sm text-muted">
-            Copies the events of a public calendar here. After you change something there, sync it
-            in Manage clubs.
+            Copies the events of a public calendar here, and reads it again every few hours.
           </p>
           <Field
             label="Calendar link"

@@ -10,6 +10,7 @@ import os
 from gunicorn.app.base import BaseApplication
 
 from app import create_app
+from app.services.calendar_sync import start_syncing
 
 
 class StandaloneApplication(BaseApplication):
@@ -37,6 +38,8 @@ def main():
         "timeout": int(os.getenv("TIMEOUT", "120")),
         "accesslog": "-",
         "errorlog": "-",
+        # In the workers, because threads of this process do not survive the fork.
+        "post_worker_init": lambda worker: start_syncing(),
     }
 
     StandaloneApplication(create_app(), options).run()

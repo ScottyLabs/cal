@@ -4,8 +4,12 @@ import pytest
 import requests
 from sqlalchemy.orm import sessionmaker
 
-from app.api.events import _import_ical_background
 from app.models.models import Admin, CalendarSource, Event
+from app.services.calendar_sync import (
+    claim_due_calendar,
+    import_calendar,
+    sync_due_calendars,
+)
 from tests.api.conftest import BOB
 
 ICS = """BEGIN:VCALENDAR
@@ -92,21 +96,13 @@ def _source(client, world, bearer):
 def sync(world, session_factory, monkeypatch):
     """Runs the import a linked calendar starts, with this answer from its address."""
 
-    def run(status, body=""):
+    def run(status, body="", run_sync=lambda: import_calendar(world["cs1"])):
         response = requests.Response()
         response.status_code = status
         response._content = body.encode()
         monkeypatch.setattr("app.services.ical.requests.get", lambda *a, **k: response)
-        monkeypatch.setattr("app.api.events.get_session", session_factory)
-        _import_ical_background(
-            world["cs1"],
-            "https://example.com/a.ics",
-            world["org1"],
-            world["cat1"],
-            None,
-            "CLUB",
-            world["bob"],
-        )
+        monkeypatch.setattr("app.services.calendar_sync.get_session", session_factory)
+        run_sync()
 
     return run
 
@@ -144,6 +140,47 @@ def test_an_event_deleted_from_a_calendar_goes_away_at_the_next_sync(
         Event.calendar_source_id.isnot(None)
     )
     assert sorted(left) == [(world["cs1"], "gbm"), (world["cs2"], "social")]
+
+
+def test_a_calendar_that_cannot_be_read_keeps_its_events(client, world, bearer, sync):
+    sync(200, ICS.format(events=VEVENT.format(uid="gbm")))
+    sync(404)
+
+    source = _source(client, world, bearer)
+    assert (source["last_sync_status"], source["event_count"]) == ("error", 1)
+
+
+def test_calendars_sync_by_themselves_when_due(world, db, sync):
+    ours, off = (
+        db.get(CalendarSource, world["cs1"]),
+        db.get(CalendarSource, world["cs2"]),
+    )
+    off.active = False
+    db.commit()
+
+    sync(200, ICS.format(events=VEVENT.format(uid="gbm")), sync_due_calendars)
+
+    db.expire_all()
+    assert ours.last_sync_status == "ok"
+    assert [e.ical_uid for e in ours.events] == ["gbm"]
+    assert off.last_sync_status is None
+    # Its next turn is hours away, so nothing is due now.
+    assert claim_due_calendar() is None
+
+
+def test_one_broken_calendar_does_not_stop_the_others(world, db, sync, monkeypatch):
+    tried = []
+
+    def fail(**kwargs):
+        tried.append(kwargs["calendar_source_id"])
+        raise RuntimeError("broken")
+
+    monkeypatch.setattr(
+        "app.services.calendar_sync.import_ical_feed_using_helpers", fail
+    )
+    sync(200, run_sync=sync_due_calendars)
+
+    assert sorted(tried) == [world["cs1"], world["cs2"]]
 
 
 def test_removing_a_category_removes_its_events_links_and_people(

@@ -47,5 +47,5 @@ def test_a_changed_date_without_a_room(
     )
     assert [(d.title, d.description, d.location) for d in dates] == [
         ("GBM", "Bring a friend", "DH 1212"),
-        ("GBM", "", "no location recorded"),
+        ("GBM", "", ""),
     ]

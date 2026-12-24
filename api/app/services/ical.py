@@ -1,6 +1,4 @@
-import hashlib
 import ipaddress
-import os
 import re
 import socket
 from datetime import date, datetime, timedelta, timezone
@@ -36,13 +34,10 @@ from app.utils.date import (
     _parse_iso,
     decoded_dt_with_tz,
     infer_semester_from_datetime,
-    parsed_httpdate_to_dt,
 )
 
 LOOKAHEAD_DAYS = 180  # window for generating occurrences
 MAX_REDIRECTS = 5
-NO_LOCATION = "no location recorded"
-
 SECRET_LINK_MESSAGE = "That is the calendar's secret address, and anyone who has it can read the calendar. Make the calendar public and use its public address."
 
 
@@ -235,104 +230,6 @@ def import_ical_feed_using_helpers(
     }
 
 
-def sync_ical_source(db: Session, source_id: int) -> str:
-    now = datetime.now(timezone.utc)
-
-    # 1️⃣ Acquire lock atomically
-    source = db.execute(
-        select(CalendarSource).where(CalendarSource.id == source_id).with_for_update()
-    ).scalar_one()
-
-    if source.locked_at and (now - source.locked_at).total_seconds() < 1800:
-        return "locked"
-
-    source.locked_at = now
-    source.lock_owner = os.getenv("HOSTNAME", "worker")
-    source.updated_at = now
-    db.flush()
-
-    try:
-        # 2️⃣ Fetch ICS with caching headers
-        url = source.url.replace("webcal://", "https://")
-        headers = {}
-
-        if source.etag:
-            headers["If-None-Match"] = source.etag
-        if source.last_modified_hdr:
-            headers["If-Modified-Since"] = source.last_modified_hdr.strftime(
-                "%a, %d %b %Y %H:%M:%S GMT"
-            )
-
-        resp = requests.get(url, headers=headers, timeout=30)
-
-        if resp.status_code == 304:
-            source.last_sync_status = "not_modified"
-            source.last_fetched_at = now
-            source.next_due_at = now + timedelta(seconds=source.fetch_interval_seconds)
-            source.updated_at = now
-            db.flush()
-            return "not_modified"
-
-        resp.raise_for_status()
-        body = resp.text
-
-        # 3️⃣ Delta check (hash)
-        body_hash = hashlib.sha256(body.encode("utf-8")).hexdigest()
-        if source.sync_mode == "delta" and body_hash == source.content_hash:
-            source.last_sync_status = "not_modified"
-            source.last_fetched_at = now
-            source.next_due_at = now + timedelta(seconds=source.fetch_interval_seconds)
-            source.updated_at = now
-            db.flush()
-            return "not_modified"
-
-        # 4️⃣ Import with savepoint
-        with db.begin_nested():
-            result = import_ical_feed_using_helpers(
-                db_session=db,
-                ical_text_or_url=body,
-                calendar_source_id=source.id,
-                org_id=source.org_id,
-                category_id=source.category_id,
-                default_event_type=source.default_event_type,
-                source_url=source.url,
-                delete_missing_uids=(source.deletion_policy == "mirror"),
-            )
-
-            if not result.get("success"):
-                raise RuntimeError(result.get("error", "ICAL_IMPORT_FAILED"))
-
-        # 5️⃣ Update metadata
-        source.content_hash = body_hash
-        source.etag = resp.headers.get("ETag") or source.etag
-
-        lm = resp.headers.get("Last-Modified")
-        if lm:
-            source.last_modified_hdr = parsed_httpdate_to_dt(lm)
-
-        source.last_sync_status = "ok"
-        source.last_fetched_at = now
-        source.next_due_at = now + timedelta(seconds=source.fetch_interval_seconds)
-        source.updated_at = now
-
-        db.flush()
-        return "ok"
-
-    except Exception as e:
-        source.last_error = str(e)[:500]
-        source.last_sync_status = "error"
-        source.updated_at = now
-        db.flush()
-        raise
-
-    finally:
-        # 6️⃣ Always release lock
-        source.locked_at = None
-        source.lock_owner = None
-        source.updated_at = datetime.now(timezone.utc)
-        db.flush()
-
-
 def _process_uid_group_with_helpers(
     *,
     db_session,
@@ -380,7 +277,7 @@ def _process_uid_group_with_helpers(
 
     title = _text(base, "SUMMARY")
     description = _text(base, "DESCRIPTION")
-    location = _text(base, "LOCATION") or NO_LOCATION
+    location = _text(base, "LOCATION")
 
     seq = int(base.get("SEQUENCE", 0) or 0)
     lm = base.get("LAST-MODIFIED")
@@ -476,7 +373,7 @@ def _process_uid_group_with_helpers(
             end_datetime=end_iso,
             is_all_day=is_all_day,
             event_timezone=str(calendar_tz),
-            location=location or None,
+            location=location,
             source_url=source_url,
             event_type=default_event_type,
             semester=event_semester,
@@ -659,7 +556,7 @@ def _process_uid_group_with_helpers(
                     # A changed date lists all of its fields, so one that is missing is empty, not the same as the series.
                     new_title=_text(oc, "SUMMARY") or None,
                     new_description=_text(oc, "DESCRIPTION"),
-                    new_location=_text(oc, "LOCATION") or NO_LOCATION,
+                    new_location=_text(oc, "LOCATION"),
                 )
             )
         db_session.flush()
@@ -708,7 +605,7 @@ def _process_uid_group_with_helpers(
                 event_timezone=str(calendar_tz),
                 user_edited=[user_id],
                 description=description or None,
-                location=location or None,
+                location=location,
                 source_url=source_url,
             )
     return event.id

@@ -42,10 +42,9 @@ from app.models.recurrence_rule import (
 )
 from app.models.schedule_sections import SOC_SOURCE_URL
 from app.models.tag import get_all_tags, get_tag_by_name, save_tag
-from app.services.db import get_session
+from app.services.calendar_sync import import_calendar, next_sync
 from app.services.ical import (
     SECRET_LINK_MESSAGE,
-    import_ical_feed_using_helpers,
     is_secret_google_link,
     preview_ical_feed,
 )
@@ -129,60 +128,6 @@ def _end_before_start_error(start, end):
 
 def _has_dates(db, event_id) -> bool:
     return db.query(EventOccurrence.id).filter_by(event_id=event_id).first() is not None
-
-
-def _import_ical_background(
-    source_id, gcal_link, org_id, category_id, semester, event_type, user_id
-):
-    """Run iCal import in a background thread with its own DB session."""
-    db = get_session()
-    try:
-        cs = db.query(CalendarSource).filter(CalendarSource.id == source_id).first()
-        if not cs:
-            # Source was deleted between the main-thread commit and this thread starting
-            return
-
-        cs.last_sync_status = "syncing"
-        db.commit()
-
-        ics_message = import_ical_feed_using_helpers(
-            db_session=db,
-            ical_text_or_url=gcal_link,
-            org_id=org_id,
-            category_id=category_id,
-            semester=semester,
-            default_event_type=event_type,
-            user_id=user_id,
-            source_url=gcal_link,
-            calendar_source_id=source_id,
-            delete_missing_uids=True,
-        )
-
-        cs = db.query(CalendarSource).filter(CalendarSource.id == source_id).first()
-        if cs:
-            if ics_message.get("success") is False:
-                cs.last_sync_status = "error"
-                cs.last_error = ics_message.get("message", "Unknown error")
-            else:
-                cs.last_sync_status = "ok"
-                cs.last_fetched_at = datetime.now(timezone.utc)
-            db.commit()
-    except Exception as error:
-        log.exception("Background iCal import failed for calendar source %s", source_id)
-        db.rollback()
-        try:
-            db.rollback()
-            cs = db.query(CalendarSource).filter(CalendarSource.id == source_id).first()
-            if cs:
-                cs.last_sync_status = "error"
-                cs.last_error = (
-                    error.message if isinstance(error, ICalFetchError) else None
-                )
-                db.commit()
-        except Exception:
-            pass
-    finally:
-        db.close()
 
 
 @events_bp.route("/create_event", methods=["POST"])
@@ -378,6 +323,7 @@ def read_gcal_link():
 
         calendar_source.last_sync_status = "pending"
         db.flush()
+        calendar_source.next_due_at = next_sync(calendar_source)
 
         # Commit immediately so the source shows up in the UI right away
         db.commit()
@@ -385,16 +331,8 @@ def read_gcal_link():
 
         # Scrape events in the background - uses its own DB session
         thread = threading.Thread(
-            target=_import_ical_background,
-            args=(
-                source_id,
-                gcal_link,
-                org_id,
-                category_id,
-                semester,
-                event_type,
-                user.id,
-            ),
+            target=import_calendar,
+            args=(source_id, semester, user.id),
             daemon=True,
         )
         thread.start()
