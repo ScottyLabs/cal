@@ -1,0 +1,30 @@
+# For clubs
+
+Your club is probably on [cmucal.com](https://cmucal.com) already, with its events from TartanConnect. Here is how to make the page yours. It takes about five minutes.
+
+## Get access
+
+1. Sign in with your CMU account and open **Clubs**. Find your club and select **Is this your club?**
+1. Enter your role, such as "President", and send the request. We review each one.
+1. Once you are approved, **Manage clubs and courses** in the account menu has your page.
+
+Your club is not there? Search for it in **Clubs** and select **Add a club**.
+
+## Add your events
+
+Events that you post on TartanConnect show up by themselves within a day. For everything else, choose one:
+
+- **You keep a Google or Outlook calendar:** select **Link calendar** and paste its public link. In Google Calendar, first turn on "Make available to public" in the settings of that calendar. Changes sync every few hours, so keep editing the calendar you already have.
+- **You don't:** select **Host an event** on the calendar. A weekly meeting is one event with "Repeat weekly". Turn on **Guest list** if people should sign up. You then see who is coming.
+
+Post an event in one place only. An event on TartanConnect that is also in a linked calendar can show up twice.
+
+## Share the work
+
+Under **People**, add others by their Andrew ID. A **manager** can edit events and linked calendars. An **admin** can also add people and delete the page. Before you graduate, make the next president an admin.
+
+## Fix something
+
+- **An event is wrong:** if it comes from a linked calendar, fix it there. Otherwise open it and select **Edit**.
+- **An event came back after you removed it:** it is still in the linked calendar. Delete it there too.
+- **A calendar does not sync:** **Linked calendars** says why. The usual reason is that the calendar is private.
