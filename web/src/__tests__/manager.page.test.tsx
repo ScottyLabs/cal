@@ -68,7 +68,7 @@ describe("ManagerPage", () => {
     vi.mocked(getUserRole).mockResolvedValue(roles(7, 3));
     open();
     expect(await screen.findByRole("link", { name: "KGB" })).toBeInTheDocument();
-    expect(screen.queryByRole("heading", { level: 1 })).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "KGB" })).not.toBeInTheDocument();
   });
 
   it("shows one club on a phone, with the way back to all of them", async () => {
@@ -77,7 +77,7 @@ describe("ManagerPage", () => {
     open("?org=7");
     expect(await screen.findByRole("heading", { name: "Origami Club" })).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "KGB" })).not.toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "All" })).toHaveAttribute("href", "/manager");
+    expect(screen.getByRole("link", { name: "Manage" })).toHaveAttribute("href", "/manager");
   });
 
   it("does not open a club you do not manage", async () => {

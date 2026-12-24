@@ -25,9 +25,8 @@ export function GoButton({ session, name }: { session: Session; name: string }) 
   const { go } = useCalendar();
   return (
     <Button
-      variant={session.going ? "quiet" : "neutral"}
-      size="sm"
-      className="max-md:h-11"
+      variant={session.going ? "quiet" : "go"}
+      size="go"
       aria-pressed={session.going}
       aria-label={`${session.going ? "Going to" : "Go to"} ${name}, ${formatDay(startOf(session))}`}
       onClick={() => void go({ session, going: !session.going })}

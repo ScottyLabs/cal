@@ -1,9 +1,9 @@
 import { useId, type ComponentPropsWithRef, type ReactElement, type ReactNode } from "react";
-import { FiSearch } from "react-icons/fi";
+import Icon from "./Icon";
 
 /** Text inputs, selects and textareas. 16px on phones, so iOS does not zoom in on focus. */
 export const inputClass =
-  "w-full min-h-9 rounded-[7px] bg-fill px-3 py-2 text-ink placeholder:text-faint disabled:opacity-60 aria-[invalid=true]:shadow-[inset_0_0_0_1px_rgb(var(--now))] max-md:min-h-11 max-md:text-base";
+  "w-full min-h-9 rounded-[7px] bg-fill px-3 py-2 text-ink placeholder:text-faint disabled:opacity-60 aria-[invalid=true]:shadow-[inset_0_0_0_1px_rgb(var(--now))] max-md:min-h-10 max-md:text-base";
 
 type FieldProps = {
   label: string;
@@ -47,11 +47,16 @@ export function SearchInput({
 }: ComponentPropsWithRef<"input"> & { label: string }) {
   return (
     <div className={`relative ${className}`}>
-      <FiSearch
-        aria-hidden
-        className="pointer-events-none absolute left-3 top-1/2 h-[15px] w-[15px] -translate-y-1/2 text-faint"
+      <Icon
+        name="search"
+        className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-muted"
       />
-      <input type="search" aria-label={label} className={`${inputClass} pl-9`} {...props} />
+      <input
+        type="search"
+        aria-label={label}
+        className="h-[34px] w-full rounded-[7px] bg-fill pl-[34px] pr-2.5 text-ink placeholder:text-faint max-md:text-base"
+        {...props}
+      />
     </div>
   );
 }

@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { FiChevronDown, FiX } from "react-icons/fi";
 import { useAuth } from "~/context/AuthContext";
 import { useCalendar, useOpenHost } from "~/context/CalendarContext";
 import { useGcalEvents } from "~/context/GCalEventsContext";
@@ -20,6 +19,7 @@ import { ClubLogo, CourseNumber } from "./host/HostMark";
 import SectionPicker from "./SectionPicker";
 import Button from "./ui/Button";
 import { SearchInput } from "./ui/Field";
+import Icon from "./ui/Icon";
 import { Empty, LoadError, Skeleton } from "./ui/States";
 import GoogleAccess from "./GoogleAccess";
 import { connectGoogle } from "./useConnectGoogle";
@@ -53,27 +53,27 @@ function CourseRow({ course, isOpen, onToggle }: CourseRowProps) {
           <p className="truncate text-faint">{course.name.slice(number.length + 1)}</p>
         </div>
         <Button
-          variant="quiet"
+          variant="faint"
           size="icon"
           className="-mr-2 -mt-1"
           aria-label={`Unfollow ${number}`}
           onClick={() => void unfollow(course.org_id)}
         >
-          <FiX aria-hidden size={16} />
+          <Icon name="close" />
         </Button>
       </div>
       {hasChoice(course.terms) ? (
         <Button
           variant={isUndecided(course) ? "outline" : "quiet"}
           size="sm"
-          className={`mt-1.5 ${isUndecided(course) ? "" : "-ml-3"}`}
+          className={`mt-1.5 ${isUndecided(course) ? "" : "-ml-[11px]"}`}
           aria-expanded={isOpen}
           aria-controls={id}
           aria-label={`${number}: ${choiceOf(course)}`}
           onClick={onToggle}
         >
           {choiceOf(course)}
-          <FiChevronDown aria-hidden size={15} className={isOpen ? "rotate-180" : ""} />
+          <Icon name="right" size={14} className={isOpen ? "-rotate-90" : "rotate-90"} />
         </Button>
       ) : (
         <p className="mt-1 text-muted">{choiceOf(course)}</p>
@@ -210,7 +210,7 @@ export default function Setup({ step }: { step: SetupStep }) {
         <div className="flex h-8 items-center justify-between text-faint max-md:h-11">
           {index + 1} of {ORDER.length}
           {step !== "google" && (
-            <Button variant="quiet" size="sm" className="-mr-3" onClick={() => go("done")}>
+            <Button variant="faint" size="sm" className="-mr-[11px]" onClick={() => go("done")}>
               Skip setup
             </Button>
           )}
@@ -221,25 +221,35 @@ export default function Setup({ step }: { step: SetupStep }) {
         {HINTS[step] && <p className="mt-1 text-muted">{HINTS[step]}</p>}
         <div className="mt-4">{steps[step]}</div>
       </div>
-      <div className="flex flex-shrink-0 gap-2 border-t border-line px-5 pb-[max(12px,env(safe-area-inset-bottom))] pt-3 max-md:px-[18px]">
-        {index > 0 && <Button onClick={() => go(ORDER[index - 1]!)}>Back</Button>}
+      <div className="flex flex-shrink-0 gap-2 px-5 pb-[max(12px,env(safe-area-inset-bottom))] pt-3 max-md:px-[18px]">
+        {index > 0 && (
+          <Button variant="outline" size="lg" onClick={() => go(ORDER[index - 1]!)}>
+            Back
+          </Button>
+        )}
         {step === "google" ? (
           <>
             <Button
-              variant={isGoogleConnected ? "primary" : "neutral"}
-              className="ml-auto"
+              variant={isGoogleConnected ? "primary" : "outline"}
+              size="lg"
+              className="flex-1"
               onClick={() => go("done")}
             >
               {isGoogleConnected ? "Done" : "Not now"}
             </Button>
             {!isGoogleConnected && (
-              <Button variant="primary" onClick={connectGoogle}>
+              <Button variant="primary" size="lg" className="flex-1" onClick={connectGoogle}>
                 Connect
               </Button>
             )}
           </>
         ) : (
-          <Button variant="primary" className="ml-auto" onClick={() => go(ORDER[index + 1]!)}>
+          <Button
+            variant="primary"
+            size="lg"
+            className="flex-1"
+            onClick={() => go(ORDER[index + 1]!)}
+          >
             Next
           </Button>
         )}

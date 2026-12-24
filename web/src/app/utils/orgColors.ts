@@ -17,8 +17,7 @@ const LIGHT = new Set<string>(["#e0a100", "#719f94"]);
 export const NO_HOST_COLOR = "#5b5d66";
 
 /** The color of a course or club that is not followed. */
-export const colorOfHost = (id: number) =>
-  id > 0 ? PALETTE[id % PALETTE.length]! : NO_HOST_COLOR;
+export const colorOfHost = (id: number) => (id > 0 ? PALETTE[id % PALETTE.length]! : NO_HOST_COLOR);
 
 /** Their colors, all different for the first eight. Each depends on its host, so most keep theirs when another is removed. */
 export function assignOrgColors(orgIds: number[]): Map<number, string> {

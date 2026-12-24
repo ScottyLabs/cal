@@ -28,14 +28,7 @@ const time = {
 };
 const chess = {
   courses: [{ id: 5, number: "98-100", name: "Chess" }],
-  clubs: [
-    {
-      id: 7,
-      name: "Chess Club",
-      logo: "/chess.png",
-      next_event: { title: "Blitz night", ...time },
-    },
-  ],
+  clubs: [{ id: 7, name: "Chess Club", logo: "/chess.png" }],
   events: [{ id: 11, title: "Chess open", org: "Tepper", org_id: "8", ...time }],
 } as unknown as SearchResults;
 const nothing: SearchResults = { courses: [], clubs: [], events: [] };
@@ -111,7 +104,7 @@ it("has the person's own courses and clubs before they type, without asking the 
   const box = await openSearch();
   await screen.findByRole("option", { name: /Origami Club/ });
   expect(screen.getAllByRole("option").map((option) => option.textContent)).toEqual([
-    "15-122Imperative ComputationCourse",
+    "15-122\u2002Imperative ComputationCourse",
     "OOrigami ClubClub",
   ]);
   expect(answers).toEqual({});
@@ -120,12 +113,12 @@ it("has the person's own courses and clubs before they type, without asking the 
   expect(inPanel()).toBe("15-122");
 });
 
-it("says what each thing is, or when and who holds it", async () => {
+it("says what each thing is, or when, and to a screen reader who holds it", async () => {
   await searchChess();
   expect(screen.getAllByRole("option").map((option) => option.textContent)).toEqual([
-    "98-100ChessCourse",
-    "Chess ClubNext Thu, Jan 28, 6:30 PM",
-    "TChess openTepperThu, Jan 28, 6:30 PM",
+    "98-100\u2002ChessCourse",
+    "TChess open, TepperJan 28, 6:30 PM",
+    "Chess ClubClub",
   ]);
   expect(document.querySelector('[role="option"] img')).toHaveAttribute("src", "/chess.png");
 });
@@ -135,17 +128,23 @@ it("moves with the arrows, around the ends, and opens in the panel with Enter", 
   expect(selected()).toHaveTextContent("98-100");
 
   fireEvent.keyDown(box, { key: "ArrowUp" });
-  expect(selected()).toHaveTextContent("Chess open");
+  expect(selected()).toHaveTextContent("Chess Club");
   expect(box).toHaveAttribute("aria-activedescendant", selected().id);
   fireEvent.keyDown(box, { key: "ArrowDown" });
-  fireEvent.keyDown(box, { key: "ArrowDown" });
-  expect(selected()).toHaveTextContent("Chess Club");
+  expect(selected()).toHaveTextContent("98-100");
   fireEvent.keyDown(box, { key: "ArrowDown" });
   fireEvent.keyDown(box, { key: "Enter" });
 
   expect(inPanel()).toBe("event-11.2027-01-28");
   expect(push).not.toHaveBeenCalled();
   await waitFor(() => expect(box).not.toBeInTheDocument());
+});
+
+it("says the weekday of what is on in the coming days", async () => {
+  vi.useFakeTimers({ now: new Date("2027-01-24T17:00:00Z"), toFake: ["Date"] });
+  await searchChess();
+  vi.useRealTimers();
+  expect(screen.getByRole("option", { name: /Chess open/ })).toHaveTextContent(/Thu 6:30 PM$/);
 });
 
 it("opens in the panel with a click", async () => {
@@ -191,10 +190,10 @@ it("ignores an answer to an older term, and keeps the last results until the nex
   await asked("robot");
   answers.robot!({
     ...nothing,
-    clubs: [{ id: 9, name: "Robotics Club", logo: null, next_event: null }],
+    clubs: [{ id: 9, name: "Robotics Club", logo: null }],
   });
   await screen.findByText("Robotics Club");
-  answers.ro!({ ...nothing, clubs: [{ id: 10, name: "Rowing", logo: null, next_event: null }] });
+  answers.ro!({ ...nothing, clubs: [{ id: 10, name: "Rowing", logo: null }] });
   await new Promise((resolve) => setTimeout(resolve));
 
   expect(screen.getByText("Robotics Club")).toBeInTheDocument();
@@ -217,9 +216,7 @@ it("says when nothing matches, and when the search failed", async () => {
   type(box, "zzz");
   await asked("zzz");
   answers.zzz!(nothing);
-  expect(
-    await screen.findByText('No courses, clubs or coming events match "zzz"'),
-  ).toBeInTheDocument();
+  expect(await screen.findByText("Nothing found.")).toBeInTheDocument();
 
   type(box, "chess");
   await asked("chess");

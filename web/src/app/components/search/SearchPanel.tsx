@@ -6,7 +6,7 @@ import { useSchedule } from "~/context/ScheduleContext";
 import { useOpen } from "../../hooks/useOpen";
 import { search } from "../../utils/api/search";
 import { pathOf } from "../../utils/open";
-import HostMark from "../host/HostMark";
+import HostMark, { CourseNumber } from "../host/HostMark";
 import OpenLink from "../OpenLink";
 import { LoadError } from "../ui/States";
 import { foundOptions, type Option, ownOptions } from "./options";
@@ -98,34 +98,29 @@ export default function SearchPanel({ onClose }: { onClose: () => void }) {
 
   return (
     <>
-      <div className="flex flex-shrink-0 items-center pr-2">
-        <input
-          autoFocus
-          role="combobox"
-          aria-label={LABEL}
-          aria-expanded={options.length > 0}
-          aria-controls={`${id}-list`}
-          aria-activedescendant={options.length > 0 ? optionId(active) : undefined}
-          aria-autocomplete="list"
-          autoComplete="off"
-          spellCheck={false}
-          enterKeyHint="go"
-          maxLength={100}
-          placeholder={LABEL}
-          value={term}
-          onChange={(e) => {
-            pending.current = null;
-            setTerm(e.target.value);
-          }}
-          onKeyDown={onKeyDown}
-          className="h-14 min-w-0 flex-1 bg-transparent px-5 text-[18px] text-ink placeholder:text-faint focus-visible:ring-0 focus-visible:ring-offset-0 max-md:px-[18px] max-md:text-base"
-        />
-        <button type="button" onClick={onClose} className="h-11 px-2.5 text-muted md:hidden">
-          Cancel
-        </button>
-      </div>
+      <input
+        autoFocus
+        role="combobox"
+        aria-label={LABEL}
+        aria-expanded={options.length > 0}
+        aria-controls={`${id}-list`}
+        aria-activedescendant={options.length > 0 ? optionId(active) : undefined}
+        aria-autocomplete="list"
+        autoComplete="off"
+        spellCheck={false}
+        enterKeyHint="go"
+        maxLength={100}
+        placeholder="Search"
+        value={term}
+        onChange={(e) => {
+          pending.current = null;
+          setTerm(e.target.value);
+        }}
+        onKeyDown={onKeyDown}
+        className="block h-14 w-full border-b border-line bg-transparent px-5 text-[18px] text-ink placeholder:text-faint focus-visible:ring-0 focus-visible:ring-offset-0 max-md:text-base"
+      />
       {failed ? (
-        <div className="border-t border-line px-5 py-2 max-md:px-[18px]">
+        <div className="px-5 py-2">
           <LoadError onRetry={() => setAttempt(attempt + 1)}>Could not search.</LoadError>
         </div>
       ) : (
@@ -134,12 +129,12 @@ export default function SearchPanel({ onClose }: { onClose: () => void }) {
           id={`${id}-list`}
           role="listbox"
           aria-label={found ? "Results" : "Your courses and clubs"}
-          className="min-h-0 overflow-y-auto border-t border-line p-1.5 empty:hidden"
+          className="max-h-[min(560px,76vh)] overflow-y-auto p-1.5 empty:hidden"
         >
-          {options.map((option, index) => (
+          {options.map(({ to, host, title, note }, index) => (
             <OpenLink
-              key={`${option.to.kind} ${pathOf(option.to)}`}
-              to={option.to}
+              key={`${to.kind} ${pathOf(to)}`}
+              to={to}
               id={optionId(index)}
               role="option"
               tabIndex={-1}
@@ -149,25 +144,27 @@ export default function SearchPanel({ onClose }: { onClose: () => void }) {
                 // The page then opens in a new tab, and the search stays for the next one.
                 if (!e.metaKey && !e.ctrlKey) onClose();
               }}
-              className="flex min-h-10 items-center gap-3 rounded-[7px] px-3.5 py-1.5 aria-selected:bg-fill-strong max-md:min-h-12 max-md:px-3"
+              className="flex items-center gap-3 rounded-md px-3.5 py-2 aria-selected:bg-fill-strong"
             >
-              <HostMark {...option.host} size={24} />
-              <span className="min-w-0 flex-1 md:flex md:items-baseline md:gap-2">
-                <span className="block truncate font-semibold">{option.title}</span>
-                {option.detail && (
-                  <span className="block min-w-0 truncate text-faint md:flex-1">
-                    {option.detail}
-                  </span>
+              {to.kind !== "course" && <HostMark {...host} size={24} />}
+              <span className="min-w-0 truncate font-[550]">
+                {to.kind === "course" && (
+                  <>
+                    <CourseNumber id={host.id} number={to.number} size={16} />
+                    {"\u2002"}
+                  </>
                 )}
+                {title}
+                {to.kind === "event" && <span className="sr-only">, {host.name}</span>}
               </span>
-              <span className="flex-shrink-0 text-faint">{option.note}</span>
+              <span className="ml-auto flex-shrink-0 text-faint">{note}</span>
             </OpenLink>
           ))}
         </div>
       )}
       {!failed && found?.options.length === 0 && (
-        <p role="status" className="border-t border-line px-5 py-3.5 text-muted max-md:px-[18px]">
-          No courses, clubs or coming events match &quot;{found.term}&quot;
+        <p role="status" className="px-5 py-5 text-muted">
+          Nothing found.
         </p>
       )}
     </>

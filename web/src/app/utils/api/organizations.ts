@@ -14,6 +14,9 @@ import {
 
 export const getClubDirectory = () => apiGet<ClubListing[]>("/organizations/clubs");
 
+/** How many courses and clubs there are to look through. */
+export const getCounts = () => apiGet<{ courses: number; clubs: number }>("/organizations/counts");
+
 export const getAllOrganizations = async (): Promise<Org[]> => {
   return apiGet<Org[]>("/organizations/get_all_orgs");
 };

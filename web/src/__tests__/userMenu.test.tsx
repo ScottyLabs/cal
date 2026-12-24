@@ -1,4 +1,5 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import type { ReactNode } from "react";
 import { ThemeProvider } from "next-themes";
 import { beforeEach, expect, it, vi } from "vitest";
 
@@ -34,11 +35,11 @@ beforeEach(() => {
 
 const google = { label: "Connect Google Calendar", loading: false, open: vi.fn() };
 
-function openMenu(canManage: boolean) {
+function openMenu(canManage: boolean, schedules?: ReactNode) {
   render(
     <ThemeProvider attribute="class" defaultTheme="system">
       <ToastProvider>
-        <UserMenu canManage={canManage} onUpload={vi.fn()} google={google} />
+        <UserMenu canManage={canManage} onUpload={vi.fn()} google={google} schedules={schedules} />
       </ToastProvider>
     </ThemeProvider>,
   );
@@ -66,8 +67,8 @@ it("offers managing only to those who can", async () => {
   expect(manage).toHaveAttribute("href", "/manager");
 });
 
-it("switches the theme and marks the chosen one", async () => {
-  openMenu(false);
+it("switches the theme on a phone and marks the chosen one", async () => {
+  openMenu(false, "Schedules");
   const system = await screen.findByRole("menuitem", { name: "system" });
   expect(system).toHaveAttribute("aria-current", "true");
 

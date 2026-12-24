@@ -198,7 +198,7 @@ it("makes no schedule when the current one failed to load", async () => {
   vi.mocked(getSchedule).mockRejectedValue(new Error("500"));
   show();
   await waitFor(() => expect(getSchedule).toHaveBeenCalled());
-  await screen.findByRole("button", { name: "Choose schedule" });
+  await screen.findByRole("button", { name: "Schedules" });
   expect(getTerm).not.toHaveBeenCalled();
 });
 

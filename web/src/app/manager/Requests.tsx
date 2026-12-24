@@ -39,7 +39,7 @@ export default function Requests({ onApproved }: { onApproved: () => void }) {
   if (claims.length === 0 && !failed) return null;
   return (
     <section className="mb-10 max-w-3xl">
-      <h2 className="mb-2.5 text-[15px] font-bold">Requests</h2>
+      <h2 className="mb-2.5 text-[15px] font-semibold tracking-[-0.01em]">Requests</h2>
       {failed && (
         <LoadError onRetry={() => void load()}>The requests could not be loaded.</LoadError>
       )}
