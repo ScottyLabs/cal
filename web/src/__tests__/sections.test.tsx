@@ -201,7 +201,7 @@ it("draws each campus on its own, on its own clock, and dates minis", async () =
   expect(weeks()).toHaveLength(1);
   fireEvent.click(button("Sections in Doha"));
   const [pittsburgh, qatar] = weeks();
-  expect(qatar).toHaveTextContent("Doha, GMT+3This week");
+  expect(qatar).toHaveTextContent("DohaThis week, GMT+3");
   expect(within(pittsburgh!).queryByRole("button", { name: /^Section W/ })).toBeNull();
   expect(
     within(qatar!).getByRole("button", { name: "Section W, Mon 2:30 - 3:20 PM" }),

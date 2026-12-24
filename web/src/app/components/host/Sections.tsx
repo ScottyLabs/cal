@@ -60,11 +60,7 @@ export default function Sections({ orgId, terms, size, help }: Props) {
     const shown = [main, ...elsewhere.filter(({ campus }) => asked.includes(campus))];
     return [
       ...shown.map((week) => {
-        const name = [
-          terms.length > 1 && semesterName(semester),
-          week !== main && week.campus,
-          otherZone(week.timezone),
-        ];
+        const name = [terms.length > 1 && semesterName(semester), week !== main && week.campus];
         return (
           <Week
             key={`${semester} ${week.campus}`}
@@ -99,7 +95,7 @@ type WeekProps = {
   semester: string;
   week: CourseWeek;
   size: Size;
-  /** "Spring 2027" or "Doha, GMT+3", where it is not the only one. */
+  /** "Spring 2027" or "Doha", where it is not the only one. */
   name?: string;
   help?: HelpHours[];
   /** With several semesters, a course can be taken in one and not in the other. */
@@ -147,7 +143,9 @@ function Week({ orgId, semester, week, size, name, help, canLeave }: WeekProps) 
     choices.some(({ sections }) => !sections.some((section) => chosen.includes(section.name)));
   const title = name ?? (isOpen ? "Choose your section" : "Every section");
   const when = isNow ? "This week" : isPage ? `Week of ${formatDay(sunday)}` : undefined;
-  const note = when ?? (name ? undefined : semesterName(semester));
+  const about = when ?? (name ? undefined : semesterName(semester));
+  // The hours are on the clock of the campus, which can be another one than that of the person looking.
+  const note = [about, otherZone(week.timezone)].filter(Boolean).join(", ");
   const count = (kind: string) =>
     week.kinds.find((other) => other.name === kind)?.sections.length ?? 0;
 
@@ -187,7 +185,7 @@ function Week({ orgId, semester, week, size, name, help, canLeave }: WeekProps) 
 
   return (
     <section className={isPage ? "mt-8 first:mt-0" : "mt-[26px] first:mt-0"}>
-      {(!isPage || name || !isNow) && (
+      {(!isPage || name || !isNow || note !== when) && (
         <h2
           className={`flex gap-3 font-semibold ${isPage ? "mb-4 text-15" : "mb-[13px] text-13 leading-[18px]"}`}
         >
