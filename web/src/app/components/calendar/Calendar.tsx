@@ -63,10 +63,12 @@ export default function Calendar() {
     inView && dayKey(first),
     dayKey(addDays(first, days.length)),
   );
-  const visible = useMemo(
-    () => sessions.filter((session) => isVisible(session, { followed, host, selected })),
-    [sessions, followed, host, selected],
-  );
+  const visible = useMemo(() => {
+    const classes = sessions.filter(({ kind, going }) => kind === "class" && going);
+    const campuses = new Set(classes.map(({ campus }) => campus));
+    const view = { followed, host, campuses, selected };
+    return sessions.filter((session) => isVisible(session, view));
+  }, [sessions, followed, host, selected]);
   const openKind = open?.kind;
   const shown = useMemo(() => {
     // Office hours are on most days. They step aside for free time, for another course, and in a month.

@@ -1,11 +1,12 @@
 "use client";
 
 import { type ReactNode, useEffect, useRef } from "react";
-import { FiMaximize2, FiX } from "react-icons/fi";
+import { FiMaximize2 } from "react-icons/fi";
 import Link from "next/link";
 import { useOpen } from "../../hooks/useOpen";
 import { pathOf } from "../../utils/open";
 import Button from "../ui/Button";
+import Icon from "../ui/Icon";
 
 type Props = { label: string; children: ReactNode };
 
@@ -46,19 +47,13 @@ export default function Panel({ label, children }: Props) {
             href={path}
             aria-label="Open the full page"
             title="Open the full page"
-            className="flex h-8 w-8 items-center justify-center rounded-[7px] text-faint hover:bg-fill hover:text-ink max-md:h-11 max-md:w-11"
+            className="flex h-8 w-8 items-center justify-center rounded-[7px] text-faint hover:bg-fill hover:text-ink max-md:h-10 max-md:w-10"
           >
             <FiMaximize2 aria-hidden size={14} />
           </Link>
         )}
-        <Button
-          variant="quiet"
-          size="icon"
-          aria-label="Close"
-          className="max-md:h-11 max-md:w-11"
-          onClick={close}
-        >
-          <FiX aria-hidden size={17} />
+        <Button variant="faint" size="icon" aria-label="Close" onClick={close}>
+          <Icon name="close" />
         </Button>
       </div>
       <div className="no-scrollbar h-full overflow-y-auto px-5 pb-7 pt-4 max-md:px-[18px] max-md:pb-10">

@@ -1,33 +1,27 @@
 "use client";
 
 import Link from "next/link";
-import { useTheme } from "next-themes";
-import { FiMoon, FiSun } from "react-icons/fi";
-import Button from "./ui/Button";
+import { signInUrl } from "~/context/AuthContext";
+import ThemeButton from "./frame/ThemeButton";
+import { buttonClass } from "./ui/Button";
 
-export default function SignedOutNav() {
-  const { resolvedTheme, setTheme } = useTheme();
-
+/** The top of what people see before they sign in. `returnTo` adds the button for it, and is where that leads back to. */
+export default function SignedOutNav({ returnTo }: { returnTo?: string }) {
   return (
     <nav
       aria-label="Main"
-      className="flex h-14 flex-shrink-0 items-center justify-between border-b border-line pl-4 pr-1 md:px-6"
+      className="flex h-[54px] flex-shrink-0 items-center gap-2 pl-[18px] pr-2 md:pl-5 md:pr-3"
     >
-      <Link href="/" className="flex items-center gap-2 rounded-lg font-medium">
-        <img src="/newLogo.png" alt="" className="h-7 w-7 object-contain" />
-        CMUCal
+      <Link href="/" className="flex h-10 items-center gap-[9px] rounded-[7px]">
+        <img src="/logo.svg" alt="" className="h-[21px] w-[21px]" />
+        <span className="text-[15px] font-bold tracking-[-0.01em] [font-stretch:92%]">CMU Cal</span>
       </Link>
-      <Button
-        variant="quiet"
-        size="icon"
-        aria-label="Toggle dark mode"
-        className="max-md:h-11 max-md:w-11"
-        onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}
-      >
-        {/* The server does not know the theme, but the class on the page does. */}
-        <FiMoon size={18} className="dark:hidden" />
-        <FiSun size={18} className="hidden dark:block" />
-      </Button>
+      <ThemeButton />
+      {returnTo && (
+        <a href={signInUrl(returnTo)} className={buttonClass({ variant: "primary" })}>
+          Sign in
+        </a>
+      )}
     </nav>
   );
 }

@@ -14,11 +14,11 @@ import { belongsTo, endOf, hasHours, type Session, startOf } from "../../utils/s
 import { isUndecided } from "../../utils/sections";
 import { getCounts, shortName } from "../../utils/api/organizations";
 import { weekday } from "../calendar/DayNumber";
-import GlobalSearch from "../GlobalSearch";
 import { ClubLogo, CourseNumber } from "../host/HostMark";
 import OpenLink from "../OpenLink";
+import GlobalSearch from "../search/GlobalSearch";
 import Icon from "../ui/Icon";
-import Account from "./Account";
+import { Account } from "./Account";
 import { PLACES, placeOf } from "./places";
 import ThemeButton from "./ThemeButton";
 

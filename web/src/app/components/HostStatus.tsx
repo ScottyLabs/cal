@@ -2,8 +2,8 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { FiCheck } from "react-icons/fi";
 import { useAuth } from "~/context/AuthContext";
+import Icon from "./ui/Icon";
 import type { HostKind, HostStanding } from "../utils/types";
 import ClaimDialog from "./ClaimDialog";
 
@@ -14,7 +14,7 @@ const WORDS: Record<HostKind, { people: string; ask: string }> = {
 };
 
 const ACTION =
-  "rounded text-accent-text underline-offset-2 enabled:hover:underline disabled:text-muted max-md:py-3";
+  "rounded text-ink underline decoration-line-strong underline-offset-2 hover:decoration-current disabled:text-muted disabled:no-underline max-md:py-3";
 
 type Props = { host: HostStanding & { org_id: number; name: string }; kind: HostKind };
 
@@ -30,10 +30,7 @@ export default function HostStatus({ host, kind }: Props) {
     return (
       <Line>
         You run this
-        <Link
-          href={`/manager?org=${host.org_id}`}
-          className="rounded text-accent-text underline-offset-2 hover:underline max-md:py-3"
-        >
+        <Link href={`/manager?org=${host.org_id}`} className={ACTION}>
           Manage
         </Link>
       </Line>
@@ -43,7 +40,7 @@ export default function HostStatus({ host, kind }: Props) {
     return (
       <Line>
         <span>
-          <FiCheck aria-hidden size={14} className="mr-1 inline align-[-2px]" />
+          <Icon name="check" className="mr-1 inline align-[-2px]" />
           Run by {people} on CMU Cal
         </span>
       </Line>
@@ -75,7 +72,5 @@ export default function HostStatus({ host, kind }: Props) {
 }
 
 function Line({ children }: { children: React.ReactNode }) {
-  return (
-    <div className="flex flex-wrap items-center gap-x-3 text-[13px] text-muted">{children}</div>
-  );
+  return <div className="flex flex-wrap items-center gap-x-3 text-muted">{children}</div>;
 }
