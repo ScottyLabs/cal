@@ -17,3 +17,15 @@ export const daysFrom = (start: Date, count: number) =>
 /** The six weeks a month view shows. */
 export const monthStart = (date: Date) =>
   startOfWeek(new Date(date.getFullYear(), date.getMonth(), 1));
+
+const DAY = 24 * 60;
+
+/** How long after the start of `day` it is, on the clock. Below zero or above 1440 on another day. */
+export function minutesOn(day: Date, date: Date) {
+  const midnight = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+  const days = Math.round((midnight.getTime() - day.getTime()) / (DAY * 60_000));
+  return days * DAY + date.getHours() * 60 + date.getMinutes();
+}
+
+export const timeOn = (day: Date, minutes: number) =>
+  new Date(day.getFullYear(), day.getMonth(), day.getDate(), 0, minutes);
