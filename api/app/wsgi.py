@@ -36,6 +36,8 @@ def main():
         "workers": int(os.getenv("WEB_CONCURRENCY", "2")),
         "threads": int(os.getenv("GTHREADS", "4")),
         "timeout": int(os.getenv("TIMEOUT", "120")),
+        # Kennel waits 10 seconds for the old version to stop. If it takes longer, the deploy fails and the old version comes back.
+        "graceful_timeout": 6,
         "accesslog": "-",
         "errorlog": "-",
         # In the workers, because threads of this process do not survive the fork.
