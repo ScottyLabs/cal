@@ -139,4 +139,3 @@ export function Ghost({ session, style }: { session: Session; style: CSSProperti
     </div>
   );
 }
-

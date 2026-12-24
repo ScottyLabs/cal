@@ -21,16 +21,8 @@ type Props = {
 export default function WeekStrip({ days, day, sessions, onDay, onWeek }: Props) {
   const swipe = useSwipe(onWeek);
   return (
-    <div
-      className="flex flex-shrink-0 touch-pan-y border-b border-line px-1.5 pb-2"
-      {...swipe}
-    >
-      <button
-        type="button"
-        aria-label="Previous week"
-        className={ARROW}
-        onClick={() => onWeek(-1)}
-      >
+    <div className="flex flex-shrink-0 touch-pan-y border-b border-line px-1.5 pb-2" {...swipe}>
+      <button type="button" aria-label="Previous week" className={ARROW} onClick={() => onWeek(-1)}>
         <FiChevronLeft aria-hidden size={18} />
       </button>
       {days.map((date) => (

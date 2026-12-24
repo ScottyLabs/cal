@@ -63,9 +63,7 @@ export default function DayList({ day, sessions }: { day: Date; sessions: Sessio
   const isAllFree = isFree && !isToday;
   const toRow = (entry: Entry, i: number, list: Entry[]) => {
     if (entry.kind === "free") {
-      return (
-        <FreeRow key={`free/${entry.start}`} day={day} entry={entry} isAllDay={isAllFree} />
-      );
+      return <FreeRow key={`free/${entry.start}`} day={day} entry={entry} isAllDay={isAllFree} />;
     }
     const before = list[i - 1];
     return (

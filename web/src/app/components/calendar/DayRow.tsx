@@ -65,7 +65,9 @@ export default function DayRow({ sessions, time, isSameTime, overlap }: Props) {
       >
         <OpenLink
           to={
-            sessions.length > 1 ? { kind: "course", number: courseNumber(session) } : openOf(session)
+            sessions.length > 1
+              ? { kind: "course", number: courseNumber(session) }
+              : openOf(session)
           }
           className="flex min-w-0 flex-1 items-center gap-[11px] rounded-[5px] py-2 pl-2.5"
         >
@@ -110,6 +112,4 @@ export default function DayRow({ sessions, time, isSameTime, overlap }: Props) {
 }
 
 export const timeOf = (session: Session, day: Date) =>
-  hasHours(session)
-    ? formatStart(startOf(session) < day ? day : startOf(session))
-    : "All day";
+  hasHours(session) ? formatStart(startOf(session) < day ? day : startOf(session)) : "All day";

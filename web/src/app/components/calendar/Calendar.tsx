@@ -70,8 +70,7 @@ export default function Calendar() {
   // The strip of a phone shows the week of its day.
   const daysShown = view === "day" && !isPhone ? [day] : days;
   const isEmpty = !shown.some(
-    (session) =>
-      startOf(session) < addDays(daysShown.at(-1)!, 1) && endOf(session) > daysShown[0]!,
+    (session) => startOf(session) < addDays(daysShown.at(-1)!, 1) && endOf(session) > daysShown[0]!,
   );
   const nextClass = useNextClass(daysShown.at(-1)!);
 

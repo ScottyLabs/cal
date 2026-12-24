@@ -57,7 +57,8 @@ export default function FreePanel({ day, start, end }: Free & { day: string }) {
                   sessions={sessions}
                   time={timeOf(sessions[0]!, date)}
                   isSameTime={
-                    i > 0 && startOf(items[i - 1]![0]!).getTime() === startOf(sessions[0]!).getTime()
+                    i > 0 &&
+                    startOf(items[i - 1]![0]!).getTime() === startOf(sessions[0]!).getTime()
                   }
                 />
               ))}

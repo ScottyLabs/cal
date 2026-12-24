@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef } from "react";
 import { useCalendar } from "~/context/CalendarContext";
 import { useNow } from "../../hooks/useNow";
 import { useOpen } from "../../hooks/useOpen";
-import { formatDay, formatStart } from "../../utils/calendarUtils";
+import { formatStart } from "../../utils/calendarUtils";
 import { dayKey, minutesOn, timeOn } from "../../utils/days";
 import { keyOf, type Session } from "../../utils/session";
 import DayColumn, { down } from "./DayColumn";

@@ -25,9 +25,7 @@ type Props = { days: Date[]; month: number; sessions: Session[]; onDay: (day: Da
 export default function MonthGrid({ days, month, sessions, onDay }: Props) {
   const { host } = useCalendar();
   // Office hours are on most days, so they are only here for the course that is open.
-  const listed = sessions.filter(
-    (session) => !isOpenHelp(session) || belongsTo(session) === host,
-  );
+  const listed = sessions.filter((session) => !isOpenHelp(session) || belongsTo(session) === host);
 
   return (
     <div className="flex h-full flex-col">

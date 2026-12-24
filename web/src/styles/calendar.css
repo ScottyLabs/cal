@@ -60,7 +60,8 @@
 }
 
 .session.is-open {
-  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--host, rgb(var(--ink))) 50%, rgb(var(--surface)));
+  box-shadow: inset 0 0 0 1px
+    color-mix(in oklab, var(--host, rgb(var(--ink))) 50%, rgb(var(--surface)));
   @apply bg-surface text-muted;
 }
 
@@ -309,11 +310,7 @@
 .free-time:hover,
 .free-time:focus-visible,
 .free-time.is-chosen {
-  background: repeating-linear-gradient(
-    135deg,
-    rgb(var(--ink) / 0.09) 0 1px,
-    transparent 1px 6px
-  );
+  background: repeating-linear-gradient(135deg, rgb(var(--ink) / 0.09) 0 1px, transparent 1px 6px);
 }
 
 .free-time:hover span,
@@ -329,11 +326,7 @@
 
 /* The free time of a list, which has no hours to be drawn against. */
 .free-row {
-  background: repeating-linear-gradient(
-    135deg,
-    rgb(var(--ink) / 0.07) 0 1px,
-    transparent 1px 6px
-  );
+  background: repeating-linear-gradient(135deg, rgb(var(--ink) / 0.07) 0 1px, transparent 1px 6px);
 }
 
 /* Another day or week comes from the side it is on. */

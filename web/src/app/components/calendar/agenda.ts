@@ -1,12 +1,5 @@
 import { dayKey, minutesOn } from "../../utils/days";
-import {
-  belongsTo,
-  endOf,
-  hasHours,
-  overlapOf,
-  type Session,
-  startOf,
-} from "../../utils/session";
+import { belongsTo, endOf, hasHours, overlapOf, type Session, startOf } from "../../utils/session";
 import { type Free, freeOn } from "./free";
 import { allDayOn, during, foldHelp, isOpenHelp, type Item } from "./placement";
 
@@ -41,9 +34,7 @@ export function agendaOf(sessions: Session[], day: Date, { now, followed }: Opti
         end: minutesOn(day, endOf(session)),
         overlap: session.going ? undefined : overlapOf(session, sessions),
       })),
-    ...foldHelp(there.filter(isOpenHelp), day).map(
-      (item): Entry => ({ kind: "session", ...item }),
-    ),
+    ...foldHelp(there.filter(isOpenHelp), day).map((item): Entry => ({ kind: "session", ...item })),
     ...freeOn(sessions, day, now).map((free): Entry => ({
       kind: "free",
       ...free,
@@ -51,8 +42,7 @@ export function agendaOf(sessions: Session[], day: Date, { now, followed }: Opti
     })),
   ].sort((a, b) => a.start - b.start || rank(a) - rank(b));
 
-  const isUnderWay = (entry: Entry) =>
-    isToday && entry.kind === "session" && entry.start <= passed;
+  const isUnderWay = (entry: Entry) => isToday && entry.kind === "session" && entry.start <= passed;
   const next = isToday
     ? going
         .filter((session) => startOf(session) > now)
