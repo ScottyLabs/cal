@@ -17,7 +17,7 @@ export const freeAt = ({ free, start }: FreeTimes, at: Date): number | undefined
   return free[Math.floor(minutes / (24 * 60))]?.[Math.floor((minutes % (24 * 60)) / SLOT)];
 };
 
-export type Suggestion = { start: Date; end: Date; count: number };
+type Suggestion = { start: Date; end: Date; count: number };
 
 /** The best time of the three best days that are left in the week, where the person who hosts is free too. */
 export function bestTimes(times: FreeTimes, minutes: number, sessions: Session[], now: Date) {
