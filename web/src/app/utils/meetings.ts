@@ -8,7 +8,7 @@ import type { EventOccurrence, Series } from "./types";
 export interface Meeting<T> {
   next: T;
   events: T[];
-  /** "Tuesdays and Thursdays", "7:00 - 9:00 PM"; an all-day event has no hours. */
+  /** "Tuesdays and Thursdays", "7 - 9 PM"; an all-day event has no hours. */
   rhythm: { days: string; hours?: string }[];
   /** The times that follow no rhythm. */
   dates: string[];

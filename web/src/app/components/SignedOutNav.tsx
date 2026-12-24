@@ -12,9 +12,9 @@ export default function SignedOutNav({ returnTo }: { returnTo?: string }) {
       aria-label="Main"
       className="flex h-[54px] flex-shrink-0 items-center gap-2 pl-[18px] pr-2 md:pl-5 md:pr-3"
     >
-      <Link href="/" className="flex h-10 items-center gap-[9px] rounded-[7px]">
+      <Link href="/" className="flex h-10 items-center gap-[9px] rounded-control">
         <img src="/logo.svg" alt="" className="h-[21px] w-[21px]" />
-        <span className="text-[15px] font-bold tracking-[-0.01em] [font-stretch:92%]">CMU Cal</span>
+        <span className="text-15 font-bold tracking-snug narrow">CMU Cal</span>
       </Link>
       <ThemeButton />
       {returnTo && (

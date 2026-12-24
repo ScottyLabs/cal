@@ -24,7 +24,7 @@ export default function ClaimDialog({ host, suggestion = "", onSent, onClose }: 
   const [note, setNote] = useState("");
 
   const explain = (failure: unknown) => {
-    const { error, org } = refusal(failure, "Could not send. Try again.");
+    const { error, org } = refusal(failure, "Couldn't send your request. Try again.");
     if (!org) return error;
     return (
       <>
@@ -34,7 +34,7 @@ export default function ClaimDialog({ host, suggestion = "", onSent, onClose }: 
           className="underline underline-offset-2"
           onClick={onClose}
         >
-          Open its page
+          View page
         </Link>
       </>
     );
@@ -42,8 +42,8 @@ export default function ClaimDialog({ host, suggestion = "", onSent, onClose }: 
 
   return (
     <FormModal
-      title={host ? `Run ${host.name}` : "Add a club"}
-      submit="Send"
+      title={host ? `Manage ${host.name}` : "Add a club"}
+      submit="Send request"
       disabled={!(host || name.trim()) || !note.trim()}
       onFail={explain}
       onClose={onClose}
@@ -53,7 +53,7 @@ export default function ClaimDialog({ host, suggestion = "", onSent, onClose }: 
       }}
     >
       {!host && (
-        <Field label="Name of the club">
+        <Field label="Club name">
           {(control) => (
             <input
               {...control}
@@ -83,8 +83,8 @@ export default function ClaimDialog({ host, suggestion = "", onSent, onClose }: 
       </Field>
       <p className="text-muted">
         {host
-          ? "We check your name, email and role. Then you can add its events."
-          : "We check your name, email and role. Then the club is listed, and you can add its events."}
+          ? "We'll review your request. Once approved, you can add events and invite others to help."
+          : "We'll review the club before listing it. Once approved, you can add events."}
       </p>
     </FormModal>
   );

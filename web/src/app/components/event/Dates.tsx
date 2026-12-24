@@ -90,7 +90,7 @@ export function AlsoFrom({ session, host }: { session: Session; host: OrgSummary
 
   const isThisWeek = (date: Date) => date < addDays(today, 7);
   return (
-    <Part title={`Also from ${host.name}`}>
+    <Part title={`More from ${host.name}`}>
       <ul className={ROWS}>
         {planned.map((series) => {
           const other =
@@ -128,7 +128,7 @@ export function MoreDates({ page }: { page: EventPage }) {
           <li key={start}>
             <OpenLink
               to={{ kind: "event", id, day }}
-              className="flex h-[29px] items-center rounded-[7px] bg-fill px-2.5 hover:bg-fill-strong max-md:h-10 max-md:px-3"
+              className="flex h-[29px] items-center rounded-control bg-fill px-2.5 hover:bg-fill-strong max-md:h-10 max-md:px-3"
             >
               {formatDay(new Date(start))}
             </OpenLink>

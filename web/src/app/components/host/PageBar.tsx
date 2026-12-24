@@ -5,7 +5,7 @@ import { useAuth } from "~/context/AuthContext";
 import Icon from "../ui/Icon";
 
 const LINK =
-  "inline-flex h-8 items-center gap-1.5 rounded-[7px] px-[11px] font-[550] transition-colors hover:bg-fill";
+  "inline-flex h-8 items-center gap-1.5 rounded-control px-[11px] font-medium transition-colors hover:bg-fill";
 
 type Props = {
   list: "Courses" | "Clubs";

@@ -13,10 +13,8 @@ export default function OwnEvent() {
   const [day, hours] = timesOf(selected);
   return (
     <>
-      <h2 className="break-words pr-8 text-[22px] font-bold leading-6 tracking-[-0.02em] [font-stretch:88%] [text-wrap:balance]">
-        {selected.title}
-      </h2>
-      <p className="mt-1.5 font-medium text-muted">Your Google Calendar</p>
+      <h2 className="title break-words pr-8">{selected.title}</h2>
+      <p className="mt-1.5 font-medium text-muted">From your Google Calendar</p>
       <div className="mt-4 grid gap-[11px]">
         <Fact icon="clock">
           <b className="block font-semibold text-ink">{day}</b>

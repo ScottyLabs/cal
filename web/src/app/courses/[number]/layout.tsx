@@ -13,7 +13,7 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   if (!isNumber(number)) notFound();
   const course = await fetchPublic<CourseSummary>(`/organizations/courses/${number}`);
   if (!course) return { title: number };
-  return previewOf(`${course.number} ${course.name}`, "Every section and all office hours.");
+  return previewOf(`${course.number} ${course.name}`, "Sections, times and office hours.");
 }
 
 export default async function CourseLayout({ children, params }: Params & { children: ReactNode }) {

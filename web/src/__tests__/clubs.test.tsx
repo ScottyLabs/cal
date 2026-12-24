@@ -184,8 +184,8 @@ describe("ClubsPage", () => {
     expect(screen.getByRole("button", { name: "Sports" })).toHaveAttribute("aria-pressed", "true");
 
     search("chess");
-    expect(await screen.findByText('No clubs match "chess".')).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Add it" })).toBeInTheDocument();
+    expect(await screen.findByText('No clubs match "chess"')).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Add a club" })).toBeInTheDocument();
   });
 
   it("opens a club beside the list", async () => {

@@ -23,7 +23,7 @@ import { PLACES, placeOf } from "./places";
 import ThemeButton from "./ThemeButton";
 
 const HOUR = 3_600_000;
-const NEXT = "text-xs leading-[17px] text-muted";
+const NEXT = "text-12 leading-[17px] text-muted";
 
 /** When something of a host is next: "25 min", "3 PM" today, "Thu 3 PM" later. */
 function Next({ session, now }: { session?: Session; now: Date }) {
@@ -58,12 +58,12 @@ function useNextOfHosts(now: Date) {
 
 function SectionTitle({ title, href, add }: { title: string; href: string; add: string }) {
   return (
-    <div className="mb-1.5 mt-[22px] flex h-5 items-center text-[12px] text-faint">
+    <div className="mb-1.5 mt-[22px] flex h-5 items-center text-12 text-faint">
       <h2>{title}</h2>
       <Link
         href={href}
         aria-label={add}
-        className="-m-1.5 ml-auto rounded-[7px] p-1.5 hover:text-ink"
+        className="-m-1.5 ml-auto rounded-control p-1.5 hover:text-ink"
       >
         <Icon name="plus" />
       </Link>
@@ -72,7 +72,7 @@ function SectionTitle({ title, href, add }: { title: string; href: string; add: 
 }
 
 const ROW =
-  "-mx-1.5 flex items-center gap-[13px] rounded-[7px] p-1.5 hover:bg-fill aria-[current=true]:bg-fill-strong";
+  "group -mx-1.5 flex items-center gap-[13px] rounded-control p-1.5 hover:bg-fill aria-[current=true]:bg-fill-strong";
 
 /** Where to go, and the courses and clubs the person follows with what is next in each. */
 export default function Sidebar() {
@@ -90,11 +90,9 @@ export default function Sidebar() {
   return (
     <aside className="no-scrollbar flex min-h-0 flex-col overflow-y-auto pb-1 pl-3.5 pr-3 pt-1.5">
       <div className="flex h-[38px] flex-shrink-0 items-center">
-        <Link href="/" className="flex items-center gap-[9px] rounded-[7px]">
+        <Link href="/" className="flex items-center gap-[9px] rounded-control">
           <img src="/logo.svg" alt="" className="h-[21px] w-[21px]" />
-          <span className="text-[15px] font-bold tracking-[-0.01em] [font-stretch:92%]">
-            CMU Cal
-          </span>
+          <span className="text-15 font-bold tracking-snug narrow">CMU Cal</span>
         </Link>
         <ThemeButton />
       </div>
@@ -107,11 +105,11 @@ export default function Sidebar() {
             key={href}
             href={href}
             aria-current={placeOf(pathname) === href ? "page" : undefined}
-            className="flex h-[31px] items-center gap-2.5 rounded-[7px] text-[13.5px] font-medium text-muted hover:text-ink aria-[current=page]:font-[650] aria-[current=page]:text-ink"
+            className="flex h-[31px] items-center gap-2.5 rounded-control text-14 font-medium text-muted hover:text-ink aria-[current=page]:font-semibold aria-[current=page]:text-ink"
           >
             <Icon name={icon} strokeWidth={placeOf(pathname) === href ? 2 : 1.5} />
             {label}
-            <span className="ml-auto text-[12px] font-normal text-faint">
+            <span className="ml-auto text-12 font-normal text-faint">
               {countOf[href]?.toLocaleString()}
             </span>
           </Link>
@@ -131,7 +129,7 @@ export default function Sidebar() {
               >
                 <span className="min-w-0 flex-1">
                   <CourseNumber id={course.org_id} number={number} size={17} className="block" />
-                  <span className="mt-px block truncate text-xs leading-[15px] text-faint">
+                  <span className="mt-px block truncate text-12 leading-[15px] text-faint group-aria-[current=true]:text-muted">
                     {isUndecided(course)
                       ? "Choose your section"
                       : course.name.slice(number.length + 1)}

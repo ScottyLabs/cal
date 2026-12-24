@@ -6,6 +6,7 @@ export interface Org {
   description?: string;
   type: "COURSE" | "CLUB" | "ACADEMIC";
   tags?: string[];
+  logo?: string | null;
 }
 
 export interface AdminInOrg {

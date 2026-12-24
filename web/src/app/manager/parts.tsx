@@ -19,7 +19,7 @@ export function Section({ title, hint, action, children }: SectionProps) {
   return (
     <section className="mt-9">
       <div className="flex min-h-8 items-center justify-between gap-4">
-        <h3 className="text-[15px] font-semibold tracking-[-0.01em]">{title}</h3>
+        <h3 className="heading">{title}</h3>
         {action}
       </div>
       {hint && <p className="text-muted">{hint}</p>}

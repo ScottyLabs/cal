@@ -5,14 +5,14 @@ import OpenLink from "../OpenLink";
 import type { EventData } from "./useEvent";
 
 export const LINK =
-  "inline-flex items-center font-medium text-muted underline-offset-[3px] hover:text-ink hover:underline";
+  "tap inline-flex items-center font-medium text-muted underline-offset-[3px] hover:text-ink hover:underline";
 
 type Props = { event: EventData; size: "panel" | "page" };
 
 /** Who holds it. */
 export default function Host({ event: { session, isHosting }, size }: Props) {
   const isPage = size === "page";
-  const style = isPage ? "mb-2.5 gap-[9px] text-[15px] leading-[18px]" : "mt-1.5";
+  const style = isPage ? "mb-2.5 gap-[9px] text-15 leading-[18px]" : "mt-1.5";
   if (isHosting && !isPage) return null;
 
   const isClub = shortName(session.host) === session.host;

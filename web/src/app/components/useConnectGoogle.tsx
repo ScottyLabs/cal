@@ -77,7 +77,7 @@ export function useConnectGoogle() {
       setIsOpen(true);
     }
     void load().then((result) => {
-      if (isBack && result === "none") setNotice("Google Calendar was not connected.");
+      if (isBack && result === "none") setNotice("Google Calendar wasn't connected.");
       if (!isBack && result === "expired") {
         toast({
           message: "Google Calendar stopped syncing",
@@ -99,7 +99,7 @@ export function useConnectGoogle() {
         .catch(() => {
           if (!current) return;
           toast({
-            message: "Could not load your Google events",
+            message: "Couldn't load your Google events",
             action: { label: "Try again", onClick: show },
           });
         });
@@ -125,9 +125,9 @@ export function useConnectGoogle() {
       setIsGoogleConnected(false);
       setGcalEvents([]);
       setConnection("none");
-      setNotice("Disconnected. The CMUCal calendar is still in your Google account.");
+      setNotice("Disconnected. You can delete the CMUCal calendar in Google Calendar.");
     } catch {
-      setNotice("Could not disconnect. Try again.");
+      setNotice("Couldn't disconnect. Try again.");
     } finally {
       setIsDisconnecting(false);
     }
@@ -162,8 +162,8 @@ export function useConnectGoogle() {
       title: "Reconnect Google Calendar",
       body: (
         <p>
-          The connection to your Google account ended, so the CMUCal calendar there is no longer
-          kept up to date.
+          Your Google account was disconnected. Reconnect it to keep your CMUCal calendar up to
+          date.
         </p>
       ),
       footer: (
@@ -181,8 +181,8 @@ export function useConnectGoogle() {
       title: "Google Calendar",
       body: (
         <>
-          <p>Connected. What you go to is in the CMUCal calendar of your Google account.</p>
-          <h3 className="mb-1 mt-5 font-semibold">Show next to your classes</h3>
+          <p>Your classes and events sync to the CMUCal calendar in your Google account.</p>
+          <h3 className="mb-1 mt-5 font-semibold">Show these calendars in CMU Cal</h3>
           {calendars.map((calendar) => (
             <label
               key={calendar.id}
@@ -212,7 +212,7 @@ export function useConnectGoogle() {
     },
     failed: {
       title: "Google Calendar",
-      body: <LoadError onRetry={load}>Could not reach Google Calendar.</LoadError>,
+      body: <LoadError onRetry={load}>Couldn't reach Google Calendar.</LoadError>,
     },
   };
   const { title, body, footer } = views[connection];

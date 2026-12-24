@@ -15,7 +15,7 @@ export default function SignedOutFrame({ children }: { children: ReactNode }) {
   return (
     <div className="flex h-full flex-col">
       <SignedOutNav returnTo={query ? `${pathname}?${query}` : pathname} />
-      <main className="relative min-h-0 flex-1 overflow-y-auto bg-surface md:mx-2 md:mb-2 md:rounded-[10px]">
+      <main className="relative min-h-0 flex-1 overflow-y-auto bg-surface md:mx-2 md:mb-2 md:rounded-sheet">
         {children}
       </main>
     </div>

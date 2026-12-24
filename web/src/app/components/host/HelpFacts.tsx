@@ -9,7 +9,7 @@ import type { Size } from "./HostWeek";
 /** One or two places, and more have no room here: each date says its own. */
 function placesOf(hours: HelpHours[]) {
   const places = [...new Set(hours.map(({ location }) => placeText(location)).filter(Boolean))];
-  return places.length > 2 ? "In several places" : places.join(", ");
+  return places.length > 2 ? "Multiple locations" : places.join(", ");
 }
 
 /** Office hours and tutoring of a normal week. */
@@ -17,7 +17,7 @@ export default function HelpFacts({ size, help }: { size: Size; help: HelpHours[
   if (help.length === 0) {
     return (
       <Fact size={size} label="Office hours">
-        <p className="text-muted">Not listed yet</p>
+        <p className="text-muted">Not posted yet</p>
       </Fact>
     );
   }

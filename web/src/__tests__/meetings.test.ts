@@ -30,7 +30,7 @@ describe("groupMeetings", () => {
       meeting("Pitch", `2027-${start}:00:00Z`),
     );
     expect(read(events)).toEqual([
-      { id: events[0]!.id, rhythm: ["Saturdays, 5:00 - 6:00 PM"], dates: [] },
+      { id: events[0]!.id, rhythm: ["Saturdays, 5 - 6 PM"], dates: [] },
     ]);
   });
 
@@ -49,8 +49,8 @@ describe("groupMeetings", () => {
       ),
     );
     expect(read(events)[0]!.rhythm).toEqual([
-      "Tuesdays and Thursdays, 7:00 - 9:00 PM",
-      "Saturdays, 5:00 - 6:00 PM",
+      "Tuesdays and Thursdays, 7 - 9 PM",
+      "Saturdays, 5 - 6 PM",
     ]);
   });
 
@@ -58,7 +58,7 @@ describe("groupMeetings", () => {
     const events = ["01-28", "02-11", "02-25", "03-25"].map((day) =>
       meeting("Printing", `2027-${day}T00:00:00Z`),
     );
-    expect(read(events)[0]!.rhythm).toEqual(["Every other Wednesday, 7:00 - 8:00 PM"]);
+    expect(read(events)[0]!.rhythm).toEqual(["Every other Wednesday, 7 - 8 PM"]);
   });
 
   it("lists the dates of what has no rhythm", () => {
@@ -71,9 +71,9 @@ describe("groupMeetings", () => {
       {
         id: events[0]!.id,
         rhythm: [],
-        dates: ["Tue, Jan 19, 12:00 - 1:00 PM", "Tue, Jan 26, 12:00 - 1:00 PM"],
+        dates: ["Tue, Jan 19, 12 - 1 PM", "Tue, Jan 26, 12 - 1 PM"],
       },
-      { id: events[2]!.id, rhythm: [], dates: ["Wed, Jan 27, 12:00 - 1:00 PM"] },
+      { id: events[2]!.id, rhythm: [], dates: ["Wed, Jan 27, 12 - 1 PM"] },
     ]);
   });
 });

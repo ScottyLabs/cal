@@ -27,16 +27,16 @@ export default function FeedbackModal({ title = "Send feedback", about, onClose 
       title={title}
       submit="Send"
       disabled={!message.trim() || tooLong}
-      onFail={() => "Could not send. Try again."}
+      onFail={() => "Couldn't send. Try again."}
       onClose={onClose}
       onSubmit={async () => {
         await apiPost("/users/feedback", { message, page: about ?? page });
-        toast({ message: "Feedback sent" });
+        toast({ message: "Thanks for the feedback" });
       }}
     >
       <Field
-        label="What is broken or missing?"
-        error={tooLong ? `${message.length} of ${MAX_LENGTH} characters` : null}
+        label="What can we improve?"
+        error={tooLong ? `${message.length} / ${MAX_LENGTH} characters` : null}
       >
         {(control) => (
           <textarea

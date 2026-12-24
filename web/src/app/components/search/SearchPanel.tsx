@@ -117,11 +117,13 @@ export default function SearchPanel({ onClose }: { onClose: () => void }) {
           setTerm(e.target.value);
         }}
         onKeyDown={onKeyDown}
-        className="block h-14 w-full border-b border-line bg-transparent px-5 text-[18px] text-ink placeholder:text-faint focus-visible:ring-0 focus-visible:ring-offset-0 max-md:text-base"
+        className="block h-14 w-full border-b border-line bg-transparent px-5 text-17 text-ink placeholder:text-faint focus-visible:ring-0 focus-visible:ring-offset-0 max-md:text-16"
       />
       {failed ? (
         <div className="px-5 py-2">
-          <LoadError onRetry={() => setAttempt(attempt + 1)}>Could not search.</LoadError>
+          <LoadError onRetry={() => setAttempt(attempt + 1)}>
+            Search isn't working right now.
+          </LoadError>
         </div>
       ) : (
         <div
@@ -144,10 +146,10 @@ export default function SearchPanel({ onClose }: { onClose: () => void }) {
                 // The page then opens in a new tab, and the search stays for the next one.
                 if (!e.metaKey && !e.ctrlKey) onClose();
               }}
-              className="flex items-center gap-3 rounded-md px-3.5 py-2 aria-selected:bg-fill-strong"
+              className="flex items-center gap-3 rounded-control px-3.5 py-2 aria-selected:bg-fill-strong"
             >
               {to.kind !== "course" && <HostMark {...host} size={24} />}
-              <span className="min-w-0 truncate font-[550]">
+              <span className="min-w-0 truncate font-medium">
                 {to.kind === "course" && (
                   <>
                     <CourseNumber id={host.id} number={to.number} size={16} />
@@ -164,7 +166,7 @@ export default function SearchPanel({ onClose }: { onClose: () => void }) {
       )}
       {!failed && found?.options.length === 0 && (
         <p role="status" className="px-5 py-5 text-muted">
-          Nothing found.
+          No results
         </p>
       )}
     </>

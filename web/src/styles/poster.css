@@ -2,7 +2,7 @@
 .poster {
   container-type: inline-size;
   aspect-ratio: 4 / 5;
-  @apply relative block w-full overflow-hidden rounded-[3px];
+  @apply relative block w-full overflow-hidden rounded;
 }
 
 .poster-tall {
@@ -45,7 +45,7 @@
   font-size: 6.2cqw;
   line-height: 1.16;
   font-stretch: 90%;
-  @apply absolute font-[650];
+  @apply absolute font-semibold;
 }
 
 .poster-mark {

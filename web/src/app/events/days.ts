@@ -12,10 +12,10 @@ import {
 } from "../utils/session";
 
 export const FILTERS = {
-  "": "Everything",
-  courses: "From your courses",
-  clubs: "From your clubs",
-  fits: "Fits your week",
+  "": "All",
+  courses: "Your courses",
+  clubs: "Your clubs",
+  fits: "Fits your schedule",
 };
 export type Filter = keyof typeof FILTERS;
 

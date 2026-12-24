@@ -29,10 +29,10 @@ export default function ClubRow({ club: { id, name, logo, next, about }, isOpen 
       <OpenLink
         to={{ kind: "club", id }}
         aria-current={isOpen}
-        className="min-w-0 break-words rounded text-[12.5px] leading-4 after:absolute after:inset-0 max-md:text-[13.5px] max-md:leading-[18px]"
+        className="min-w-0 break-words rounded text-13 leading-4 after:absolute after:inset-0 max-md:text-14 max-md:leading-[18px]"
       >
         <span
-          className={`block text-sm font-[650] leading-[17px] ${followed.has(id) ? "pr-[74px]" : "pr-[58px]"} max-md:text-[15.5px] max-md:leading-[19px] ${isOpen ? "underline underline-offset-[3px]" : ""}`}
+          className={`block text-14 font-semibold leading-[17px] ${followed.has(id) ? "pr-[74px]" : "pr-[58px]"} max-md:text-15 max-md:leading-[19px] ${isOpen ? "underline underline-offset-[3px]" : ""}`}
         >
           {name}
         </span>

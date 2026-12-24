@@ -34,6 +34,8 @@ export default function FormModal({
 
   const send = async (event: FormEvent) => {
     event.preventDefault();
+    // React passes it on to a form that this dialog was opened from, which would save too.
+    event.stopPropagation();
     setBusy(true);
     setProblem(null);
     try {

@@ -11,12 +11,14 @@
     --ink: 22 23 26;
     --muted: 91 93 102;
     --faint: 104 106 115;
-    --now: 196 18 48;
+    --now: 186 16 44;
     /* A host's color is mixed into the sheet, and its text into black or white. */
     --tint: 22%;
     --toward: #111216;
     --host-text: 42%;
     --number: 82%;
+    /* Of the two light ones, gold and sage. */
+    --number-light: 52%;
   }
 
   .dark {
@@ -27,15 +29,16 @@
     --ink: 241 241 243;
     --muted: 164 166 176;
     --faint: 139 141 152;
-    --now: 239 58 71;
+    --now: 243 84 96;
     --tint: 38%;
     --toward: #ffffff;
     --host-text: 28%;
     --number: 62%;
+    --number-light: 62%;
   }
 
   body {
-    @apply bg-canvas text-[13px] leading-[18px] text-ink max-md:text-sm;
+    @apply bg-canvas text-13 leading-[18px] text-ink max-md:text-14 max-md:leading-5;
     font-variant-numeric: tabular-nums;
   }
 
@@ -63,14 +66,18 @@
 
   .title {
     font-stretch: 88%;
-    letter-spacing: -0.022em;
     text-wrap: balance;
-    @apply text-2xl font-bold leading-[27px];
+    @apply text-24 font-bold leading-[27px] tracking-tight;
+  }
+
+  /* Over a part of a page. */
+  .heading {
+    @apply text-15 font-semibold leading-5 tracking-snug;
   }
 
   /* In the color of --host. */
   .host-number {
-    color: color-mix(in oklab, var(--host) var(--number), var(--toward));
+    color: color-mix(in oklab, var(--host) var(--number-of), var(--toward));
   }
 
   .host-tint {
@@ -81,6 +88,16 @@
   .host-full {
     background: var(--host);
     color: var(--on-host);
+  }
+
+  /* A word to tap on: the area around it is part of it. */
+  .tap {
+    @apply relative;
+  }
+
+  .tap::before {
+    content: "";
+    @apply absolute -inset-x-2 -inset-y-1.5 max-md:-inset-y-3;
   }
 
   .no-scrollbar {
@@ -102,6 +119,21 @@
 
   .palette {
     animation: palette 0.16s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+}
+
+@layer utilities {
+  /* Archivo gets narrower where there is less room. */
+  .narrow {
+    font-stretch: 88%;
+  }
+
+  .condensed {
+    font-stretch: 78%;
+  }
+
+  .compressed {
+    font-stretch: 72%;
   }
 }
 

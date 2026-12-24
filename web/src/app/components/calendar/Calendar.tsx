@@ -110,7 +110,7 @@ export default function Calendar() {
   if (failed) {
     body = (
       <div className="px-[22px] max-md:px-[18px]">
-        <LoadError onRetry={retry}>Could not load your calendar.</LoadError>
+        <LoadError onRetry={retry}>Couldn't load your calendar.</LoadError>
       </div>
     );
   } else if (view === "month") {
@@ -134,8 +134,8 @@ export default function Calendar() {
   }
 
   const nothing = isEmpty && !loading && !failed && (
-    <p className="mx-auto w-fit rounded-[7px] bg-surface px-3 py-2 text-muted">
-      Nothing in your {isPhoneDay ? "week" : view}
+    <p className="mx-auto w-fit rounded-control bg-surface px-3 py-2 text-muted">
+      No events this {isPhoneDay ? "week" : view}
       {nextClass && (
         <button
           type="button"

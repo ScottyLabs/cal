@@ -140,10 +140,10 @@ describe("events", () => {
     });
     const events = section("Events");
     expect(events.getAllByRole("listitem").map(text)).toEqual([
-      "GBMWednesdays, 6:00 - 7:00 PMNext Wed, Jan 14DH 1212",
+      "GBMWednesdays, 6 - 7 PMNext Wed, Jan 14DH 1212",
     ]);
 
-    fireEvent.click(events.getByRole("button", { name: "Past events" }));
+    fireEvent.click(events.getByRole("button", { name: "Show past events" }));
     expect(events.getAllByRole("listitem").map(text)[1]).toBe("SocialSat, Feb 1DH 1212");
   });
 
@@ -158,7 +158,7 @@ describe("events", () => {
 
     vi.mocked(deleteEvent).mockClear();
     dialog = await choose("GBM", "Remove all 3 dates");
-    expect(dialog.getByText(/All 3 upcoming dates of GBM are deleted/)).toBeInTheDocument();
+    expect(dialog.getByText(/All 3 upcoming dates of GBM will be removed/)).toBeInTheDocument();
     expect(deleteEvent).not.toHaveBeenCalled();
     fireEvent.click(dialog.getByRole("button", { name: "Remove" }));
     await waitFor(() =>
@@ -172,14 +172,14 @@ describe("events", () => {
       links: [link()],
     });
     const dialog = await choose("GBM", "Remove");
-    expect(dialog.getByText(/the next sync adds it back/)).toBeInTheDocument();
+    expect(dialog.getByText(/or it will come back/)).toBeInTheDocument();
   });
 
   it("offers both ways to begin when a club has no events", async () => {
     await open({ events: [] });
     const events = section("Events");
     fireEvent.click(events.getByRole("button", { name: "Link calendar" }));
-    const dialog = within(await screen.findByRole("dialog", { name: "Import calendar" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Link a calendar" }));
     fireEvent.click(dialog.getByRole("button", { name: "Cancel" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
 
@@ -221,17 +221,17 @@ describe("calendar links", () => {
         link({ id: 11, url: "https://a.edu/b.ics", active: false }),
       ],
     });
-    expect(section("Calendar links").getAllByRole("listitem").map(text)).toEqual([
+    expect(section("Linked calendars").getAllByRole("listitem").map(text)).toEqual([
       "origami@andrew.cmu.edu3 events, synced Sat, Dec 20, 3:14 PM",
       "a.edu/a.icsThis calendar is private. Last synced Sat, Dec 20, 3:14 PM.",
-      "a.edu/b.icsOff. Students do not see its 3 events.",
+      "a.edu/b.icsOff, 3 events hidden",
     ]);
   });
 
   it("asks before turning a calendar off, and says what students lose", async () => {
     await open({ links: [link()] });
     const dialog = await choose("origami@andrew.cmu.edu", "Turn off");
-    expect(dialog.getByText(/Students stop seeing its 3 events/)).toBeInTheDocument();
+    expect(dialog.getByText(/3 events will be hidden/)).toBeInTheDocument();
     expect(toggleCalendarSource).not.toHaveBeenCalled();
     fireEvent.click(dialog.getByRole("button", { name: "Turn off" }));
     await waitFor(() => expect(toggleCalendarSource).toHaveBeenCalledWith(2, 9));
@@ -265,8 +265,8 @@ describe("people", () => {
   it("says what each person can do", async () => {
     await open();
     expect(section("People").getAllByRole("listitem").map(text)).toEqual([
-      "me (you)Admin: everything, including people",
-      "jdoeManager of Meetings: its events and calendar links",
+      "me (you)Admin, full access",
+      "jdoeManager, Meetings only",
     ]);
   });
 
@@ -287,9 +287,9 @@ describe("people", () => {
   });
 
   it.each([
-    ["400 BAD REQUEST", "Nobody was added. Try again."],
-    ["403 FORBIDDEN", "You no longer have access to do this. Ask one of its admins."],
-    ["Network Error", "CMU Cal could not be reached. Check your connection, then try again."],
+    ["400 BAD REQUEST", "Couldn't add anyone. Try again."],
+    ["403 FORBIDDEN", "You no longer have access. Ask an admin of this page."],
+    ["Network Error", "Couldn't connect. Check your internet and try again."],
   ])("turns %s into a sentence", async (message, sentence) => {
     vi.mocked(bulkCreateAdmins).mockRejectedValue(new Error(message));
     await open();
@@ -301,7 +301,7 @@ describe("people", () => {
     await open();
     await add("acarnegi, joe@gmail.com");
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "joe@gmail.com is not an Andrew ID. Use the part before @andrew.cmu.edu.",
+      "joe@gmail.com is not an Andrew ID. Enter the part before @andrew.cmu.edu.",
     );
     expect(bulkCreateAdmins).not.toHaveBeenCalled();
   });
@@ -309,7 +309,7 @@ describe("people", () => {
   it("does not let the only admin leave", async () => {
     await open();
     const dialog = await choose("me", "Leave");
-    expect(dialog.getByText(/has to be one admin/)).toBeInTheDocument();
+    expect(dialog.getByText(/at least one admin/)).toBeInTheDocument();
     expect(dialog.getByRole("button", { name: "Leave" })).toBeDisabled();
   });
 
@@ -332,7 +332,7 @@ it("says that removing a category deletes what is in it and who loses access", a
   });
   const dialog = await choose("Meetings", "Remove");
   expect(dialog.getByText(/4 events and 1 calendar link/)).toBeInTheDocument();
-  expect(dialog.getByText(/jdoe works only on this category/)).toBeInTheDocument();
+  expect(dialog.getByText(/jdoe will lose access/)).toBeInTheDocument();
   expect(deleteCategory).not.toHaveBeenCalled();
 });
 
@@ -359,6 +359,6 @@ it("offers another try when the club does not load", async () => {
       <ClubManager org={org} onGone={onGone} />
     </Providers>,
   );
-  expect(await screen.findByText("This club could not be loaded.")).toBeInTheDocument();
+  expect(await screen.findByText("Couldn't load this club.")).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
 });

@@ -72,7 +72,9 @@ export default function ClubList({ clubs, term, kind, view }: Props) {
       )}
       <ListSection className="pb-10 pt-3 max-md:pb-[30px]">
         {meeting.length + others.length === 0 && (
-          <Empty>{term.trim() ? `No clubs match "${term.trim()}".` : "No clubs here."}</Empty>
+          <Empty>
+            {term.trim() ? `No clubs match "${term.trim()}"` : "No clubs in this category"}
+          </Empty>
         )}
         <AddClub term={term.trim()} />
       </ListSection>

@@ -515,7 +515,7 @@ def get_course(course_number: str):
                 "number": f"{number[:2]}-{number[2:]}",
                 "name": course.course_name,
                 **host_standing(
-                    db, course.org_id, "the Schedule of Classes" if events else None
+                    db, course.org_id, "Schedule of Classes" if events else None
                 ),
                 "last_offered": None if current else next(reversed(terms), None),
                 "terms": [
@@ -550,6 +550,7 @@ def get_all_orgs():
                     "description": org.description,
                     "type": org.type,
                     "tags": org.tags,
+                    "logo": org.logo_url,
                 }
             )
 

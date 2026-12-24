@@ -48,19 +48,19 @@ export default function DateRow({
       onBlur={() => point()}
     >
       {label && (
-        <span className="w-[46px] flex-shrink-0 whitespace-pre-line pt-[9px] text-xs leading-[18px] text-faint [font-stretch:90%]">
+        <span className="w-[46px] flex-shrink-0 whitespace-pre-line pt-[9px] text-12 leading-[18px] text-faint narrow">
           {label}
         </span>
       )}
       <div
-        className={`flex min-w-0 flex-1 items-center gap-[11px] rounded-[5px] ${isOpen ? "bg-fill" : "hover:bg-fill"}`}
+        className={`flex min-w-0 flex-1 items-center gap-[11px] rounded ${isOpen ? "bg-fill" : "hover:bg-fill"}`}
       >
         <OpenLink
           to={openOf(session)}
           data-keys={key}
-          className="min-w-0 flex-1 break-words rounded-[5px] py-2 pl-2.5 text-[12.5px] leading-4 text-muted max-md:text-[13.5px] max-md:leading-[17px]"
+          className="min-w-0 flex-1 break-words rounded py-2 pl-2.5 text-13 leading-4 text-muted max-md:text-14 max-md:leading-[17px]"
         >
-          <span className="block text-[13.5px] font-semibold leading-[17px] text-ink max-md:text-[15px] max-md:leading-[18px]">
+          <span className="block text-14 font-semibold leading-[17px] text-ink max-md:text-15 max-md:leading-[18px]">
             {name}
           </span>
           {children ?? [session.host, placeText(session.location)].filter(Boolean).join(", ")}

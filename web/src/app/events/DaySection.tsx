@@ -28,16 +28,12 @@ function DayHeading({ date }: { date: Date }) {
       aria-label={`${name}, ${month(date)} ${date.getDate()}`}
       className={`max-lg:flex max-lg:items-baseline max-lg:gap-2 ${name === "Today" ? "text-now" : ""}`}
     >
-      <span className="num block text-[44px] leading-10 tracking-[-0.02em] [font-stretch:72%] max-md:text-[32px] max-md:leading-8">
+      <span className="num block text-40 leading-10 tracking-tight compressed max-md:text-28 max-md:leading-8">
         {date.getDate()}
       </span>
-      <span className={`block max-md:text-base ${name === "Today" ? "" : "text-muted"}`}>
-        {name}
-      </span>
+      <span className={`block max-md:text-15 ${name === "Today" ? "" : "text-muted"}`}>{name}</span>
       {/* From a week on, the day of the week alone does not say which one. */}
-      {!isThisWeek(date) && (
-        <span className="block text-faint max-md:text-base">{month(date)}</span>
-      )}
+      {!isThisWeek(date) && <span className="block text-faint max-md:text-15">{month(date)}</span>}
     </h2>
   );
 }
@@ -45,7 +41,7 @@ function DayHeading({ date }: { date: Date }) {
 /** What goes on for weeks, said once. */
 export function GoingOn({ events }: { events: Listed[] }) {
   return (
-    <Section heading={<h2 className="text-muted">Going on now</h2>}>
+    <Section heading={<h2 className="text-muted">Happening now</h2>}>
       <ul className={ROWS}>
         {events.map((event) => (
           <EventRow key={keyOf(event.session)} {...event} />

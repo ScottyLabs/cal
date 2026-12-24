@@ -22,10 +22,10 @@ export default function ComingHelp({ courseId, number }: { courseId: number; num
     .filter((session) => session.course_id === courseId && endOf(session) > now)
     .sort((a, b) => a.start.localeCompare(b.start));
 
-  if (failed) return <LoadError onRetry={retry}>Could not load the next office hours.</LoadError>;
+  if (failed) return <LoadError onRetry={retry}>Couldn't load office hours.</LoadError>;
   if (coming.length === 0) return null;
   return (
-    <Part title="Next office hours">
+    <Part title="Upcoming office hours">
       <ul className="space-y-[3px]">
         {coming.slice(0, isAll ? undefined : SHOWN).map((session) => (
           <DateRow

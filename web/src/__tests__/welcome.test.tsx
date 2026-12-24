@@ -85,7 +85,7 @@ it.each([
 ])("welcomes people at %s, and signing in returns to %s", (address, expected) => {
   open(address);
   expect(
-    screen.getByRole("heading", { level: 1, name: "Everything going on at CMU" }),
+    screen.getByRole("heading", { level: 1, name: "Everything happening at CMU" }),
   ).toBeInTheDocument();
   const signIns = screen.getAllByRole("link", { name: /^Sign in/ });
   expect(signIns.map(returnTo)).toEqual([expected]);
@@ -110,8 +110,8 @@ it("asks the API for nothing of a person who is not signed in, and following sig
 });
 
 it.each([
-  ["expired", "That sign-in took too long. Try again."],
-  ["access_denied", "Sign-in was cancelled."],
+  ["expired", "Sign-in timed out. Try again."],
+  ["access_denied", "Sign-in canceled."],
   ["callback", "Sign-in failed. Try again."],
 ])("explains the login error %s", (reason, message) => {
   open(`/?login_error=${reason}`);

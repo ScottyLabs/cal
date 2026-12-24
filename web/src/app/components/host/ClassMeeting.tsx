@@ -99,7 +99,7 @@ export default function ClassMeeting({
             {overlap ? (
               <span className="text-now">Overlaps {titleOf(overlap)}</span>
             ) : (
-              "You are free then"
+              "You're free"
             )}
           </Line>
         )}
@@ -132,7 +132,7 @@ export default function ClassMeeting({
             void go(...(isSwap ? [{ session: own, going: false }] : []), { session, going: true });
           }}
         >
-          {hasChosen ? (isSwap ? "Go this week instead" : "Go") : "This is my section"}
+          {hasChosen ? (isSwap ? "Switch for this week" : "Go") : "Set as my section"}
         </Button>
       )}
       {!isOver && isSwap && (
@@ -142,7 +142,7 @@ export default function ClassMeeting({
         </p>
       )}
       {hasChosen && times.length > 0 && (
-        <Part title="Pick another time" note="This week only">
+        <Part title="Other sections this week">
           <ul className="space-y-[3px]">
             {times.map(({ sessions: group, overlap: clash }) => (
               <DateRow

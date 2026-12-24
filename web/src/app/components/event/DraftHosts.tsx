@@ -11,7 +11,7 @@ import { inputClass } from "../ui/Field";
 import { LoadError } from "../ui/States";
 
 const CHOICE =
-  "flex h-[30px] min-w-0 items-center gap-[7px] rounded font-medium text-faint aria-pressed:font-[650] aria-pressed:text-ink [&[aria-pressed=false]>:first-child]:opacity-45 max-md:h-11";
+  "flex h-[30px] min-w-0 items-center gap-[7px] rounded font-medium text-faint aria-pressed:font-semibold aria-pressed:text-ink [&[aria-pressed=false]>:first-child]:opacity-45 max-md:h-11";
 
 type MarkProps = { id: number; name: string };
 
@@ -48,7 +48,7 @@ export default function DraftHosts({ value, onChange }: Props) {
     if (clubs.length === 1) suggestHost(clubs[0]!);
   }, [data, suggestHost]);
 
-  if (error) return <LoadError onRetry={retry}>Could not load the clubs you run.</LoadError>;
+  if (error) return <LoadError onRetry={retry}>Couldn't load your clubs.</LoadError>;
   // The one it was started for is there from the start.
   const categories = data ?? (value ? [value] : []);
   if (categories.length === 0) return null;

@@ -28,7 +28,7 @@ export default function MonthGrid({ days, month, sessions, onDay }: Props) {
         {days.slice(0, 7).map((day) => (
           <span
             key={day.getDay()}
-            className="flex-1 pb-1.5 text-center text-xs text-muted md:px-2 md:text-left"
+            className="flex-1 pb-1.5 text-center text-12 text-muted md:px-2 md:text-left"
           >
             {weekday(day)}
           </span>
@@ -46,10 +46,10 @@ export default function MonthGrid({ days, month, sessions, onDay }: Props) {
               <button
                 type="button"
                 aria-label={formatDay(day)}
-                className={`flex flex-col items-center rounded-[5px] pt-1.5 focus-visible:ring-inset max-md:absolute max-md:inset-0 md:px-1 md:pt-0 md:hover:bg-fill ${day.getMonth() === month ? "" : "opacity-50"}`}
+                className={`flex flex-col items-center rounded pt-1.5 focus-visible:ring-inset max-md:absolute max-md:inset-0 md:px-1 md:pt-0 md:hover:bg-fill ${day.getMonth() === month ? "" : "opacity-50"}`}
                 onClick={() => onDay(day)}
               >
-                <DayNumber date={day} className="text-base leading-5" />
+                <DayNumber date={day} className="text-15 leading-5" />
                 <span className="mt-1 md:hidden">
                   <DayShape day={day} sessions={sessions} />
                 </span>
@@ -61,7 +61,7 @@ export default function MonthGrid({ days, month, sessions, onDay }: Props) {
                 {list.length > shown.length && (
                   <button
                     type="button"
-                    className="rounded px-1.5 text-xs leading-[18px] text-muted hover:bg-fill"
+                    className="rounded px-1.5 text-12 leading-[18px] text-muted hover:bg-fill"
                     onClick={() => onDay(day)}
                   >
                     {list.length - shown.length} more

@@ -80,7 +80,7 @@ export default function ClubManager({ org, onGone }: { org: Org; onGone: () => v
   const header = (
     <div className="flex items-start justify-between gap-4">
       <div className="min-w-0">
-        <HostMark id={org.id} name={org.name} size={44} />
+        <HostMark id={org.id} name={org.name} logo={org.logo} size={44} />
         <h2 className="title mt-2 break-words">
           {kind === "course" ? org.name.slice(shortName(org.name).length + 1) : org.name}
         </h2>
@@ -95,7 +95,7 @@ export default function ClubManager({ org, onGone }: { org: Org; onGone: () => v
   );
   const loadError = (
     <LoadError onRetry={() => void reload()}>
-      {data ? "The latest changes could not be loaded." : `This ${kind} could not be loaded.`}
+      {data ? "Couldn't load the latest changes." : `Couldn't load this ${kind}.`}
     </LoadError>
   );
 
@@ -156,7 +156,7 @@ export default function ClubManager({ org, onGone }: { org: Org; onGone: () => v
           contents={list([
             count(countEvents(data.events, data.links), "event"),
             ...(data.links.length > 0 ? [count(data.links.length, "calendar link")] : []),
-            `the access of ${count(data.people.length, "person", "people")}`,
+            `access for ${count(data.people.length, "person", "people")}`,
           ])}
           onDeleted={onGone}
           onClose={() => setDialog(null)}
@@ -202,7 +202,7 @@ function DeleteClub({
       submit={`Delete ${kindOf(org)}`}
       danger
       disabled={typed.trim() !== org.name}
-      onFail={failure("It could not be deleted. Try again.")}
+      onFail={failure("Couldn't delete it. Try again.")}
       onClose={onClose}
       onSubmit={async () => {
         await deleteOrganization(org.id);
@@ -210,8 +210,8 @@ function DeleteClub({
       }}
     >
       <p>
-        This deletes its page with {contents}. It disappears from the schedule of every student who
-        follows it. This cannot be undone.
+        This deletes the page, {contents}. It will be removed from the calendar of everyone who
+        follows it. This can't be undone.
       </p>
       <Field label={`Type ${org.name} to confirm`}>
         {(control) => (

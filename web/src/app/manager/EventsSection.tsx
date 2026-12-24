@@ -9,6 +9,7 @@ import { openOf } from "../utils/open";
 import { deleteEvent } from "../utils/api/events";
 import { toSession } from "../utils/event";
 import { formatTimeRange } from "../utils/dateService";
+import { placeText } from "../utils/places";
 import type { EventOccurrence } from "../utils/types";
 import type { SectionProps } from "./ClubManager";
 import { eventIds, splitEvents, type ClubEvent } from "./events";
@@ -47,6 +48,7 @@ export default function EventsSection({
   const row = (event: ClubEvent, isPast: boolean) => {
     const { next, events, rhythm, dates } = event;
     const latest = events.at(-1)!;
+    const place = placeText(next.location);
     const ids = eventIds(event);
     const session = toSession({
       ...next,
@@ -72,7 +74,7 @@ export default function EventsSection({
                 what:
                   next.recurrence === "ONETIME"
                     ? `${next.title} on ${day(next)}`
-                    : `Every date of ${next.title}, past ones too,`,
+                    : `Every date of ${next.title}, including past ones,`,
               })
             }
           >
@@ -140,7 +142,7 @@ export default function EventsSection({
               </>
             )}
           </div>
-          {next.location && <p className="text-muted">{next.location}</p>}
+          {place && <p className="text-muted">{place}</p>}
           {category && <p className="text-muted">{category}</p>}
         </div>
       </Row>
@@ -175,8 +177,8 @@ export default function EventsSection({
         <div className="py-2">
           <p className="text-muted">
             {past.length > 0
-              ? "Nothing is coming up. Add what is next, or link the calendar you already keep."
-              : "No events yet. Add one, or link the calendar you already keep and its events appear here."}
+              ? "No upcoming events. Add one or link a calendar."
+              : "No events yet. Add one, or link a calendar to import them."}
           </p>
           {actions && (
             <div className="mt-3 flex gap-2">
@@ -190,7 +192,7 @@ export default function EventsSection({
       )}
       <Rows>{shown.map((event) => row(event, false))}</Rows>
       {term && shown.length + shownPast.length === 0 && (
-        <p className="py-2 text-muted">No event matches.</p>
+        <p className="py-2 text-muted">No results</p>
       )}
       {past.length > 0 && !term && (
         <Button
@@ -200,7 +202,7 @@ export default function EventsSection({
           aria-expanded={showPast}
           onClick={() => setShowPast(!showPast)}
         >
-          {showPast ? "Hide past events" : "Past events"}
+          {showPast ? "Hide past events" : "Show past events"}
         </Button>
       )}
       {(showPast || term) && <Rows>{shownPast.map((event) => row(event, true))}</Rows>}
@@ -210,7 +212,7 @@ export default function EventsSection({
           title={`Remove ${removal.event.next.title}?`}
           submit="Remove"
           danger
-          onFail={failure("It could not be removed. Try again.")}
+          onFail={failure("Couldn't remove the event. Try again.")}
           onClose={() => setRemoval(null)}
           onSubmit={async () => {
             try {
@@ -220,13 +222,10 @@ export default function EventsSection({
             }
           }}
         >
-          <p>
-            {removal.what} {removal.ids.length > 1 ? "are" : "is"} deleted, also for students who
-            added it. This cannot be undone.
-          </p>
+          <p>{removal.what} will be removed from everyone's calendar. This can't be undone.</p>
           {isLinked && (
             <p>
-              It comes from a linked calendar. Delete it there too, or the next sync adds it back.
+              This event syncs from a linked calendar. Delete it there too, or it will come back.
             </p>
           )}
         </FormModal>

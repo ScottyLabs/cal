@@ -9,7 +9,7 @@ export default function Switch({ label, checked, onChange }: Props) {
       type="button"
       role="switch"
       aria-checked={checked}
-      className="group flex min-h-10 w-full items-center justify-between gap-3 rounded-[7px] text-left max-md:min-h-11"
+      className="group flex min-h-10 w-full items-center justify-between gap-3 rounded-control text-left max-md:min-h-11"
       onClick={() => onChange(!checked)}
     >
       {label}

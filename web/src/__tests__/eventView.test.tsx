@@ -150,16 +150,16 @@ describe("an event", () => {
     );
     expect(screen.getByText("Saturday, February 6")).toBeInTheDocument();
     expect(screen.getByText("1 - 3 PM, every week")).toBeInTheDocument();
-    expect(await screen.findByText("You are free then")).toBeInTheDocument();
+    expect(await screen.findByText("You're free")).toBeInTheDocument();
     expect(screen.getByText("21 going").parentElement).toHaveTextContent(
-      "21 going, 9 for the first time",
+      "21 going, 9 first-timers",
     );
     // The full stop after it is not part of the address.
     expect(screen.getByRole("link", { name: "games.test/rules" })).toHaveAttribute(
       "href",
       "https://games.test/rules",
     );
-    expect(screen.getByRole("link", { name: "Open the event page" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "View event page" })).toHaveAttribute(
       "href",
       "/events/5?day=2027-02-06",
     );
@@ -172,8 +172,8 @@ describe("an event", () => {
   });
 
   it.each([
-    [at(6, 16), at(6, 17), "You are free until 15-122 Lec 1 at 4 PM"],
-    [at(6, 11), at(6, 12), "You are free, 15-122 Lec 1 ends at 12 PM"],
+    [at(6, 16), at(6, 17), "You're free until 15-122 Lec 1 at 4 PM"],
+    [at(6, 11), at(6, 12), "You're free after 15-122 Lec 1 at 12 PM"],
   ])("says what comes right before or after", async (start, end, text) => {
     has(games, { ...lecture, start, end });
     await openPanel();
@@ -206,8 +206,8 @@ describe("an event", () => {
     await openPanel();
     const dates = section("More dates").getAllByRole("link");
     expect(dates.map((link) => link.textContent)).toEqual(["Sat, Feb 13", "Sat, Feb 20"]);
-    await screen.findByText("Also from Board Game Club");
-    expect(section("Also from Board Game Club").getByText("Chess")).toBeInTheDocument();
+    await screen.findByText("More from Board Game Club");
+    expect(section("More from Board Game Club").getByText("Chess")).toBeInTheDocument();
   });
 
   it("cannot be gone to once it is over", async () => {
@@ -223,7 +223,9 @@ describe("an event", () => {
     );
     has();
     await openPanel("event-5.2027-02-03");
-    expect(screen.getByText("No longer on Wednesday, February 3")).toBeInTheDocument();
+    expect(
+      screen.getByText("This event is no longer on Wednesday, February 3"),
+    ).toBeInTheDocument();
     expect(screen.getByText("Saturday, February 6")).toBeInTheDocument();
   });
 
@@ -236,7 +238,7 @@ describe("an event", () => {
         <OpenPanel />
       </Providers>,
     );
-    expect(await screen.findByText(/This event is gone/)).toBeInTheDocument();
+    expect(await screen.findByText(/no longer exists/)).toBeInTheDocument();
   });
 
   it("that is a class is on the page of its course", async () => {
@@ -295,10 +297,8 @@ describe("a guest list", () => {
       ],
     });
     await openPanel();
-    expect(await screen.findByText("2 signed up, 1 for the first time")).toBeInTheDocument();
-    expect(
-      screen.getByText("Only the people who run Board Game Club see this list."),
-    ).toBeVisible();
+    expect(await screen.findByText("2 signed up, 1 first-timer")).toBeInTheDocument();
+    expect(screen.getByText("Only Board Game Club admins can see this list.")).toBeVisible();
     click("Copy");
     expect(writeText).toHaveBeenCalledWith("Priya\tpriya@andrew.cmu.edu\nWen\twen@andrew.cmu.edu");
     vi.unstubAllGlobals();

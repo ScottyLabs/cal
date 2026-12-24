@@ -33,7 +33,7 @@ export default function EventsPage() {
         </Button>
       }
       filters={
-        <Filters label="Which events" options={FILTERS} value={filter} onChange={setFilter} />
+        <Filters label="Filter events" options={FILTERS} value={filter} onChange={setFilter} />
       }
       view={`events/${shown.filter}/${shown.term.trim()}`}
     >

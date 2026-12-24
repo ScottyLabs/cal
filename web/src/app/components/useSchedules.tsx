@@ -41,12 +41,12 @@ function ActionDialog({ action, scheduleName, onSubmit, onClose }: ActionDialogP
       submit={submit}
       danger={isDeleting}
       disabled={!isDeleting && !name.trim()}
-      onFail={() => `Could not ${action} the schedule. Try again.`}
+      onFail={() => `Couldn't ${action} the schedule. Try again.`}
       onSubmit={() => onSubmit(name.trim())}
       onClose={onClose}
     >
       {isDeleting ? (
-        <p>Its courses and clubs go with it. Events you go to stay.</p>
+        <p>You'll unfollow its courses and clubs. Events you're going to stay on your calendar.</p>
       ) : (
         <Field label="Name">
           {(control) => (
@@ -137,7 +137,7 @@ export function useSchedules(): Schedules {
       download(await exportSchedule(currentId), "cmucal.ics");
     } catch (err) {
       console.error("Failed to export schedule:", err);
-      toast({ message: "Could not export the schedule. Try again." });
+      toast({ message: "Couldn't export the schedule. Try again." });
     }
   };
 
@@ -164,7 +164,7 @@ export function useSchedules(): Schedules {
           <>
             <MenuDivider />
             <MenuItem onClick={() => setAction("rename")}>Rename schedule</MenuItem>
-            <MenuItem onClick={() => void exportCurrent()}>Export .ics file</MenuItem>
+            <MenuItem onClick={() => void exportCurrent()}>Export as .ics</MenuItem>
             <MenuItem danger onClick={() => setAction("delete")}>
               Delete schedule
             </MenuItem>

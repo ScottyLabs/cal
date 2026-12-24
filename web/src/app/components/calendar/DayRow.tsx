@@ -60,11 +60,11 @@ export default function DayRow({ sessions, time, isSameTime, overlap }: Props) {
       onFocus={() => point(...sessions)}
       onBlur={() => point()}
     >
-      <span className="whitespace-nowrap pt-[9px] text-xs leading-[18px] text-faint [font-stretch:90%]">
+      <span className="whitespace-nowrap pt-[9px] text-12 leading-[18px] text-faint narrow">
         <span className={isSameTime ? "sr-only" : ""}>{time}</span>
       </span>
       <div
-        className={`flex min-w-0 items-center gap-[11px] rounded-[5px] ${going ? "host-tint pr-2.5" : "hover:bg-fill"}`}
+        className={`flex min-w-0 items-center gap-[11px] rounded ${going ? "host-tint pr-2.5" : "hover:bg-fill"}`}
         style={hostStyle(colorOf(belongsTo(session)))}
       >
         <OpenLink
@@ -73,14 +73,14 @@ export default function DayRow({ sessions, time, isSameTime, overlap }: Props) {
               ? { kind: "course", number: courseNumber(session) }
               : openOf(session)
           }
-          className="flex min-w-0 flex-1 items-center gap-[11px] rounded-[5px] py-2 pl-2.5"
+          className="flex min-w-0 flex-1 items-center gap-[11px] rounded py-2 pl-2.5"
         >
           {kind === "event" && !going && (
             <ClubLogo id={host_id} name={host} logo={logo} size={30} />
           )}
-          <span className="min-w-0 flex-1 break-words text-[12.5px] leading-4 max-md:text-[13.5px] max-md:leading-[17px]">
+          <span className="min-w-0 flex-1 break-words text-13 leading-4 max-md:text-14 max-md:leading-[17px]">
             {isCourse && going && (
-              <span className="num block text-[15px] leading-[17px] max-md:text-[17px] max-md:leading-[18px]">
+              <span className="num block text-15 leading-[17px] max-md:text-17 max-md:leading-[18px]">
                 {courseNumber(session)}
               </span>
             )}
@@ -93,7 +93,7 @@ export default function DayRow({ sessions, time, isSameTime, overlap }: Props) {
               />
             )}
             {!isCourse && (
-              <span className="block text-[13.5px] font-semibold leading-[17px] max-md:text-[15px] max-md:leading-[18px]">
+              <span className="block text-14 font-semibold leading-[17px] max-md:text-15 max-md:leading-[18px]">
                 {session.title}
               </span>
             )}

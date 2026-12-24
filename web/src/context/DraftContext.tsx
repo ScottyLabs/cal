@@ -107,7 +107,7 @@ export function DraftProvider({ children }: { children: ReactNode }) {
         });
       } catch (error) {
         console.error("Failed to load the event", eventId, error);
-        toast({ message: "Could not open the event. Try again." });
+        toast({ message: "Couldn't open the event. Try again." });
       }
     },
     [show, toast],
@@ -200,7 +200,7 @@ export function DraftProvider({ children }: { children: ReactNode }) {
       <Modal
         show={!!asking}
         onClose={() => setAsking(undefined)}
-        title={writing?.event ? "Discard your changes?" : "Discard this event?"}
+        title={writing?.event ? "Discard changes?" : "Discard event?"}
         footer={
           <>
             <Button autoFocus onClick={() => setAsking(undefined)}>
@@ -212,7 +212,7 @@ export function DraftProvider({ children }: { children: ReactNode }) {
           </>
         }
       >
-        <p className="text-muted">It is not saved.</p>
+        <p className="text-muted">Your changes won't be saved.</p>
       </Modal>
     </DraftContext.Provider>
   );

@@ -4,26 +4,26 @@ const VARIANTS = {
   /** The one main action of a page or dialog. */
   primary: "bg-ink font-semibold text-surface hover:opacity-85",
   neutral: "bg-fill font-semibold text-ink hover:bg-fill-strong",
-  outline: "font-semibold text-ink shadow-[inset_0_0_0_1px_rgb(var(--ink)/0.16)] hover:bg-fill",
+  outline: "font-semibold text-ink shadow-outline hover:bg-fill",
   /** Confirms something that cannot be undone. */
   danger: "bg-now font-semibold text-white hover:opacity-90",
   /** In a toolbar. */
-  quiet: "font-[550] text-ink hover:bg-fill",
+  quiet: "font-medium text-ink hover:bg-fill",
   /** Closes or opens something, next to what matters more. */
-  faint: "font-[550] text-faint hover:bg-fill hover:text-ink",
+  faint: "font-medium text-faint hover:bg-fill hover:text-ink",
   /** Is on, in the color of its host: see hostStyle. */
-  host: "host-tint font-[650] hover:opacity-85",
+  host: "host-tint font-semibold hover:opacity-85",
   /** Goes to an event. */
-  go: "font-semibold text-ink shadow-[inset_0_0_0_1px_rgb(var(--ink)/0.16)] hover:bg-ink hover:text-surface",
+  go: "font-semibold text-ink shadow-outline hover:bg-ink hover:text-surface",
 };
 
 const SIZES = {
-  sm: "h-8 rounded-[7px] px-[11px] max-md:h-10",
-  md: "h-8 rounded-[7px] px-[13px] max-md:h-10",
+  sm: "h-8 rounded-control px-[11px] max-md:h-10",
+  md: "h-8 rounded-control px-[13px] max-md:h-10",
   /** The main action of a panel or page. */
-  lg: "h-[42px] rounded-[7px] px-[15px] text-sm max-md:h-12 max-md:text-[15px]",
-  icon: "h-8 w-8 rounded-[7px] max-md:h-10 max-md:w-10",
-  go: "h-[29px] rounded-[15px] px-[13px] text-[12.5px] max-md:h-9 max-md:rounded-[18px] max-md:px-[17px] max-md:text-sm",
+  lg: "h-[42px] rounded-control px-[15px] text-14 max-md:h-12 max-md:text-15",
+  icon: "h-8 w-8 rounded-control max-md:h-10 max-md:w-10",
+  go: "h-[29px] rounded-full px-[13px] text-13 max-md:h-9 max-md:px-[17px] max-md:text-14",
 };
 
 type Style = { variant?: keyof typeof VARIANTS; size?: keyof typeof SIZES };

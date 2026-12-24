@@ -64,18 +64,19 @@ export default function Facts({ session, sessions, page, isHosting, withTime }: 
             />
           </b>
         ) : (
-          "Place not listed yet"
+          "Location TBA"
         )}
       </Fact>
       {!!going && !isOver && (
         <Fact icon="people">
           <b className="font-semibold">{going} going</b>
-          {!!page.first_time && `, ${page.first_time} for the first time`}
+          {!!page.first_time &&
+            `, ${page.first_time} first-timer${page.first_time === 1 ? "" : "s"}`}
         </Fact>
       )}
       {isHosting
         ? // A page has that at its top.
-          withTime && <Fact icon="fit">You are hosting</Fact>
+          withTime && <Fact icon="fit">You're hosting</Fact>
         : fit && (
             <Fact icon="fit">
               <span

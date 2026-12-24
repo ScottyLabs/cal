@@ -52,8 +52,7 @@ export default function FollowButton({ orgId, name, primary = false }: Props) {
   return (
     <button
       type="button"
-      // The area around the word is part of it, for fingers.
-      className="relative rounded text-[12.5px] font-semibold text-faint before:absolute before:-inset-x-2 before:-inset-y-1.5 hover:text-ink disabled:opacity-50 aria-pressed:text-ink max-md:before:-inset-y-3.5"
+      className="tap rounded text-13 font-semibold text-faint hover:text-ink disabled:opacity-50 aria-pressed:text-ink"
       {...props}
     >
       {label}

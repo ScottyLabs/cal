@@ -16,9 +16,9 @@ type ModalProps = {
 export default function Modal({ show, onClose, title, children, footer }: ModalProps) {
   return (
     <Dialog open={show} onClose={onClose} className="relative z-50">
-      <DialogBackdrop className="fixed inset-0 bg-[rgb(10_10_14/0.28)]" />
+      <DialogBackdrop className="fixed inset-0 bg-scrim" />
       <div className="fixed inset-0 flex items-end justify-center md:items-center md:p-4">
-        <DialogPanel className="relative flex max-h-[92dvh] w-full flex-col rounded-t-[10px] bg-surface pb-[env(safe-area-inset-bottom)] text-ink shadow-float md:max-w-[440px] md:rounded-[10px]">
+        <DialogPanel className="relative flex max-h-[92dvh] w-full flex-col rounded-t-sheet bg-surface pb-[env(safe-area-inset-bottom)] text-ink shadow-float md:max-w-[440px] md:rounded-sheet">
           <DialogTitle className="title flex-shrink-0 break-words px-5 pb-1 pr-14 pt-[17px]">
             {title}
           </DialogTitle>

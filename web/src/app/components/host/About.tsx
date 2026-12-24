@@ -18,7 +18,7 @@ export default function About({ org, size }: { org: OrgSummary; size: Size }) {
   const joinUrl = type === "CLUB" && org.join_url;
 
   return (
-    <div className="text-[13.5px] leading-5 text-muted">
+    <div className="text-14 leading-5 text-muted">
       {description && (
         <p
           ref={measure}
@@ -35,7 +35,7 @@ export default function About({ org, size }: { org: OrgSummary; size: Size }) {
           className={`rounded ${LINK}`}
           onClick={() => setIsOpen(!isOpen)}
         >
-          {isOpen ? "Less" : "More"}
+          {isOpen ? "Show less" : "Show more"}
         </button>
       )}
       {size === "page" && tags.length > 0 && <p className="mt-2 text-faint">{tags.join(", ")}</p>}

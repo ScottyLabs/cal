@@ -13,7 +13,7 @@ export function RowsLoading() {
   return (
     <div aria-busy className="space-y-[3px]">
       {[0, 1, 2, 3].map((row) => (
-        <Skeleton key={row} className="ml-[46px] h-[49px] max-md:ml-[50px]" />
+        <Skeleton key={row} className="ml-[50px] h-[49px]" />
       ))}
     </div>
   );
@@ -35,7 +35,7 @@ export default function DayPanel() {
       {/* "February 5" under "Friday" */}
       <p className="mb-3.5 mt-[3px] text-muted">{longDay.replace(`${name}, `, "")}</p>
       {failed ? (
-        <LoadError onRetry={retry}>Could not load this day.</LoadError>
+        <LoadError onRetry={retry}>Couldn't load your calendar.</LoadError>
       ) : loading ? (
         <RowsLoading />
       ) : (

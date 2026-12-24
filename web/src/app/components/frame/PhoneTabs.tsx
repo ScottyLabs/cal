@@ -17,7 +17,7 @@ export default function PhoneTabs() {
           key={href}
           href={href}
           aria-current={placeOf(pathname) === href ? "page" : undefined}
-          className="flex h-[58px] flex-1 flex-col items-center justify-center gap-1 text-[11px] font-[550] leading-3 text-faint focus-visible:ring-inset aria-[current=page]:text-ink"
+          className="flex h-[58px] flex-1 flex-col items-center justify-center gap-1 text-11 font-medium leading-3 text-faint focus-visible:ring-inset aria-[current=page]:text-ink"
         >
           <Icon name={icon} size={20} strokeWidth={placeOf(pathname) === href ? 2 : 1.5} />
           {label}

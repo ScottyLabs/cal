@@ -25,15 +25,15 @@ export default function LinksSection({
     try {
       await request;
     } catch (err) {
-      toast({ message: failure("The calendar link could not be changed. Try again.")(err) });
+      toast({ message: failure("Couldn't update the calendar. Try again.")(err) });
     }
     await reload();
   };
 
   return (
     <Section
-      title="Calendar links"
-      hint="Events from Google Calendar, Outlook or any .ics address. Read again every few hours."
+      title="Linked calendars"
+      hint="Import events from Google Calendar, Outlook or any .ics link. Syncs every few hours."
       action={
         onAdd && (
           <Button size="sm" onClick={onAdd}>
@@ -100,9 +100,9 @@ export default function LinksSection({
 
       {asking?.action === "off" && (
         <FormModal
-          title="Turn off this calendar?"
+          title="Turn off sync?"
           submit="Turn off"
-          onFail={failure("It could not be turned off. Try again.")}
+          onFail={failure("Couldn't turn it off. Try again.")}
           onClose={() => setAsking(undefined)}
           onSubmit={async () => {
             await toggleCalendarSource(org.id, asking.link.id);
@@ -111,8 +111,8 @@ export default function LinksSection({
         >
           <p>
             {asking.link.event_count > 0 &&
-              `Students stop seeing its ${count(asking.link.event_count, "event")}, except those they added to their schedule. `}
-            You can turn it on again.
+              `${count(asking.link.event_count, "event")} will be hidden, except for people already going. `}
+            You can turn it back on anytime.
           </p>
         </FormModal>
       )}
@@ -121,7 +121,7 @@ export default function LinksSection({
           title="Remove this calendar?"
           submit="Remove"
           danger
-          onFail={failure("It could not be removed. Try again.")}
+          onFail={failure("Couldn't remove the calendar. Try again.")}
           onClose={() => setAsking(undefined)}
           onSubmit={async () => {
             await deleteCalendarSource(org.id, asking.link.id);
@@ -130,8 +130,8 @@ export default function LinksSection({
         >
           <p>
             {asking.link.event_count > 0 &&
-              `Its ${count(asking.link.event_count, "event")} will be deleted from CMU Cal, also for students who added them. `}
-            Your own calendar does not change.
+              `This deletes ${count(asking.link.event_count, "event")} from CMU Cal for everyone. `}
+            Your original calendar won't change.
           </p>
         </FormModal>
       )}

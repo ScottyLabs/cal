@@ -38,7 +38,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             className="pointer-events-none fixed inset-x-2.5 bottom-[26px] z-[60] flex justify-center max-md:bottom-auto max-md:top-2.5"
           >
             {toast && (
-              <div className="toast pointer-events-auto flex items-center gap-[18px] rounded-[7px] bg-[#16171a] px-4 py-[11px] font-medium text-white shadow-float">
+              <div className="toast pointer-events-auto flex items-center gap-[18px] rounded-control bg-ink px-4 py-[11px] font-medium text-surface shadow-float">
                 <span>{toast.message}</span>
                 {toast.action && (
                   <button

@@ -23,11 +23,11 @@
 }
 
 .sheet:nth-child(2) {
-  @apply rounded-l-[10px];
+  @apply rounded-l-sheet;
 }
 
 .sheet:last-child {
-  @apply rounded-r-[10px];
+  @apply rounded-r-sheet;
 }
 
 /* On a phone what is open comes up over the page. */

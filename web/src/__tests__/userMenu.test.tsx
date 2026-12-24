@@ -49,7 +49,7 @@ function openMenu(canManage: boolean, schedules?: ReactNode) {
 async function openFeedback() {
   openMenu(false);
   fireEvent.click(await screen.findByRole("menuitem", { name: "Send feedback" }));
-  const box = await screen.findByRole("textbox", { name: "What is broken or missing?" });
+  const box = await screen.findByRole("textbox", { name: "What can we improve?" });
   const send = screen.getByRole("button", { name: "Send" });
   return { send, write: (value: string) => fireEvent.change(box, { target: { value } }) };
 }
@@ -86,7 +86,7 @@ it("only sends a message of 1 to 2000 characters", async () => {
   expect(send).toBeDisabled();
   write("x".repeat(2001));
   expect(send).toBeDisabled();
-  expect(screen.getByText("2001 of 2000 characters")).toBeInTheDocument();
+  expect(screen.getByText("2001 / 2000 characters")).toBeInTheDocument();
   write("x".repeat(2000));
   expect(send).toBeEnabled();
 });
@@ -98,12 +98,12 @@ it("keeps the message after a failure, then says that it is sent and closes", as
   post.mockRejectedValueOnce(new Error("Network Error"));
   fireEvent.click(send);
   expect(send).toBeDisabled();
-  expect(await screen.findByText("Could not send. Try again.")).toBeInTheDocument();
+  expect(await screen.findByText("Couldn't send. Try again.")).toBeInTheDocument();
   expect(screen.getByRole("textbox")).toHaveValue("Room is wrong");
 
   post.mockResolvedValueOnce({ data: {} });
   fireEvent.click(send);
-  expect(await screen.findByText("Feedback sent")).toBeInTheDocument();
+  expect(await screen.findByText("Thanks for the feedback")).toBeInTheDocument();
   expect(post).toHaveBeenLastCalledWith(
     "/users/feedback",
     { message: "Room is wrong", page: "/" },
@@ -120,7 +120,7 @@ it("says how many people wait for an answer", async () => {
       </ToastProvider>
     </ThemeProvider>,
   );
-  fireEvent.click(screen.getByRole("button", { name: "Account, 2 requests to answer" }));
+  fireEvent.click(screen.getByRole("button", { name: "Account, 2 requests to review" }));
   expect(
     await screen.findByRole("menuitem", { name: /^Manage clubs and courses.*2 requests/ }),
   ).toHaveAttribute("href", "/manager");

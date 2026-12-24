@@ -23,13 +23,13 @@ export default function EventPoster({ session, withHost = false }: Props) {
     ...(withHost ? [host] : []),
   ].join(", ");
   return (
-    <Link href={pathOf(openOf(session))!} aria-label={name} className="group block rounded-[3px]">
+    <Link href={pathOf(openOf(session))!} aria-label={name} className="group block rounded">
       <Poster
         event={posterOf(session)}
         mark={<ClubLogo id={host_id} name={host} logo={logo} size={26} />}
         className="transition-transform duration-200 group-hover:-translate-y-[3px]"
       />
-      {withHost && <span className="mt-[7px] block truncate text-[12.5px] text-muted">{host}</span>}
+      {withHost && <span className="mt-[7px] block truncate text-13 text-muted">{host}</span>}
     </Link>
   );
 }

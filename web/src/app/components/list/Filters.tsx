@@ -12,7 +12,7 @@ export default function Filters<T extends string>({ label, options, value, onCha
     <div
       role="group"
       aria-label={label}
-      className="no-scrollbar -mt-2 flex gap-x-[18px] overflow-x-auto px-[22px] text-[13.5px] max-md:px-[18px] max-md:text-[15px]"
+      className="no-scrollbar -mt-2 flex gap-x-[18px] overflow-x-auto px-[22px] text-14 max-md:px-[18px] max-md:text-15"
     >
       {(Object.keys(options) as T[]).map((key) => (
         <button

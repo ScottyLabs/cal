@@ -32,7 +32,7 @@ export default function Requests({ onApproved }: { onApproved: () => void }) {
       await decideClaim(claim.id, approve);
       if (approve) onApproved();
     } catch (err) {
-      toast({ message: refusal(err, "That could not be saved. Try again.").error });
+      toast({ message: refusal(err, "Couldn't save your answer. Try again.").error });
     }
     await load();
     recount();
@@ -42,10 +42,8 @@ export default function Requests({ onApproved }: { onApproved: () => void }) {
   if (claims.length === 0 && !failed) return null;
   return (
     <section className="mb-10 max-w-3xl">
-      <h2 className="mb-2.5 text-[15px] font-semibold tracking-[-0.01em]">Requests</h2>
-      {failed && (
-        <LoadError onRetry={() => void load()}>The requests could not be loaded.</LoadError>
-      )}
+      <h2 className="heading mb-2.5">Requests</h2>
+      {failed && <LoadError onRetry={() => void load()}>Couldn't load requests.</LoadError>}
       <Rows>
         {claims.map((claim) => {
           const who = claim.name ?? claim.email;
@@ -64,7 +62,7 @@ export default function Requests({ onApproved }: { onApproved: () => void }) {
                   {claim.email}
                 </p>
               </div>
-              <div className="flex gap-2 max-sm:w-full max-sm:[&>*]:flex-1">
+              <div className="flex gap-2 max-md:w-full max-md:[&>*]:flex-1">
                 <Button
                   size="sm"
                   variant="primary"

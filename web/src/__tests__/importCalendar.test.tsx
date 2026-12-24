@@ -47,13 +47,11 @@ it("shows what a calendar holds, imports it, and says how many events came in", 
   findEvents(LINK);
 
   expect(await screen.findByText("12 events: GBM, Paper fair...")).toBeInTheDocument();
-  expect(screen.getByText("2 events from over a year ago will be left out.")).toBeInTheDocument();
+  expect(screen.getByText("2 events older than a year will be skipped.")).toBeInTheDocument();
   expect(readIcalLink).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole("button", { name: "Import 12 events" }));
 
-  expect(
-    await screen.findByText(/^12 events from this calendar are now in/, {}, { timeout: 4000 }),
-  ).toBeInTheDocument();
+  expect(await screen.findByText(/^12 events added to/, {}, { timeout: 4000 })).toBeInTheDocument();
   expect(readIcalLink).toHaveBeenCalledWith({ gcal_link: LINK, org_id: "2", category_id: 5 });
 });
 

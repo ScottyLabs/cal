@@ -22,7 +22,7 @@ import { pageTitle } from "./utils/pageTitle";
 export const dynamic = "force-dynamic";
 
 const description =
-  "Everything happening at Carnegie Mellon, around your week: classes, office hours, clubs and events on one calendar.";
+  "Classes, office hours, clubs and events at Carnegie Mellon, all in one calendar.";
 
 export const metadata: Metadata = {
   title: pageTitle("CMU Cal"),

@@ -6,7 +6,7 @@ import DayNumber, { isToday, weekday } from "./DayNumber";
 import DayShape from "./DayShape";
 import { useSwipe } from "./useSwipe";
 
-const ARROW = "flex items-center justify-center rounded-[7px] text-faint";
+const ARROW = "flex items-center justify-center rounded-control text-faint";
 
 type Props = {
   days: Date[];
@@ -34,15 +34,15 @@ export default function WeekStrip({ days, day, sessions, onDay, onWeek }: Props)
           type="button"
           aria-label={formatDay(date)}
           aria-current={dayKey(date) === day ? "date" : undefined}
-          className="flex flex-col items-center rounded-lg py-1.5 aria-[current=date]:bg-fill-strong"
+          className="flex flex-col items-center rounded-control py-1.5 aria-[current=date]:bg-fill-strong"
           onClick={() => onDay(date)}
         >
           <span
-            className={`text-[11.5px] leading-[13px] ${isToday(date) ? "font-bold text-now" : "text-faint"}`}
+            className={`text-12 leading-[13px] ${isToday(date) ? "font-bold text-now" : "text-faint"}`}
           >
             {weekday(date)[0]}
           </span>
-          <DayNumber date={date} className="mb-[3px] text-lg leading-[23px]" />
+          <DayNumber date={date} className="mb-[3px] text-17 leading-[23px]" />
           <DayShape day={date} sessions={sessions} />
         </button>
       ))}

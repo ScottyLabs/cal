@@ -77,7 +77,7 @@ def create_claim():
             return jsonify({"error": "Organization not found"}), 404
         admin = org_admin_record(db, org_id)
         if admin and admin.category_id is None:
-            return jsonify({"error": "You already run this"}), 409
+            return jsonify({"error": "You already manage this page"}), 409
         claim.org_id = org_id
 
     db.add(claim)
@@ -85,7 +85,7 @@ def create_claim():
         db.commit()
     except IntegrityError:
         db.rollback()
-        return jsonify({"error": "You already asked for this"}), 409
+        return jsonify({"error": "You already sent a request"}), 409
     return jsonify({"id": claim.id}), 201
 
 
@@ -136,7 +136,7 @@ def decide_claim(claim_id: int):
     if not can_manage_org(db, claim.org_id):
         return forbidden()
     if claim.status != "pending":
-        return jsonify({"error": f"This was already {claim.status}"}), 409
+        return jsonify({"error": f"This request was already {claim.status}"}), 409
 
     if data["approve"]:
         if claim.org_id is None:

@@ -83,7 +83,7 @@ describe("ManagerPage", () => {
   it("does not open a club you do not manage", async () => {
     vi.mocked(getUserRole).mockResolvedValue(roles(7, 3));
     open("?org=8");
-    expect(await screen.findByText(/You do not run this one/)).toBeInTheDocument();
+    expect(await screen.findByText(/You don't have access to this page/)).toBeInTheDocument();
   });
 
   it("sends someone who manages nothing home, without loading any club", async () => {
@@ -100,7 +100,7 @@ describe("ManagerPage", () => {
     ]);
     open();
     expect(await screen.findByRole("button", { name: "Approve Ada Lee for KGB" })).toBeEnabled();
-    expect(screen.getByText("You do not run a club or course.")).toBeInTheDocument();
+    expect(screen.getByText("You don't manage any clubs or courses yet.")).toBeInTheDocument();
     expect(replace).not.toHaveBeenCalled();
   });
 

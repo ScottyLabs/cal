@@ -51,7 +51,7 @@ def test_course_lists_the_sections_that_have_not_ended(client, add_course):
         assert (course["number"], course["name"]) == ("15-122", "Principles")
         assert (course["managed"], course["source"]) == (
             False,
-            "the Schedule of Classes",
+            "Schedule of Classes",
         )
         [term] = course["terms"]
         assert term["semester"] == "Spring_27"

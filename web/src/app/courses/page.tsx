@@ -69,7 +69,7 @@ export default function CoursesPage() {
       }
       search={{
         label: "Search courses",
-        placeholder: "Number or name",
+        placeholder: "Search courses",
         term,
         onChange: setTerm,
       }}
@@ -78,20 +78,20 @@ export default function CoursesPage() {
       {!isList && <YourCourses />}
       {failed && (
         <ListSection className="pt-3">
-          <LoadError onRetry={retry}>Could not load the courses.</LoadError>
+          <LoadError onRetry={retry}>Couldn't load courses.</LoadError>
         </ListSection>
       )}
       {!failed && !data && <Loading isList={isList} />}
       {data && !isList && data.courses.length > 0 && <Departments courses={data.courses} />}
       {data && data.courses.length === 0 && (
         <ListSection className="pt-3">
-          <Empty>The courses of the next semester are not known yet.</Empty>
+          <Empty>Next semester's courses aren't available yet.</Empty>
         </ListSection>
       )}
       {data && isList && data.courses.length > 0 && (
         <ListSection className="pb-10 pt-1.5 max-md:pb-[30px]">
           {found.length === 0 && (
-            <Empty>{`No courses in ${semester} match "${shownTerm.trim()}".`}</Empty>
+            <Empty>{`No courses in ${semester} match "${shownTerm.trim()}"`}</Empty>
           )}
           <LongList view={view} items={found}>
             {(course) => (

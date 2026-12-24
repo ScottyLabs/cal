@@ -30,7 +30,7 @@ export default function FreePanel({ day, start, end }: Free & { day: string }) {
         {formatLongDay(date)}, {formatLength(end - start)}
       </p>
       {failed ? (
-        <LoadError onRetry={retry}>Could not load this day.</LoadError>
+        <LoadError onRetry={retry}>Couldn't load events.</LoadError>
       ) : loading ? (
         <RowsLoading />
       ) : found.length > 0 ? (
@@ -46,14 +46,14 @@ export default function FreePanel({ day, start, end }: Free & { day: string }) {
           ))}
         </ul>
       ) : (
-        <p className="text-[13.5px] leading-5 text-muted">Nothing on campus fits here yet.</p>
+        <p className="text-14 leading-5 text-muted">No events at this time</p>
       )}
       <button
         type="button"
-        className="mt-[18px] h-[42px] w-full rounded-[7px] font-semibold shadow-[inset_0_0_0_1px_rgb(var(--ink)/0.17)] hover:bg-fill max-md:h-12 max-md:text-[15px]"
+        className="mt-[18px] h-[42px] w-full rounded-control font-semibold shadow-outline hover:bg-fill max-md:h-12 max-md:text-15"
         onClick={() => place({ start: timeOn(date, start), end: timeOn(date, end) })}
       >
-        Host something then
+        Host an event
       </button>
     </div>
   );

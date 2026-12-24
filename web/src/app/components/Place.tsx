@@ -10,7 +10,7 @@ type Props = {
   compact?: boolean;
 };
 
-const LINK = "underline decoration-line underline-offset-2 hover:decoration-current";
+const LINK = "underline-offset-[3px] hover:underline";
 
 /** Where an event is, with a link to it and to directions when it is on campus. */
 export default function Place({ location, campus, sourceUrl, compact }: Props) {
@@ -28,18 +28,15 @@ export default function Place({ location, campus, sourceUrl, compact }: Props) {
         text
       )}
       {directions && (
-        <>
-          {" "}
-          <a
-            href={directions}
-            target="_blank"
-            rel="noopener noreferrer"
-            className={`ml-2 whitespace-nowrap ${LINK}`}
-            aria-label={`Directions to ${text}`}
-          >
-            Directions
-          </a>
-        </>
+        <a
+          href={directions}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="tap block w-fit font-normal text-muted underline-offset-[3px] hover:text-ink hover:underline"
+          aria-label={`Directions to ${text}`}
+        >
+          Directions
+        </a>
       )}
     </>
   );

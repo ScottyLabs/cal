@@ -57,7 +57,7 @@ it("has the schedules and the theme in the sidebar of a wide screen, once", asyn
     1,
   );
   expect(screen.getByRole("button", { name: "Schedules" })).toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "Light or dark" })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Toggle dark mode" })).toBeInTheDocument();
   expect(await menu()).toEqual([
     "Connect Google Calendar",
     "Host an event",

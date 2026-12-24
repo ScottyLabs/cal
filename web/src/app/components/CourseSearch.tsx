@@ -93,7 +93,7 @@ export default function CourseSearch({ autoFocus = false }: { autoFocus?: boolea
         }}
         onKeyDown={onKeyDown}
       />
-      {isSearching && failed && <LoadError onRetry={load}>Could not load the courses.</LoadError>}
+      {isSearching && failed && <LoadError onRetry={load}>Couldn't load courses.</LoadError>}
       {isSearching && !options && !failed && (
         <div className="space-y-4 px-2 py-4">
           <Skeleton className="h-4 w-4/5" />
@@ -108,7 +108,7 @@ export default function CourseSearch({ autoFocus = false }: { autoFocus?: boolea
             role="option"
             aria-selected={index === active}
             aria-disabled={followed.has(option.id)}
-            className={`mb-1 flex min-h-11 cursor-pointer items-center gap-3 rounded-lg px-2 py-1.5 text-sm ${
+            className={`mb-1 flex min-h-11 cursor-pointer items-center gap-3 rounded-control px-2 py-1.5 text-14 ${
               index === active ? "bg-fill" : ""
             }`}
             onMouseMove={() => setActive(index)}
@@ -120,7 +120,7 @@ export default function CourseSearch({ autoFocus = false }: { autoFocus?: boolea
               <OrgName name={option.name} />
             </span>
             {followed.has(option.id) ? (
-              <span className="text-[13px] text-muted">Added</span>
+              <span className="text-13 text-muted">Added</span>
             ) : (
               <span
                 className={`${buttonClass({ variant: index === active ? "primary" : "neutral", size: "sm" })} ${
@@ -134,7 +134,7 @@ export default function CourseSearch({ autoFocus = false }: { autoFocus?: boolea
         ))}
       </ul>
       {isSearching && options && results.length === 0 && (
-        <p role="status" className="py-3 text-sm text-muted">
+        <p role="status" className="py-3 text-14 text-muted">
           {`No courses match "${query.trim()}"`}
         </p>
       )}

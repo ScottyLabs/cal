@@ -35,8 +35,8 @@ export default function DayHead({ day, now, sessions, isShown, onDay }: Props) {
       className="day-head"
       onClick={() => onDay(day)}
     >
-      <span className={`flex items-baseline gap-1.5 text-[12.5px] ${color}`}>
-        <DayNumber date={day} isPast={isPast} className="text-[22px] leading-[26px]" />
+      <span className={`flex items-baseline gap-1.5 text-13 ${color}`}>
+        <DayNumber date={day} isPast={isPast} className="text-24 leading-[26px]" />
         {weekday(day)}
       </span>
       <span className={`day-logos ${isPast ? "opacity-40" : ""}`}>

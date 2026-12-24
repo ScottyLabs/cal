@@ -10,9 +10,5 @@ export default function DayNumber({ date, className, isPast }: Props) {
     : isPast
       ? "font-normal text-faint"
       : "font-semibold text-ink";
-  return (
-    <span className={`tracking-[-0.01em] [font-stretch:80%] ${look} ${className}`}>
-      {date.getDate()}
-    </span>
-  );
+  return <span className={`tracking-snug condensed ${look} ${className}`}>{date.getDate()}</span>;
 }

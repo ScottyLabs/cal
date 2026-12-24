@@ -33,7 +33,7 @@ export function useChooseSection(orgId: number) {
       } catch (error) {
         console.error("Failed to save the section", error);
         toast({
-          message: "Could not save your section",
+          message: "Couldn't save your section",
           action: { label: "Try again", onClick: () => choose(semester, section) },
         });
       }

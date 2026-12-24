@@ -26,14 +26,12 @@ export default function ClubsPage() {
     <ListPage
       title="Clubs"
       search={{ label: "Search clubs", placeholder: "Search clubs", term, onChange: setTerm }}
-      filters={
-        <Filters label="Kind of club" options={KIND_OPTIONS} value={kind} onChange={setKind} />
-      }
+      filters={<Filters label="Category" options={KIND_OPTIONS} value={kind} onChange={setKind} />}
       view={view}
     >
       {failed && (
         <ListSection className="pt-3">
-          <LoadError onRetry={retry}>Could not load the clubs.</LoadError>
+          <LoadError onRetry={retry}>Couldn't load clubs.</LoadError>
         </ListSection>
       )}
       {!failed && (!clubs || loading) && <Loading />}
@@ -50,7 +48,7 @@ function Loading() {
       <div aria-busy className={COLUMNS}>
         {Array.from({ length: 12 }, (_, i) => (
           <div key={i} className="flex gap-3.5 border-t border-line py-[15px]">
-            <Skeleton className="h-[54px] w-[54px] flex-shrink-0 !rounded-[22%]" />
+            <Skeleton className="h-[54px] w-[54px] flex-shrink-0 !rounded-logo" />
             <div className="flex-1 space-y-2">
               <Skeleton className="h-3.5 w-2/3" />
               <Skeleton className="h-3 w-1/2" />

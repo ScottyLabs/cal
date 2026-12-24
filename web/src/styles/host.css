@@ -14,8 +14,8 @@
 .host-title {
   font-size: 54px;
   line-height: 52px;
-  font-weight: 750;
-  font-stretch: 80%;
+  font-weight: 700;
+  font-stretch: 78%;
   letter-spacing: -0.03em;
   text-wrap: balance;
   overflow-wrap: anywhere;
@@ -35,12 +35,12 @@
   font-size: 88px;
   line-height: 72px;
   font-weight: 700;
-  font-stretch: 74%;
+  font-stretch: 72%;
   @apply whitespace-nowrap;
 }
 
 .host-subtitle {
-  @apply mt-3 text-[17px] leading-[22px];
+  @apply mt-3 text-17 leading-[22px];
 }
 
 .host-columns {
@@ -52,19 +52,19 @@
 }
 
 .host-aside > * {
-  @apply border-t border-ink pt-2 text-[13.5px] leading-[19px] text-muted;
+  @apply border-t border-ink pt-2 text-14 leading-[19px] text-muted;
 }
 
 .host-aside h2 {
-  @apply mb-[3px] text-[13px] text-faint;
+  @apply mb-[3px] text-13 text-faint;
 }
 
 .host-aside strong {
-  @apply block text-[15px] font-semibold leading-5 text-ink;
+  @apply block text-15 font-semibold leading-5 text-ink;
 }
 
 .host-aside strong.num {
-  @apply text-[30px] font-bold leading-8;
+  @apply text-28 font-bold leading-8;
 }
 
 .host-posters {
@@ -110,7 +110,7 @@
   }
 
   .host-subtitle {
-    @apply text-[21px] leading-[26px];
+    @apply text-20 leading-[26px];
   }
 
   .host-columns {
@@ -127,8 +127,15 @@
   column-gap: 3px;
 }
 
+/* Room for a finger. */
+@media (max-width: 767px) {
+  .week {
+    --hour: 28px;
+  }
+}
+
 .week-day-name {
-  @apply pb-1.5 text-center text-[11.5px] leading-[18px] text-faint;
+  @apply pb-1.5 text-center text-12 leading-[18px] text-faint;
 }
 
 .week-hours,
@@ -146,8 +153,8 @@
 
 .week-hour {
   top: calc(var(--at) * var(--hour));
-  font-stretch: 85%;
-  @apply absolute -mt-1 whitespace-nowrap text-[10.5px] leading-[10px] text-faint;
+  font-stretch: 88%;
+  @apply absolute -mt-1 whitespace-nowrap text-11 leading-[10px] text-faint;
 }
 
 /* --at and --length are hours, --lane of --lanes is its place beside others, and --help is 1 while there is help. */
@@ -160,9 +167,9 @@
   background: rgb(var(--surface));
   color: color-mix(in oklab, var(--host) 60%, var(--toward));
   box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--host) 55%, rgb(var(--surface)));
-  font-stretch: 80%;
-  font-weight: 650;
-  @apply absolute flex items-center justify-center overflow-hidden whitespace-nowrap rounded-[3px] text-xs leading-none transition-colors duration-100 max-md:text-[13px];
+  font-stretch: 78%;
+  font-weight: 600;
+  @apply absolute flex items-center justify-center overflow-hidden whitespace-nowrap rounded text-12 leading-none transition-colors duration-100 max-md:text-13;
 }
 
 button.week-block:hover,
@@ -219,7 +226,7 @@ a.week-block:hover,
 }
 
 .week-day-name b {
-  @apply block text-sm font-semibold text-ink;
+  @apply block text-14 font-semibold text-ink;
 }
 
 .week-day-name.is-today,
@@ -229,20 +236,20 @@ a.week-block:hover,
 
 .week-large .week-hour {
   font-stretch: 100%;
-  @apply right-[3px] -mt-1.5 text-[9.5px] leading-3;
+  @apply right-[3px] -mt-1.5 text-11 leading-3;
 }
 
 .week-large .week-block {
   height: calc(var(--length) * var(--hour) - 2px);
   width: calc(var(--room) - 2px - var(--help) * 9px);
-  @apply flex-col items-start justify-start rounded px-1 py-0.5 text-left text-[13px] leading-[15px];
+  @apply flex-col items-start justify-start rounded px-1 py-0.5 text-left text-13 leading-[15px];
 }
 
 .week-large .week-title {
   overflow-wrap: anywhere;
   hyphens: auto;
-  font-stretch: 70%;
-  @apply whitespace-normal text-[10px] leading-[11px];
+  font-stretch: 72%;
+  @apply whitespace-normal text-11 leading-[11px];
 }
 
 .week-large .week-time {
@@ -261,15 +268,16 @@ a.week-block:hover,
 
 .week-large .week-help span {
   color: color-mix(in oklab, var(--host) 62%, var(--toward));
-  font-stretch: 80%;
-  @apply absolute right-[7px] top-0.5 block whitespace-nowrap text-[10px] leading-[13px];
+  font-stretch: 78%;
+  @apply absolute right-[7px] top-0.5 block whitespace-nowrap text-11 leading-[13px];
 }
 
 .week-large .week-busy {
   top: calc(var(--at) * var(--hour));
   height: calc(var(--length) * var(--hour) - 2px);
-  font-stretch: 80%;
-  @apply absolute left-0 right-0.5 flex items-end justify-end overflow-hidden rounded bg-fill px-[7px] py-1 text-right text-[0px] leading-[14px] text-faint;
+  font-size: 0;
+  font-stretch: 78%;
+  @apply absolute left-0 right-0.5 flex items-end justify-end overflow-hidden rounded bg-fill px-[7px] py-1 text-right leading-[14px] text-faint;
 }
 
 .week-day.has-passed > * {
@@ -283,32 +291,32 @@ a.week-block:hover,
   }
 
   .week-large .week-day-name {
-    @apply text-[13px];
+    @apply text-13;
   }
 
   .week-day-name b {
-    @apply inline text-[13px];
+    @apply inline text-13;
   }
 
   .week-large .week-hour {
-    @apply right-1.5 text-[11px];
+    @apply right-1.5 text-11;
   }
 
   .week-large .week-block {
-    @apply px-2 py-[3px] text-base leading-[19px];
+    @apply px-2 py-[3px] text-15 leading-[19px];
   }
 
   .week-large .week-title {
-    font-stretch: 90%;
-    @apply text-[12.5px] leading-4;
+    font-stretch: 88%;
+    @apply text-13 leading-4;
   }
 
   .week-large .week-time {
-    @apply block whitespace-normal text-xs font-normal leading-4 opacity-90;
+    @apply block whitespace-normal text-12 font-normal leading-4 opacity-90;
   }
 
   .week-large .week-help span,
   .week-large .week-busy {
-    @apply text-[11.5px];
+    @apply text-12;
   }
 }

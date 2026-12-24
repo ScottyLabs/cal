@@ -35,14 +35,14 @@ export default function YourCourses() {
 
   if (failed) {
     return (
-      <ListSection title="Yours">
-        <LoadError onRetry={() => void reloadSchedule()}>Could not load your courses.</LoadError>
+      <ListSection title="Your courses">
+        <LoadError onRetry={() => void reloadSchedule()}>Couldn't load your courses.</LoadError>
       </ListSection>
     );
   }
   if (loading) {
     return (
-      <ListSection title="Yours">
+      <ListSection title="Your courses">
         <div aria-busy className={GRID}>
           {[0, 1, 2, 3].map((card) => (
             <div key={card} className="pr-3.5">
@@ -57,7 +57,7 @@ export default function YourCourses() {
   }
   if (courses.length === 0) return null;
   return (
-    <ListSection title="Yours">
+    <ListSection title="Your courses">
       <ul className={GRID}>
         {courses.map((course) => {
           const help = week.sessions.find(
@@ -70,7 +70,7 @@ export default function YourCourses() {
             <li key={course.org_id} className="min-w-0 pr-3.5">
               <OpenLink
                 to={{ kind: "course", number: shortName(course.name) }}
-                className="block rounded-[4px]"
+                className="block rounded"
               >
                 <CourseWeek
                   meetings={weekOfFollowed(course)}
@@ -81,7 +81,7 @@ export default function YourCourses() {
                   color={colorOf(course.org_id)}
                   className="mb-3 h-auto w-full"
                 />
-                <span className="num block text-[30px] leading-8 tracking-[-0.015em] [font-stretch:76%]">
+                <span className="num block text-28 leading-8 tracking-tight condensed">
                   {shortName(course.name)}
                 </span>
                 <span className="mt-px block text-muted">{sectionsText(course)}</span>

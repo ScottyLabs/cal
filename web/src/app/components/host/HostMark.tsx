@@ -36,7 +36,7 @@ type LogoProps = {
 export function ClubLogo({ id, name, logo, size, isLarge = false }: LogoProps) {
   const color = useHostColor()(id);
   const [broken, setBroken] = useState<string[]>([]);
-  const box = "flex-shrink-0 overflow-hidden rounded-[22%]";
+  const box = "flex-shrink-0 overflow-hidden rounded-logo";
   const src = logo && [isLarge ? largeLogo(logo) : logo, logo].find((url) => !broken.includes(url));
   if (src) {
     return (

@@ -170,7 +170,7 @@ it("lists today in order of time, with what is next, free time, and all of campu
   expect(await panel().findByRole("heading", { name: "Today" })).toBeInTheDocument();
   expect(panel().getByText("Tuesday, February 2")).toBeInTheDocument();
   expect(lines(await panel().findByRole("list"))).toEqual([
-    "Now, 15-122 B in 1 hr",
+    "15-122 B in 1 hr",
     "Free 10 - 11 AM",
     "15-122Recitation B, until 12 PM",
     "KCapture the FlagKGBOverlaps 15-122 BGo",
@@ -226,14 +226,14 @@ it("lists what fits in free time, and offers to host something", async () => {
   expect(await block(/^Board Games/)).toHaveClass("is-dimmed");
   expect(week().queryByRole("link", { name: /office hours/ })).not.toBeInTheDocument();
 
-  fireEvent.click(panel().getByRole("button", { name: "Host something then" }));
+  fireEvent.click(panel().getByRole("button", { name: "Host an event" }));
   expect(window.location.search).toBe("?open=draft");
 });
 
 it("says when nothing fits", async () => {
   window.history.replaceState(null, "", "/?open=free-2027-02-05.900.960");
   show();
-  expect(await panel().findByText("Nothing on campus fits here yet.")).toBeInTheDocument();
+  expect(await panel().findByText("No events at this time")).toBeInTheDocument();
 });
 
 it("hides the office hours of other courses while a course is open", async () => {
@@ -296,8 +296,8 @@ it("has the days of an event without hours above them, and its own Google events
 it("says which timezone the times are in when an event is in another", async () => {
   answer(session(6, at(18), { timezone: "Asia/Kolkata" }));
   show();
-  expect(await week().findByTitle("Times are in your timezone")).toBeInTheDocument();
-  expect(panel().getByText(/^Times are in your timezone, /)).toBeInTheDocument();
+  expect(await week().findByTitle("Your time zone")).toBeInTheDocument();
+  expect(panel().getByText(/^Times shown in /)).toBeInTheDocument();
 });
 
 it("goes from an empty week to the first day of classes", async () => {
@@ -310,7 +310,7 @@ it("goes from an empty week to the first day of classes", async () => {
     clubs: [],
   });
   show();
-  expect(await week().findByText(/Nothing in your week/)).toBeInTheDocument();
+  expect(await week().findByText(/No events this week/)).toBeInTheDocument();
   press("Classes start Mon, Mar 8");
   expect(week().getByRole("heading")).toHaveTextContent("March 2027");
   expect(week().getByRole("button", { name: "Mon, Mar 8" })).toBeInTheDocument();
@@ -327,7 +327,7 @@ it("offers another try when the calendar does not load", async () => {
   vi.spyOn(console, "error").mockImplementation(() => undefined);
   vi.mocked(fetchSessions).mockRejectedValue(new Error("offline"));
   show();
-  expect(await week().findByText("Could not load your calendar.")).toBeInTheDocument();
+  expect(await week().findByText("Couldn't load your calendar.")).toBeInTheDocument();
   answer(...SESSIONS);
   press("Try again");
   expect(await block(/^15-122 B/)).toBeInTheDocument();
@@ -377,7 +377,7 @@ it("is a list of one day under its week on phones", async () => {
   show({ width: 390 });
   expect(week().getByRole("heading")).toHaveTextContent("Today Feb 2");
   const list = await week().findByRole("list");
-  expect(lines(list)[0]).toBe("Now, 15-122 B in 1 hr");
+  expect(lines(list)[0]).toBe("15-122 B in 1 hr");
 
   press("Fri, Feb 5");
   expect(week().getByRole("heading")).toHaveTextContent("Friday Feb 5");

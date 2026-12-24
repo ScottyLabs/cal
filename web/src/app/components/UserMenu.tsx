@@ -25,7 +25,7 @@ function ThemeChoice() {
             type="button"
             aria-current={theme === option}
             onClick={() => setTheme(option)}
-            className="h-10 rounded-[7px] px-2 capitalize text-muted aria-[current=true]:font-semibold aria-[current=true]:text-ink data-[focus]:bg-fill"
+            className="h-10 rounded-control px-2 capitalize text-muted aria-[current=true]:font-semibold aria-[current=true]:text-ink data-[focus]:bg-fill"
           >
             {option}
           </button>
@@ -50,7 +50,7 @@ export default function UserMenu({ canManage, requests = 0, onHost, google, sche
   const [feedbackOpen, setFeedbackOpen] = useState(false);
 
   if (!user) return null;
-  const waiting = requests > 0 && `${requests} ${requests > 1 ? "requests" : "request"} to answer`;
+  const waiting = requests > 0 && `${requests} ${requests > 1 ? "requests" : "request"} to review`;
 
   return (
     <Menu>
@@ -63,7 +63,7 @@ export default function UserMenu({ canManage, requests = 0, onHost, google, sche
           {waiting && <span className="absolute right-1 top-1.5 h-2 w-2 rounded-full bg-now" />}
         </MenuButton>
       ) : (
-        <MenuButton className="flex-shrink-0 rounded text-xs text-faint hover:text-ink">
+        <MenuButton className="flex-shrink-0 rounded text-12 text-faint hover:text-ink">
           Account
           {waiting && (
             <>

@@ -36,9 +36,9 @@ export const isUndecided = ({ terms }: Course) => terms.some(({ needs }) => need
 
 /** "Lec 2, Section B", or what is left to choose. */
 export function choiceOf({ terms }: Course) {
-  if (terms.length === 0) return "Not offered now";
+  if (terms.length === 0) return "Not offered this semester";
   const term = terms.find(({ chosen, needs }) => needs || chosen.length > 0);
-  if (!term) return "No section chosen";
+  if (!term) return "No section selected";
   return term.needs ? `Choose a ${term.needs}` : term.chosen.map(sectionName).join(", ");
 }
 

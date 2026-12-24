@@ -216,7 +216,7 @@ it("says when nothing matches, and when the search failed", async () => {
   type(box, "zzz");
   await asked("zzz");
   answers.zzz!(nothing);
-  expect(await screen.findByText("Nothing found.")).toBeInTheDocument();
+  expect(await screen.findByText("No results")).toBeInTheDocument();
 
   type(box, "chess");
   await asked("chess");

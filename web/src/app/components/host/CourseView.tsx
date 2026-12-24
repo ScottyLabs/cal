@@ -61,10 +61,8 @@ function Heading({
   }
   return (
     <header className="mb-3.5 pr-10">
-      <h1 className="num text-[40px] leading-10 [font-stretch:76%] [letter-spacing:-0.015em]">
-        {number}
-      </h1>
-      <div className="mt-[5px] text-[14.5px] leading-[19px] text-muted">{name}</div>
+      <h1 className="num text-40 leading-10 condensed [letter-spacing:-0.015em]">{number}</h1>
+      <div className="mt-[5px] text-15 leading-[19px] text-muted">{name}</div>
     </header>
   );
 }
@@ -95,7 +93,7 @@ function Course({ course, event, day, size }: Omit<Props, "number"> & { course: 
       {!isPage && (
         <>
           {!(hasMeeting && followed.has(org_id)) && <div className="mt-2">{follow}</div>}
-          <PageLink to={{ kind: "course", number }}>Open the course page</PageLink>
+          <PageLink to={{ kind: "course", number }}>View course page</PageLink>
         </>
       )}
       <div className={isPage ? "" : "mt-[26px]"}>
@@ -105,7 +103,7 @@ function Course({ course, event, day, size }: Omit<Props, "number"> & { course: 
           <>
             <p className="mb-4 text-muted">
               {last_offered
-                ? `Not offered now. Last offered ${semesterName(last_offered)}.`
+                ? `Not offered this semester. Last offered ${semesterName(last_offered)}.`
                 : "No sections listed"}
             </p>
             {help.length > 0 && <HelpFacts size="panel" help={help} />}
@@ -149,7 +147,7 @@ export default function CourseView({ number, event, day, size }: Props) {
     <Layout size={size} number={course?.number ?? number}>
       {course && <Course key={course.org_id} course={course} event={event} day={day} size={size} />}
       {error === "missing" && <Empty>Course not found</Empty>}
-      {error === "failed" && <LoadError onRetry={retry}>Could not load this course.</LoadError>}
+      {error === "failed" && <LoadError onRetry={retry}>Couldn't load this course.</LoadError>}
       {!course && !error && <Loading size={size} number={number} />}
     </Layout>
   );

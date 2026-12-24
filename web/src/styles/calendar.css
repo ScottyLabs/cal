@@ -13,7 +13,7 @@
 
 .hour span {
   font-stretch: 88%;
-  @apply absolute right-full -mt-1.5 whitespace-nowrap pr-2.5 text-[11px] leading-3 text-faint;
+  @apply absolute right-full -mt-1.5 whitespace-nowrap pr-2.5 text-11 leading-3 text-faint;
 }
 
 .day-head {
@@ -22,7 +22,7 @@
 
 /* Logos there is no room for go to a second line, which is cut off. */
 .day-logos {
-  @apply -ml-[3px] mt-[3px] flex h-6 w-fit flex-wrap content-start items-center gap-[3px] overflow-hidden rounded-md p-[3px] text-[11.5px] text-faint;
+  @apply -ml-[3px] mt-[3px] flex h-6 w-fit flex-wrap content-start items-center gap-[3px] overflow-hidden rounded-control p-[3px] text-12 text-faint;
 }
 
 .day-head:hover .day-logos,
@@ -41,7 +41,7 @@
 
 .now-line b {
   font-stretch: 88%;
-  @apply absolute -top-2 right-full mr-2.5 bg-surface pl-[3px] text-[11.5px] font-bold leading-4 text-now;
+  @apply absolute -top-2 right-full mr-2.5 bg-surface pl-[3px] text-12 font-bold leading-4 text-now;
 }
 
 .now-line i {
@@ -105,7 +105,7 @@
 }
 
 .session-text {
-  @apply flex h-full flex-col overflow-hidden px-[7px] pb-[3px] pt-[5px] text-xs leading-[15px];
+  @apply flex h-full flex-col overflow-hidden px-[7px] pb-[3px] pt-[5px] text-12 leading-[15px];
 }
 
 .session-text > * {
@@ -119,17 +119,17 @@
 }
 
 .session-title {
-  font-stretch: 92%;
+  font-stretch: 88%;
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: var(--lines, 1);
   overflow-wrap: anywhere;
-  @apply overflow-hidden font-[650] leading-[14.5px];
+  @apply overflow-hidden font-semibold leading-[14.5px];
 }
 
 .session-note,
 .session-short-note {
-  @apply truncate text-[11.5px] opacity-[.82];
+  @apply truncate text-12 opacity-[.82];
 }
 
 .session-short-note,
@@ -152,10 +152,10 @@
   }
 
   .session-title {
-    font-stretch: 80%;
+    font-stretch: 78%;
     hyphens: auto;
     -webkit-line-clamp: var(--narrow-lines, 1);
-    @apply text-[11.5px] leading-[13.5px];
+    @apply text-12 leading-[13.5px];
   }
 
   .session-note {
@@ -237,7 +237,7 @@
 
 /* A row in a month, or above the hours. The time is there when the whole name leaves room for it. */
 .session-line {
-  @apply flex h-[18px] w-full flex-wrap justify-between gap-x-1.5 px-1.5 text-xs leading-[18px];
+  @apply flex h-[18px] w-full flex-wrap justify-between gap-x-1.5 px-1.5 text-12 leading-[18px];
 }
 
 .session-line .session-title {
@@ -249,7 +249,7 @@
 }
 
 .session-time {
-  @apply text-[11.5px] opacity-90;
+  @apply text-12 opacity-90;
 }
 
 /* Help to drop in to. */
@@ -278,8 +278,8 @@
 
 .bracket-label {
   color: color-mix(in oklab, var(--host) 62%, var(--toward));
-  font-stretch: 80%;
-  @apply absolute whitespace-nowrap text-[11.5px] leading-[13px] underline-offset-2;
+  font-stretch: 78%;
+  @apply absolute whitespace-nowrap text-12 leading-[13px] underline-offset-2;
 }
 
 .bracket:hover .bracket-label {
@@ -294,11 +294,11 @@
 
 /* Between what the person goes to. */
 .free-time {
-  @apply absolute inset-x-0 rounded-[3px] text-xs;
+  @apply absolute inset-x-0 rounded text-12;
 }
 
 .free-time span {
-  @apply absolute left-[3px] top-1 hidden max-w-full truncate bg-surface px-1 font-[650] leading-4 text-ink;
+  @apply absolute left-[3px] top-1 hidden max-w-full truncate bg-surface px-1 font-semibold leading-4 text-ink;
 }
 
 .free-time:hover,

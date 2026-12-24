@@ -13,8 +13,7 @@ import type { Free } from "./free";
 import { fullName } from "./names";
 import { useZone } from "./useZone";
 
-export const ROWS =
-  "relative grid grid-cols-[46px_minmax(0,1fr)] gap-y-[3px] max-md:grid-cols-[50px_minmax(0,1fr)]";
+export const ROWS = "relative grid grid-cols-[50px_minmax(0,1fr)] gap-y-[3px]";
 
 /** A list that points at the calendar, until it is gone. */
 export function usePointing() {
@@ -28,7 +27,7 @@ function FreeRow({ day, free: { start, end } }: { day: Date; free: Free }) {
     <li className="sr-only focus-within:not-sr-only focus-within:col-span-2">
       <OpenLink
         to={{ kind: "free", day: dayKey(day), start, end }}
-        className="free-row ml-[46px] flex min-h-9 items-center rounded-[5px] px-2.5 font-semibold max-md:ml-[50px]"
+        className="free-row ml-[50px] flex min-h-9 items-center rounded px-2.5 font-semibold"
       >
         <span className="-ml-1 bg-surface px-1">
           Free {formatBlockHours(timeOn(day, start), timeOn(day, end))}
@@ -71,7 +70,7 @@ export default function DayList({ day, sessions }: { day: Date; sessions: Sessio
   return (
     <>
       {allDay.length + underWay.length === 0 && !isSomething && (
-        <p className="text-[13.5px] leading-5 text-muted">Nothing listed for this day.</p>
+        <p className="text-14 leading-5 text-muted">No events</p>
       )}
       <ul className={ROWS}>
         {allDay.map((session, i) => (
@@ -84,14 +83,13 @@ export default function DayList({ day, sessions }: { day: Date; sessions: Sessio
         ))}
         {underWay.map(toRow)}
         {isToday && isSomething && (
-          <li className="col-span-2 my-[5px] flex items-center gap-2 text-xs font-[650] leading-[14px] text-now after:h-[1.5px] after:flex-1 after:bg-now">
-            Now
-            {next && `, ${fullName([next.session])} in ${formatLength(next.minutes)}`}
+          <li className="col-span-2 my-[5px] flex items-center gap-2 text-12 font-semibold leading-[14px] text-now after:h-[1.5px] after:flex-1 after:bg-now">
+            {next ? `${fullName([next.session])} in ${formatLength(next.minutes)}` : "Now"}
           </li>
         )}
         {coming.map(toRow)}
       </ul>
-      {zone && <p className="mt-4 text-xs text-faint">Times are in your timezone, {zone}</p>}
+      {zone && <p className="mt-4 text-12 text-faint">Times shown in {zone}</p>}
     </>
   );
 }

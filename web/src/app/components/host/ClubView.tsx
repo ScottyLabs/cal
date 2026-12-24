@@ -77,12 +77,12 @@ function Club({ org, size }: { org: OrgSummary; size: Size }) {
     <>
       <header className="mb-3.5 pr-10">
         {!isPerson && <ClubLogo id={org_id} name={name} logo={logo} size={84} />}
-        <h1 className="title mt-4 break-words text-[26px] leading-7 first:mt-0">{name}</h1>
+        <h1 className="title mt-4 break-words first:mt-0">{name}</h1>
         {tags.length > 0 && <p className="mt-[3px] text-muted">{tags.join(", ")}</p>}
       </header>
       {follow}
       <PageLink to={{ kind: "club", id: org_id }}>
-        {type === "CLUB" ? "Open the club page" : "Open the page"}
+        {type === "CLUB" ? "View club page" : "View page"}
       </PageLink>
       <ComingUp org={org} />
       {hasAbout(org) && (
@@ -133,7 +133,7 @@ export default function ClubView({ id, size }: Props) {
     <>
       {org && !isCourse && <Club key={org.org_id} org={org} size={size} />}
       {error === "missing" && <Empty>Club not found</Empty>}
-      {error === "failed" && <LoadError onRetry={retry}>Could not load this page.</LoadError>}
+      {error === "failed" && <LoadError onRetry={retry}>Couldn't load this page.</LoadError>}
       {(!org || isCourse) && !error && <Loading size={size} />}
     </>
   );

@@ -54,9 +54,9 @@ export function weekOfFollowed(course: Course): Meeting[] {
 /** "Lecture 2, Recitation B", or what is left to choose. */
 export function sectionsText(course: Course) {
   const term = termOf(course);
-  if (!term) return "Not offered now";
+  if (!term) return "Not offered this semester";
   if (term.needs) return `Choose your ${term.needs}`;
-  if (term.chosen.length === 0) return "No section chosen";
+  if (term.chosen.length === 0) return "No section selected";
   const hasLectures = term.sections.some(({ is_lecture }) => is_lecture);
   return term.chosen
     .map((name) =>

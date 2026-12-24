@@ -28,8 +28,8 @@ const statusOf = (error: unknown) => (isAxiosError(error) ? error.response?.stat
 
 /** The API says no to these for a reason that the person can do something about. */
 const REASONS: Record<number, string> = {
-  409: "People go to this already, and were not told of a guest list. Turn it off to save.",
-  429: "You can add 10 events of your own a day. Try again tomorrow.",
+  409: "People are already going, so a guest list can't be added now. Turn it off to save.",
+  429: "You've reached the limit of 10 events a day. Try again tomorrow.",
 };
 
 type Host = { id: number; name: string };
@@ -59,7 +59,7 @@ function DeleteEvent({ event }: { event: EventType }) {
           title={`Delete ${event.title}?`}
           submit="Delete"
           danger
-          onFail={() => "Could not delete it. Try again."}
+          onFail={() => "Couldn't delete the event. Try again."}
           onClose={() => setIsAsking(false)}
           onSubmit={async () => {
             await deleteEvent(event.id);
@@ -69,8 +69,8 @@ function DeleteEvent({ event }: { event: EventType }) {
           }}
         >
           <p>
-            {event.recurrence_rule && "All of its dates are deleted, past ones too. "}
-            It disappears from the week of everyone who goes. This cannot be undone.
+            {event.recurrence_rule && "This deletes every date, including past ones. "}
+            It will be removed from everyone's calendar. This can't be undone.
           </p>
         </FormModal>
       )}
@@ -118,7 +118,7 @@ function DraftForm({ draft, first, event }: FormProps) {
     } catch (error) {
       console.error("Failed to save the event", error);
       const reason = REASONS[statusOf(error) ?? 0];
-      const again = `Could not ${isNew ? "publish" : "save"} it. Try again.`;
+      const again = `Couldn't ${isNew ? "publish" : "save"} the event. Try again.`;
       setStatus({ problem: reason ?? again });
     }
   };
@@ -146,7 +146,7 @@ function DraftForm({ draft, first, event }: FormProps) {
           className="flex-shrink-0 whitespace-nowrap"
           onClick={() => change({ poster: anotherPoster(poster) })}
         >
-          Another poster
+          Shuffle poster
         </Button>
       </div>
       <input
@@ -156,7 +156,7 @@ function DraftForm({ draft, first, event }: FormProps) {
         placeholder="Event name"
         autoFocus={isNew}
         autoComplete="off"
-        className="mb-0.5 mt-4 w-full rounded bg-transparent text-2xl font-bold leading-[30px] tracking-[-0.022em] [font-stretch:88%] placeholder:text-faint"
+        className="title mb-0.5 mt-4 w-full rounded bg-transparent !leading-[30px] placeholder:text-faint"
         value={draft.title}
         onChange={(e) => change({ title: e.target.value })}
       />
@@ -169,17 +169,15 @@ function DraftForm({ draft, first, event }: FormProps) {
         <DraftHosts value={draft.category} onChange={(category) => change({ category })} />
       ) : (
         host && (
-          <p className="flex h-[30px] items-center gap-[7px] pt-1.5 font-[650]">
+          <p className="flex h-[30px] items-center gap-[7px] pt-1.5 font-semibold">
             <HostName {...host} />
           </p>
         )
       )}
-      {event?.recurrence_rule && (
-        <p className="mt-2 text-muted">What you change here changes on all of its dates.</p>
-      )}
+      {event?.recurrence_rule && <p className="mt-2 text-muted">Changes apply to every date.</p>}
       {event?.calendar_source_id && (
         <p className="mt-2 text-muted">
-          It comes from a linked calendar, which can undo your changes.
+          This event syncs from a linked calendar, which may overwrite your changes.
         </p>
       )}
 
@@ -189,12 +187,12 @@ function DraftForm({ draft, first, event }: FormProps) {
           <Icon name="pin" className="mt-px text-faint" />
           <span>
             <input
-              aria-label="Place"
+              aria-label="Location"
               aria-invalid={shown.location ? true : undefined}
               aria-describedby={shown.location && "draft-place"}
-              placeholder="Add a place"
+              placeholder="Add a location"
               autoComplete="off"
-              className="w-full rounded bg-transparent font-semibold placeholder:text-faint max-md:text-base max-md:leading-[18px]"
+              className="w-full rounded bg-transparent font-semibold placeholder:text-faint max-md:text-16 max-md:leading-[18px]"
               value={draft.location}
               onChange={(e) => change({ location: e.target.value })}
             />

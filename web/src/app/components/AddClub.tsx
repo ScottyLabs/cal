@@ -14,7 +14,7 @@ export default function AddClub({ term }: { term?: string }) {
   return (
     <div className="py-3 text-muted">
       {added ? (
-        <p role="status">{added} is waiting for approval</p>
+        <p role="status">Request sent. We'll review {added} soon.</p>
       ) : (
         <p>
           {"Can't find your club? "}
@@ -23,7 +23,7 @@ export default function AddClub({ term }: { term?: string }) {
             className="rounded text-ink underline decoration-line-strong underline-offset-2 hover:decoration-current max-md:py-3"
             onClick={() => setIsAdding(true)}
           >
-            Add it
+            Add a club
           </button>
         </p>
       )}

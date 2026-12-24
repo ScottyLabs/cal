@@ -3,7 +3,7 @@ import Icon from "./Icon";
 
 /** Text inputs, selects and textareas. 16px on phones, so iOS does not zoom in on focus. */
 export const inputClass =
-  "w-full min-h-9 rounded-[7px] bg-fill px-3 py-2 text-ink placeholder:text-faint disabled:opacity-60 aria-[invalid=true]:shadow-[inset_0_0_0_1px_rgb(var(--now))] max-md:min-h-10 max-md:text-base";
+  "w-full min-h-9 rounded-control bg-fill px-3 py-2 text-ink placeholder:text-faint disabled:opacity-60 aria-[invalid=true]:shadow-invalid max-md:min-h-10 max-md:text-16";
 
 type FieldProps = {
   label: string;
@@ -54,7 +54,7 @@ export function SearchInput({
       <input
         type="search"
         aria-label={label}
-        className="h-[34px] w-full rounded-[7px] bg-fill pl-[34px] pr-2.5 text-ink placeholder:text-faint max-md:text-base"
+        className="h-[34px] w-full rounded-control bg-fill pl-[34px] pr-2.5 text-ink placeholder:text-faint max-md:text-16"
         {...props}
       />
     </div>

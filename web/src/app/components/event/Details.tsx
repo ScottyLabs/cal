@@ -47,7 +47,7 @@ function Links({ event: { session, page, isHosting } }: { event: EventData }) {
     <div className="mt-[26px] flex flex-wrap gap-x-4 gap-y-2 max-md:gap-y-4">
       {hasPage(page) && (
         <a href={page.source_url!} target="_blank" rel="noopener noreferrer" className={LINK}>
-          {new URL(page.source_url!).hostname.replace(/^www\./, "")}
+          {/tartanconnect/.test(page.source_url!) ? "View on TartanConnect" : "View original"}
         </a>
       )}
       {page.can_edit && !isHosting && (
@@ -57,12 +57,12 @@ function Links({ event: { session, page, isHosting } }: { event: EventData }) {
       )}
       {isSignedIn && !isHosting && (
         <button type="button" className={LINK} onClick={() => setReporting(true)}>
-          Report a mistake
+          Report a problem
         </button>
       )}
       {reporting && (
         <FeedbackModal
-          title="Report a mistake"
+          title="Report a problem"
           about={`event ${session.event_id}, ${titleOf(session)}, ${session.day}`}
           onClose={() => setReporting(false)}
         />
@@ -93,7 +93,7 @@ export default function Details({ event, size }: Props) {
       <div
         className={
           isPage
-            ? "mt-[22px] grid gap-[15px] text-[15px] leading-[21px] [&_svg]:mt-[3px]"
+            ? "mt-[22px] grid gap-[15px] text-15 leading-[21px] [&_svg]:mt-[3px]"
             : "mt-4 grid gap-[11px]"
         }
       >
@@ -108,7 +108,7 @@ export default function Details({ event, size }: Props) {
       {isHosting ? <HostActions event={event} /> : !isOver && <Answer session={session} />}
       {!isPage && !isHelp && (
         <PageLink to={{ kind: "event", id: session.event_id, day: session.day }}>
-          Open the event page
+          View event page
         </PageLink>
       )}
       {about && (

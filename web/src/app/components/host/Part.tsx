@@ -11,7 +11,7 @@ type Props = {
 export default function Part({ title, note, children }: Props) {
   return (
     <section className="mt-[26px]">
-      <h2 className="mb-[9px] flex gap-3 text-[13px] font-[650] leading-[18px]">
+      <h2 className="mb-[9px] flex gap-3 text-13 font-semibold leading-[18px]">
         {title}
         {note && <span className="ml-auto flex-shrink-0 font-normal text-faint">{note}</span>}
       </h2>

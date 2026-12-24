@@ -7,10 +7,10 @@ import Icon from "./ui/Icon";
 import type { HostKind, HostStanding } from "../utils/types";
 import ClaimDialog from "./ClaimDialog";
 
-const WORDS: Record<HostKind, { people: string; ask: string }> = {
-  club: { people: "the club", ask: "Is this your club?" },
-  course: { people: "the course staff", ask: "On the course staff?" },
-  group: { people: "the group", ask: "Is this your group?" },
+const WORDS: Record<HostKind, { people: string; ask: string; manage: string }> = {
+  club: { people: "the club", ask: "Is this your club?", manage: "Manage club" },
+  course: { people: "course staff", ask: "On the course staff?", manage: "Manage course" },
+  group: { people: "the group", ask: "Is this your group?", manage: "Manage page" },
 };
 
 const ACTION =
@@ -24,14 +24,13 @@ export default function HostStatus({ host, kind }: Props) {
   const [isAsking, setIsAsking] = useState(false);
   const [askedFor, setAskedFor] = useState<number>();
   const isWaiting = host.claimed || askedFor === host.org_id;
-  const { people, ask } = WORDS[kind];
+  const { people, ask, manage } = WORDS[kind];
 
   if (host.yours) {
     return (
       <Line>
-        You run this
         <Link href={`/manager?org=${host.org_id}`} className={ACTION}>
-          Manage
+          {manage}
         </Link>
       </Line>
     );
@@ -41,7 +40,7 @@ export default function HostStatus({ host, kind }: Props) {
       <Line>
         <span>
           <Icon name="check" className="mr-1 inline align-[-2px]" />
-          Run by {people} on CMU Cal
+          Managed by {people}
         </span>
       </Line>
     );
@@ -49,7 +48,7 @@ export default function HostStatus({ host, kind }: Props) {
   if (!host.source && !isSignedIn) return null;
   return (
     <Line>
-      {host.source && <span>From {host.source}</span>}
+      {host.source && <span>Source: {host.source}</span>}
       {isSignedIn && (
         <button
           type="button"
@@ -57,7 +56,7 @@ export default function HostStatus({ host, kind }: Props) {
           disabled={isWaiting}
           onClick={() => setIsAsking(true)}
         >
-          {isWaiting ? "Waiting for approval" : ask}
+          {isWaiting ? "Request pending" : ask}
         </button>
       )}
       {isAsking && (

@@ -100,9 +100,9 @@ export const overlapOf = (session: Session, sessions: Session[]) =>
       overlap(session, other),
   );
 
-/** What an overlap is called: "15-122" or "KGB". */
+/** What it is called where there is little room: "15-122" or "Game night". */
 export const nameOf = (session: Session) =>
-  session.kind === "own" ? session.title : shortName(session.host);
+  session.kind === "class" || session.kind === "help" ? shortName(session.host) : session.title;
 
 /** When else the same thing happens: what fits first, then the nearest. Sections that meet at the same time are together. */
 export function otherTimes(session: Session, sessions: Session[], now = new Date()) {

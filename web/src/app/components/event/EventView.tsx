@@ -36,12 +36,12 @@ function PanelHead({ event }: { event: EventData }) {
   if (session.kind === "help") {
     return (
       <>
-        <h2 className="pr-8 text-[22px] font-bold leading-6 tracking-[-0.02em] [font-stretch:88%]">
+        <h2 className="title pr-8">
           <CourseNumber
             id={session.host_id}
             number={number}
             size={40}
-            className="block !leading-10 [font-stretch:76%]"
+            className="block !leading-10 condensed"
           />
           {helpName([session])}
         </h2>
@@ -56,9 +56,7 @@ function PanelHead({ event }: { event: EventData }) {
       <Poster event={posterOf(session)} mark={markOf(event)} withTitle={false} />
       {/* Clear of the button that closes the panel. */}
       <div className="pt-8">
-        <h2 className="break-words text-[22px] font-bold leading-6 tracking-[-0.02em] [font-stretch:88%] [text-wrap:balance]">
-          {session.title}
-        </h2>
+        <h2 className="title break-words">{session.title}</h2>
         <Host event={event} size="panel" />
       </div>
     </div>
@@ -99,7 +97,7 @@ function PageView({ event }: { event: EventData }) {
         <PageBar event={event} />
         <div className="max-w-[460px]">
           <Host event={event} size="page" />
-          <h1 className="text-[40px] font-[750] leading-[42px] tracking-[-0.03em] [font-stretch:86%] [text-wrap:balance] max-md:text-[29px] max-md:leading-8">
+          <h1 className="text-40 font-bold leading-[42px] tracking-tighter narrow [text-wrap:balance] max-md:text-28 max-md:leading-8">
             {/* It is on the poster, which is hidden from screen readers. */}
             <span className="sr-only">{session.title}, </span>
             {day}
@@ -165,9 +163,9 @@ export default function EventView({ id, day, size }: Props) {
     return (
       <div className={inset}>
         {error === "missing" ? (
-          <p className="pr-8 text-muted">This event is gone. Its host may have removed it.</p>
+          <p className="pr-8 text-muted">This event no longer exists.</p>
         ) : (
-          <LoadError onRetry={retry}>Could not load this event.</LoadError>
+          <LoadError onRetry={retry}>Couldn't load this event.</LoadError>
         )}
       </div>
     );
@@ -178,8 +176,10 @@ export default function EventView({ id, day, size }: Props) {
     <>
       {(isMoved || error) && (
         <div className={`${inset} mb-4 pr-8`}>
-          {isMoved && <p className="text-muted">No longer on {formatLongDay(fromKey(day))}</p>}
-          {error && <LoadError onRetry={retry}>Could not load all of it.</LoadError>}
+          {isMoved && (
+            <p className="text-muted">This event is no longer on {formatLongDay(fromKey(day))}</p>
+          )}
+          {error && <LoadError onRetry={retry}>Some details couldn't load.</LoadError>}
         </div>
       )}
       {isPage ? (

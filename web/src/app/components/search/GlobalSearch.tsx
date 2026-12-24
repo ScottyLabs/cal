@@ -51,11 +51,13 @@ export default function GlobalSearch() {
           type="button"
           onClick={open}
           aria-label={LABEL}
-          className="flex h-[34px] w-full items-center gap-2 rounded-[7px] bg-fill px-2.5 text-muted"
+          className="flex h-[34px] w-full items-center gap-2 rounded-control bg-fill px-2.5 text-muted"
         >
           <Icon name="search" />
           Search
-          <kbd className="ml-auto font-sans text-[11px] font-medium text-faint">{shortcut}</kbd>
+          <kbd aria-hidden className="ml-auto font-sans text-11 font-medium text-muted">
+            {shortcut}
+          </kbd>
         </button>
       )}
       <Dialog
@@ -64,9 +66,9 @@ export default function GlobalSearch() {
         aria-label="Search"
         className="relative z-50"
       >
-        <DialogBackdrop className="fixed inset-0 bg-[rgb(10_10_14/0.28)]" />
+        <DialogBackdrop className="fixed inset-0 bg-scrim" />
         <div className="fixed inset-x-0 top-[12vh] flex justify-center max-md:top-2.5">
-          <DialogPanel className="palette w-[580px] overflow-hidden rounded-[10px] bg-surface text-ink shadow-float max-md:w-[calc(100vw-20px)]">
+          <DialogPanel className="palette w-[580px] overflow-hidden rounded-sheet bg-surface text-ink shadow-float max-md:w-[calc(100vw-20px)]">
             <SearchPanel onClose={() => setIsOpen(false)} />
           </DialogPanel>
         </div>

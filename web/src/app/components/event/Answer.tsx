@@ -6,8 +6,8 @@ import { belongsTo, type Session } from "../../utils/session";
 import Button from "../ui/Button";
 import Icon from "../ui/Icon";
 
-export const MAIN = "flex-1 !font-[650] max-md:!text-[15px]";
-export const BESIDE = "!px-[15px] !text-[13px] max-md:!text-[15px]";
+export const MAIN = "flex-1 max-md:!text-15";
+export const BESIDE = "!px-[15px] !text-13 max-md:!text-15";
 
 /** Going to this date, or to all of them. Where there is a guest list, what the host will see is said first. */
 export default function Answer({ session }: { session: Session }) {
@@ -38,14 +38,14 @@ export default function Answer({ session }: { session: Session }) {
             aria-pressed={every}
             onClick={() => void go({ session, going: !every, every: true, ...told })}
           >
-            {repeats === "weekly" ? "Every week" : "Every time"}
+            {repeats === "weekly" ? "Every week" : "All dates"}
           </Button>
         )}
       </div>
       {hasGuestList && !going && (
         <p className="mt-2 text-faint">
           {shortName(session.host)} will see your name and email. Other students only see how many
-          are going.
+          people are going.
         </p>
       )}
     </>

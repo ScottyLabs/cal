@@ -9,7 +9,7 @@ export function MenuItems({ children, align = "end" }: PanelProps) {
   return (
     <HeadlessItems
       anchor={{ to: `bottom ${align}`, gap: 6, padding: 8 }}
-      className="z-50 min-w-44 rounded-[10px] bg-raised p-1 shadow-float outline-none focus-visible:ring-0 focus-visible:ring-offset-0"
+      className="z-50 min-w-44 rounded-sheet bg-raised p-1 shadow-float outline-none focus-visible:ring-0 focus-visible:ring-offset-0"
     >
       {children}
     </HeadlessItems>
@@ -21,7 +21,7 @@ export function MenuDivider() {
 }
 
 const itemClass = (danger: boolean) =>
-  `flex w-full items-center gap-2 rounded-[7px] px-2.5 py-1.5 text-left max-md:py-[11px] data-[focus]:bg-fill ${danger ? "text-now" : "text-ink"}`;
+  `flex w-full items-center gap-2 rounded-control px-2.5 py-1.5 text-left max-md:py-[11px] data-[focus]:bg-fill ${danger ? "text-now" : "text-ink"}`;
 
 type ItemProps = { children: ReactNode; danger?: boolean } & (
   | { onClick: () => void; href?: never }

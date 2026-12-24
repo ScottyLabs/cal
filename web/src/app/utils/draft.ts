@@ -113,34 +113,34 @@ const LONGEST = { title: 200, location: 200, description: 5000 };
 
 const tooLong = (text: string, longest: number) =>
   text.trim().length > longest
-    ? `${text.trim().length} of at most ${longest} characters.`
+    ? `Too long: ${text.trim().length} / ${longest} characters`
     : undefined;
 
 function repeatError(repeat: Repeat, startDate: string): string | undefined {
   if (repeat.choice === "none") return;
-  if (startDate > lastPossibleDay()) return "Only events in the next 6 months can repeat.";
+  if (startDate > lastPossibleDay()) return "Repeating events must start in the next 6 months.";
   if (repeat.choice === "custom") {
     const { interval, frequency, days } = repeat.custom;
     const firstDay = new Date(startDate).getUTCDay();
-    if (!Number.isInteger(interval) || interval < 1) return "Say how often it repeats.";
+    if (!Number.isInteger(interval) || interval < 1) return "Enter how often it repeats.";
     if (frequency === "WEEKLY" && !days.includes(firstDay)) {
-      return `The first date is a ${DAYS[firstDay]}. Pick that day too, or change the date.`;
+      return `The first date is a ${DAYS[firstDay]}. Include it, or change the date.`;
     }
     if (repeat.ends === "after") {
-      return repeat.count >= 1 && repeat.count <= 200 ? undefined : "Choose 1 to 200 times.";
+      return repeat.count >= 1 && repeat.count <= 200 ? undefined : "Enter a number from 1 to 200.";
     }
   }
   const until = untilOf(repeat, startDate);
-  if (!until) return "Choose a last date.";
-  if (until > lastPossibleDay()) return "Choose a last date in the next 6 months.";
-  if (until < startDate) return "The last date is before the first.";
+  if (!until) return "Enter an end date.";
+  if (until > lastPossibleDay()) return "The end date must be in the next 6 months.";
+  if (until < startDate) return "The end date must be after the start date.";
 }
 
 function whenError(draft: Draft) {
   const { startDate, startTime, allDay } = draft.when;
-  if (!startDate || !(allDay || startTime)) return "Choose when it starts.";
-  if (!isComplete(draft.when)) return "Choose when it ends.";
-  return isTimed(draft) ? undefined : "The end is before the start.";
+  if (!startDate || !(allDay || startTime)) return "Enter a start date and time.";
+  if (!isComplete(draft.when)) return "Enter an end time.";
+  return isTimed(draft) ? undefined : "The end must be after the start.";
 }
 
 /** What has to change before it can be saved, by field. */
@@ -148,7 +148,7 @@ export function check(draft: Draft, first: Draft, isNew: boolean) {
   const { title, when, repeat, location, description } = draft;
   const moved = when.startDate !== first.when.startDate;
   return {
-    title: title.trim() ? tooLong(title, LONGEST.title) : "Give it a name.",
+    title: title.trim() ? tooLong(title, LONGEST.title) : "Enter an event name.",
     when: whenError(draft),
     // A series that was fine until now is only checked again when it changes.
     repeat:

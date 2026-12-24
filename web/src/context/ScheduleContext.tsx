@@ -76,7 +76,7 @@ export const ScheduleProvider = ({ children }: { children: ReactNode }) => {
         console.error("Failed to load the schedule", error);
         setLoadFailed(true);
         toast({
-          message: "Could not load your schedule",
+          message: "Couldn't load your schedule",
           action: { label: "Try again", onClick: () => void load() },
         });
         return undefined;
@@ -136,7 +136,7 @@ export const ScheduleProvider = ({ children }: { children: ReactNode }) => {
       await addOrgToSchedule(schedule.id, orgId);
     } catch {
       toast({
-        message: "Could not follow it",
+        message: "Couldn't follow. Try again.",
         action: { label: "Try again", onClick: () => void follow(orgId) },
       });
       return;
@@ -158,7 +158,7 @@ export const ScheduleProvider = ({ children }: { children: ReactNode }) => {
     takeOut();
     const removal = removeOrgFromSchedule(scheduleId, orgId).catch(() => {
       putBack();
-      toast({ message: `Could not unfollow ${name}` });
+      toast({ message: `Couldn't unfollow ${name}` });
     });
     const undo = async () => {
       putBack();
@@ -172,7 +172,7 @@ export const ScheduleProvider = ({ children }: { children: ReactNode }) => {
         }
       } catch {
         takeOut();
-        toast({ message: `Could not follow ${name} again` });
+        toast({ message: `Couldn't undo. Follow ${name} again.` });
         return;
       }
       // Adding another org meanwhile may have loaded the schedule without this one.

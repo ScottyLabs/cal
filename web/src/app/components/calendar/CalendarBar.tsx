@@ -7,7 +7,7 @@ export type View = "day" | "week" | "month";
 const NAMES = { day: "Day", week: "Week", month: "Month" };
 
 const CONTROL =
-  "flex h-8 flex-shrink-0 items-center justify-center rounded-[7px] px-[11px] font-[550] transition-colors hover:bg-fill";
+  "flex h-8 flex-shrink-0 items-center justify-center rounded-control px-[11px] font-medium transition-colors hover:bg-fill";
 const SQUARE = `${CONTROL} w-8 !px-0 max-md:h-10 max-md:w-10`;
 
 type Props = {
@@ -26,7 +26,7 @@ function Title({ title: [name, rest] }: Pick<Props, "title">) {
   return (
     <>
       {name}{" "}
-      <span className="if-roomy font-normal text-faint max-md:text-[19px] md:ml-[3px]">{rest}</span>
+      <span className="if-roomy font-normal text-faint max-md:text-20 md:ml-[3px]">{rest}</span>
     </>
   );
 }
@@ -82,7 +82,7 @@ export default function CalendarBar(props: Props) {
       <button
         type="button"
         aria-label="Host an event"
-        className="ml-2 h-8 flex-shrink-0 rounded-[7px] bg-ink px-[13px] font-semibold text-surface transition-opacity hover:opacity-85"
+        className="ml-2 h-8 flex-shrink-0 rounded-control bg-ink px-[13px] font-semibold text-surface transition-opacity hover:opacity-85"
         onClick={() => show({ kind: "draft" })}
       >
         <span className="if-roomy">Host an event</span>
@@ -101,7 +101,7 @@ export function PhoneBar({ title, view, isToday, onView, onStep, onToday }: Prop
         <button
           type="button"
           aria-label={`${title.join(" ")}, show ${view === "month" ? "the day" : "the month"}`}
-          className="title block max-w-full truncate text-[26px] leading-[44px]"
+          className="title block max-w-full truncate !leading-[44px]"
           onClick={() => onView(view === "month" ? "day" : "month")}
         >
           <Title title={title} />

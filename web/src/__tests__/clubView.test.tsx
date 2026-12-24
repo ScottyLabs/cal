@@ -98,9 +98,9 @@ describe("what a club is", () => {
   it("folds a long description", async () => {
     vi.spyOn(Element.prototype, "scrollHeight", "get").mockReturnValue(300);
     open(clubOf());
-    fireEvent.click(await button("More"));
+    fireEvent.click(await button("Show more"));
     expect(screen.getByText("We fold paper.").className).not.toContain("line-clamp");
-    expect(await button("Less")).toHaveAttribute("aria-expanded", "true");
+    expect(await button("Show less")).toHaveAttribute("aria-expanded", "true");
   });
 
   it("has a large logo on its page, and the usual one where there is none", async () => {
@@ -175,8 +175,8 @@ describe("what comes up", () => {
 
   it("shows what a quiet club did lately", async () => {
     open(clubOf({ past: [series("Crane night", "2026-12-02T22:00:00Z")] }));
-    expect(await screen.findByText(/^No meetings listed right now/)).toBeInTheDocument();
-    expect(rows("Lately")).toEqual(["Dec 2Crane night"]);
+    expect(await screen.findByText(/^No upcoming events/)).toBeInTheDocument();
+    expect(rows("Past events")).toEqual(["Dec 2Crane night"]);
   });
 });
 
@@ -195,7 +195,7 @@ describe("the page", () => {
       await screen.findByRole("link", { name: "Folding, Mon, Dec 28, 5 - 6 PM" }),
     ).toHaveAttribute("href", `/events/${folding.event_id}?day=2026-12-28`);
     const next = screen.getByRole("heading", { name: "Next" }).closest("section")!;
-    await waitFor(() => expect(next).toHaveTextContent("You are free then"));
+    await waitFor(() => expect(next).toHaveTextContent("You're free"));
     expect(next).toHaveTextContent("FoldingMonday, 5 - 6 PMMost MondaysDH 1211");
     expect(screen.getByText("21-241")).toBeInTheDocument();
     // A poster for each thing that comes up.

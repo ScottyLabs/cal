@@ -101,7 +101,7 @@ it("has one button for each time, reached once, that says when it is and what it
 
 it("chooses at once where there is nothing to say first", async () => {
   await show([term([...lectures, ...recitations], { chosen: ["Lec 1"], needs: "section" })]);
-  expect(screen.getByText("Not chosen")).toBeInTheDocument();
+  expect(screen.getByText("Not selected")).toBeInTheDocument();
 
   fireEvent.click(button(/^Lec 2/));
   fireEvent.click(button(/^Section K/));
@@ -113,7 +113,7 @@ it("chooses at once where there is nothing to say first", async () => {
     ["/schedule/7/courses/3/section", { semester: "Spring_27", section: "K" }],
   ]);
   expect(screen.getByText("GHC 4401")).toBeInTheDocument();
-  expect(screen.queryByText("Not chosen")).not.toBeInTheDocument();
+  expect(screen.queryByText("Not selected")).not.toBeInTheDocument();
 });
 
 it("says what a section overlaps before it is chosen, and works with the keyboard", async () => {
@@ -221,7 +221,7 @@ it("can leave a course in one of several semesters", async () => {
     term(recitations, { chosen: ["A"] }),
     term(recitations, { semester: "Fall_27", needs: "section" }),
   ]);
-  const [spring, fall] = await screen.findAllByRole("button", { name: "Not taking" });
+  const [spring, fall] = await screen.findAllByRole("button", { name: "Not taking this" });
   expect(fall).toHaveAttribute("aria-pressed", "false");
   put.mockResolvedValue({ data: {} });
   fireEvent.click(spring!);
@@ -245,8 +245,8 @@ it("moves the calendar to a mini that starts later, and only then", async () => 
 
 it("says how many fit on a page, in the week it is", async () => {
   await show([term([...lectures, ...recitations], { chosen: ["Lec 2"] })], "page");
-  await waitFor(() => expect(screen.getByText("3 of 4 fit your week")).toBeInTheDocument());
-  expect(screen.getByText("2 of 2 fit your week")).toBeInTheDocument();
+  await waitFor(() => expect(screen.getByText("3 of 4 fit your schedule")).toBeInTheDocument());
+  expect(screen.getByText("2 of 2 fit your schedule")).toBeInTheDocument();
   expect(screen.getByText("Lec 2", { selector: "strong" })).toBeInTheDocument();
   expect(screen.getByText("Wed").textContent).toBe("Wed 13");
   expect(screen.getByText("Wed")).toHaveClass("is-today");
@@ -266,8 +266,8 @@ it("shows everything to someone who is not signed in, and asks them to sign in t
   auth.isSignedIn = false;
   await show([term(recitations)], "page");
   expect(api.get).not.toHaveBeenCalled();
-  expect(screen.queryByText(/overlap|fit your week/i)).not.toBeInTheDocument();
-  expect(screen.getByText("4 to choose from")).toBeInTheDocument();
+  expect(screen.queryByText(/overlap|fit your schedule/i)).not.toBeInTheDocument();
+  expect(screen.getByText("4 sections")).toBeInTheDocument();
   fireEvent.click(button(/^Section K/));
   expect(auth.signIn).not.toHaveBeenCalled();
   fireEvent.click(button("Choose: Section K"));

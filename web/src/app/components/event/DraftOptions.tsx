@@ -11,7 +11,7 @@ function Label({ title, children }: { title: string; children?: ReactNode }) {
   return (
     <span className="py-2.5">
       <b className="block font-semibold">{title}</b>
-      {children && <span className="block text-[12.5px] text-muted">{children}</span>}
+      {children && <span className="block text-13 text-muted">{children}</span>}
     </span>
   );
 }
@@ -33,7 +33,7 @@ function RepeatOption({ repeat, first, startDate, error, onChange }: RepeatProps
   return (
     <div className={ROW}>
       <Switch
-        label={<Label title={isOn && choice !== "weekly" ? "Repeats" : "Every week"} />}
+        label={<Label title={isOn && choice !== "weekly" ? "Repeats" : "Repeat weekly"} />}
         checked={isOn}
         onChange={(on) => {
           setIsChanging(false);
@@ -41,7 +41,7 @@ function RepeatOption({ repeat, first, startDate, error, onChange }: RepeatProps
         }}
       />
       {!isOn && first.choice !== "none" && (
-        <p className="-mt-2 pb-2.5 text-[12.5px] text-muted">Only the first date stays.</p>
+        <p className="-mt-2 pb-2.5 text-13 text-muted">Only the first date will be kept.</p>
       )}
       {isOn && (isChanging || error) && (
         <div className="pb-3">
@@ -49,10 +49,10 @@ function RepeatOption({ repeat, first, startDate, error, onChange }: RepeatProps
         </div>
       )}
       {isOn && !isChanging && !error && (
-        <p className="-mt-2 flex justify-between gap-3 pb-2.5 text-[12.5px] text-muted">
+        <p className="-mt-2 flex justify-between gap-3 pb-2.5 text-13 text-muted">
           {describeRepeat(repeat, startDate)}
           <button type="button" className={LINK} onClick={() => setIsChanging(true)}>
-            Change
+            Edit
           </button>
         </p>
       )}
@@ -86,15 +86,15 @@ export default function DraftOptions({ draft, first, errors, hostName, onChange 
         )
       ) : (
         <p className={`${ROW} py-2.5 text-muted`}>
-          It repeats in a way that can only be changed in the calendar it came from.
+          This event's repeat schedule can only be edited in its original calendar.
         </p>
       )}
       <div className={ROW}>
         <Switch
           label={
             <Label title="Guest list">
-              People sign up with their name and email. Only{" "}
-              {hostName ? `the people who run ${hostName} see` : "you see"} it.
+              Ask guests to sign up with their name and email. Only{" "}
+              {hostName ? `${hostName} admins` : "you"} can see the list.
             </Label>
           }
           checked={guestList}
@@ -103,11 +103,11 @@ export default function DraftOptions({ draft, first, errors, hostName, onChange 
       </div>
       <div className={`${ROW} py-2.5`}>
         <textarea
-          aria-label="About"
+          aria-label="Description"
           aria-invalid={errors.description ? true : undefined}
           aria-describedby={errors.description && id}
-          placeholder="What should people know?"
-          className="block min-h-[60px] w-full resize-none bg-transparent [field-sizing:content] placeholder:text-faint max-md:text-base"
+          placeholder="Add a description"
+          className="block min-h-[60px] w-full resize-none bg-transparent [field-sizing:content] placeholder:text-faint max-md:text-16"
           value={description}
           onChange={(e) => onChange({ description: e.target.value })}
         />

@@ -26,7 +26,7 @@ export default function CategoriesSection({ org, data, reload }: SectionProps) {
   return (
     <Section
       title="Categories"
-      hint="Students can show or hide each one in their schedule."
+      hint="Organize events and choose who can edit each group."
       action={
         <Button
           size="sm"
@@ -64,7 +64,7 @@ export default function CategoriesSection({ org, data, reload }: SectionProps) {
           title="Add category"
           submit="Add"
           disabled={!name.trim()}
-          onFail={failure("The category could not be added. Try again.")}
+          onFail={failure("Couldn't add the category. Try again.")}
           onClose={() => setAdding(false)}
           onSubmit={async () => {
             await createCategory(org.id, name.trim());
@@ -90,7 +90,7 @@ export default function CategoriesSection({ org, data, reload }: SectionProps) {
           title={`Remove ${removing.name}?`}
           submit="Remove"
           danger
-          onFail={failure("It could not be removed. Try again.")}
+          onFail={failure("Couldn't remove the category. Try again.")}
           onClose={() => setRemoving(null)}
           onSubmit={async () => {
             await deleteCategory(org.id, removing.id);
@@ -99,20 +99,15 @@ export default function CategoriesSection({ org, data, reload }: SectionProps) {
         >
           <p>
             {events + links.length > 0 &&
-              `Everything in it is deleted too, also for students who added it: ${list(
+              `This also deletes ${list(
                 [
                   events > 0 && count(events, "event"),
                   links.length > 0 && count(links.length, "calendar link"),
                 ].filter((item) => item !== false),
-              )}. `}
-            This cannot be undone.
+              )} for everyone. `}
+            This can't be undone.
           </p>
-          {people.length > 0 && (
-            <p>
-              {list(people)} {people.length > 1 ? "work" : "works"} only on this category and will
-              lose access to it.
-            </p>
-          )}
+          {people.length > 0 && <p>{list(people)} will lose access.</p>}
         </FormModal>
       )}
     </Section>

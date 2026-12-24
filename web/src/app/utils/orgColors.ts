@@ -1,6 +1,6 @@
 import type { CSSProperties } from "react";
 
-const PALETTE = [
+export const PALETTE = [
   "#0077ba",
   "#007f82",
   "#e0a100",
@@ -10,7 +10,7 @@ const PALETTE = [
   "#719f94",
   "#941120",
 ] as const;
-/** White text on these would be hard to read. */
+/** Too light for white text on them, and for their own text on white. */
 const LIGHT = new Set<string>(["#e0a100", "#719f94"]);
 
 /** What is from the person's own calendar, or has no host. */
@@ -42,4 +42,8 @@ export const saveColors = (colors: Colors) =>
 
 /** Sets the color for `host-tint`, `host-full` and `host-number` of globals.css. */
 export const hostStyle = (color: string) =>
-  ({ "--host": color, "--on-host": LIGHT.has(color) ? "#16171a" : "#ffffff" }) as CSSProperties;
+  ({
+    "--host": color,
+    "--on-host": LIGHT.has(color) ? "#16171a" : "#ffffff",
+    "--number-of": LIGHT.has(color) ? "var(--number-light)" : "var(--number)",
+  }) as CSSProperties;

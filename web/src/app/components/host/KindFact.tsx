@@ -45,14 +45,14 @@ export default function KindFact({ size, kind, week, chosen, overlaps }: Props) 
         <p className="text-muted">
           {isSignedIn
             ? isPage
-              ? "Choose yours"
-              : "Not chosen"
-            : `${sections.length} to choose from`}
+              ? "Choose a section"
+              : "Not selected"
+            : `${sections.length} sections`}
         </p>
       )}
       {isPage && isSignedIn && !only && (
         <p className="text-faint">
-          {free} of {sections.length} fit your week
+          {free} of {sections.length} fit your schedule
         </p>
       )}
     </Fact>

@@ -47,7 +47,7 @@ export default function EventDays({
   if (failed) {
     return (
       <ListSection className="border-t border-line pt-3 first:border-0">
-        <LoadError onRetry={retry}>Could not load events.</LoadError>
+        <LoadError onRetry={retry}>Couldn't load events.</LoadError>
       </ListSection>
     );
   }
@@ -67,11 +67,11 @@ export default function EventDays({
       );
   } else {
     const nothing = wanted
-      ? `No events before ${until} match "${wanted}".`
-      : `Nothing before ${until}.`;
+      ? `No events before ${until} match "${wanted}"`
+      : `No events before ${until}`;
     rest = (
       <ListSection className="border-t border-line pb-10 pt-3 first:border-0">
-        <Empty>{hasEvents ? `Nothing more before ${until}.` : nothing}</Empty>
+        <Empty>{hasEvents ? `No more events before ${until}` : nothing}</Empty>
       </ListSection>
     );
   }

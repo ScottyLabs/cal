@@ -119,10 +119,10 @@ function campusPlace(location: string): Place | undefined {
 /** What a place in an import, or one that a person typed, says and where it links. It stays as written unless it is certain. */
 export function placeOf(location: string, campus = PITTSBURGH): Place {
   const written = location.trim().replace(/\s+/g, " ");
-  if (UNKNOWN.test(written)) return { kind: "unknown", text: "Room not listed yet" };
-  if (AT_TARTANCONNECT.test(written)) return { kind: "source", text: "Place is on TartanConnect" };
+  if (UNKNOWN.test(written)) return { kind: "unknown", text: "Room TBA" };
+  if (AT_TARTANCONNECT.test(written)) return { kind: "source", text: "Location on TartanConnect" };
   if (/^see event page$/i.test(written)) {
-    return { kind: "source", text: "Place is on the event page" };
+    return { kind: "source", text: "Location on the event page" };
   }
 
   if (campus !== PITTSBURGH) {

@@ -33,7 +33,7 @@ function Row({ session, mark, children }: RowProps) {
     <li className="border-b border-line">
       <OpenLink
         to={openOf(session)}
-        className="flex h-full items-center gap-[11px] rounded py-[7px] text-[12.5px] leading-[15px] text-muted hover:text-ink"
+        className="flex h-full items-center gap-[11px] rounded py-[7px] text-13 leading-[15px] text-muted hover:text-ink"
       >
         {mark}
         <span className="min-w-0">{children}</span>
@@ -67,7 +67,7 @@ export function EventRow({ session, overlap }: Listed) {
       session={session}
       mark={<ClubLogo id={session.host_id} name={session.host} logo={session.logo} size={28} />}
     >
-      <span className="line-clamp-2 font-[650] text-ink">{session.title}</span>
+      <span className="line-clamp-2 font-semibold text-ink">{session.title}</span>
       {session.going && <Going />}
       {hasHours(session) && formatBlockHours(startOf(session), endOf(session))}
       {!hasHours(session) && (lastDay ? `Until ${lastDay}` : "All day")}

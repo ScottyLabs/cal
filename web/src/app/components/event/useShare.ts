@@ -22,7 +22,7 @@ export function useShare({ event_id: id, day, title, repeats }: Session) {
       toast({ message: "Link copied" });
     } catch (error) {
       console.error("Failed to copy the link", error);
-      toast({ message: `Could not copy. The link is ${url}` });
+      toast({ message: `Couldn't copy the link: ${url}` });
     }
   };
   return { label: isSheet ? "Share" : "Copy link", share: () => void share() };

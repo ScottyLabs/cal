@@ -41,55 +41,57 @@ describe("who runs a host", () => {
 
   it("says when its own people do, and asks nobody else to", () => {
     const { container, rerender } = render(show({ managed: true }));
-    expect(container).toHaveTextContent(/^Run by the club on CMU Cal$/);
+    expect(container).toHaveTextContent(/^Managed by the club$/);
     rerender(show({ managed: true }, "course"));
-    expect(container).toHaveTextContent(/^Run by the course staff on CMU Cal$/);
+    expect(container).toHaveTextContent(/^Managed by course staff$/);
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
   });
 
   it("says where the information comes from only when that is known", () => {
     const { container, rerender } = render(show({}));
-    expect(container).toHaveTextContent(/^From TartanConnectIs this your club\?$/);
+    expect(container).toHaveTextContent(/^Source: TartanConnectIs this your club\?$/);
     rerender(show({ source: null }, "course"));
     expect(container).toHaveTextContent(/^On the course staff\?$/);
   });
 
   it("leads the people who run it to the manager", () => {
     const { container } = render(show({ managed: true, yours: true }));
-    expect(container).toHaveTextContent(/^You run this/);
-    expect(screen.getByRole("link", { name: "Manage" })).toHaveAttribute("href", "/manager?org=4");
+    expect(container).toHaveTextContent(/^Manage club$/);
+    expect(screen.getByRole("link", { name: "Manage club" })).toHaveAttribute(
+      "href",
+      "/manager?org=4",
+    );
   });
 
   it("offers nothing to do without an account", () => {
     auth.isSignedIn = false;
     const { container, rerender } = render(show({}));
-    expect(container).toHaveTextContent(/^From TartanConnect$/);
+    expect(container).toHaveTextContent(/^Source: TartanConnect$/);
     rerender(show({ source: null }));
     expect(container).toBeEmptyDOMElement();
     rerender(show({ managed: true }));
-    expect(container).toHaveTextContent(/^Run by the club on CMU Cal$/);
+    expect(container).toHaveTextContent(/^Managed by the club$/);
   });
 
   it("waits for approval, now and on the next visit", async () => {
     const { rerender } = render(show({}));
     fireEvent.click(button("Is this your club?"));
-    const send = within(await screen.findByRole("dialog", { name: "Run Origami Club" })).getByRole(
-      "button",
-      { name: "Send" },
-    );
+    const send = within(
+      await screen.findByRole("dialog", { name: "Manage Origami Club" }),
+    ).getByRole("button", { name: "Send request" });
     expect(send).toBeDisabled();
     type("Your role", "president");
     fireEvent.click(send);
 
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     expect(post).toHaveBeenCalledWith("/claims/", { org_id: 4, note: "president" });
-    expect(button("Waiting for approval")).toBeDisabled();
+    expect(button("Request pending")).toBeDisabled();
 
     // The side panel shows another club in the same place.
     rerender(show({}, "club", { org_id: 5, name: "KGB" }));
     expect(button("Is this your club?")).toBeEnabled();
     rerender(show({ claimed: true }, "club", { org_id: 5, name: "KGB" }));
-    expect(button("Waiting for approval")).toBeDisabled();
+    expect(button("Request pending")).toBeDisabled();
   });
 
   it("keeps what was written when sending fails", async () => {
@@ -98,27 +100,31 @@ describe("who runs a host", () => {
     fireEvent.click(button("Is this your club?"));
     await screen.findByRole("dialog");
     type("Your role", "president");
-    fireEvent.click(button("Send"));
-    expect(await screen.findByRole("alert")).toHaveTextContent("Could not send. Try again.");
+    fireEvent.click(button("Send request"));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Couldn't send your request. Try again.",
+    );
     expect(screen.getByRole("textbox")).toHaveValue("president");
-    expect(button("Send")).toBeEnabled();
+    expect(button("Send request")).toBeEnabled();
   });
 });
 
 describe("adding a club", () => {
   const open = async () => {
     render(<AddClub term="Robotics" />);
-    fireEvent.click(button("Add it"));
+    fireEvent.click(button("Add a club"));
     await screen.findByRole("dialog", { name: "Add a club" });
-    expect(screen.getByRole("textbox", { name: "Name of the club" })).toHaveValue("Robotics");
+    expect(screen.getByRole("textbox", { name: "Club name" })).toHaveValue("Robotics");
   };
 
   it("starts with what was searched for and says that it waits", async () => {
     await open();
-    type("Name of the club", "Robotics Club");
+    type("Club name", "Robotics Club");
     type("Your role", "treasurer");
-    fireEvent.click(button("Send"));
-    expect(await screen.findByText("Robotics Club is waiting for approval")).toBeInTheDocument();
+    fireEvent.click(button("Send request"));
+    expect(
+      await screen.findByText("Request sent. We'll review Robotics Club soon."),
+    ).toBeInTheDocument();
     expect(post).toHaveBeenCalledWith("/claims/", {
       name: "Robotics Club",
       kind: "club",
@@ -131,11 +137,11 @@ describe("adding a club", () => {
     post.mockRejectedValueOnce(refuse(409, { error: "Robotics Club is already on CMU Cal", org }));
     await open();
     type("Your role", "treasurer");
-    fireEvent.click(button("Send"));
+    fireEvent.click(button("Send request"));
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Robotics Club is already on CMU Cal. Open its page",
+      "Robotics Club is already on CMU Cal. View page",
     );
-    expect(screen.getByRole("link", { name: "Open its page" })).toHaveAttribute("href", "/clubs/9");
+    expect(screen.getByRole("link", { name: "View page" })).toHaveAttribute("href", "/clubs/9");
   });
 
   it("needs an account", () => {

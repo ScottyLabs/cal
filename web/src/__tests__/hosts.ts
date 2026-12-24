@@ -52,7 +52,7 @@ export const courseOf = (rest: Partial<CourseSummary> = {}): CourseSummary => ({
   org_id: 3,
   number: "15-122",
   name: "Principles of Imperative Computation",
-  source: "the Schedule of Classes",
+  source: "Schedule of Classes",
   last_offered: null,
   terms: [],
   help: [],

@@ -130,7 +130,7 @@ describe("a new event", () => {
     expect(screen.getByTestId("block")).toHaveTextContent("New event Thu Jan 14 2027 18:00");
     type("Event name", "Dumpling night");
     expect(screen.getByTestId("block")).toHaveTextContent("Dumpling night");
-    type("Place", "Morewood kitchen");
+    type("Location", "Morewood kitchen");
     click("Publish");
 
     await waitFor(() => expect(router.push).toHaveBeenCalledWith("/events/7"));
@@ -162,9 +162,9 @@ describe("a new event", () => {
     fireEvent.click(await screen.findByRole("button", { name: "ScottyLabs" }));
     type("Category", "6");
     type("Event name", "GBM");
-    toggle("Every week");
+    toggle("Repeat weekly");
     toggle(/^Guest list/);
-    expect(screen.getByText(/Only the people who run ScottyLabs see it/)).toBeInTheDocument();
+    expect(screen.getByText(/Only ScottyLabs admins can see the list/)).toBeInTheDocument();
     click("Publish");
 
     await waitFor(() => expect(router.push).toHaveBeenCalledWith("/events/7?day=2027-01-14"));
@@ -212,8 +212,8 @@ describe("a new event", () => {
     await open("Drag Thursday");
     type("Event name", "Movie night");
     click("Thursday, January 14, 6 - 7:30 PM");
-    type("Starts", "22:00");
-    type("Ends", "01:00");
+    type("Start time", "22:00");
+    type("End time", "01:00");
     expect(screen.getByText("Thursday, January 14, 10 PM - 1 AM")).toBeInTheDocument();
     click("Publish");
     await waitFor(() => expect(createEvent).toHaveBeenCalled());
@@ -226,24 +226,24 @@ describe("a new event", () => {
   it("says what is wrong next to each field, until it is put right", async () => {
     await open("Drag Thursday");
     click("Thursday, January 14, 6 - 7:30 PM");
-    type("Ends", "17:00");
-    type("Place", "x".repeat(201));
+    type("End time", "17:00");
+    type("Location", "x".repeat(201));
     click("Publish");
 
     expect(createEvent).not.toHaveBeenCalled();
     expect(field("Event name")).toHaveFocus();
-    expect(field("Event name")).toHaveAccessibleDescription("Give it a name.");
-    expect(field("Ends")).toHaveAccessibleDescription("The end is before the start.");
-    expect(field("Place")).toHaveAccessibleDescription("201 of at most 200 characters.");
+    expect(field("Event name")).toHaveAccessibleDescription("Enter an event name.");
+    expect(field("End time")).toHaveAccessibleDescription("The end must be after the start.");
+    expect(field("Location")).toHaveAccessibleDescription("Too long: 201 / 200 characters");
     type("Event name", "GBM");
-    expect(screen.queryByText("Give it a name.")).not.toBeInTheDocument();
+    expect(screen.queryByText("Enter an event name.")).not.toBeInTheDocument();
   });
 
   it("does not let a custom repeat leave out its own first date", async () => {
     await open("Drag Thursday");
     type("Event name", "GBM");
-    toggle("Every week");
-    click("Change");
+    toggle("Repeat weekly");
+    click("Edit");
     type("Repeats", "custom");
     click("Tuesday");
     click("Thursday");
@@ -273,12 +273,12 @@ describe("a new event", () => {
     await open("Drag Thursday");
     expect(await screen.findByText("Same time as Water Polo")).toBeInTheDocument();
     await act(async () => click("Drag Friday"));
-    expect(screen.getByText("Nothing else on campus then")).toBeInTheDocument();
+    expect(screen.getByText("No other events at this time")).toBeInTheDocument();
   });
 
   it.each([
-    [500, "Could not publish it. Try again."],
-    [429, "You can add 10 events of your own a day. Try again tomorrow."],
+    [500, "Couldn't publish the event. Try again."],
+    [429, "You've reached the limit of 10 events a day. Try again tomorrow."],
   ])("keeps what was written when the API answers %i", async (status, message) => {
     vi.mocked(createEvent).mockRejectedValue(refuse(status));
     await open("Drag Thursday");
@@ -347,9 +347,9 @@ describe("an event that is there", () => {
 
   it("says that a change is for every date, and moves the days it is on", async () => {
     await edit({ recurrence_rule: onThursdays });
-    expect(screen.getByText(/on all of its dates/)).toBeInTheDocument();
+    expect(screen.getByText(/every date/)).toBeInTheDocument();
     click(/^Thursday, January 14/);
-    type("Day", "2027-01-15");
+    type("Date", "2027-01-15");
     expect(screen.getByText("Every Friday until Apr 30")).toBeInTheDocument();
     click("Save");
     await waitFor(() => expect(updateEvent).toHaveBeenCalled());
@@ -358,8 +358,8 @@ describe("an event that is there", () => {
 
   it("stops repeating", async () => {
     await edit({ recurrence_rule: onThursdays });
-    toggle("Every week");
-    expect(screen.getByText("Only the first date stays.")).toBeInTheDocument();
+    toggle("Repeat weekly");
+    expect(screen.getByText("Only the first date will be kept.")).toBeInTheDocument();
     click("Save");
     await waitFor(() => expect(updateEvent).toHaveBeenCalled());
     expect(updated().updated_recurrence).toBeNull();
@@ -369,7 +369,7 @@ describe("an event that is there", () => {
     await edit({ recurrence_rule: { ...weekly, frequency: "MONTHLY", by_day: ["1TH", "3TH"] } });
     expect(screen.queryByRole("switch", { name: /every|repeats/i })).not.toBeInTheDocument();
     click(/^Thursday, January 14/);
-    type("Starts", "19:00");
+    type("Start time", "19:00");
     click("Save");
     await waitFor(() => expect(updateEvent).toHaveBeenCalled());
     expect(updated()).not.toHaveProperty("updated_recurrence");
@@ -380,7 +380,7 @@ describe("an event that is there", () => {
     await edit();
     toggle(/^Guest list/);
     click("Save");
-    expect(await screen.findByRole("alert")).toHaveTextContent(/People go to this already/);
+    expect(await screen.findByRole("alert")).toHaveTextContent(/People are already going/);
   });
 
   it("is deleted once I say so", async () => {

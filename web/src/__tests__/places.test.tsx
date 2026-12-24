@@ -101,7 +101,7 @@ describe("placeOf, for places of imported events", () => {
     "TBD",
     "N/A",
   ])("%j is not known", (location) => {
-    expect(placeOf(location)).toEqual({ kind: "unknown", text: "Room not listed yet" });
+    expect(placeOf(location)).toEqual({ kind: "unknown", text: "Room TBA" });
     expect(placeText(location)).toBe("");
   });
 
@@ -133,12 +133,12 @@ describe("Place", () => {
 
   it("links the source of a place that is only shown there", () => {
     const { rerender, container } = render(<Place location="See TartanConnect" />);
-    expect(container).toHaveTextContent("Place is on TartanConnect");
+    expect(container).toHaveTextContent("Location on TartanConnect");
     expect(screen.queryByRole("link")).not.toBeInTheDocument();
 
     const page = "https://tartanconnect.cmu.edu/rsvp_boot?id=1936256";
     rerender(<Place location="See TartanConnect" sourceUrl={page} />);
-    expect(screen.getByRole("link", { name: "Place is on TartanConnect" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Location on TartanConnect" })).toHaveAttribute(
       "href",
       page,
     );

@@ -50,7 +50,7 @@ export default function ManagerPage() {
   if (failed) {
     return (
       <Page>
-        <LoadError onRetry={() => void load()}>What you run could not be loaded.</LoadError>
+        <LoadError onRetry={() => void load()}>Couldn't load your pages.</LoadError>
       </Page>
     );
   }
@@ -100,8 +100,8 @@ export default function ManagerPage() {
             ) : (
               <p className="text-muted">
                 {clubs.length > 0
-                  ? "You do not run this one. Ask one of its admins to add you."
-                  : "You do not run a club or course."}
+                  ? "You don't have access to this page. Ask one of its admins to add you."
+                  : "You don't manage any clubs or courses yet."}
               </p>
             )}
           </div>
@@ -123,7 +123,7 @@ function Page({ isDetail = false, children }: { isDetail?: boolean; children: Re
             <Icon name="left" /> Manage
           </Link>
         ) : (
-          <h1 className="title mr-auto max-md:text-[26px]">Manage</h1>
+          <h1 className="title mr-auto">Manage</h1>
         )}
         <PhoneAccount />
       </header>

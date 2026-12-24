@@ -29,9 +29,9 @@ export default function CourseRow({ course, followed, isOpen }: Props) {
       <OpenLink
         to={{ kind: "course", number: course.number }}
         aria-current={isOpen}
-        className="group min-w-0 rounded text-[12.5px] leading-4 after:absolute after:inset-0 max-md:text-[13.5px] max-md:leading-[18px]"
+        className="group min-w-0 rounded text-13 leading-4 after:absolute after:inset-0 max-md:text-14 max-md:leading-[18px]"
       >
-        <span className="num block text-[19px] leading-[21px] decoration-2 underline-offset-[3px] group-hover:underline">
+        <span className="num block text-20 leading-[21px] decoration-2 underline-offset-[3px] group-hover:underline">
           {course.number}
         </span>
         <span className="mt-px line-clamp-2">{course.name}</span>

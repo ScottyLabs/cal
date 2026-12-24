@@ -27,7 +27,7 @@ export default function SlotOptions({ slot, week, chosen, overlaps, onChoose, on
       ref={box}
       role="group"
       aria-label={`${dayName(day)} ${formatMinutes(start, end)}`}
-      className="mt-3 rounded-[7px] bg-fill p-3"
+      className="mt-3 rounded-control bg-fill p-3"
       onKeyDown={(e) => {
         if (e.key !== "Escape") return;
         // Closes this, and not the panel around it.

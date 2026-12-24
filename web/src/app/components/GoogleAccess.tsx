@@ -3,17 +3,17 @@ export default function GoogleAccess() {
   return (
     <dl className="space-y-4">
       <div>
-        <dt className="font-semibold">What it writes</dt>
+        <dt className="font-semibold">Sync to Google Calendar</dt>
         <dd className="mt-0.5 text-muted">
-          What you go to is copied to a new calendar named CMUCal and kept up to date there. Your
-          other calendars are never changed.
+          Your classes and events are added to a new calendar called CMUCal. Your other calendars
+          stay unchanged.
         </dd>
       </div>
       <div>
-        <dt className="font-semibold">What it reads</dt>
+        <dt className="font-semibold">Show your Google events</dt>
         <dd className="mt-0.5 text-muted">
-          Events in the calendars you choose, to show them next to your classes. Only you see them,
-          and they are not saved.
+          See events from the calendars you choose next to your classes. Only you can see them, and
+          they are never stored.
         </dd>
       </div>
     </dl>

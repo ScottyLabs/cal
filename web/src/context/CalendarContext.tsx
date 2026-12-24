@@ -131,7 +131,7 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
     const timer = setTimeout(() => {
       syncGoogle(currentScheduleId, changed).catch((error) => {
         console.error("Failed to sync with Google", error);
-        toast({ message: "Could not update Google Calendar" });
+        toast({ message: "Couldn't update Google Calendar" });
       });
     }, SYNC_AFTER);
     return () => clearTimeout(timer);
@@ -167,7 +167,7 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
     } catch (error) {
       console.error("Failed to save what the person goes to", error);
       toast({
-        message: "Could not save that",
+        message: "Couldn't save your change",
         action: { label: "Try again", onClick: () => void go(...steps) },
       });
     }

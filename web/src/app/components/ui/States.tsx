@@ -25,5 +25,5 @@ export function LoadError({ children, onRetry }: { children: ReactNode; onRetry:
 
 /** A grey line where text will be. Size it like the text. */
 export function Skeleton({ className }: { className: string }) {
-  return <div aria-hidden className={`animate-pulse rounded-[4px] bg-fill-strong ${className}`} />;
+  return <div aria-hidden className={`animate-pulse rounded bg-fill-strong ${className}`} />;
 }

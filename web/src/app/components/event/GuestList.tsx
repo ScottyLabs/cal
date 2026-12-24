@@ -35,7 +35,7 @@ export default function GuestList({ event: { session, page, isHosting } }: { eve
   if (error) {
     return (
       <Part title="Guest list">
-        <LoadError onRetry={retry}>Could not load the guest list.</LoadError>
+        <LoadError onRetry={retry}>Couldn't load the guest list.</LoadError>
       </Part>
     );
   }
@@ -45,7 +45,7 @@ export default function GuestList({ event: { session, page, isHosting } }: { eve
   const firstTime = page?.first_time;
   const note = [
     ...(guests.length > 0 ? [`${guests.length} signed up`] : []),
-    ...(firstTime ? [`${firstTime} for the first time`] : []),
+    ...(firstTime ? [`${firstTime} first-timer${firstTime === 1 ? "" : "s"}`] : []),
   ].join(", ");
 
   const copy = async () => {
@@ -54,7 +54,7 @@ export default function GuestList({ event: { session, page, isHosting } }: { eve
       toast({ message: "Guest list copied" });
     } catch (error) {
       console.error("Failed to copy the guest list", error);
-      toast({ message: "Could not copy. Download it instead." });
+      toast({ message: "Couldn't copy the list. Try downloading it." });
     }
   };
 
@@ -80,14 +80,14 @@ export default function GuestList({ event: { session, page, isHosting } }: { eve
         ))}
         {!isHosting && guests.length === 0 && (
           <li className="flex h-[38px] items-center border-b border-line text-muted">
-            People who sign up appear here
+            No sign-ups yet
           </li>
         )}
       </ul>
       <p className="mt-[9px] text-faint">
         {isHosting
-          ? "Only you see this list."
-          : `Only the people who run ${session.host} see this list.`}
+          ? "Only you can see this list."
+          : `Only ${session.host} admins can see this list.`}
       </p>
       {guests.length > 0 && (
         <div className="mt-3 flex gap-2">

@@ -70,8 +70,8 @@ export default function TimeGrid({ days, shown, all, isLoading, onDay }: Props) 
       <div ref={head} className="relative flex-shrink-0 border-b border-line-strong">
         {zone && (
           <span
-            title="Times are in your timezone"
-            className="absolute bottom-1.5 left-0 w-11 text-right text-[11px] leading-3 text-faint"
+            title="Your time zone"
+            className="absolute bottom-1.5 left-0 w-11 text-right text-11 leading-3 text-faint"
           >
             {zone}
           </span>

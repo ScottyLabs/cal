@@ -135,12 +135,12 @@ it.each(["panel", "page"] as const)("says all of a course in a %s", async (size)
     `Mon${comma} 5 - 8 PMThu${comma} 5 - 8 PMGHC 4301`,
   );
   expect(about("Tutoring")).toHaveTextContent(`Sun${comma} 2 - 4 PM`);
-  expect(screen.getByText("From the Schedule of Classes")).toBeInTheDocument();
+  expect(screen.getByText("Source: Schedule of Classes")).toBeInTheDocument();
 });
 
 it("leads from the panel to the page, and back to the calendar", async () => {
   const { unmount } = show();
-  expect(await screen.findByRole("link", { name: "Open the course page" })).toHaveAttribute(
+  expect(await screen.findByRole("link", { name: "View course page" })).toHaveAttribute(
     "href",
     "/courses/15-122",
   );
@@ -163,7 +163,7 @@ it("lists the next office hours when none repeat, to go to one", async () => {
     help(4, "2027-02-04T16:00", { course_id: 8, host_id: 8 }),
   ];
   show();
-  const next = await part("Next office hours");
+  const next = await part("Upcoming office hours");
   expect(
     within(next)
       .getAllByRole("listitem")
@@ -180,7 +180,7 @@ it("folds many office hours", async () => {
   page = { ...summary, help: [] };
   sessions = Array.from({ length: 6 }, (_, i) => help(i, `2027-02-03T${10 + i}:00`));
   show();
-  const next = await part("Next office hours");
+  const next = await part("Upcoming office hours");
   expect(within(next).getAllByRole("listitem")).toHaveLength(4);
   fireEvent.click(screen.getByRole("button", { name: "2 more" }));
   expect(within(next).getAllByRole("listitem")).toHaveLength(6);
@@ -195,10 +195,10 @@ it("goes to another section for one week, instead of the own one", async () => {
   ];
   show({ event: 11, day: "2027-02-04" });
   expect(await screen.findByText("Instead of Lec 2, Thu, Feb 4, 11 AM")).toBeInTheDocument();
-  expect(screen.getByText("You are free then")).toBeInTheDocument();
+  expect(screen.getByText("You're free")).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Following 15-122" })).not.toBeInTheDocument();
 
-  fireEvent.click(screen.getByRole("button", { name: "Go this week instead" }));
+  fireEvent.click(screen.getByRole("button", { name: "Switch for this week" }));
   const going = await screen.findByRole("button", { name: "Going" });
   await waitFor(() => expect(put).toHaveBeenCalledTimes(1));
   fireEvent.click(going);
@@ -228,7 +228,7 @@ it("says what a class overlaps, and offers it as the section where there is none
   ];
   show({ event: 11, day: "2027-02-04" });
   expect(await screen.findByText("Overlaps 21-241 A")).toBeInTheDocument();
-  fireEvent.click(screen.getByRole("button", { name: "This is my section" }));
+  fireEvent.click(screen.getByRole("button", { name: "Set as my section" }));
   await waitFor(() =>
     expect(put).toHaveBeenCalledWith("/schedule/7/courses/3/section", {
       semester: "Spring_27",
@@ -252,13 +252,15 @@ it("brings the calendar to the first week of class, but not beside a page or on 
 it("says when a course without a current semester was last offered", async () => {
   page = courseOf({ last_offered: "Fall_26" });
   show();
-  expect(await screen.findByText("Not offered now. Last offered Fall 2026.")).toBeInTheDocument();
+  expect(
+    await screen.findByText("Not offered this semester. Last offered Fall 2026."),
+  ).toBeInTheDocument();
 });
 
 it("says when no office hours are listed", async () => {
   page = { ...summary, help: [] };
   show();
-  expect(await screen.findByText("Not listed yet")).toBeInTheDocument();
+  expect(await screen.findByText("Not posted yet")).toBeInTheDocument();
 });
 
 it("says that a course does not exist, and the page is not found", async () => {

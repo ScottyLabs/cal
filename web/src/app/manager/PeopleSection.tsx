@@ -11,15 +11,15 @@ import { failure, LAST_ADMIN, Rejected } from "./failure";
 import { list, Row, Rows, Section } from "./parts";
 
 const ROLES = {
-  manager: "Manager: events and calendar links",
-  admin: "Admin: everything, including people",
+  manager: "Manager, can edit events and linked calendars",
+  admin: "Admin, full access",
 };
 
 /** What a person can do, in words. A role limited to one category covers only its events. */
 export function access(person: AdminInOrg, categories: Category[]) {
   const role = person.role === "admin" ? "Admin" : "Manager";
   const category = categories.find((c) => c.id === person.category_id);
-  if (category) return `${role} of ${category.name}: its events and calendar links`;
+  if (category) return `${role}, ${category.name} only`;
   return ROLES[person.role as keyof typeof ROLES];
 }
 
@@ -46,7 +46,7 @@ export default function PeopleSection({
   return (
     <Section
       title="People"
-      hint="Who can change this on CMU Cal."
+      hint="People who can edit this page."
       action={
         canManage && (
           <Button size="sm" onClick={() => setAdding(true)}>
@@ -106,9 +106,7 @@ export default function PeopleSection({
           danger
           disabled={isLastAdmin(removing)}
           onFail={failure(
-            isSelf
-              ? "You could not be removed. Try again."
-              : "They could not be removed. Try again.",
+            isSelf ? "Couldn't leave. Try again." : "Couldn't remove them. Try again.",
           )}
           onClose={() => setRemoving(null)}
           onSubmit={async () => {
@@ -121,8 +119,8 @@ export default function PeopleSection({
             {isLastAdmin(removing)
               ? LAST_ADMIN
               : isSelf
-                ? "You can no longer change it. An admin can add you again. Events you added stay."
-                : `${removing.andrew_id} can no longer change it. Events they added stay.`}
+                ? "You'll lose access to this page. Events you added will stay."
+                : `${removing.andrew_id} will lose access to this page. Events they added will stay.`}
           </p>
         </FormModal>
       )}
@@ -152,7 +150,7 @@ function AddPeople({ org, categories, reload, onClose }: DialogProps & { org: Or
     const { ids, invalid } = parseAndrewIds(text);
     if (invalid.length > 0) {
       throw new Rejected(
-        `${list(invalid)} ${invalid.length > 1 ? "are not Andrew IDs" : "is not an Andrew ID"}. Use the part before @andrew.cmu.edu.`,
+        `${list(invalid)} ${invalid.length > 1 ? "are not Andrew IDs" : "is not an Andrew ID"}. Enter the part before @andrew.cmu.edu.`,
       );
     }
     const added = await bulkCreateAdmins(
@@ -164,10 +162,10 @@ function AddPeople({ org, categories, reload, onClose }: DialogProps & { org: Or
     const already = added.existing_admins.map(andrewId);
     const failed = added.errors.map((error) => andrewId(error.replace("Could not add ", "")));
     setText([...failed, ...already].join(", "));
-    if (failed.length > 0) throw new Rejected(`${list(failed)} could not be added. Try again.`);
+    if (failed.length > 0) throw new Rejected(`Couldn't add ${list(failed)}. Try again.`);
     if (already.length > 0) {
       throw new Rejected(
-        `${list(already)} already ${already.length > 1 ? "have" : "has"} access. Change their role from the list instead.`,
+        `${list(already)} already ${already.length > 1 ? "have" : "has"} access. You can change their role in the list.`,
       );
     }
   };
@@ -177,11 +175,11 @@ function AddPeople({ org, categories, reload, onClose }: DialogProps & { org: Or
       title="Add people"
       submit="Add"
       disabled={!text.trim()}
-      onFail={failure("Nobody was added. Try again.")}
+      onFail={failure("Couldn't add anyone. Try again.")}
       onSubmit={add}
       onClose={onClose}
     >
-      <Field label="Andrew IDs" hint="Separate several with commas.">
+      <Field label="Andrew IDs" hint="Separate multiple IDs with commas.">
         {(control) => (
           <input
             {...control}
@@ -199,9 +197,9 @@ function AddPeople({ org, categories, reload, onClose }: DialogProps & { org: Or
       <RoleField value={role} onChange={setRole} />
       <p className="text-muted">
         {categories.length === 1
-          ? `They start with ${categories[0]!.name} only.`
-          : "They start with one category only."}{" "}
-        Change their role after adding them to give them all of it.
+          ? `They'll have access to ${categories[0]!.name} only.`
+          : "They'll have access to one category."}{" "}
+        You can change this after adding them.
       </p>
     </FormModal>
   );
@@ -234,9 +232,9 @@ function ChangeRole({ person, categories, reload, onClose }: DialogProps & { per
 
   return (
     <FormModal
-      title={`Role of ${person.andrew_id}`}
+      title={`Change role for ${person.andrew_id}`}
       submit="Save"
-      onFail={failure("The role could not be changed. Try again.")}
+      onFail={failure("Couldn't change the role. Try again.")}
       onClose={onClose}
       onSubmit={async () => {
         await updateAdmin(person.user_id, person.org_id, role, categoryId);
@@ -245,10 +243,10 @@ function ChangeRole({ person, categories, reload, onClose }: DialogProps & { per
     >
       <RoleField value={role} onChange={setRole} />
       <Field
-        label="Applies to"
+        label="Access"
         hint={
           categoryId !== null
-            ? "With one category, both roles can only change its events and calendar links."
+            ? "Limited to events and linked calendars in this category."
             : undefined
         }
       >
@@ -262,7 +260,7 @@ function ChangeRole({ person, categories, reload, onClose }: DialogProps & { per
             <option value="">Everything</option>
             {categories.map((category) => (
               <option key={category.id} value={category.id}>
-                Only {category.name}
+                {category.name} only
               </option>
             ))}
           </select>

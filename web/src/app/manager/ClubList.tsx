@@ -14,11 +14,11 @@ export default function ClubList({ clubs, selectedId }: { clubs: Org[]; selected
   const found = clubs.filter((club) => club.name.toLowerCase().includes(search.toLowerCase()));
 
   return (
-    <nav aria-label="You run" className="md:sticky md:top-[84px] md:self-start">
-      <h2 className="text-xs text-faint max-md:text-[13px]">You run</h2>
+    <nav aria-label="Your pages" className="md:sticky md:top-[84px] md:self-start">
+      <h2 className="text-12 text-faint max-md:text-13">Your pages</h2>
       {clubs.length >= SEARCH_FROM && (
         <SearchInput
-          label="Search what you run"
+          label="Search your pages"
           placeholder="Search"
           className="mt-2"
           value={search}
@@ -31,9 +31,9 @@ export default function ClubList({ clubs, selectedId }: { clubs: Org[]; selected
             <Link
               href={`/manager?org=${club.id}`}
               aria-current={club.id === selectedId ? "page" : undefined}
-              className="flex min-h-10 items-center gap-2.5 rounded-[7px] px-2 py-1.5 font-semibold hover:bg-fill aria-[current=page]:bg-fill-strong max-md:min-h-12"
+              className="flex min-h-10 items-center gap-2.5 rounded-control px-2 py-1.5 font-semibold hover:bg-fill aria-[current=page]:bg-fill-strong max-md:min-h-12"
             >
-              <HostMark id={club.id} name={club.name} size={26} />
+              <HostMark id={club.id} name={club.name} logo={club.logo} size={26} />
               <span className="min-w-0 truncate">
                 {kindOf(club) === "course"
                   ? club.name.slice(shortName(club.name).length + 1)
@@ -43,7 +43,7 @@ export default function ClubList({ clubs, selectedId }: { clubs: Org[]; selected
           </li>
         ))}
       </ul>
-      {found.length === 0 && <p className="mt-2 text-muted">Nothing has that name.</p>}
+      {found.length === 0 && <p className="mt-2 text-muted">No results</p>}
     </nav>
   );
 }

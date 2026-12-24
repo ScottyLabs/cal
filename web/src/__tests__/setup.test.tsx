@@ -228,11 +228,11 @@ it("goes on where it was after a reload, and ends with Not now", async () => {
   await heading("Add your courses");
   press("Next");
   press("Next");
-  await heading("Use it with Google Calendar");
+  await heading("Connect Google Calendar");
   unmount();
 
   show();
-  await heading("Use it with Google Calendar");
+  await heading("Connect Google Calendar");
   press("Not now");
   await isOver();
 });
@@ -278,10 +278,10 @@ it("asks nothing about a course with one section, and lets go of a wrong one", a
 it("suggests clubs with what is next, and keeps their order when one is followed", async () => {
   await start();
   press("Next");
-  await heading("Follow clubs");
+  await heading("Find your clubs");
   const follow = await screen.findByRole("button", { name: "Follow Origami Club" });
   expect(follow.closest("li")).toHaveTextContent(
-    "Origami ClubWe fold paper.Next Wed, Jan 20, 5:00 PM",
+    "Origami ClubWe fold paper.Next Wed, Jan 20, 5 PM",
   );
   const before = suggested();
   expect(before).toHaveLength(10);
@@ -300,7 +300,7 @@ it("finds any club, and keeps it in sight once followed", async () => {
   fireEvent.click(screen.getByRole("button", { name: "Follow Zebra Chess" }));
   await screen.findByRole("button", { name: "Following Zebra Chess" });
   fireEvent.change(search, { target: { value: "nothing like it" } });
-  expect(screen.getByText("No clubs found.")).toBeInTheDocument();
+  expect(screen.getByText("No clubs found")).toBeInTheDocument();
 
   fireEvent.change(search, { target: { value: "" } });
   expect(suggested()[0]).toBe("Zebra Chess");

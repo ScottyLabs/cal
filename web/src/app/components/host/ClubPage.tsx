@@ -57,10 +57,10 @@ function Next({ session, sessions, rhythm, canGo }: NextProps) {
       {sessions && hasHours(session) && (
         <p className={overlap && !session.going ? "text-now" : "text-faint"}>
           {session.going
-            ? "In your week"
+            ? "On your calendar"
             : overlap
               ? `Overlaps ${titleOf(overlap)}`
-              : "You are free then"}
+              : "You're free"}
         </p>
       )}
       {canGo && (
@@ -96,7 +96,7 @@ export default function ClubPage({ org }: { org: OrgSummary }) {
     <>
       <div className="host-columns">
         <div className="min-w-0">
-          {failed && <LoadError onRetry={retry}>Could not load your week.</LoadError>}
+          {failed && <LoadError onRetry={retry}>Couldn't load your calendar.</LoadError>}
           {timed && (
             <ClubWeek
               orgId={org_id}
@@ -106,10 +106,10 @@ export default function ClubPage({ org }: { org: OrgSummary }) {
             />
           )}
           {!first && (
-            <p className="max-w-[520px] text-[19px] leading-[27px] text-muted">
-              No meetings listed right now.
+            <p className="max-w-[520px] text-20 leading-[27px] text-muted">
+              No upcoming events
               <br />
-              Follow, and they show up in your calendar when they are.
+              Follow to get new events on your calendar.
             </p>
           )}
           <Lately past={past} />
@@ -133,7 +133,7 @@ export default function ClubPage({ org }: { org: OrgSummary }) {
       </div>
       {first && (
         <section className="mt-[26px]">
-          <h2 className="mb-3.5 text-[15px] font-[650] tracking-[-0.01em]">Coming up</h2>
+          <h2 className="heading mb-3.5">Coming up</h2>
           <ul className="host-posters">
             {upcoming.slice(0, isAll ? undefined : SHOWN).map((series) => (
               <li key={`${series.event_id}/${series.start_datetime}`}>

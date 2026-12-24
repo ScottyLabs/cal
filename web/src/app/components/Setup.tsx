@@ -28,12 +28,12 @@ const CLUBS_SHOWN = 10;
 const ORDER: SetupStep[] = ["courses", "clubs", "google"];
 const TITLES = {
   courses: "Add your courses",
-  clubs: "Follow clubs",
-  google: "Use it with Google Calendar",
+  clubs: "Find your clubs",
+  google: "Connect Google Calendar",
 };
 const HINTS = {
-  courses: "Choose your sections, and your classes are in your week.",
-  clubs: "See what they hold, and go when you like.",
+  courses: "Choose your sections to see classes on your calendar.",
+  clubs: "Follow clubs to see their meetings and events.",
   google: "",
 };
 
@@ -127,7 +127,7 @@ function ClubsStep() {
         value={query}
         onChange={(event) => setQuery(event.target.value)}
       />
-      {failed && <LoadError onRetry={retry}>Could not load clubs.</LoadError>}
+      {failed && <LoadError onRetry={retry}>Couldn't load clubs.</LoadError>}
       {!failed && !clubs && (
         <div aria-busy className="space-y-5 pt-4">
           {[0, 1, 2, 3, 4].map((row) => (
@@ -140,7 +140,7 @@ function ClubsStep() {
           <ClubRow key={club.id} club={club} />
         ))}
       </ul>
-      {clubs && shown.length === 0 && <Empty>No clubs found.</Empty>}
+      {clubs && shown.length === 0 && <Empty>No clubs found</Empty>}
     </>
   );
 }
@@ -201,14 +201,14 @@ export default function Setup({ step }: { step: SetupStep }) {
       </>
     ),
     clubs: <ClubsStep />,
-    google: isGoogleConnected ? <p>Connected.</p> : <GoogleAccess />,
+    google: isGoogleConnected ? <p>Google Calendar is connected.</p> : <GoogleAccess />,
   };
 
   return (
     <div className="flex h-full flex-col">
       <div className="no-scrollbar min-h-0 flex-1 overflow-y-auto px-5 pb-5 pt-3.5 max-md:px-[18px]">
         <div className="flex h-8 items-center justify-between text-faint max-md:h-11">
-          {index + 1} of {ORDER.length}
+          Step {index + 1} of {ORDER.length}
           {step !== "google" && (
             <Button variant="faint" size="sm" className="-mr-[11px]" onClick={() => go("done")}>
               Skip setup

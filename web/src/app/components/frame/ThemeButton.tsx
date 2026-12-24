@@ -10,9 +10,9 @@ export default function ThemeButton() {
   return (
     <button
       type="button"
-      aria-label="Light or dark"
+      aria-label="Toggle dark mode"
       onClick={() => setTheme(other === systemTheme ? "system" : other)}
-      className="ml-auto rounded-[7px] p-[5px] text-faint hover:text-ink"
+      className="ml-auto rounded-control p-[5px] text-faint hover:text-ink"
     >
       <Icon name="moon" />
     </button>

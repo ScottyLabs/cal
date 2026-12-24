@@ -68,7 +68,7 @@ export function Account() {
   if (!account) return null;
   const { schedules, google, canManage, requests } = account;
   return (
-    <div className="mt-auto flex items-center justify-between gap-3 pb-1.5 pt-5 text-xs text-faint">
+    <div className="mt-auto flex items-center justify-between gap-3 pb-1.5 pt-5 text-12 text-faint">
       {!schedules.isLoading && (
         <Menu>
           <MenuButton

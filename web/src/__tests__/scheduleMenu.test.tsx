@@ -87,7 +87,7 @@ it("creates a schedule, keeps the name after a failure, and switches to it", asy
 
   post.mockRejectedValueOnce(new Error("Network Error"));
   fireEvent.click(create);
-  expect(await screen.findByText("Could not create the schedule. Try again.")).toBeInTheDocument();
+  expect(await screen.findByText("Couldn't create the schedule. Try again.")).toBeInTheDocument();
   expect(name).toHaveValue(" Summer ");
 
   post.mockResolvedValueOnce({ data: { schedule_id: 3 } });

@@ -15,9 +15,9 @@ export default function Departments({ courses }: { courses: ListedCourse[] }) {
             <li key={code}>
               <DepartmentLink
                 code={code}
-                className="group grid grid-cols-[42px_minmax(0,1fr)_auto] items-baseline border-t border-line pb-[9px] pt-2 font-[550]"
+                className="group grid grid-cols-[42px_minmax(0,1fr)_auto] items-baseline border-t border-line pb-[9px] pt-2 font-medium"
               >
-                <span className="num text-[25px] leading-[26px] group-hover:text-now">{code}</span>
+                <span className="num text-24 leading-[26px] group-hover:text-now">{code}</span>
                 {DEPARTMENTS[code] ?? ""}
                 <span className="col-start-3 font-normal text-faint">{listed.length}</span>
               </DepartmentLink>

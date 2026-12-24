@@ -32,6 +32,7 @@ export function formatTimeRange(
     timeZone,
   })
     .formatRange(start, end)
+    .replace(/:00/g, "")
     .replace(/\s*\u2013\s*/gu, " - ")
     .replace(/\s/gu, " ");
   const zone = zoneName(end, timeZone);

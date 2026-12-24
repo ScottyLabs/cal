@@ -78,6 +78,9 @@ export default function HostWeek({ size, days, from, to, style }: Props) {
   );
 }
 
+/** In minutes. A shorter one is not as high as its name. */
+const ROOM_FOR_NAME = 40;
+
 type BusyProps = { busy: (Span & { name: string })[]; from: number; to: number };
 
 /** What else the person goes to on a day, in gray behind what the host holds. */
@@ -96,7 +99,7 @@ export function BusyTimes({ busy, from, to }: BusyProps) {
         className="week-busy"
         style={placeAt(time, from)}
       >
-        {time.name}
+        {time.end - time.start >= ROOM_FOR_NAME && time.name}
       </div>
     ));
 }

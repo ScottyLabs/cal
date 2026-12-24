@@ -189,7 +189,7 @@ function Week({ orgId, semester, week, size, name, help, canLeave }: WeekProps) 
     <section className={isPage ? "mt-8 first:mt-0" : "mt-[26px] first:mt-0"}>
       {(!isPage || name || !isNow) && (
         <h2
-          className={`flex gap-3 font-[650] ${isPage ? "mb-4 text-[15px]" : "mb-[13px] text-[13px] leading-[18px]"}`}
+          className={`flex gap-3 font-semibold ${isPage ? "mb-4 text-15" : "mb-[13px] text-13 leading-[18px]"}`}
         >
           {title}
           {note && <span className="ml-auto flex-shrink-0 font-normal text-faint">{note}</span>}
@@ -250,7 +250,7 @@ function Week({ orgId, semester, week, size, name, help, canLeave }: WeekProps) 
         </div>
       </div>
       {isOpen && count("Lecture") > 1 && count("Recitation") > 1 && (
-        <p className="mt-3 text-faint">Each recitation belongs to one lecture. SIO shows which.</p>
+        <p className="mt-3 text-faint">Recitations are tied to a lecture. Check SIO for yours.</p>
       )}
       {saved && canLeave && (
         <Button
@@ -260,7 +260,7 @@ function Week({ orgId, semester, week, size, name, help, canLeave }: WeekProps) 
           aria-pressed={chosen.length === 0 && !saved.needs}
           onClick={() => choose(semester, null)}
         >
-          Not taking
+          Not taking this
         </Button>
       )}
     </section>

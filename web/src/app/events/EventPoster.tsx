@@ -17,13 +17,13 @@ export default function EventPoster({ session, overlap }: Listed) {
     <li className="min-w-0">
       <OpenLink
         to={openOf(session)}
-        className="block rounded-[3px] transition-transform duration-200 hover:-translate-y-[3px]"
+        className="block rounded transition-transform duration-200 hover:-translate-y-[3px]"
       >
         <Poster
           event={posterOf(session)}
           mark={<ClubLogo id={host_id} name={host} logo={logo} size={25} />}
         />
-        <span className="mt-[7px] block break-words text-[12.5px] leading-4 text-muted">
+        <span className="mt-[7px] block break-words text-13 leading-4 text-muted">
           <span className="sr-only">
             {title}, {formatDay(start)}
             {isTimed && `, ${formatBlockHours(start, end)}`},{" "}

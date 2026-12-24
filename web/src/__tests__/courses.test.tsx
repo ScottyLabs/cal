@@ -80,8 +80,8 @@ describe("the week of a course", () => {
     [course(["Lec 1", "B"]), "Lecture 1, Recitation B"],
     [course(["F"], { sections: [section("F")] }), "Section F"],
     [course(["Lec 1"], { needs: "section" }), "Choose your section"],
-    [course([]), "No section chosen"],
-    [{ ...course([]), terms: [] }, "Not offered now"],
+    [course([]), "No section selected"],
+    [{ ...course([]), terms: [] }, "Not offered this semester"],
   ])("says which sections the person is in: %#", (followed, text) => {
     expect(sectionsText(followed)).toBe(text);
   });
@@ -218,7 +218,7 @@ describe("CoursesPage", () => {
     await waitFor(() => expect(numbers()).toEqual(["15-150"]));
     search("mathematics");
     expect(
-      await screen.findByText('No courses in Spring 2027 match "mathematics".'),
+      await screen.findByText('No courses in Spring 2027 match "mathematics"'),
     ).toBeInTheDocument();
     search("");
     fireEvent.click(screen.getByRole("link", { name: "All departments" }));
@@ -295,7 +295,7 @@ describe("CoursesPage", () => {
     answer = () => Promise.resolve({ data: { semester: null, campuses: [], courses: [] } });
     open();
     expect(
-      await screen.findByText("The courses of the next semester are not known yet."),
+      await screen.findByText("Next semester's courses aren't available yet."),
     ).toBeInTheDocument();
   });
 });

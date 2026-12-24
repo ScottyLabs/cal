@@ -30,7 +30,7 @@ function Span({ org, upcoming }: { org: OrgSummary; upcoming: Series[] }) {
   if (failed) {
     return (
       <li>
-        <LoadError onRetry={retry}>Could not load these dates.</LoadError>
+        <LoadError onRetry={retry}>Couldn't load dates.</LoadError>
       </li>
     );
   }
@@ -71,8 +71,8 @@ export default function ComingUp({ org }: { org: OrgSummary }) {
     <>
       <Part title="Coming up">
         {shown.length === 0 && (
-          <p className="text-[13.5px] leading-5 text-muted">
-            No meetings listed right now. Follow to see them when they are.
+          <p className="text-14 leading-5 text-muted">
+            No upcoming events. Follow to get new ones on your calendar.
           </p>
         )}
         <ul className="space-y-[3px]">
@@ -91,11 +91,11 @@ export default function ComingUp({ org }: { org: OrgSummary }) {
 export function Lately({ past }: { past: Series[] }) {
   if (past.length === 0) return null;
   return (
-    <Part title="Lately">
+    <Part title="Past events">
       <ul className="space-y-1">
         {past.slice(0, LATELY).map((series) => (
           <li key={series.event_id} className="flex gap-2.5">
-            <span className="w-[46px] flex-shrink-0 text-xs leading-[18px] text-faint [font-stretch:90%]">
+            <span className="w-[46px] flex-shrink-0 text-12 leading-[18px] text-faint narrow">
               {startsAt(series).toLocaleDateString("en-US", { month: "short", day: "numeric" })}
             </span>
             <span className="min-w-0 break-words">{series.title}</span>

@@ -14,12 +14,12 @@ import { LINK } from "./Host";
 const DAY = 24 * 60;
 
 const INPUT =
-  "min-w-0 rounded-md bg-fill px-2 py-[7px] text-sm aria-[invalid=true]:shadow-[inset_0_0_0_1px_rgb(var(--now))] max-md:min-h-9 max-md:text-base max-md:leading-5 max-md:[&::-webkit-calendar-picker-indicator]:hidden";
+  "min-w-0 rounded-control bg-fill px-2 py-[7px] text-14 aria-[invalid=true]:shadow-invalid max-md:min-h-9 max-md:text-16 max-md:leading-5 max-md:[&::-webkit-calendar-picker-indicator]:hidden";
 
 /** "Thursday, February 4, 6 - 7:30 PM", as the clocks there show it. */
 function textOf(draft: Draft) {
   const { startDate, startTime, endDate, endTime, allDay, minutes } = draft.when;
-  if (!isTimed(draft)) return "When is it?";
+  if (!isTimed(draft)) return "Add a date and time";
   const day = formatLongDay(fromKey(startDate));
   if (allDay) return startDate === endDate ? day : `${day} - ${formatLongDay(fromKey(endDate))}`;
   const [start, end] = [new Date(`${startDate}T${startTime}`), new Date(`${endDate}T${endTime}`)];
@@ -44,7 +44,7 @@ function Others({ draft, eventId }: { draft: Draft; eventId?: number }) {
   return (
     <span className="block text-muted">
       {same.length === 0
-        ? "Nothing else on campus then"
+        ? "No other events at this time"
         : `Same time as ${same[0]!.title}${same.length > 1 ? ` and ${same.length - 1} more` : ""}`}
     </span>
   );
@@ -98,7 +98,7 @@ export default function DraftWhen({ draft, eventId, error, onChange }: Props) {
               <input
                 {...field}
                 type="date"
-                aria-label="Day"
+                aria-label="Date"
                 className={INPUT}
                 value={when.startDate}
                 onChange={(e) => move(moveStart(when, { startDate: e.target.value }))}
@@ -108,7 +108,7 @@ export default function DraftWhen({ draft, eventId, error, onChange }: Props) {
                   <input
                     {...field}
                     type="time"
-                    aria-label="Starts"
+                    aria-label="Start time"
                     className={INPUT}
                     value={when.startTime}
                     onChange={(e) => move(moveStart(when, { startTime: e.target.value }))}
@@ -116,7 +116,7 @@ export default function DraftWhen({ draft, eventId, error, onChange }: Props) {
                   <input
                     {...field}
                     type="time"
-                    aria-label="Ends"
+                    aria-label="End time"
                     className={INPUT}
                     value={when.endTime}
                     onChange={(e) => onChange({ when: moveEndTime(when, e.target.value) })}
@@ -126,7 +126,7 @@ export default function DraftWhen({ draft, eventId, error, onChange }: Props) {
             </div>
             {endsLater && (
               <label className="mb-2 flex items-center gap-2 text-muted">
-                Last day
+                End date
                 <input
                   {...field}
                   type="date"
@@ -143,7 +143,7 @@ export default function DraftWhen({ draft, eventId, error, onChange }: Props) {
                 className={`${LINK} max-md:h-9`}
                 onClick={() => onChange({ when: setAllDay(when, !when.allDay) })}
               >
-                {when.allDay ? "Set the hours" : "All day"}
+                {when.allDay ? "Add a time" : "All day"}
               </button>
               {!endsLater && (
                 <button
@@ -151,7 +151,7 @@ export default function DraftWhen({ draft, eventId, error, onChange }: Props) {
                   className={`${LINK} max-md:h-9`}
                   onClick={() => setEndsLater(true)}
                 >
-                  Ends another day
+                  Add end date
                 </button>
               )}
             </p>
@@ -162,7 +162,7 @@ export default function DraftWhen({ draft, eventId, error, onChange }: Props) {
             {error}
           </p>
         )}
-        {isElsewhere && <p className="text-muted">On the clocks in {zoneCity(timeZone)}</p>}
+        {isElsewhere && <p className="text-muted">{zoneCity(timeZone)} time</p>}
         {isTimed(draft) && <Others draft={draft} eventId={eventId} />}
       </div>
     </div>

@@ -116,7 +116,7 @@ def test_build_events_dedupes_identical_listings():
             "Open to all students, members or not.\nFitness",
         ),
         (["Social", "Open to Non-Members"], "Open to everyone.\nSocial"),
-        (["Club Members Only", "Graduate Students"], "For members only."),
+        (["Club Members Only", "Graduate Students"], "Members only."),
         (
             [
                 "Undergraduate Students",

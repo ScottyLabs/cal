@@ -156,7 +156,7 @@ it("says once what goes on for weeks, and until when", async () => {
 
   expect(list()).toEqual([
     ["Today, February 2", "Lunch, Tue, Feb 2, 12 - 1 PM, KGB"],
-    ["Going on now", "Merch saleUntil Wed, Mar 31"],
+    ["Happening now", "Merch saleUntil Wed, Mar 31"],
     ["Friday, February 5", "Hackathon, Fri, Feb 5, KGBUntil Sun, Feb 7"],
     ["Monday, February 8", "No classes, Mon, Feb 8, KGB"],
     ["Friday, March 5", "Late show, Fri, Mar 5, 11 PM - 2 AM, KGB"],
@@ -197,7 +197,7 @@ it("has the office hours of the person's courses above the posters, one line for
       ],
     ]),
   );
-  fireEvent.click(screen.getByRole("button", { name: "From your courses" }));
+  fireEvent.click(screen.getByRole("button", { name: "Your courses" }));
   await waitFor(() =>
     expect(list()).toEqual([
       ["Today, February 2", "15-122Office hours, 12 - 2 PM", "15-122Office hours, 5 - 7 PM"],
@@ -217,9 +217,9 @@ it("narrows to the person's clubs, and to what fits their week", async () => {
   const titles = () =>
     screen.getAllByRole("link").map((link) => /Talk|Build|Party/.exec(link.textContent!)![0]);
   expect(titles()).toEqual(["Talk", "Build", "Party"]);
-  fireEvent.click(screen.getByRole("button", { name: "From your clubs" }));
+  fireEvent.click(screen.getByRole("button", { name: "Your clubs" }));
   await waitFor(() => expect(titles()).toEqual(["Build"]));
-  fireEvent.click(screen.getByRole("button", { name: "Fits your week" }));
+  fireEvent.click(screen.getByRole("button", { name: "Fits your schedule" }));
   await waitFor(() => expect(titles()).toEqual(["Build", "Party"]));
 });
 
@@ -230,8 +230,8 @@ it("marks what the person goes to, and what overlaps it", async () => {
     session("Dinner", at("2027-02-03", "18:00")),
   ];
   open();
-  expect(await row(/Rehearsal/)).toHaveTextContent("Going, Choir");
-  expect(await row(/Talk/)).toHaveTextContent("KGBOverlaps Choir");
+  expect(await row(/^Rehearsal/)).toHaveTextContent("Going, Choir");
+  expect(await row(/Talk/)).toHaveTextContent("KGBOverlaps Rehearsal");
   expect(await row(/Dinner/)).not.toHaveTextContent(/Going|Overlaps/);
 });
 
@@ -273,7 +273,7 @@ it("ends where it stops looking", async () => {
   for (let part = 1; part < 7; part++) {
     await scrollToEnd();
   }
-  expect(await screen.findByText("Nothing more before Tue, Aug 17.")).toBeInTheDocument();
+  expect(await screen.findByText("No more events before Tue, Aug 17")).toBeInTheDocument();
   expect(screen.getByRole("link", { name: /Carnival/ })).toBeInTheDocument();
 });
 
@@ -297,7 +297,7 @@ it("finds events months away by title, host and place, by the start of words", a
 
   search("tartanconnect");
   expect(
-    await screen.findByText('No events before Tue, Aug 17 match "tartanconnect".'),
+    await screen.findByText('No events before Tue, Aug 17 match "tartanconnect"'),
   ).toBeInTheDocument();
 });
 
