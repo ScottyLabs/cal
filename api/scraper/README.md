@@ -20,6 +20,8 @@ TartanConnect has two imports, each with `--dry-run`. Run them in this order:
 
 - `scraper.scripts.export_tartanconnect` reads the events and files each one under the group that hosts it. It needs `SUPABASE_DB_URL` too. An event is known by its link, so one that changes keeps its row, and with it who goes there. Future events that are no longer listed are deleted. An event with `user_edited` or a recurrence rule is a manager's and is not updated.
 
+After the first run of the second one, the API repeats both every day (`app/services/campus_import.py`), so look at a dry run of each before that.
+
 SASC (Student Academic Success Center) has three imports, each with `--dry-run`:
 
 - `scraper.scripts.export_supplemental_instruction` and `scraper.scripts.export_peer_tutoring` (drop-in tutoring) read the semester from the page. After its last day of classes they write nothing, and they fail without writing while the page has no schedule.

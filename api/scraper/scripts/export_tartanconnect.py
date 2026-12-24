@@ -26,6 +26,8 @@ from scraper.persistence.tartanconnect_events import (
 from scraper.transforms.tartanconnect_events import build_events, host_names
 
 CATEGORY_NAME = "TartanConnect"
+# Of the runs that keep the rows of events. After the first one the API repeats it every day.
+AGENT_VERSION = "tartanconnect_v2"
 
 
 def scrape():
@@ -38,7 +40,7 @@ def scrape():
 
 def import_events(db: Session, resources) -> None:
     """File each event under the org of its host, which export_tartanconnect_groups imports."""
-    run = AgentRun(agent_version="tartanconnect_v1")
+    run = AgentRun(agent_version=AGENT_VERSION)
     db.add(run)
     db.flush()
     print(f"[ok] agent run {run.id}")

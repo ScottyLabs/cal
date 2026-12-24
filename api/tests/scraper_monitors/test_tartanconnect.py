@@ -1,12 +1,14 @@
 import json
 import pathlib
 
+import pytest
+
 from scraper.monitors.career_club import tartanconnect
 from scraper.monitors.career_club.tartanconnect import (
     TartanConnectScraper,
     parse_events,
 )
-from scraper.transforms.tartanconnect_events import build_events, host_names
+from scraper.transforms.tartanconnect_events import build_events, describe, host_names
 
 FIXTURES = pathlib.Path(__file__).parent / "fixtures"
 
@@ -104,6 +106,31 @@ def test_build_events_dedupes_identical_listings():
     assert event["semester"] == "Fall_26"
     assert event["event_timezone"] == "America/New_York"
     assert event["description"] == "Entertainment, Will be recorded, Competition, Music"
+
+
+@pytest.mark.parametrize(
+    ("tags", "text"),
+    [
+        (
+            ["Fitness", "Open to Non-Members", "All Students ( Undergraduate and ..."],
+            "Open to all students, members or not.\nFitness",
+        ),
+        (["Social", "Open to Non-Members"], "Open to everyone.\nSocial"),
+        (["Club Members Only", "Graduate Students"], "For members only."),
+        (
+            [
+                "Undergraduate Students",
+                "Diversity, Equity, Inclusion and B...",
+                "Sports / Recreation",
+            ],
+            "For undergraduates.\nDiversity and inclusion, Sports and Recreation",
+        ),
+        (["Undergraduate Students", "Graduate Students"], "For all students."),
+        ([], None),
+    ],
+)
+def test_a_description_says_who_can_come(tags, text):
+    assert describe(tags) == text
 
 
 class _Response:
