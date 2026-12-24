@@ -13,7 +13,7 @@ import { useAuth } from "~/context/AuthContext";
 import { useToast } from "~/context/ToastContext";
 import { Course, Club } from "~/app/utils/types";
 import { chooseSection, getSchedule } from "~/app/utils/api/schedules";
-import { assignOrgColors } from "~/app/utils/orgColors";
+import { assignOrgColors, savedColors, saveColors } from "~/app/utils/orgColors";
 import { addOrgToSchedule, removeOrgFromSchedule, shortName } from "~/app/utils/api/organizations";
 
 /** What `currentScheduleId` is after the last schedule was deleted. */
@@ -124,7 +124,14 @@ export const ScheduleProvider = ({ children }: { children: ReactNode }) => {
     [courses, clubs],
   );
 
-  const colors = useMemo(() => assignOrgColors([...followed]), [followed]);
+  const colors = useMemo(
+    () => (followed.size > 0 ? assignOrgColors([...followed], savedColors()) : new Map()),
+    [followed],
+  );
+  useEffect(() => {
+    // Of all schedules, so that a course looks the same in each.
+    if (colors.size > 0) saveColors(new Map([...savedColors(), ...colors]));
+  }, [colors]);
 
   const setHidden = useCallback((orgId: number, isHidden: boolean) => {
     setHiddenIds((prev) => {
