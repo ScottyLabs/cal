@@ -54,7 +54,7 @@ async function fetchSchedule(chosenId: number | null) {
 }
 
 export const ScheduleProvider = ({ children }: { children: ReactNode }) => {
-  const { isSignedIn } = useAuth();
+  const { isSignedIn, signIn } = useAuth();
   const toast = useToast();
   const [chosenId, setChosenId] = useState<number | null>(null);
   const [loaded, setLoaded] = useState<Loaded>();
@@ -101,7 +101,7 @@ export const ScheduleProvider = ({ children }: { children: ReactNode }) => {
 
   const schedule = loaded?.chosenId === chosenId ? loaded : undefined;
   const failed = loadFailed && !schedule;
-  const loading = !schedule && !failed && chosenId !== NO_SCHEDULE;
+  const loading = isSignedIn && !schedule && !failed && chosenId !== NO_SCHEDULE;
   const currentScheduleId = schedule ? schedule.id : chosenId;
   const { courses, clubs } = useMemo(() => {
     if (!schedule) return NO_ORGS;
@@ -137,6 +137,7 @@ export const ScheduleProvider = ({ children }: { children: ReactNode }) => {
   }, []);
 
   const follow = async (orgId: number) => {
+    if (!isSignedIn) return signIn();
     if (loading || failed) return;
     // Someone who deleted their last schedule needs a new one first.
     if (!schedule?.id) {

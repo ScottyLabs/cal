@@ -9,22 +9,13 @@ import {
   CalendarPreview,
 } from "../types";
 import { EventType } from "../../types/EventType";
+import type { ListedEvent } from "../event";
 import type { RecurrenceRule } from "../recurrence";
 
 export const fetchEvent = (eventId: number) => apiGet<EventType>(`/events/${eventId}`);
 
-export type CampusEvent = {
-  title: string;
-  start_datetime: string;
-  end_datetime: string;
-  is_all_day: boolean;
-  event_timezone: string;
-  location: string | null;
-  org: string;
-};
-
 /** Seven days from `start` (YYYY-MM-DD). */
-export type CampusWeek = { start: string; events: CampusEvent[] };
+export type CampusWeek = { start: string; events: ListedEvent[] };
 
 /** What clubs are doing, for people who are not signed in. */
 export const fetchCampusWeek = () => apiGet<CampusWeek>("/events/campus");
