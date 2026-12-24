@@ -61,6 +61,8 @@ const nothing = () => undefined;
 
 export const useRecountRequests = () => useContext(AccountContext)?.recount ?? nothing;
 
+export const useSubscribe = () => useContext(AccountContext)?.schedules.subscribe ?? nothing;
+
 /** At the bottom of the sidebar. */
 export function Account() {
   const account = useContext(AccountContext);

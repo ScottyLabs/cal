@@ -83,14 +83,7 @@ export default function PeopleSection({
         })}
       </Rows>
 
-      {adding && (
-        <AddPeople
-          org={org}
-          categories={data.categories}
-          reload={reload}
-          onClose={() => setAdding(false)}
-        />
-      )}
+      {adding && <AddPeople org={org} reload={reload} onClose={() => setAdding(false)} />}
       {editing && (
         <ChangeRole
           org={org}
@@ -141,7 +134,7 @@ function parseAndrewIds(text: string) {
 
 type DialogProps = { categories: Category[]; reload: () => Promise<void>; onClose: () => void };
 
-function AddPeople({ org, categories, reload, onClose }: DialogProps & { org: Org }) {
+function AddPeople({ org, reload, onClose }: Omit<DialogProps, "categories"> & { org: Org }) {
   const [text, setText] = useState("");
   const [role, setRole] = useState("manager");
 
@@ -193,10 +186,7 @@ function AddPeople({ org, categories, reload, onClose }: DialogProps & { org: Or
       </Field>
       <RoleField value={role} onChange={setRole} />
       <p className="text-muted">
-        {categories.length === 1
-          ? `They'll have access to ${categories[0]!.name} only.`
-          : "They'll have access to one category."}{" "}
-        You can change this after adding them.
+        They'll have access to every category. You can change this after adding them.
       </p>
     </FormModal>
   );

@@ -6,7 +6,9 @@ import DayNumber, { isToday, weekday } from "./DayNumber";
 import DayShape from "./DayShape";
 import { useSwipe } from "./useSwipe";
 
-const ARROW = "flex items-center justify-center rounded-control text-faint";
+/** Wider for a finger than it looks. */
+const ARROW =
+  "relative flex items-center justify-center rounded-control text-faint before:absolute before:-inset-x-1.5 before:inset-y-0";
 
 type Props = {
   days: Date[];

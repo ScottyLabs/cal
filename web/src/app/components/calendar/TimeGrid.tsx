@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { useCalendar } from "~/context/CalendarContext";
 import { useDraft } from "~/context/DraftContext";
+import { useHasPanel } from "../../hooks/useIsMobile";
 import { useNow } from "../../hooks/useNow";
 import { useOpen } from "../../hooks/useOpen";
 import { formatStart } from "../../utils/calendarUtils";
@@ -41,6 +42,7 @@ export default function TimeGrid({ days, shown, all, isLoading, onDay }: Props) 
   const { selected } = useCalendar();
   const { open } = useOpen();
   const { freeTimes } = useDraft();
+  const hasPanel = useHasPanel();
   const now = useNow();
   const zone = useZone(shown, days[0]!);
   const first = dayKey(days[0]!);
@@ -86,7 +88,7 @@ export default function TimeGrid({ days, shown, all, isLoading, onDay }: Props) 
               day={day}
               now={now}
               sessions={all}
-              isShown={!open && days.length > 1}
+              isShown={hasPanel && !open && days.length > 1}
               onDay={onDay}
             />
           ))}

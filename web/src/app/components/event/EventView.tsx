@@ -56,12 +56,19 @@ function PanelHead({ event }: { event: EventData }) {
       <Poster event={posterOf(session)} mark={markOf(event)} withTitle={false} />
       {/* Clear of the button that closes the panel. */}
       <div className="pt-8">
-        <h2 className="title break-words">{session.title}</h2>
+        <h2
+          className={`title break-words ${session.title.length > LONG ? "!text-20 !leading-6" : ""}`}
+        >
+          {session.title}
+        </h2>
         <Host event={event} size="panel" />
       </div>
     </div>
   );
 }
+
+/** Letters in a title that would be taller than its poster. */
+const LONG = 45;
 
 function PageBar({ event: { session, isHosting } }: { event: EventData }) {
   const { isSignedIn } = useAuth();
@@ -97,7 +104,7 @@ function PageView({ event }: { event: EventData }) {
         <PageBar event={event} />
         <div className="max-w-[460px]">
           <Host event={event} size="page" />
-          <h1 className="text-40 font-bold leading-[42px] tracking-tighter narrow [text-wrap:balance] max-md:text-28 max-md:leading-8">
+          <h1 className="text-40 font-bold leading-[42px] tracking-tighter narrow [text-wrap:balance] max-xl:text-28 max-xl:leading-8">
             {/* It is on the poster, which is hidden from screen readers. */}
             <span className="sr-only">{session.title}, </span>
             {day}

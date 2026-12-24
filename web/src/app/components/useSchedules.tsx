@@ -73,6 +73,8 @@ export type Schedules = {
   /** To switch between the person's schedules, and create, rename, subscribe to and delete them. */
   items: ReactNode;
   dialog: ReactNode;
+  /** Offers to put the current one in another calendar app. */
+  subscribe: () => void;
 };
 
 export function useSchedules(): Schedules {
@@ -125,6 +127,7 @@ export function useSchedules(): Schedules {
   };
 
   return {
+    subscribe: () => setIsSubscribing(true),
     isLoading: !schedules && !failed,
     name: current?.name,
     items: failed ? (

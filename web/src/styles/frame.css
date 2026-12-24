@@ -30,6 +30,26 @@
   @apply rounded-r-sheet;
 }
 
+/* On a tablet the page has all the room, until something is opened over it. */
+@media (max-width: 1099px) {
+  .frame {
+    grid-template-columns: 200px minmax(0, 1fr);
+    @apply relative;
+  }
+
+  .sheet:nth-child(2) {
+    @apply rounded-sheet;
+  }
+
+  .panel-idle {
+    @apply hidden;
+  }
+
+  .panel-open {
+    @apply absolute bottom-2 right-2 top-2 z-20 w-[360px] rounded-sheet shadow-float;
+  }
+}
+
 /* On a phone what is open comes up over the page. */
 .panel-over {
   animation: panel-over 0.3s cubic-bezier(0.2, 0.8, 0.2, 1);

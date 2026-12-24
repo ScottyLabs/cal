@@ -17,7 +17,7 @@
 }
 
 .day-head {
-  @apply min-w-0 flex-1 overflow-hidden pb-[9px] pl-2 text-left focus-visible:ring-inset focus-visible:ring-offset-0;
+  @apply flex min-w-0 flex-1 flex-col items-start overflow-hidden pb-[9px] pl-2 text-left focus-visible:ring-inset focus-visible:ring-offset-0;
 }
 
 /* Logos there is no room for go to a second line, which is cut off. */

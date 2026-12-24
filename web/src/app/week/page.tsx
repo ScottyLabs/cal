@@ -114,7 +114,7 @@ export default function WeekPage() {
             className="aspect-[4/5] max-h-full max-w-full self-start rounded bg-fill"
           />
         </div>
-        <div className="flex w-[300px] flex-shrink-0 flex-col justify-end max-lg:w-[240px] max-md:w-auto">
+        <div className="flex w-[300px] flex-shrink-0 flex-col justify-end max-xl:justify-start max-lg:w-[240px] max-md:w-auto">
           <h1 className="narrow mb-[22px] text-40 font-bold leading-[42px] tracking-tighter max-md:mb-3 max-md:mt-[22px] max-md:text-28 max-md:leading-8">
             Share your week
           </h1>

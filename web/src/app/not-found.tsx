@@ -1,12 +1,11 @@
-import type { Metadata } from "next";
 import Link from "next/link";
 import { buttonClass } from "@components/ui/Button";
-
-export const metadata: Metadata = { title: "Page not found" };
 
 export default function NotFound() {
   return (
     <div className="px-5 py-8 max-md:px-[18px] md:px-10 md:py-12">
+      {/* Also when a page finds out in the browser that it is not there. */}
+      <title>Page not found | CMU Cal</title>
       <p aria-hidden className="num text-[120px] leading-[0.85] tracking-tighter md:text-[200px]">
         404
       </p>

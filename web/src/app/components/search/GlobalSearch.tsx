@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { type FocusEvent, useEffect, useState, useSyncExternalStore } from "react";
 import { Dialog, DialogBackdrop, DialogPanel } from "@headlessui/react";
 import { useIsMobile } from "../../hooks/useIsMobile";
 import Button from "../ui/Button";
@@ -65,6 +65,10 @@ export default function GlobalSearch() {
         onClose={() => setIsOpen(false)}
         aria-label="Search"
         className="relative z-50"
+        // On a touch screen it takes the focus itself, and the keyboard stays away.
+        onFocus={(e: FocusEvent<HTMLElement>) => {
+          if (e.target === e.currentTarget) e.currentTarget.querySelector("input")?.focus();
+        }}
       >
         <DialogBackdrop className="fixed inset-0 bg-scrim" />
         <div className="fixed inset-x-0 top-[12vh] flex justify-center max-md:top-2.5">

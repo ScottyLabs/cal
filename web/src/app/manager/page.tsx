@@ -4,8 +4,9 @@ import { type ReactNode, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { PhoneAccount } from "@components/frame/Account";
+import { buttonClass } from "@components/ui/Button";
 import Icon from "@components/ui/Icon";
-import { LoadError, Skeleton } from "@components/ui/States";
+import { Empty, LoadError, Skeleton } from "@components/ui/States";
 import { useAuth } from "~/context/AuthContext";
 import { useIsMobile } from "../hooks/useIsMobile";
 import { getMyOrganizations } from "../utils/api/organizations";
@@ -90,12 +91,20 @@ export default function ManagerPage() {
                   router.replace(clubs.length > 1 ? "/manager" : "/");
                 }}
               />
-            ) : (
+            ) : clubs.length > 0 ? (
               <p className="text-muted">
-                {clubs.length > 0
-                  ? "You don't have access to this page. Ask one of its admins to add you."
-                  : "You don't manage any clubs or courses yet."}
+                You don't have access to this page. Ask one of its admins to add you.
               </p>
+            ) : (
+              <Empty
+                action={
+                  <Link href="/clubs" className={buttonClass({ variant: "primary" })}>
+                    Find your club
+                  </Link>
+                }
+              >
+                You don't manage any clubs or courses yet.
+              </Empty>
             )}
           </div>
         )}
