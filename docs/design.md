@@ -1,6 +1,6 @@
 # Design
 
-CMU Cal helps students find their people through events, clubs and classes. The calendar is how that works day to day.
+How CMU Cal looks and behaves. What it is for is in [vision.md](vision.md).
 
 ## Principles
 
