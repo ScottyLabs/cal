@@ -159,6 +159,7 @@ export const ScheduleProvider = ({ children }: { children: ReactNode }) => {
     const scheduleId = schedule.id;
     const key = `${scheduleId}/${orgId}`;
     const name = shortName(org.name);
+    const terms = courses.find((course) => course.org_id === orgId)?.terms ?? [];
     const takeOut = () => setRemoved((prev) => [...prev, key]);
     const putBack = () => setRemoved((prev) => prev.filter((other) => other !== key));
 
@@ -172,7 +173,7 @@ export const ScheduleProvider = ({ children }: { children: ReactNode }) => {
       await removal;
       try {
         await addOrgToSchedule(scheduleId, orgId);
-        for (const { semester, chosen, needs } of "terms" in org ? org.terms : []) {
+        for (const { semester, chosen, needs } of terms) {
           // Nothing chosen and nothing to choose is a semester it is not taken in.
           const sections = chosen.length === 0 && !needs ? [null] : chosen;
           for (const section of sections) await chooseSection(scheduleId, orgId, semester, section);
