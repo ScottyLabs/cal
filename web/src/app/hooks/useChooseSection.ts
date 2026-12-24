@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { useAuth } from "~/context/AuthContext";
 import { useSchedule } from "~/context/ScheduleContext";
 import { useToast } from "~/context/ToastContext";
 import { chooseSection } from "../utils/api/schedules";
@@ -9,12 +10,14 @@ type Pick = { semester: string; section: string | null };
 /** Chooses the sections of a course, each for its whole semester. A section of null means the course is not taken then. */
 export function useChooseSection(orgId: number) {
   const { courses, currentScheduleId, loading, failed, reloadSchedule } = useSchedule();
+  const { isSignedIn, signIn } = useAuth();
   const toast = useToast();
   const [unsaved, setUnsaved] = useState<Pick[]>([]);
   // One after the other: a lecture and a recitation are often chosen within a second.
   const saving = useRef(Promise.resolve());
 
   const choose = (semester: string, section: string | null) => {
+    if (!isSignedIn) return signIn();
     if (loading || failed) return;
     // Someone who deleted their last schedule needs a new one first.
     if (!currentScheduleId || currentScheduleId < 0) {
@@ -30,7 +33,7 @@ export function useChooseSection(orgId: number) {
       } catch (error) {
         console.error("Failed to save the section", error);
         toast({
-          message: "Could not save your section",
+          message: "Couldn't save your section",
           action: { label: "Try again", onClick: () => choose(semester, section) },
         });
       }

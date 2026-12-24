@@ -32,6 +32,7 @@ export function formatTimeRange(
     timeZone,
   })
     .formatRange(start, end)
+    .replace(/:00/g, "")
     .replace(/\s*\u2013\s*/gu, " - ")
     .replace(/\s/gu, " ");
   const zone = zoneName(end, timeZone);
@@ -48,3 +49,17 @@ export function formatForViewer(start: string, end: string, timeZone: string, is
 // The hours of formatTimeRange without the dates: "6:30 - 7:45 PM".
 export const formatHours = (start: string, end: string, timeZone?: string) =>
   formatTimeRange(start, end, timeZone).replace(/\w{3}, \w{3} \d{1,2}, /g, "");
+
+/** "9 - 9:50 AM", from minutes after midnight. */
+export function formatMinutes(start: number, end: number) {
+  const clock = (minutes: number) => {
+    const hour = Math.floor(minutes / 60) % 24;
+    const rest = minutes % 60;
+    return {
+      time: `${hour % 12 || 12}${rest ? `:${String(rest).padStart(2, "0")}` : ""}`,
+      half: hour < 12 ? "AM" : "PM",
+    };
+  };
+  const [from, to] = [clock(start), clock(end)];
+  return `${from.time}${from.half === to.half ? "" : ` ${from.half}`} - ${to.time} ${to.half}`;
+}

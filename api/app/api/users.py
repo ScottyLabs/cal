@@ -43,11 +43,6 @@ def get_me():
     return jsonify({**user_to_dict(user), "is_site_admin": is_site_admin()}), 200
 
 
-@users_bp.route("/get_user_id", methods=["GET"])
-def get_user_id():
-    return jsonify({"user_id": current_user().id}), 200
-
-
 @users_bp.route("/create_schedule", methods=["POST"])
 def create_schedule_record():
     db = g.db

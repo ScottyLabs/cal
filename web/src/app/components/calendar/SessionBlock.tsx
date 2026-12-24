@@ -1,82 +1,157 @@
-import type { CSSProperties } from "react";
+import { type CSSProperties, useState } from "react";
 import { useCalendar } from "~/context/CalendarContext";
-import { useSessionColor } from "../../hooks/useOrgColors";
+import { useOpen } from "../../hooks/useOpen";
+import { useHostColor } from "../../hooks/useOrgColors";
 import { formatBlockHours, formatDay, formatStart } from "../../utils/calendarUtils";
-import {
-  belongsTo,
-  endOf,
-  hasHours,
-  keyOf,
-  nameOf,
-  type Session,
-  startOf,
-  titleOf,
-} from "../../utils/session";
-import { isPlace } from "../LocationLink";
+import { addDays } from "../../utils/days";
+import { openOf } from "../../utils/open";
+import { hostStyle } from "../../utils/orgColors";
+import { placeText } from "../../utils/places";
+import { belongsTo, hasHours, keyOf, type Session } from "../../utils/session";
+import { ClubLogo } from "../host/HostMark";
+import OpenLink from "../OpenLink";
+import { courseNumber, fullName, helpName, hoursOf, shortHelp } from "./names";
+import { useSectionName } from "./useSectionName";
 
 type Props = {
-  /** Sections at the same time are one block. */
+  /** Sections at the same time are one, and so are office hours that overlap. */
   sessions: Session[];
-  /** `strip` is help at the side of a day, `line` a row in a month or above the hours. */
-  shape: "block" | "strip" | "line";
   style?: CSSProperties;
 };
 
-const names = (sessions: Session[]) =>
-  [titleOf(sessions[0]!), ...sessions.slice(1).map(({ section }) => section)].join(", ");
-
-/** One thing on the calendar: solid when the person goes, outlined when it is open to them. calendar.css derives its colors from --org. */
-export default function SessionBlock({ sessions, shape, style }: Props) {
-  const { select, selected, pointed, lens } = useCalendar();
-  const colorOf = useSessionColor();
+/** What a session is on the calendar, however it is drawn: its color, its state, and what it opens. */
+function useDrawn(sessions: Session[]) {
+  const { open } = useOpen();
+  const { selected, pointed, host } = useCalendar();
+  const colorOf = useHostColor();
   const session = sessions[0]!;
   const keys = sessions.map(keyOf);
-  const start = startOf(session);
-  const hours = hasHours(session) ? formatBlockHours(start, endOf(session)) : "";
-  const title = names(sessions);
-  const isOwn = session.kind === "own";
-  const isBeside = typeof lens === "object" && lens.host !== belongsTo(session);
-  // A class is known by its number and a club meeting by its title, which rarely says whose it is.
-  const second =
-    session.kind === "event" && session.host !== session.title
-      ? `${formatStart(start)}, ${session.host}`
-      : hours;
+  const { start, end } = hoursOf(sessions);
+  const hours = hasHours(session) ? formatBlockHours(start, end) : "";
+  const name = fullName(sessions);
+  const isSelected = !!selected && keys.includes(keyOf(selected));
+  const isDimmed =
+    open?.kind === "free" || (host !== undefined && host !== belongsTo(session) && !isSelected);
+  const isPast = end < addDays(new Date(), 0);
+  const answer = session.kind === "own" ? "" : session.going ? "going" : "not going";
+  const isSeveralHelp = session.kind === "help" && sessions.length > 1;
+
+  return {
+    session,
+    start,
+    end,
+    look: isSelected ? "host-full" : session.going ? "host-tint" : "is-open",
+    dimmed: isDimmed ? "is-dimmed" : "",
+    past: isPast ? "is-past" : "",
+    color: hostStyle(colorOf(belongsTo(session))),
+    link: {
+      to: isSeveralHelp
+        ? ({ kind: "course", number: courseNumber(session) } as const)
+        : openOf(session),
+      "data-pointed": keys.some((key) => pointed.includes(key)) ? "" : undefined,
+      "aria-current": isSelected ? ("true" as const) : undefined,
+      "aria-label": [name, formatDay(start), hours, answer].filter(Boolean).join(", "),
+      title: [name, hours].filter(Boolean).join(", "),
+    },
+  };
+}
+
+/** Between the hours: filled when the person goes, outlined when it is open to them, in full color when it is open. `height` is in pixels. */
+export default function SessionBlock({ sessions, style, height }: Props & { height: number }) {
+  const { session, start, end, look, dimmed, past, color, link } = useDrawn(sessions);
+  const sectionName = useSectionName();
+  const { kind, going } = session;
+  // Only what was outlined here before fills in, not what the person already went to.
+  const [wasOpen] = useState(!going);
+
+  let name = session.title;
+  let note = "";
+  // Beside another block there is only room for "Lec 2".
+  let shortNote = "";
+  if (kind === "help") {
+    name = courseNumber(session);
+    note = helpName(sessions);
+  } else if (kind === "class" && going) {
+    name = courseNumber(session);
+    note = sectionName(session);
+    shortNote = session.section!;
+  } else if (kind === "class") {
+    name = sessions.map(({ section }) => section).join(", ");
+    note = formatBlockHours(start, end);
+  } else if (height > 40) {
+    note = placeText(session.location);
+  }
+  const isCourse = kind === "class" || kind === "help";
+  const lines = {
+    "--lines": Math.max(1, Math.floor((height - 20) / 15)),
+    "--narrow-lines": Math.max(1, Math.floor((height - 4) / 15)),
+  } as CSSProperties;
 
   return (
-    <button
-      type="button"
-      data-keys={keys.join(" ")}
-      className={`session session-${shape} ${session.going ? "is-going" : "is-open"} ${isBeside ? "is-beside" : ""}`}
-      style={{ "--org": colorOf(session), ...style } as CSSProperties}
-      aria-label={[
-        title,
-        formatDay(start),
-        hours,
-        isOwn ? "" : session.going ? "going" : "not going",
-      ]
-        .filter(Boolean)
-        .join(", ")}
-      aria-current={selected && keys.includes(keyOf(selected)) ? "true" : undefined}
-      data-pointed={keys.some((key) => pointed.includes(key)) ? "" : undefined}
-      title={[title, hours].filter(Boolean).join(", ")}
-      onClick={(e) => select(session, e.currentTarget.getBoundingClientRect())}
+    <OpenLink
+      {...link}
+      className={`session session-block ${look} ${wasOpen && going ? "fills" : ""} ${dimmed} ${past}`}
+      style={{ ...color, ...lines, ...style, height }}
     >
-      {shape === "strip" ? (
-        <span className="session-title">{nameOf(session)}</span>
-      ) : shape === "line" ? (
-        <>
-          <span className="session-title">{title}</span>
-          {hours && <span className="session-time">{formatStart(start)}</span>}
-        </>
-      ) : (
-        <>
-          <span className="session-title">{title}</span>
-          <span className="session-time">{second}</span>
-          {session.location && isPlace(session.location) && (
-            <span className="session-place">{session.location}</span>
-          )}
-        </>
+      {kind === "event" && (
+        <span className="session-logo">
+          <ClubLogo id={session.host_id} name={session.host} logo={session.logo} size={20} />
+        </span>
       )}
-    </button>
+      <span className="session-text">
+        <strong className={isCourse ? "num session-number" : "session-title"}>{name}</strong>
+        {height > 30 && note && <span className="session-note">{note}</span>}
+        {height > 30 && shortNote && <span className="session-short-note">{shortNote}</span>}
+      </span>
+    </OpenLink>
+  );
+}
+
+/** A row in a month, or above the hours. */
+export function SessionLine({ sessions }: Props) {
+  const { session, start, look, dimmed, past, color, link } = useDrawn(sessions);
+  return (
+    <OpenLink {...link} className={`session session-line ${look} ${dimmed} ${past}`} style={color}>
+      <strong className="session-title">
+        {session.kind === "help" || session.kind === "class" ? (
+          <>
+            <span className="num">{courseNumber(session)}</span> {session.section}
+          </>
+        ) : (
+          session.title
+        )}
+      </strong>
+      {hasHours(session) && <span className="session-time">{formatStart(start)}</span>}
+    </OpenLink>
+  );
+}
+
+type BracketProps = Props & {
+  /** In pixels from the top of the bracket and from its right. Left out where there is no room for it. */
+  label?: { top: number; right: number };
+};
+
+/** Help to drop in to at any point, at the side of the day. */
+export function HelpBracket({ sessions, style, label }: BracketProps) {
+  const { session, past, color, link } = useDrawn(sessions);
+  return (
+    <OpenLink {...link} className={`bracket ${past}`} style={{ ...color, ...style }}>
+      {label && (
+        <span className="bracket-label" style={label}>
+          <b>{courseNumber(session)}</b> <span>{shortHelp(sessions)}</span>
+        </span>
+      )}
+    </OpenLink>
+  );
+}
+
+/** What is pointed at in a list and is not on the calendar: where it would be. */
+export function Ghost({ session, style }: { session: Session; style: CSSProperties }) {
+  return (
+    <div aria-hidden className="session session-block session-ghost" style={style}>
+      <span className="session-text">
+        <strong className="session-title">{session.title}</strong>
+      </span>
+    </div>
   );
 }

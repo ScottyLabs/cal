@@ -1,10 +1,10 @@
-import { useSessionColor } from "../../hooks/useOrgColors";
 import { formatDay } from "../../utils/calendarUtils";
 import { dayKey } from "../../utils/days";
 import { keyOf, type Session, startOf } from "../../utils/session";
 import DayNumber, { weekday } from "./DayNumber";
+import DayShape from "./DayShape";
 import { sessionsOn } from "./placement";
-import SessionBlock from "./SessionBlock";
+import { SessionLine } from "./SessionBlock";
 
 const FITS = 3;
 
@@ -18,65 +18,50 @@ export function byDay(sessions: Session[]) {
   return days;
 }
 
-/** A dot for each course and club of a day. */
-export function Dots({ sessions = [] }: { sessions?: Session[] }) {
-  const colorOf = useSessionColor();
-  const colors = [...new Set(sessions.map(colorOf))].slice(0, 4);
-  return (
-    <span aria-hidden className="flex h-1.5 gap-0.5">
-      {colors.map((color) => (
-        <span key={color} style={{ background: color }} className="h-1.5 w-1.5 rounded-full" />
-      ))}
-    </span>
-  );
-}
-
 type Props = { days: Date[]; month: number; sessions: Session[]; onDay: (day: Date) => void };
 
-/** Six weeks. What the person goes to comes first in a day; phones have dots in place of names. */
+/** Six weeks. What the person goes to comes first in a day; phones draw its hours in place of names. */
 export default function MonthGrid({ days, month, sessions, onDay }: Props) {
   return (
     <div className="flex h-full flex-col">
-      <div className="flex">
+      <div className="flex border-b border-line-strong">
         {days.slice(0, 7).map((day) => (
           <span
             key={day.getDay()}
-            className="flex-1 pb-1.5 text-center text-xs text-muted md:px-2.5 md:text-left"
+            className="flex-1 pb-1.5 text-center text-12 text-muted md:px-2 md:text-left"
           >
             {weekday(day)}
           </span>
         ))}
       </div>
-      <div className="grid min-h-0 flex-1 grid-cols-7 grid-rows-6 md:border-l md:border-line/75">
+      <div key={dayKey(days[0]!)} className="slides grid min-h-0 flex-1 grid-cols-7 grid-rows-6">
         {days.map((day) => {
           const list = sessionsOn(sessions, day).sort((a, b) => Number(b.going) - Number(a.going));
           const shown = list.length > FITS + 1 ? list.slice(0, FITS) : list;
           return (
             <div
               key={dayKey(day)}
-              className="relative min-w-0 overflow-hidden border-t border-line/75 md:border-r md:px-1 md:pt-1"
+              className="relative min-w-0 overflow-hidden border-b border-line md:border-l md:px-1 md:pt-1 md:[&:nth-child(7n+1)]:border-l-0"
             >
               <button
                 type="button"
                 aria-label={formatDay(day)}
-                className="flex flex-col items-center gap-1 rounded-lg pt-1.5 max-md:absolute max-md:inset-0 md:pt-0"
+                className={`flex flex-col items-center rounded pt-1.5 focus-visible:ring-inset max-md:absolute max-md:inset-0 md:px-1 md:pt-0 md:hover:bg-fill ${day.getMonth() === month ? "" : "opacity-50"}`}
                 onClick={() => onDay(day)}
               >
-                <span className={day.getMonth() === month ? "" : "opacity-50"}>
-                  <DayNumber date={day} className="h-6 min-w-6 text-[13px]" />
-                </span>
-                <span className="md:hidden">
-                  <Dots sessions={list.filter(({ going }) => going)} />
+                <DayNumber date={day} className="text-15 leading-5" />
+                <span className="mt-1 md:hidden">
+                  <DayShape day={day} sessions={sessions} />
                 </span>
               </button>
-              <div className="mt-0.5 max-md:hidden">
+              <div className="mt-0.5 space-y-0.5 max-md:hidden">
                 {shown.map((session) => (
-                  <SessionBlock key={keyOf(session)} sessions={[session]} shape="line" />
+                  <SessionLine key={keyOf(session)} sessions={[session]} />
                 ))}
                 {list.length > shown.length && (
                   <button
                     type="button"
-                    className="rounded-md px-1.5 text-xs text-muted hover:bg-fill"
+                    className="rounded px-1.5 text-12 leading-[18px] text-muted hover:bg-fill"
                     onClick={() => onDay(day)}
                   >
                     {list.length - shown.length} more

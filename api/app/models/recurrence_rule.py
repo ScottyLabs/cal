@@ -112,13 +112,6 @@ def add_recurrence_rule(db, event_id: int, **pattern):
 # Mapping for weekday strings to dateutil constants
 WEEKDAY_MAP = {"MO": MO, "TU": TU, "WE": WE, "TH": TH, "FR": FR, "SA": SA, "SU": SU}
 
-FREQ_MAP = {
-    "DAILY": DAILY,
-    "WEEKLY": WEEKLY,
-    "MONTHLY": MONTHLY,
-    "YEARLY": YEARLY,
-}
-
 
 def parse_by_day_array(
     by_day_list: Optional[List[str]],

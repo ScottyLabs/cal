@@ -1,4 +1,4 @@
-import { coursePath, shortName } from "./api/organizations";
+import { shortName } from "./api/organizations";
 import dayjs from "dayjs";
 import timezone from "dayjs/plugin/timezone";
 import utc from "dayjs/plugin/utc";
@@ -20,21 +20,26 @@ export type Session = {
   location: string;
   host_id: number;
   host: string;
+  /** Of a club, when it has one. */
+  logo?: string | null;
   /** `own` is from the person's own Google Calendar. */
   kind: "class" | "help" | "event" | "own";
   repeats: "weekly" | "other" | null;
   /** On this date, and on every date. */
   going: boolean;
   every: boolean;
+  /** Going is signing up, and the host sees who goes. */
+  guest_list?: boolean;
+  /** See PosterEvent. */
+  poster?: number | null;
   /** Of a class: "Lec 1" or "A". */
   section?: string;
   semester?: string;
+  /** "Pittsburgh, Pennsylvania". The location of a class is its room, if that is known. */
+  campus?: string;
   /** The course a help session is for. */
   course_id?: number;
 };
-
-/** What the calendar shows besides what the person goes to. */
-export type Lens = "courses" | "clubs" | "events" | { host: number };
 
 const DAY = 24 * 3600_000;
 
@@ -65,11 +70,6 @@ export const isLecture = (session: Session) => !!session.section?.startsWith("Le
 /** The course or club it belongs to for a student, which gives it its color. */
 export const belongsTo = (session: Session) => session.course_id ?? session.host_id;
 
-export const hostPath = (session: Session) =>
-  session.kind === "class" || session.host_id === session.course_id
-    ? coursePath(session.host)
-    : `/clubs/${session.host_id}`;
-
 /** "15-122 A" for a class, which the catalog calls "15122 A". */
 export const titleOf = (session: Session) =>
   session.section ? `${shortName(session.host)} ${session.section}` : session.title;
@@ -80,7 +80,7 @@ export function sameThing(a: Session, b: Session) {
   if (a.kind === "help") return a.course_id === b.course_id;
   if (a.host_id !== b.host_id) return false;
   if (a.kind === "event") return a.title === b.title;
-  return a.semester === b.semester && a.location === b.location && isLecture(a) === isLecture(b);
+  return a.semester === b.semester && a.campus === b.campus && isLecture(a) === isLecture(b);
 }
 
 const overlap = (a: Session, b: Session) =>
@@ -100,9 +100,9 @@ export const overlapOf = (session: Session, sessions: Session[]) =>
       overlap(session, other),
   );
 
-/** What an overlap is called: "15-122" or "KGB". */
+/** What it is called where there is little room: "15-122" or "Game night". */
 export const nameOf = (session: Session) =>
-  session.kind === "own" ? session.title : shortName(session.host);
+  session.kind === "class" || session.kind === "help" ? shortName(session.host) : session.title;
 
 /** When else the same thing happens: what fits first, then the nearest. Sections that meet at the same time are together. */
 export function otherTimes(session: Session, sessions: Session[], now = new Date()) {
@@ -125,37 +125,28 @@ export function otherTimes(session: Session, sessions: Session[], now = new Date
 }
 
 export type Visibility = {
-  lens: Lens;
   /** Ids of the courses and clubs the person follows. */
   followed: Set<number>;
-  hidden: Set<number>;
-  showHelp: boolean;
+  /** The course or club that is open: everything it holds is there. */
+  host?: number;
+  /** Where the person's own classes are. Sections on another campus are not open to them. */
+  campuses?: Set<string | undefined>;
   /** The one that is open, with the same thing at other times around it. */
   selected?: Session;
 };
 
-export function isVisible(session: Session, view: Visibility) {
-  const { lens, followed, hidden, showHelp, selected } = view;
+/** What the person goes to, and what is open to them from what they follow. Sections they are not in are only there while their course is open. */
+export function isVisible(session: Session, { followed, host, campuses, selected }: Visibility) {
+  if (session.going || session.kind === "own") return true;
+  if (session.kind === "class" && campuses?.size && !campuses.has(session.campus)) return false;
   const owner = belongsTo(session);
-  if (typeof lens === "object" && owner === lens.host) return true;
-  if (session.kind === "own") return true;
-  if (hidden.has(owner)) return false;
-  if (session.going) return true;
+  if (owner === host) return true;
   if (selected && (keyOf(selected) === keyOf(session) || sameThing(selected, session))) return true;
-  switch (lens) {
-    case "events":
-      return session.kind === "event";
-    case "clubs":
-      return session.kind === "event" && followed.has(owner);
-    case "courses":
-      return session.kind === "help" ? showHelp : session.kind === "event" && followed.has(owner);
-    default:
-      return false;
-  }
+  return session.kind !== "class" && followed.has(owner);
 }
 
-/** A change to what the person goes to. Without a day it is about every date. */
-export type Change = { event_id: number; day?: string; going: boolean };
+/** A change to what the person goes to. Without a day it is about every date. `guest_list`: they were told that the host will see their name, without which the API refuses to sign them up. */
+export type Change = { event_id: number; day?: string; going: boolean; guest_list?: boolean };
 
 const isSameSeries = (a: Session, b: Session) =>
   a.event_id === b.event_id || (a.kind === "event" && !!a.repeats && sameThing(a, b));

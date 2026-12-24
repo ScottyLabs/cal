@@ -18,7 +18,6 @@ def test_health_is_public(client):
     "method, path",
     [
         ("GET", "/api/users/me"),
-        ("GET", "/api/users/get_user_id"),
         ("GET", "/api/users/get_role"),
         ("GET", "/api/users/get_admin_categories"),
         ("GET", "/api/users/schedules"),

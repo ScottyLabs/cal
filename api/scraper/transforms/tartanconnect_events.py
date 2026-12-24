@@ -32,9 +32,9 @@ def describe(tags: list[str]) -> str | None:
     if len(students) > 1:
         students = ["all students"]
     if MEMBERS_ONLY in tags:
-        audience = "For members only."
+        audience = "Members only."
     elif students and NON_MEMBERS in tags:
-        audience = f"Open to {students[0]}, members or not."
+        audience = f"Open to {students[0]}. No membership required."
     elif students:
         audience = f"For {students[0]}."
     else:

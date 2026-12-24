@@ -6,6 +6,7 @@ export interface Org {
   description?: string;
   type: "COURSE" | "CLUB" | "ACADEMIC";
   tags?: string[];
+  logo?: string | null;
 }
 
 export interface AdminInOrg {
@@ -34,10 +35,13 @@ export interface EventPayloadType {
   is_all_day: boolean;
   event_timezone: string;
   location: string;
-  source_url: string;
-  category_id: number;
-  org_id: string;
-  event_tags: string[];
+  /** Without a host, the person holds it under their own name. Without a category, it goes into the first one of the host. */
+  org_id?: string;
+  category_id?: number;
+  /** Going is signing up, and the people who run the host see who goes. */
+  guest_list?: boolean;
+  /** See PosterEvent. */
+  poster?: number | null;
   recurrence: "RECURRING" | "ONETIME";
   recurrence_data?: RecurrenceRule & { start_datetime: string };
 }
@@ -90,26 +94,35 @@ export interface Course {
 export interface Club {
   org_id: number;
   name: string;
+  logo: string | null;
 }
 
 export interface ClubListing {
   id: number;
   name: string;
+  logo: string | null;
   tags: string[];
   /** The first sentence of its description, when that is short enough to say what it is. */
   about: string | null;
+  /** The club runs its own page here. */
+  managed: boolean;
   next: {
     title: string;
     start_datetime: string;
     is_all_day: boolean;
     event_timezone: string;
     location: string;
+    repeats: "weekly" | "other" | null;
   } | null;
 }
+
+export type Weekday = "SU" | "MO" | "TU" | "WE" | "TH" | "FR" | "SA";
 
 /** Something a club holds, however often, with the next of its dates or the last one. */
 export interface Series {
   event_id: number;
+  /** YYYY-MM-DD in the event's timezone. */
+  day: string;
   title: string;
   start_datetime: string;
   end_datetime: string;
@@ -117,14 +130,29 @@ export interface Series {
   event_timezone: string;
   location: string;
   source_url: string | null;
+  /** See PosterEvent. */
+  poster: number | null;
   repeats: "weekly" | "other" | null;
   /** How many dates come after this one. */
   more_dates: number;
   /** The days it is on in most weeks. "13:00", or null when the time varies. */
-  usual_days: { day: "SU" | "MO" | "TU" | "WE" | "TH" | "FR" | "SA"; time: string | null }[];
+  usual_days: { day: Weekday; time: string | null }[];
 }
 
-export interface OrgSummary {
+export type HostKind = "club" | "course" | "group";
+
+/** Who keeps the page of a host right, and what the signed-in person has to do with it. */
+export interface HostStanding {
+  /** Its own people run it here. */
+  managed: boolean;
+  /** Where its information comes from, when that is known: "TartanConnect". */
+  source: string | null;
+  yours: boolean;
+  /** The person asked to run it, and nobody has decided yet. */
+  claimed: boolean;
+}
+
+export interface OrgSummary extends HostStanding {
   org_id: number;
   name: string;
   /** "CLUB", "COURSE", or a kind of campus group. */
@@ -133,15 +161,18 @@ export interface OrgSummary {
   tags: string[];
   website: string | null;
   join_url: string | null;
+  logo: string | null;
   upcoming: Series[];
   // Only filled when nothing is upcoming.
   past: Series[];
 }
 
 export interface SectionMeeting {
-  days: ("SU" | "MO" | "TU" | "WE" | "TH" | "FR" | "SA")[];
+  days: Weekday[];
   start_datetime: string;
   end_datetime: string;
+  /** "GHC 4401", when it is known and the person is signed in. */
+  room: string | null;
 }
 
 export interface ClassSection {
@@ -166,12 +197,44 @@ export interface CourseTerm {
   missing: string[];
 }
 
-export interface CourseSummary {
+/** Office hours, supplemental instruction or tutoring, as in most weeks. */
+export interface HelpHours {
+  title: string;
+  days: Weekday[];
+  /** "14:00" in `timezone`. */
+  start: string;
+  end: string;
+  timezone: string;
+  location: string;
+}
+
+export interface CourseSummary extends HostStanding {
   org_id: number;
   number: string;
   name: string;
   last_offered: string | null;
   terms: Pick<CourseTerm, "semester" | "sections">[];
+  help: HelpHours[];
+}
+
+export interface ListedCourse {
+  org_id: number;
+  number: string;
+  name: string;
+  /** Lectures first. */
+  sections: {
+    campus: string;
+    is_lecture: boolean;
+    /** Sunday is 0. Start and end are minutes after midnight on the clock of its campus. */
+    meetings: { days: number[]; start: number; end: number }[];
+  }[];
+}
+
+/** Every course of the semester that is on or comes next. */
+export interface CourseDirectory {
+  /** "Spring_27", or null when no courses are known for a coming semester. */
+  semester: string | null;
+  courses: ListedCourse[];
 }
 
 export interface CourseOption {
@@ -221,17 +284,62 @@ export type CoursesClubsResponse = {
   schedule_id?: number;
 };
 
-export interface TagType {
-  id: number;
-  name: string;
-}
-
 export type ReadIcalLinkResponse = { message: string; calendar_source_id: number };
 
 /** What an import from a calendar link would add. */
 export type CalendarPreview = { name: string; events: number; too_old: number; titles: string[] };
 
 export type CalendarImport = { status: string; events: number };
+
+/** One date of an event. A meeting that is posted date by date has another event for each. */
+export interface EventDate {
+  event_id: number;
+  /** YYYY-MM-DD in the event's timezone. */
+  day: string;
+  start: string;
+  end: string;
+  location: string;
+}
+
+/** What the page of an event says about `date`. */
+export interface EventPage {
+  id: number;
+  title: string;
+  description: string | null;
+  host: {
+    id: number;
+    name: string;
+    kind: "course" | "club" | "group" | "person";
+    /** "15-122" */
+    course_number: string | null;
+  };
+  tags: string[];
+  source_url: string | null;
+  all_day: boolean;
+  timezone: string;
+  repeats: "weekly" | "other" | null;
+  date: EventDate;
+  /** Up to 8, soonest first. */
+  next_dates: EventDate[];
+  /** Going is signing up, and the people who run the host see the name and email. Say so before they do. */
+  guest_list: boolean;
+  /** See PosterEvent. */
+  poster: number | null;
+  /** How many go, and how many of them to this host for the first time. Null when it is too few to say, except for who can edit. */
+  going: number | null;
+  first_time: number | null;
+  /** Null when not signed in. */
+  you: { going: boolean; every: boolean } | null;
+  can_edit: boolean;
+}
+
+/** A class section has no page of its own, only its course ("15-122"). */
+export type ClassPage = { class_of: string };
+
+export interface GuestList {
+  day: string;
+  guests: { name: string; email: string }[];
+}
 
 export type CreateEventResponse = { status: string; event_id: number };
 

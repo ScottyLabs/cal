@@ -1,5 +1,4 @@
 import { describe, expect, test } from "vitest";
-import { layoutDay } from "~/app/components/calendar/placement";
 import {
   isVisible,
   onSameDay,
@@ -46,6 +45,7 @@ const section = (name: string, day: number, from: number, more: Partial<Session>
     section: name,
     semester: "Spring_27",
     location: PITTSBURGH,
+    campus: PITTSBURGH,
     ...more,
   });
 
@@ -58,8 +58,12 @@ describe("other times", () => {
   const math = session(5, 13, 14, { ...going, host: "21-241 Matrices", host_id: 2 });
 
   test("are the other sections, first what fits, then the nearest", () => {
-    const [far, near, busy] = [section("H", 5, 16), section("C", 5, 11), section("F", 5, 13)];
-    const doha = section("W", 5, 12, { location: "Doha, Qatar" });
+    const [far, near, busy] = [
+      section("H", 5, 16, { location: "WEH 5310" }),
+      section("C", 5, 11, { location: "GHC 4401" }),
+      section("F", 5, 13),
+    ];
+    const doha = section("W", 5, 12, { campus: "Doha, Qatar" });
 
     const times = otherTimes(mine, [mine, lecture, math, busy, far, doha, near], NOW);
 
@@ -88,12 +92,7 @@ test("another section does not overlap the one it would replace", () => {
 });
 
 describe("the calendar shows", () => {
-  const view: Visibility = {
-    lens: "courses",
-    followed: new Set([1, 9]),
-    hidden: new Set(),
-    showHelp: true,
-  };
+  const view: Visibility = { followed: new Set([1, 9]) };
   const mine = section("B", 5, 10, going);
   const other = section("C", 5, 11);
   const help = session(5, 14, 16, { kind: "help", host_id: 1, course_id: 1 });
@@ -103,17 +102,21 @@ describe("the calendar shows", () => {
   const shown = (change: Partial<Visibility>) =>
     all.filter((s) => isVisible(s, { ...view, ...change }));
 
-  test("what I go to always, and what the open tab is about", () => {
+  test("what I go to, and what is open to me from what I follow", () => {
     expect(shown({})).toEqual([mine, help, followed]);
-    expect(shown({ showHelp: false })).toEqual([mine, followed]);
-    expect(shown({ lens: "clubs" })).toEqual([mine, followed]);
-    expect(shown({ lens: "events" })).toEqual([mine, followed, stranger]);
-    expect(shown({ lens: { host: 1 } })).toEqual([mine, other, help]);
+    expect(shown({ followed: new Set() })).toEqual([mine]);
   });
 
-  test("nothing of a hidden course, unless its page is open", () => {
-    expect(shown({ hidden: new Set([1]) })).toEqual([followed]);
-    expect(shown({ hidden: new Set([1]), lens: { host: 1 } })).toEqual([mine, other, help]);
+  test("no sections on another campus than their own", () => {
+    const doha = { ...other, campus: "Doha, Qatar" };
+    const open = { ...view, host: 1, campuses: new Set([mine.campus]) };
+    expect(isVisible(doha, open)).toBe(false);
+    expect(isVisible(other, open)).toBe(true);
+  });
+
+  test("everything of the course or club that is open", () => {
+    expect(shown({ host: 1 })).toEqual([mine, other, help, followed]);
+    expect(shown({ host: 77 })).toEqual([mine, help, followed, stranger]);
   });
 
   test("the other sections around an open one", () => {
@@ -148,49 +151,6 @@ describe("a change", () => {
     const change = { event_id: other.event_id, going: true };
     const after = withChange([mine, lecture, other], other, change);
     expect(after.filter((s) => s.going).map((s) => s.section)).toEqual(["Lec 1", "C"]);
-  });
-});
-
-describe("a day", () => {
-  const FRIDAY = new Date(2027, 1, 5);
-
-  test("folds sections at the same time and keeps mine apart", () => {
-    const all = [section("B", 5, 10, going), section("C", 5, 10), section("L", 5, 10)];
-    const { blocks } = layoutDay(all, FRIDAY);
-    expect(blocks.map((b) => b.sessions.map((s) => s.section))).toEqual([["B"], ["C", "L"]]);
-    // Mine is first and wider, and together they fill the column.
-    expect(blocks[0]!.left).toBe(0);
-    expect(blocks[0]!.width).toBeCloseTo(0.6);
-    expect(blocks[1]!.left).toBeCloseTo(0.6);
-    expect(blocks[1]!.width).toBeCloseTo(0.4);
-  });
-
-  test("gives a block the room that is free beside it", () => {
-    const { blocks } = layoutDay(
-      [session(5, 9, 10), session(5, 12, 13), session(5, 12, 14)],
-      FRIDAY,
-    );
-    expect(blocks.map((b) => b.width)).toEqual([1, 0.5, 0.5]);
-  });
-
-  test("puts help beside the blocks, and only where it is", () => {
-    const help = { kind: "help", course_id: 1 } as const;
-    const all = [
-      session(5, 9, 10),
-      session(5, 14, 16),
-      session(5, 13, 17, help),
-      session(5, 15, 18, help),
-    ];
-    const { blocks, rails } = layoutDay(all, FRIDAY);
-    expect(rails.map((r) => r.lane)).toEqual([0, 1]);
-    expect(blocks.map((b) => b.rails)).toEqual([0, 2]);
-  });
-
-  test("cuts at midnight and leaves out what has no hours", () => {
-    const party = session(5, 22, 26);
-    const all = [party, session(5, 0, 24, { all_day: true })];
-    expect(layoutDay(all, FRIDAY).blocks).toMatchObject([{ start: 22 * 60, end: 24 * 60 }]);
-    expect(layoutDay(all, new Date(2027, 1, 6)).blocks).toMatchObject([{ start: 0, end: 120 }]);
   });
 });
 

@@ -1,0 +1,154 @@
+import { BUILDINGS, NAMED_ROOMS } from "./buildings";
+
+export type Place = {
+  kind: "room" | "building" | "online" | "address" | "source" | "unknown" | "text";
+  /** What to show. */
+  text: string;
+  href?: string;
+  /** To the building, from where the person is. */
+  directions?: string;
+  /** The code of that building. */
+  building?: string;
+};
+
+// What imports have when there is no place: words for it, and the city of a course section without a room.
+const UNKNOWN =
+  /^(|tb[ad]|dnm|n\/a|none|null|unknown( location)?|no location( recorded)?|[^,\d]+, (Pennsylvania|New York|California|District of Columbia(:\w+)?|Qatar|Rwanda|Portugal))$/i;
+const PITTSBURGH = "Pittsburgh, Pennsylvania";
+const AT_TARTANCONNECT = /^(see tartanconnect$|private location\b)/i;
+const ONLINE = /^(virtual|online|remote|zoom)\b/i;
+const MEETING = /(^|\.)(zoom\.us|teams\.microsoft\.com|meet\.google\.com|webex\.com)$/;
+const LINK = /https?:\/\/[^\s<>"]+/i;
+
+const STREET = String.raw`(?:[\w.'-]+\s+){1,4}(?:St|Street|Ave|Avenue|Blvd|Boulevard|Rd|Road|Dr|Drive|Ln|Lane|Way|Pl|Place)\b`;
+const ADDRESS = new RegExp(String.raw`\b\d+\s+${STREET}|\b[A-Z]{2} \d{5}\b`);
+// Google Calendar puts it after the name of a building.
+const ADDRESS_AFTER = new RegExp(String.raw`,\s*((\d+\s+)?${STREET}\.?\s*(,.*)?|Pittsburgh\b.*)$`);
+// Pitt has buildings with the same names.
+const ELSEWHERE = /\bPitt\b|\bUniversity of\b|\b[A-Z]{2} (?!15213|15289)\d{5}\b/;
+
+const NUMBER = String.raw`((?:(?:LL|[A-FM])\d{2,4}|\d{3,4})[A-Z]{0,2})(?!\w|\.\w|\s+${STREET})`;
+const LEVEL = String.raw`(?:\d(?:st|nd|rd|th)|first|second|third|fourth|fifth|ground) floor|basement|lobby`;
+
+const codeOf = new Map(
+  Object.entries(BUILDINGS).flatMap(([code, { names, short = [] }]) =>
+    [code, ...names, ...short].map((name) => [name.toLowerCase(), code] as const),
+  ),
+);
+const longestFirst = [...codeOf.keys()].sort((a, b) => b.length - a.length).join("|");
+
+/** A building, and the room or floor that follows. */
+const BUILDING = new RegExp(
+  String.raw`\b(${longestFirst})(?:[\s,:-]*(?:(?:Room|Rm\.?)\s*)?${NUMBER}|\s+(${LEVEL})\b|\b)`,
+  "gi",
+);
+const MORE_ROOMS = new RegExp(String.raw`^\s*(?:,|&|/|-|and\b|or\b)\s*(?:and\s+)?${NUMBER}`, "i");
+const ROOM_APART = new RegExp(String.raw`\b(?:Room|Rm\.?)\s*${NUMBER}|\(${NUMBER}\)`, "i");
+
+function buildingsIn(text: string) {
+  return [...text.matchAll(BUILDING)].flatMap((match) => {
+    const [found, name = "", room, level] = match;
+    const code = codeOf.get(name.toLowerCase())!;
+    const isCode = name.toUpperCase() === code;
+    // "an 1800" is not Ansys Hall.
+    if (isCode && name !== code && found !== text) return [];
+
+    const rest = text.slice(match.index + found.length);
+    const isFullName = BUILDINGS[code]!.names.some(
+      (full) => full.toLowerCase() === name.toLowerCase(),
+    );
+    // Two letters can be a state.
+    const isAlone =
+      found === text ||
+      (name.length > 2 &&
+        /(^|[,(/-]\s*)$/.test(text.slice(0, match.index)) &&
+        /^\s*($|[,)/-])/.test(rest));
+    if (!room && !level && !isFullName && !isAlone) return [];
+    return [{ code, found, rest, room, spoken: isCode || isFullName ? code : name }];
+  });
+}
+
+/** Its number, if CMU Maps has a plan of the floor it is on. */
+function onMaps(code: string, room?: string) {
+  const level = room?.toUpperCase().match(/^(LL|[A-FM]|\d)/)?.[0];
+  return level && BUILDINGS[code]!.floors?.split(" ").includes(level)
+    ? room!.toUpperCase()
+    : undefined;
+}
+
+const onGoogleMaps = (text: string, query: string): Place => ({
+  kind: "address",
+  text,
+  href: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`,
+});
+
+// To the building also for a room, which CMU Maps leaves out of the directions of people who are signed out.
+const directionsTo = (code: string) => `https://cmumaps.com/${code}?src=user&dst=${code}`;
+
+function onCampus(text: string, map: string): Place {
+  const building = map.split("-")[0]!;
+  return {
+    kind: map.includes("-") ? "room" : "building",
+    text,
+    href: `https://cmumaps.com/${map}`,
+    directions: directionsTo(building),
+    building,
+  };
+}
+
+function campusPlace(location: string): Place | undefined {
+  const text = location.replace(ADDRESS_AFTER, "");
+  const found = buildingsIn(text);
+  const first = found[0];
+  // Several buildings are several places.
+  if (found.some(({ code }) => code !== first!.code)) return undefined;
+
+  const named = NAMED_ROOMS.find(([name]) => name.test(text))?.[1];
+  if (!first) return named ? onCampus(text, named) : undefined;
+
+  const { code } = first;
+  const numbered = found.find(({ room }) => room);
+  if (numbered) {
+    const room = onMaps(code, numbered.room);
+    if (!room || MORE_ROOMS.test(numbered.rest)) return onCampus(text, code);
+    return onCampus(text.replace(numbered.found, `${numbered.spoken} ${room}`), `${code}-${room}`);
+  }
+  if (named?.startsWith(code)) return onCampus(text, named);
+  const apart = text.match(ROOM_APART);
+  const room = onMaps(code, apart?.[1] ?? apart?.[2]);
+  if (room) return onCampus(text, `${code}-${room}`);
+  // Of "Gates and Hillman Centers, 3, Gates Hillman Complex, 4902 Forbes Ave" the name is enough.
+  const end = text.length - first.rest.length;
+  return onCampus(text === location ? text : text.slice(0, end), code);
+}
+
+/** What a place in an import, or one that a person typed, says and where it links. It stays as written unless it is certain. */
+export function placeOf(location: string, campus = PITTSBURGH): Place {
+  const written = location.trim().replace(/\s+/g, " ");
+  if (UNKNOWN.test(written)) return { kind: "unknown", text: "Room TBA" };
+  if (AT_TARTANCONNECT.test(written)) return { kind: "source", text: "Location on TartanConnect" };
+  if (/^see event page$/i.test(written)) {
+    return { kind: "source", text: "Location on the event page" };
+  }
+
+  if (campus !== PITTSBURGH) {
+    return onGoogleMaps(written, `${written}, Carnegie Mellon University, ${campus}`);
+  }
+
+  const link = written.match(LINK)?.[0];
+  const host = link?.split("/")[2]!.replace(/^www\./, "");
+  const text = link ? written.replace(link, host!) : written;
+
+  const known = ELSEWHERE.test(text) ? undefined : campusPlace(text);
+  if (known) return known;
+  if (link) return { kind: MEETING.test(host!) ? "online" : "text", text, href: link };
+  if (ONLINE.test(text)) return { kind: "online", text };
+  if (ADDRESS.test(text)) return onGoogleMaps(text, text);
+  return { kind: "text", text };
+}
+
+/** The place in a line of other text, and nothing when it is not known. */
+export function placeText(location: string) {
+  const { kind, text } = placeOf(location);
+  return kind === "unknown" || kind === "source" ? "" : text;
+}

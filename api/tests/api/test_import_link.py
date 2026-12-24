@@ -92,7 +92,7 @@ def test_preview_counts_what_would_be_imported(feed, preview, db):
         # What Google answers for a calendar that is not public.
         ({"status": 404, "content_type": "text/html"}, "private"),
         ({"body": "<html>", "content_type": "text/html"}, "web page"),
-        ({"body": "hello"}, "not lead to a calendar"),
+        ({"body": "hello"}, "isn't a calendar"),
         ({"status": 503}, "Try again"),
     ],
 )

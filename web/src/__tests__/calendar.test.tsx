@@ -1,18 +1,19 @@
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import Calendar from "../app/components/calendar/Calendar";
-import EventPopover from "../app/components/EventPopover";
+import DayPanel from "../app/components/calendar/DayPanel";
+import FreePanel from "../app/components/calendar/FreePanel";
+import { useOpen } from "../app/hooks/useOpen";
+import { memory } from "../app/hooks/useRemembered";
 import { fetchSessions, saveGoing } from "../app/utils/api/calendar";
-import { fetchEvent, fetchTagsForEvent } from "../app/utils/api/events";
 import { getSchedule } from "../app/utils/api/schedules";
 import { dayKey } from "../app/utils/days";
-import type { EventType } from "../app/types/EventType";
 import type { Session } from "../app/utils/session";
-import { useLens } from "../context/CalendarContext";
+import { useOpenHost } from "../context/CalendarContext";
+import { useGcalEvents } from "../context/GCalEventsContext";
 import { Providers } from "./test-utils";
 
 vi.mock("../app/utils/api/calendar");
-vi.mock("../app/utils/api/events");
 vi.mock("../app/utils/api/schedules");
 
 const COURSE = "15-122 Principles of Imperative Computation";
@@ -23,9 +24,9 @@ function session(id: number, start: Date, more: Partial<Session> = {}): Session 
     day: dayKey(start),
     title: "Board Games",
     start: start.toISOString(),
-    end: new Date(start.getTime() + 50 * 60_000).toISOString(),
+    end: new Date(start.getTime() + 60 * 60_000).toISOString(),
     all_day: false,
-    timezone: "America/New_York",
+    timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
     location: "CUC",
     host_id: 9,
     host: "Board Game Club",
@@ -50,243 +51,363 @@ const section = (id: number, name: string, start: Date, going = false) =>
     every: going,
   });
 
-// Friday, February 5.
-const at = (hour: number, day = 5) => new Date(2027, 1, day, hour);
-let sessions: Session[];
+const officeHours = (id: number, start: Date, hours: number) =>
+  session(id, start, {
+    kind: "help",
+    host_id: 1,
+    course_id: 1,
+    host: COURSE,
+    title: "15-122 Office Hours",
+    end: new Date(start.getTime() + hours * 3_600_000).toISOString(),
+  });
 
-function Page({ lens = "courses" }: { lens?: Parameters<typeof useLens>[0] }) {
-  useLens(lens);
+// Tuesday, February 2 is today, at 10.
+const at = (hour: number, day = 2) => new Date(2027, 1, day, 0, hour * 60);
+const answer = (...sessions: Session[]) => vi.mocked(fetchSessions).mockResolvedValue(sessions);
+
+const SESSIONS = [
+  section(1, "B", at(11), true),
+  section(2, "C", at(11)),
+  section(3, "D", at(13)),
+  officeHours(4, at(14), 2),
+  officeHours(5, at(15), 2),
+  session(6, at(18)),
+  session(7, at(11.5), { host_id: 77, host: "KGB", title: "Capture the Flag" }),
+  session(8, at(12, 5), { host_id: 77, host: "KGB", title: "Pizza" }),
+];
+
+/** The calendar with what is beside it, as in the frame. */
+function Page({ host }: { host?: number }) {
+  const { open } = useOpen();
+  useOpenHost(host);
   return (
     <>
-      <Calendar />
-      <EventPopover />
+      <main>
+        <Calendar />
+      </main>
+      <aside>{open?.kind === "free" ? <FreePanel {...open} /> : !open && <DayPanel />}</aside>
     </>
   );
 }
 
-function show(width = 1440, lens?: Parameters<typeof useLens>[0]) {
+function show({ width = 1440, host }: { width?: number; host?: number } = {}) {
   window.innerWidth = width;
   render(
     <Providers>
-      <Page lens={lens} />
+      <Page host={host} />
     </Providers>,
   );
 }
 
-const block = (name: RegExp) => screen.findByRole("button", { name });
+const week = () => within(screen.getByRole("main"));
+const panel = () => within(screen.getByRole("complementary"));
+const block = (name: RegExp) => week().findByRole("link", { name });
+const choose = (view: string) =>
+  fireEvent.change(week().getByRole("combobox", { name: "View" }), { target: { value: view } });
+const press = (name: string) => fireEvent.click(week().getByRole("button", { name }));
+/** What the list of a day says, line by line, without the times at its left. */
+const lines = (list: HTMLElement) =>
+  within(list)
+    .getAllByRole("listitem")
+    .map((item) => (item.lastElementChild ?? item).textContent);
 
 beforeEach(() => {
   localStorage.clear();
+  window.history.replaceState(null, "", "/");
+  memory.clear();
   vi.clearAllMocks();
-  vi.useFakeTimers({ toFake: ["Date"], now: new Date(2027, 1, 2, 10) });
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    },
-  );
-  sessions = [
-    section(1, "B", at(10), true),
-    section(2, "C", at(11)),
-    section(3, "D", at(12)),
-    session(4, at(12), { host_id: 7, host: "KGB", title: "Meeting", going: true, every: true }),
-    session(5, at(18)),
-  ];
-  vi.mocked(getSchedule).mockResolvedValue({
-    schedule_id: 1,
-    courses: [{ org_id: 1, name: COURSE, terms: [] }],
-    clubs: [{ org_id: 9, name: "Board Game Club" }],
-  });
-  vi.mocked(fetchSessions).mockImplementation(() => Promise.resolve(sessions));
-  vi.mocked(saveGoing).mockResolvedValue({} as never);
-  vi.mocked(fetchEvent).mockResolvedValue({ source_url: null } as unknown as EventType);
-  vi.mocked(fetchTagsForEvent).mockResolvedValue([]);
-});
-
-it("shows what I go to and what the clubs I follow hold, and asks for a day more on both sides", async () => {
-  show();
-  expect(await block(/^15-122 B, Fri, Feb 5, .*, going$/)).toBeInTheDocument();
-  expect(await block(/^Board Games, .*, not going$/)).toBeInTheDocument();
-  expect(screen.queryByRole("button", { name: /^15-122 C/ })).not.toBeInTheDocument();
-  expect(fetchSessions).toHaveBeenLastCalledWith({
-    schedule_id: 1,
-    start: "2027-01-30",
-    end: "2027-02-08",
-    course_id: undefined,
-  });
-});
-
-it("moves to another section for one week, then for every week", async () => {
-  show();
-  fireEvent.click(await block(/^15-122 B/));
-  const card = await screen.findByRole("dialog", { name: "15-122 B" });
-  expect(within(card).getByText("Every week")).toBeInTheDocument();
-  expect(within(card).getByText("Room not listed")).toBeInTheDocument();
-  // The one that fits comes first, and the other says why not.
-  const times = within(card).getAllByRole("listitem");
-  expect(times.map((time) => time.textContent)).toEqual([
-    "Fri, 11:00 - 11:50 AMC",
-    "Fri, 12:00 - 12:50 PMoverlaps KGBD",
-  ]);
-
-  // The answer after it has been saved.
-  sessions = sessions.map((s) =>
-    s.event_id < 3 ? { ...s, going: s.event_id === 2, every: s.event_id === 1 } : s,
-  );
-  fireEvent.click(within(times[0]!).getByRole("button"));
-  const next = await screen.findByRole("dialog", { name: "15-122 C" });
-  expect(within(next).getByText("This week")).toBeInTheDocument();
-  expect(await block(/^15-122 B, .*, not going$/)).toBeInTheDocument();
-  await waitFor(() =>
-    expect(saveGoing).toHaveBeenLastCalledWith(1, [
-      { event_id: 1, day: "2027-02-05", going: false },
-      { event_id: 2, day: "2027-02-05", going: true },
-    ]),
-  );
-
-  fireEvent.click(within(next).getByRole("button", { name: "Every week" }));
-  await waitFor(() =>
-    expect(saveGoing).toHaveBeenLastCalledWith(1, [{ event_id: 2, going: true }]),
-  );
-});
-
-it("goes to a meeting, skips a week and stops", async () => {
-  show();
-  fireEvent.click(await block(/^Board Games/));
-  const card = await screen.findByRole("dialog", { name: "Board Games" });
-  const press = (name: string) => fireEvent.click(within(card).getByRole("button", { name }));
-  const saved = (...changes: unknown[]) =>
-    waitFor(() => expect(saveGoing).toHaveBeenLastCalledWith(1, changes));
-  const answer = (going: boolean, every: boolean) => {
-    sessions = sessions.map((s) => (s.event_id === 5 ? { ...s, going, every } : s));
-  };
-
-  answer(true, false);
-  press("Go");
-  await saved({ event_id: 5, day: "2027-02-05", going: true });
-  answer(true, true);
-  press("Every week");
-  await saved({ event_id: 5, going: true });
-  answer(false, true);
-  press("Going");
-  await saved({ event_id: 5, day: "2027-02-05", going: false });
-  expect(within(card).getByText("Not this week")).toBeInTheDocument();
-  answer(false, false);
-  press("Stop going");
-  await saved({ event_id: 5, going: false });
-});
-
-it("puts things back and says so when a change is not saved", async () => {
-  vi.spyOn(console, "error").mockImplementation(() => undefined);
-  vi.mocked(saveGoing).mockRejectedValue(new Error("offline"));
-  show();
-  fireEvent.click(await block(/^Board Games/));
-  fireEvent.click(await screen.findByRole("button", { name: "Go" }));
-
-  expect(await screen.findByText("Could not save that")).toBeInTheDocument();
-  expect(await block(/^Board Games, .*, not going$/)).toBeInTheDocument();
-});
-
-it("closes the card with Escape", async () => {
-  show();
-  const opener = await block(/^Board Games/);
-  fireEvent.click(opener);
-  await screen.findByRole("dialog");
-  fireEvent.keyDown(document, { key: "Escape" });
-  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-  expect(opener).toHaveFocus();
-});
-
-it("shows every section on the page of a course, and asks for one that is not followed", async () => {
-  sessions = [section(2, "C", at(11)), section(3, "D", at(12))].map((s) => ({ ...s, host_id: 6 }));
-  show(1440, { host: 6 });
-  expect(await block(/^15-122 C/)).toBeInTheDocument();
-  expect(fetchSessions).toHaveBeenLastCalledWith(expect.objectContaining({ course_id: 6 }));
-});
-
-it("goes from an empty week to the first day of classes", async () => {
-  sessions = [];
+  vi.useFakeTimers({ toFake: ["Date"], now: at(10) });
   vi.mocked(getSchedule).mockResolvedValue({
     schedule_id: 1,
     courses: [
       {
         org_id: 1,
         name: COURSE,
-        terms: [{ sections: [{ first_day: "2027-03-08" }] }] as never,
-      },
+        terms: [
+          { semester: "Spring_27", sections: [{ is_lecture: true, first_day: "2027-01-11" }] },
+        ],
+      } as never,
+    ],
+    clubs: [{ org_id: 9, name: "Board Game Club", logo: null }],
+  });
+  answer(...SESSIONS);
+  vi.mocked(saveGoing).mockResolvedValue({} as never);
+});
+
+it("shows what I go to and what is open to me, and opens it beside the week", async () => {
+  show();
+  const mine = await block(/^15-122 B, Tue, Feb 2, .*, going$/);
+  expect(mine).toHaveTextContent("15-122Recitation B");
+  expect(await block(/^Board Games, .*, not going$/)).toBeInTheDocument();
+  expect(week().queryByRole("link", { name: /^15-122 C/ })).not.toBeInTheDocument();
+  expect(week().queryByRole("link", { name: /^Pizza/ })).not.toBeInTheDocument();
+  expect(week().queryByText(/Pittsburgh/)).not.toBeInTheDocument();
+
+  fireEvent.click(mine);
+  expect(window.location.search).toBe("?open=15-122.1.2027-02-02");
+  expect(mine).toHaveAttribute("aria-current", "true");
+  // The other sections are around the one that is open.
+  expect(await block(/^15-122 C, .*, not going$/)).toHaveTextContent("C");
+});
+
+it("joins office hours that overlap, which opens the course", async () => {
+  show();
+  const joined = await block(/^15-122 office hours, .*2 - 5 PM, not going$/);
+  expect(joined).toHaveTextContent("15-122 OH");
+  fireEvent.click(joined);
+  expect(window.location.search).toBe("?open=15-122");
+});
+
+it("shows every section and all office hours of an open course, and dims the rest", async () => {
+  show({ host: 1 });
+  expect(await block(/^15-122 D/)).not.toHaveClass("is-dimmed");
+  expect(week().getAllByRole("link", { name: /^15-122 office hours/ })).toHaveLength(2);
+  expect(await block(/^Board Games/)).toHaveClass("is-dimmed");
+});
+
+it("lists today in order of time, with what is next, free time, and all of campus", async () => {
+  show();
+  expect(await panel().findByRole("heading", { name: "Today" })).toBeInTheDocument();
+  expect(panel().getByText("Tuesday, February 2")).toBeInTheDocument();
+  expect(lines(await panel().findByRole("list"))).toEqual([
+    "15-122 B in 1 hr",
+    "Free 10 - 11 AM",
+    "15-122Recitation B, until 12 PM",
+    "KCapture the FlagKGBOverlaps 15-122 BGo",
+    "Free 12 - 11 PM",
+    "15-122Office hours until 5 PMCUC",
+    "BBoard GamesBoard Game ClubCUCGo",
+  ]);
+});
+
+it("goes to something from the list, which fills it in and splits the free time", async () => {
+  show();
+  const go = await panel().findByRole("button", { name: /^Go to Board Games/ });
+  answer(...SESSIONS.map((s) => (s.event_id === 6 ? { ...s, going: true } : s)));
+  go.focus();
+  fireEvent.click(go);
+  expect(await block(/^Board Games, .*, going$/)).toHaveClass("host-tint");
+  expect(await panel().findByRole("link", { name: "Free 12 - 6 PM" })).toBeInTheDocument();
+  expect(panel().getByRole("button", { name: /^Going to Board Games/ })).toHaveFocus();
+  expect(saveGoing).toHaveBeenLastCalledWith(1, [{ event_id: 6, day: "2027-02-02", going: true }]);
+});
+
+it("leaves signing up for a guest list to the event", async () => {
+  answer(session(6, at(18), { guest_list: true }));
+  show();
+  fireEvent.click(await panel().findByRole("link", { name: /^Sign up for Board Games/ }));
+  expect(window.location.search).toBe("?open=event-6.2027-02-02");
+  expect(saveGoing).not.toHaveBeenCalled();
+});
+
+it("shows where something of the list would be, only while it is pointed at", async () => {
+  show();
+  const row = await panel().findByRole("link", { name: /Capture the Flag/ });
+  expect(week().queryByText("Capture the Flag")).not.toBeInTheDocument();
+  act(() => row.focus());
+  expect(week().getByText("Capture the Flag")).toBeInTheDocument();
+  act(() => row.blur());
+  expect(week().queryByText("Capture the Flag")).not.toBeInTheDocument();
+});
+
+it("lists what fits in free time, and offers to host something", async () => {
+  show();
+  fireEvent.click(await block(/^Free 12 - 11 PM, Tue, Feb 2$/));
+  expect(window.location.search).toBe("?open=free-2027-02-02.720.1380");
+  expect(panel().getByRole("heading", { name: "Free 12 - 11 PM" })).toBeInTheDocument();
+  expect(panel().getByText("Tuesday, February 2, 11 hr")).toBeInTheDocument();
+  expect(lines(panel().getByRole("list"))).toEqual([
+    "15-122Recitation D",
+    "15-122Office hours until 4 PMCUCGo",
+    "15-122Office hours until 5 PMCUCGo",
+    "BBoard GamesBoard Game ClubCUCGo",
+  ]);
+  // The week steps back, and what can be dropped in to is only in the list.
+  expect(await block(/^Board Games/)).toHaveClass("is-dimmed");
+  expect(week().queryByRole("link", { name: /office hours/ })).not.toBeInTheDocument();
+
+  fireEvent.click(panel().getByRole("button", { name: "Host an event" }));
+  expect(window.location.search).toBe("?open=draft");
+});
+
+it("says when nothing fits", async () => {
+  window.history.replaceState(null, "", "/?open=free-2027-02-05.900.960");
+  show();
+  expect(await panel().findByText("No events at this time")).toBeInTheDocument();
+});
+
+it("hides the office hours of other courses while a course is open", async () => {
+  window.history.replaceState(null, "", "/?open=15-122");
+  answer(officeHours(4, at(14), 2), {
+    ...officeHours(5, at(16), 2),
+    course_id: 9,
+    host_id: 9,
+    host: "21-241 Matrices",
+  });
+  show({ host: 1 });
+  expect(await block(/^15-122 office hours/)).toBeInTheDocument();
+  expect(week().queryByRole("link", { name: /^21-241/ })).not.toBeInTheDocument();
+});
+
+it("keeps the free time of a week out of the way of the Tab key, and offers it in the day", async () => {
+  show();
+  const slots = await week().findAllByRole("link", { name: /^Free/ });
+  expect(slots.every((slot) => slot.tabIndex === -1)).toBe(true);
+  fireEvent.click(week().getByRole("button", { name: "Fri, Feb 5, 1 event on campus" }));
+  expect(panel().getByRole("heading", { name: "Friday" })).toBeInTheDocument();
+  expect(panel().getByRole("link", { name: "Free 8 AM - 11 PM" }).tabIndex).toBe(0);
+});
+
+it("shows the day in place of what is open when its date is clicked", async () => {
+  show();
+  fireEvent.click(await block(/^Board Games/));
+  expect(panel().queryByRole("heading")).not.toBeInTheDocument();
+  press("Fri, Feb 5, 1 event on campus");
+  expect(await panel().findByRole("heading", { name: "Friday" })).toBeInTheDocument();
+  expect(window.location.search).toBe("");
+});
+
+it("has the days of an event without hours above them, and its own Google events", async () => {
+  answer(
+    session(30, at(0, 3), {
+      title: "Carnival",
+      all_day: true,
+      end: at(0, 5).toISOString(),
+    }),
+  );
+  function Google() {
+    const { setGcalEvents } = useGcalEvents();
+    const dentist = session(-1, at(15), { kind: "own", host_id: 0, title: "Dentist", going: true });
+    return <button onClick={() => setGcalEvents([dentist])}>Google</button>;
+  }
+  window.innerWidth = 1440;
+  render(
+    <Providers>
+      <Page />
+      <Google />
+    </Providers>,
+  );
+  expect(await week().findAllByRole("link", { name: /^Carnival/ })).toHaveLength(2);
+  fireEvent.click(screen.getByRole("button", { name: "Google" }));
+  fireEvent.click(await block(/^Dentist, Tue, Feb 2, 3 - 4 PM$/));
+  expect(window.location.search).toBe("?open=own-1");
+});
+
+it("says which timezone the times are in when an event is in another", async () => {
+  answer(session(6, at(18), { timezone: "Asia/Kolkata" }));
+  show();
+  expect(await week().findByTitle("Your time zone")).toBeInTheDocument();
+  expect(panel().getByText(/^Times shown in /)).toBeInTheDocument();
+});
+
+it("goes from an empty week to the first day of classes", async () => {
+  answer();
+  vi.mocked(getSchedule).mockResolvedValue({
+    schedule_id: 1,
+    courses: [
+      { org_id: 1, name: COURSE, terms: [{ sections: [{ first_day: "2027-03-08" }] }] as never },
     ],
     clubs: [],
   });
   show();
-  expect(await screen.findByText(/Nothing this week/)).toBeInTheDocument();
-  fireEvent.click(screen.getByRole("button", { name: "Classes start Mon, Mar 8" }));
-  expect(screen.getByRole("heading")).toHaveTextContent("March 2027");
+  expect(await week().findByText(/No events this week/)).toBeInTheDocument();
+  press("Classes start Mon, Mar 8");
+  expect(week().getByRole("heading")).toHaveTextContent("March 2027");
+  expect(week().getByRole("button", { name: "Mon, Mar 8" })).toBeInTheDocument();
+});
+
+it("knows nothing about free time or an empty week before the answer", async () => {
+  vi.mocked(fetchSessions).mockReturnValue(new Promise(() => undefined));
+  show();
+  await waitFor(() => expect(fetchSessions).toHaveBeenCalled());
+  expect(screen.queryByText(/Free|Nothing/)).not.toBeInTheDocument();
+});
+
+it("offers another try when the calendar does not load", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => undefined);
+  vi.mocked(fetchSessions).mockRejectedValue(new Error("offline"));
+  show();
+  expect(await week().findByText("Couldn't load your calendar.")).toBeInTheDocument();
+  answer(...SESSIONS);
+  press("Try again");
+  expect(await block(/^15-122 B/)).toBeInTheDocument();
 });
 
 it("shows a month, and opens a day of it", async () => {
-  sessions = [8, 9, 10, 11, 12].map((hour, i) =>
-    session(20 + i, at(hour), { title: `Event ${i}` }),
+  answer(
+    ...[8, 9, 10, 11, 12].map((hour, i) => session(20 + i, at(hour, 5), { title: `Event ${i}` })),
   );
   show();
-  fireEvent.click(await screen.findByRole("button", { name: "month" }));
-  fireEvent.click(await screen.findByRole("button", { name: "2 more" }));
-  expect(screen.getByRole("group", { name: "Fri, Feb 5" })).toBeInTheDocument();
+  await block(/^Event 0/);
+  choose("month");
+  expect(week().getByRole("heading")).toHaveTextContent("February 2027");
+  fireEvent.click(await week().findByRole("button", { name: "2 more" }));
+  expect(week().getByRole("group", { name: "Fri, Feb 5" })).toBeInTheDocument();
+  expect(week().queryByRole("group", { name: "Thu, Feb 4" })).not.toBeInTheDocument();
   expect(await block(/^Event 4/)).toBeInTheDocument();
 });
 
-it("shows one day and moves by week on phones", async () => {
-  show(390);
-  expect(await screen.findByText("Nothing today.")).toBeInTheDocument();
-  expect(screen.queryByRole("button", { name: "week" })).not.toBeInTheDocument();
+it("leaves office hours out of a month", async () => {
+  show();
+  await block(/^15-122 office hours/);
+  choose("month");
+  expect(await block(/^Board Games/)).toBeInTheDocument();
+  expect(week().queryByRole("link", { name: /office hours/ })).not.toBeInTheDocument();
+});
 
-  fireEvent.click(screen.getByRole("button", { name: "Next week" }));
-  expect(screen.getByRole("button", { name: "Tue, Feb 9" })).toHaveAttribute(
+it("moves by week and back to today, and names both months", async () => {
+  show();
+  await block(/^15-122 B/);
+  expect(week().getByRole("heading")).toHaveTextContent("Jan - Feb 2027");
+  press("Next week");
+  expect(week().getByRole("heading")).toHaveTextContent("February 2027");
+  expect(panel().getByText("February 9")).toBeInTheDocument();
+  press("Today");
+  expect(panel().getByRole("heading", { name: "Today" })).toBeInTheDocument();
+});
+
+it("shows one day where the panel leaves no room for seven", async () => {
+  show({ width: 820 });
+  expect(await week().findByRole("group", { name: "Tue, Feb 2" })).toBeInTheDocument();
+  expect(week().queryByRole("group", { name: "Fri, Feb 5" })).not.toBeInTheDocument();
+  expect(week().queryByRole("option", { name: "Week" })).not.toBeInTheDocument();
+});
+
+it("is a list of one day under its week on phones", async () => {
+  show({ width: 390 });
+  expect(week().getByRole("heading")).toHaveTextContent("Today Feb 2");
+  const list = await week().findByRole("list");
+  expect(lines(list)[0]).toBe("15-122 B in 1 hr");
+
+  press("Fri, Feb 5");
+  expect(week().getByRole("heading")).toHaveTextContent("Friday Feb 5");
+  expect(lines(week().getByRole("list"))).toEqual(["Free 8 AM - 11 PM", "KPizzaKGBCUCGo"]);
+  press("Next week");
+  expect(week().getByRole("button", { name: "Fri, Feb 12" })).toHaveAttribute(
     "aria-current",
     "date",
   );
+  press("Friday Feb 12, show the month");
+  expect(week().getByRole("heading")).toHaveTextContent("February 2027");
+  press("February 2027, show the day");
+  press("Today");
+  expect(week().getByRole("heading")).toHaveTextContent("Today Feb 2");
+  expect(week().queryByRole("button", { name: "Today" })).not.toBeInTheDocument();
+  press("Host an event");
+  expect(window.location.search).toBe("?open=draft");
 });
 
-it("names the month of the day it shows, not of its week", async () => {
-  show();
-  expect(screen.getByRole("heading")).toHaveTextContent("Jan - Feb 2027");
-  fireEvent.click(await screen.findByRole("button", { name: "day" }));
-  expect(screen.getByRole("heading")).toHaveTextContent("February 2027");
-});
-
-it("sends the day with a change to one date, also when it is not known to repeat", async () => {
-  sessions = [session(5, at(18), { repeats: null })];
-  show();
-  fireEvent.click(await block(/^Board Games/));
-  fireEvent.click(await screen.findByRole("button", { name: "Go" }));
-  await waitFor(() =>
-    expect(saveGoing).toHaveBeenLastCalledWith(1, [
-      { event_id: 5, day: "2027-02-05", going: true },
-    ]),
-  );
-});
-
-it("shows an event of several days on each of them in a month", async () => {
-  sessions = [
-    session(30, new Date(2027, 1, 9), {
-      title: "Carnival",
-      all_day: true,
-      end: new Date(2027, 1, 12).toISOString(),
-    }),
-  ];
-  show();
-  fireEvent.click(await screen.findByRole("button", { name: "month" }));
-  expect(await screen.findAllByRole("button", { name: /^Carnival/ })).toHaveLength(3);
-});
-
-it("asks for a schedule before going somewhere without one", async () => {
-  vi.mocked(getSchedule).mockResolvedValue({ courses: [], clubs: [] } as never);
-  const create = vi.fn();
-  window.addEventListener("createSchedule", create, { once: true });
-  show(1440, "events");
-  fireEvent.click(await block(/^Board Games/));
-  fireEvent.click(await screen.findByRole("button", { name: "Go" }));
-  expect(create).toHaveBeenCalledOnce();
-  expect(saveGoing).not.toHaveBeenCalled();
+it("follows a finger: the list by a day, the strip by a week, and neither when it scrolls", async () => {
+  show({ width: 390 });
+  const swipe = (from: HTMLElement, x: number, y = 0) => {
+    fireEvent.touchStart(from, { touches: [{ clientX: 200, clientY: 200 }] });
+    fireEvent.touchEnd(from, { changedTouches: [{ clientX: 200 + x, clientY: 200 + y }] });
+  };
+  const list = await week().findByRole("list");
+  swipe(list, -80, 60);
+  expect(week().getByRole("heading")).toHaveTextContent("Today");
+  swipe(list, -80);
+  expect(week().getByRole("heading")).toHaveTextContent("Tomorrow Feb 3");
+  swipe(week().getByRole("button", { name: "Wed, Feb 3" }), 80);
+  expect(week().getByRole("heading")).toHaveTextContent("Wednesday Jan 27");
 });

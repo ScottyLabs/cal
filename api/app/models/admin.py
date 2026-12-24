@@ -3,17 +3,7 @@ from typing import List
 
 from sqlalchemy import or_
 
-from app.models.models import Admin, Category
-
-
-def admin_to_dict(admin):
-    return {
-        "user_id": admin.user_id,
-        "org_id": admin.org_id,
-        "category_id": admin.category_id if admin.category_id else None,
-        "role": admin.role,
-        "created_at": admin.created_at.isoformat() if admin.created_at else None,
-    }
+from app.models.models import Admin, Category, Organization
 
 
 def create_admin(
@@ -52,14 +42,18 @@ def get_admin_by_org_and_user(db, org_id: int, user_id: int):
 
 def get_role(db, user_id: int):
     """
-    Retrieve the role of a user by user ID.
+    Retrieve the role of a user by user ID, in what they run besides their own events.
     Args:
         db: Database session.
         user_id: ID of the user.
     Returns:
         is_manager (boolean), is_admin (boolean), and pairs of (role, org_id) if found.
     """
-    admin_data = db.query(Admin).filter(Admin.user_id == user_id)
+    admin_data = (
+        db.query(Admin)
+        .join(Admin.org)
+        .filter(Admin.user_id == user_id, Organization.type.is_distinct_from("PERSON"))
+    )
     is_manager = False
     is_admin = False
     role_orgs = []
@@ -106,7 +100,7 @@ def get_admins_by_org(db, org_id: int) -> List[Admin]:
 
 def get_categories_for_admin_user(db, user_id: int):
     """
-    Retrieve all categories the user's org roles let them edit, by the same rule as can_edit_category: a role without a category_id covers the whole org, one with it covers only that category.
+    Retrieve all categories the user's org roles let them edit, by the same rule as can_edit_category: a role without a category_id covers the whole org, one with it covers only that category. Their own events are not among them.
 
     Args:
         db: Database session
@@ -118,8 +112,10 @@ def get_categories_for_admin_user(db, user_id: int):
     return (
         db.query(Category)
         .join(Admin, Admin.org_id == Category.org_id)
+        .join(Category.org)
         .filter(
             Admin.user_id == user_id,
+            Organization.type.is_distinct_from("PERSON"),
             Admin.role.in_(["admin", "manager"]),
             or_(Admin.category_id.is_(None), Admin.category_id == Category.id),
         )

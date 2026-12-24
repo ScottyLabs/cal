@@ -1,0 +1,131 @@
+import { useState } from "react";
+import { useAuth } from "~/context/AuthContext";
+import { useDraft } from "~/context/DraftContext";
+import { hasPage, plainText } from "../../utils/event";
+import { endOf, titleOf } from "../../utils/session";
+import PageLink from "../host/PageLink";
+import Part from "../host/Part";
+import FeedbackModal from "../FeedbackModal";
+import Button from "../ui/Button";
+import About from "./About";
+import Answer, { BESIDE, MAIN } from "./Answer";
+import { AlsoFrom, MoreDates, OtherTimes } from "./Dates";
+import Facts from "./Facts";
+import GuestList from "./GuestList";
+import { LINK } from "./Host";
+import type { EventData } from "./useEvent";
+import { useShare } from "./useShare";
+
+/** Of someone who holds it under their own name. */
+function HostActions({ event: { session } }: { event: EventData }) {
+  const { label, share } = useShare(session);
+  const { edit } = useDraft();
+  return (
+    <div className="mt-[18px] flex gap-2">
+      <Button variant="primary" size="lg" className={MAIN} onClick={share}>
+        {label}
+      </Button>
+      <Button
+        variant="outline"
+        size="lg"
+        className={BESIDE}
+        onClick={() => void edit(session.event_id)}
+      >
+        Edit
+      </Button>
+    </div>
+  );
+}
+
+/** Where it comes from, and ways to put it right. */
+function Links({ event: { session, page, isHosting } }: { event: EventData }) {
+  const { isSignedIn } = useAuth();
+  const { edit } = useDraft();
+  const [reporting, setReporting] = useState(false);
+  if (!page) return null;
+  return (
+    <div className="mt-[26px] flex flex-wrap gap-x-4 gap-y-2 max-md:gap-y-4">
+      {hasPage(page) && (
+        <a href={page.source_url!} target="_blank" rel="noopener noreferrer" className={LINK}>
+          {/tartanconnect/.test(page.source_url!) ? "View on TartanConnect" : "View original"}
+        </a>
+      )}
+      {page.can_edit && !isHosting && (
+        <button type="button" className={LINK} onClick={() => void edit(session.event_id)}>
+          Edit
+        </button>
+      )}
+      {isSignedIn && !isHosting && (
+        <button type="button" className={LINK} onClick={() => setReporting(true)}>
+          Report a problem
+        </button>
+      )}
+      {reporting && (
+        <FeedbackModal
+          title="Report a problem"
+          about={`event ${session.event_id}, ${titleOf(session)}, ${session.day}`}
+          onClose={() => setReporting(false)}
+        />
+      )}
+    </div>
+  );
+}
+
+/** What a club says of itself, in its first two sentences. */
+const inShort = (text: string) =>
+  plainText(text)
+    .split(/(?<=[.!?])\s+/)
+    .slice(0, 2)
+    .join(" ");
+
+type Props = { event: EventData; size: "panel" | "page" };
+
+/** All that is known of an event, but its title and host. */
+export default function Details({ event, size }: Props) {
+  const { session, sessions, page, host, isHosting } = event;
+  const isPage = size === "page";
+  const isHelp = session.kind === "help";
+  const isOver = endOf(session) < new Date();
+  const about = page?.description && plainText(page.description);
+
+  return (
+    <>
+      <div
+        className={
+          isPage
+            ? "mt-[22px] grid gap-[15px] text-15 leading-[21px] [&_svg]:mt-[3px]"
+            : "mt-4 grid gap-[11px]"
+        }
+      >
+        <Facts
+          session={session}
+          sessions={sessions}
+          page={page}
+          isHosting={isHosting}
+          withTime={!isPage}
+        />
+      </div>
+      {isHosting ? <HostActions event={event} /> : !isOver && <Answer session={session} />}
+      {!isPage && !isHelp && (
+        <PageLink to={{ kind: "event", id: session.event_id, day: session.day }}>
+          View event page
+        </PageLink>
+      )}
+      {about && (
+        <Part title="About">
+          <About text={about} isPage={isPage} />
+        </Part>
+      )}
+      {page?.can_edit && page.guest_list && <GuestList event={event} />}
+      {isPage && host?.description && (
+        <Part title={host.name}>
+          <About text={inShort(host.description)} isPage />
+        </Part>
+      )}
+      {isHelp && sessions && <OtherTimes session={session} sessions={sessions} />}
+      {host && <AlsoFrom session={session} host={host} />}
+      {page && !isHelp && <MoreDates page={page} />}
+      <Links event={event} />
+    </>
+  );
+}

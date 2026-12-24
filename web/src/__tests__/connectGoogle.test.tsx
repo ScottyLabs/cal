@@ -82,8 +82,8 @@ it("explains the connection before leaving for Google", async () => {
   vi.mocked(checkGoogleAuthStatus).mockResolvedValue({ authorized: false, expired: false });
   show();
   await openDialog("Connect Google Calendar");
-  expect(screen.getByText("What it writes")).toBeInTheDocument();
-  expect(screen.getByText("What it reads")).toBeInTheDocument();
+  expect(screen.getByText("Sync to Google Calendar")).toBeInTheDocument();
+  expect(screen.getByText("Show your Google events")).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Connect" })).toBeInTheDocument();
 });
 
@@ -116,7 +116,7 @@ it("says so when the person comes back without connecting", async () => {
   window.history.replaceState({}, "", "/?justConnected=true");
   vi.mocked(checkGoogleAuthStatus).mockResolvedValue({ authorized: false, expired: false });
   show();
-  expect(await screen.findByText("Google Calendar was not connected.")).toBeInTheDocument();
+  expect(await screen.findByText("Google Calendar wasn't connected.")).toBeInTheDocument();
 });
 
 it("reports an expired connection, and lets the person end it", async () => {
@@ -133,7 +133,7 @@ it("offers another try when Google cannot be reached", async () => {
   vi.mocked(listGoogleCalendars).mockRejectedValueOnce(new Error("500"));
   show();
   await openDialog("Google Calendar");
-  expect(screen.getByRole("alert")).toHaveTextContent("Could not reach Google Calendar.");
+  expect(screen.getByRole("alert")).toHaveTextContent("Couldn't reach Google Calendar.");
   fireEvent.click(screen.getByRole("button", { name: "Try again" }));
   expect(await screen.findByRole("checkbox", { name: "Holidays" })).toBeInTheDocument();
 });
@@ -144,7 +144,7 @@ it("stays connected and says so when disconnecting fails, then clears the events
   await waitFor(() => expect(screen.getByTestId("events")).not.toBeEmptyDOMElement());
   await openDialog("Google Calendar");
   fireEvent.click(screen.getByRole("button", { name: "Disconnect" }));
-  expect(await screen.findByText("Could not disconnect. Please try again.")).toBeInTheDocument();
+  expect(await screen.findByText("Couldn't disconnect. Try again.")).toBeInTheDocument();
   expect(screen.getAllByRole("checkbox")).toHaveLength(2);
 
   fireEvent.click(screen.getByRole("button", { name: "Disconnect" }));

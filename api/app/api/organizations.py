@@ -1,8 +1,10 @@
 import logging
 from datetime import datetime, time, timedelta, timezone
+from itertools import groupby
+from zoneinfo import ZoneInfo
 
 from flask import Blueprint, g, jsonify, request
-from sqlalchemy import func, or_
+from sqlalchemy import and_, func, or_
 from sqlalchemy.orm import selectinload
 
 from app.models.admin import (
@@ -14,8 +16,11 @@ from app.models.admin import (
 from app.models.category import (
     create_category,
     delete_category,
-    get_categories_by_org_id,
+    get_or_create_categories,
 )
+from app.models.claim import host_standing, managed_org_ids
+from app.models.free_times import free_times
+from app.models.going import how_events_repeat
 from app.models.models import (
     Admin,
     CalendarSource,
@@ -33,11 +38,13 @@ from app.models.organization import (
     get_orgs_by_type,
 )
 from app.models.schedule_sections import (
+    DAYS,
     SOC_SOURCE_URL,
+    current_semester,
     group_sections,
     is_current,
 )
-from app.models.series import group_series
+from app.models.series import group_series, weekly_hours
 from app.models.user import (
     create_placeholder_user,
     get_user_by_email,
@@ -50,12 +57,15 @@ from app.utils.auth import (
     ORG_ROLES,
     can_edit_category,
     can_manage_org,
+    current_user,
     forbidden,
     is_org_member,
     is_site_admin,
+    org_admin_record,
     public,
 )
-from app.utils.date import DEFAULT_TZ
+from app.utils.date import DEFAULT_TZ, parse_day
+from scraper.monitors.career_club.tartanconnect import BASE_URL as TARTANCONNECT_URL
 
 log = logging.getLogger(__name__)
 
@@ -63,6 +73,8 @@ orgs_bp = Blueprint("orgs", __name__)
 
 # How far back an org's events still say something about it.
 RECENT = timedelta(days=180)
+# Enough to see that hours are weekly in the last week of a semester.
+RECENT_HELP = timedelta(weeks=5)
 
 
 def event_occurrence_to_dict(occurrence: EventOccurrence):
@@ -206,6 +218,7 @@ def get_organization_summary(org_id: int):
         rows = (
             db.query(
                 EventOccurrence.event_id,
+                EventOccurrence.org_id,
                 EventOccurrence.title,
                 EventOccurrence.start_datetime,
                 EventOccurrence.end_datetime,
@@ -213,6 +226,8 @@ def get_organization_summary(org_id: int):
                 EventOccurrence.location,
                 Event.event_timezone,
                 Event.source_url,
+                Event.guest_list,
+                Event.poster,
                 RecurrenceRule.frequency,
                 RecurrenceRule.interval,
             )
@@ -225,8 +240,9 @@ def get_organization_summary(org_id: int):
                 EventOccurrence.end_datetime >= now - RECENT,
             )
             .order_by(EventOccurrence.start_datetime, EventOccurrence.id)
+            .all()
         )
-        upcoming, past = group_series(rows, now)
+        upcoming, past = group_series(rows, how_events_repeat(db, rows), now)
 
         return jsonify(
             {
@@ -237,6 +253,14 @@ def get_organization_summary(org_id: int):
                 "tags": org.tags or [],
                 "website": org.website,
                 "join_url": org.join_url,
+                **host_standing(
+                    db,
+                    org_id,
+                    "TartanConnect"
+                    if (org.join_url or "").startswith(TARTANCONNECT_URL)
+                    else None,
+                ),
+                "logo": org.logo_url,
                 "upcoming": upcoming,
                 "past": [] if upcoming else past,
             }
@@ -254,25 +278,23 @@ def get_club_directory():
     try:
         now = datetime.now(timezone.utc)
         today = datetime.combine(now.astimezone(DEFAULT_TZ), time(), DEFAULT_TZ)
-        next_events = {
-            row.org_id: {
-                "title": row.title,
-                "start_datetime": row.start_datetime.isoformat(),
-                "is_all_day": row.is_all_day,
-                "event_timezone": row.event_timezone,
-                "location": row.location,
-            }
-            for row in db.query(
+        rows = (
+            db.query(
+                EventOccurrence.event_id,
                 EventOccurrence.org_id,
                 EventOccurrence.title,
                 EventOccurrence.start_datetime,
                 EventOccurrence.is_all_day,
                 EventOccurrence.location,
                 Event.event_timezone,
+                Event.guest_list,
+                RecurrenceRule.frequency,
+                RecurrenceRule.interval,
             )
             .join(EventOccurrence.event)
             .join(Organization, EventOccurrence.org_id == Organization.id)
             .outerjoin(CalendarSource, Event.calendar_source_id == CalendarSource.id)
+            .outerjoin(RecurrenceRule, RecurrenceRule.event_id == Event.id)
             .filter(
                 Organization.type == "CLUB",
                 or_(Event.calendar_source_id.is_(None), CalendarSource.active),
@@ -286,20 +308,37 @@ def get_club_directory():
                 EventOccurrence.id,
             )
             .distinct(EventOccurrence.org_id)
+            .all()
+        )
+        repeats = how_events_repeat(db, rows)
+        next_events = {
+            row.org_id: {
+                "title": row.title,
+                "start_datetime": row.start_datetime.isoformat(),
+                "is_all_day": row.is_all_day,
+                "event_timezone": row.event_timezone,
+                "location": row.location,
+                "repeats": repeats.get(row.event_id),
+            }
+            for row in rows
         }
         clubs = [
             {
                 "id": club.id,
                 "name": club.name,
+                "logo": club.logo_url,
                 "tags": club.tags or [],
                 "about": first_sentence(club.description),
+                "managed": club.managed,
                 "next": next_events.get(club.id),
             }
             for club in db.query(
                 Organization.id,
                 Organization.name,
+                Organization.logo_url,
                 Organization.tags,
                 Organization.description,
+                Organization.id.in_(managed_org_ids()).label("managed"),
             ).filter(Organization.type == "CLUB")
         ]
         clubs.sort(
@@ -315,11 +354,144 @@ def get_club_directory():
         return jsonify({"error": "Internal server error"}), 500
 
 
+@orgs_bp.route("/counts", methods=["GET"])
+@public
+def get_counts():
+    """How many courses and clubs there are to look through"""
+    db = g.db
+    try:
+        courses = (
+            db.query(func.count(Event.org_id.distinct()))
+            .filter(
+                Event.source_url == SOC_SOURCE_URL,
+                Event.semester == current_semester(db),
+            )
+            .scalar()
+        )
+        clubs = db.query(Organization).filter(Organization.type == "CLUB").count()
+        response = jsonify({"courses": courses, "clubs": clubs})
+        response.headers["Cache-Control"] = "public, max-age=600"
+        return response
+    except Exception:
+        log.exception("get_counts failed")
+        return jsonify({"error": "Internal server error"}), 500
+
+
+def _week_of(meeting) -> tuple[str, int, int]:
+    """("135", 600, 650) is Monday, Wednesday and Friday from 10:00 to 10:50 on the clock of its campus."""
+    tz = ZoneInfo(meeting.event_timezone)
+    start, end = (
+        at.astimezone(tz) for at in (meeting.start_datetime, meeting.end_datetime)
+    )
+    days = sorted(DAYS.index(day) for day in meeting.by_day or [])
+    return (
+        "".join(map(str, days)),
+        start.hour * 60 + start.minute,
+        end.hour * 60 + end.minute,
+    )
+
+
+@orgs_bp.route("/courses", methods=["GET"])
+@public
+def get_course_directory():
+    """Every course of the semester that is on or comes next, with the week of each section. Lists instead of objects, because there are thousands:
+
+    [org id, number, name, [[index in `campuses`, 1 for a lecture, [[days, start, end]]]]]
+    """
+    db = g.db
+    try:
+        semester = current_semester(db)
+        rows = (
+            db.query(
+                Course.org_id,
+                Course.course_number,
+                Course.course_name,
+                Event.title,
+                Event.semester,
+                Event.location,
+                Event.event_timezone,
+                Event.start_datetime,
+                Event.end_datetime,
+                RecurrenceRule.by_day,
+            )
+            .join(Event, Event.org_id == Course.org_id)
+            .outerjoin(Event.recurrence_rules)
+            .filter(Event.source_url == SOC_SOURCE_URL, Event.semester == semester)
+            .order_by(Course.course_number, Event.start_datetime, Event.id)
+        )
+        campuses = {}
+        courses = []
+        for (org_id, number, name), events in groupby(rows, key=lambda row: row[:3]):
+            [sections] = group_sections(events).values()
+            courses.append(
+                (
+                    org_id,
+                    f"{number[:2]}-{number[2:]}",
+                    name,
+                    [
+                        (
+                            campuses.setdefault(section.location, len(campuses)),
+                            int(section.is_lecture),
+                            [_week_of(meeting) for meeting in section.events],
+                        )
+                        for section in sections
+                    ],
+                )
+            )
+        response = jsonify(
+            {"semester": semester, "campuses": list(campuses), "courses": courses}
+        )
+        response.headers["Cache-Control"] = "public, max-age=600"
+        return response
+    except Exception:
+        log.exception("get_course_directory failed")
+        return jsonify({"error": "Internal server error"}), 500
+
+
+def _find_help(db, course: Course) -> list[dict]:
+    """Office hours of the course, and tutoring for it by an academic center, in a normal week."""
+    now = datetime.now(timezone.utc)
+    number = course.course_number
+    rows = (
+        db.query(
+            EventOccurrence.title,
+            EventOccurrence.start_datetime,
+            EventOccurrence.end_datetime,
+            EventOccurrence.is_all_day,
+            EventOccurrence.location,
+            Event.event_timezone,
+        )
+        .join(EventOccurrence.event)
+        .join(Organization, EventOccurrence.org_id == Organization.id)
+        .outerjoin(CalendarSource, Event.calendar_source_id == CalendarSource.id)
+        .filter(
+            or_(
+                and_(
+                    EventOccurrence.org_id == course.org_id,
+                    Event.source_url.is_distinct_from(SOC_SOURCE_URL),
+                ),
+                and_(
+                    Organization.type == "DEPARTMENT",
+                    EventOccurrence.title.regexp_match(
+                        rf"\y{number[:2]}-?{number[2:]}\y"
+                    ),
+                ),
+            ),
+            or_(Event.calendar_source_id.is_(None), CalendarSource.active),
+            EventOccurrence.is_all_day.is_(False),
+            EventOccurrence.start_datetime >= now - RECENT_HELP,
+        )
+        .order_by(EventOccurrence.start_datetime, EventOccurrence.id)
+    )
+    return weekly_hours(rows, now)
+
+
 @orgs_bp.route("/courses/<course_number>", methods=["GET"])
 @public
 def get_course(course_number: str):
-    """A course and its sections in every semester that has not ended"""
+    """A course, its sections in every semester that has not ended, and when there is help in a normal week. Rooms only for people who are signed in."""
     db = g.db
+    with_rooms = current_user() is not None
     try:
         number = course_number.replace("-", "")
         course = db.query(Course).filter(Course.course_number == number).first()
@@ -344,14 +516,18 @@ def get_course(course_number: str):
                 "org_id": course.org_id,
                 "number": f"{number[:2]}-{number[2:]}",
                 "name": course.course_name,
+                **host_standing(
+                    db, course.org_id, "Schedule of Classes" if events else None
+                ),
                 "last_offered": None if current else next(reversed(terms), None),
                 "terms": [
                     {
                         "semester": semester,
-                        "sections": [section.to_dict() for section in sections],
+                        "sections": [s.to_dict(with_rooms) for s in sections],
                     }
                     for semester, sections in current.items()
                 ],
+                "help": _find_help(db, course),
             }
         )
     except Exception:
@@ -359,12 +535,27 @@ def get_course(course_number: str):
         return jsonify({"error": "Internal server error"}), 500
 
 
+@orgs_bp.route("/<int:org_id>/free-times", methods=["GET"])
+def get_free_times(org_id: int):
+    """When the followers of a host are free in the seven days from `start`, for something of `minutes`. Only for those who run it, and null with too few followers."""
+    start = parse_day(request.args.get("start"))
+    minutes = request.args.get("minutes", type=int)
+    if not start or not minutes or not 0 < minutes <= 24 * 60:
+        return jsonify({"error": "start must be a date, minutes 1 to 1440"}), 400
+    admin = org_admin_record(g.db, org_id)
+    if admin is None or admin.role not in ORG_ROLES:
+        return forbidden()
+    return jsonify(free_times(g.db, org_id, start, minutes))
+
+
 @orgs_bp.route("/get_all_orgs", methods=["GET"])
 @public
 def get_all_orgs():
     db = g.db
     try:
-        orgs = db.query(Organization).all()
+        orgs = db.query(Organization).filter(
+            Organization.type.is_distinct_from("PERSON")
+        )
         orgs_list = []
         for org in orgs:
             orgs_list.append(
@@ -374,6 +565,7 @@ def get_all_orgs():
                     "description": org.description,
                     "type": org.type,
                     "tags": org.tags,
+                    "logo": org.logo_url,
                 }
             )
 
@@ -595,10 +787,7 @@ def bulk_create_admins():
             organization = create_organization(db, name=organization_name, type="CLUB")
             db.flush()
 
-        categories = get_categories_by_org_id(db, organization.id)
-        if not categories:
-            categories = [create_category(db, org_id=organization.id, name="Main")]
-            db.flush()
+        categories = get_or_create_categories(db, organization.id)
         category_id = categories[0].id
 
         created_users = []

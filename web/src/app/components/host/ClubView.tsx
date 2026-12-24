@@ -1,0 +1,149 @@
+"use client";
+
+import { useEffect } from "react";
+import { notFound, useRouter } from "next/navigation";
+import { useCalendar, useOpenHost } from "~/context/CalendarContext";
+import { useIsMobile } from "../../hooks/useIsMobile";
+import { useOpen } from "../../hooks/useOpen";
+import { useResource } from "../../hooks/useResource";
+import { coursePath, getOrgSummary, shortName } from "../../utils/api/organizations";
+import type { OrgSummary } from "../../utils/types";
+import FollowButton from "../FollowButton";
+import HostStatus from "../HostStatus";
+import { Empty, LoadError, Skeleton } from "../ui/States";
+import About, { hasAbout } from "./About";
+import ClubPage from "./ClubPage";
+import ComingUp from "./ComingUp";
+import { ClubLogo } from "./HostMark";
+import type { Size } from "./HostWeek";
+import PageBar from "./PageBar";
+import PageLink from "./PageLink";
+import Part from "./Part";
+import { nextDay } from "./upcoming";
+
+type Props = { id: number; size: Size };
+
+/** Long names get smaller, so that they stay on two or three lines. */
+function titleSize({ length }: string) {
+  if (length > 26) return "host-title-s";
+  return length > 14 ? "host-title-m" : "";
+}
+
+function Club({ org, size }: { org: OrgSummary; size: Size }) {
+  const { org_id, name, type, logo, tags, yours } = org;
+  const { goTo } = useCalendar();
+  const isMobile = useIsMobile();
+  const isPage = size === "page";
+  // Someone who hosts under their own name.
+  const isPerson = type === "PERSON";
+  const next = org.upcoming[0];
+  useOpenHost(org_id);
+
+  // Phones have no calendar beside this.
+  const isBeside = !isPage && !isMobile;
+  useEffect(() => {
+    if (next && isBeside) goTo(nextDay(next));
+  }, [next, isBeside, goTo]);
+
+  const follow = !(isPerson && yours) && <FollowButton orgId={org_id} name={name} primary />;
+  const status = !isPerson && (
+    <div className="mt-[26px]">
+      <HostStatus host={org} kind={type === "CLUB" ? "club" : "group"} />
+    </div>
+  );
+
+  if (isPage) {
+    return (
+      <>
+        <header className="host-header">
+          {!isPerson && (
+            <ClubLogo
+              id={org_id}
+              name={name}
+              logo={logo}
+              size={name.length > 26 ? 92 : 112}
+              isLarge
+            />
+          )}
+          <h1 className={`host-title min-w-0 ${titleSize(name)}`}>{name}</h1>
+          {follow && <div className="host-follow max-md:w-full">{follow}</div>}
+        </header>
+        <ClubPage org={org} />
+        {status}
+      </>
+    );
+  }
+  return (
+    <>
+      <header className="mb-3.5 pr-10">
+        {!isPerson && <ClubLogo id={org_id} name={name} logo={logo} size={84} />}
+        <h1 className="title mt-4 break-words first:mt-0">{name}</h1>
+        {tags.length > 0 && <p className="mt-[3px] text-muted">{tags.join(", ")}</p>}
+      </header>
+      {follow}
+      <PageLink to={{ kind: "club", id: org_id }}>
+        {type === "CLUB" ? "View club page" : "View page"}
+      </PageLink>
+      <ComingUp org={org} />
+      {hasAbout(org) && (
+        <Part title="About">
+          <About org={org} size={size} />
+        </Part>
+      )}
+      {status}
+    </>
+  );
+}
+
+function Loading({ size }: { size: Size }) {
+  return size === "page" ? (
+    <div aria-busy>
+      <div className="host-header">
+        <Skeleton className="h-28 w-28" />
+        <Skeleton className="h-16 w-72 max-w-full" />
+      </div>
+      <Skeleton className="h-[400px]" />
+    </div>
+  ) : (
+    <div aria-busy>
+      <Skeleton className="h-[84px] w-[84px]" />
+      <Skeleton className="mt-4 h-7 w-2/3" />
+      <Skeleton className="mt-4 h-[42px] max-md:h-12" />
+      <Skeleton className="mt-[70px] h-24" />
+    </div>
+  );
+}
+
+/** A club, a campus group, a department, or a person who hosts. */
+export default function ClubView({ id, size }: Props) {
+  const { data: org, error, retry } = useResource(getOrgSummary, String(id));
+  const { replace } = useOpen();
+  const router = useRouter();
+  const isPage = size === "page";
+  const isCourse = org?.type === "COURSE";
+
+  useEffect(() => {
+    if (!isCourse) return;
+    if (isPage) router.replace(coursePath(org.name));
+    else replace({ kind: "course", number: shortName(org.name) });
+  }, [isCourse, isPage, org, router, replace]);
+
+  if (error === "missing" && isPage) notFound();
+  const content = (
+    <>
+      {org && !isCourse && <Club key={org.org_id} org={org} size={size} />}
+      {error === "missing" && <Empty>Club not found</Empty>}
+      {error === "failed" && <LoadError onRetry={retry}>Couldn't load this page.</LoadError>}
+      {(!org || isCourse) && !error && <Loading size={size} />}
+    </>
+  );
+  if (!isPage) return content;
+  return (
+    <div className="host-page">
+      <div className="host-inner">
+        <PageBar list="Clubs" />
+        {content}
+      </div>
+    </div>
+  );
+}

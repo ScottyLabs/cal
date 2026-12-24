@@ -71,7 +71,7 @@ export default function RepeatFields({ repeat, startDate, onChange, error }: Pro
             )}
           </Field>
         </div>
-        {choice !== "none" && choice !== "custom" && <Field label="Until">{until}</Field>}
+        {choice !== "none" && choice !== "custom" && <Field label="End date">{until}</Field>}
       </div>
 
       {choice === "custom" && (
@@ -79,13 +79,13 @@ export default function RepeatFields({ repeat, startDate, onChange, error }: Pro
           <div
             role="group"
             aria-label="Repeat every"
-            className="grid grid-cols-[auto_4rem_6.5rem_minmax(0,1fr)] items-center gap-2 text-sm"
+            className="grid grid-cols-[auto_4rem_6.5rem_minmax(0,1fr)] items-center gap-2 text-14"
           >
             Every
             <input
               type="number"
               inputMode="numeric"
-              aria-label="How many"
+              aria-label="Interval"
               min={1}
               max={99}
               className={inputClass}
@@ -130,8 +130,8 @@ export default function RepeatFields({ repeat, startDate, onChange, error }: Pro
                     type="button"
                     aria-label={name}
                     aria-pressed={on}
-                    className={`h-10 w-10 rounded-full text-sm font-medium transition-colors ${
-                      on ? "bg-solid text-on-solid" : "bg-fill text-ink hover:bg-fill-strong"
+                    className={`h-10 w-10 rounded-full text-14 font-medium transition-colors ${
+                      on ? "bg-ink text-surface" : "bg-fill text-ink hover:bg-fill-strong"
                     }`}
                     onClick={() =>
                       setCustom({
@@ -156,17 +156,17 @@ export default function RepeatFields({ repeat, startDate, onChange, error }: Pro
                   onChange={(e) => onChange({ ...repeat, ends: e.target.value as Repeat["ends"] })}
                 >
                   <option value="on">On a date</option>
-                  <option value="after">After a number of times</option>
+                  <option value="after">After a number of events</option>
                 </select>
               )}
             </Field>
             {repeat.ends === "on" ? (
-              until({ "aria-label": "Until" })
+              until({ "aria-label": "End date" })
             ) : (
               <input
                 type="number"
                 inputMode="numeric"
-                aria-label="Number of times"
+                aria-label="Number of events"
                 min={1}
                 className={inputClass}
                 value={repeat.count || ""}
@@ -180,7 +180,7 @@ export default function RepeatFields({ repeat, startDate, onChange, error }: Pro
       {choice !== "none" && (
         <p
           role={error ? "alert" : undefined}
-          className={`-mt-2 text-[13px] ${error ? "text-danger-text" : "text-muted"}`}
+          className={`-mt-2 text-13 ${error ? "text-now" : "text-muted"}`}
         >
           {error ?? describeRepeat(repeat, startDate)}
         </p>

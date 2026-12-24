@@ -1,15 +1,14 @@
 import dayjs from "dayjs";
-import { weekday } from "../components/calendar/DayNumber";
-import { formatDay, formatStart } from "./calendarUtils";
+import { formatStart } from "./calendarUtils";
 import { formatHours, formatTimeRange } from "./dateService";
-import { addDays, dayKey, fromKey } from "./days";
+import { fromKey } from "./days";
 import { groupBy } from "./helpers";
 import type { EventOccurrence, Series } from "./types";
 
 export interface Meeting<T> {
   next: T;
   events: T[];
-  /** "Tuesdays and Thursdays", "7:00 - 9:00 PM"; an all-day event has no hours. */
+  /** "Tuesdays and Thursdays", "7 - 9 PM"; an all-day event has no hours. */
   rhythm: { days: string; hours?: string }[];
   /** The times that follow no rhythm. */
   dates: string[];
@@ -83,18 +82,6 @@ export const startsAt = ({ start_datetime, event_timezone, is_all_day }: Dated) 
     ? fromKey(dayjs(start_datetime).tz(event_timezone).format("YYYY-MM-DD"))
     : new Date(start_datetime);
 
-/** "Next: Sat, 5 PM", with the date when that is not in the next seven days. "Now" for what began before today. */
-export function nextDate(event: Dated) {
-  const start = startsAt(event);
-  const today = fromKey(dayKey(new Date()));
-  if (start < today) return "Now";
-  let day = formatDay(start);
-  if (start < addDays(today, 1)) day = "Today";
-  else if (start < addDays(today, 2)) day = "Tomorrow";
-  else if (start < addDays(today, 7)) day = weekday(start);
-  return `Next: ${event.is_all_day ? day : `${day}, ${formatStart(start)}`}`;
-}
-
 /** "Most Tuesdays and Thursdays, 7 PM", one for each time, as the clock of the person looking shows it. */
 export function usualTimes({ usual_days, start_datetime, event_timezone }: Series) {
   const next = dayjs(start_datetime).tz(event_timezone);
@@ -109,4 +96,15 @@ export function usualTimes({ usual_days, start_datetime, event_timezone }: Serie
     const days = `Most ${listFormat.format(group.map(({ day }) => `${day}s`))}`;
     return group[0]!.time ? `${days}, ${group[0]!.time}` : days;
   });
+}
+
+/** "every week", "most Mondays" or "12 more dates", with the time where it is not that of the next date. */
+export function rhythmOf(series: Series) {
+  if (series.repeats === "weekly") return "every week";
+  const time = `, ${formatStart(new Date(series.start_datetime))}`;
+  const usual = usualTimes(series).map((text) => text.replace(time, "").replace("Most", "most"));
+  if (usual.length > 0) return usual.join(", ");
+  return series.more_dates > 0
+    ? `${series.more_dates} more ${series.more_dates === 1 ? "date" : "dates"}`
+    : undefined;
 }

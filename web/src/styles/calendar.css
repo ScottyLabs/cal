@@ -1,230 +1,353 @@
-/* The hours. */
-.time-grid {
-  --hour: 48px;
-  @apply h-full overflow-y-auto md:pr-3;
-}
-
-.time-grid-head {
-  @apply sticky top-0 z-20 border-b border-line bg-surface;
-}
-
 /* The same left edge for the names of the days, the all-day row and the columns. */
-.time-grid-row {
-  @apply flex pl-14;
+.hours-row {
+  @apply flex pl-[54px] pr-2.5;
 }
 
-.time-grid-body {
-  @apply relative;
-  height: calc(24 * var(--hour));
+.hours-scroller {
+  @apply min-h-0 flex-1 overflow-y-auto;
 }
 
 .hour {
-  height: var(--hour);
-  @apply relative ml-14 border-t border-line/75 first:border-t-0;
+  @apply absolute left-[54px] right-2.5 h-px bg-line;
 }
 
 .hour span {
-  @apply absolute -top-2 right-full pr-2 text-[11px] leading-4 tabular-nums text-muted;
-  white-space: nowrap;
+  font-stretch: 88%;
+  @apply absolute right-full -mt-1.5 whitespace-nowrap pr-2.5 text-11 leading-3 text-faint;
+}
+
+.day-head {
+  @apply min-w-0 flex-1 overflow-hidden pb-[9px] pl-2 text-left focus-visible:ring-inset focus-visible:ring-offset-0;
+}
+
+/* Logos there is no room for go to a second line, which is cut off. */
+.day-logos {
+  @apply -ml-[3px] mt-[3px] flex h-6 w-fit flex-wrap content-start items-center gap-[3px] overflow-hidden rounded-control p-[3px] text-12 text-faint;
+}
+
+.day-head:hover .day-logos,
+.day-head[aria-current] .day-logos {
+  @apply bg-fill-strong;
 }
 
 .day-column {
   container: day / inline-size;
-  @apply relative min-w-0 flex-1 border-l border-line/75;
+  @apply relative min-w-0 flex-1 border-l border-line;
 }
 
 .now-line {
-  @apply absolute inset-x-0 z-10 border-t-2 border-ink;
+  @apply pointer-events-none absolute left-[54px] right-2.5 z-[6];
 }
 
-.now-line::before {
-  content: "";
-  @apply absolute -left-1 -top-[5px] h-2 w-2 rounded-full bg-ink;
+.now-line b {
+  font-stretch: 88%;
+  @apply absolute -top-2 right-full mr-2.5 bg-surface pl-[3px] text-12 font-bold leading-4 text-now;
 }
 
-/* One thing on the calendar. For every org color, in light and dark, the text is at least 5.6:1 on its background, also on hover. */
+.now-line i {
+  @apply absolute -top-px h-0.5 bg-now;
+}
+
+/* One thing on the calendar, in the color of its host. */
 .session {
-  --strip: 20px;
-  --tint: color-mix(in srgb, var(--org) 18%, rgb(var(--surface)));
-  @apply overflow-hidden rounded-md text-left text-xs leading-[15px];
+  @apply overflow-hidden rounded text-left transition-[background-color,opacity] duration-150 focus-visible:z-[9];
 }
 
-.session.is-going {
-  background: linear-gradient(90deg, var(--org) 3px, var(--tint) 3px);
-  color: color-mix(in srgb, var(--org) 35%, rgb(var(--ink)));
-}
-
-.session.is-going:hover,
-.session.is-going[data-pointed] {
-  --tint: color-mix(in srgb, var(--org) 28%, rgb(var(--surface)));
+.session.host-tint:hover,
+.session.host-tint[data-pointed] {
+  background: color-mix(in oklab, var(--host) calc(var(--tint) + 12%), rgb(var(--surface)));
 }
 
 .session.is-open {
-  @apply border bg-surface;
-  border-color: color-mix(in srgb, var(--org) 55%, rgb(var(--surface)));
-  color: color-mix(in srgb, var(--org) 25%, rgb(var(--ink)));
+  box-shadow: inset 0 0 0 1px
+    color-mix(in oklab, var(--host, rgb(var(--ink))) 50%, rgb(var(--surface)));
+  @apply bg-surface text-muted;
 }
 
 .session.is-open:hover,
 .session.is-open[data-pointed] {
-  border-color: var(--org);
-  background: color-mix(in srgb, var(--org) 8%, rgb(var(--surface)));
+  background: color-mix(in oklab, var(--host, rgb(var(--ink))) 10%, rgb(var(--surface)));
 }
 
-/* On the page of a course or club, the rest of the week steps back. */
-.session.is-beside {
-  opacity: 0.4;
+/* The ring of the keyboard is a shadow too. */
+.session.is-open:focus-visible {
+  @apply shadow-none ring-2 ring-ink;
 }
 
-.session[aria-current] {
-  box-shadow: 0 0 0 2px var(--org);
-  @apply z-[6];
+.session.is-open strong {
+  @apply text-ink;
+}
+
+.is-past:not([aria-current]) {
+  opacity: 0.5;
+}
+
+.is-dimmed:not([data-pointed]) {
+  opacity: 0.28;
+}
+
+.is-past.is-dimmed:not([data-pointed]) {
+  opacity: 0.2;
+}
+
+/* Between the hours. */
+.session-block {
+  container: block / inline-size;
+  @apply absolute z-[1];
+}
+
+.session-block:hover {
+  @apply z-[7];
+}
+
+.session-block[aria-current] {
+  @apply z-[8];
+}
+
+.session-text {
+  @apply flex h-full flex-col overflow-hidden px-[7px] pb-[3px] pt-[5px] text-12 leading-[15px];
+}
+
+.session-text > * {
+  @apply flex-shrink-0;
+}
+
+/* "15-122" is 2.8 times as wide as it is high. */
+.session-number {
+  font-size: clamp(9px, (100cqw - 14px) / 2.8, 14.5px);
+  @apply truncate leading-4;
 }
 
 .session-title {
-  @apply block truncate;
-}
-
-.is-going .session-title {
-  @apply font-medium;
-}
-
-/* Between the hours: as much as fits. --left and --width are shares of the column without its strips. */
-.session-block {
-  --free: calc(100% - var(--rails) * var(--strip));
-  container: block / size;
-  @apply absolute z-[1] flex flex-col;
-  left: calc(var(--free) * var(--left) + 1px);
-  width: calc(var(--free) * var(--width) - 2px);
-  border-block: 1px solid transparent;
-  background-clip: padding-box !important;
-}
-
-.session-block.is-open {
-  border: 0;
-  outline: 1px solid color-mix(in srgb, var(--org) 55%, rgb(var(--surface)));
-  outline-offset: -2px;
-}
-
-.session-block.is-open:hover,
-.session-block.is-open[data-pointed] {
-  outline-color: var(--org);
-}
-
-.session-block > span {
-  @apply block truncate pl-2 pr-1;
-}
-
-.session-block > .session-title {
+  font-stretch: 88%;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: var(--lines, 1);
   overflow-wrap: anywhere;
-  @apply mt-0.5 flex-shrink-0;
+  @apply overflow-hidden font-semibold leading-[14.5px];
 }
 
-.session-time,
-.session-place {
-  @apply opacity-90;
+.session-note,
+.session-short-note {
+  @apply truncate text-12 opacity-[.82];
 }
 
-@container block (max-height: 32px) {
-  .session-block .session-time {
-    display: none;
+.session-short-note,
+.session-logo {
+  @apply hidden;
+}
+
+.session-more .session-text {
+  @apply items-center px-0 font-semibold;
+}
+
+/* Side by side in a week. */
+@container block (max-width: 72px) {
+  .session-text {
+    @apply pb-0.5 pl-[5px] pr-1;
+  }
+
+  .session-number {
+    font-size: clamp(9px, (100cqw - 9px) / 2.8, 13px);
+  }
+
+  .session-title {
+    font-stretch: 78%;
+    hyphens: auto;
+    -webkit-line-clamp: var(--narrow-lines, 1);
+    @apply text-12 leading-[13.5px];
+  }
+
+  .session-note {
+    @apply hidden;
+  }
+
+  .session-short-note {
+    @apply block;
   }
 }
 
-@container block (max-height: 48px) {
-  .session-block .session-place {
-    display: none;
+/* A club is known by its logo. */
+@container block (max-width: 40px) {
+  .session-logo {
+    @apply flex h-full items-start justify-center pt-1;
+  }
+
+  .session-logo + .session-text {
+    @apply hidden;
   }
 }
 
-@container block (min-height: 60px) {
-  .session-block > .session-title {
-    @apply line-clamp-2 whitespace-normal;
+.calendar {
+  container: calendar / inline-size;
+}
+
+.calendar-bar {
+  @apply flex h-[60px] flex-shrink-0 items-center gap-1 pl-[22px] pr-4;
+}
+
+.if-tight {
+  @apply hidden;
+}
+
+/* A tablet, with the sidebar on one side and what is open on the other. */
+@container calendar (max-width: 480px) {
+  .calendar-bar .if-roomy {
+    @apply hidden;
+  }
+
+  .calendar-bar .if-tight {
+    @apply block;
   }
 }
 
-@container block (max-width: 84px) {
-  .session-block > .session-title {
-    @apply line-clamp-3 whitespace-normal pl-1.5 pr-0;
-  }
-
-  .session-block .session-time,
-  .session-block .session-place {
-    display: none;
-  }
+/* How many followers are busy, from the left of a day. What the person goes to steps aside for it. */
+.shading {
+  @apply pointer-events-none absolute inset-0 h-full w-full;
 }
 
-@container block (max-width: 84px) and (max-height: 48px) {
-  .session-block > .session-title {
-    @apply line-clamp-2;
-  }
+.shading path {
+  fill: color-mix(in oklab, var(--host) 26%, rgb(var(--surface)));
 }
 
-@container block (max-width: 84px) and (max-height: 32px) {
-  .session-block > .session-title {
-    @apply line-clamp-1;
-  }
+.has-shading .session-note {
+  @apply hidden;
 }
 
-/* Office hours and tutoring: strips at the right of the day, thin where the days are narrow. */
-.session-strip {
-  @apply absolute z-[2] flex justify-center rounded-md pt-1.5;
-  right: calc(var(--lane) * var(--strip) + 1px);
-  width: calc(var(--strip) - 2px);
+.has-shading .session-block {
+  @apply bg-transparent text-faint shadow-outline;
 }
 
-.session-strip.is-open {
-  background: color-mix(in srgb, var(--org) 7%, rgb(var(--surface)));
+/* The event being written. */
+.draft-block {
+  container: block / inline-size;
+  @apply pointer-events-auto absolute cursor-grab touch-none select-none overflow-hidden rounded bg-ink text-surface;
 }
 
-.session-strip .session-title {
-  writing-mode: vertical-rl;
-  @apply text-[11px] leading-[14px];
+.draft-block.is-held {
+  @apply cursor-grabbing;
 }
 
-@container day (max-width: 115px) {
-  .session {
-    --strip: 10px;
-  }
+.draft-edge {
+  @apply absolute inset-x-0 bottom-0 h-[11px] cursor-ns-resize;
+}
 
-  .session-strip.is-open {
-    background: color-mix(in srgb, var(--org) 28%, rgb(var(--surface)));
-  }
+.draft-edge::after {
+  content: "";
+  @apply absolute bottom-1 left-[7px] h-0.5 w-4 bg-current opacity-60;
+}
 
-  .session-strip .session-title {
-    display: none;
+/* Going to something fills it in. */
+.fills {
+  animation: fills 0.5s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@keyframes fills {
+  from {
+    clip-path: inset(0 0 100% 0);
   }
 }
 
-/* A row in a month, or above the hours. */
+.session-ghost {
+  @apply pointer-events-none left-px right-0.5 z-[9] bg-ink text-surface;
+}
+
+/* A row in a month, or above the hours. The time is there when the whole name leaves room for it. */
 .session-line {
-  @apply mt-0.5 flex w-full items-center gap-1.5 px-2 py-0.5 leading-4;
+  @apply flex h-[18px] w-full flex-wrap justify-between gap-x-1.5 px-1.5 text-12 leading-[18px];
 }
 
-.session-line.is-open {
-  @apply py-px;
+.session-line .session-title {
+  @apply block max-w-full truncate leading-[18px];
 }
 
-.session-line .session-time {
-  @apply ml-auto flex-shrink-0 text-muted;
+.session-line .num {
+  font-size: 13px;
 }
 
-/* Phones: the text is larger, and a finger needs more room. */
-@media (max-width: 767px) {
-  .time-grid {
-    --hour: 56px;
-  }
+.session-time {
+  @apply text-12 opacity-90;
+}
 
-  .session {
-    --strip: 30px;
-    @apply text-[13px] leading-[17px];
-  }
+/* Help to drop in to. */
+.bracket {
+  border: 1.5px solid color-mix(in oklab, var(--host) 60%, rgb(var(--surface)));
+  border-left: 0;
+  @apply absolute z-[2] w-[5px] transition-opacity duration-150;
+}
 
-  .session-strip .session-title {
-    @apply text-xs leading-[18px];
-  }
+/* More to click on than the line. */
+.bracket::before {
+  content: "";
+  @apply absolute inset-y-0 -left-[3px] -right-0.5;
+}
 
-  .time-grid-row {
-    @apply pr-2;
+.bracket:hover,
+.bracket:focus-visible,
+.bracket[data-pointed] {
+  border-color: var(--host);
+  @apply z-[4];
+}
+
+.bracket.is-past {
+  opacity: 0.45;
+}
+
+.bracket-label {
+  color: color-mix(in oklab, var(--host) 62%, var(--toward));
+  font-stretch: 78%;
+  @apply absolute whitespace-nowrap text-12 leading-[13px] underline-offset-2;
+}
+
+.bracket:hover .bracket-label {
+  @apply underline;
+}
+
+@container day (max-width: 84px) {
+  .bracket-label span {
+    display: none;
+  }
+}
+
+/* Between what the person goes to. */
+.free-time {
+  @apply absolute inset-x-0 rounded text-12;
+}
+
+.free-time span {
+  @apply absolute left-[3px] top-1 hidden max-w-full truncate bg-surface px-1 font-semibold leading-4 text-ink;
+}
+
+.free-time:hover,
+.free-time:focus-visible,
+.free-time.is-chosen {
+  background: repeating-linear-gradient(135deg, rgb(var(--ink) / 0.09) 0 1px, transparent 1px 6px);
+}
+
+.free-time:hover span,
+.free-time:focus-visible span,
+.free-time.is-chosen span {
+  @apply block;
+}
+
+.free-time.is-chosen {
+  box-shadow: inset 0 0 0 1.5px rgb(var(--ink));
+  @apply pointer-events-none z-[4] bg-surface;
+}
+
+/* The free time of a list, which has no hours to be drawn against. */
+.free-row {
+  background: repeating-linear-gradient(135deg, rgb(var(--ink) / 0.09) 0 1px, transparent 1px 6px);
+}
+
+/* Another day or week comes from the side it is on. */
+.slides {
+  animation: slides 0.26s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@keyframes slides {
+  from {
+    opacity: 0;
+    transform: translateX(calc(var(--direction) * 28px));
   }
 }

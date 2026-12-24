@@ -5,43 +5,45 @@
 @layer base {
   :root {
     color-scheme: light;
+    --canvas: 236 236 238;
     --surface: 255 255 255;
     --raised: 255 255 255;
-    --fill: 245 245 245;
-    --fill-strong: 234 234 234;
-    --line: 226 226 226;
-    --ink: 55 55 55;
-    --muted: 112 112 112;
-    --solid: 30 30 30;
-    --on-solid: 255 255 255;
-    --accent: 36 116 217;
-    --accent-hover: 29 99 188;
-    --accent-text: 31 103 196;
-    --danger: 196 33 62;
-    --danger-text: 196 33 62;
+    --ink: 22 23 26;
+    --muted: 91 93 102;
+    --faint: 104 106 115;
+    --now: 186 16 44;
+    /* A host's color is mixed into the sheet, and its text into black or white. */
+    --tint: 22%;
+    --toward: #111216;
+    --host-text: 42%;
+    --number: 82%;
+    /* Of the two light ones, gold and sage. */
+    --number-light: 52%;
   }
 
   .dark {
     color-scheme: dark;
-    --surface: 15 17 21;
-    --raised: 24 27 33;
-    --fill: 31 35 43;
-    --fill-strong: 43 48 58;
-    --line: 42 47 56;
-    --ink: 230 232 236;
-    --muted: 154 161 172;
-    --solid: 230 232 236;
-    --on-solid: 24 27 33;
-    --accent-text: 125 184 248;
-    --danger-text: 240 138 155;
+    --canvas: 11 12 14;
+    --surface: 21 22 26;
+    --raised: 30 31 37;
+    --ink: 241 241 243;
+    --muted: 164 166 176;
+    --faint: 139 141 152;
+    --now: 243 84 96;
+    --tint: 38%;
+    --toward: #ffffff;
+    --host-text: 28%;
+    --number: 62%;
+    --number-light: 62%;
   }
 
   body {
-    @apply bg-surface text-ink;
+    @apply bg-canvas text-13 leading-[18px] text-ink max-md:text-14 max-md:leading-5;
+    font-variant-numeric: tabular-nums;
   }
 
   :focus-visible {
-    @apply outline-none ring-2 ring-accent ring-offset-2 ring-offset-surface;
+    @apply outline-none ring-2 ring-ink ring-offset-2 ring-offset-surface;
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -54,36 +56,116 @@
   }
 }
 
-/* react-datepicker sets Helvetica Neue; body outranks its stylesheet, which loads after this one */
-body .react-datepicker {
-  @apply border-line bg-raised text-ink;
-  font-family: inherit;
+@layer components {
+  /* The widths of Archivo: numbers and dates, then titles. */
+  .num {
+    font-stretch: 78%;
+    letter-spacing: -0.005em;
+    @apply font-bold;
+  }
+
+  .title {
+    font-stretch: 88%;
+    text-wrap: balance;
+    @apply text-24 font-bold leading-[27px] tracking-tight;
+  }
+
+  /* Over a part of a page. */
+  .heading {
+    @apply text-15 font-semibold leading-5 tracking-snug;
+  }
+
+  /* In the color of --host. */
+  .host-number {
+    color: color-mix(in oklab, var(--host) var(--number-of), var(--toward));
+  }
+
+  .host-tint {
+    background: color-mix(in oklab, var(--host) var(--tint), rgb(var(--surface)));
+    color: color-mix(in oklab, var(--host) var(--host-text), var(--toward));
+  }
+
+  .host-full {
+    background: var(--host);
+    color: var(--on-host);
+  }
+
+  /* A word to tap on: the area around it is part of it. */
+  .tap {
+    @apply relative;
+  }
+
+  .tap::before {
+    content: "";
+    @apply absolute -inset-x-2 -inset-y-1.5 max-md:-inset-y-3;
+  }
+
+  .no-scrollbar {
+    scrollbar-width: none;
+  }
+
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+
+  /* It takes room from the placeholder even when there is nothing to clear. */
+  input:placeholder-shown::-webkit-search-cancel-button {
+    display: none;
+  }
+
+  .toast {
+    animation: toast 0.25s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
+  .palette {
+    animation: palette 0.16s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
 }
 
-body .react-datepicker__header {
-  @apply border-line bg-raised;
+@layer utilities {
+  /* Archivo gets narrower where there is less room. */
+  .narrow {
+    font-stretch: 88%;
+  }
+
+  .condensed {
+    font-stretch: 78%;
+  }
+
+  .compressed {
+    font-stretch: 72%;
+  }
 }
 
-body .react-datepicker__triangle {
-  display: none;
+@keyframes toast {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
 }
 
-body .react-datepicker__current-month,
-body .react-datepicker__day-name,
-body .react-datepicker__day {
-  @apply text-ink;
+@keyframes palette {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
 }
 
-body .react-datepicker__day--disabled {
-  @apply text-muted opacity-50;
+/* Things travel between a list and their page. */
+::view-transition-group(*) {
+  animation-duration: 0.42s;
+  animation-timing-function: cubic-bezier(0.3, 0.9, 0.2, 1);
 }
 
-body .react-datepicker__day--keyboard-selected,
-body .react-datepicker__day:not([aria-disabled="true"]):hover {
-  @apply bg-fill-strong;
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 0.2s;
 }
 
-body .react-datepicker__day--selected,
-body .react-datepicker__day--selected:hover {
-  @apply bg-solid text-on-solid;
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
 }

@@ -1,0 +1,164 @@
+import type { ReactNode } from "react";
+import { useCalendar, useSessions } from "~/context/CalendarContext";
+import { useChooseSection } from "../../hooks/useChooseSection";
+import { useHostColor } from "../../hooks/useOrgColors";
+import { formatBlockHours, formatDay, formatStart } from "../../utils/calendarUtils";
+import { addDays, dayKey, fromKey, startOfWeek } from "../../utils/days";
+import { hostStyle } from "../../utils/orgColors";
+import { isLecture as isLectureName, sectionName } from "../../utils/sections";
+import {
+  endOf,
+  keyOf,
+  otherTimes,
+  overlapOf,
+  sameThing,
+  type Session,
+  startOf,
+  titleOf,
+} from "../../utils/session";
+import Place from "../Place";
+import Button from "../ui/Button";
+import Icon, { type IconName } from "../ui/Icon";
+import { Skeleton } from "../ui/States";
+import Part from "./Part";
+import DateRow from "./DateRow";
+import { dayLabel } from "./dayLabel";
+
+const SHOWN = 6;
+
+function Line({ icon, children }: { icon: IconName; children: ReactNode }) {
+  return (
+    <div className="grid grid-cols-[22px_minmax(0,1fr)] items-start">
+      <Icon name={icon} className="mt-px text-faint" />
+      <div className="min-w-0 break-words text-muted">{children}</div>
+    </div>
+  );
+}
+
+const nearest = (sessions: Session[], to: Session) =>
+  [...sessions].sort(
+    (a, b) =>
+      Math.abs(Date.parse(a.start) - Date.parse(to.start)) -
+      Math.abs(Date.parse(b.start) - Date.parse(to.start)),
+  )[0];
+
+/** One class on one day, with a way to go to another section for that week. */
+export default function ClassMeeting({
+  orgId,
+  event,
+  day,
+}: {
+  orgId: number;
+  event: number;
+  day: string;
+}) {
+  const { go } = useCalendar();
+  const { choose, chosenIn } = useChooseSection(orgId);
+  const color = useHostColor()(orgId);
+  const week = startOfWeek(fromKey(day));
+  const { sessions, loading } = useSessions(dayKey(week), dayKey(addDays(week, 7)));
+  const session = sessions.find((other) => other.event_id === event && other.day === day);
+
+  if (loading) return <Skeleton className="mt-1 h-24" />;
+  if (!session?.section) return null;
+
+  const { section, going, every, semester = "", location, campus } = session;
+  const now = new Date();
+  const isOver = endOf(session) <= now;
+  const overlap = overlapOf(session, sessions);
+  const same = sessions.filter(
+    (other) => sameThing(session, other) && keyOf(other) !== keyOf(session) && endOf(other) > now,
+  );
+  const own = nearest(
+    same.filter((other) => other.going),
+    session,
+  );
+  // Their own section, which they left for this one.
+  const left = nearest(
+    same.filter((other) => other.every && !other.going),
+    session,
+  );
+  const hasChosen = chosenIn(semester).some(
+    (name) => isLectureName(name) === isLectureName(section),
+  );
+  const isSwap = !going && !every && !!own;
+  const times = otherTimes(session, sessions).slice(0, SHOWN);
+
+  return (
+    <>
+      <div className="mb-4 grid gap-[11px]">
+        <Line icon="clock">
+          <b className="block font-semibold text-ink">{sectionName(section)}</b>
+          {formatDay(startOf(session))}, {formatBlockHours(startOf(session), endOf(session))}
+        </Line>
+        <Line icon="pin">
+          <Place location={location} campus={campus} />
+        </Line>
+        {!going && !isOver && (
+          <Line icon="fit">
+            {overlap ? (
+              <span className="text-now">Overlaps {titleOf(overlap)}</span>
+            ) : (
+              "You're free"
+            )}
+          </Line>
+        )}
+      </div>
+      {!isOver && going && (
+        <Button
+          variant="host"
+          size="lg"
+          className="w-full"
+          style={hostStyle(color)}
+          aria-pressed
+          onClick={() =>
+            void go(
+              { session, going: false },
+              ...(!every && left ? [{ session: left, going: true }] : []),
+            )
+          }
+        >
+          <Icon name="check" />
+          Going
+        </Button>
+      )}
+      {!isOver && !going && (
+        <Button
+          variant="primary"
+          size="lg"
+          className="w-full"
+          onClick={() => {
+            if (!hasChosen) return choose(semester, section);
+            void go(...(isSwap ? [{ session: own, going: false }] : []), { session, going: true });
+          }}
+        >
+          {hasChosen ? (isSwap ? "Switch for this week" : "Go") : "Set as my section"}
+        </Button>
+      )}
+      {!isOver && isSwap && (
+        <p className="mt-2 text-faint">
+          Instead of {sectionName(own.section!)}, {formatDay(startOf(own))},{" "}
+          {formatStart(startOf(own))}
+        </p>
+      )}
+      {hasChosen && times.length > 0 && (
+        <Part title="Other sections this week">
+          <ul className="space-y-[3px]">
+            {times.map(({ sessions: group, overlap: clash }) => (
+              <DateRow
+                key={keyOf(group[0]!)}
+                session={group[0]!}
+                label={dayLabel(startOf(group[0]!))}
+                title={formatBlockHours(startOf(group[0]!), endOf(group[0]!))}
+                overlap={clash}
+                insteadOf={going ? session : own}
+              >
+                {group.map((other) => sectionName(other.section!)).join(", ")}
+              </DateRow>
+            ))}
+          </ul>
+        </Part>
+      )}
+    </>
+  );
+}

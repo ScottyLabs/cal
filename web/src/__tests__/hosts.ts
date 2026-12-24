@@ -1,0 +1,130 @@
+import type { Session } from "../app/utils/session";
+import type {
+  ClassSection,
+  CourseSummary,
+  CourseTerm,
+  OrgSummary,
+  SectionMeeting,
+  Series,
+} from "../app/utils/types";
+
+/** Times as in Pittsburgh in winter. */
+export const meets = (
+  days: SectionMeeting["days"],
+  start: string,
+  end: string,
+  room: string | null = null,
+): SectionMeeting => ({
+  days,
+  start_datetime: `2027-01-12T${start}:00-05:00`,
+  end_datetime: `2027-01-12T${end}:00-05:00`,
+  room,
+});
+
+export const section = (
+  name: string,
+  meetings: SectionMeeting[],
+  rest: Partial<ClassSection> = {},
+): ClassSection => ({
+  name,
+  is_lecture: name.startsWith("Lec"),
+  location: "Pittsburgh, Pennsylvania",
+  event_timezone: "America/New_York",
+  first_day: "2027-01-12",
+  last_day: "2027-05-05",
+  meetings,
+  ...rest,
+});
+
+export const term = (sections: ClassSection[], rest: Partial<CourseTerm> = {}): CourseTerm => ({
+  semester: "Spring_27",
+  sections,
+  chosen: [],
+  needs: null,
+  missing: [],
+  ...rest,
+});
+
+const standing = { managed: false, yours: false, claimed: false };
+
+export const courseOf = (rest: Partial<CourseSummary> = {}): CourseSummary => ({
+  ...standing,
+  org_id: 3,
+  number: "15-122",
+  name: "Principles of Imperative Computation",
+  source: "Schedule of Classes",
+  last_offered: null,
+  terms: [],
+  help: [],
+  ...rest,
+});
+
+export const clubOf = (rest: Partial<OrgSummary> = {}): OrgSummary => ({
+  ...standing,
+  org_id: 4,
+  name: "Origami Club",
+  type: "CLUB",
+  description: "We fold paper.",
+  tags: ["Social", "Maker Activities"],
+  website: "https://origami.example",
+  join_url: "https://tartanconnect.cmu.edu/club_signup?club_id=1",
+  source: "TartanConnect",
+  logo: null,
+  upcoming: [],
+  past: [],
+  ...rest,
+});
+
+let id = 100;
+export const series = (title: string, start: string, more: Partial<Series> = {}): Series => ({
+  event_id: ++id,
+  day: start.slice(0, 10),
+  title,
+  start_datetime: start,
+  end_datetime: new Date(Date.parse(start) + 3600_000).toISOString(),
+  is_all_day: false,
+  event_timezone: "America/New_York",
+  location: "DH 1211",
+  source_url: null,
+  poster: null,
+  repeats: null,
+  more_dates: 0,
+  usual_days: [],
+  ...more,
+});
+
+/** An hour long, on the clock of Pittsburgh in winter: "2027-02-05T10:00". */
+export const session = (event_id: number, start: string, rest: Partial<Session>): Session => ({
+  event_id,
+  day: start.slice(0, 10),
+  title: "15122 A",
+  start: `${start}:00-05:00`,
+  end: `${start.slice(0, 11)}${Number(start.slice(11, 13)) + 1}:00:00-05:00`,
+  all_day: false,
+  timezone: "America/New_York",
+  location: "Pittsburgh, Pennsylvania",
+  host_id: 3,
+  host: "15-122 Principles of Imperative Computation",
+  kind: "class",
+  repeats: "weekly",
+  going: false,
+  every: false,
+  semester: "Spring_27",
+  campus: "Pittsburgh, Pennsylvania",
+  ...rest,
+});
+
+export const sessionOf = (event: Series, rest: Partial<Session> = {}): Session => ({
+  ...session(event.event_id, event.start_datetime, {}),
+  title: event.title,
+  start: event.start_datetime,
+  end: event.end_datetime,
+  all_day: event.is_all_day,
+  location: event.location,
+  host_id: 4,
+  host: "Origami Club",
+  kind: "event",
+  semester: undefined,
+  campus: undefined,
+  ...rest,
+});

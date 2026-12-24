@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 
-import ScheduleMenu from "../app/components/ScheduleMenu";
+import { Account, AccountProvider } from "../app/components/frame/Account";
 import { api } from "../app/utils/api/api";
 import { useSchedule } from "../context/ScheduleContext";
 import { Providers } from "./test-utils";
@@ -54,7 +54,9 @@ function Current() {
 function renderMenu() {
   render(
     <Providers>
-      <ScheduleMenu />
+      <AccountProvider>
+        <Account />
+      </AccountProvider>
       <Current />
     </Providers>,
   );
@@ -78,14 +80,14 @@ it("switches schedules", async () => {
 it("creates a schedule, keeps the name after a failure, and switches to it", async () => {
   renderMenu();
   await choose("Fall 26", "New schedule");
-  const name = screen.getByRole("textbox", { name: "New schedule" });
+  const name = screen.getByRole("textbox", { name: "Name" });
   const create = screen.getByRole("button", { name: "Create" });
   expect(create).toBeDisabled();
   fireEvent.change(name, { target: { value: " Summer " } });
 
   post.mockRejectedValueOnce(new Error("Network Error"));
   fireEvent.click(create);
-  expect(await screen.findByText("Could not create the schedule. Try again.")).toBeInTheDocument();
+  expect(await screen.findByText("Couldn't create the schedule. Try again.")).toBeInTheDocument();
   expect(name).toHaveValue(" Summer ");
 
   post.mockResolvedValueOnce({ data: { schedule_id: 3 } });
@@ -97,8 +99,8 @@ it("creates a schedule, keeps the name after a failure, and switches to it", asy
 it("renames the current schedule", async () => {
   patch.mockResolvedValue({ data: {} });
   renderMenu();
-  await choose("Fall 26", "Rename");
-  const name = screen.getByRole("textbox", { name: "Rename schedule" });
+  await choose("Fall 26", "Rename schedule");
+  const name = screen.getByRole("textbox", { name: "Name" });
   expect(name).toHaveValue("Fall 26");
   fireEvent.change(name, { target: { value: "Fall" } });
   fireEvent.click(screen.getByRole("button", { name: "Rename" }));
@@ -110,34 +112,39 @@ it("renames the current schedule", async () => {
 it("asks before deleting, then moves to the next schedule", async () => {
   del.mockResolvedValue({ data: {} });
   renderMenu();
-  await choose("Fall 26", "Delete");
+  await choose("Fall 26", "Delete schedule");
   expect(screen.getByText("Delete Fall 26?")).toBeInTheDocument();
   fireEvent.keyDown(document, { key: "Escape" });
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   expect(del).not.toHaveBeenCalled();
 
-  await choose("Fall 26", "Delete");
+  await choose("Fall 26", "Delete schedule");
   fireEvent.click(screen.getByRole("button", { name: "Delete" }));
   expect(await trigger("Spring 27")).toBeInTheDocument();
   expect(del).toHaveBeenCalledWith("/users/delete_schedule", { data: { schedule_id: 1 } });
 });
 
+const noneTrigger = () => screen.findByRole("button", { name: "Schedules" });
+
 it("offers a new schedule once the last one is gone, and when a page asks for one", async () => {
   saved = [{ id: 1, name: "Fall 26" }];
   del.mockResolvedValue({ data: {} });
   renderMenu();
-  await choose("Fall 26", "Delete");
+  await choose("Fall 26", "Delete schedule");
   fireEvent.click(screen.getByRole("button", { name: "Delete" }));
-  expect(await screen.findByRole("button", { name: "New schedule" })).toBeInTheDocument();
+  fireEvent.click(await noneTrigger());
+  expect(await screen.findAllByRole("menuitem")).toHaveLength(1);
+  expect(screen.getByRole("menuitem", { name: "New schedule" })).toBeInTheDocument();
+  fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
 
   act(() => void window.dispatchEvent(new Event("createSchedule")));
-  expect(screen.getByRole("textbox", { name: "New schedule" })).toHaveFocus();
+  expect(screen.getByRole("textbox", { name: "Name" })).toHaveFocus();
 });
 
 it("picks up a schedule that was created elsewhere", async () => {
   saved = [];
   renderMenu();
-  await screen.findByRole("button", { name: "New schedule" });
+  await noneTrigger();
   saved = [{ id: 9, name: "My week" }];
   fireEvent.click(screen.getByRole("button", { name: "First-run setup" }));
 
@@ -147,10 +154,13 @@ it("picks up a schedule that was created elsewhere", async () => {
 it("does not pass a failed load off as having no schedules", async () => {
   get.mockRejectedValue(new Error("Network Error"));
   renderMenu();
-  const reload = await screen.findByRole("button", { name: "Reload schedules" });
-  expect(screen.queryByRole("button", { name: "New schedule" })).not.toBeInTheDocument();
+  fireEvent.click(await noneTrigger());
+  const reload = await screen.findByRole("menuitem", { name: "Reload schedules" });
+  expect(screen.queryByRole("menuitem", { name: "New schedule" })).not.toBeInTheDocument();
 
   get.mockResolvedValue({ data: saved });
   fireEvent.click(reload);
   await waitFor(() => expect(reload).not.toBeInTheDocument());
+  fireEvent.click(await noneTrigger());
+  expect(await screen.findByRole("menuitem", { name: "Fall 26" })).toBeInTheDocument();
 });

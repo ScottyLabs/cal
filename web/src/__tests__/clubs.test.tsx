@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import ClubDirectory from "../app/(calendar)/clubs/ClubDirectory";
-import { findClubs, toSearchable } from "../app/(calendar)/clubs/search";
+import ClubsPage from "../app/clubs/page";
+import { findClubs, type Kind, toSearchable } from "../app/clubs/search";
 import { memory } from "../app/hooks/useRemembered";
 import { api } from "../app/utils/api/api";
 import { getSchedule } from "../app/utils/api/schedules";
@@ -17,8 +17,10 @@ let id = 0;
 const club = (name: string, more: Partial<ClubListing> = {}): ClubListing => ({
   id: ++id,
   name,
+  logo: null,
   tags: [],
   about: null,
+  managed: false,
   next: null,
   ...more,
 });
@@ -31,6 +33,7 @@ const games = club("Board Game Club", {
     is_all_day: false,
     event_timezone: "America/New_York",
     location: "CUC",
+    repeats: "weekly",
   },
 });
 const polo = club("Men's Water Polo", { tags: ["Club Sports/Recreation"] });
@@ -38,7 +41,7 @@ const agape = club("Agap\u00e9 Ministry", { tags: ["Religious/Spiritual"] });
 const anime = club("Vermillion Anime Club", { about: "We watch films and play video games." });
 const clubs = [games, polo, agape, anime];
 
-const names = (term: string, kind = "", from = clubs) =>
+const names = (term: string, kind: Kind = "", from = clubs) =>
   findClubs(from.map(toSearchable), term, kind).map(({ name }) => name);
 
 describe("findClubs", () => {
@@ -73,7 +76,7 @@ describe("findClubs", () => {
   });
 });
 
-describe("ClubDirectory", () => {
+describe("ClubsPage", () => {
   beforeEach(() => {
     vi.useFakeTimers({ now: new Date("2026-12-23T17:00:00Z"), toFake: ["Date"] });
     memory.clear();
@@ -82,8 +85,8 @@ describe("ClubDirectory", () => {
       schedule_id: 1,
       courses: [],
       clubs: [
-        { org_id: games.id, name: games.name },
-        { org_id: 900, name: "University Events" },
+        { org_id: agape.id, name: agape.name, logo: null },
+        { org_id: 900, name: "University Events", logo: null },
       ],
     });
   });
@@ -98,71 +101,99 @@ describe("ClubDirectory", () => {
     );
     return render(
       <Providers>
-        <ClubDirectory />
+        <ClubsPage />
       </Providers>,
     );
   };
-  const section = async (name: string) =>
-    within((await screen.findByRole("heading", { name })).closest("section")!);
-  const links = () => screen.getAllByRole("link").map((link) => link.getAttribute("href"));
+  const section = async (name: string) => {
+    await screen.findAllByRole("link");
+    return within((await screen.findByRole("heading", { level: 2, name })).closest("section")!);
+  };
+  const rows = (list: Awaited<ReturnType<typeof section>>) =>
+    list.getAllByRole("link").map((link) => link.textContent);
+  const search = (term: string) =>
+    fireEvent.change(screen.getByRole("searchbox"), { target: { value: term } });
 
-  it("has the followed hosts first with when they are next, then the other clubs", async () => {
+  it("has the clubs that meet this week, then the others with those of the person first", async () => {
     open();
-    const following = await section("Following");
-    expect(following.getAllByRole("listitem").map((row) => row.textContent)).toEqual([
-      "Board Game ClubNext: Sat, 1 PM",
-      // A campus group is not in the list of clubs, so when it is next is not known.
+    expect(rows(await section("Meeting this week"))).toEqual([
+      "Board Game ClubSaturday, 1 PMWe play games.",
+    ]);
+    expect(rows(await section("More clubs"))).toEqual([
+      // A campus group is not in the list of clubs, but can be followed.
       "University Events",
-    ]);
-    const all = await section("All clubs");
-    expect(all.getAllByRole("link").map((link) => link.textContent)).toEqual([
-      "Men's Water Polo",
       "Agap\u00e9 Ministry",
-      "Vermillion Anime Club",
+      "Men's Water Polo",
+      "Vermillion Anime ClubWe watch films and play video games.",
     ]);
+  });
+
+  it.each([
+    ["2026-12-23T23:00:00Z", false, "Today, 6 PM"],
+    ["2026-12-24T23:00:00Z", false, "Tomorrow, 6 PM"],
+    ["2026-12-23T16:30:00Z", false, "Now"],
+    ["2026-12-20T05:00:00Z", true, "Now"],
+    ["2026-12-23T05:00:00Z", true, "Today"],
+    ["2027-01-15T23:00:00Z", false, "Fri, Jan 15, 6 PM"],
+  ])("says when a club is next: %s", async (start_datetime, is_all_day, text) => {
+    const next = { ...games.next!, start_datetime, is_all_day };
+    open(Promise.resolve({ data: [{ ...games, about: null, next }] }));
+    expect(await screen.findByRole("link", { name: /Board Game/ })).toHaveTextContent(
+      `Board Game Club${text}`,
+    );
   });
 
   it("keeps a club in its place when it is followed", async () => {
     vi.spyOn(api, "post").mockResolvedValue({ data: {} });
     open();
-    const all = await section("All clubs");
+    const list = await section("More clubs");
+    const before = rows(list);
+    fireEvent.click(list.getByRole("button", { name: "Follow Men's Water Polo" }));
     vi.mocked(getSchedule).mockResolvedValue({
       schedule_id: 1,
       courses: [],
-      clubs: [{ org_id: polo.id, name: polo.name }],
+      clubs: [{ org_id: polo.id, name: polo.name, logo: null }],
     });
-    fireEvent.click(all.getByRole("button", { name: "Follow Men's Water Polo" }));
     expect(
-      await all.findByRole("button", { name: "Following Men's Water Polo" }),
+      await list.findByRole("button", { name: "Following Men's Water Polo" }),
     ).toBeInTheDocument();
-    expect(
-      (await section("Following")).getByRole("link", { name: /Men's Water Polo/ }),
-    ).toBeInTheDocument();
+    expect(rows(list)).toEqual(before);
   });
 
-  it("searches all clubs, followed or not, and remembers it", async () => {
+  it("puts the best match of a search first, and remembers the search", async () => {
     const { unmount } = open();
-    await section("All clubs");
-    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "games" } });
+    await section("More clubs");
+    search("ministry");
     await waitFor(() => expect(screen.queryByText("Men's Water Polo")).not.toBeInTheDocument());
-    const found = [`/clubs/${games.id}`, `/clubs/${anime.id}`];
-    expect(links().slice(-2)).toEqual(found);
+    expect(rows(await section("Clubs"))).toEqual(["Agap\u00e9 Ministry"]);
 
     unmount();
     open();
-    expect(await screen.findByRole("link", { name: "Board Game Club" })).toBeInTheDocument();
-    expect(screen.getByRole("searchbox")).toHaveValue("games");
-    expect(links().slice(-2)).toEqual(found);
+    expect(rows(await section("Clubs"))).toEqual(["Agap\u00e9 Ministry"]);
+    expect(screen.getByRole("searchbox")).toHaveValue("ministry");
   });
 
-  it("narrows by kind, and says when nothing is left", async () => {
+  it("narrows by kind, and offers to add a club that is not there", async () => {
     open();
-    await section("All clubs");
-    fireEvent.change(screen.getByRole("combobox"), { target: { value: "Faith" } });
-    await waitFor(() => expect(links().at(-1)).toBe(`/clubs/${agape.id}`));
-    expect(screen.queryByText("Vermillion Anime Club")).not.toBeInTheDocument();
-    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "polo" } });
-    expect(await screen.findByText("No clubs found.")).toBeInTheDocument();
+    await section("More clubs");
+    fireEvent.click(screen.getByRole("button", { name: "Sports" }));
+    await waitFor(() =>
+      expect(screen.queryByText("Vermillion Anime Club")).not.toBeInTheDocument(),
+    );
+    expect(rows(await section("Clubs"))).toEqual(["Men's Water Polo"]);
+    expect(screen.getByRole("button", { name: "Sports" })).toHaveAttribute("aria-pressed", "true");
+
+    search("chess");
+    expect(await screen.findByText('No clubs match "chess"')).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Add a club" })).toBeInTheDocument();
+  });
+
+  it("opens a club beside the list", async () => {
+    open();
+    const link = await screen.findByRole("link", { name: "Men's Water Polo" });
+    fireEvent.click(link);
+    expect(window.location.search).toBe(`?open=club-${polo.id}`);
+    expect(link).toHaveAttribute("aria-current", "true");
   });
 
   it("offers another try when the clubs do not load", async () => {
@@ -170,6 +201,6 @@ describe("ClubDirectory", () => {
     const retry = await screen.findByRole("button", { name: "Try again" });
     vi.mocked(api.get).mockResolvedValue({ data: clubs });
     fireEvent.click(retry);
-    expect(await section("All clubs")).toBeTruthy();
+    expect(await section("More clubs")).toBeTruthy();
   });
 });

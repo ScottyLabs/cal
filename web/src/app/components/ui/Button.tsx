@@ -2,26 +2,35 @@ import type { ButtonHTMLAttributes } from "react";
 
 const VARIANTS = {
   /** The one main action of a page or dialog. */
-  primary: "bg-accent text-white hover:bg-accent-hover",
-  neutral: "bg-fill text-ink hover:bg-fill-strong",
-  /** Toolbars and menus. */
-  outline: "border border-line bg-surface text-ink hover:bg-fill",
+  primary: "bg-ink font-semibold text-surface hover:opacity-85",
+  neutral: "bg-fill font-semibold text-ink hover:bg-fill-strong",
+  outline: "font-semibold text-ink shadow-outline hover:bg-fill",
   /** Confirms something that cannot be undone. */
-  danger: "bg-danger text-white hover:opacity-90",
-  quiet: "text-muted hover:bg-fill hover:text-ink",
+  danger: "bg-now font-semibold text-white hover:opacity-90",
+  /** In a toolbar. */
+  quiet: "font-medium text-ink hover:bg-fill",
+  /** Closes or opens something, next to what matters more. */
+  faint: "font-medium text-faint hover:bg-fill hover:text-ink",
+  /** Is on, in the color of its host: see hostStyle. */
+  host: "host-tint font-semibold hover:opacity-85",
+  /** Goes to an event. */
+  go: "font-semibold text-ink shadow-outline hover:bg-ink hover:text-surface",
 };
 
 const SIZES = {
-  sm: "h-8 px-3 text-[13px]",
-  md: "h-9 px-3.5 text-sm",
-  icon: "h-8 w-8",
+  sm: "h-8 rounded-control px-[11px] max-md:h-10",
+  md: "h-8 rounded-control px-[13px] max-md:h-10",
+  /** The main action of a panel or page. */
+  lg: "h-[42px] rounded-control px-[15px] text-14 max-md:h-12 max-md:text-15",
+  icon: "h-8 w-8 rounded-control max-md:h-10 max-md:w-10",
+  go: "h-[29px] rounded-full px-[13px] text-13 max-md:h-9 max-md:px-[17px] max-md:text-14",
 };
 
 type Style = { variant?: keyof typeof VARIANTS; size?: keyof typeof SIZES };
 
 /** For links that look like buttons. */
 export function buttonClass({ variant = "neutral", size = "md" }: Style = {}) {
-  return `inline-flex flex-shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${VARIANTS[variant]} ${SIZES[size]}`;
+  return `inline-flex flex-shrink-0 items-center justify-center gap-1.5 whitespace-nowrap transition disabled:cursor-not-allowed disabled:opacity-50 ${VARIANTS[variant]} ${SIZES[size]}`;
 }
 
 export default function Button({

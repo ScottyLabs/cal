@@ -54,18 +54,3 @@ def json_safe(value):
 
 def clean_row_for_insert(row: dict) -> dict:
     return {k: json_safe(v) for k, v in row.items()}
-
-
-def format_time(value):
-    """
-    Accepts either:
-    - datetime
-    - ISO datetime string
-    Returns: "HH:MMAM/PM"
-    """
-    if isinstance(value, (datetime, date)):
-        dt = value
-    else:
-        dt = datetime.fromisoformat(value)
-
-    return dt.strftime("%I:%M%p")

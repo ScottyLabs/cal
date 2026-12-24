@@ -19,8 +19,6 @@ MUTATING_ROUTES = [
         "/api/events/read_gcal_link",
         {"gcal_link": "https://x/y.ics", "org_id": "{org1}", "category_id": "{cat1}"},
     ),
-    ("POST", "/api/events/create_recurrence_rule", {"event_id": "{ev1}"}),
-    ("POST", "/api/events/create_single_event_occurrence", {"event_id": "{ev1}"}),
     ("POST", "/api/events/regenerate_occurrences_by_events", {"event_ids": ["{ev1}"]}),
     ("DELETE", "/api/events/batch_delete_events_by_params", {"semester": "Spring_26"}),
     ("DELETE", "/api/events/{ev1}", None),

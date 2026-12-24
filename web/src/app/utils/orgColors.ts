@@ -1,31 +1,49 @@
-/** Distinct on white and on the dark surface. Text never sits directly on them: blocks use a tint. */
-const PALETTE = [
-  "#e5484d",
-  "#2f9e6e",
-  "#8e4ec6",
-  "#3b82d6",
-  "#e07b1a",
-  "#0f9bb0",
-  "#d6409f",
-  "#7c8a1e",
+import type { CSSProperties } from "react";
+
+export const PALETTE = [
+  "#0077ba",
+  "#007f82",
+  "#e0a100",
+  "#00803d",
+  "#4b5fa8",
+  "#d42a39",
+  "#719f94",
+  "#941120",
 ] as const;
+/** Too light for white text on them, and for their own text on white. */
+const LIGHT = new Set<string>(["#e0a100", "#719f94"]);
 
-/** Of a course or club that is not followed. */
-export const NO_ORG_COLOR = "#7e7e7e";
+/** What is from the person's own calendar, or has no host. */
+const NO_HOST_COLOR = "#5b5d66";
 
-/** One color for each org in the schedule. It depends on the org, so most keep theirs when another is removed, and repeats only after all eight are used. */
-export function assignOrgColors(orgIds: number[]): Map<number, string> {
-  const colors = new Map<number, string>();
-  let free: string[] = [];
-  for (const id of orgIds) {
-    if (free.length === 0) free = [...PALETTE];
-    const wanted = id % PALETTE.length;
-    const color =
-      PALETTE.map((_, step) => PALETTE[(wanted + step) % PALETTE.length]!).find((c) =>
-        free.includes(c),
-      ) ?? NO_ORG_COLOR;
-    free = free.filter((c) => c !== color);
-    colors.set(id, color);
-  }
-  return colors;
+/** The color of a course or club that is not followed. */
+export const colorOfHost = (id: number) => (id > 0 ? PALETTE[id % PALETTE.length]! : NO_HOST_COLOR);
+
+type Colors = Map<number, string>;
+
+/** Their colors, all different for the first eight. Each keeps the one it had before, and the others get the first that are free. */
+export function assignOrgColors(orgIds: number[], before: Colors = new Map()): Colors {
+  const taken = orgIds.flatMap((id) => before.get(id) ?? []);
+  const free = PALETTE.filter((color) => !taken.includes(color));
+  let added = 0;
+  return new Map(
+    orgIds.map((id) => [id, before.get(id) ?? free[added++] ?? PALETTE[added % PALETTE.length]!]),
+  );
 }
+
+const COLORS = "colors";
+
+/** The colors that this browser gave out before. */
+export const savedColors = () =>
+  new Map(JSON.parse(localStorage.getItem(COLORS) ?? "[]") as [number, string][]);
+
+export const saveColors = (colors: Colors) =>
+  localStorage.setItem(COLORS, JSON.stringify([...colors]));
+
+/** Sets the color for `host-tint`, `host-full` and `host-number` of globals.css. */
+export const hostStyle = (color: string) =>
+  ({
+    "--host": color,
+    "--on-host": LIGHT.has(color) ? "#16171a" : "#ffffff",
+    "--number-of": LIGHT.has(color) ? "var(--number-light)" : "var(--number)",
+  }) as CSSProperties;

@@ -1,0 +1,33 @@
+import { expect, it } from "vitest";
+import { anotherPoster, posterStyle, sizeOf } from "../app/utils/poster";
+
+const event = {
+  title: "Board Games",
+  start: new Date("2027-02-06T13:00"),
+  end: new Date("2027-02-06T15:00"),
+  allDay: false,
+};
+
+it("shows every poster once before the first comes back", () => {
+  const seen = new Set<number>();
+  let poster = anotherPoster(event);
+  while (!seen.has(poster)) {
+    seen.add(poster);
+    poster = anotherPoster({ ...event, poster });
+  }
+  expect(seen.size).toBe(32);
+  expect(
+    new Set([...seen].map((one) => JSON.stringify(posterStyle({ ...event, poster: one })))),
+  ).toHaveProperty("size", 32);
+});
+
+it.each([
+  ["Saturday Board Games", "s"],
+  ["HOLD for MCC Workshop", "l"],
+  ["Budgeting & Financial Literacy Workshop", "l"],
+  ["Kellogg-Morgan Stanley Sustainable Investing Challenge", "xl"],
+  [
+    "The American Way of Welfare: What Should Government Do for Those Who Can't Provide for Themselves?",
+    "xxl",
+  ],
+])("sets %s in size %s", (title, size) => expect(sizeOf(title)).toBe(size));

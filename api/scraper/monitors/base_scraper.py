@@ -1,6 +1,3 @@
-import datetime
-
-
 class BaseScraper:
     def __init__(self, db, monitor_name, resource_source):
         self.db = db
@@ -23,14 +20,3 @@ class BaseScraper:
         raise NotImplementedError(
             "scrape_data_only method must be implemented by subclasses."
         )
-
-    def get_next_weekday(self, weekday):
-        """
-        Given a weekday (0=Monday, 6=Sunday), return the next date with that weekday.
-        """
-        today = datetime.datetime.now().date()
-        days_ahead = weekday - today.weekday()
-        if days_ahead < 0:
-            days_ahead += 7
-        next_date = today + datetime.timedelta(days=days_ahead)
-        return next_date

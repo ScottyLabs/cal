@@ -6,7 +6,7 @@ The design language of CMU Cal is called **Timetable**. It comes from Swiss Styl
 
 **The schedule is the artwork.** A campus is thousands of things happening at a time and a place. We do not decorate that, we draw it well. When a screen looks plain, show the time better. Do not add an ornament.
 
-The live app still has the previous design. New screens follow this page, and [Building blocks](#building-blocks) is what is in the code until they replace it.
+This page is the source of truth for how the app looks and sounds. The rules that a machine can check are in the Tailwind config and in `web/src/__tests__/design.test.ts`, so breaking them fails CI. To change a rule, change it here and there in the same pull request.
 
 ## Principles
 
@@ -15,7 +15,7 @@ The live app still has the previous design. New screens follow this page, and [B
 1. **Classes and campus are equal.** A recitation, an office hour and a concert are drawn by the same rules and sit in the same day, in order of time.
 1. **Numbers are the heroes.** People here say "15-122", "the 4th", "at 5". Set those big. Labels stay small.
 1. **Calm frame, loud posters.** The app is black, gray and white. Color belongs to courses, clubs and events.
-1. **Few words.** Sentence case, no exclamation marks, one or two words on a button.
+1. **Few words, and plain ones.** Say it the way a student would. See [Words](#words).
 
 ## States
 
@@ -34,15 +34,26 @@ The same four everywhere: the week, the day, a course page, the phone.
 
 ## Type
 
-Archivo, one variable font, used at three widths. Figures always line up in columns (`tabular-nums`).
+Archivo, one variable font. Figures always line up in columns (`tabular-nums`).
 
-| Role | Width | Weight | Size |
-| -- | -- | -- | -- |
-| Course numbers, dates, departments | 76 to 80% | 700 | 15 to 44px |
-| Titles | 88% | 700 | 24px, 40px on an event page |
-| Text | 100% | 400, names 600 | 13px, 14px on phones |
+| Size | Class | For |
+| -- | -- | -- |
+| 11 | `text-11` | hours at the side of the calendar, tabs on a phone |
+| 12 | `text-12` | notes in a block, counts |
+| 13 | `text-13` | text on a computer |
+| 14 | `text-14` | text on a phone, names in a list |
+| 15 | `text-15`, `heading` | the heading of a part of a page |
+| 16 | `text-16` | fields on a phone only, because iOS zooms in below it |
+| 17 | `text-17` | a course number in a list |
+| 20 | `text-20` | a line that introduces a page |
+| 24 | `title` | the title of a page, a panel or a dialog |
+| 28, 40 | `text-28`, `text-40` | numbers that lead: a course, a date |
 
-Two sizes next to each other should be clearly different. Hierarchy comes from size and gray, not from boxes.
+The name of a host on its own page and the text on a poster are as large as they fit. Nothing else is outside this list.
+
+- **Weights:** 400 for text, 500 for controls, 600 for names, 700 for titles and numbers. Posters use 800.
+- **Widths:** normal for text, `narrow` (88%) for titles and times, `num` or `condensed` (78%) for course numbers and dates, `compressed` (72%) for the largest numbers.
+- Two sizes next to each other should be clearly different. Hierarchy comes from size and gray, not from boxes.
 
 ## Color
 
@@ -53,11 +64,11 @@ Two sizes next to each other should be clearly different. Hierarchy comes from s
 | ink | `#16171a` | `#f1f1f3` | text, the one main button |
 | ink 2 | `#5b5d66` | `#a4a6b0` | secondary text |
 | ink 3 | `#686a73` | `#8b8d98` | times, counts, hints |
-| red | `#c41230` | `#ef3a47` | now, a clash |
+| red | `#ba102c` | `#f35460` | now, a clash |
 
 Courses and clubs take one of eight colors and keep it everywhere: `#0077ba` `#007f82` `#e0a100` `#00803d` `#4b5fa8` `#d42a39` `#719f94` `#941120`. In your week it is 22% color on the sheet (38% in dark) with dark text of the same hue. Selected, it is the full color with white text, or ink on `#e0a100` and `#719f94`.
 
-Text has a contrast of at least 4.5 to 1. Color is never the only sign of anything.
+Text has a contrast of at least 4.5 to 1, also in the color of a course. Only what is over or out of focus fades below that. Color is never the only sign of anything.
 
 ## Hosts
 
@@ -65,21 +76,46 @@ Text has a contrast of at least 4.5 to 1. Color is never the only sign of anythi
 - **A club is its logo.** Without one, its first letter on its color.
 - **A course drawn large is its week**: every section, Monday to Friday, yours solid and the rest light. Use it on the course pages, never as a small icon.
 
-Every course and club has a home, and it is the same page for both: the name as large as it goes, everything it holds in one week, and your own week in gray behind it. That page answers "can I be part of this?" at a glance, so it says what fits: "11 of 14 fit your week".
+Every course and club has a home, and it is the same page for both: the name as large as it goes, everything it holds in one week, and your own week in gray behind it. That page answers "can I be part of this?" at a glance, so it says what fits: "11 of 14 fit your schedule".
 
 ## Posters
 
 An event without a picture gets a poster made from its own day and time, in one of eight pairs of flat ink. There are four kinds: the week with its hours marked, a clock showing when and how long, the date, and the sky at that hour. The title is at the top, the date and time at the bottom, the host in the corner. A picture from the host replaces it.
 
-Your own week can be a poster too, to save and share. It has the same flat ink, and names can be turned off.
+Your own week can be a poster too (`/week`), to save and share. It has the same flat ink, and names can be turned off. Events of a personal Google Calendar are never on it.
+
+And so can campus (`/screen`), for a television in a hallway: what is on now and next, and a map with those buildings lit. Its sizes are shares of its width, to be read from across the room.
 
 ## Layout
 
 - **Computer:** sidebar, main sheet, side panel. The sheets touch, with a thin line between them. Opening something fills the side panel, and the calendar stays in view.
 - **Phone:** one day as a list in order of time, with the week above it. Tabs at the bottom. Opening something covers the screen.
 - Lists are divided by thin lines. Shadows only on things that float: search, menus, messages.
-- Corners: 4px on blocks, 7px on controls, 10px on sheets.
+- Corners: 4px on blocks and posters (`rounded`), 7px on controls (`rounded-control`), 10px on sheets, menus and dialogs (`rounded-sheet`). "Go" is a pill and a logo is a rounded square. There are no others.
+- On a phone, anything to tap has 40px of room. A word gets it with `tap`.
 - Things travel. A poster moves from the wall to its page, and the small week of a course grows into the large one. Nothing moves only to look alive. 0.15 to 0.5 seconds, and none of it with reduced motion.
+
+## Words
+
+Write what the person can see or do, in the words they already use. If a line sounds clever, or like a translation, rewrite it. If the screen is clear without it, delete it.
+
+| Say | Not |
+| -- | -- |
+| Couldn't save your change. Try again. | Could not save that |
+| No upcoming events | Nothing is coming up |
+| You're free | You are free then |
+| Fits your schedule | Fits your week |
+| Add a location | Add a place |
+| Location TBA | Place not listed yet |
+| Manage club | You run this |
+| View event page | Open the event page |
+| It will be removed from everyone's calendar. | It disappears from the week of everyone who goes. |
+
+- Sentence case. Contractions. No exclamation marks, no jokes in errors.
+- A button is a verb, or a verb and a noun: "Add event", "Send request". The dialog it opens has the same words.
+- An error says what failed and what to do. An empty list says what is empty, then how to fill it.
+- One word for one thing: course, club, event, follow, go, sign up, host, schedule, location. "Org", "category id" and other names from the code never show.
+- Never explain the design. "The shading shows when they're busy" is fine once, "this makes it easy to" is not.
 
 ## Never
 
@@ -97,27 +133,22 @@ Your own week can be a poster too, to save and share. It has the same flat ink, 
 
 ## Building blocks
 
-In the code today, from the previous design (Inter, blue for the main action).
-
-Colors are Tailwind classes that already know about dark mode, so they need no `dark:` variant. Values are in `web/src/styles/globals.css`.
+Colors, sizes and corners are Tailwind classes. The config replaces the defaults of Tailwind, so `bg-blue-500` or `text-xl` do nothing. Colors know about dark mode and need no `dark:` variant. Their values are in `web/src/styles/globals.css`.
 
 | Class | For |
 | -- | -- |
-| `bg-surface` | the page |
-| `bg-raised` + `shadow-float` | dialogs, menus, popovers |
-| `bg-fill`, `bg-fill-strong` | neutral buttons and search boxes, then hover |
-| `border-line` | dividers and outlines |
-| `text-ink`, `text-muted` | text, secondary text |
-| `bg-accent` | the one main action |
-| `text-accent-text` | links in running text |
-| `bg-danger`, `text-danger-text` | destructive actions, errors |
+| `bg-canvas`, `bg-surface`, `bg-raised` | behind everything, a sheet, a menu |
+| `bg-fill`, `bg-fill-strong` | a field or a quiet button, then pointed at or chosen |
+| `border-line`, `border-line-strong` | thin lines |
+| `text-ink`, `text-muted`, `text-faint`, `text-now` | text, second line, hints, red |
+| `host-tint`, `host-full`, `host-number` | in the color of a course or club, set with `hostStyle(color)` |
+| `shadow-float`, `shadow-outline` | what floats, the outline of a button |
 
-- `ui/Button`: `primary` for the one main action, `neutral` for the rest, `outline` in toolbars, `quiet` for icons. `buttonClass()` styles a link the same way.
-- `ui/Field`: a label with its hint and error. `inputClass` for the control, `SearchInput` for search.
-- `ui/Menu`, `Modal`: menus and dialogs. On phones a dialog is a sheet from the bottom.
-- `ui/States`: `Empty`, `LoadError`, `Skeleton`.
-- `useToast()`: for what the screen does not already show, such as an undo. Errors in a form go next to the field.
-- `Pane`, `DetailPane`, `ListSection`: a list beside the calendar, the page of one course or club, rows under a heading.
-- `HostRow`, `FollowButton`, `EventRow`, `EventCard`: a course or club you follow, following one, one date of an event in a list, and everything about it.
-- `useSessions(start, end)`: what is on in those days. `useCalendar()`: go to something, open it, point at it. `useLens()`: what the calendar shows while a page is open. The rules about one event are in `utils/session.ts`.
-- `useOrgColors()`: the color of each course and club you follow.
+- `ui/Button`: `primary` for the one main action, `outline` or `neutral` for the others, `host` when it is on, `go` in a list. `buttonClass()` makes a link look the same.
+- `ui/Field`, `ui/Menu`, `ui/Switch`, `Modal`, `FormModal`: forms, menus and dialogs. On a phone a dialog comes up from the bottom.
+- `ui/States`: `Empty`, `LoadError`, `Skeleton`. `useToast()` is only for what the screen does not already show, such as an undo.
+- `host/Part`, `host/DateRow`, `event/Facts`: a part of a panel, one date in a list, and when, where and who.
+- `event/Poster`, `courses/CourseWeek`, `host/HostWeek`: the three things we draw.
+- `list/ListPage`: the title, search and filters of a list. `frame/Panel`: what is open beside the calendar.
+- `OpenLink` and `useOpen()`: opens a course, club or event beside what the person is doing.
+- `useSessions(start, end)`, `useCalendar()`: what is on, and going to it. The rules about one event are in `utils/session.ts`.

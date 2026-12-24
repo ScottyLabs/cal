@@ -30,7 +30,7 @@ describe("groupMeetings", () => {
       meeting("Pitch", `2027-${start}:00:00Z`),
     );
     expect(read(events)).toEqual([
-      { id: events[0]!.id, rhythm: ["Saturdays, 5:00 - 6:00 PM"], dates: [] },
+      { id: events[0]!.id, rhythm: ["Saturdays, 5 - 6 PM"], dates: [] },
     ]);
   });
 
@@ -49,8 +49,8 @@ describe("groupMeetings", () => {
       ),
     );
     expect(read(events)[0]!.rhythm).toEqual([
-      "Tuesdays and Thursdays, 7:00 - 9:00 PM",
-      "Saturdays, 5:00 - 6:00 PM",
+      "Tuesdays and Thursdays, 7 - 9 PM",
+      "Saturdays, 5 - 6 PM",
     ]);
   });
 
@@ -58,7 +58,7 @@ describe("groupMeetings", () => {
     const events = ["01-28", "02-11", "02-25", "03-25"].map((day) =>
       meeting("Printing", `2027-${day}T00:00:00Z`),
     );
-    expect(read(events)[0]!.rhythm).toEqual(["Every other Wednesday, 7:00 - 8:00 PM"]);
+    expect(read(events)[0]!.rhythm).toEqual(["Every other Wednesday, 7 - 8 PM"]);
   });
 
   it("lists the dates of what has no rhythm", () => {
@@ -71,9 +71,9 @@ describe("groupMeetings", () => {
       {
         id: events[0]!.id,
         rhythm: [],
-        dates: ["Tue, Jan 19, 12:00 - 1:00 PM", "Tue, Jan 26, 12:00 - 1:00 PM"],
+        dates: ["Tue, Jan 19, 12 - 1 PM", "Tue, Jan 26, 12 - 1 PM"],
       },
-      { id: events[2]!.id, rhythm: [], dates: ["Wed, Jan 27, 12:00 - 1:00 PM"] },
+      { id: events[2]!.id, rhythm: [], dates: ["Wed, Jan 27, 12 - 1 PM"] },
     ]);
   });
 });
@@ -84,36 +84,6 @@ const seenFrom = (timezone: string) => {
   vi.resetModules();
   return import("../app/utils/meetings");
 };
-
-describe("nextDate", () => {
-  beforeEach(() => vi.useFakeTimers({ now: new Date("2026-12-23T17:00:00Z"), toFake: ["Date"] }));
-  afterEach(() => {
-    vi.useRealTimers();
-    vi.unstubAllEnvs();
-  });
-  const at = (start_datetime: string, is_all_day = false) => ({
-    start_datetime,
-    is_all_day,
-    event_timezone: "America/New_York",
-  });
-
-  it.each([
-    ["2026-12-23T14:00:00Z", "Next: Today, 9 AM"],
-    ["2026-12-24T23:30:00Z", "Next: Tomorrow, 6:30 PM"],
-    ["2026-12-29T22:00:00Z", "Next: Tue, 5 PM"],
-    ["2026-12-30T22:00:00Z", "Next: Wed, Dec 30, 5 PM"],
-    ["2026-09-04T13:00:00Z", "Now"],
-  ])("reads %s as %s", async (start, text) => {
-    const { nextDate } = await seenFrom("America/New_York");
-    expect(nextDate(at(start))).toBe(text);
-  });
-
-  it("keeps the day of an all-day event for someone in another timezone", async () => {
-    const { nextDate } = await seenFrom("America/Los_Angeles");
-    expect(nextDate(at("2026-12-26T05:00:00Z", true))).toBe("Next: Sat");
-    expect(nextDate(at("2026-12-26T18:00:00Z"))).toBe("Next: Sat, 10 AM");
-  });
-});
 
 describe("usualTimes", () => {
   afterEach(() => vi.unstubAllEnvs());

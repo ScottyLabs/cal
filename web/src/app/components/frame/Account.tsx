@@ -1,0 +1,113 @@
+"use client";
+
+import { createContext, type ReactNode, useContext, useEffect, useState } from "react";
+import { Menu, MenuButton } from "@headlessui/react";
+import { useAuth } from "~/context/AuthContext";
+import { useDraft } from "~/context/DraftContext";
+import { useIsMobile } from "../../hooks/useIsMobile";
+import { useResource } from "../../hooks/useResource";
+import { getClaims } from "../../utils/api/claims";
+import { getUserRole } from "../../utils/api/users";
+import { MenuItems } from "../ui/Menu";
+import { useConnectGoogle } from "../useConnectGoogle";
+import { type Schedules, useSchedules } from "../useSchedules";
+import UserMenu from "../UserMenu";
+
+type AccountContextType = {
+  schedules: Schedules;
+  google: ReturnType<typeof useConnectGoogle>;
+  canManage: boolean;
+  /** How many people wait for an answer to run a club or course. */
+  requests: number;
+  /** After one was answered. */
+  recount: () => void;
+};
+
+const loadClaims = async (key: string) => (key ? getClaims() : []);
+
+/** Null for someone who is not signed in. */
+const AccountContext = createContext<AccountContextType | null>(null);
+
+/** The person's schedules and settings, whose menus are in other places on a phone. Their dialogs are here. */
+export function AccountProvider({ children }: { children: ReactNode }) {
+  const { dbUser } = useAuth();
+  const schedules = useSchedules();
+  const google = useConnectGoogle();
+  const [runsSome, setRunsSome] = useState(false);
+  const canManage = runsSome || dbUser?.is_site_admin === true;
+  const { data: claims, retry: recount } = useResource(loadClaims, canManage ? "claims" : "");
+  const requests = claims?.length ?? 0;
+
+  useEffect(() => {
+    getUserRole()
+      .then(({ is_manager, is_admin }) => setRunsSome(is_manager || is_admin))
+      .catch((error) => {
+        console.error("Failed to load role:", error);
+        // Managing loads the role again, and says so if that fails.
+        setRunsSome(true);
+      });
+  }, []);
+
+  return (
+    <AccountContext.Provider value={{ schedules, google, canManage, requests, recount }}>
+      {children}
+      {schedules.dialog}
+      {google.modals}
+    </AccountContext.Provider>
+  );
+}
+
+const nothing = () => undefined;
+
+export const useRecountRequests = () => useContext(AccountContext)?.recount ?? nothing;
+
+/** At the bottom of the sidebar. */
+export function Account() {
+  const account = useContext(AccountContext);
+  const { start } = useDraft();
+  if (!account) return null;
+  const { schedules, google, canManage, requests } = account;
+  return (
+    <div className="mt-auto flex items-center justify-between gap-3 pb-1.5 pt-5 text-12 text-faint">
+      {!schedules.isLoading && (
+        <Menu>
+          <MenuButton
+            aria-label={schedules.name && `Schedule: ${schedules.name}`}
+            className="min-w-0 truncate rounded hover:text-ink"
+          >
+            {schedules.name ?? "Schedules"}
+          </MenuButton>
+          <MenuItems align="start">
+            <div className="w-56">{schedules.items}</div>
+          </MenuItems>
+        </Menu>
+      )}
+      <span className="ml-auto flex">
+        <UserMenu
+          canManage={canManage}
+          requests={requests}
+          onHost={() => start()}
+          google={google}
+        />
+      </span>
+    </div>
+  );
+}
+
+/** For the end of the title row of a page. Shows nothing beside a sidebar, which has the same. */
+export function PhoneAccount() {
+  const account = useContext(AccountContext);
+  const { start } = useDraft();
+  const isMobile = useIsMobile();
+  if (!account || !isMobile) return null;
+  const { schedules, google, canManage, requests } = account;
+  return (
+    <UserMenu
+      canManage={canManage}
+      requests={requests}
+      onHost={() => start()}
+      google={google}
+      schedules={schedules.items}
+    />
+  );
+}

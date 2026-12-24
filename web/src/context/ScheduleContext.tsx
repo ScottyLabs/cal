@@ -13,12 +13,11 @@ import { useAuth } from "~/context/AuthContext";
 import { useToast } from "~/context/ToastContext";
 import { Course, Club } from "~/app/utils/types";
 import { chooseSection, getSchedule } from "~/app/utils/api/schedules";
-import { assignOrgColors } from "~/app/utils/orgColors";
+import { assignOrgColors, savedColors, saveColors } from "~/app/utils/orgColors";
 import { addOrgToSchedule, removeOrgFromSchedule, shortName } from "~/app/utils/api/organizations";
 
 /** What `currentScheduleId` is after the last schedule was deleted. */
 const NO_SCHEDULE = -1;
-const HIDDEN = "hidden";
 
 type Orgs = { courses: Course[]; clubs: Club[] };
 type Loaded = Orgs & { chosenId: number | null; id: number | null };
@@ -34,9 +33,6 @@ type ScheduleContextType = Orgs & {
   followed: Set<number>;
   /** The color of each of them, by id. */
   colors: Map<number, string>;
-  /** Those the calendar leaves out for now. */
-  hidden: Set<number>;
-  setHidden: (orgId: number, hidden: boolean) => void;
   /** Both save the change, and undo it and say so when that fails. */
   follow: (orgId: number) => Promise<void>;
   unfollow: (orgId: number) => Promise<void>;
@@ -54,20 +50,15 @@ async function fetchSchedule(chosenId: number | null) {
 }
 
 export const ScheduleProvider = ({ children }: { children: ReactNode }) => {
-  const { isSignedIn } = useAuth();
+  const { isSignedIn, signIn } = useAuth();
   const toast = useToast();
   const [chosenId, setChosenId] = useState<number | null>(null);
   const [loaded, setLoaded] = useState<Loaded>();
   const [loadFailed, setLoadFailed] = useState(false);
   // "schedule/org" of what was removed here, which `loaded` can still hold.
   const [removed, setRemoved] = useState<string[]>([]);
-  const [hidden, setHiddenIds] = useState(new Set<number>());
   const chosen = useRef<number | null>(null);
   const latest = useRef<Promise<Loaded | undefined>>(undefined);
-
-  useEffect(() => {
-    setHiddenIds(new Set(JSON.parse(localStorage.getItem(HIDDEN) ?? "[]") as number[]));
-  }, []);
 
   const load = useCallback((): Promise<Loaded | undefined> => {
     const id = chosen.current;
@@ -85,7 +76,7 @@ export const ScheduleProvider = ({ children }: { children: ReactNode }) => {
         console.error("Failed to load the schedule", error);
         setLoadFailed(true);
         toast({
-          message: "Could not load your schedule",
+          message: "Couldn't load your schedule",
           action: { label: "Try again", onClick: () => void load() },
         });
         return undefined;
@@ -101,7 +92,7 @@ export const ScheduleProvider = ({ children }: { children: ReactNode }) => {
 
   const schedule = loaded?.chosenId === chosenId ? loaded : undefined;
   const failed = loadFailed && !schedule;
-  const loading = !schedule && !failed && chosenId !== NO_SCHEDULE;
+  const loading = isSignedIn && !schedule && !failed && chosenId !== NO_SCHEDULE;
   const currentScheduleId = schedule ? schedule.id : chosenId;
   const { courses, clubs } = useMemo(() => {
     if (!schedule) return NO_ORGS;
@@ -124,19 +115,17 @@ export const ScheduleProvider = ({ children }: { children: ReactNode }) => {
     [courses, clubs],
   );
 
-  const colors = useMemo(() => assignOrgColors([...followed]), [followed]);
-
-  const setHidden = useCallback((orgId: number, isHidden: boolean) => {
-    setHiddenIds((prev) => {
-      const next = new Set(prev);
-      if (isHidden) next.add(orgId);
-      else next.delete(orgId);
-      localStorage.setItem(HIDDEN, JSON.stringify([...next]));
-      return next;
-    });
-  }, []);
+  const colors = useMemo(
+    () => (followed.size > 0 ? assignOrgColors([...followed], savedColors()) : new Map()),
+    [followed],
+  );
+  useEffect(() => {
+    // Of all schedules, so that a course looks the same in each.
+    if (colors.size > 0) saveColors(new Map([...savedColors(), ...colors]));
+  }, [colors]);
 
   const follow = async (orgId: number) => {
+    if (!isSignedIn) return signIn();
     if (loading || failed) return;
     // Someone who deleted their last schedule needs a new one first.
     if (!schedule?.id) {
@@ -147,15 +136,13 @@ export const ScheduleProvider = ({ children }: { children: ReactNode }) => {
       await addOrgToSchedule(schedule.id, orgId);
     } catch {
       toast({
-        message: "Could not follow it",
+        message: "Couldn't follow. Try again.",
         action: { label: "Try again", onClick: () => void follow(orgId) },
       });
       return;
     }
     await load();
     setRemoved((prev) => prev.filter((key) => key !== `${schedule.id}/${orgId}`));
-    // It can have been here before, hidden.
-    setHidden(orgId, false);
   };
 
   const unfollow = async (orgId: number) => {
@@ -171,7 +158,7 @@ export const ScheduleProvider = ({ children }: { children: ReactNode }) => {
     takeOut();
     const removal = removeOrgFromSchedule(scheduleId, orgId).catch(() => {
       putBack();
-      toast({ message: `Could not unfollow ${name}` });
+      toast({ message: `Couldn't unfollow ${name}` });
     });
     const undo = async () => {
       putBack();
@@ -185,7 +172,7 @@ export const ScheduleProvider = ({ children }: { children: ReactNode }) => {
         }
       } catch {
         takeOut();
-        toast({ message: `Could not follow ${name} again` });
+        toast({ message: `Couldn't undo. Follow ${name} again.` });
         return;
       }
       // Adding another org meanwhile may have loaded the schedule without this one.
@@ -209,8 +196,6 @@ export const ScheduleProvider = ({ children }: { children: ReactNode }) => {
         reloadSchedule,
         followed,
         colors,
-        hidden,
-        setHidden,
         follow,
         unfollow,
       }}

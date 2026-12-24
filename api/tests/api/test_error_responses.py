@@ -1,21 +1,17 @@
 """Bad ids are routing 404s, and 500 bodies do not carry exception text."""
 
-import pytest
 import requests
 
-from tests.api.conftest import BOB, SITE_ADMIN
+from tests.api.conftest import BOB
 
 
-@pytest.mark.parametrize("path", ["/api/events/abc", "/api/events/abc/tags"])
-def test_non_numeric_event_id_is_404(client, world, bearer, mocker, path):
+def test_non_numeric_event_id_is_404(client, world, bearer, mocker):
     lookup = mocker.patch("app.api.events.get_event_by_id")
-    tags = mocker.patch("app.api.events.get_tags_by_event")
 
-    resp = client.get(path, headers=bearer(**BOB))
+    resp = client.get("/api/events/abc", headers=bearer(**BOB))
 
     assert resp.status_code == 404
     lookup.assert_not_called()
-    tags.assert_not_called()
 
 
 def test_500_body_hides_exception_text(client, world, bearer, mocker):
@@ -29,47 +25,6 @@ def test_500_body_hides_exception_text(client, world, bearer, mocker):
     assert resp.status_code == 500
     assert resp.get_json() == {"error": "Internal server error"}
     assert "relation" not in resp.get_data(as_text=True)
-
-
-def test_unknown_category_is_404(client, world):
-    resp = client.get("/api/events/999999/category")
-    assert resp.status_code == 404
-    assert resp.get_json() == {"error": "Category not found"}
-
-    resp = client.get(f"/api/events/{world['cat1']}/category")
-    assert resp.status_code == 200
-    assert resp.get_json()["name"] == "General"
-
-
-@pytest.mark.parametrize(
-    "path, body",
-    [
-        (
-            "create_single_event_occurrence",
-            {
-                "org_id": 1,
-                "category_id": 1,
-                "title": "t",
-                "end_datetime": "2026-11-01T11:00:00-05:00",
-                "recurrence": "ONETIME",
-            },
-        ),
-        ("create_recurrence_rule", {"frequency": "WEEKLY", "interval": 1}),
-    ],
-)
-def test_unknown_event_is_404(client, world, bearer, path, body):
-    resp = client.post(
-        f"/api/events/{path}",
-        json={
-            "event_id": 999999,
-            "start_datetime": "2026-11-01T10:00:00-05:00",
-            **body,
-        },
-        headers=bearer(**SITE_ADMIN),
-    )
-
-    assert resp.status_code == 404
-    assert resp.get_json() == {"error": "Event not found"}
 
 
 def test_failed_google_disconnect_is_502_without_exception_text(

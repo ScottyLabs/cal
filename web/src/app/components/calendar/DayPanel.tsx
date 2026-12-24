@@ -1,0 +1,46 @@
+"use client";
+
+import { useCalendar } from "~/context/CalendarContext";
+import { useNow } from "../../hooks/useNow";
+import { dayName, formatLongDay } from "../../utils/calendarUtils";
+import { fromKey } from "../../utils/days";
+import { LoadError, Skeleton } from "../ui/States";
+import DayList from "./DayList";
+import { useWeek } from "./useWeek";
+
+/** Rows of a list that is on its way. */
+export function RowsLoading() {
+  return (
+    <div aria-busy className="space-y-[3px]">
+      {[0, 1, 2, 3].map((row) => (
+        <Skeleton key={row} className="ml-[50px] h-[49px]" />
+      ))}
+    </div>
+  );
+}
+
+/** The day in view, hour by hour. */
+export default function DayPanel() {
+  const { day } = useCalendar();
+  const { sessions, loading, failed, retry } = useWeek(day);
+  const now = useNow();
+  if (!day) return null;
+  const date = fromKey(day);
+  const name = dayName(date, now);
+  const longDay = formatLongDay(date);
+
+  return (
+    <section aria-label="Day" className="no-scrollbar h-full overflow-y-auto px-5 pb-7 pt-[17px]">
+      <h2 className="title">{name}</h2>
+      {/* "February 5" under "Friday" */}
+      <p className="mb-3.5 mt-[3px] text-muted">{longDay.replace(`${name}, `, "")}</p>
+      {failed ? (
+        <LoadError onRetry={retry}>Couldn't load your calendar.</LoadError>
+      ) : loading ? (
+        <RowsLoading />
+      ) : (
+        <DayList day={date} sessions={sessions} />
+      )}
+    </section>
+  );
+}

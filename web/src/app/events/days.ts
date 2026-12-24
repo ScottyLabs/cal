@@ -1,0 +1,105 @@
+import { dayKey, fromKey, isThisWeek } from "../utils/days";
+import { matches } from "../utils/event";
+import { groupBy } from "../utils/helpers";
+import {
+  belongsTo,
+  endOf,
+  hasHours,
+  keyOf,
+  overlapOf,
+  type Session,
+  startOf,
+} from "../utils/session";
+
+export const FILTERS = {
+  "": "All",
+  courses: "Your courses",
+  clubs: "Your clubs",
+  fits: "Fits your schedule",
+};
+export type Filter = keyof typeof FILTERS;
+
+export type Listed = {
+  session: Session;
+  /** What the person goes to at that time. */ overlap?: Session;
+};
+/** Office hours of one course: the first of the day, and how many come after it. */
+export type Help = { session: Session; more: number };
+export type Day = {
+  /** YYYY-MM-DD */
+  key: string;
+  help: Help[];
+  posters: Listed[];
+  /** What comes again and again has a poster only this week. */
+  again: Listed[];
+};
+
+type Options = {
+  /** The first day of these sessions. */
+  from: Date;
+  term: string;
+  filter: Filter;
+  /** Ids of the courses and clubs the person follows. */
+  followed: Set<number>;
+  /** What has had a poster on an earlier day, by `titleKey`. */
+  shown: Set<string>;
+};
+
+/** What began last night and is still on belongs to today. */
+function dayOf(session: Session, today: string) {
+  const day = dayKey(startOf(session));
+  return day < today ? today : day;
+}
+
+const titleKey = ({ host_id, title }: Session) => `${host_id}/${title}`;
+
+/** What is still to come, by the day it starts. What began on an earlier day and goes on is said once, apart from the days. */
+export function toDays(sessions: Session[], { from, term, filter, followed, shown }: Options) {
+  const now = new Date();
+  const today = dayKey(now);
+  const isFirst = dayKey(from) === today;
+  const going = sessions.filter((session) => session.going);
+  const seen = new Set(shown);
+
+  const isListed = (session: Session) => {
+    const isFollowed = followed.has(belongsTo(session));
+    const isHelp = session.kind === "help";
+    if (session.kind !== "event" && !isHelp) return false;
+    // A course that is only open beside the list brings its office hours too.
+    if (isHelp && !isFollowed && !session.going) return false;
+    if (filter === "courses" && !isHelp) return false;
+    if (filter === "clubs" && (isHelp || !isFollowed)) return false;
+    return endOf(session) > now && (isFirst || startOf(session) >= from) && matches(session, term);
+  };
+  const listed = sessions
+    .filter(isListed)
+    .map((session): Listed => ({ session, overlap: overlapOf(session, going) }))
+    .filter(({ overlap }) => filter !== "fits" || !overlap);
+
+  const isGoingOn = ({ session }: Listed) =>
+    !hasHours(session) && startOf(session) < fromKey(today);
+  const goingOn = listed.filter(isGoingOn);
+  const starting = listed
+    .filter((entry) => !isGoingOn(entry))
+    .sort((a, b) => Date.parse(a.session.start) - Date.parse(b.session.start));
+
+  const days = groupBy(starting, ({ session }) => dayOf(session, today)).map((entries): Day => {
+    const key = dayOf(entries[0]!.session, today);
+    const isNear = isThisWeek(fromKey(key));
+    const events = entries.filter(({ session }) => session.kind === "event");
+    const isAgain = ({ session }: Listed) => !isNear && seen.has(titleKey(session));
+    const again = events.filter(isAgain);
+    const posters = events.filter((entry) => !isAgain(entry));
+    for (const { session } of posters) seen.add(titleKey(session));
+    const help = groupBy(
+      entries.filter(({ session }) => session.kind === "help").map(({ session }) => session),
+      // Asked for on their own, each has its row.
+      (session) => (filter === "courses" ? keyOf(session) : String(belongsTo(session))),
+    ).map((ofCourse) => ({
+      session: ofCourse.find((session) => session.going) ?? ofCourse[0]!,
+      more: ofCourse.length - 1,
+    }));
+    return { key, help, posters, again };
+  });
+  return { days, goingOn, seen };
+}

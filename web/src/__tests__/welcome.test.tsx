@@ -1,109 +1,163 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { ThemeProvider } from "next-themes";
 import { beforeEach, expect, it, vi } from "vitest";
 
-import Welcome from "../app/components/Welcome";
+import FollowButton from "../app/components/FollowButton";
+import SignedOutFrame from "../app/components/frame/SignedOutFrame";
 import { api } from "../app/utils/api/api";
+import * as auth from "../context/AuthContext";
+import { useSessions } from "../context/CalendarContext";
+import { Providers } from "./test-utils";
 
-let url = new URL("http://localhost/");
+vi.hoisted(() => vi.stubEnv("TZ", "America/New_York"));
 
-vi.unmock("~/context/AuthContext");
-vi.mock("next/navigation", () => ({
-  usePathname: () => url.pathname,
-  useSearchParams: () => url.searchParams,
-}));
+vi.stubGlobal("matchMedia", () => ({ matches: false, addListener() {}, removeListener() {} }));
 
 const meeting = {
+  id: 4,
   title: "Folding night",
   start_datetime: "2027-01-22T01:00:00+00:00",
   end_datetime: "2027-01-22T02:00:00+00:00",
   is_all_day: false,
   event_timezone: "America/New_York",
   location: "See TartanConnect",
+  org_id: 9,
   org: "Origami Club",
+  org_type: "CLUB",
+  logo: "https://logo.test/origami.png",
 };
-const answers: Record<string, unknown> = {};
+const signIn = vi.fn();
+let week: unknown;
 
-function open(path: string) {
-  url = new URL(path, "http://localhost");
-  render(<Welcome />);
+function HostPage() {
+  const { loading } = useSessions("2027-01-17", "2027-01-24");
+  return (
+    <>
+      <h1>Origami Club</h1>
+      <p>{loading ? "Loading" : "Loaded"}</p>
+      <FollowButton orgId={9} name="Origami Club" />
+    </>
+  );
+}
+
+function open(address: string) {
+  window.history.replaceState(null, "", address);
+  render(
+    <ThemeProvider>
+      <Providers>
+        <SignedOutFrame>
+          <HostPage />
+        </SignedOutFrame>
+      </Providers>
+    </ThemeProvider>,
+  );
 }
 
 beforeEach(() => {
-  Object.assign(answers, {
-    "/events/campus": { start: "2027-01-20", events: [meeting] },
-    "/organizations/7/summary": { name: "Origami Club" },
-    "/organizations/courses/15-122": { number: "15-122", name: "Imperative Computation" },
-  });
+  signIn.mockReset();
+  vi.spyOn(auth, "useAuth").mockReturnValue({
+    user: null,
+    dbUser: null,
+    isSignedIn: false,
+    signIn,
+    signOut: vi.fn(),
+  } as unknown as ReturnType<typeof auth.useAuth>);
+  week = { start: "2027-01-20", events: [meeting] };
   vi.spyOn(console, "error").mockImplementation(() => undefined);
-  vi.spyOn(api, "get").mockImplementation((path) =>
-    path in answers
-      ? Promise.resolve({ data: answers[path] })
-      : Promise.reject(new Error("Network Error")),
-  );
+  vi.spyOn(api, "get")
+    .mockReset()
+    .mockImplementation((path) =>
+      path === "/events/campus" && week
+        ? Promise.resolve({ data: week })
+        : Promise.reject(new Error("Network Error")),
+    );
 });
+
+const returnTo = (link: HTMLElement) =>
+  new URL(link.getAttribute("href")!, "http://localhost").searchParams.get("returnTo");
 
 it.each([
   ["/", "/"],
   ["/events", "/events"],
-  ["/clubs/7?from=poster&n=1", "/clubs/7?from=poster&n=1"],
+  ["/manager?org=3", "/manager?org=3"],
   ["/?login_error=expired", "/"],
   ["/events?login_error=expired&n=1", "/events?n=1"],
-])("signing in from %s returns to %s", (opened, expected) => {
-  open(opened);
-  const href = screen.getByRole("link", { name: "Sign in with CMU" }).getAttribute("href")!;
-  const signIn = new URL(href, url);
-  expect(signIn.pathname).toBe("/api/auth/login");
-  expect(signIn.searchParams.get("returnTo")).toBe(expected);
+])("welcomes people at %s, and signing in returns to %s", (address, expected) => {
+  open(address);
+  expect(
+    screen.getByRole("heading", { level: 1, name: "Everything happening at CMU" }),
+  ).toBeInTheDocument();
+  const signIns = screen.getAllByRole("link", { name: /^Sign in/ });
+  expect(signIns.map(returnTo)).toEqual([expected]);
+});
+
+it.each(["/clubs/9?from=poster", "/courses/15-122", "/events/4?day=2027-01-21"])(
+  "shows the page at %s, with a way to sign in and come back",
+  (address) => {
+    open(address);
+    expect(screen.getByRole("heading", { name: "Origami Club" })).toBeInTheDocument();
+    expect(returnTo(screen.getByRole("link", { name: "Sign in" }))).toBe(address);
+  },
+);
+
+it("asks the API for nothing of a person who is not signed in, and following signs them in", () => {
+  open("/clubs/9");
+  expect(api.get).not.toHaveBeenCalled();
+  expect(screen.getByText("Loaded")).toBeInTheDocument();
+
+  fireEvent.click(screen.getByRole("button", { name: "Follow Origami Club" }));
+  expect(signIn).toHaveBeenCalled();
 });
 
 it.each([
-  ["/clubs/7", "Sign in to open Origami Club"],
-  ["/courses/15-122", "Sign in to open 15-122 Imperative Computation"],
-])("says that signing in from %s opens it", async (path, line) => {
-  open(path);
-  const name = await screen.findByText(line.replace("Sign in to open ", ""), { selector: "span" });
-  expect(name.parentElement).toHaveTextContent(line);
-});
-
-it.each([
-  ["expired", "That sign-in took too long. Please try again."],
-  ["access_denied", "Sign-in was cancelled."],
-  ["callback", "Sign-in failed. Please try again."],
+  ["expired", "Sign-in timed out. Try again."],
+  ["access_denied", "Sign-in canceled."],
+  ["callback", "Sign-in failed. Try again."],
 ])("explains the login error %s", (reason, message) => {
   open(`/?login_error=${reason}`);
   expect(screen.getByRole("alert")).toHaveTextContent(message);
 });
 
-it("shows an event on its campus day, with its host and without a placeholder location", async () => {
+it("makes a poster of each event that opens its page, on its campus day", async () => {
   open("/");
-  const event = (await screen.findByText("Folding night")).closest("li")!;
-  expect(event).toHaveTextContent("Origami Club");
-  expect(event).toHaveTextContent("8:00 - 9:00 PM");
-  expect(event).not.toHaveTextContent("TartanConnect");
   // 1 AM UTC on Friday is Thursday evening in Pittsburgh.
-  expect(event.closest("div")).toHaveTextContent(/^Thu21/);
-  expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent("Jan 20 - 26");
+  const poster = await screen.findByRole("link", {
+    name: "Folding night, Thu, Jan 21, 8 PM, Origami Club",
+  });
+  expect(poster).toHaveAttribute("href", "/events/4?day=2027-01-21");
+  expect(poster.querySelector("img")).toHaveAttribute("src", meeting.logo);
+  expect(poster).not.toHaveTextContent("TartanConnect");
+  expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent("January 20 - 26");
 });
 
-it("gives the dates of an event that lasts for days, not its hours", async () => {
-  const homecoming = {
+it("makes one poster of what is on every day", async () => {
+  const nextDay = {
     ...meeting,
-    title: "Homecoming",
-    start_datetime: "2027-01-22T05:05:00+00:00",
-    end_datetime: "2027-01-25T04:55:00+00:00",
+    start_datetime: "2027-01-23T01:00:00+00:00",
+    end_datetime: "2027-01-23T02:00:00+00:00",
   };
-  answers["/events/campus"] = { start: "2027-01-20", events: [homecoming] };
+  week = { start: "2027-01-20", events: [meeting, nextDay, { ...meeting, id: 5, title: "Gala" }] };
   open("/");
-  const event = (await screen.findByText("Homecoming")).closest("li")!;
-  expect(event).toHaveTextContent("Fri, Jan 22 - Sun, Jan 24");
+  const wall = screen.getByRole("region", { name: "On campus" });
+  expect(await within(wall).findAllByRole("link")).toHaveLength(2);
+});
+
+it("gives an event that lasts for days its date, not hours", async () => {
+  week = {
+    start: "2027-01-20",
+    events: [{ ...meeting, title: "Homecoming", end_datetime: "2027-01-25T04:55:00+00:00" }],
+  };
+  open("/");
+  expect(
+    await screen.findByRole("link", { name: "Homecoming, Thu, Jan 21, Origami Club" }),
+  ).toBeInTheDocument();
 });
 
 it.each([
   ["nothing is scheduled", { start: "2027-01-20", events: [] }],
   ["the API is down", undefined],
 ])("leaves the week out when %s, and signing in still works", async (_, answer) => {
-  if (answer) answers["/events/campus"] = answer;
-  else delete answers["/events/campus"];
+  week = answer;
   open("/");
   await waitFor(() =>
     expect(screen.queryByRole("region", { name: "On campus" })).not.toBeInTheDocument(),

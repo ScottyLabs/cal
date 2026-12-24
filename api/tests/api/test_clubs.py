@@ -54,6 +54,14 @@ def hold(db, event_factory, occurrence_factory):
     return add
 
 
+def test_counts_are_of_clubs_and_of_courses_with_classes(client, club):
+    club("Chess")
+    club("15-122 Principles", type="COURSE")
+    club("Dining", type="GROUP")
+    counts = client.get("/api/organizations/counts").get_json()
+    assert counts == {"courses": 0, "clubs": 1}
+
+
 @pytest.fixture
 def directory(client):
     def get():
@@ -99,19 +107,23 @@ def test_clubs_with_something_scheduled_come_first_then_by_name(directory, club,
         "is_all_day": False,
         "event_timezone": "America/New_York",
         "location": "Tepper 1300",
+        "repeats": None,
     }
     assert clubs[2]["next"] is None
 
 
-def test_a_club_says_what_it_is(directory, club):
+def test_a_club_says_what_it_is(directory, club, db):
     about = "The Origami Club folds paper every Monday evening."
-    club("Origami", description=f"{about}\n\nCome by.", tags=["Social"])
+    folders = club("Origami", description=f"{about}\n\nCome by.", tags=["Social"])
+    db.get(Organization, folders.id).logo_url = "https://logo.test"
+    db.commit()
     club("Quiet")
 
     origami, quiet = directory()
 
     assert (origami["about"], origami["tags"]) == (about, ["Social"])
-    assert (quiet["about"], quiet["tags"]) == (None, [])
+    assert origami["logo"] == "https://logo.test"
+    assert (quiet["about"], quiet["tags"], quiet["logo"]) == (None, [], None)
 
 
 def test_what_is_on_now_is_next_but_not_what_began_days_ago(directory, club, hold):
@@ -138,7 +150,7 @@ def test_the_number_of_queries_does_not_grow_with_the_clubs(
     queries.clear()
 
     assert len(directory()) == 5
-    assert len([query for query in queries if query.startswith("SELECT")]) == 2
+    assert len([query for query in queries if query.startswith("SELECT")]) == 3
 
 
 def test_events_of_a_switched_off_calendar_are_left_out(
@@ -161,6 +173,7 @@ def test_a_page_has_what_the_club_is_and_how_to_join(summary, club, db):
     chess = club(description="We play.", tags=["Gaming"])
     row = db.get(Organization, chess.id)
     row.website, row.join_url = "https://chess.test", "https://join.test"
+    row.logo_url = "https://logo.test"
     db.commit()
 
     assert summary(chess) == {
@@ -171,6 +184,11 @@ def test_a_page_has_what_the_club_is_and_how_to_join(summary, club, db):
         "tags": ["Gaming"],
         "website": "https://chess.test",
         "join_url": "https://join.test",
+        "managed": False,
+        "source": None,
+        "yours": False,
+        "claimed": False,
+        "logo": "https://logo.test",
         "upcoming": [],
         "past": [],
     }
@@ -190,6 +208,7 @@ def test_a_series_is_said_once_with_its_next_date(summary, club, hold):
         SATURDAY,
         2,
     )
+    assert play["day"] == SATURDAY.isoformat()
     assert play["usual_days"] == [{"day": "SA", "time": "13:00"}]
     assert play["source_url"] == "https://x.test"
     assert (last["event_id"], last["more_dates"], last["usual_days"]) == (
@@ -246,6 +265,18 @@ def test_a_recurrence_rule_says_how_the_event_repeats(
         "weekly",
         "other",
         None,
+    ]
+
+
+def test_a_meeting_posted_date_by_date_repeats_too(directory, summary, club, hold):
+    chess, party = club("Chess"), club("Party")
+    hold(chess, "Open play", -6, 1, 8)
+    hold(party, "Social", 2, 5)
+
+    assert [c["next"]["repeats"] for c in directory()] == ["weekly", "other"]
+    assert [summary(org)["upcoming"][0]["repeats"] for org in (chess, party)] == [
+        "weekly",
+        "other",
     ]
 
 

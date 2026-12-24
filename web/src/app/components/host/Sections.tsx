@@ -1,0 +1,271 @@
+"use client";
+
+import { useMemo, useRef, useState } from "react";
+import { useAuth } from "~/context/AuthContext";
+import { useCalendar, useSessions } from "~/context/CalendarContext";
+import { useSchedule } from "~/context/ScheduleContext";
+import { useChooseSection } from "../../hooks/useChooseSection";
+import { useShowClasses } from "../../hooks/useShowClasses";
+import { formatDay } from "../../utils/calendarUtils";
+import {
+  busyIn,
+  type CourseWeek,
+  helpKinds,
+  helpOnDays,
+  otherZone,
+  overlapsOf,
+  type Slot,
+  weeksOf,
+} from "../../utils/courseWeek";
+import { addDays, dayKey, fromKey, startOfWeek } from "../../utils/days";
+import { sectionName, semesterName, weekWith } from "../../utils/sections";
+import { belongsTo, startOf } from "../../utils/session";
+import type { CourseTerm, HelpHours } from "../../utils/types";
+import Button from "../ui/Button";
+import HelpFacts from "./HelpFacts";
+import type { Size } from "./HostWeek";
+import KindFact from "./KindFact";
+import SectionMap from "./SectionMap";
+import SlotOptions from "./SlotOptions";
+
+type Term = Pick<CourseTerm, "semester" | "sections">;
+
+type Props = {
+  orgId: number;
+  terms: Term[];
+  size: Size;
+  /** Office hours and tutoring of a normal week, where the course is all there is to see. */
+  help?: HelpHours[];
+};
+
+/** Every section of a course, as weeks to choose in: one for each semester, and for another campus when asked. */
+export default function Sections({ orgId, terms, size, help }: Props) {
+  const { chosenIn } = useChooseSection(orgId);
+  // The same ones as long as the course is the same, because an open slot is one of them.
+  const byTerm = useMemo(
+    () => terms.map(({ semester, sections }) => ({ semester, weeks: weeksOf(sections) })),
+    [terms],
+  );
+  const [asked, setAsked] = useState<string[]>([]);
+
+  return byTerm.flatMap(({ semester, weeks }, index) => {
+    const chosen = chosenIn(semester);
+    const isYours = ({ kinds }: CourseWeek) =>
+      kinds.some((kind) => kind.sections.some(({ name }) => chosen.includes(name)));
+    const count = ({ kinds }: CourseWeek) => kinds.flatMap((kind) => kind.sections).length;
+    const [main, ...elsewhere] = [...weeks].sort(
+      (a, b) => Number(isYours(b)) - Number(isYours(a)) || count(b) - count(a),
+    );
+    if (!main) return [];
+    const shown = [main, ...elsewhere.filter(({ campus }) => asked.includes(campus))];
+    return [
+      ...shown.map((week) => {
+        const name = [
+          terms.length > 1 && semesterName(semester),
+          week !== main && week.campus,
+          otherZone(week.timezone),
+        ];
+        return (
+          <Week
+            key={`${semester} ${week.campus}`}
+            orgId={orgId}
+            semester={semester}
+            week={week}
+            size={size}
+            name={name.filter(Boolean).join(", ") || undefined}
+            help={index === 0 && week === main ? help : undefined}
+            canLeave={terms.length > 1 && week === main}
+          />
+        );
+      }),
+      ...elsewhere
+        .filter((week) => !shown.includes(week))
+        .map(({ campus }) => (
+          <button
+            key={`${semester} ${campus}`}
+            type="button"
+            className="mt-3.5 block rounded font-medium text-muted underline-offset-[3px] hover:text-ink hover:underline max-md:py-3"
+            onClick={() => setAsked([...asked, campus])}
+          >
+            Sections in {campus}
+          </button>
+        )),
+    ];
+  });
+}
+
+type WeekProps = {
+  orgId: number;
+  semester: string;
+  week: CourseWeek;
+  size: Size;
+  /** "Spring 2027" or "Doha, GMT+3", where it is not the only one. */
+  name?: string;
+  help?: HelpHours[];
+  /** With several semesters, a course can be taken in one and not in the other. */
+  canLeave: boolean;
+};
+
+function Week({ orgId, semester, week, size, name, help, canLeave }: WeekProps) {
+  const { isSignedIn } = useAuth();
+  const { courses } = useSchedule();
+  const { day, ranges, point } = useCalendar();
+  const { choose, chosenIn } = useChooseSection(orgId);
+  const show = useShowClasses();
+  const [asked, setAsked] = useState<Slot>();
+  const opener = useRef<HTMLElement | null>(null);
+  const isPage = size === "page";
+
+  const chosen = chosenIn(semester);
+  const saved = courses
+    .find((course) => course.org_id === orgId)
+    ?.terms.find((term) => term.semester === semester);
+  const all = week.kinds.flatMap(({ sections }) => sections);
+  // Pointing at a section draws all of this again.
+  const overlaps = useMemo(() => {
+    const others = courses.filter((course) => course.org_id !== orgId);
+    const sections = week.kinds.flatMap((kind) => kind.sections);
+    return new Map(sections.map((section) => [section.name, overlapsOf(section, others)]));
+  }, [week, courses, orgId]);
+
+  // This week, or the first with classes.
+  const now = new Date();
+  const later = weekWith(all, dayKey(now));
+  const isNow = !later && all.some(({ last_day }) => last_day >= dayKey(startOfWeek(now)));
+  const sunday = startOfWeek(later ?? now);
+  const { sessions } = useSessions(isPage ? dayKey(sunday) : "", dayKey(addDays(sunday, 7)));
+  const busy = busyIn(
+    week.timezone,
+    sessions.filter((session) => belongsTo(session) !== orgId),
+  );
+
+  const helpHere = (help ?? []).filter(({ timezone }) => timezone === week.timezone);
+  const isOfficeHours = helpKinds(helpHere).every(({ label }) => label === "Office hours");
+  const choices = week.kinds.filter(({ isChoice }) => isChoice);
+  const isOpen =
+    isSignedIn &&
+    choices.some(({ sections }) => !sections.some((section) => chosen.includes(section.name)));
+  const title = name ?? (isOpen ? "Choose your section" : "Every section");
+  const when = isNow ? "This week" : isPage ? `Week of ${formatDay(sunday)}` : undefined;
+  const note = when ?? (name ? undefined : semesterName(semester));
+  const count = (kind: string) =>
+    week.kinds.find((other) => other.name === kind)?.sections.length ?? 0;
+
+  /** Highlights its classes in the week the calendar shows. */
+  const pointAt = (slot?: Slot) => {
+    if (!slot || !day) return point();
+    const start = startOfWeek(fromKey(day));
+    const names = slot.sections.map((section) => section.name);
+    const classes = Object.values(ranges)
+      .flatMap((range) => range.sessions ?? [])
+      .filter(
+        (other) =>
+          other.host_id === orgId &&
+          other.semester === semester &&
+          names.includes(other.section!) &&
+          startOf(other) >= start &&
+          startOf(other) < addDays(start, 7),
+      );
+    point(...classes);
+  };
+
+  const asks = ({ sections }: Slot) =>
+    !isSignedIn ||
+    sections.length > 1 ||
+    chosen.includes(sections[0]!.name) ||
+    overlaps.get(sections[0]!.name)!.length > 0;
+
+  const close = () => {
+    setAsked(undefined);
+    opener.current?.focus({ preventScroll: true });
+  };
+
+  const pick = (name: string) => {
+    choose(semester, name);
+    if (isSignedIn) show(all.filter((section) => section.name === name));
+  };
+
+  return (
+    <section className={isPage ? "mt-8 first:mt-0" : "mt-[26px] first:mt-0"}>
+      {(!isPage || name || !isNow) && (
+        <h2
+          className={`flex gap-3 font-semibold ${isPage ? "mb-4 text-15" : "mb-[13px] text-13 leading-[18px]"}`}
+        >
+          {title}
+          {note && <span className="ml-auto flex-shrink-0 font-normal text-faint">{note}</span>}
+        </h2>
+      )}
+      <div className={isPage ? "host-columns" : ""}>
+        <div className="min-w-0">
+          {saved?.missing.map((gone) => (
+            <p key={gone} className="mb-3 text-now">
+              {sectionName(gone)} is no longer offered
+            </p>
+          ))}
+          <div className="relative">
+            <SectionMap
+              orgId={orgId}
+              week={week}
+              size={size}
+              sunday={isPage ? sunday : undefined}
+              chosen={chosen}
+              overlaps={overlaps}
+              help={helpOnDays(helpHere)}
+              helpLabel={isOfficeHours ? "OH" : "Help"}
+              busy={busy}
+              asked={asked}
+              asks={asks}
+              onPick={(slot, block) => {
+                opener.current = block;
+                if (!asks(slot)) pick(slot.sections[0]!.name);
+                setAsked(asks(slot) && asked !== slot ? slot : undefined);
+              }}
+              onPoint={pointAt}
+            />
+            {asked && (
+              <SlotOptions
+                slot={asked}
+                week={week}
+                chosen={chosen}
+                overlaps={overlaps}
+                beside={isPage ? opener.current! : undefined}
+                onChoose={(name) => {
+                  pick(name);
+                  close();
+                }}
+                onClose={close}
+              />
+            )}
+          </div>
+        </div>
+        <div className={isPage ? "host-aside" : "mt-3.5 grid gap-0.5"}>
+          {week.kinds.map((kind) => (
+            <KindFact
+              key={kind.name}
+              size={size}
+              kind={kind}
+              week={week}
+              chosen={chosen}
+              overlaps={overlaps}
+            />
+          ))}
+          {help && <HelpFacts size={size} help={help} />}
+        </div>
+      </div>
+      {isOpen && count("Lecture") > 1 && count("Recitation") > 1 && (
+        <p className="mt-3 text-faint">Recitations are tied to a lecture. Check SIO for yours.</p>
+      )}
+      {saved && canLeave && (
+        <Button
+          variant="outline"
+          size="sm"
+          className="mt-3 aria-pressed:bg-fill-strong"
+          aria-pressed={chosen.length === 0 && !saved.needs}
+          onClick={() => choose(semester, null)}
+        >
+          Not taking this
+        </Button>
+      )}
+    </section>
+  );
+}

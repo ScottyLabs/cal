@@ -12,21 +12,23 @@ import {
 } from "react";
 import { fetchSessions, saveGoing, syncGoogle } from "~/app/utils/api/calendar";
 import { addDays, dayKey, fromKey, startOfWeek } from "~/app/utils/days";
-import {
-  type Change,
-  keyOf,
-  type Lens,
-  type Session,
-  startOf,
-  withChange,
-} from "~/app/utils/session";
+import { type Change, keyOf, type Session, withChange } from "~/app/utils/session";
+import { openOf } from "~/app/utils/open";
+import { useOpen } from "~/app/hooks/useOpen";
+import { useAuth } from "./AuthContext";
 import { useGcalEvents } from "./GCalEventsContext";
 import { useSchedule } from "./ScheduleContext";
 import { useToast } from "./ToastContext";
 
 type Range = { sessions?: Session[]; failed?: boolean };
 /** A session to change, and how. Leave out `every` to change this date only. */
-export type Step = { session: Session; going: boolean; every?: boolean };
+export type Step = {
+  session: Session;
+  going: boolean;
+  every?: boolean;
+  /** The person was told that the host will see their name. Without it, going to an event with a guest list opens it. */
+  guest_list?: true;
+};
 
 type CalendarContextType = {
   ranges: Record<string, Range>;
@@ -38,16 +40,12 @@ type CalendarContextType = {
   /** The day in view, YYYY-MM-DD, empty before the first render in the browser. */
   day: string;
   goTo: (day: Date) => void;
-  /** Goes there too, unless the calendar already shows that week or a later one. */
-  goAheadTo: (day: Date) => void;
-  lens: Lens;
-  setLens: (lens: Lens) => void;
-  showHelp: boolean;
-  setShowHelp: (show: boolean) => void;
-  selected: Session | null;
-  /** Opens its card, next to `anchor` when it is not on the calendar. */
-  select: (session: Session | null, anchor?: DOMRect) => void;
-  anchor: DOMRect | null;
+  /** The one that is open in the panel, with the latest answer about it. */
+  selected?: Session;
+  /** The course or club that is open. */
+  host?: number;
+  /** Says which course or club is open, once its page knows. */
+  setHost: (id: number | undefined) => void;
   /** The keys of what is pointed at in a list. */
   pointed: string[];
   /** Highlights these on the calendar, or nothing. */
@@ -56,13 +54,14 @@ type CalendarContextType = {
 
 const CalendarContext = createContext<CalendarContextType | null>(null);
 
-const HIDE_HELP = "hideHelp";
 const SYNC_AFTER = 1500;
 
-const toChange = ({ session, going, every }: Step): Change =>
-  every
-    ? { event_id: session.event_id, going }
-    : { event_id: session.event_id, day: session.day, going };
+const toChange = ({ session, going, every, guest_list }: Step): Change => ({
+  event_id: session.event_id,
+  going,
+  ...(!every && { day: session.day }),
+  ...(guest_list && { guest_list }),
+});
 
 const apply = (sessions: Session[], steps: Step[]) =>
   steps.reduce((all, step) => withChange(all, step.session, toChange(step)), sessions);
@@ -70,34 +69,31 @@ const apply = (sessions: Session[], steps: Step[]) =>
 export function CalendarProvider({ children }: { children: ReactNode }) {
   const { courses, clubs, followed, currentScheduleId, loading, failed, reloadSchedule } =
     useSchedule();
-  const { isGoogleConnected } = useGcalEvents();
+  const { isGoogleConnected, gcalEvents } = useGcalEvents();
+  const { isSignedIn, signIn } = useAuth();
   const toast = useToast();
+  const { open, show } = useOpen();
   const [ranges, setRanges] = useState<Record<string, Range>>({});
   const [day, setDay] = useState("");
-  const [lens, setLens] = useState<Lens>("courses");
-  const [showHelp, setShowHelpState] = useState(true);
-  const [selected, setSelected] = useState<Session | null>(null);
-  const [anchor, setAnchor] = useState<DOMRect | null>(null);
+  const [host, setHost] = useState<number>();
   const [pointed, setPointed] = useState<string[]>([]);
   // The last request for each range. A change empties it, so that an answer from before it is thrown away.
   const requests = useRef<Record<string, object>>({});
   const saving = useRef(Promise.resolve());
-  const opened = useRef<number | null>(null);
+  const synced = useRef<number | null>(null);
   const [saves, setSaves] = useState(0);
-  const ready = !loading && !failed;
+  const ready = isSignedIn && !loading && !failed;
   const hasSchedule = ready && !!currentScheduleId && currentScheduleId > 0;
-  // The page of a course that is not followed shows its sections too.
-  const visited = typeof lens === "object" && !followed.has(lens.host) ? lens.host : undefined;
+  // A course that is open but not followed shows its sections too.
+  const visited = host !== undefined && !followed.has(host) ? host : undefined;
 
   useEffect(() => {
     setDay(dayKey(new Date()));
-    setShowHelpState(!localStorage.getItem(HIDE_HELP));
   }, []);
 
   // Another schedule has other answers.
   useEffect(() => {
     setRanges({});
-    setSelected(null);
   }, [currentScheduleId]);
 
   // Every change gives a new `load`, which every open list and calendar then calls.
@@ -130,18 +126,23 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!isGoogleConnected || !hasSchedule) return;
     // The first time is for a schedule that was opened, the others for a change in it.
-    const changed = opened.current === currentScheduleId;
-    opened.current = currentScheduleId;
+    const changed = synced.current === currentScheduleId;
+    synced.current = currentScheduleId;
     const timer = setTimeout(() => {
       syncGoogle(currentScheduleId, changed).catch((error) => {
         console.error("Failed to sync with Google", error);
-        toast({ message: "Could not update Google Calendar" });
+        toast({ message: "Couldn't update Google Calendar" });
       });
     }, SYNC_AFTER);
     return () => clearTimeout(timer);
   }, [isGoogleConnected, hasSchedule, currentScheduleId, courses, clubs, saves, toast]);
 
   const go = async (...steps: Step[]) => {
+    if (!isSignedIn) return signIn();
+    const signUp = steps.find(
+      ({ session, going, guest_list }) => going && session.guest_list && !guest_list,
+    );
+    if (signUp) return show(openOf(signUp.session));
     // Someone who deleted their last schedule needs a new one first.
     if (ready && !hasSchedule) {
       window.dispatchEvent(new Event("createSchedule"));
@@ -166,7 +167,7 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
     } catch (error) {
       console.error("Failed to save what the person goes to", error);
       toast({
-        message: "Could not save that",
+        message: "Couldn't save your change",
         action: { label: "Try again", onClick: () => void go(...steps) },
       });
     }
@@ -178,35 +179,26 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
   const refresh = useCallback(() => setSaves((n) => n + 1), []);
 
   const goTo = useCallback((date: Date) => setDay(dayKey(date)), []);
-  const goAheadTo = useCallback(
-    (date: Date) => setDay((prev) => (prev < dayKey(startOfWeek(date)) ? dayKey(date) : prev)),
-    [],
-  );
-
-  const setShowHelp = useCallback((show: boolean) => {
-    setShowHelpState(show);
-    if (show) localStorage.removeItem(HIDE_HELP);
-    else localStorage.setItem(HIDE_HELP, "1");
-  }, []);
-
-  const select = useCallback((session: Session | null, from?: DOMRect) => {
-    setSelected(session);
-    setAnchor(from ?? null);
-    if (session) setDay(dayKey(startOf(session)));
-  }, []);
-
   const point = useCallback((...sessions: Session[]) => setPointed(sessions.map(keyOf)), []);
 
-  // The open one with the latest answer about it.
-  const current = useMemo(() => {
-    if (!selected) return null;
-    const key = keyOf(selected);
+  const wanted = open && ("event" in open ? open.event : "id" in open ? open.id : undefined);
+  const wantedDay = open && "day" in open ? open.day : undefined;
+  const selected = useMemo(() => {
+    if (wanted === undefined || open?.kind === "club") return undefined;
+    if (open?.kind === "own") return gcalEvents.find(({ event_id }) => event_id === wanted);
     for (const { sessions } of Object.values(ranges)) {
-      const found = sessions?.find((session) => keyOf(session) === key);
+      const found = sessions?.find(
+        (s) => s.event_id === wanted && (!wantedDay || s.day === wantedDay),
+      );
       if (found) return found;
     }
-    return selected;
-  }, [selected, ranges]);
+    return undefined;
+  }, [open, wanted, wantedDay, ranges, gcalEvents]);
+
+  // What is opened from a list or a link can be in another week.
+  useEffect(() => {
+    if (wantedDay) setDay(wantedDay);
+  }, [wanted, wantedDay]);
 
   return (
     <CalendarContext.Provider
@@ -217,14 +209,9 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
         refresh,
         day,
         goTo,
-        goAheadTo,
-        lens,
-        setLens,
-        showHelp,
-        setShowHelp,
-        selected: current,
-        select,
-        anchor,
+        selected,
+        host,
+        setHost,
         pointed,
         point,
       }}
@@ -242,8 +229,9 @@ export function useCalendar() {
 
 const NONE: Session[] = [];
 
-/** What is on from `start` up to `end` (YYYY-MM-DD): everything relevant to the person, and their own Google events. Loads it if needed. */
+/** What is on from `start` up to `end` (YYYY-MM-DD): everything relevant to the person, and their own Google events. Loads it if needed. Nothing for someone who is not signed in. */
 export function useSessions(start: string, end: string) {
+  const { isSignedIn } = useAuth();
   const { ranges, load } = useCalendar();
   const { gcalEvents } = useGcalEvents();
   const range = ranges[`${start}/${end}`];
@@ -264,17 +252,17 @@ export function useSessions(start: string, end: string) {
 
   return {
     sessions,
-    loading: !range,
+    loading: isSignedIn && !range,
     failed: !!range?.failed,
     retry: () => void load(start, end),
   };
 }
 
-/** Sets what the calendar shows while this page is open. */
-export function useLens(lens: Lens) {
-  const { setLens } = useCalendar();
-  const host = typeof lens === "object" ? lens.host : undefined;
+/** The course or club of this panel or page, whose events the calendar then all shows. */
+export function useOpenHost(id: number | undefined) {
+  const { setHost } = useCalendar();
   useEffect(() => {
-    setLens(host === undefined ? lens : { host });
-  }, [setLens, host, host === undefined ? lens : ""]);
+    setHost(id);
+    return () => setHost(undefined);
+  }, [setHost, id]);
 }

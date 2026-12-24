@@ -1,20 +1,20 @@
+import type { Metadata } from "next";
 import Link from "next/link";
-
 import { buttonClass } from "@components/ui/Button";
+
+export const metadata: Metadata = { title: "Page not found" };
 
 export default function NotFound() {
   return (
-    <div className="px-4 py-6 md:px-6">
-      <h1 className="text-xl font-medium">Page not found</h1>
-      <p className="mt-1 text-sm text-muted">The link may be old, or the address mistyped.</p>
-      <div className="mt-4 flex gap-2">
-        <Link href="/" className={buttonClass()}>
-          Home
-        </Link>
-        <Link href="/events" className={buttonClass()}>
-          Events
-        </Link>
-      </div>
+    <div className="px-5 py-8 max-md:px-[18px] md:px-10 md:py-12">
+      <p aria-hidden className="num text-[120px] leading-[0.85] tracking-tighter md:text-[200px]">
+        404
+      </p>
+      <h1 className="title mt-5">Page not found</h1>
+      <p className="mt-1 text-muted">This page may have moved, or the link is incorrect.</p>
+      <Link href="/" className={`${buttonClass({ variant: "primary" })} mt-5`}>
+        Go to calendar
+      </Link>
     </div>
   );
 }

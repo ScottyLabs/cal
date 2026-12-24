@@ -17,7 +17,7 @@ export default function HostFields({ categories, value, onChange, error }: Props
   const calendars = categories.filter((c) => c.org_id === value?.org_id);
 
   return (
-    <div className={calendars.length > 1 ? "grid gap-4 sm:grid-cols-2" : ""}>
+    <div className={calendars.length > 1 ? "grid gap-4 md:grid-cols-2" : ""}>
       <Field label="Host" error={error}>
         {(control) => (
           <select
@@ -26,7 +26,7 @@ export default function HostFields({ categories, value, onChange, error }: Props
             value={value?.org_id ?? ""}
             onChange={(e) => onChange(categories.find((c) => String(c.org_id) === e.target.value))}
           >
-            {!value && <option value="">Choose who hosts it</option>}
+            {!value && <option value="">Select a host</option>}
             {hosts.map(([id, name]) => (
               <option key={id} value={id}>
                 {name}

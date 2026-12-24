@@ -1,15 +1,6 @@
 from app.models.models import Category, Organization
 
 
-def category_to_dict(category):
-    return {
-        "id": category.id,
-        "name": category.name,
-        "org_id": category.org_id,
-        "created_at": category.created_at.isoformat() if category.created_at else None,
-    }
-
-
 def category_organization_to_dict(category, organization):
     return {
         "id": category.id,
@@ -38,20 +29,6 @@ def create_category(db, org_id: int, name: str):
     return category
 
 
-def get_category_by_id(db, category_id: int):
-    """
-    Retrieve a category by its ID.
-
-    Args:
-        db: Database session.
-        category_id: ID of the category.
-
-    Returns:
-        The Category object if found, otherwise None.
-    """
-    return db.query(Category).filter(Category.id == category_id).first()
-
-
 def get_categories_by_org_id(db, org_id: int):
     """
     Retrieve all categories for an organization.
@@ -64,6 +41,15 @@ def get_categories_by_org_id(db, org_id: int):
         List of Category objects for the organization.
     """
     return db.query(Category).filter(Category.org_id == org_id).all()
+
+
+def get_or_create_categories(db, org_id: int):
+    """The categories of an organization, with one to start with if it has none."""
+    categories = get_categories_by_org_id(db, org_id)
+    if not categories:
+        categories = [create_category(db, org_id=org_id, name="Main")]
+        db.flush()
+    return categories
 
 
 def delete_category(db, category_id: int):

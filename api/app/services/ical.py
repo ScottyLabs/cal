@@ -38,7 +38,7 @@ from app.utils.date import (
 
 LOOKAHEAD_DAYS = 180  # window for generating occurrences
 MAX_REDIRECTS = 5
-SECRET_LINK_MESSAGE = "That is the calendar's secret address, and anyone who has it can read the calendar. Make the calendar public and use its public address."
+SECRET_LINK_MESSAGE = "This is a secret link that gives access to a private calendar. Make the calendar public and use its public link."
 
 
 def _text(component, key: str) -> str:
@@ -105,9 +105,7 @@ def _parse_ical(ical_text: str) -> Calendar:
     try:
         return Calendar.from_ical(ical_text)
     except Exception:
-        raise ICalFetchError(
-            "ICAL_PARSE_ERROR", "That link does not lead to a calendar."
-        )
+        raise ICalFetchError("ICAL_PARSE_ERROR", "This link isn't a calendar.")
 
 
 def _group_by_uid(cal: Calendar) -> Dict[str, List]:
@@ -666,28 +664,28 @@ def _fetch_ics_text(ical_text_or_url: str) -> str:
             if "text/html" in content_type:
                 raise ICalFetchError(
                     "ICAL_NOT_ICS",
-                    "That link opens a web page, not a calendar.",
+                    "This link opens a web page, not a calendar.",
                 )
             return r.text
         except HTTPError as e:
             if e.response.status_code in (401, 403, 404):
                 raise ICalFetchError(
                     "ICAL_NOT_PUBLIC",
-                    "That calendar is private, or the link is wrong. In Google Calendar, open its settings and turn on Make available to public.",
+                    "This calendar is private or the link is wrong. In Google Calendar settings, turn on Make available to public.",
                 )
             raise ICalFetchError(
                 "ICAL_HTTP_ERROR",
-                "The calendar's website is not answering. Try again in a few minutes.",
+                "The calendar's website isn't responding. Try again in a few minutes.",
             )
         except Timeout:
             raise ICalFetchError(
                 "ICAL_TIMEOUT",
-                "The calendar's website took too long to answer. Try again in a few minutes.",
+                "The calendar's website took too long to respond. Try again in a few minutes.",
             )
         except RequestException:
             raise ICalFetchError(
                 "ICAL_CONNECTION_ERROR",
-                "Nothing answers at that link. Check it for typos.",
+                "Couldn't reach this link. Check it for typos.",
             )
     # Fallback: treat as raw text
     return s
@@ -729,10 +727,6 @@ def _is_all_day_component(component) -> bool:
         return False
     params = getattr(dtstart, "params", {})
     return params.get("VALUE") == "DATE"
-
-
-def _looks_like_date(val) -> bool:
-    return isinstance(val, date) and not isinstance(val, datetime)
 
 
 def _pick_base_component(bases: List):

@@ -1,0 +1,214 @@
+/* A poster as wide as a television, read from across a hall. Its sizes are shares of its width. */
+.screen {
+  --paper: #111215;
+  --text: #f3ead2;
+  --second: #b9b2a0;
+  --rule: rgb(243 234 210 / 0.2);
+  background: var(--paper);
+  color: var(--text);
+  font-size: 1.1vw;
+  line-height: 1.25;
+  grid-template-columns: 47% minmax(0, 1fr);
+  @apply grid h-full overflow-hidden;
+}
+
+.screen-campus {
+  @apply relative overflow-hidden;
+}
+
+.screen-map {
+  @apply absolute inset-0 h-full w-full;
+}
+
+.screen-map path {
+  fill: #292b31;
+  transition: fill 0.5s;
+}
+
+.screen-map .is-on {
+  fill: color-mix(in oklab, var(--ink-of) 48%, var(--paper));
+}
+
+.screen-map .is-chosen {
+  fill: var(--ink-of);
+}
+
+.screen-clock {
+  left: 3vw;
+  top: 2.4vw;
+  gap: 1.3vw;
+  @apply absolute flex items-end;
+}
+
+.screen-clock time {
+  font-size: 8.6vw;
+  line-height: 0.78;
+  font-stretch: 78%;
+  @apply font-bold tracking-tighter;
+}
+
+.screen-clock span {
+  font-size: 1.45vw;
+  line-height: 1.2;
+  color: var(--second);
+}
+
+.screen-list {
+  padding: 2.4vw 3vw 2vw 1vw;
+  @apply flex min-h-0 flex-col;
+}
+
+.screen-list h1 {
+  font-size: 1.45vw;
+  margin-bottom: 1.1vw;
+  color: var(--second);
+  @apply font-medium;
+}
+
+.screen-empty {
+  font-size: 3vw;
+  line-height: 1.1;
+  font-stretch: 88%;
+  @apply font-bold tracking-snug;
+}
+
+.screen-list ul {
+  @apply flex min-h-0 flex-1 flex-col;
+}
+
+.screen-list li {
+  grid-template-columns: 7.2vw minmax(0, 1fr) 14.5vw;
+  column-gap: 1vw;
+  border-top: 1px solid var(--rule);
+  margin: 0 -1vw;
+  padding: 0 1vw;
+  max-height: 6.4vw;
+  transition:
+    background 0.4s,
+    color 0.4s;
+  @apply grid flex-1 items-center;
+}
+
+.screen-list time {
+  font-size: 3vw;
+  line-height: 1;
+  font-stretch: 78%;
+  color: var(--ink-of);
+  transition: color 0.4s;
+  @apply font-bold tracking-tight;
+}
+
+.screen-list b {
+  font-size: 1.75vw;
+  line-height: 1.12;
+  font-stretch: 88%;
+  @apply block truncate font-bold tracking-snug;
+}
+
+.screen-list strong {
+  font-size: 1.2vw;
+  @apply block truncate font-semibold;
+}
+
+.screen-list span {
+  color: var(--second);
+  transition: color 0.4s;
+  @apply block truncate;
+}
+
+.screen-list .is-chosen {
+  background: var(--ink-of);
+  color: var(--paper);
+}
+
+.screen-list .is-chosen :is(time, span) {
+  color: var(--paper);
+}
+
+.screen-list footer {
+  gap: 1.3vw;
+  margin-top: 1.4vw;
+  padding-top: 1.4vw;
+  border-top: 1px solid var(--rule);
+  @apply flex items-end;
+}
+
+.screen-list footer svg {
+  width: 7.4vw;
+  height: 7.4vw;
+}
+
+.screen-list footer a {
+  @apply ml-auto font-semibold;
+}
+
+/* On a phone or a tall screen, the map is above the list. */
+@media (max-aspect-ratio: 1/1) {
+  .screen {
+    font-size: 3.4vw;
+    grid-template-columns: minmax(0, 1fr);
+    @apply block overflow-y-auto;
+  }
+
+  .screen-campus {
+    height: 100vw;
+  }
+
+  .screen-clock {
+    left: 5vw;
+    top: 5vw;
+    gap: 3vw;
+  }
+
+  .screen-clock time {
+    font-size: 17vw;
+  }
+
+  .screen-clock span,
+  .screen-list h1 {
+    font-size: 3.8vw;
+  }
+
+  .screen-list {
+    padding: 5vw;
+  }
+
+  .screen-list h1 {
+    margin-bottom: 3vw;
+  }
+
+  .screen-list li {
+    grid-template-columns: 17vw minmax(0, 1fr);
+    margin: 0 -5vw;
+    padding: 3vw 5vw;
+    max-height: none;
+  }
+
+  .screen-list li div:last-child {
+    grid-column: 2;
+  }
+
+  .screen-list time,
+  .screen-empty {
+    font-size: 6.6vw;
+  }
+
+  .screen-list b {
+    font-size: 4.6vw;
+  }
+
+  .screen-list strong {
+    font-size: 3.6vw;
+  }
+
+  /* Whoever has a phone in hand is there already. */
+  .screen-list footer svg {
+    @apply hidden;
+  }
+
+  .screen-list footer {
+    gap: 3vw;
+    margin-top: 3vw;
+    padding-top: 4vw;
+  }
+}

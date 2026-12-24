@@ -2,16 +2,26 @@
 
 import { useState } from "react";
 import { useSchedule } from "~/context/ScheduleContext";
+import { useHostColor } from "../hooks/useOrgColors";
 import { shortName } from "../utils/api/organizations";
+import { hostStyle } from "../utils/orgColors";
 import Button from "./ui/Button";
+import Icon from "./ui/Icon";
 
-type Props = { orgId: number; name: string; /** The main action of the page. */ primary?: boolean };
+type Props = {
+  orgId: number;
+  name: string;
+  /** The main action of its page or panel, as wide as its box. */
+  primary?: boolean;
+};
 
-/** Follows a course or club, or stops. */
+/** Follows a course or club, or stops. In a list it is only a word. */
 export default function FollowButton({ orgId, name, primary = false }: Props) {
   const { followed, loading, failed, follow, unfollow } = useSchedule();
+  const color = useHostColor()(orgId);
   const [saving, setSaving] = useState(false);
   const isFollowed = followed.has(orgId);
+  const label = isFollowed ? "Following" : "Follow";
 
   const toggle = async () => {
     setSaving(true);
@@ -19,20 +29,33 @@ export default function FollowButton({ orgId, name, primary = false }: Props) {
     setSaving(false);
   };
 
-  const [follows, followable] = primary
-    ? (["outline", "primary"] as const)
-    : (["quiet", "neutral"] as const);
-
+  const props = {
+    disabled: loading || failed || saving,
+    "aria-pressed": isFollowed,
+    "aria-label": `${label} ${shortName(name)}`,
+    onClick: () => void toggle(),
+  };
+  if (primary) {
+    return (
+      <Button
+        variant={isFollowed ? "host" : "primary"}
+        size="lg"
+        className="w-full"
+        style={hostStyle(color)}
+        {...props}
+      >
+        {isFollowed && <Icon name="check" />}
+        {label}
+      </Button>
+    );
+  }
   return (
-    <Button
-      variant={isFollowed ? follows : followable}
-      className="max-md:h-11"
-      disabled={loading || failed || saving}
-      aria-pressed={isFollowed}
-      aria-label={`${isFollowed ? "Following" : "Follow"} ${shortName(name)}`}
-      onClick={() => void toggle()}
+    <button
+      type="button"
+      className="tap rounded text-13 font-semibold text-faint hover:text-ink disabled:opacity-50 aria-pressed:text-ink"
+      {...props}
     >
-      {isFollowed ? "Following" : "Follow"}
-    </Button>
+      {label}
+    </button>
   );
 }

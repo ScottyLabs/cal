@@ -1,12 +1,12 @@
 import type { EventType } from "../types/EventType";
-import { isPlace } from "../components/LocationLink";
+import { placeText } from "./places";
 import { onSameDay, type Session } from "./session";
 
-export const isFromCatalog = (event: Pick<EventType, "source_url">) =>
+const isFromCatalog = (event: Pick<EventType, "source_url">) =>
   !!event.source_url?.includes("/SOCServlet/");
 
 // Feeds and the course catalog are where an event was imported from, not a page about it.
-export const hasPage = (event: EventType) =>
+export const hasPage = (event: { source_url?: string | null }) =>
   /^https?:\/\/(?!.*(\.ics\b|\/SOCServlet\/))/i.test(event.source_url ?? "");
 
 export type ListedEvent = Pick<
@@ -22,7 +22,8 @@ export type ListedEvent = Pick<
   | "org"
   | "org_type"
   | "source_url"
->;
+  | "poster"
+> & { /** Of the club that holds it. */ logo?: string | null };
 
 /** An event of a search or a list, until the calendar has loaded its week and knows more. */
 export function toSession(event: ListedEvent): Session {
@@ -41,11 +42,14 @@ export function toSession(event: ListedEvent): Session {
     location: event.location,
     host_id: hostId,
     host: event.org ?? "",
+    logo: event.logo,
+    poster: event.poster,
     kind: section ? "class" : isCourse ? "help" : "event",
     repeats: null,
     going: false,
     every: false,
     section,
+    campus: section && event.location,
     ...(isCourse && !section && { course_id: hostId }),
   });
 }
@@ -59,12 +63,6 @@ export function plainText(description: string) {
   return new DOMParser().parseFromString(html, "text/html").body.textContent?.trim() ?? "";
 }
 
-const ONLINE = /^(virtual|online|remote|zoom)\b/i;
-
-/** Its place or that it is online, and nothing where an import only has a placeholder. */
-export const placeOf = ({ location }: Session) =>
-  isPlace(location) || ONLINE.test(location) ? location : "";
-
 const wordsOf = (text: string) =>
   text
     .normalize("NFD")
@@ -75,6 +73,10 @@ const wordsOf = (text: string) =>
 
 /** Whether every word of `term` starts a word of the title, host or place. Case, accents and apostrophes do not matter. */
 export function matches(session: Session, term: string) {
-  const words = wordsOf(`${session.title} ${session.host} ${placeOf(session)}`);
+  const place = placeText(session.location);
+  // "DH 1211" is also found as "Doherty Hall 1211", when that is how it was written.
+  const words = wordsOf(
+    `${session.title} ${session.host} ${place && `${place} ${session.location}`}`,
+  );
   return wordsOf(term).every((wanted) => words.some((word) => word.startsWith(wanted)));
 }

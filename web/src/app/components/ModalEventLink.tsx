@@ -56,11 +56,11 @@ export default function ModalEventLink({ categories, selectedCategory, onClose }
       setStep(
         found.events
           ? { name: "found", found }
-          : { name: "link", error: "That calendar has no events from the past year or later." },
+          : { name: "link", error: "This calendar has no recent or upcoming events." },
       );
     } catch (err) {
       console.error("Failed to read the calendar:", err);
-      setStep({ name: "link", error: reason(err, "Could not read that calendar. Try again.") });
+      setStep({ name: "link", error: reason(err, "Couldn't load this calendar. Try again.") });
     }
   };
 
@@ -71,7 +71,7 @@ export default function ModalEventLink({ categories, selectedCategory, onClose }
       setStep({ name: "importing", found, sourceId: data.calendar_source_id });
     } catch (err) {
       console.error("Failed to start the import:", err);
-      setStep({ name: "found", found, error: "Could not import the events. Try again." });
+      setStep({ name: "found", found, error: "Couldn't import events. Try again." });
     }
   };
 
@@ -86,7 +86,7 @@ export default function ModalEventLink({ categories, selectedCategory, onClose }
             refresh();
           }
           if (status === "error") {
-            setStep({ name: "found", found, error: "The import failed. No events were added." });
+            setStep({ name: "found", found, error: "Import failed. No events were added." });
           }
         })
         // The import goes on without us, so ask again.
@@ -99,7 +99,7 @@ export default function ModalEventLink({ categories, selectedCategory, onClose }
   const enteringLink = step.name === "link" || step.name === "checking";
   const linkError =
     step.name === "link" && showErrors
-      ? (step.error ?? (link.trim() ? undefined : "Paste the calendar's link."))
+      ? (step.error ?? (link.trim() ? undefined : "Enter a calendar link."))
       : undefined;
 
   const footer = enteringLink ? (
@@ -111,7 +111,7 @@ export default function ModalEventLink({ categories, selectedCategory, onClose }
         form="import-form"
         disabled={step.name === "checking"}
       >
-        {step.name === "checking" ? "Looking..." : "Find events"}
+        {step.name === "checking" ? "Loading..." : "Find events"}
       </Button>
     </>
   ) : step.name === "done" ? (
@@ -134,7 +134,7 @@ export default function ModalEventLink({ categories, selectedCategory, onClose }
   );
 
   return (
-    <Modal show onClose={onClose} title="Import calendar" footer={footer}>
+    <Modal show onClose={onClose} title="Link a calendar" footer={footer}>
       {enteringLink ? (
         <form
           id="import-form"
@@ -142,13 +142,13 @@ export default function ModalEventLink({ categories, selectedCategory, onClose }
           className="flex flex-col gap-4"
           onSubmit={(e) => void look(e)}
         >
-          <p className="text-sm text-muted">
-            Copies the events of a public calendar here, and reads it again every few hours.
+          <p className="text-muted">
+            Import events from a public calendar. Changes sync every few hours.
           </p>
           <Field
             label="Calendar link"
             error={linkError}
-            hint="In Google Calendar, open the calendar's settings, turn on Make available to public, and copy its link."
+            hint="In your Google Calendar settings, turn on Make available to public, then copy the calendar link."
           >
             {(control) => (
               <input
@@ -169,19 +169,18 @@ export default function ModalEventLink({ categories, selectedCategory, onClose }
             categories={categories}
             value={category}
             onChange={setCategory}
-            error={showErrors && !category ? "Choose who hosts these events." : undefined}
+            error={showErrors && !category ? "Select a host." : undefined}
           />
         </form>
       ) : (
-        <div role="status" className="flex flex-col gap-1 text-sm">
+        <div role="status" className="flex flex-col gap-1">
           {step.name === "done" ? (
             <p>
-              {count(step.events)} from this calendar {step.events === 1 ? "is" : "are"} now in{" "}
-              {place}.
+              {count(step.events)} added to {place}.
             </p>
           ) : (
             <>
-              <p className="text-base font-medium">{step.found.name || "Your calendar"}</p>
+              <p className="text-15 font-semibold">{step.found.name || "Your calendar"}</p>
               <p>
                 {count(step.found.events)}
                 {step.found.titles.length > 0 && `: ${step.found.titles.join(", ")}`}
@@ -189,15 +188,15 @@ export default function ModalEventLink({ categories, selectedCategory, onClose }
               </p>
               {step.found.too_old > 0 && (
                 <p className="text-muted">
-                  {count(step.found.too_old)} from over a year ago will be left out.
+                  {count(step.found.too_old)} older than a year will be skipped.
                 </p>
               )}
-              <p className="text-muted">They will be added to {place}.</p>
+              <p className="text-muted">Adding to {place}</p>
               {step.name === "importing" && (
-                <p className="text-muted">You can close this, the import goes on.</p>
+                <p className="text-muted">You can close this window. The import will continue.</p>
               )}
               {step.name === "found" && step.error && (
-                <p role="alert" className="mt-2 text-danger-text">
+                <p role="alert" className="mt-2 text-now">
                   {step.error}
                 </p>
               )}

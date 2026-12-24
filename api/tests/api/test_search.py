@@ -78,6 +78,16 @@ def test_a_course_number_can_be_written_any_way(search, add_course, term):
     ]
 
 
+def test_the_last_digits_find_the_biggest_course_first(search, add_course, add_event):
+    add_course("12201", "Geology")
+    add_course("09122", "Molecular Tools")
+    big = add_course("15122", "Principles of Imperative Computation")
+    add_event("Lecture 1", NOW, org=big)
+
+    found = [course["number"] for course in search("122")["courses"]]
+    assert found == ["15-122", "09-122", "12-201"]
+
+
 def test_words_match_from_their_start_and_whole_names_come_first(search, add_course):
     add_course("10101", "Intromachines and Learning")
     add_course("10201", "Machine Learnings")
@@ -117,27 +127,23 @@ def test_accents_and_apostrophes_do_not_matter(search, org_factory, term):
     assert [found["id"] for found in search(term)["clubs"]] == [club.id]
 
 
-def test_a_club_comes_with_its_next_event(search, add_event, org_factory, add_course):
+def test_a_club_comes_with_its_logo(search, org_factory, add_course):
     chess = org_factory(name="CMU Chess Club", type="CLUB")
-    org_factory(name="Chessboxing", type="CLUB")
+    chess.logo_url = "https://logo.test"
+    boxing = org_factory(name="Chessboxing", type="CLUB")
     add_course("98100", "Chess")
-    add_event("Blitz night", NOW - DAY, NOW + 2 * DAY, NOW + 9 * DAY, org=chess)
-    add_event("Tournament", NOW + 5 * DAY, org=chess)
 
-    add_event("Merch sale", NOW - 30 * DAY, length=60 * DAY, org=chess)
-
-    club, boxing = search("chess")["clubs"]
-    assert (boxing["name"], boxing["next_event"]) == ("Chessboxing", None)
-    assert (club["id"], club["name"]) == (chess.id, "CMU Chess Club")
-    assert club["next_event"]["title"] == "Blitz night"
-    start = datetime.fromisoformat(club["next_event"]["start_datetime"])
-    assert start == NOW + 2 * DAY
+    assert search("chess")["clubs"] == [
+        {"id": chess.id, "name": "CMU Chess Club", "logo": "https://logo.test"},
+        {"id": boxing.id, "name": "Chessboxing", "logo": None},
+    ]
 
 
 def test_events_match_by_title_then_host_then_topic_and_the_soonest_comes_first(
     search, add_event, org_factory
 ):
     host = org_factory(name="Swing Dance Club", type="CLUB")
+    host.logo_url = "https://logo.test"
     add_event("Budget meeting", NOW + DAY, description="Attendance is required")
     add_event("Showcase", NOW + DAY, description="Performance, Dance")
     add_event("Lindy hop", NOW + 4 * DAY, org=host)
@@ -155,6 +161,7 @@ def test_events_match_by_title_then_host_then_topic_and_the_soonest_comes_first(
         "Showcase",
     ]
     assert (events[3]["org"], events[3]["org_type"]) == ("Swing Dance Club", "CLUB")
+    assert events[3]["logo"] == "https://logo.test"
 
 
 def test_the_placeholder_for_a_private_location_is_not_searched(search, add_event):

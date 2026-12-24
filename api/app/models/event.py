@@ -22,6 +22,8 @@ def save_event(
     location: str = None,
     source_url: str = None,
     event_type: str = None,
+    guest_list: bool = False,
+    poster: int | None = None,
     calendar_source_id=None,
     ical_uid=None,
     ical_sequence=None,
@@ -62,6 +64,8 @@ def save_event(
         semester=semester,
         source_url=source_url,
         event_type=event_type,
+        guest_list=guest_list,
+        poster=poster,
         user_edited=user_edited,
         event_timezone=event_timezone,
         calendar_source_id=calendar_source_id,
@@ -84,31 +88,3 @@ def get_event_by_id(db, event_id: int):
         The Event object if found, otherwise None.
     """
     return db.query(Event).filter(Event.id == event_id).first()
-
-
-def delete_event(db, event_id: int):
-    """
-    Delete an event by its ID.
-    Args:
-        db: Database session.
-        event_id: ID of the event to delete.
-    Returns:
-        True if the event was deleted, False if it was not found.
-    """
-    event = db.query(Event).filter(Event.id == event_id).first()
-    if event:
-        db.delete(event)
-        return True
-    return False
-
-
-def get_events_by_org(db, org_id: int):
-    """
-    Retrieve all events for a given organization.
-    Args:
-        db: Database session.
-        org_id: ID of the organization.
-    Returns:
-        A list of Event objects.
-    """
-    return db.query(Event).filter(Event.org_id == org_id).all()

@@ -4,7 +4,7 @@ import Button from "./Button";
 /** Nothing here yet: what goes here, then how to fill it. */
 export function Empty({ children, action }: { children: ReactNode; action?: ReactNode }) {
   return (
-    <div className="py-3 text-sm text-muted">
+    <div className="py-3 text-muted">
       <p>{children}</p>
       {action && <div className="mt-3 flex gap-2">{action}</div>}
     </div>
@@ -14,7 +14,7 @@ export function Empty({ children, action }: { children: ReactNode; action?: Reac
 /** Something failed to load. Says what, and offers another try. */
 export function LoadError({ children, onRetry }: { children: ReactNode; onRetry: () => void }) {
   return (
-    <div role="alert" className="py-3 text-sm">
+    <div role="alert" className="py-3">
       <p>{children}</p>
       <Button size="sm" className="mt-3" onClick={onRetry}>
         Try again

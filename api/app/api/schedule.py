@@ -73,8 +73,8 @@ def get_schedule_download():
 
             vevent.add("summary", occ.title or "Untitled event")
             # Optional fields: leave them out rather than writing "None"
-            if occ.location:
-                vevent.add("location", occ.location)
+            if place := occ.event.room or occ.location:
+                vevent.add("location", place)
             if occ.description:
                 vevent.add("description", occ.description)
             cal.add_component(vevent)
@@ -114,7 +114,7 @@ def get_schedule_route():
             if org.type == "COURSE":
                 courses.append({**host, "terms": terms_by_org[org.id]})
             else:
-                clubs.append(host)
+                clubs.append({**host, "logo": org.logo_url})
 
         return jsonify({"courses": courses, "clubs": clubs, "schedule_id": schedule.id})
     except Exception:

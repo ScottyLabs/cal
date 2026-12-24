@@ -16,7 +16,10 @@ def ensure_host_orgs(db: Session, names: dict[str, str]) -> dict[str, int]:
     A group that is not on the public list, and so was not imported with the others, gets an org here, or shares that of a group with the same name. One with the name of a course or a department is left out.
     """
     orgs = db.query(
-        Organization.id, Organization.name, Organization.join_url, Organization.type
+        Organization.id,
+        Organization.unique_name.label("name"),
+        Organization.join_url,
+        Organization.type,
     ).order_by(Organization.id)
     others = {org.name for org in orgs if org.type not in HOST_TYPES}
     hosts = [(org.id, org.name, org.join_url) for org in orgs if org.type in HOST_TYPES]

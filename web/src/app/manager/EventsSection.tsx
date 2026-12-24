@@ -1,19 +1,20 @@
 import { useMemo, useState } from "react";
+import FormModal from "@components/FormModal";
 import Button from "@components/ui/Button";
+import OpenLink from "@components/OpenLink";
 import { SearchInput } from "@components/ui/Field";
 import { MenuItem } from "@components/ui/Menu";
-import { useCalendar } from "~/context/CalendarContext";
-import { useEventState } from "~/context/EventStateContext";
-import { useToast } from "~/context/ToastContext";
-import type { EventType } from "../types/EventType";
-import { deleteEvent, fetchEvent, fetchTagsForEvent } from "../utils/api/events";
+import { useDraft } from "~/context/DraftContext";
+import { openOf } from "../utils/open";
+import { deleteEvent } from "../utils/api/events";
 import { toSession } from "../utils/event";
 import { formatTimeRange } from "../utils/dateService";
+import { placeText } from "../utils/places";
 import type { EventOccurrence } from "../utils/types";
 import type { SectionProps } from "./ClubManager";
 import { eventIds, splitEvents, type ClubEvent } from "./events";
 import { failure } from "./failure";
-import { count, FormModal, Row, Rows, Section } from "./parts";
+import { count, Row, Rows, Section } from "./parts";
 
 const SEARCH_FROM = 10;
 
@@ -35,9 +36,7 @@ export default function EventsSection({
   const [search, setSearch] = useState("");
   const [showPast, setShowPast] = useState(false);
   const [removal, setRemoval] = useState<Removal | null>(null);
-  const { openUpdate } = useEventState();
-  const { select } = useCalendar();
-  const toast = useToast();
+  const { edit } = useDraft();
 
   const { upcoming, past } = useMemo(() => splitEvents(data.events), [data.events]);
   const term = search.trim().toLowerCase();
@@ -46,27 +45,26 @@ export default function EventsSection({
   const shown = upcoming.filter(matches);
   const shownPast = past.filter(matches);
 
-  const edit = async (event: EventOccurrence) => {
-    try {
-      openUpdate(
-        ...(await Promise.all([fetchEvent(event.event_id), fetchTagsForEvent(event.event_id)])),
-      );
-    } catch (err) {
-      toast({ message: failure(err, `${event.title} could not be opened. Try again.`) });
-    }
-  };
-
   const row = (event: ClubEvent, isPast: boolean) => {
     const { next, events, rhythm, dates } = event;
     const latest = events.at(-1)!;
+    const place = placeText(next.location);
     const ids = eventIds(event);
+    const session = toSession({
+      ...next,
+      id: next.event_id,
+      org_id: String(next.org_id),
+      org: org.name,
+      org_type: org.type,
+      source_url: next.source_url ?? undefined,
+    });
     const category =
       data.categories.length > 1 && data.categories.find((c) => c.id === next.category_id)?.name;
 
     const menu =
       ids.length === 1 ? (
         <>
-          <MenuItem onClick={() => void edit(next)}>Edit</MenuItem>
+          <MenuItem onClick={() => void edit(next.event_id)}>Edit</MenuItem>
           <MenuItem
             danger
             onClick={() =>
@@ -76,7 +74,7 @@ export default function EventsSection({
                 what:
                   next.recurrence === "ONETIME"
                     ? `${next.title} on ${day(next)}`
-                    : `Every date of ${next.title}, past ones too,`,
+                    : `Every date of ${next.title}, including past ones,`,
               })
             }
           >
@@ -87,7 +85,7 @@ export default function EventsSection({
         <>
           {!isPast && (
             <>
-              <MenuItem onClick={() => void edit(next)}>Edit {day(next)}</MenuItem>
+              <MenuItem onClick={() => void edit(next.event_id)}>Edit {day(next)}</MenuItem>
               <MenuItem
                 danger
                 onClick={() =>
@@ -120,23 +118,12 @@ export default function EventsSection({
         menu={events.every((e) => canEdit(e.category_id)) && menu}
       >
         <div className="md:grid md:grid-cols-[minmax(0,1fr)_18rem] md:gap-x-6">
-          <button
-            type="button"
-            className="text-left font-medium hover:underline"
-            onClick={(e) =>
-              select(
-                toSession({
-                  ...next,
-                  id: next.event_id,
-                  org: org.name,
-                  org_type: org.type,
-                } as unknown as EventType),
-                e.currentTarget.getBoundingClientRect(),
-              )
-            }
+          <OpenLink
+            to={openOf(session)}
+            className="font-semibold underline-offset-2 hover:underline max-md:py-1"
           >
             {next.title}
-          </button>
+          </OpenLink>
           <div className="text-muted md:col-start-2 md:row-span-3 md:row-start-1">
             {isPast ? (
               <p>
@@ -155,7 +142,7 @@ export default function EventsSection({
               </>
             )}
           </div>
-          {next.location && <p className="text-muted">{next.location}</p>}
+          {place && <p className="text-muted">{place}</p>}
           {category && <p className="text-muted">{category}</p>}
         </div>
       </Row>
@@ -171,7 +158,7 @@ export default function EventsSection({
       action={
         actions &&
         upcoming.length > 0 && (
-          <Button variant="primary" size="sm" className="max-md:h-11" onClick={actions.add}>
+          <Button variant="primary" size="sm" onClick={actions.add}>
             Add event
           </Button>
         )
@@ -181,17 +168,17 @@ export default function EventsSection({
         <SearchInput
           label="Search events"
           placeholder="Search events"
-          className="mb-1"
+          className="mb-3"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
         />
       )}
       {upcoming.length === 0 && (
-        <div className="py-2 text-sm">
+        <div className="py-2">
           <p className="text-muted">
             {past.length > 0
-              ? "Nothing is coming up. Add what is next, or link the calendar you already keep."
-              : "No events yet. Add one, or link the calendar you already keep and its events appear here."}
+              ? "No upcoming events. Add one or link a calendar."
+              : "No events yet. Add one, or link a calendar to import them."}
           </p>
           {actions && (
             <div className="mt-3 flex gap-2">
@@ -205,17 +192,17 @@ export default function EventsSection({
       )}
       <Rows>{shown.map((event) => row(event, false))}</Rows>
       {term && shown.length + shownPast.length === 0 && (
-        <p className="py-2 text-sm text-muted">No event matches.</p>
+        <p className="py-2 text-muted">No results</p>
       )}
       {past.length > 0 && !term && (
         <Button
           variant="quiet"
           size="sm"
-          className="-ml-3 mt-2 max-md:h-11"
+          className="-ml-[11px] mt-2"
           aria-expanded={showPast}
           onClick={() => setShowPast(!showPast)}
         >
-          {showPast ? "Hide past events" : "Past events"}
+          {showPast ? "Hide past events" : "Show past events"}
         </Button>
       )}
       {(showPast || term) && <Rows>{shownPast.map((event) => row(event, true))}</Rows>}
@@ -225,7 +212,7 @@ export default function EventsSection({
           title={`Remove ${removal.event.next.title}?`}
           submit="Remove"
           danger
-          onFail="It could not be removed. Try again."
+          onFail={failure("Couldn't remove the event. Try again.")}
           onClose={() => setRemoval(null)}
           onSubmit={async () => {
             try {
@@ -235,13 +222,10 @@ export default function EventsSection({
             }
           }}
         >
-          <p>
-            {removal.what} {removal.ids.length > 1 ? "are" : "is"} deleted, also for students who
-            added it. This cannot be undone.
-          </p>
+          <p>{removal.what} will be removed from everyone's calendar. This can't be undone.</p>
           {isLinked && (
             <p>
-              It comes from a linked calendar. Delete it there too, or the next sync adds it back.
+              This event syncs from a linked calendar. Delete it there too, or it will come back.
             </p>
           )}
         </FormModal>

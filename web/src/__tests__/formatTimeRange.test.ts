@@ -9,18 +9,13 @@ describe("formatTimeRange for a viewer in Pittsburgh", () => {
   afterEach(() => vi.unstubAllEnvs());
 
   it.each([
-    [
-      "same half of the day",
-      "2027-01-11T14:00Z",
-      "2027-01-11T15:15Z",
-      "Mon, Jan 11, 9:00 - 10:15 AM",
-    ],
-    ["AM to PM", "2027-01-11T16:00Z", "2027-01-11T18:15Z", "Mon, Jan 11, 11:00 AM - 1:15 PM"],
+    ["same half of the day", "2027-01-11T14:00Z", "2027-01-11T15:15Z", "Mon, Jan 11, 9 - 10:15 AM"],
+    ["AM to PM", "2027-01-11T16:00Z", "2027-01-11T18:15Z", "Mon, Jan 11, 11 AM - 1:15 PM"],
     [
       "several days",
       "2027-02-06T15:00Z",
       "2027-02-07T22:00Z",
-      "Sat, Feb 6, 10:00 AM - Sun, Feb 7, 5:00 PM",
+      "Sat, Feb 6, 10 AM - Sun, Feb 7, 5 PM",
     ],
     // Clocks go forward at 2 AM on March 14, 2027.
     [
@@ -40,13 +35,13 @@ describe("formatTimeRange for a viewer in Pittsburgh", () => {
     );
     // Still Monday evening in Pittsburgh.
     expect(formatTimeRange("2027-01-11T23:00Z", "2027-01-12T00:15Z", DOHA)).toBe(
-      "Tue, Jan 12, 2:00 - 3:15 AM GMT+3",
+      "Tue, Jan 12, 2 - 3:15 AM GMT+3",
     );
   });
 
   it("labels no zone when the event's zone currently reads the same", () => {
     expect(formatTimeRange("2027-01-11T14:00Z", "2027-01-11T15:00Z", "America/Toronto")).toBe(
-      "Mon, Jan 11, 9:00 - 10:00 AM",
+      "Mon, Jan 11, 9 - 10 AM",
     );
   });
 
@@ -61,7 +56,7 @@ describe("formatTimeRange for a viewer in Pittsburgh", () => {
 it("shows what the calendar shows to someone away from campus", () => {
   vi.stubEnv("TZ", "America/Boise");
   const [start, end] = ["2027-02-02T18:00Z", "2027-02-02T18:50Z"];
-  expect(formatForViewer(start, end, NY)).toBe("Tue, Feb 2, 11:00 - 11:50 AM MST");
-  expect(formatForViewer(start, end, "America/Denver")).toBe("Tue, Feb 2, 11:00 - 11:50 AM");
+  expect(formatForViewer(start, end, NY)).toBe("Tue, Feb 2, 11 - 11:50 AM MST");
+  expect(formatForViewer(start, end, "America/Denver")).toBe("Tue, Feb 2, 11 - 11:50 AM");
   vi.unstubAllEnvs();
 });

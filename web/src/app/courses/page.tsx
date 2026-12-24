@@ -1,0 +1,132 @@
+"use client";
+
+import { useDeferredValue, useMemo } from "react";
+import { useSchedule } from "~/context/ScheduleContext";
+import ListPage from "@components/list/ListPage";
+import ListSection from "@components/list/ListSection";
+import LongList, { COLUMNS } from "@components/list/LongList";
+import { buttonClass } from "@components/ui/Button";
+import { Empty, LoadError, Skeleton } from "@components/ui/States";
+import { useCourses } from "../hooks/useCourses";
+import { useOpen } from "../hooks/useOpen";
+import { useRemembered } from "../hooks/useRemembered";
+import { findOrgs, toOption } from "../utils/orgSearch";
+import { semesterName } from "../utils/sections";
+import type { ListedCourse } from "../utils/types";
+import CourseRow from "./CourseRow";
+import DepartmentLink, { useDepartment } from "./DepartmentLink";
+import Departments from "./Departments";
+import { departmentOf, DEPARTMENTS } from "./departmentNames";
+import YourCourses from "./YourCourses";
+
+const NONE: ListedCourse[] = [];
+
+/** Those that match, best first. All of them without a search. */
+function useFound(courses: ListedCourse[], term: string) {
+  const options = useMemo(
+    () => courses.map(({ org_id, number, name }) => toOption(org_id, `${number} ${name}`)),
+    [courses],
+  );
+  return useMemo(() => {
+    if (!term.trim()) return courses;
+    const byId = new Map(courses.map((course) => [course.org_id, course]));
+    return findOrgs(options, term, Infinity).map(({ id }) => byId.get(id)!);
+  }, [courses, options, term]);
+}
+
+/** Every course of the semester: the person's own, then by department, or those that match a search. */
+export default function CoursesPage() {
+  const { data, failed, retry } = useCourses();
+  const { courses: own } = useSchedule();
+  const { open } = useOpen();
+  const department = useDepartment();
+  const [term, setTerm] = useRemembered("courses.term", "");
+  // Typing stays fast while the list follows.
+  const shownTerm = useDeferredValue(term);
+
+  const courses = useMemo(() => {
+    const all = data?.courses ?? NONE;
+    return department ? all.filter(({ number }) => departmentOf(number) === department) : all;
+  }, [data, department]);
+  const found = useFound(courses, shownTerm);
+  const isList = !!department || !!shownTerm.trim();
+  const view = `courses/${department ?? ""}/${shownTerm.trim()}`;
+  const semester = data?.semester ? semesterName(data.semester) : undefined;
+  const openNumber = open?.kind === "course" ? open.number : undefined;
+
+  return (
+    <ListPage
+      title={department ? `${department} ${DEPARTMENTS[department] ?? ""}` : "Courses"}
+      detail={department ? data && courses.length : semester}
+      back={
+        department && (
+          <DepartmentLink
+            className={`${buttonClass({ variant: "quiet", size: "sm" })} text-ink max-md:-ml-3`}
+          >
+            All departments
+          </DepartmentLink>
+        )
+      }
+      search={{
+        label: "Search courses",
+        placeholder: "Search courses",
+        term,
+        onChange: setTerm,
+      }}
+      view={view}
+    >
+      {!isList && <YourCourses />}
+      {failed && (
+        <ListSection className="pt-3">
+          <LoadError onRetry={retry}>Couldn't load courses.</LoadError>
+        </ListSection>
+      )}
+      {!failed && !data && <Loading isList={isList} />}
+      {data && !isList && data.courses.length > 0 && <Departments courses={data.courses} />}
+      {data && data.courses.length === 0 && (
+        <ListSection className="pt-3">
+          <Empty>Next semester's courses aren't available yet.</Empty>
+        </ListSection>
+      )}
+      {data && isList && data.courses.length > 0 && (
+        <ListSection className="pb-10 pt-1.5 max-md:pb-[30px]">
+          {found.length === 0 && (
+            <Empty>{`No courses in ${semester} match "${shownTerm.trim()}"`}</Empty>
+          )}
+          <LongList view={view} items={found}>
+            {(course) => (
+              <CourseRow
+                key={course.org_id}
+                course={course}
+                followed={own.find(({ org_id }) => org_id === course.org_id)}
+                isOpen={course.number === openNumber}
+              />
+            )}
+          </LongList>
+        </ListSection>
+      )}
+    </ListPage>
+  );
+}
+
+function Loading({ isList }: { isList: boolean }) {
+  return (
+    <ListSection
+      title={isList ? undefined : "Departments"}
+      className={isList ? "pt-1.5" : "pt-3.5 max-md:pt-[18px]"}
+    >
+      <div aria-busy className={COLUMNS}>
+        {Array.from({ length: 24 }, (_, i) => (
+          <div
+            key={i}
+            className={
+              isList ? "border-b border-line py-3.5" : "border-t border-line pb-[9px] pt-2"
+            }
+          >
+            <Skeleton className={isList ? "h-[54px]" : "h-[26px] w-4/5"} />
+          </div>
+        ))}
+      </div>
+    </ListSection>
+  );
+}

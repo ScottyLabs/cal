@@ -89,6 +89,7 @@ def test_sections_are_listed_with_their_times(add_course, schedule, load):
                 "days": ["TU"],
                 "start_datetime": NOW.isoformat(),
                 "end_datetime": (NOW + timedelta(hours=2)).isoformat(),
+                "room": None,
             }
         ],
     }
@@ -218,6 +219,19 @@ def test_choosing_keeps_the_courses_in_the_order_they_were_added(
         "One",
         "Two",
         "Three",
+    ]
+
+
+def test_a_club_comes_with_its_logo(client, bearer, org_factory, schedule):
+    club = org_factory(name="Origami Club", type="CLUB")
+    club.logo_url = "https://logo.test"
+    schedule_id = schedule(club)
+
+    response = client.get(
+        f"/api/schedule/?schedule_id={schedule_id}", headers=bearer(**ALICE)
+    )
+    assert response.get_json()["clubs"] == [
+        {"org_id": club.id, "name": "Origami Club", "logo": "https://logo.test"}
     ]
 
 
