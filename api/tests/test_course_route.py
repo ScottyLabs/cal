@@ -17,7 +17,6 @@ def add_course(
     org_factory,
     event_factory,
     recurrence_rule_factory,
-    occurrence_factory,
 ):
     monkeypatch.setattr("app.get_session", lambda: Session(bind=db.connection()))
     org = org_factory(name="15-122 Principles", type="COURSE")

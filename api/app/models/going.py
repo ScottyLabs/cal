@@ -88,10 +88,10 @@ def same_title(event: Event):
 
 
 def repeats_by_title(db: Session, event: Event) -> bool:
-    return (
-        not event.recurrence_rules
-        and len(db.scalars(same_title(event).limit(2)).all()) == 2
-    )
+    if event.recurrence_rules:
+        return False
+    another = same_title(event).where(Event.id != event.id).limit(1)
+    return db.scalar(another) is not None
 
 
 def schedule_going(db: Session, schedule: Schedule) -> Going:
