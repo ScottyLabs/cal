@@ -34,8 +34,13 @@ function session(title: string, start: Date, hours = 1, more: Partial<Session> =
 
 let campus: Session[];
 let failing: boolean;
-/** Tells the page that its end is near. */
 let reachEnd: (() => void) | undefined;
+
+/** Tells the page that its end is near, once it waits for that. */
+async function scrollToEnd() {
+  await waitFor(() => expect(reachEnd).toBeDefined());
+  act(() => reachEnd!());
+}
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"], now: at("2027-02-02", "10:00") });
@@ -132,7 +137,7 @@ it("says once what goes on for weeks, and until when", async () => {
   ];
   open();
   await screen.findByText("Lunch");
-  act(() => reachEnd!());
+  await scrollToEnd();
 
   await screen.findByText(/more|Late show/);
   await waitFor(() => expect(list()).toHaveLength(5));
@@ -153,10 +158,9 @@ it("loads further days at the end of the list, without gaps or double rows", asy
   await screen.findByText("Night 0");
   expect(screen.queryByText("Night 28")).not.toBeInTheDocument();
 
-  act(() => reachEnd!());
+  await scrollToEnd();
   await screen.findByText("Night 28");
-  await waitFor(() => expect(reachEnd).toBeDefined());
-  act(() => reachEnd!());
+  await scrollToEnd();
   await screen.findByText("Night 69");
 
   expect(screen.getAllByText(/^Night/).map((title) => title.textContent)).toEqual(
@@ -168,8 +172,7 @@ it("ends where it stops looking", async () => {
   campus = [session("Carnival", at("2027-04-09", "12:00"))];
   open();
   for (let part = 1; part < 7; part++) {
-    await waitFor(() => expect(reachEnd).toBeDefined());
-    act(() => reachEnd!());
+    await scrollToEnd();
   }
   expect(await screen.findByText("Nothing more before Tue, Aug 17.")).toBeInTheDocument();
   expect(screen.getByText("Carnival")).toBeInTheDocument();

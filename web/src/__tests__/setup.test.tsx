@@ -249,7 +249,7 @@ it("asks nothing about a course with one section, and lets go of a wrong one", a
   await add("99-101");
   expect(screen.getByText("Section A")).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: /^99-101:/ })).not.toBeInTheDocument();
-  expect(inView("Day")).toHaveTextContent(FIRST_CLASS);
+  await waitFor(() => expect(inView("Day")).toHaveTextContent(FIRST_CLASS));
 
   press("Unfollow 99-101");
   expect(screen.queryByText("Section A")).not.toBeInTheDocument();
