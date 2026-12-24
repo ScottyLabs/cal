@@ -94,6 +94,11 @@ def test_no_classes_past_events_or_switched_off_calendars(
     assert titles(campus()) == ["Folding night"]
 
 
+def test_campus_groups_hold_events_too(campus, add, org_factory):
+    add("Career fair", 1, org=org_factory(name="Career Center", type="GROUP"))
+    assert titles(campus()) == ["Career fair"]
+
+
 def test_a_quiet_week_gives_way_to_the_next_full_one(campus, add):
     add("Lonely", 1)
     for n in range(FULL_WEEK):

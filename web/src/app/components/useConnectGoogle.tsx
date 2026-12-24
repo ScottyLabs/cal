@@ -6,7 +6,6 @@ import { useToast } from "~/context/ToastContext";
 import { API_BASE_URL } from "../utils/api/api";
 import {
   checkGoogleAuthStatus,
-  ensureCalendarExists,
   fetchBulkEventsFromCalendars,
   listGoogleCalendars,
   unauthorizeGoogle,
@@ -38,8 +37,8 @@ export function GoogleAccess() {
       <div>
         <dt className="font-medium">What it writes</dt>
         <dd className="mt-1 text-muted">
-          Single events you add are copied to a new calendar named CMUCal, and taken out when you
-          remove them. Courses and clubs are not copied, and your other calendars are never changed.
+          What you go to is copied to a new calendar named CMUCal and kept up to date there. Your
+          other calendars are never changed.
         </dd>
       </div>
       <div>
@@ -73,11 +72,7 @@ export function useConnectGoogle() {
         setConnection(why);
         return why;
       }
-      // First, because it creates the calendar that added events are copied to.
-      const { calendar_id } = await ensureCalendarExists();
-      const others = (await listGoogleCalendars())
-        .filter(({ id }) => id !== calendar_id)
-        .sort((a, b) => rank(a) - rank(b));
+      const others = (await listGoogleCalendars()).sort((a, b) => rank(a) - rank(b));
       const saved = localStorage.getItem(SHOWN_CALENDARS);
       setCalendars(others);
       setShownIds(
@@ -188,8 +183,8 @@ export function useConnectGoogle() {
       title: "Reconnect Google Calendar",
       body: (
         <p className="text-sm">
-          The connection to your Google account ended, so single events you add are no longer copied
-          to it.
+          The connection to your Google account ended, so the CMUCal calendar there is no longer
+          kept up to date.
         </p>
       ),
       footer: (
@@ -208,8 +203,7 @@ export function useConnectGoogle() {
       body: (
         <>
           <p className="text-sm">
-            Connected. Single events you add are copied to the CMUCal calendar in your Google
-            account.
+            Connected. What you go to is in the CMUCal calendar of your Google account.
           </p>
           <h3 className="mb-1 mt-5 border-t border-line pt-5 text-sm font-medium text-muted">
             Show next to your classes

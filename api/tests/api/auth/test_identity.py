@@ -26,7 +26,6 @@ def test_health_is_public(client):
         ("GET", "/api/users/schedules"),
         ("GET", "/api/schedule/"),
         ("POST", "/api/google/sync"),
-        ("GET", "/api/organizations/get_user_role_in_org?org_id=1"),
     ],
 )
 def test_clerk_user_id_header_grants_nothing(client, world, method, path):

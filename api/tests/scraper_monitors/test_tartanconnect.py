@@ -6,7 +6,7 @@ from scraper.monitors.career_club.tartanconnect import (
     TartanConnectScraper,
     parse_events,
 )
-from scraper.transforms.tartanconnect_events import build_events, build_orgs
+from scraper.transforms.tartanconnect_events import build_events, host_names
 
 FIXTURES = pathlib.Path(__file__).parent / "fixtures"
 
@@ -85,8 +85,8 @@ def test_rows_repeated_across_pages_are_parsed_once():
 
 def test_build_events_dedupes_identical_listings():
     resources = parse_events(load_rows())
-    orgs = build_orgs(resources)
-    org_ids = {name: n for n, name in enumerate(orgs)}
+    names = host_names(resources)
+    org_ids = {group_id: n for n, group_id in enumerate(names)}
     events = build_events(resources, org_ids, {n: 100 + n for n in org_ids.values()}, 7)
 
     # 1937717 and 1937748 are the same Origami Club meeting posted twice.
@@ -97,9 +97,9 @@ def test_build_events_dedupes_identical_listings():
     ]
 
     event = next(e for e in events if e["title"] == "Greek Sing Fall 2026")
-    assert orgs["Greek Sing"] == {"name": "Greek Sing", "type": "CLUB"}
-    assert event["org_id"] == org_ids["Greek Sing"]
-    assert event["category_id"] == 100 + org_ids["Greek Sing"]
+    [greek_sing] = [id for id, name in names.items() if name == "Greek Sing"]
+    assert event["org_id"] == org_ids[greek_sing]
+    assert event["category_id"] == 100 + org_ids[greek_sing]
     assert event["event_type"] == "CLUB"
     assert event["semester"] == "Fall_26"
     assert event["event_timezone"] == "America/New_York"

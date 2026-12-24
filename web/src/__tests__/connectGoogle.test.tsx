@@ -4,7 +4,6 @@ import { beforeEach, expect, it, vi } from "vitest";
 import { useConnectGoogle } from "../app/components/useConnectGoogle";
 import {
   checkGoogleAuthStatus,
-  ensureCalendarExists,
   fetchBulkEventsFromCalendars,
   listGoogleCalendars,
   unauthorizeGoogle,
@@ -25,7 +24,6 @@ vi.stubGlobal(
 
 vi.mock("../app/utils/api/googleCalendar", () => ({
   checkGoogleAuthStatus: vi.fn(),
-  ensureCalendarExists: vi.fn(),
   fetchBulkEventsFromCalendars: vi.fn(),
   listGoogleCalendars: vi.fn(),
   unauthorizeGoogle: vi.fn(),
@@ -63,10 +61,8 @@ beforeEach(() => {
   window.history.replaceState({}, "", "/");
   vi.spyOn(console, "error").mockImplementation(() => undefined);
   vi.mocked(checkGoogleAuthStatus).mockResolvedValue({ authorized: true, expired: false });
-  vi.mocked(ensureCalendarExists).mockResolvedValue({ calendar_id: "cmucal", created: false });
   vi.mocked(listGoogleCalendars).mockResolvedValue([
     calendar("Holidays", { accessRole: "reader" }),
-    calendar("cmucal", { accessRole: "owner" }),
     calendar("me@andrew.cmu.edu", { primary: true, accessRole: "owner" }),
   ]);
   vi.mocked(fetchBulkEventsFromCalendars).mockImplementation((ids) =>
@@ -89,7 +85,6 @@ it("explains the connection before leaving for Google", async () => {
   expect(screen.getByText("What it writes")).toBeInTheDocument();
   expect(screen.getByText("What it reads")).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Connect" })).toBeInTheDocument();
-  expect(ensureCalendarExists).not.toHaveBeenCalled();
 });
 
 it("shows the primary calendar until others are chosen, and remembers the choice", async () => {

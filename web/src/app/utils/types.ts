@@ -92,29 +92,44 @@ export interface Club {
   name: string;
 }
 
-interface ClubDate {
-  start_datetime: string;
-  is_all_day: boolean;
-  event_timezone: string;
-}
-
 export interface ClubListing {
   id: number;
   name: string;
-  topics: string[];
-  next: ClubDate | null;
-  last: ClubDate | null;
+  tags: string[];
+  /** The first sentence of its description, when that is short enough to say what it is. */
+  about: string | null;
+  next: { start_datetime: string; is_all_day: boolean; event_timezone: string } | null;
+}
+
+/** Something a club holds, however often, with the next of its dates or the last one. */
+export interface Series {
+  event_id: number;
+  title: string;
+  start_datetime: string;
+  end_datetime: string;
+  is_all_day: boolean;
+  event_timezone: string;
+  location: string;
+  source_url: string | null;
+  repeats: "weekly" | "other" | null;
+  /** How many dates come after this one. */
+  more_dates: number;
+  /** The days it is on in most weeks. "13:00", or null when the time varies. */
+  usual_days: { day: "SU" | "MO" | "TU" | "WE" | "TH" | "FR" | "SA"; time: string | null }[];
 }
 
 export interface OrgSummary {
   org_id: number;
   name: string;
+  /** "CLUB", "COURSE", or a kind of campus group. */
   type: string | null;
   description: string | null;
-  topics: string[];
-  upcoming: (EventOccurrence & { org: string })[];
+  tags: string[];
+  website: string | null;
+  join_url: string | null;
+  upcoming: Series[];
   // Only filled when nothing is upcoming.
-  past: (EventOccurrence & { org: string })[];
+  past: Series[];
 }
 
 export interface SectionMeeting {

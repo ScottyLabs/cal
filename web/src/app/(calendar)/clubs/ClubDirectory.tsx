@@ -31,7 +31,7 @@ export default function ClubDirectory() {
   const [term, setTerm] = useRemembered("clubs.term", "");
   const wanted = searchable(term);
   const found = (clubs ?? []).filter((club) =>
-    [club.name, ...club.topics].some((text) => searchable(text).includes(wanted)),
+    [club.name, ...club.tags].some((text) => searchable(text).includes(wanted)),
   );
   const yours = found.filter((club) => followed.has(club.id));
   const others = found.filter((club) => !followed.has(club.id));

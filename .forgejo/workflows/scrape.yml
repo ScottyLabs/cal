@@ -50,7 +50,7 @@ jobs:
       # Read by scraper/scripts/export_soc.py.
       SOC_SEMESTER: ${{ inputs.semester }}
       SOC_DRY_RUN: ${{ inputs.dry_run }}
-      # Read by scraper/scripts/export_tartanconnect.py.
+      # Read by scraper/scripts/export_tartanconnect.py and export_tartanconnect_groups.py.
       TARTANCONNECT_DRY_RUN: ${{ inputs.dry_run }}
       # Read by scraper/scripts/sasc.py.
       SASC_DRY_RUN: ${{ inputs.dry_run }}
@@ -71,9 +71,13 @@ jobs:
             peer_tutoring)            run_one export_peer_tutoring ;;
             supplemental_instruction) run_one export_supplemental_instruction ;;
             sasc_events)              run_one export_sasc_events ;;
-            tartanconnect)            run_one export_tartanconnect ;;
+            tartanconnect)
+              run_one export_tartanconnect_groups
+              run_one export_tartanconnect
+              ;;
             all)
               run_one export_soc
+              run_one export_tartanconnect_groups
               run_one export_tartanconnect
               # Last, because these fail between semesters when SASC takes its schedules down.
               run_one export_sasc_events
