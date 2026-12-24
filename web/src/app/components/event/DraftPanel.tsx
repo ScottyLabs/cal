@@ -34,7 +34,7 @@ const REASONS: Record<number, string> = {
 };
 
 /** Where CMU takes requests for classrooms and for rooms in Cohon, Tepper, Heinz and Mellon Institute, from anyone with an Andrew ID. */
-const BOOK_A_ROOM = "https://25live.collegenet.com/pro/cmu";
+const BOOK_A_ROOM = "https://25live.collegenet.com/pro/cmu#!/home/event/form";
 
 type Host = { id: number; name: string };
 

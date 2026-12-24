@@ -405,7 +405,7 @@ describe("an event that is there", () => {
 it("leads to where rooms are booked, until there is a location", async () => {
   await open("Drag Thursday");
   const book = screen.getByRole("link", { name: "Book a room on 25Live" });
-  expect(book).toHaveAttribute("href", "https://25live.collegenet.com/pro/cmu");
+  expect(book).toHaveAttribute("href", "https://25live.collegenet.com/pro/cmu#!/home/event/form");
   type("Location", "Rangos 1");
   expect(book).not.toBeInTheDocument();
 });
