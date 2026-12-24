@@ -29,6 +29,8 @@ export type Session = {
   /** Of a class: "Lec 1" or "A". */
   section?: string;
   semester?: string;
+  /** Of an event: the picture of its host. */
+  logo?: string | null;
   /** The course a help session is for. */
   course_id?: number;
 };

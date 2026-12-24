@@ -39,6 +39,7 @@ const summary: CourseSummary = {
   name: "Principles of Imperative Computation",
   last_offered: null,
   terms: [{ semester: "Spring_27", sections }],
+  help: [],
 };
 const course: Course = {
   org_id: 3,

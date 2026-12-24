@@ -95,6 +95,7 @@ export interface Club {
 export interface ClubListing {
   id: number;
   name: string;
+  logo: string | null;
   tags: string[];
   /** The first sentence of its description, when that is short enough to say what it is. */
   about: string | null;
@@ -104,12 +105,17 @@ export interface ClubListing {
     is_all_day: boolean;
     event_timezone: string;
     location: string;
+    repeats: "weekly" | "other" | null;
   } | null;
 }
+
+export type Weekday = "SU" | "MO" | "TU" | "WE" | "TH" | "FR" | "SA";
 
 /** Something a club holds, however often, with the next of its dates or the last one. */
 export interface Series {
   event_id: number;
+  /** YYYY-MM-DD in the event's timezone. */
+  day: string;
   title: string;
   start_datetime: string;
   end_datetime: string;
@@ -121,7 +127,7 @@ export interface Series {
   /** How many dates come after this one. */
   more_dates: number;
   /** The days it is on in most weeks. "13:00", or null when the time varies. */
-  usual_days: { day: "SU" | "MO" | "TU" | "WE" | "TH" | "FR" | "SA"; time: string | null }[];
+  usual_days: { day: Weekday; time: string | null }[];
 }
 
 export interface OrgSummary {
@@ -133,13 +139,14 @@ export interface OrgSummary {
   tags: string[];
   website: string | null;
   join_url: string | null;
+  logo: string | null;
   upcoming: Series[];
   // Only filled when nothing is upcoming.
   past: Series[];
 }
 
 export interface SectionMeeting {
-  days: ("SU" | "MO" | "TU" | "WE" | "TH" | "FR" | "SA")[];
+  days: Weekday[];
   start_datetime: string;
   end_datetime: string;
 }
@@ -166,12 +173,44 @@ export interface CourseTerm {
   missing: string[];
 }
 
+/** Office hours, supplemental instruction or tutoring, as in most weeks. */
+export interface HelpHours {
+  title: string;
+  days: Weekday[];
+  /** "14:00" in `timezone`. */
+  start: string;
+  end: string;
+  timezone: string;
+  location: string;
+}
+
 export interface CourseSummary {
   org_id: number;
   number: string;
   name: string;
   last_offered: string | null;
   terms: Pick<CourseTerm, "semester" | "sections">[];
+  help: HelpHours[];
+}
+
+export interface ListedCourse {
+  org_id: number;
+  number: string;
+  name: string;
+  /** Lectures first. */
+  sections: {
+    campus: string;
+    is_lecture: boolean;
+    /** Sunday is 0. Start and end are minutes after midnight on the clock of its campus. */
+    meetings: { days: number[]; start: number; end: number }[];
+  }[];
+}
+
+/** Every course of the semester that is on or comes next. */
+export interface CourseDirectory {
+  /** "Spring_27", or null when no courses are known for a coming semester. */
+  semester: string | null;
+  courses: ListedCourse[];
 }
 
 export interface CourseOption {
