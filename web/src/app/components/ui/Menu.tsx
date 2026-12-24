@@ -17,7 +17,7 @@ export function MenuItems({ children, align = "end" }: PanelProps) {
 }
 
 const itemClass = (danger: boolean) =>
-  `flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm max-md:py-3 data-[focus]:bg-fill ${danger ? "text-danger-text" : "text-ink"}`;
+  `flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm max-md:py-3 data-[focus]:bg-fill ${danger ? "text-now" : "text-ink"}`;
 
 type ItemProps = { children: ReactNode; danger?: boolean } & (
   | { onClick: () => void; href?: never }

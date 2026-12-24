@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 import { FiCheck, FiChevronRight } from "react-icons/fi";
 import { useSchedule } from "~/context/ScheduleContext";
-import { useOrgColors } from "../hooks/useOrgColors";
+import { useHostColor } from "../hooks/useOrgColors";
 import OrgName from "./OrgName";
 
 type Props = { orgId: number; name: string; href: string; children: ReactNode };
@@ -12,7 +12,7 @@ type Props = { orgId: number; name: string; href: string; children: ReactNode };
 /** A course or club that is followed: its checkbox shows or hides it on the calendar, its name opens its page. */
 export default function HostRow({ orgId, name, href, children }: Props) {
   const { hidden, setHidden } = useSchedule();
-  const color = useOrgColors().get(orgId);
+  const color = useHostColor()(orgId);
   const isShown = !hidden.has(orgId);
 
   return (

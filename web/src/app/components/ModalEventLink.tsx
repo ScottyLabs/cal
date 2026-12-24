@@ -197,7 +197,7 @@ export default function ModalEventLink({ categories, selectedCategory, onClose }
                 <p className="text-muted">You can close this, the import goes on.</p>
               )}
               {step.name === "found" && step.error && (
-                <p role="alert" className="mt-2 text-danger-text">
+                <p role="alert" className="mt-2 text-now">
                   {step.error}
                 </p>
               )}

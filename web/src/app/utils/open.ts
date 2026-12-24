@@ -1,0 +1,85 @@
+import { type Session } from "./session";
+import { shortName } from "./api/organizations";
+
+/** What the side panel shows. Each course, club and event also has a page of its own, see `pathOf`. */
+export type Open =
+  | { kind: "course"; number: string; /** One meeting of a section. */ event?: number; day?: string }
+  | { kind: "club"; id: number }
+  | { kind: "event"; id: number; /** YYYY-MM-DD, the next date when left out. */ day?: string }
+  /** From the person's own Google Calendar. */
+  | { kind: "own"; id: number }
+  /** Free time on a day, in minutes from midnight. */
+  | { kind: "free"; day: string; start: number; end: number }
+  /** The event being written. */
+  | { kind: "draft" };
+
+const DAY = String.raw`\d{4}-\d\d-\d\d`;
+const COURSE = new RegExp(String.raw`^(\d\d-\d{3})(?:\.(\d+)\.(${DAY}))?$`);
+const EVENT = new RegExp(String.raw`^event-(\d+)(?:\.(${DAY}))?$`);
+const FREE = new RegExp(String.raw`^free-(${DAY})\.(\d+)\.(\d+)$`);
+
+/** As it is written in the address: "15-122", "club-12", "event-5.2027-02-02". */
+export function toParam(open: Open): string {
+  switch (open.kind) {
+    case "course":
+      return open.event ? `${open.number}.${open.event}.${open.day}` : open.number;
+    case "event":
+      return `event-${open.id}${open.day ? `.${open.day}` : ""}`;
+    case "free":
+      return `free-${open.day}.${open.start}.${open.end}`;
+    case "draft":
+      return "draft";
+    default:
+      return `${open.kind}-${Math.abs(open.id)}`;
+  }
+}
+
+export function fromParam(param: string | null): Open | null {
+  if (!param) return null;
+  if (param === "draft") return { kind: "draft" };
+  const course = COURSE.exec(param);
+  if (course) {
+    const [, number, event, day] = course;
+    return { kind: "course", number: number!, ...(event && { event: Number(event), day }) };
+  }
+  const event = EVENT.exec(param);
+  if (event) return { kind: "event", id: Number(event[1]), ...(event[2] && { day: event[2] }) };
+  const free = FREE.exec(param);
+  if (free) return { kind: "free", day: free[1]!, start: Number(free[2]), end: Number(free[3]) };
+  const other = /^(club|own)-(\d+)$/.exec(param);
+  if (other?.[1] === "club") return { kind: "club", id: Number(other[2]) };
+  if (other) return { kind: "own", id: -Number(other[2]) };
+  return null;
+}
+
+/** The page of its own, which is what a shared link opens. */
+export function pathOf(open: Open): string | undefined {
+  if (open.kind === "course") return `/courses/${open.number}`;
+  if (open.kind === "club") return `/clubs/${open.id}`;
+  if (open.kind === "event") return `/events/${open.id}${open.day ? `?day=${open.day}` : ""}`;
+  return undefined;
+}
+
+/** Whether a page takes all the room, with no panel beside it: those of one course, club or event, and managing. */
+export const isWidePath = (pathname: string) =>
+  /^\/(courses|clubs|events)\/[^/]+|^\/manager/.test(pathname);
+
+/** A class opens its course, with that meeting. */
+export function openOf(session: Session): Open {
+  if (session.kind === "own") return { kind: "own", id: session.event_id };
+  if (session.kind === "class") {
+    return {
+      kind: "course",
+      number: shortName(session.host),
+      event: session.event_id,
+      day: session.day,
+    };
+  }
+  return { kind: "event", id: session.event_id, day: session.day };
+}
+
+/** The course or club that holds it. */
+export const openHost = (session: Session): Open =>
+  /^\d\d-\d{3}\b/.test(session.host)
+    ? { kind: "course", number: shortName(session.host) }
+    : { kind: "club", id: session.host_id };

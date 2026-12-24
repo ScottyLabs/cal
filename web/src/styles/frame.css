@@ -1,0 +1,42 @@
+/* The sheets of the app lie next to each other on the canvas, a hair apart. */
+.frame {
+  grid-template-columns: 232px minmax(0, 1fr) 360px;
+  @apply grid h-full gap-px py-2 pr-2 max-md:invisible;
+}
+
+.frame-wide {
+  grid-template-columns: 232px minmax(0, 1fr);
+}
+
+@media (max-width: 1180px) {
+  .frame {
+    grid-template-columns: 200px minmax(0, 1fr) 320px;
+  }
+
+  .frame-wide {
+    grid-template-columns: 200px minmax(0, 1fr);
+  }
+}
+
+.sheet {
+  @apply relative isolate min-h-0 overflow-y-auto bg-surface;
+}
+
+.sheet:nth-child(2) {
+  @apply rounded-l-[10px];
+}
+
+.sheet:last-child {
+  @apply rounded-r-[10px];
+}
+
+/* On a phone what is open comes up over the page. */
+.panel-over {
+  animation: panel-over 0.3s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@keyframes panel-over {
+  from {
+    transform: translateY(100%);
+  }
+}

@@ -4,10 +4,9 @@ import { type CSSProperties, useMemo } from "react";
 import { useCalendar } from "~/context/CalendarContext";
 import { useSchedule } from "~/context/ScheduleContext";
 import { useChooseSection } from "../hooks/useChooseSection";
-import { useOrgColors } from "../hooks/useOrgColors";
+import { useHostColor } from "../hooks/useOrgColors";
 import { useShowClasses } from "../hooks/useShowClasses";
 import { addDays, fromKey, startOfWeek } from "../utils/days";
-import { NO_ORG_COLOR } from "../utils/orgColors";
 import { sectionName, semesterName, timetablesOf } from "../utils/sections";
 import { startOf } from "../utils/session";
 import type { ClassSection, CourseTerm } from "../utils/types";
@@ -22,7 +21,7 @@ const CHOSEN =
 /** Every section of a course by the days and times it meets. Choosing one is for the whole semester. */
 export default function SectionPicker({ orgId, terms }: { orgId: number; terms: Term[] }) {
   const { choose, chosenIn } = useChooseSection(orgId);
-  const color = useOrgColors().get(orgId) ?? NO_ORG_COLOR;
+  const color = useHostColor()(orgId);
 
   return (
     <div style={{ "--org": color } as CSSProperties}>

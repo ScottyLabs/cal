@@ -1,0 +1,47 @@
+/** What a poster is drawn from. */
+export type PosterEvent = {
+  title: string;
+  start: Date;
+  end: Date;
+  allDay: boolean;
+};
+
+export const POSTER_WIDTH = 400;
+const KINDS = ["week", "clock", "date", "sky"] as const;
+type Kind = (typeof KINDS)[number];
+
+/** Paper, text, and the one shape. */
+const INKS = [
+  ["#c41230", "#f3ead2", "#fdb515"],
+  ["#043673", "#fdb515", "#ef3a47"],
+  ["#e4dac4", "#b80f2b", "#043673"],
+  ["#1f4c4c", "#e4dac4", "#fdb515"],
+  ["#fdb515", "#182c4b", "#c41230"],
+  ["#007bc0", "#ffffff", "#182c4b"],
+  ["#182c4b", "#ef9aa0", "#ef3a47"],
+  ["#719f94", "#182c4b", "#f3ead2"],
+] as const;
+
+const hash = (text: string) =>
+  [...text].reduce((sum, letter) => (sum * 31 + letter.charCodeAt(0)) >>> 0, 7);
+
+/** The same title always gets the same poster, so that a weekly event is known by it. */
+export function posterStyle({ title, allDay }: PosterEvent) {
+  const seed = hash(title);
+  // An event without hours has nothing to show on a clock or in the sky.
+  const kind: Kind = allDay ? "date" : KINDS[seed % KINDS.length]!;
+  const [paper, text, shape] = INKS[(seed >>> 2) % INKS.length]!;
+  return { kind, paper, text, shape };
+}
+
+export const hoursOf = (date: Date) => date.getHours() + date.getMinutes() / 60;
+
+/** The part of a clock face between two hours, at most all of it. */
+export function clockSlice(from: number, length: number, x: number, y: number, radius: number) {
+  const point = (hour: number) => {
+    const angle = ((hour % 12) / 12) * 2 * Math.PI - Math.PI / 2;
+    return `${(x + radius * Math.cos(angle)).toFixed(1)} ${(y + radius * Math.sin(angle)).toFixed(1)}`;
+  };
+  const span = Math.min(11.9, Math.max(0.6, length));
+  return `M${x} ${y}L${point(from)}A${radius} ${radius} 0 ${span > 6 ? 1 : 0} 1 ${point(from + span)}Z`;
+}

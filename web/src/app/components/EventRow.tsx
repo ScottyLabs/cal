@@ -3,6 +3,8 @@
 import type { ReactNode } from "react";
 import { useCalendar } from "~/context/CalendarContext";
 import { formatDay } from "../utils/calendarUtils";
+import { useOpen } from "../hooks/useOpen";
+import { openOf } from "../utils/open";
 import { placeOf } from "../utils/event";
 import { endOf, hasHours, keyOf, nameOf, type Session, startOf, titleOf } from "../utils/session";
 import Button from "./ui/Button";
@@ -43,7 +45,8 @@ function lastDayOf(session: Session) {
 
 /** One date of an event in a list. Pointing at it shows it on the calendar, and opening it opens its card. */
 export default function EventRow({ session, label, title, children, overlap }: Props) {
-  const { select, point, pointed, selected } = useCalendar();
+  const { show } = useOpen();
+  const { point, pointed, selected } = useCalendar();
   const name = title ?? titleOf(session);
   const key = keyOf(session);
   const lastDay = lastDayOf(session);
@@ -59,7 +62,7 @@ export default function EventRow({ session, label, title, children, overlap }: P
         type="button"
         data-keys={key}
         className="group flex min-w-0 flex-1 items-start gap-3 rounded-md text-left"
-        onClick={(e) => select(session, e.currentTarget.getBoundingClientRect())}
+        onClick={() => show(openOf(session))}
         onFocus={() => point(session)}
         onBlur={() => point()}
       >

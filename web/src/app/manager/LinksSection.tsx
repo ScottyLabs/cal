@@ -86,7 +86,7 @@ export default function LinksSection({
               }
             >
               <p className="truncate font-medium">{linkName(link.url)}</p>
-              <p className={failed ? "text-danger-text" : "text-muted"}>{linkStatus(link)}</p>
+              <p className={failed ? "text-now" : "text-muted"}>{linkStatus(link)}</p>
               {data.categories.length > 1 && (
                 <p className="text-muted">
                   {data.categories.find((c) => c.id === link.category_id)?.name}

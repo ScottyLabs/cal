@@ -3,11 +3,11 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { FiChevronDown, FiX } from "react-icons/fi";
 import { useAuth } from "~/context/AuthContext";
-import { useCalendar, useLens } from "~/context/CalendarContext";
+import { useCalendar, useOpenHost } from "~/context/CalendarContext";
 import { useGcalEvents } from "~/context/GCalEventsContext";
 import { useSchedule } from "~/context/ScheduleContext";
 import { useClubs } from "../hooks/useClubs";
-import { useOrgColors } from "../hooks/useOrgColors";
+import { useHostColor } from "../hooks/useOrgColors";
 import { useShowClasses } from "../hooks/useShowClasses";
 import { shortName } from "../utils/api/organizations";
 import { formatTimeRange } from "../utils/dateService";
@@ -42,7 +42,7 @@ type CourseRowProps = { course: Course; isOpen: boolean; onToggle: () => void };
 /** A course that was added, with its sections to choose from when open. */
 function CourseRow({ course, isOpen, onToggle }: CourseRowProps) {
   const { unfollow } = useSchedule();
-  const color = useOrgColors().get(course.org_id);
+  const color = useHostColor()(course.org_id);
   const id = useId();
 
   return (
@@ -162,7 +162,7 @@ export default function Setup({ step }: { step: SetupStep }) {
   const [openId, setOpenId] = useState<number>();
   const open = step === "courses" && courses.find((course) => course.org_id === openId);
   const index = ORDER.indexOf(step);
-  useLens(open ? { host: open.org_id } : step === "clubs" ? "clubs" : "courses");
+  useOpenHost(open ? open.org_id : undefined);
 
   // A course that was just added shows its classes, which can be weeks away, and what there is to choose.
   const isReady = day !== "";

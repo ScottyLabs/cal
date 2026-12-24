@@ -1,6 +1,8 @@
 import type { CSSProperties } from "react";
 import { useCalendar } from "~/context/CalendarContext";
-import { useSessionColor } from "../../hooks/useOrgColors";
+import { useHostColor } from "../../hooks/useOrgColors";
+import { useOpen } from "../../hooks/useOpen";
+import { openOf } from "../../utils/open";
 import { formatBlockHours, formatDay, formatStart } from "../../utils/calendarUtils";
 import {
   belongsTo,
@@ -27,15 +29,16 @@ const names = (sessions: Session[]) =>
 
 /** One thing on the calendar: solid when the person goes, outlined when it is open to them. calendar.css derives its colors from --org. */
 export default function SessionBlock({ sessions, shape, style }: Props) {
-  const { select, selected, pointed, lens } = useCalendar();
-  const colorOf = useSessionColor();
+  const { show } = useOpen();
+  const { selected, pointed, host } = useCalendar();
+  const colorOf = useHostColor();
   const session = sessions[0]!;
   const keys = sessions.map(keyOf);
   const start = startOf(session);
   const hours = hasHours(session) ? formatBlockHours(start, endOf(session)) : "";
   const title = names(sessions);
   const isOwn = session.kind === "own";
-  const isBeside = typeof lens === "object" && lens.host !== belongsTo(session);
+  const isBeside = host !== undefined && host !== belongsTo(session);
   // A class is known by its number and a club meeting by its title, which rarely says whose it is.
   const second =
     session.kind === "event" && session.host !== session.title
@@ -47,7 +50,7 @@ export default function SessionBlock({ sessions, shape, style }: Props) {
       type="button"
       data-keys={keys.join(" ")}
       className={`session session-${shape} ${session.going ? "is-going" : "is-open"} ${isBeside ? "is-beside" : ""}`}
-      style={{ "--org": colorOf(session), ...style } as CSSProperties}
+      style={{ "--org": colorOf(belongsTo(session)), ...style } as CSSProperties}
       aria-label={[
         title,
         formatDay(start),
@@ -59,7 +62,7 @@ export default function SessionBlock({ sessions, shape, style }: Props) {
       aria-current={selected && keys.includes(keyOf(selected)) ? "true" : undefined}
       data-pointed={keys.some((key) => pointed.includes(key)) ? "" : undefined}
       title={[title, hours].filter(Boolean).join(", ")}
-      onClick={(e) => select(session, e.currentTarget.getBoundingClientRect())}
+      onClick={() => show(openOf(session))}
     >
       {shape === "strip" ? (
         <span className="session-title">{nameOf(session)}</span>

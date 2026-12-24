@@ -6,7 +6,7 @@ type Props = { date: Date; selected?: boolean; className: string };
 /** Solid for the selected day, or for today where no day is selected. */
 export default function DayNumber({ date, selected = isToday(date), className }: Props) {
   const color = selected
-    ? "bg-solid text-on-solid"
+    ? "bg-ink text-surface"
     : `text-ink ${isToday(date) ? "bg-fill-strong" : ""}`;
   return (
     <span

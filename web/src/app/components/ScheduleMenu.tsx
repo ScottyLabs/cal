@@ -86,7 +86,7 @@ function ActionPanel({ action, scheduleName, onSubmit, onClose }: ActionPanelPro
             Its courses and clubs go with it. Events you go to stay.
           </p>
           {error && (
-            <p role="alert" className="mt-2 text-[13px] text-danger-text">
+            <p role="alert" className="mt-2 text-[13px] text-now">
               {error}
             </p>
           )}

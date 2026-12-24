@@ -54,7 +54,7 @@ export default function Welcome() {
           Sign in with CMU
         </a>
         {reason && (
-          <p role="alert" className="mt-3 text-sm text-danger-text">
+          <p role="alert" className="mt-3 text-sm text-now">
             {LOGIN_ERRORS[reason] ?? "Sign-in failed. Please try again."}
           </p>
         )}

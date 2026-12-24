@@ -126,7 +126,7 @@ export function FormModal({
       >
         {children}
         {error && (
-          <p role="alert" className="text-danger-text">
+          <p role="alert" className="text-now">
             {error}
           </p>
         )}

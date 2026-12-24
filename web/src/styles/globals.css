@@ -5,43 +5,42 @@
 @layer base {
   :root {
     color-scheme: light;
+    --canvas: 236 236 238;
     --surface: 255 255 255;
     --raised: 255 255 255;
-    --fill: 245 245 245;
-    --fill-strong: 234 234 234;
-    --line: 226 226 226;
-    --ink: 55 55 55;
-    --muted: 112 112 112;
-    --solid: 30 30 30;
-    --on-solid: 255 255 255;
-    --accent: 36 116 217;
-    --accent-hover: 29 99 188;
-    --accent-text: 31 103 196;
-    --danger: 196 33 62;
-    --danger-text: 196 33 62;
+    --ink: 22 23 26;
+    --muted: 91 93 102;
+    --faint: 104 106 115;
+    --now: 196 18 48;
+    /* A host's color is mixed into the sheet, and its text into black or white. */
+    --tint: 22%;
+    --toward: #111216;
+    --host-text: 42%;
+    --number: 82%;
   }
 
   .dark {
     color-scheme: dark;
-    --surface: 15 17 21;
-    --raised: 24 27 33;
-    --fill: 31 35 43;
-    --fill-strong: 43 48 58;
-    --line: 42 47 56;
-    --ink: 230 232 236;
-    --muted: 154 161 172;
-    --solid: 230 232 236;
-    --on-solid: 24 27 33;
-    --accent-text: 125 184 248;
-    --danger-text: 240 138 155;
+    --canvas: 11 12 14;
+    --surface: 21 22 26;
+    --raised: 30 31 37;
+    --ink: 241 241 243;
+    --muted: 164 166 176;
+    --faint: 139 141 152;
+    --now: 239 58 71;
+    --tint: 38%;
+    --toward: #ffffff;
+    --host-text: 28%;
+    --number: 62%;
   }
 
   body {
-    @apply bg-surface text-ink;
+    @apply bg-canvas text-[13px] leading-[18px] text-ink max-md:text-sm;
+    font-variant-numeric: tabular-nums;
   }
 
   :focus-visible {
-    @apply outline-none ring-2 ring-accent ring-offset-2 ring-offset-surface;
+    @apply outline-none ring-2 ring-ink ring-offset-2 ring-offset-surface;
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -85,5 +84,63 @@ body .react-datepicker__day:not([aria-disabled="true"]):hover {
 
 body .react-datepicker__day--selected,
 body .react-datepicker__day--selected:hover {
-  @apply bg-solid text-on-solid;
+  @apply bg-ink text-surface;
+}
+
+@layer components {
+  /* The widths of Archivo: numbers and dates, then titles. */
+  .num {
+    font-stretch: 78%;
+    letter-spacing: -0.005em;
+    @apply font-bold;
+  }
+
+  .title {
+    font-stretch: 88%;
+    letter-spacing: -0.022em;
+    text-wrap: balance;
+    @apply text-2xl font-bold leading-[27px];
+  }
+
+  /* In the color of --host. */
+  .host-number {
+    color: color-mix(in oklab, var(--host) var(--number), var(--toward));
+  }
+
+  .host-tint {
+    background: color-mix(in oklab, var(--host) var(--tint), rgb(var(--surface)));
+    color: color-mix(in oklab, var(--host) var(--host-text), var(--toward));
+  }
+
+  .host-full {
+    background: var(--host);
+    color: var(--on-host);
+  }
+
+  .no-scrollbar {
+    scrollbar-width: none;
+  }
+
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+/* Things travel between a list and their page. */
+::view-transition-group(*) {
+  animation-duration: 0.42s;
+  animation-timing-function: cubic-bezier(0.3, 0.9, 0.2, 1);
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 0.2s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
 }

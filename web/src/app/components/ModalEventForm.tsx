@@ -4,6 +4,8 @@ import { type FormEvent, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { FiPlus } from "react-icons/fi";
 import { useToast } from "~/context/ToastContext";
+import { useOpen } from "../hooks/useOpen";
+import { openOf } from "../utils/open";
 import { useCalendar } from "~/context/CalendarContext";
 import { useEventState } from "../../context/EventStateContext";
 import type { EventType } from "../types/EventType";
@@ -170,7 +172,8 @@ export default function ModalEventForm(props: Props) {
   const { event, onClose } = props;
   const isNew = !event;
   const { openUploadLink } = useEventState();
-  const { select, refresh } = useCalendar();
+  const { show } = useOpen();
+  const { refresh } = useCalendar();
   const toast = useToast();
 
   const [first] = useState(() => firstDraft(props));
@@ -264,7 +267,7 @@ export default function ModalEventForm(props: Props) {
         message: isNew ? "Event added" : "Event saved",
         action: {
           label: "View",
-          onClick: () => void fetchEvent(id).then((saved) => select(toSession(saved))),
+          onClick: () => void fetchEvent(id).then((saved) => show(openOf(toSession(saved)))),
         },
       });
     } catch (err) {
@@ -289,7 +292,7 @@ export default function ModalEventForm(props: Props) {
   ) : (
     <>
       {status === "failed" ? (
-        <p role="alert" className="mr-auto self-center text-[13px] text-danger-text">
+        <p role="alert" className="mr-auto self-center text-[13px] text-now">
           Could not {isNew ? "add" : "save"} the event. Try again.
         </p>
       ) : (

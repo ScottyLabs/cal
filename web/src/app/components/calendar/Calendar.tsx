@@ -56,8 +56,8 @@ function useNextClass(day: Date): Date | undefined {
 
 /** The person's week, one day under a strip of the week on phones, or a month. */
 export default function Calendar() {
-  const { day: dayInView, goTo, lens, showHelp, selected } = useCalendar();
-  const { followed, hidden } = useSchedule();
+  const { day: dayInView, goTo, host, selected } = useCalendar();
+  const { followed } = useSchedule();
   const isMobile = useIsMobile();
   const [chosen, setView] = useState<View>("week");
   // A phone has room for one day; its week is the strip.
@@ -76,15 +76,8 @@ export default function Calendar() {
   const visible = useMemo(
     () =>
       sessions.filter((session) =>
-        isVisible(session, {
-          lens,
-          followed,
-          hidden,
-          showHelp,
-          selected: selected ?? undefined,
-        }),
-      ),
-    [sessions, lens, followed, hidden, showHelp, selected],
+isVisible(session, { followed, host, selected })),
+    [sessions, followed, host, selected],
   );
   const going = useMemo(() => visible.filter((session) => session.going), [visible]);
 
@@ -210,7 +203,7 @@ export default function Calendar() {
             {nextClass && (
               <button
                 type="button"
-                className="font-medium text-accent-text hover:underline max-md:block"
+                className="font-medium text-ink underline hover:underline max-md:block"
                 onClick={() => goTo(nextClass)}
               >
                 Classes start {formatDay(nextClass)}

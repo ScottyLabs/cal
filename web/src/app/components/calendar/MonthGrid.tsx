@@ -1,7 +1,7 @@
-import { useSessionColor } from "../../hooks/useOrgColors";
+import { useHostColor } from "../../hooks/useOrgColors";
 import { formatDay } from "../../utils/calendarUtils";
 import { dayKey } from "../../utils/days";
-import { keyOf, type Session, startOf } from "../../utils/session";
+import { belongsTo, keyOf, type Session, startOf } from "../../utils/session";
 import DayNumber, { weekday } from "./DayNumber";
 import { sessionsOn } from "./placement";
 import SessionBlock from "./SessionBlock";
@@ -20,8 +20,8 @@ export function byDay(sessions: Session[]) {
 
 /** A dot for each course and club of a day. */
 export function Dots({ sessions = [] }: { sessions?: Session[] }) {
-  const colorOf = useSessionColor();
-  const colors = [...new Set(sessions.map(colorOf))].slice(0, 4);
+  const colorOf = useHostColor();
+  const colors = [...new Set(sessions.map((session) => colorOf(belongsTo(session))))].slice(0, 4);
   return (
     <span aria-hidden className="flex h-1.5 gap-0.5">
       {colors.map((color) => (

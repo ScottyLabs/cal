@@ -1,0 +1,156 @@
+"use client";
+
+import { useMemo } from "react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { FiPlus } from "react-icons/fi";
+import { useSessions } from "~/context/CalendarContext";
+import { useSchedule } from "~/context/ScheduleContext";
+import { useNow } from "../../hooks/useNow";
+import { useOpen } from "../../hooks/useOpen";
+import { formatStart } from "../../utils/calendarUtils";
+import { addDays, dayKey } from "../../utils/days";
+import { belongsTo, endOf, hasHours, type Session, startOf } from "../../utils/session";
+import { isUndecided } from "../../utils/sections";
+import { shortName } from "../../utils/api/organizations";
+import { weekday } from "../calendar/DayNumber";
+import GlobalSearch from "../GlobalSearch";
+import { ClubLogo, CourseNumber } from "../host/HostMark";
+import OpenLink from "../OpenLink";
+import Account from "./Account";
+import { PLACES, placeOf } from "./places";
+
+const HOUR = 3_600_000;
+const NEXT = "text-xs leading-[17px] text-muted";
+
+/** When something of a host is next: "25 min", "3 PM" today, "Thu 3 PM" later. */
+function Next({ session, now }: { session?: Session; now: Date }) {
+  if (!session) return null;
+  const start = startOf(session);
+  const wait = start.getTime() - now.getTime();
+  if (wait <= 0) return <span className={`${NEXT} font-semibold text-now`}>Now</span>;
+  if (wait < HOUR) {
+    const minutes = Math.ceil(wait / 60_000);
+    return <span className={`${NEXT} font-semibold text-now`}>{minutes} min</span>;
+  }
+  const isToday = dayKey(start) === dayKey(now);
+  return <span className={NEXT}>{`${isToday ? "" : `${weekday(start)} `}${formatStart(start)}`}</span>;
+}
+
+/** The next thing of each course and club: for a course only what the person goes to. */
+function useNextOfHosts(now: Date) {
+  const { sessions } = useSessions(dayKey(now), dayKey(addDays(now, 7)));
+  return useMemo(() => {
+    const next = new Map<number, Session>();
+    for (const session of sessions) {
+      const isTheirs = session.kind === "event" || session.going;
+      if (!isTheirs || !hasHours(session) || endOf(session) <= now) continue;
+      const first = next.get(belongsTo(session));
+      if (!first || startOf(session) < startOf(first)) next.set(belongsTo(session), session);
+    }
+    return next;
+  }, [sessions, now]);
+}
+
+function SectionTitle({ title, href, add }: { title: string; href: string; add: string }) {
+  return (
+    <div className="mb-1.5 mt-5 flex items-center text-xs text-faint">
+      <h2>{title}</h2>
+      <Link
+        href={href}
+        aria-label={add}
+        className="-my-1.5 -mr-1.5 ml-auto rounded-[7px] p-1.5 hover:text-ink"
+      >
+        <FiPlus aria-hidden size={15} />
+      </Link>
+    </div>
+  );
+}
+
+const ROW =
+  "-mx-1.5 flex items-center gap-2.5 rounded-[7px] p-1.5 hover:bg-fill aria-[current=true]:bg-fill-strong";
+
+/** Where to go, and the courses and clubs the person follows with what is next in each. */
+export default function Sidebar() {
+  const pathname = usePathname();
+  const { courses, clubs } = useSchedule();
+  const { open } = useOpen();
+  const now = useNow();
+  const next = useNextOfHosts(now);
+
+  return (
+    <aside className="no-scrollbar flex min-h-0 flex-col overflow-y-auto px-3.5 pb-1 pt-1.5">
+      <Link href="/" className="flex h-[38px] flex-shrink-0 items-center gap-2 rounded-[7px]">
+        <img src="/newLogo.png" alt="" className="h-[22px] w-[22px] object-contain" />
+        <span className="text-[15px] font-bold tracking-tight">CMU Cal</span>
+      </Link>
+      <div className="-mx-1 mb-3 mt-2">
+        <GlobalSearch />
+      </div>
+      <nav aria-label="Main">
+        {PLACES.map(({ href, label, Icon }) => (
+          <Link
+            key={href}
+            href={href}
+            aria-current={placeOf(pathname) === href ? "page" : undefined}
+            className="flex h-[31px] items-center gap-2.5 rounded-[7px] text-[13.5px] font-medium text-muted hover:text-ink aria-[current=page]:font-semibold aria-[current=page]:text-ink"
+          >
+            <Icon aria-hidden size={16} strokeWidth={placeOf(pathname) === href ? 2.25 : 1.75} />
+            {label}
+          </Link>
+        ))}
+      </nav>
+
+      <SectionTitle title="Your courses" href="/courses" add="Browse courses" />
+      <ul>
+        {courses.map((course) => {
+          const number = shortName(course.name);
+          return (
+            <li key={course.org_id}>
+              <OpenLink
+                to={{ kind: "course", number }}
+                aria-current={open?.kind === "course" && open.number === number}
+                className={ROW}
+              >
+                <span className="min-w-0 flex-1">
+                  <CourseNumber id={course.org_id} number={number} size={17} className="block" />
+                  <span className="mt-px block truncate text-xs leading-[15px] text-faint">
+                    {isUndecided(course)
+                      ? "Choose your section"
+                      : course.name.slice(number.length + 1)}
+                  </span>
+                </span>
+                <span className="self-start">
+                  <Next session={next.get(course.org_id)} now={now} />
+                </span>
+              </OpenLink>
+            </li>
+          );
+        })}
+      </ul>
+
+      <SectionTitle title="Your clubs" href="/clubs" add="Browse clubs" />
+      <ul>
+        {clubs.map((club) => (
+          <li key={club.org_id}>
+            <OpenLink
+              to={{ kind: "club", id: club.org_id }}
+              aria-current={open?.kind === "club" && open.id === club.org_id}
+              className={ROW}
+            >
+              <ClubLogo
+                id={club.org_id}
+                name={club.name}
+                logo={next.get(club.org_id)?.logo}
+                size={28}
+              />
+              <span className="min-w-0 flex-1 truncate font-semibold">{club.name}</span>
+              <Next session={next.get(club.org_id)} now={now} />
+            </OpenLink>
+          </li>
+        ))}
+      </ul>
+      <Account />
+    </aside>
+  );
+}

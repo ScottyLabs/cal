@@ -1,18 +1,15 @@
 "use client";
 
-import { useCalendar } from "~/context/CalendarContext";
 import { useSchedule } from "~/context/ScheduleContext";
 import { coursePath } from "../utils/api/organizations";
 import { choiceOf, isUndecided } from "../utils/sections";
 import CourseSearch from "./CourseSearch";
 import HostRow from "./HostRow";
 import { Empty, LoadError, Skeleton } from "./ui/States";
-import Switch from "./ui/Switch";
 
 /** The person's courses, with a search to add more. */
 export default function FollowedCourses() {
   const { courses, loading, failed, reloadSchedule } = useSchedule();
-  const { showHelp, setShowHelp } = useCalendar();
 
   if (failed) {
     return (
@@ -42,11 +39,6 @@ export default function FollowedCourses() {
           </HostRow>
         ))}
       </ul>
-      {courses.length > 0 && (
-        <div className="mt-3">
-          <Switch label="Office hours and tutoring" checked={showHelp} onChange={setShowHelp} />
-        </div>
-      )}
     </>
   );
 }

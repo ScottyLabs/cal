@@ -2,9 +2,10 @@ import { useMemo, useState } from "react";
 import Button from "@components/ui/Button";
 import { SearchInput } from "@components/ui/Field";
 import { MenuItem } from "@components/ui/Menu";
-import { useCalendar } from "~/context/CalendarContext";
 import { useEventState } from "~/context/EventStateContext";
 import { useToast } from "~/context/ToastContext";
+import { useOpen } from "../hooks/useOpen";
+import { openOf } from "../utils/open";
 import type { EventType } from "../types/EventType";
 import { deleteEvent, fetchEvent, fetchTagsForEvent } from "../utils/api/events";
 import { toSession } from "../utils/event";
@@ -36,7 +37,7 @@ export default function EventsSection({
   const [showPast, setShowPast] = useState(false);
   const [removal, setRemoval] = useState<Removal | null>(null);
   const { openUpdate } = useEventState();
-  const { select } = useCalendar();
+  const { show } = useOpen();
   const toast = useToast();
 
   const { upcoming, past } = useMemo(() => splitEvents(data.events), [data.events]);
@@ -124,15 +125,12 @@ export default function EventsSection({
             type="button"
             className="text-left font-medium hover:underline"
             onClick={(e) =>
-              select(
-                toSession({
+              show(openOf(toSession({
                   ...next,
                   id: next.event_id,
                   org: org.name,
                   org_type: org.type,
-                } as unknown as EventType),
-                e.currentTarget.getBoundingClientRect(),
-              )
+                } as unknown as EventType)))
             }
           >
             {next.title}

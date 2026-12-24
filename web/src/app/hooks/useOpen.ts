@@ -1,0 +1,57 @@
+"use client";
+
+import { useCallback, useMemo } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { fromParam, isWidePath, type Open, pathOf, toParam } from "../utils/open";
+import { travel } from "../utils/travel";
+
+const PARAM = "open";
+
+/** How many times something was opened since the panel was closed, kept with each entry of the history. */
+const depth = () => Number((window.history.state as { depth?: number } | null)?.depth ?? 0);
+
+function urlWith(param: string | null) {
+  const url = new URL(window.location.href);
+  if (param) url.searchParams.set(PARAM, param);
+  else url.searchParams.delete(PARAM);
+  return url;
+}
+
+/**
+ * What is open beside the page, kept in the address: a reload keeps it, Back closes it, and a link to it can be sent.
+ * A wide page has no panel, so `show` goes to the page of what it is given.
+ */
+export function useOpen() {
+  const param = useSearchParams().get(PARAM);
+  const pathname = usePathname();
+  const router = useRouter();
+  const open = useMemo(() => fromParam(param), [param]);
+
+  const show = useCallback(
+    (next: Open) => {
+      const path = pathOf(next);
+      if (isWidePath(window.location.pathname)) {
+        if (path) router.push(path);
+        else router.push(`/?${PARAM}=${toParam(next)}`);
+        return;
+      }
+      const wanted = toParam(next);
+      if (new URL(window.location.href).searchParams.get(PARAM) === wanted) return;
+      travel(() => window.history.pushState({ depth: depth() + 1 }, "", urlWith(wanted)));
+    },
+    [router],
+  );
+
+  /** Says it another way, without a step to go back over: another date of the same event. */
+  const replace = useCallback((next: Open) => {
+    window.history.replaceState({ depth: depth() }, "", urlWith(toParam(next)));
+  }, []);
+
+  /** Back to before anything was open, or without it when the address was opened like this. */
+  const close = useCallback(() => {
+    if (depth() > 0) window.history.go(-depth());
+    else window.history.replaceState(null, "", urlWith(null));
+  }, []);
+
+  return { open, isWide: isWidePath(pathname), show, replace, close };
+}

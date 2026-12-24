@@ -2,6 +2,9 @@ import { type Config } from "tailwindcss";
 import { fontFamily } from "tailwindcss/defaultTheme";
 
 const token = (name: string) => `rgb(var(--${name}) / <alpha-value>)`;
+/** See-through, so that it works on the canvas and on a sheet. */
+const share = (name: string, alpha: number) =>
+  `rgb(var(--${name}) / calc(${alpha} * <alpha-value>))`;
 
 export default {
   darkMode: "class", // Enable dark mode using the class strategy
@@ -9,27 +12,24 @@ export default {
   theme: {
     extend: {
       fontFamily: {
-        sans: ["var(--font-inter)", ...fontFamily.sans],
+        sans: ["var(--font-archivo)", ...fontFamily.sans],
       },
       // Values for light and dark are in src/styles/globals.css, so these need no dark: variant.
       colors: {
+        canvas: token("canvas"),
         surface: token("surface"),
         raised: token("raised"),
-        fill: token("fill"),
-        "fill-strong": token("fill-strong"),
-        line: token("line"),
+        fill: share("ink", 0.05),
+        "fill-strong": share("ink", 0.09),
+        line: share("ink", 0.1),
+        "line-strong": share("ink", 0.17),
         ink: token("ink"),
         muted: token("muted"),
-        solid: token("solid"),
-        "on-solid": token("on-solid"),
-        accent: token("accent"),
-        "accent-hover": token("accent-hover"),
-        "accent-text": token("accent-text"),
-        danger: token("danger"),
-        "danger-text": token("danger-text"),
+        faint: token("faint"),
+        now: token("now"),
       },
       boxShadow: {
-        float: "0 8px 30px rgb(0 0 0 / 0.12), 0 1px 3px rgb(0 0 0 / 0.08)",
+        float: "0 0 0 1px rgb(var(--ink) / 0.08), 0 20px 50px -12px rgb(0 0 0 / 0.35)",
       },
     },
   },

@@ -1,4 +1,4 @@
-import { coursePath, shortName } from "./api/organizations";
+import { shortName } from "./api/organizations";
 import dayjs from "dayjs";
 import timezone from "dayjs/plugin/timezone";
 import utc from "dayjs/plugin/utc";
@@ -20,6 +20,8 @@ export type Session = {
   location: string;
   host_id: number;
   host: string;
+  /** Of a club, when it has one. */
+  logo?: string | null;
   /** `own` is from the person's own Google Calendar. */
   kind: "class" | "help" | "event" | "own";
   repeats: "weekly" | "other" | null;
@@ -32,9 +34,6 @@ export type Session = {
   /** The course a help session is for. */
   course_id?: number;
 };
-
-/** What the calendar shows besides what the person goes to. */
-export type Lens = "courses" | "clubs" | "events" | { host: number };
 
 const DAY = 24 * 3600_000;
 
@@ -64,11 +63,6 @@ export const isLecture = (session: Session) => !!session.section?.startsWith("Le
 
 /** The course or club it belongs to for a student, which gives it its color. */
 export const belongsTo = (session: Session) => session.course_id ?? session.host_id;
-
-export const hostPath = (session: Session) =>
-  session.kind === "class" || session.host_id === session.course_id
-    ? coursePath(session.host)
-    : `/clubs/${session.host_id}`;
 
 /** "15-122 A" for a class, which the catalog calls "15122 A". */
 export const titleOf = (session: Session) =>
@@ -125,33 +119,21 @@ export function otherTimes(session: Session, sessions: Session[], now = new Date
 }
 
 export type Visibility = {
-  lens: Lens;
   /** Ids of the courses and clubs the person follows. */
   followed: Set<number>;
-  hidden: Set<number>;
-  showHelp: boolean;
+  /** The course or club that is open: everything it holds is there. */
+  host?: number;
   /** The one that is open, with the same thing at other times around it. */
   selected?: Session;
 };
 
-export function isVisible(session: Session, view: Visibility) {
-  const { lens, followed, hidden, showHelp, selected } = view;
+/** What the person goes to, and what is open to them from what they follow. Sections they are not in are only there while their course is open. */
+export function isVisible(session: Session, { followed, host, selected }: Visibility) {
+  if (session.going || session.kind === "own") return true;
   const owner = belongsTo(session);
-  if (typeof lens === "object" && owner === lens.host) return true;
-  if (session.kind === "own") return true;
-  if (hidden.has(owner)) return false;
-  if (session.going) return true;
+  if (owner === host) return true;
   if (selected && (keyOf(selected) === keyOf(session) || sameThing(selected, session))) return true;
-  switch (lens) {
-    case "events":
-      return session.kind === "event";
-    case "clubs":
-      return session.kind === "event" && followed.has(owner);
-    case "courses":
-      return session.kind === "help" ? showHelp : session.kind === "event" && followed.has(owner);
-    default:
-      return false;
-  }
+  return session.kind !== "class" && followed.has(owner);
 }
 
 /** A change to what the person goes to. Without a day it is about every date. */

@@ -217,7 +217,7 @@ export function useConnectGoogle() {
                 type="checkbox"
                 checked={shownIds.includes(calendar.id)}
                 onChange={() => toggle(calendar.id)}
-                className="h-4 w-4 flex-shrink-0 accent-solid"
+                className="h-4 w-4 flex-shrink-0 accent-ink"
               />
               <span className="min-w-0 break-words">{calendar.summary}</span>
             </label>

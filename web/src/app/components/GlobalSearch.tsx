@@ -6,11 +6,11 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { FiSearch } from "react-icons/fi";
 
-import { useCalendar } from "~/context/CalendarContext";
+import { useOpen } from "../hooks/useOpen";
+import { openOf } from "../utils/open";
 import { search, type SearchResults } from "../utils/api/search";
 import { formatTimeRange } from "../utils/dateService";
 import { type ListedEvent, toSession } from "../utils/event";
-import Button from "./ui/Button";
 import { LoadError } from "./ui/States";
 
 const LABEL = "Search courses, clubs and events";
@@ -79,7 +79,7 @@ function SearchPanel({ onClose }: { onClose: () => void }) {
   const openFirst = useRef(false);
   const list = useRef<HTMLDivElement>(null);
   const router = useRouter();
-  const { select } = useCalendar();
+  const { show } = useOpen();
   const id = useId();
 
   const query = term.trim();
@@ -93,10 +93,7 @@ function SearchPanel({ onClose }: { onClose: () => void }) {
       router.push(option.href);
       return;
     }
-    select(
-      toSession(option.event),
-      document.getElementById(optionId(index))?.getBoundingClientRect(),
-    );
+    show(openOf(toSession(option.event)));
   };
 
   useEffect(() => {
@@ -268,21 +265,14 @@ export default function GlobalSearch() {
 
   return (
     <>
-      <Button
-        variant="quiet"
-        aria-label={LABEL}
-        className="!w-9 !px-0 max-md:!h-11 max-md:!w-11 lg:hidden"
-        onClick={() => setIsOpen(true)}
-      >
-        <FiSearch size={18} />
-      </Button>
       <button
         type="button"
         onClick={() => setIsOpen(true)}
-        className="flex h-9 w-80 items-center gap-2 rounded-lg bg-fill px-3 text-sm text-muted transition-colors hover:bg-fill-strong hover:text-ink max-lg:hidden"
+        aria-label={LABEL}
+        className="flex h-[34px] w-full items-center gap-2 rounded-[7px] bg-fill px-2.5 text-faint transition-colors hover:bg-fill-strong hover:text-ink"
       >
-        <FiSearch aria-hidden size={16} />
-        {LABEL}
+        <FiSearch aria-hidden size={15} />
+        Search
         <kbd aria-hidden className="ml-auto font-sans">
           /
         </kbd>

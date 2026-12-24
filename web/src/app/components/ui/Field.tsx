@@ -35,7 +35,7 @@ export default function Field({ label, hint, error, children }: FieldProps) {
       {note && (
         <p
           id={`${id}-note`}
-          className={`mt-1.5 text-[13px] ${error ? "text-danger-text" : "text-muted"}`}
+          className={`mt-1.5 text-[13px] ${error ? "text-now" : "text-muted"}`}
         >
           {note}
         </p>

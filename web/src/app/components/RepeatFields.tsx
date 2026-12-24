@@ -131,7 +131,7 @@ export default function RepeatFields({ repeat, startDate, onChange, error }: Pro
                     aria-label={name}
                     aria-pressed={on}
                     className={`h-10 w-10 rounded-full text-sm font-medium transition-colors ${
-                      on ? "bg-solid text-on-solid" : "bg-fill text-ink hover:bg-fill-strong"
+                      on ? "bg-ink text-surface" : "bg-fill text-ink hover:bg-fill-strong"
                     }`}
                     onClick={() =>
                       setCustom({
@@ -180,7 +180,7 @@ export default function RepeatFields({ repeat, startDate, onChange, error }: Pro
       {choice !== "none" && (
         <p
           role={error ? "alert" : undefined}
-          className={`-mt-2 text-[13px] ${error ? "text-danger-text" : "text-muted"}`}
+          className={`-mt-2 text-[13px] ${error ? "text-now" : "text-muted"}`}
         >
           {error ?? describeRepeat(repeat, startDate)}
         </p>

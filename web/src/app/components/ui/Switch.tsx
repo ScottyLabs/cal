@@ -13,7 +13,7 @@ export default function Switch({ label, checked, onChange }: Props) {
       {label}
       <span
         aria-hidden
-        className="flex h-5 w-[34px] flex-shrink-0 items-center rounded-full bg-fill-strong p-0.5 transition-colors group-aria-checked:bg-accent"
+        className="flex h-5 w-[34px] flex-shrink-0 items-center rounded-full bg-fill-strong p-0.5 transition-colors group-aria-checked:bg-ink"
       >
         <span className="h-4 w-4 rounded-full bg-white shadow transition-transform group-aria-checked:translate-x-3.5" />
       </span>
