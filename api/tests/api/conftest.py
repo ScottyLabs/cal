@@ -15,7 +15,7 @@ import jwt
 import pytest
 import requests
 from cryptography.hazmat.primitives.asymmetric import rsa
-from sqlalchemy import BigInteger, create_engine, text
+from sqlalchemy import JSON, BigInteger, create_engine, text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.ext.compiler import compiles
 from sqlalchemy.orm import sessionmaker
@@ -44,9 +44,10 @@ def _jsonb_sqlite(type_, compiler, **kw):
     return "TEXT"
 
 
-@compiles(ARRAY, "sqlite")
-def _array_sqlite(type_, compiler, **kw):
-    return "TEXT"
+for _table in Base.metadata.tables.values():
+    for _column in _table.columns:
+        if isinstance(_column.type, ARRAY):
+            _column.type = _column.type.with_variant(JSON(none_as_null=True), "sqlite")
 
 
 def _sqlite_metadata():
