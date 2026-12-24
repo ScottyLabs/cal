@@ -4,10 +4,8 @@ import "~/styles/poster.css";
 
 import type { Metadata, Viewport } from "next";
 import ThemeProvider from "@components/ThemeProvider";
-import FirstSchedule from "@components/FirstSchedule";
-import Frame from "@components/frame/Frame";
-import SignedOutFrame from "@components/frame/SignedOutFrame";
-import { AuthProvider, SignedIn, SignedOut } from "~/context/AuthContext";
+import Shell from "@components/frame/Shell";
+import { AuthProvider } from "~/context/AuthContext";
 import { GcalEventsProvider } from "../context/GCalEventsContext";
 import { DraftProvider } from "~/context/DraftContext";
 import { ToastProvider } from "~/context/ToastContext";
@@ -60,13 +58,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
                 <CalendarProvider>
                   <ThemeProvider>
                     <DraftProvider>
-                      <SignedIn>
-                        <FirstSchedule />
-                        <Frame>{children}</Frame>
-                      </SignedIn>
-                      <SignedOut>
-                        <SignedOutFrame>{children}</SignedOutFrame>
-                      </SignedOut>
+                      <Shell>{children}</Shell>
                     </DraftProvider>
                   </ThemeProvider>
                 </CalendarProvider>

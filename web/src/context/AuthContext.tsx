@@ -107,11 +107,3 @@ export function useAuth(): AuthContextValue {
 }
 
 /** Renders children only when signed in. */
-export function SignedIn({ children }: { children: React.ReactNode }) {
-  return useAuth().isSignedIn ? <>{children}</> : null;
-}
-
-/** Renders children only when signed out. */
-export function SignedOut({ children }: { children: React.ReactNode }) {
-  return useAuth().isSignedIn ? null : <>{children}</>;
-}
