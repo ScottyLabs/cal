@@ -142,7 +142,7 @@ export default function ModalEventLink({ categories, selectedCategory, onClose }
           className="flex flex-col gap-4"
           onSubmit={(e) => void look(e)}
         >
-          <p className="text-sm text-muted">
+          <p className="text-muted">
             Copies the events of a public calendar here, and reads it again every few hours.
           </p>
           <Field
@@ -173,7 +173,7 @@ export default function ModalEventLink({ categories, selectedCategory, onClose }
           />
         </form>
       ) : (
-        <div role="status" className="flex flex-col gap-1 text-sm">
+        <div role="status" className="flex flex-col gap-1">
           {step.name === "done" ? (
             <p>
               {count(step.events)} from this calendar {step.events === 1 ? "is" : "are"} now in{" "}
@@ -181,7 +181,7 @@ export default function ModalEventLink({ categories, selectedCategory, onClose }
             </p>
           ) : (
             <>
-              <p className="text-base font-medium">{step.found.name || "Your calendar"}</p>
+              <p className="text-[15px] font-semibold">{step.found.name || "Your calendar"}</p>
               <p>
                 {count(step.found.events)}
                 {step.found.titles.length > 0 && `: ${step.found.titles.join(", ")}`}

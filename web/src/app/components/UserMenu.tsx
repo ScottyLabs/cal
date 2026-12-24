@@ -1,12 +1,11 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useState } from "react";
 import { Menu, MenuButton, MenuItem as HeadlessItem } from "@headlessui/react";
 import { useTheme } from "next-themes";
-
 import { useAuth } from "~/context/AuthContext";
 import FeedbackModal from "./FeedbackModal";
-import { MenuItem, MenuItems } from "./ui/Menu";
+import { MenuDivider, MenuItem, MenuItems } from "./ui/Menu";
 
 const THEMES = ["system", "light", "dark"];
 
@@ -28,7 +27,6 @@ export default function UserMenu({ canManage, onUpload, google }: Props) {
   const { user, signOut } = useAuth();
   const { theme, setTheme } = useTheme();
   const [feedbackOpen, setFeedbackOpen] = useState(false);
-  const closeFeedback = useCallback(() => setFeedbackOpen(false), []);
 
   if (!user) return null;
 
@@ -36,26 +34,26 @@ export default function UserMenu({ canManage, onUpload, google }: Props) {
     <Menu>
       <MenuButton
         aria-label="Account"
-        className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full md:h-8 md:w-8"
+        className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full max-md:h-11 max-md:w-11"
       >
-        <span className="flex h-8 w-8 items-center justify-center rounded-full bg-fill-strong text-xs font-medium text-ink">
+        <span className="num flex h-[30px] w-[30px] items-center justify-center rounded-full bg-fill-strong text-[13px]">
           {initials(user.name, user.email)}
         </span>
       </MenuButton>
       <MenuItems>
-        <div className="w-64">
-          <div className="break-words px-3 py-2 text-sm">
-            {user.name && <p className="font-medium">{user.name}</p>}
+        <div className="w-60">
+          <div className="break-words px-2.5 py-1.5">
+            {user.name && <p className="font-semibold">{user.name}</p>}
             <p className="text-muted">{user.email?.replace(/@andrew\.cmu\.edu$/u, "")}</p>
           </div>
-          <div className="my-1 border-t border-line" />
+          <MenuDivider />
           {!google.loading && <MenuItem onClick={google.open}>{google.label}</MenuItem>}
           <MenuItem onClick={onUpload}>Upload events</MenuItem>
-          {canManage && <MenuItem href="/manager">Manage clubs</MenuItem>}
+          {canManage && <MenuItem href="/manager">Manage clubs and courses</MenuItem>}
           <MenuItem onClick={() => setFeedbackOpen(true)}>Send feedback</MenuItem>
-          <div className="my-1 border-t border-line" />
-          <div role="group" aria-label="Theme" className="flex items-center gap-1 px-3 py-1">
-            <span aria-hidden className="mr-auto text-sm">
+          <MenuDivider />
+          <div role="group" aria-label="Theme" className="flex items-center px-2.5 py-0.5">
+            <span aria-hidden className="mr-auto">
               Theme
             </span>
             {THEMES.map((option) => (
@@ -64,18 +62,18 @@ export default function UserMenu({ canManage, onUpload, google }: Props) {
                   type="button"
                   aria-current={theme === option}
                   onClick={() => setTheme(option)}
-                  className="h-8 rounded-lg px-2 text-[13px] capitalize text-muted aria-[current=true]:bg-fill-strong aria-[current=true]:text-ink data-[focus]:bg-fill data-[focus]:text-ink max-md:h-11"
+                  className="h-7 rounded-[7px] px-2 capitalize text-muted aria-[current=true]:bg-fill-strong aria-[current=true]:text-ink data-[focus]:bg-fill data-[focus]:text-ink max-md:h-11"
                 >
                   {option}
                 </button>
               </HeadlessItem>
             ))}
           </div>
-          <div className="my-1 border-t border-line" />
+          <MenuDivider />
           <MenuItem onClick={() => void signOut()}>Sign out</MenuItem>
         </div>
       </MenuItems>
-      {feedbackOpen && <FeedbackModal onClose={closeFeedback} />}
+      {feedbackOpen && <FeedbackModal onClose={() => setFeedbackOpen(false)} />}
     </Menu>
   );
 }

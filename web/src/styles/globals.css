@@ -124,6 +124,17 @@ body .react-datepicker__day--selected:hover {
   .no-scrollbar::-webkit-scrollbar {
     display: none;
   }
+
+  .toast {
+    animation: toast 0.25s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+}
+
+@keyframes toast {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
 }
 
 /* Things travel between a list and their page. */

@@ -12,6 +12,7 @@ import {
 } from "../utils/api/googleCalendar";
 import { ownSession } from "../utils/calendarUtils";
 import type { CalendarFields } from "../utils/types";
+import GoogleAccess from "./GoogleAccess";
 import Modal from "./Modal";
 import Button from "./ui/Button";
 import { LoadError, Skeleton } from "./ui/States";
@@ -29,28 +30,6 @@ export function connectGoogle() {
 /** The person's own calendars first, the primary one on top. */
 const rank = ({ primary, accessRole }: CalendarFields) =>
   primary ? 0 : accessRole === "owner" ? 1 : 2;
-
-/** What CMUCal does in a Google account. */
-export function GoogleAccess() {
-  return (
-    <dl className="space-y-4 text-sm">
-      <div>
-        <dt className="font-medium">What it writes</dt>
-        <dd className="mt-1 text-muted">
-          What you go to is copied to a new calendar named CMUCal and kept up to date there. Your
-          other calendars are never changed.
-        </dd>
-      </div>
-      <div>
-        <dt className="font-medium">What it reads</dt>
-        <dd className="mt-1 text-muted">
-          Events in the calendars you choose, to show them next to your classes. Only you see them,
-          and they are not saved.
-        </dd>
-      </div>
-    </dl>
-  );
-}
 
 export function useConnectGoogle() {
   const { setGcalEvents, setIsGoogleConnected } = useGcalEvents();
@@ -148,7 +127,7 @@ export function useConnectGoogle() {
       setConnection("none");
       setNotice("Disconnected. The CMUCal calendar is still in your Google account.");
     } catch {
-      setNotice("Could not disconnect. Please try again.");
+      setNotice("Could not disconnect. Try again.");
     } finally {
       setIsDisconnecting(false);
     }
@@ -182,7 +161,7 @@ export function useConnectGoogle() {
     expired: {
       title: "Reconnect Google Calendar",
       body: (
-        <p className="text-sm">
+        <p>
           The connection to your Google account ended, so the CMUCal calendar there is no longer
           kept up to date.
         </p>
@@ -202,16 +181,12 @@ export function useConnectGoogle() {
       title: "Google Calendar",
       body: (
         <>
-          <p className="text-sm">
-            Connected. What you go to is in the CMUCal calendar of your Google account.
-          </p>
-          <h3 className="mb-1 mt-5 border-t border-line pt-5 text-sm font-medium text-muted">
-            Show next to your classes
-          </h3>
+          <p>Connected. What you go to is in the CMUCal calendar of your Google account.</p>
+          <h3 className="mb-1 mt-5 font-semibold">Show next to your classes</h3>
           {calendars.map((calendar) => (
             <label
               key={calendar.id}
-              className="flex min-h-10 cursor-pointer items-center gap-3 text-sm max-md:min-h-11"
+              className="flex min-h-9 cursor-pointer items-center gap-2.5 max-md:min-h-11"
             >
               <input
                 type="checkbox"
@@ -246,7 +221,7 @@ export function useConnectGoogle() {
     modals: (
       <Modal show={isOpen} onClose={close} title={title} footer={footer}>
         {notice && (
-          <p role="status" className="mb-4 text-sm">
+          <p role="status" className="mb-4">
             {notice}
           </p>
         )}

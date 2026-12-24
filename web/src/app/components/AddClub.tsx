@@ -12,7 +12,7 @@ export default function AddClub({ term }: { term?: string }) {
 
   if (!isSignedIn) return null;
   return (
-    <div className="py-3 text-[13px] text-muted">
+    <div className="py-3 text-muted">
       {added ? (
         <p role="status">{added} is waiting for approval</p>
       ) : (
@@ -20,7 +20,7 @@ export default function AddClub({ term }: { term?: string }) {
           {"Can't find your club? "}
           <button
             type="button"
-            className="rounded text-accent-text underline-offset-2 hover:underline max-md:py-3"
+            className="rounded text-ink underline decoration-line-strong underline-offset-2 hover:decoration-current max-md:py-3"
             onClick={() => setIsAdding(true)}
           >
             Add it

@@ -11,10 +11,11 @@ const VARIANTS = {
   quiet: "text-muted hover:bg-fill hover:text-ink",
 };
 
+/** 44px on phones, which is what a finger needs. */
 const SIZES = {
-  sm: "h-8 px-3",
-  md: "h-9 px-3.5",
-  icon: "h-8 w-8",
+  sm: "h-8 px-3 max-md:h-11",
+  md: "h-9 px-3.5 max-md:h-11",
+  icon: "h-8 w-8 max-md:h-11 max-md:w-11",
 };
 
 type Style = { variant?: keyof typeof VARIANTS; size?: keyof typeof SIZES };

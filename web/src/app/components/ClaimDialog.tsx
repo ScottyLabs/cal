@@ -1,12 +1,11 @@
 "use client";
 
-import { type FormEvent, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
-import { type Refusal, refusal, sendClaim } from "../utils/api/claims";
+import { refusal, sendClaim } from "../utils/api/claims";
 import { coursePath } from "../utils/api/organizations";
 import type { HostKind } from "../utils/types";
-import Modal from "./Modal";
-import Button from "./ui/Button";
+import FormModal from "./FormModal";
 import Field, { inputClass } from "./ui/Field";
 
 type Props = {
@@ -23,99 +22,70 @@ type Props = {
 export default function ClaimDialog({ host, suggestion = "", onSent, onClose }: Props) {
   const [name, setName] = useState(suggestion);
   const [note, setNote] = useState("");
-  const [sending, setSending] = useState(false);
-  const [refused, setRefused] = useState<Refusal | null>(null);
 
-  const send = async (e: FormEvent) => {
-    e.preventDefault();
-    setSending(true);
-    setRefused(null);
-    try {
-      await sendClaim(host ? { org_id: host.org_id, note } : { name, kind: "club", note });
-      onSent(host?.name ?? name.trim());
-      onClose();
-    } catch (err) {
-      setRefused(refusal(err, "Could not send. Try again."));
-      setSending(false);
-    }
+  const explain = (failure: unknown) => {
+    const { error, org } = refusal(failure, "Could not send. Try again.");
+    if (!org) return error;
+    return (
+      <>
+        {error}.{" "}
+        <Link
+          href={org.type === "COURSE" ? coursePath(org.name) : `/clubs/${org.id}`}
+          className="underline underline-offset-2"
+          onClick={onClose}
+        >
+          Open its page
+        </Link>
+      </>
+    );
   };
 
   return (
-    <Modal
-      show
-      onClose={onClose}
+    <FormModal
       title={host ? `Run ${host.name}` : "Add a club"}
-      footer={
-        <>
-          <Button onClick={onClose}>Cancel</Button>
-          <Button
-            type="submit"
-            form="claim"
-            variant="primary"
-            disabled={!(host || name.trim()) || !note.trim() || sending}
-          >
-            Send
-          </Button>
-        </>
-      }
+      submit="Send"
+      disabled={!(host || name.trim()) || !note.trim()}
+      onFail={explain}
+      onClose={onClose}
+      onSubmit={async () => {
+        await sendClaim(host ? { org_id: host.org_id, note } : { name, kind: "club", note });
+        onSent(host?.name ?? name.trim());
+      }}
     >
-      <form id="claim" onSubmit={(e) => void send(e)} className="space-y-4 text-sm">
-        {!host && (
-          <Field label="Name of the club">
-            {(control) => (
-              <input
-                {...control}
-                autoFocus
-                autoComplete="off"
-                maxLength={200}
-                className={inputClass}
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-              />
-            )}
-          </Field>
-        )}
-        <Field label="Your role">
+      {!host && (
+        <Field label="Name of the club">
           {(control) => (
             <input
               {...control}
-              autoFocus={!!host}
+              autoFocus
               autoComplete="off"
-              maxLength={500}
-              placeholder={host?.kind === "course" ? "Teaching assistant" : "President"}
+              maxLength={200}
               className={inputClass}
-              value={note}
-              onChange={(e) => setNote(e.target.value)}
+              value={name}
+              onChange={(e) => setName(e.target.value)}
             />
           )}
         </Field>
-        <p className="text-muted">
-          {host
-            ? "We check your name, email and role. Then you can add its events."
-            : "We check your name, email and role. Then the club is listed, and you can add its events."}
-        </p>
-        {refused && (
-          <p role="alert" className="text-danger-text">
-            {refused.error}
-            {refused.org && (
-              <>
-                {". "}
-                <Link
-                  href={
-                    refused.org.type === "COURSE"
-                      ? coursePath(refused.org.name)
-                      : `/clubs/${refused.org.id}`
-                  }
-                  className="underline underline-offset-2"
-                  onClick={onClose}
-                >
-                  Open its page
-                </Link>
-              </>
-            )}
-          </p>
+      )}
+      <Field label="Your role">
+        {(control) => (
+          <input
+            {...control}
+            autoFocus={!!host}
+            autoComplete="off"
+            maxLength={500}
+            placeholder={host?.kind === "course" ? "Teaching assistant" : "President"}
+            className={inputClass}
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+          />
         )}
-      </form>
-    </Modal>
+      </Field>
+      <p className="text-muted">
+        {host
+          ? "We check your name, email and role. Then you can add its events."
+          : "We check your name, email and role. Then the club is listed, and you can add its events."}
+      </p>
+    </FormModal>
   );
 }

@@ -1,11 +1,9 @@
 import { useId, type ComponentPropsWithRef, type ReactElement, type ReactNode } from "react";
 import { FiSearch } from "react-icons/fi";
 
-const controlClass =
-  "w-full rounded-lg border px-3 py-2 text-base text-ink placeholder:text-muted disabled:opacity-60 max-md:min-h-11 md:text-sm";
-
 /** Text inputs, selects and textareas. 16px on phones, so iOS does not zoom in on focus. */
-export const inputClass = `${controlClass} border-line bg-surface`;
+export const inputClass =
+  "w-full min-h-9 rounded-[7px] bg-fill px-3 py-2 text-ink placeholder:text-faint disabled:opacity-60 aria-[invalid=true]:shadow-[inset_0_0_0_1px_rgb(var(--now))] max-md:min-h-11 max-md:text-base";
 
 type FieldProps = {
   label: string;
@@ -24,7 +22,7 @@ export default function Field({ label, hint, error, children }: FieldProps) {
   const note = error ?? hint;
   return (
     <div>
-      <label htmlFor={id} className="mb-1.5 block text-sm font-medium">
+      <label htmlFor={id} className="mb-1.5 block font-semibold">
         {label}
       </label>
       {children({
@@ -33,10 +31,7 @@ export default function Field({ label, hint, error, children }: FieldProps) {
         "aria-invalid": error ? true : undefined,
       })}
       {note && (
-        <p
-          id={`${id}-note`}
-          className={`mt-1.5 text-[13px] ${error ? "text-now" : "text-muted"}`}
-        >
+        <p id={`${id}-note`} className={`mt-1.5 ${error ? "text-now" : "text-muted"}`}>
           {note}
         </p>
       )}
@@ -54,14 +49,9 @@ export function SearchInput({
     <div className={`relative ${className}`}>
       <FiSearch
         aria-hidden
-        className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted"
+        className="pointer-events-none absolute left-3 top-1/2 h-[15px] w-[15px] -translate-y-1/2 text-faint"
       />
-      <input
-        type="search"
-        aria-label={label}
-        className={`${controlClass} border-transparent bg-fill pl-9`}
-        {...props}
-      />
+      <input type="search" aria-label={label} className={`${inputClass} pl-9`} {...props} />
     </div>
   );
 }
