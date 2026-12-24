@@ -39,7 +39,7 @@ const courseOption = (id: number, name: string): Option => {
   };
 };
 
-const clubOption = (id: number, name: string, logo?: string | null): Option => ({
+const clubOption = (id: number, name: string, logo: string | null): Option => ({
   to: { kind: "club", id },
   host: { id, name, logo },
   title: name,

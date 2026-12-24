@@ -4,6 +4,7 @@ import { beforeEach, expect, it, vi } from "vitest";
 
 import UserMenu from "../app/components/UserMenu";
 import { api } from "../app/utils/api/api";
+import { ToastProvider } from "../context/ToastContext";
 
 // jsdom has none, and the menu measures its button with one.
 vi.stubGlobal(
@@ -36,7 +37,9 @@ const google = { label: "Connect Google Calendar", loading: false, open: vi.fn()
 function openMenu(canManage: boolean) {
   render(
     <ThemeProvider attribute="class" defaultTheme="system">
-      <UserMenu canManage={canManage} onUpload={vi.fn()} google={google} />
+      <ToastProvider>
+        <UserMenu canManage={canManage} onUpload={vi.fn()} google={google} />
+      </ToastProvider>
     </ThemeProvider>,
   );
   fireEvent.click(screen.getByRole("button", { name: "Account" }));
@@ -50,14 +53,16 @@ async function openFeedback() {
   return { send, write: (value: string) => fireEvent.change(box, { target: { value } }) };
 }
 
-it("offers club management only to those who can", async () => {
+it("offers managing only to those who can", async () => {
   openMenu(false);
   await screen.findByRole("menuitem", { name: "Sign out" });
-  expect(screen.queryByRole("menuitem", { name: "Manage clubs" })).not.toBeInTheDocument();
+  expect(
+    screen.queryByRole("menuitem", { name: "Manage clubs and courses" }),
+  ).not.toBeInTheDocument();
   cleanup();
 
   openMenu(true);
-  const manage = await screen.findByRole("menuitem", { name: "Manage clubs" });
+  const manage = await screen.findByRole("menuitem", { name: "Manage clubs and courses" });
   expect(manage).toHaveAttribute("href", "/manager");
 });
 
@@ -85,7 +90,7 @@ it("only sends a message of 1 to 2000 characters", async () => {
   expect(send).toBeEnabled();
 });
 
-it("keeps the message after a failure, then says thanks and closes", async () => {
+it("keeps the message after a failure, then says that it is sent and closes", async () => {
   const { send, write } = await openFeedback();
   write("Room is wrong");
 
@@ -97,13 +102,11 @@ it("keeps the message after a failure, then says thanks and closes", async () =>
 
   post.mockResolvedValueOnce({ data: {} });
   fireEvent.click(send);
-  expect(await screen.findByText("Thanks")).toBeInTheDocument();
+  expect(await screen.findByText("Feedback sent")).toBeInTheDocument();
   expect(post).toHaveBeenLastCalledWith(
     "/users/feedback",
     { message: "Room is wrong", page: "/" },
     undefined,
   );
-  await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument(), {
-    timeout: 2500,
-  });
+  await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
 });

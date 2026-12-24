@@ -140,6 +140,7 @@ def test_events_match_by_title_then_host_then_topic_and_the_soonest_comes_first(
     search, add_event, org_factory
 ):
     host = org_factory(name="Swing Dance Club", type="CLUB")
+    host.logo_url = "https://logo.test"
     add_event("Budget meeting", NOW + DAY, description="Attendance is required")
     add_event("Showcase", NOW + DAY, description="Performance, Dance")
     add_event("Lindy hop", NOW + 4 * DAY, org=host)
@@ -157,6 +158,7 @@ def test_events_match_by_title_then_host_then_topic_and_the_soonest_comes_first(
         "Showcase",
     ]
     assert (events[3]["org"], events[3]["org_type"]) == ("Swing Dance Club", "CLUB")
+    assert events[3]["logo"] == "https://logo.test"
 
 
 def test_the_placeholder_for_a_private_location_is_not_searched(search, add_event):

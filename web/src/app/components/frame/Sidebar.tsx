@@ -139,12 +139,7 @@ export default function Sidebar({ account }: { account: ReactNode }) {
               aria-current={open?.kind === "club" && open.id === club.org_id}
               className={ROW}
             >
-              <ClubLogo
-                id={club.org_id}
-                name={club.name}
-                logo={next.get(club.org_id)?.logo}
-                size={28}
-              />
+              <ClubLogo id={club.org_id} name={club.name} logo={club.logo} size={28} />
               <span className="min-w-0 flex-1 truncate font-semibold">{club.name}</span>
               <Next session={next.get(club.org_id)} now={now} />
             </OpenLink>

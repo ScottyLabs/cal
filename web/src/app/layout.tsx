@@ -17,6 +17,7 @@ import ModalRender from "@components/ModalRender";
 import PostHogPageViews from "@components/PostHogPageViews";
 import { getSessionProfile } from "~/server/auth/current";
 import { archivo } from "./fonts/archivo";
+import { pageTitle } from "./utils/pageTitle";
 
 // Signed-in state comes from the session cookie, so nothing here may be prerendered at build time.
 export const dynamic = "force-dynamic";
@@ -25,7 +26,7 @@ const description =
   "Everything happening at Carnegie Mellon, around your week: classes, office hours, clubs and events on one calendar.";
 
 export const metadata: Metadata = {
-  title: { default: "CMU Cal", template: "%s | CMU Cal" },
+  title: pageTitle("CMU Cal"),
   description,
   openGraph: { type: "website", siteName: "CMU Cal", title: "CMU Cal", description },
   icons: {

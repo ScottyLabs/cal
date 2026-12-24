@@ -78,7 +78,7 @@ it("switches schedules", async () => {
 it("creates a schedule, keeps the name after a failure, and switches to it", async () => {
   renderMenu();
   await choose("Fall 26", "New schedule");
-  const name = screen.getByRole("textbox", { name: "New schedule" });
+  const name = screen.getByRole("textbox", { name: "Name" });
   const create = screen.getByRole("button", { name: "Create" });
   expect(create).toBeDisabled();
   fireEvent.change(name, { target: { value: " Summer " } });
@@ -98,7 +98,7 @@ it("renames the current schedule", async () => {
   patch.mockResolvedValue({ data: {} });
   renderMenu();
   await choose("Fall 26", "Rename");
-  const name = screen.getByRole("textbox", { name: "Rename schedule" });
+  const name = screen.getByRole("textbox", { name: "Name" });
   expect(name).toHaveValue("Fall 26");
   fireEvent.change(name, { target: { value: "Fall" } });
   fireEvent.click(screen.getByRole("button", { name: "Rename" }));
@@ -131,7 +131,7 @@ it("offers a new schedule once the last one is gone, and when a page asks for on
   expect(await screen.findByRole("button", { name: "New schedule" })).toBeInTheDocument();
 
   act(() => void window.dispatchEvent(new Event("createSchedule")));
-  expect(screen.getByRole("textbox", { name: "New schedule" })).toHaveFocus();
+  expect(screen.getByRole("textbox", { name: "Name" })).toHaveFocus();
 });
 
 it("picks up a schedule that was created elsewhere", async () => {

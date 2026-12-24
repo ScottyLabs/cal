@@ -24,18 +24,15 @@ function EventPoster({ session }: { session: Session }) {
   const { title, host, host_id, logo } = session;
   const start = startOf(session);
   const timed = hasHours(session);
+  const name = [title, formatDay(start), ...(timed ? [formatStart(start)] : []), host].join(", ");
   return (
     <li>
-      <Link href={pathOf(openOf(session))!} className="group block rounded-[3px]">
+      <Link href={pathOf(openOf(session))!} aria-label={name} className="group block rounded-[3px]">
         <Poster
           event={{ title, start, end: endOf(session), allDay: !timed }}
           mark={<ClubLogo id={host_id} name={host} logo={logo} size={26} />}
           className="transition-transform duration-200 group-hover:-translate-y-1"
         />
-        <span className="sr-only">
-          {title}, {formatDay(start)}
-          {timed && `, ${formatStart(start)}`},{" "}
-        </span>
         <span className="mt-1.5 block truncate text-muted">{host}</span>
       </Link>
     </li>

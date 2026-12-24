@@ -170,6 +170,7 @@ def find_events(db, patterns: list[str]):
             Event.org_id,
             Organization.name.label("org"),
             Organization.type.label("org_type"),
+            Organization.logo_url,
         )
         .filter(
             mentions(
@@ -259,6 +260,7 @@ def search():
                         "org_id": event.org_id,
                         "org": event.org,
                         "org_type": event.org_type,
+                        "logo": event.logo_url,
                     }
                     for event in find_events(db, patterns)
                 ],
