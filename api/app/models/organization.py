@@ -80,21 +80,3 @@ def get_organization_by_name(db, name: str):
         The Organization object if found, otherwise None.
     """
     return db.query(Organization).filter(Organization.unique_name == name).first()
-
-
-def delete_organization(db, org_id: int):
-    """
-    Delete an organization by its ID.
-
-    Args:
-        db: Database session.
-        org_id: ID of the organization to delete.
-
-    Returns:
-        True if the organization was deleted, False if it was not found.
-    """
-    org = db.query(Organization).filter(Organization.id == org_id).first()
-    if org:
-        db.delete(org)
-        return True
-    return False

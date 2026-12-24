@@ -2,7 +2,7 @@ import type { EventType } from "../types/EventType";
 import { placeText } from "./places";
 import { onSameDay, type Session } from "./session";
 
-export const isFromCatalog = (event: Pick<EventType, "source_url">) =>
+const isFromCatalog = (event: Pick<EventType, "source_url">) =>
   !!event.source_url?.includes("/SOCServlet/");
 
 // Feeds and the course catalog are where an event was imported from, not a page about it.

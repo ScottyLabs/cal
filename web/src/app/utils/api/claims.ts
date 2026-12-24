@@ -12,7 +12,7 @@ export interface Claim {
 }
 
 /** Why the API refused, with the host that already has the name. */
-export interface Refusal {
+interface Refusal {
   error: string;
   org?: { id: number; name: string; type: string | null };
 }

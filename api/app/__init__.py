@@ -59,7 +59,6 @@ def create_app():
     if not os.getenv("ALEMBIC_RUNNING"):  # skip during Alembic
         from flask_cors import CORS
 
-        from app.api.admin import admin_bp
         from app.api.base import base_bp
         from app.api.calendar import calendar_bp
         from app.api.claims import claims_bp
@@ -101,7 +100,6 @@ def create_app():
         app.register_blueprint(schedule_bp, url_prefix="/api/schedule")
         app.register_blueprint(calendar_bp, url_prefix="/api/calendar")
         app.register_blueprint(claims_bp, url_prefix="/api/claims")
-        app.register_blueprint(admin_bp, url_prefix="/api/admin")
         app.register_blueprint(search_bp, url_prefix="/api/search")
         app.register_blueprint(base_bp)
 

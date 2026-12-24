@@ -37,30 +37,42 @@ function ThemeChoice() {
 
 type Props = {
   canManage: boolean;
+  /** From people who say that they run a club or course. */
+  requests?: number;
   onHost: () => void;
   google: { label: string; loading: boolean; open: () => void };
   /** On a phone, which has no sidebar: the items of the schedules. The theme is then here too. */
   schedules?: ReactNode;
 };
 
-export default function UserMenu({ canManage, onHost, google, schedules }: Props) {
+export default function UserMenu({ canManage, requests = 0, onHost, google, schedules }: Props) {
   const { user, signOut } = useAuth();
   const [feedbackOpen, setFeedbackOpen] = useState(false);
 
   if (!user) return null;
+  const waiting = requests > 0 && `${requests} ${requests > 1 ? "requests" : "request"} to answer`;
 
   return (
     <Menu>
       {schedules ? (
         <MenuButton
-          aria-label="Account"
-          className={buttonClass({ variant: "quiet", size: "icon" })}
+          aria-label={["Account", waiting].filter(Boolean).join(", ")}
+          className={`relative ${buttonClass({ variant: "quiet", size: "icon" })}`}
         >
           <Icon name="people" size={19} />
+          {waiting && <span className="absolute right-1 top-1.5 h-2 w-2 rounded-full bg-now" />}
         </MenuButton>
       ) : (
         <MenuButton className="flex-shrink-0 rounded text-xs text-faint hover:text-ink">
           Account
+          {waiting && (
+            <>
+              <b aria-hidden className="ml-1.5 font-semibold text-now">
+                {requests}
+              </b>
+              <span className="sr-only">, {waiting}</span>
+            </>
+          )}
         </MenuButton>
       )}
       <MenuItems>
@@ -78,7 +90,17 @@ export default function UserMenu({ canManage, onHost, google, schedules }: Props
           )}
           {!google.loading && <MenuItem onClick={google.open}>{google.label}</MenuItem>}
           <MenuItem onClick={onHost}>Host an event</MenuItem>
-          {canManage && <MenuItem href="/manager">Manage clubs and courses</MenuItem>}
+          {canManage && (
+            <MenuItem href="/manager">
+              Manage clubs and courses
+              {waiting && (
+                <span className="font-semibold text-now">
+                  <span aria-hidden>{requests}</span>
+                  <span className="sr-only">, {waiting}</span>
+                </span>
+              )}
+            </MenuItem>
+          )}
           <MenuItem onClick={() => setFeedbackOpen(true)}>Send feedback</MenuItem>
           <MenuDivider />
           {schedules && <ThemeChoice />}

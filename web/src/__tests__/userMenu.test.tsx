@@ -111,3 +111,17 @@ it("keeps the message after a failure, then says that it is sent and closes", as
   );
   await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
 });
+
+it("says how many people wait for an answer", async () => {
+  render(
+    <ThemeProvider attribute="class">
+      <ToastProvider>
+        <UserMenu canManage requests={2} onHost={vi.fn()} google={google} />
+      </ToastProvider>
+    </ThemeProvider>,
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Account, 2 requests to answer" }));
+  expect(
+    await screen.findByRole("menuitem", { name: /^Manage clubs and courses.*2 requests/ }),
+  ).toHaveAttribute("href", "/manager");
+});

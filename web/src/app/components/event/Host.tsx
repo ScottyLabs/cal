@@ -21,7 +21,7 @@ export default function Host({ event: { session, isHosting }, size }: Props) {
     <>
       {isPage && isClub && (
         <ClubLogo
-          id={session.host_id}
+          id={isHosting ? 0 : session.host_id}
           name={isHosting ? "You" : session.host}
           logo={session.logo}
           size={26}

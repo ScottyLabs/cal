@@ -131,7 +131,7 @@ function DraftForm({ draft, first, event }: FormProps) {
   return (
     <form ref={form} noValidate className="pt-1" onSubmit={(e) => void save(e)}>
       <div className="flex items-end gap-3.5">
-        <div className="w-[190px] flex-shrink-0 max-md:w-[150px]">
+        <div className="w-[190px] min-w-0 max-md:w-[150px]">
           <Poster
             event={poster}
             mark={
@@ -143,7 +143,7 @@ function DraftForm({ draft, first, event }: FormProps) {
         </div>
         <Button
           variant="outline"
-          className="whitespace-nowrap"
+          className="flex-shrink-0 whitespace-nowrap"
           onClick={() => change({ poster: anotherPoster(poster) })}
         >
           Another poster

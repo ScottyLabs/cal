@@ -1,4 +1,4 @@
-import { type PointerEvent, useRef, useState } from "react";
+import { type CSSProperties, type PointerEvent, useRef, useState } from "react";
 import { useDraft } from "~/context/DraftContext";
 import { formatBlockHours } from "../../utils/calendarUtils";
 import { dayKey, minutesOn, timeOn } from "../../utils/days";
@@ -30,6 +30,8 @@ export default function DraftBlock({ days }: { days: Date[] }) {
   const start = minutesOn(day, block.start);
   const end = minutesOn(day, block.end);
   const bottom = Math.min(MIDNIGHT, Math.max(end, start + SHORTEST));
+
+  const height = down(bottom - start) - 2;
 
   const at = (e: PointerEvent) => {
     const box = layer.current!.getBoundingClientRect();
@@ -74,7 +76,7 @@ export default function DraftBlock({ days }: { days: Date[] }) {
         className={`draft-block ${grip ? "is-held" : ""}`}
         style={{
           top: down(start) + 1,
-          height: down(bottom - start) - 2,
+          height,
           left: `calc(${(index / days.length) * 100}% + 2px)`,
           width: `calc(${100 / days.length}% - 4px)`,
         }}
@@ -84,7 +86,13 @@ export default function DraftBlock({ days }: { days: Date[] }) {
         onPointerCancel={() => setGrip(undefined)}
       >
         <div className="session-text">
-          <span className="font-semibold">{block.title.trim() || "New event"}</span>
+          {/* The hours are what one looks at while it moves. */}
+          <span
+            className="line-clamp-[var(--lines)] font-semibold"
+            style={{ "--lines": Math.max(1, Math.floor((height - 30) / 15)) } as CSSProperties}
+          >
+            {block.title.trim() || "New event"}
+          </span>
           <span>{formatBlockHours(block.start, block.end).replace(/ [AP]M/g, "")}</span>
         </div>
         <span className="draft-edge" />

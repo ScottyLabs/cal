@@ -14,7 +14,7 @@ import { LINK } from "./Host";
 const DAY = 24 * 60;
 
 const INPUT =
-  "min-w-0 rounded-md bg-fill px-2 py-[7px] text-sm aria-[invalid=true]:shadow-[inset_0_0_0_1px_rgb(var(--now))] max-md:min-h-9 max-md:text-base max-md:leading-5";
+  "min-w-0 rounded-md bg-fill px-2 py-[7px] text-sm aria-[invalid=true]:shadow-[inset_0_0_0_1px_rgb(var(--now))] max-md:min-h-9 max-md:text-base max-md:leading-5 max-md:[&::-webkit-calendar-picker-indicator]:hidden";
 
 /** "Thursday, February 4, 6 - 7:30 PM", as the clocks there show it. */
 function textOf(draft: Draft) {
@@ -94,7 +94,7 @@ export default function DraftWhen({ draft, eventId, error, onChange }: Props) {
         )}
         {isOpen && (
           <>
-            <div className="mb-2 mt-1.5 flex gap-2 max-md:[&>*]:flex-1">
+            <div className="mb-2 mt-1.5 flex gap-2 max-md:[&>*]:flex-1 max-md:[&>[type=date]]:flex-[1.25]">
               <input
                 {...field}
                 type="date"

@@ -364,7 +364,6 @@ describe("the page of an event", () => {
     });
     await openPage();
     expect(screen.getByText("Hosted by you")).toBeInTheDocument();
-    expect(screen.getByText("You are hosting")).toBeInTheDocument();
     expect(button("Edit")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Go" })).not.toBeInTheDocument();
   });

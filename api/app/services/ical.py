@@ -731,10 +731,6 @@ def _is_all_day_component(component) -> bool:
     return params.get("VALUE") == "DATE"
 
 
-def _looks_like_date(val) -> bool:
-    return isinstance(val, date) and not isinstance(val, datetime)
-
-
 def _pick_base_component(bases: List):
     """Prefer component with RRULE; else earliest DTSTART."""
     with_rrule = [b for b in bases if b.get("RRULE")]

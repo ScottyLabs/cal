@@ -150,12 +150,13 @@ export default function Calendar() {
 
   const Bar = isPhone ? PhoneBar : CalendarBar;
   let title = periodTitle(day, addDays(day, 1));
+  if (isNarrow && view === "day") title = [formatMonthDay(day), String(day.getFullYear())];
   if (isPhoneDay) title = [dayName(day, new Date()), formatMonthDay(day)];
   if (view === "week") title = periodTitle(first, addDays(first, 7));
 
   return (
     <div
-      className="flex h-full flex-col overflow-hidden"
+      className="calendar flex h-full flex-col overflow-hidden"
       style={{ "--direction": direction } as CSSProperties}
     >
       <Bar

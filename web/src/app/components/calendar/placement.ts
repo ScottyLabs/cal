@@ -26,7 +26,7 @@ export type Block = Item & {
   isMore?: boolean;
 };
 /** Help is a bracket at the side of the day, counted from the right. */
-export type Bracket = Item & {
+type Bracket = Item & {
   lane: number;
   /** Where its name has room, and how many brackets it has to clear. */
   label?: { at: number; clears: number };

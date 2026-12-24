@@ -53,40 +53,6 @@
   }
 }
 
-/* react-datepicker sets Helvetica Neue; body outranks its stylesheet, which loads after this one */
-body .react-datepicker {
-  @apply border-line bg-raised text-ink;
-  font-family: inherit;
-}
-
-body .react-datepicker__header {
-  @apply border-line bg-raised;
-}
-
-body .react-datepicker__triangle {
-  display: none;
-}
-
-body .react-datepicker__current-month,
-body .react-datepicker__day-name,
-body .react-datepicker__day {
-  @apply text-ink;
-}
-
-body .react-datepicker__day--disabled {
-  @apply text-muted opacity-50;
-}
-
-body .react-datepicker__day--keyboard-selected,
-body .react-datepicker__day:not([aria-disabled="true"]):hover {
-  @apply bg-fill-strong;
-}
-
-body .react-datepicker__day--selected,
-body .react-datepicker__day--selected:hover {
-  @apply bg-ink text-surface;
-}
-
 @layer components {
   /* The widths of Archivo: numbers and dates, then titles. */
   .num {

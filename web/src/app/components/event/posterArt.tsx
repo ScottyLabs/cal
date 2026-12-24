@@ -6,7 +6,7 @@ import {
   sizeOf,
 } from "../../utils/poster";
 
-export type ArtProps = {
+type ArtProps = {
   event: PosterEvent;
   height: number;
   text: string;

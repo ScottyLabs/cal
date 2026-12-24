@@ -88,31 +88,3 @@ def get_event_by_id(db, event_id: int):
         The Event object if found, otherwise None.
     """
     return db.query(Event).filter(Event.id == event_id).first()
-
-
-def delete_event(db, event_id: int):
-    """
-    Delete an event by its ID.
-    Args:
-        db: Database session.
-        event_id: ID of the event to delete.
-    Returns:
-        True if the event was deleted, False if it was not found.
-    """
-    event = db.query(Event).filter(Event.id == event_id).first()
-    if event:
-        db.delete(event)
-        return True
-    return False
-
-
-def get_events_by_org(db, org_id: int):
-    """
-    Retrieve all events for a given organization.
-    Args:
-        db: Database session.
-        org_id: ID of the organization.
-    Returns:
-        A list of Event objects.
-    """
-    return db.query(Event).filter(Event.org_id == org_id).all()

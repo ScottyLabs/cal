@@ -1,15 +1,6 @@
 from app.models.models import Category, Organization
 
 
-def category_to_dict(category):
-    return {
-        "id": category.id,
-        "name": category.name,
-        "org_id": category.org_id,
-        "created_at": category.created_at.isoformat() if category.created_at else None,
-    }
-
-
 def category_organization_to_dict(category, organization):
     return {
         "id": category.id,
@@ -36,20 +27,6 @@ def create_category(db, org_id: int, name: str):
     category = Category(org_id=org_id, name=name)
     db.add(category)
     return category
-
-
-def get_category_by_id(db, category_id: int):
-    """
-    Retrieve a category by its ID.
-
-    Args:
-        db: Database session.
-        category_id: ID of the category.
-
-    Returns:
-        The Category object if found, otherwise None.
-    """
-    return db.query(Category).filter(Category.id == category_id).first()
 
 
 def get_categories_by_org_id(db, org_id: int):

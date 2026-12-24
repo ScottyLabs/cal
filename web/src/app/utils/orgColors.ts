@@ -14,7 +14,7 @@ const PALETTE = [
 const LIGHT = new Set<string>(["#e0a100", "#719f94"]);
 
 /** What is from the person's own calendar, or has no host. */
-export const NO_HOST_COLOR = "#5b5d66";
+const NO_HOST_COLOR = "#5b5d66";
 
 /** The color of a course or club that is not followed. */
 export const colorOfHost = (id: number) => (id > 0 ? PALETTE[id % PALETTE.length]! : NO_HOST_COLOR);

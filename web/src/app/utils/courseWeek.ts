@@ -18,7 +18,7 @@ const DAY_NAMES = {
 };
 export const WEEKDAYS = Object.keys(DAY_NAMES) as Weekday[];
 export const dayName = (day: Weekday) => DAY_NAMES[day];
-export const daysText = (days: Weekday[]) => days.map(dayName).join(" ");
+const daysText = (days: Weekday[]) => days.map(dayName).join(" ");
 
 export type OnDay = Span & { day: Weekday };
 /** The sections of one kind that meet at the same time of a day. */

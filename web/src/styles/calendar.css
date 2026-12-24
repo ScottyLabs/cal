@@ -178,6 +178,29 @@
   }
 }
 
+.calendar {
+  container: calendar / inline-size;
+}
+
+.calendar-bar {
+  @apply flex h-[60px] flex-shrink-0 items-center gap-1 pl-[22px] pr-4;
+}
+
+.if-tight {
+  @apply hidden;
+}
+
+/* A tablet, with the sidebar on one side and what is open on the other. */
+@container calendar (max-width: 480px) {
+  .calendar-bar .if-roomy {
+    @apply hidden;
+  }
+
+  .calendar-bar .if-tight {
+    @apply block;
+  }
+}
+
 /* The event being written. */
 .draft-block {
   container: block / inline-size;

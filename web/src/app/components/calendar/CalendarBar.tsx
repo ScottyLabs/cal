@@ -25,7 +25,8 @@ type Props = {
 function Title({ title: [name, rest] }: Pick<Props, "title">) {
   return (
     <>
-      {name} <span className="font-normal md:ml-[3px] text-faint max-md:text-[19px]">{rest}</span>
+      {name}{" "}
+      <span className="if-roomy font-normal text-faint max-md:text-[19px] md:ml-[3px]">{rest}</span>
     </>
   );
 }
@@ -54,10 +55,11 @@ function Arrows({ view, onStep }: Pick<Props, "view" | "onStep">) {
 }
 
 /** What the calendar shows, and the ways to another time. */
-export default function CalendarBar({ title, view, views, onView, onStep, onToday }: Props) {
+export default function CalendarBar(props: Props) {
+  const { title, view, views, isToday, onView, onStep, onToday } = props;
   const { show } = useOpen();
   return (
-    <div className="flex h-[60px] flex-shrink-0 items-center gap-1 pl-[22px] pr-4">
+    <div className="calendar-bar">
       <h1 aria-live="polite" className="title mr-auto truncate">
         <Title title={title} />
       </h1>
@@ -73,16 +75,18 @@ export default function CalendarBar({ title, view, views, onView, onStep, onToda
           </option>
         ))}
       </select>
-      <button type="button" className={CONTROL} onClick={onToday}>
+      <button type="button" className={`${CONTROL} ${isToday ? "if-roomy" : ""}`} onClick={onToday}>
         Today
       </button>
       <Arrows view={view} onStep={onStep} />
       <button
         type="button"
+        aria-label="Host an event"
         className="ml-2 h-8 flex-shrink-0 rounded-[7px] bg-ink px-[13px] font-semibold text-surface transition-opacity hover:opacity-85"
         onClick={() => show({ kind: "draft" })}
       >
-        Host an event
+        <span className="if-roomy">Host an event</span>
+        <Icon name="plus" className="if-tight" />
       </button>
     </div>
   );

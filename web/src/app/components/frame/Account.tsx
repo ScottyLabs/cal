@@ -5,6 +5,8 @@ import { Menu, MenuButton } from "@headlessui/react";
 import { useAuth } from "~/context/AuthContext";
 import { useDraft } from "~/context/DraftContext";
 import { useIsMobile } from "../../hooks/useIsMobile";
+import { useResource } from "../../hooks/useResource";
+import { getClaims } from "../../utils/api/claims";
 import { getUserRole } from "../../utils/api/users";
 import { MenuItems } from "../ui/Menu";
 import { useConnectGoogle } from "../useConnectGoogle";
@@ -15,7 +17,11 @@ type AccountContextType = {
   schedules: Schedules;
   google: ReturnType<typeof useConnectGoogle>;
   canManage: boolean;
+  /** How many people wait for an answer to run a club or course. */
+  requests: number;
 };
+
+const loadClaims = async (key: string) => (key ? getClaims() : []);
 
 /** Null for someone who is not signed in. */
 const AccountContext = createContext<AccountContextType | null>(null);
@@ -27,6 +33,8 @@ export function AccountProvider({ children }: { children: ReactNode }) {
   const google = useConnectGoogle();
   const [runsSome, setRunsSome] = useState(false);
   const canManage = runsSome || dbUser?.is_site_admin === true;
+  const { data: claims } = useResource(loadClaims, canManage ? "claims" : "");
+  const requests = claims?.length ?? 0;
 
   useEffect(() => {
     getUserRole()
@@ -39,7 +47,7 @@ export function AccountProvider({ children }: { children: ReactNode }) {
   }, []);
 
   return (
-    <AccountContext.Provider value={{ schedules, google, canManage }}>
+    <AccountContext.Provider value={{ schedules, google, canManage, requests }}>
       {children}
       {schedules.dialog}
       {google.modals}
@@ -52,7 +60,7 @@ export function Account() {
   const account = useContext(AccountContext);
   const { start } = useDraft();
   if (!account) return null;
-  const { schedules, google, canManage } = account;
+  const { schedules, google, canManage, requests } = account;
   return (
     <div className="mt-auto flex items-center justify-between gap-3 pb-1.5 pt-5 text-xs text-faint">
       {!schedules.isLoading && (
@@ -69,7 +77,12 @@ export function Account() {
         </Menu>
       )}
       <span className="ml-auto flex">
-        <UserMenu canManage={canManage} onHost={() => start()} google={google} />
+        <UserMenu
+          canManage={canManage}
+          requests={requests}
+          onHost={() => start()}
+          google={google}
+        />
       </span>
     </div>
   );
@@ -81,10 +94,11 @@ export function PhoneAccount() {
   const { start } = useDraft();
   const isMobile = useIsMobile();
   if (!account || !isMobile) return null;
-  const { schedules, google, canManage } = account;
+  const { schedules, google, canManage, requests } = account;
   return (
     <UserMenu
       canManage={canManage}
+      requests={requests}
       onHost={() => start()}
       google={google}
       schedules={schedules.items}

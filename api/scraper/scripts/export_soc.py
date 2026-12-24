@@ -11,7 +11,6 @@ import argparse
 import logging
 import os
 import sys
-import traceback
 from collections import Counter
 
 from app.env import get_api_base_url, load_env
@@ -28,16 +27,6 @@ from scraper.transforms.soc_events import (  # noqa: E402
 from scraper.transforms.soc_org_course import build_orgs_and_courses  # noqa: E402
 
 logger = logging.getLogger(__name__)
-
-
-def export_soc_safe():
-    try:
-        logger.info("🚀 SOC export started")
-        export_soc()
-        logger.info("[ok] SOC export finished successfully")
-    except Exception:
-        logger.error("export_soc failed")
-        logger.error(traceback.format_exc())
 
 
 def scrape(semester_label: str):

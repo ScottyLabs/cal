@@ -26,7 +26,7 @@ export const weekOfListed = (course: ListedCourse): Meeting[] =>
   );
 
 /** The semester with something chosen or left to choose, or else the first. */
-export const termOf = ({ terms }: Course) =>
+const termOf = ({ terms }: Course) =>
   terms.find(({ chosen, needs }) => needs || chosen.length > 0) ?? terms[0];
 
 function minutes(datetime: string, { event_timezone }: ClassSection) {

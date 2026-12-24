@@ -349,16 +349,6 @@ def is_site_admin() -> bool:
     return bool(g.get("is_site_admin"))
 
 
-def site_admin_required(view):
-    @wraps(view)
-    def wrapper(*args, **kwargs):
-        if not is_site_admin():
-            return forbidden("Only CMUCal site admins can do that")
-        return view(*args, **kwargs)
-
-    return wrapper
-
-
 def site_admin_or_service_required(view):
     """For routes marked @accepts_service_token: site admins or the scraper."""
 

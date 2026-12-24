@@ -112,21 +112,6 @@ def apply_overrides(
     return start_dt, end_dt, title, desc, loc
 
 
-def delete_event_occurrences_by_event_id(db, event_id: int):
-    """
-    Delete all event occurrences for a given event ID.
-
-    Args:
-        db: Database session.
-        event_id: ID of the event whose occurrences are to be deleted.
-    """
-    db.query(EventOccurrence).filter_by(event_id=event_id).delete(
-        synchronize_session=False
-    )
-    db.flush()
-
-
-### need to check type of event_saved_at, start_datetime, end_datetime before using them
 def save_event_occurrence(
     db,
     event_id: int,

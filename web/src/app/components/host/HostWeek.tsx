@@ -3,7 +3,7 @@ import "~/styles/host.css";
 import type { Span } from "../../utils/lanes";
 
 export type Size = "panel" | "page";
-export type WeekDay = {
+type WeekDay = {
   /** "Mon" */
   name: string;
   /** Of one week, where the week is not every week. */

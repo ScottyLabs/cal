@@ -6,16 +6,6 @@ from sqlalchemy import or_
 from app.models.models import Admin, Category, Organization
 
 
-def admin_to_dict(admin):
-    return {
-        "user_id": admin.user_id,
-        "org_id": admin.org_id,
-        "category_id": admin.category_id if admin.category_id else None,
-        "role": admin.role,
-        "created_at": admin.created_at.isoformat() if admin.created_at else None,
-    }
-
-
 def create_admin(
     db, org_id: int, user_id: int, role: str = "admin", category_id: int = None
 ):

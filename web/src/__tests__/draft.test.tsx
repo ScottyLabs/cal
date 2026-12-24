@@ -291,7 +291,8 @@ describe("leaving", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Keep editing" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     await waitFor(() => expect(opened()).toBe("draft"));
-    expect(field("Event name")).toHaveValue("GBM");
+    // The panel comes back with the address, a moment later.
+    await waitFor(() => expect(field("Event name")).toHaveValue("GBM"));
 
     go();
     fireEvent.click(await screen.findByRole("button", { name: "Discard" }));

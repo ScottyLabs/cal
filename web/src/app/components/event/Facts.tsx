@@ -73,21 +73,20 @@ export default function Facts({ session, sessions, page, isHosting, withTime }: 
           {!!page.first_time && `, ${page.first_time} for the first time`}
         </Fact>
       )}
-      {isHosting ? (
-        <Fact icon="fit">You are hosting</Fact>
-      ) : (
-        fit && (
-          <Fact icon="fit">
-            <span
-              className={fit.overlap ? "text-now" : ""}
-              onMouseEnter={() => fit.overlap && point(fit.overlap)}
-              onMouseLeave={() => point()}
-            >
-              {fit.text}
-            </span>
-          </Fact>
-        )
-      )}
+      {isHosting
+        ? // A page has that at its top.
+          withTime && <Fact icon="fit">You are hosting</Fact>
+        : fit && (
+            <Fact icon="fit">
+              <span
+                className={fit.overlap ? "text-now" : ""}
+                onMouseEnter={() => fit.overlap && point(fit.overlap)}
+                onMouseLeave={() => point()}
+              >
+                {fit.text}
+              </span>
+            </Fact>
+          )}
     </>
   );
 }

@@ -34,7 +34,7 @@ const wordsOf = (text: string) =>
 // With a space before every word, to find the start of one.
 const toKey = (words: string[]) => words.map((word) => ` ${word}`).join("");
 
-export type SearchableClub = {
+type SearchableClub = {
   club: ClubListing;
   kinds: Kind[];
   nameKey: string;

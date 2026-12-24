@@ -131,7 +131,7 @@ export default function PeopleSection({
 }
 
 /** Andrew IDs separated by commas or spaces, with or without the address. */
-export function parseAndrewIds(text: string) {
+function parseAndrewIds(text: string) {
   const ids = text
     .toLowerCase()
     .split(/[\s,;]+/)

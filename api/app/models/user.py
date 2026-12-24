@@ -41,10 +41,6 @@ def get_user_by_email(db, email: str):
     )
 
 
-def get_user_by_oidc_sub(db, sub: str):
-    return db.query(User).filter(User.oidc_sub == sub).one_or_none()
-
-
 def get_user_by_id(db, user_id: int):
     return db.query(User).filter(User.id == user_id).first()
 

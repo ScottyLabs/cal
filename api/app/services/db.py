@@ -50,12 +50,6 @@ def init_db():
     return _engine, _SessionLocal
 
 
-def get_engine():
-    if _engine is None:
-        raise RuntimeError("DB not initialized. Call init_db() first.")
-    return _engine
-
-
 def get_session():
     if _SessionLocal is None:
         raise RuntimeError("DB not initialized. Call init_db() first.")

@@ -6,11 +6,9 @@ from zoneinfo import ZoneInfo
 
 from flask import Blueprint, g, jsonify, request
 from sqlalchemy import delete, or_, select
-from sqlalchemy.orm import joinedload
 
 from app.errors.ical import ICalFetchError
 from app.models.calendar_source import create_calendar_source
-from app.models.category import category_to_dict, get_category_by_id
 from app.models.enums import FrequencyType
 from app.models.event import get_event_by_id, save_event
 from app.models.event_occurrence import (
@@ -63,11 +61,9 @@ from app.utils.auth import (
     public,
     runs_category,
     site_admin_or_service_required,
-    site_admin_required,
 )
 from app.utils.date import (
     DEFAULT_TZ,
-    _parse_iso_aware,
     ensure_aware_datetime,
     parse_day,
 )
@@ -495,124 +491,6 @@ def get_import(source_id):
     )
 
 
-# should only be used for testing purposes
-@events_bp.route("/create_recurrence_rule", methods=["POST"])
-@site_admin_required
-def create_recurrence_rules():
-    db = g.db
-    try:
-        data = request.get_json()
-        event_id = data.get("event_id")
-        frequency = data.get("frequency")
-        interval = data.get("interval")
-        start_datetime = data.get("start_datetime")
-        count = data.get("count", None)
-        until = data.get("until", None)
-        by_day = data.get("by_day", None)
-        by_month_day = data.get("by_month_day", None)
-        by_month = data.get("by_month", None)
-
-        if not event_id or not start_datetime or not frequency or not interval:
-            return jsonify(
-                {"error": "Missing event_id or start_datetime or frequency or interval"}
-            ), 400
-
-        event = db.query(Event).filter(Event.id == event_id).first()
-        if not event:
-            return jsonify({"error": "Event not found"}), 404
-        rule = add_recurrence_rule(
-            db,
-            event_id=event_id,
-            frequency=frequency,
-            interval=interval,
-            start_datetime=start_datetime,
-            count=count,
-            until=until,
-            by_day=by_day,
-            by_month_day=by_month_day,
-            by_month=by_month,
-        )
-        occurrence_msg = populate_event_occurrences(db, event=event, rule=rule)
-        db.commit()  # Only commit if all succeeded
-        return jsonify({"status": f"recurrence rules created. {occurrence_msg}"}), 201
-    except Exception:
-        log.exception("create_recurrence_rules failed")
-        return jsonify({"error": "Internal server error"}), 500
-
-
-# should only be used for testing purposes
-@events_bp.route("/create_single_event_occurrence", methods=["POST"])
-@site_admin_required
-def create_single_event_occurrence():
-    db = g.db
-    try:
-        data = request.get_json()
-        event_id = data.get("event_id")
-        org_id = data.get("org_id")
-        category_id = data.get("category_id")
-        title = data.get("title")
-        start_datetime = data.get("start_datetime")
-        end_datetime = data.get("end_datetime")
-        recurrence = data.get("recurrence")
-        is_all_day = data.get("is_all_day", False)
-        user_edited = data.get("user_edited", None)
-        description = data.get("description", None)
-        location = data.get("location", None)
-        source_url = data.get("source_url", None)
-
-        if (
-            not event_id
-            or not org_id
-            or not category_id
-            or not title
-            or not start_datetime
-            or not end_datetime
-            or not recurrence
-        ):
-            return jsonify({"error": "Missing required fields"}), 400
-
-        event = db.query(Event).filter(Event.id == event_id).first()
-        if not event:
-            return jsonify({"error": "Event not found"}), 404
-        event_tz = ZoneInfo(event.event_timezone)
-        if not recurrence == "EXCEPTION":
-            event_saved_at = event.last_updated_at
-        else:
-            event_saved_at = datetime.now(timezone.utc)
-
-        start_dt = _parse_iso_aware(start_datetime, event_tz)
-        end_dt = _parse_iso_aware(end_datetime, event_tz)
-        if start_dt.tzinfo is None or end_dt.tzinfo is None:
-            return jsonify({"error": "Datetime must be timezone-aware"}), 400
-
-        event_occurrence = save_event_occurrence(
-            db,
-            event_id=event_id,
-            org_id=org_id,
-            category_id=category_id,
-            title=title,
-            start_datetime=start_dt,
-            end_datetime=end_dt,
-            recurrence=recurrence,
-            event_saved_at=event_saved_at,
-            is_all_day=is_all_day,
-            event_timezone=event.event_timezone,
-            user_edited=user_edited,
-            description=description,
-            location=location,
-            source_url=source_url,
-        )
-
-        db.commit()  # Only commit if all succeeded
-        return jsonify(
-            {"status": f"event occurrence {event_occurrence.id} created."}
-        ), 201
-    except Exception:
-        log.exception("create_single_event_occurrence failed")
-        return jsonify({"error": "Internal server error"}), 500
-
-
-# The SOC scraper calls this after each import, with SCRAPER_API_TOKEN.
 @events_bp.route("/regenerate_occurrences_by_events", methods=["POST"])
 @accepts_service_token
 @site_admin_or_service_required
@@ -1100,51 +978,3 @@ def update_event(event_id):
     except Exception:
         log.exception("update_event failed")
         return jsonify({"error": "Internal server error"}), 500
-
-
-@events_bp.route("/<int:category_id>/category", methods=["GET"])
-@public
-def get_event_category(category_id):
-    db = g.db
-    try:
-        category = get_category_by_id(db, category_id)
-        if not category:
-            return jsonify({"error": "Category not found"}), 404
-        return jsonify(category_to_dict(category))
-
-    except Exception:
-        log.exception("get_event_category failed")
-        return jsonify({"error": "Internal server error"}), 500
-
-
-@events_bp.route("/by_org/<int:org_id>", methods=["GET"])
-@public
-def get_events_by_organization(org_id: int):
-    db = g.db
-    # join Event -> CalendarSource to filter by CalendarSource.org_id
-    events = (
-        db.query(Event)
-        .join(CalendarSource, Event.calendar_source_id == CalendarSource.id)
-        .filter(CalendarSource.org_id == org_id)
-        .options(joinedload(Event.calendar_source))
-        .all()
-    )
-
-    def event_to_dict(ev):
-        return {
-            "id": ev.id,
-            "title": ev.title,
-            "description": ev.description,
-            "start_datetime": ev.start_datetime.isoformat()
-            if ev.start_datetime
-            else None,
-            "end_datetime": ev.end_datetime.isoformat() if ev.end_datetime else None,
-            "all_day": ev.is_all_day,
-            "calendar_source_id": ev.calendar_source_id,
-            "created_at": ev.created_at.isoformat() if ev.created_at else None,
-            "updated_at": ev.last_updated_at.isoformat()
-            if ev.last_updated_at
-            else None,
-        }
-
-    return jsonify({"events": [event_to_dict(e) for e in events]}), 200

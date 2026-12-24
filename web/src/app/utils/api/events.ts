@@ -25,7 +25,7 @@ export const fetchGuests = (eventId: number, day?: string) =>
   apiGet<GuestList>(`/events/${eventId}/guests`, { params: { day } });
 
 /** Seven days from `start` (YYYY-MM-DD). */
-export type CampusWeek = { start: string; events: ListedEvent[] };
+type CampusWeek = { start: string; events: ListedEvent[] };
 
 /** What clubs are doing, for people who are not signed in. */
 export const fetchCampusWeek = () => apiGet<CampusWeek>("/events/campus");
@@ -52,18 +52,6 @@ export const updateEvent = async (
   },
 ): Promise<EventType> => {
   return apiPatch(`/events/${eventId}`, payload);
-};
-
-export const deleteEventsByParams = async (params: {
-  semester?: string;
-  org_id?: number;
-  category_id?: number;
-  event_type?: string;
-  source_url?: string;
-}): Promise<{ status: string; deleted_events?: number; event_ids?: number[] }> => {
-  return apiDelete("/events/batch_delete_events_by_params", {
-    data: params,
-  });
 };
 
 export const deleteEvent = async (
