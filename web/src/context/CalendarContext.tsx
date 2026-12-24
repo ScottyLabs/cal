@@ -11,7 +11,7 @@ import {
   type ReactNode,
 } from "react";
 import { fetchSessions, saveGoing, syncGoogle } from "~/app/utils/api/calendar";
-import { addDays, dayKey, fromKey } from "~/app/utils/days";
+import { addDays, dayKey, fromKey, startOfWeek } from "~/app/utils/days";
 import {
   type Change,
   keyOf,
@@ -38,6 +38,8 @@ type CalendarContextType = {
   /** The day in view, YYYY-MM-DD, empty before the first render in the browser. */
   day: string;
   goTo: (day: Date) => void;
+  /** Goes there too, unless the calendar already shows that week or a later one. */
+  goAheadTo: (day: Date) => void;
   lens: Lens;
   setLens: (lens: Lens) => void;
   showHelp: boolean;
@@ -165,6 +167,10 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
   const refresh = useCallback(() => setSaves((n) => n + 1), []);
 
   const goTo = useCallback((date: Date) => setDay(dayKey(date)), []);
+  const goAheadTo = useCallback(
+    (date: Date) => setDay((prev) => (prev < dayKey(startOfWeek(date)) ? dayKey(date) : prev)),
+    [],
+  );
 
   const setShowHelp = useCallback((show: boolean) => {
     setShowHelpState(show);
@@ -200,6 +206,7 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
         refresh,
         day,
         goTo,
+        goAheadTo,
         lens,
         setLens,
         showHelp,

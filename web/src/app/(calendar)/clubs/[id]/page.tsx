@@ -47,7 +47,7 @@ function Mission({ text }: { text: string }) {
 
 function Host({ org }: { org: OrgSummary }) {
   useLens({ host: org.org_id });
-  const { goTo } = useCalendar();
+  const { goAheadTo } = useCalendar();
   const isMobile = useIsMobile();
   const color = useOrgColors().get(org.org_id);
   const next = org.upcoming[0];
@@ -56,8 +56,8 @@ function Host({ org }: { org: OrgSummary }) {
 
   // Phones have no calendar beside this page.
   useEffect(() => {
-    if (next && !isMobile) goTo(nextDay(next));
-  }, [next, isMobile, goTo]);
+    if (next && !isMobile) goAheadTo(nextDay(next));
+  }, [next, isMobile, goAheadTo]);
 
   return (
     <>
