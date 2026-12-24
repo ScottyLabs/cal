@@ -1,5 +1,6 @@
 import { type CSSProperties, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { formatDay } from "../../utils/calendarUtils";
+import { zoneName } from "../../utils/dateService";
 import { dayKey } from "../../utils/days";
 import { keyOf, type Session } from "../../utils/session";
 import DayNumber, { isToday, weekday } from "./DayNumber";
@@ -61,6 +62,15 @@ function Day({ day, sessions }: { day: Date; sessions: Session[] }) {
   );
 }
 
+/** The name of the person's timezone, when something they see is in another one. */
+function useZone(sessions: Session[], day: Date) {
+  return useMemo(() => {
+    const mine = zoneName(day);
+    const zones = new Set(sessions.map(({ timezone }) => timezone));
+    return [...zones].some((zone) => zoneName(day, zone) !== mine) ? mine : undefined;
+  }, [sessions, day]);
+}
+
 type Props = {
   days: Date[];
   sessions: Session[];
@@ -73,6 +83,7 @@ type Props = {
 export default function TimeGrid({ days, sessions, withHeader, onDay }: Props) {
   const scroller = useRef<HTMLDivElement>(null);
   const allDay = days.map((day) => allDayOn(sessions, day));
+  const zone = useZone(sessions, days[0]!);
 
   // Opens where the day starts: most classes are after 8.
   useLayoutEffect(() => {
@@ -83,6 +94,14 @@ export default function TimeGrid({ days, sessions, withHeader, onDay }: Props) {
   return (
     <div ref={scroller} className="time-grid">
       <div className="time-grid-head">
+        {zone && (
+          <span
+            title="Times are in your timezone"
+            className={`block w-12 text-right text-[11px] text-muted ${withHeader ? "absolute bottom-1 left-0" : "py-0.5"}`}
+          >
+            {zone}
+          </span>
+        )}
         {withHeader && (
           <div className="time-grid-row">
             {days.map((day) => (

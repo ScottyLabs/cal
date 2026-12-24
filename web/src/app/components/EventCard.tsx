@@ -8,7 +8,7 @@ import { useEventState } from "~/context/EventStateContext";
 import { useResource } from "../hooks/useResource";
 import { fetchEvent, fetchTagsForEvent } from "../utils/api/events";
 import { formatBlockHours } from "../utils/calendarUtils";
-import { formatTimeRange } from "../utils/dateService";
+import { formatForViewer } from "../utils/dateService";
 import { addDays, dayKey, startOfWeek } from "../utils/days";
 import { hasPage, isFromCatalog, plainText } from "../utils/event";
 import {
@@ -168,7 +168,7 @@ export default function EventCard({ session, onClose }: { session: Session; onCl
             </Link>
           )}
         </p>
-        <p>{formatTimeRange(session.start, session.end, session.timezone, session.all_day)}</p>
+        <p>{formatForViewer(session.start, session.end, session.timezone, session.all_day)}</p>
         {!isOwn && !isPlace(session.location) && session.kind === "class" ? (
           <p>Room not listed</p>
         ) : (

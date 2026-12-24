@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { formatTimeRange } from "../app/utils/dateService";
+import { formatForViewer, formatTimeRange } from "../app/utils/dateService";
 
 const NY = "America/New_York";
 const DOHA = "Asia/Qatar";
@@ -56,4 +56,12 @@ describe("formatTimeRange for a viewer in Pittsburgh", () => {
       "Mon, Jan 11 - Tue, Jan 12",
     );
   });
+});
+
+it("shows what the calendar shows to someone away from campus", () => {
+  vi.stubEnv("TZ", "America/Boise");
+  const [start, end] = ["2027-02-02T18:00Z", "2027-02-02T18:50Z"];
+  expect(formatForViewer(start, end, NY)).toBe("Tue, Feb 2, 11:00 - 11:50 AM MST");
+  expect(formatForViewer(start, end, "America/Denver")).toBe("Tue, Feb 2, 11:00 - 11:50 AM");
+  vi.unstubAllEnvs();
 });

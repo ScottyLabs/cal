@@ -22,6 +22,8 @@ from app.models.models import (
     User,
     UserSavedEvent,
 )
+from app.models.schedule_sections import SOC_SOURCE_URL
+from app.services.google_service import google_event_body
 
 from ..conftest import ALICE
 
@@ -585,3 +587,14 @@ class TestTwoAtOnce:
         assert sorted(answer["added"] for answer in answers) == [0, 1]
         assert len(google.calendars) == len(google.events) == 1
         assert db.query(SyncedEvent).count() == 1
+
+
+@pytest.mark.parametrize(
+    ("location", "shown"),
+    [("Pittsburgh, Pennsylvania", None), ("BH A51", "BH A51")],
+)
+def test_the_campus_is_not_the_room_of_a_class(event_factory, location, shown):
+    section = event_factory(
+        title="15122 A", location=location, source_url=SOC_SOURCE_URL
+    )
+    assert google_event_body(section)["location"] == shown

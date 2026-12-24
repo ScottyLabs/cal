@@ -2,6 +2,7 @@
 import hashlib
 import json
 import logging
+import re
 from collections import defaultdict
 from dataclasses import dataclass
 from datetime import datetime, time, timedelta, timezone
@@ -213,12 +214,15 @@ def _event_body(event, shown, start, end):
     """`shown` has the title, place and description: the event, or one occurrence of it."""
     tz = ZoneInfo(event.event_timezone)
     start, end = start.astimezone(tz), end.astimezone(tz)
-    title = shown.title
+    title, location = shown.title, shown.location
     if event.source_url == SOC_SOURCE_URL:
         title = f"{title[:2]}-{title[2:]}"
+        # "Pittsburgh, Pennsylvania" is only the campus. A room has a number.
+        if not re.search(r"\d", location):
+            location = None
     body = {
         "summary": title,
-        "location": shown.location,
+        "location": location,
         "description": shown.description,
         "recurrence": None,
     }

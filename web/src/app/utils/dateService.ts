@@ -6,7 +6,7 @@ import timezone from "dayjs/plugin/timezone";
 dayjs.extend(utc);
 dayjs.extend(timezone);
 
-const zoneName = (date: Date, timeZone?: string) =>
+export const zoneName = (date: Date, timeZone?: string) =>
   new Intl.DateTimeFormat("en-US", { timeZone, timeZoneName: "short" })
     .formatToParts(date)
     .find((part) => part.type === "timeZoneName")?.value;
@@ -36,6 +36,13 @@ export function formatTimeRange(
     .replace(/\s/gu, " ");
   const zone = zoneName(end, timeZone);
   return isAllDay || zone === zoneName(end) ? range : `${range} ${zone}`;
+}
+
+/** The times the calendar shows: on the clock of the person looking, with its name when the event is in another timezone. */
+export function formatForViewer(start: string, end: string, timeZone: string, isAllDay = false) {
+  const range = formatTimeRange(start, end, undefined, isAllDay);
+  const zone = zoneName(new Date(end));
+  return isAllDay || zone === zoneName(new Date(end), timeZone) ? range : `${range} ${zone}`;
 }
 
 // The hours of formatTimeRange without the dates: "6:30 - 7:45 PM".
