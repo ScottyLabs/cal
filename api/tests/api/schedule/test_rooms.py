@@ -49,7 +49,9 @@ def test_nobody_gets_a_room_without_signing_in(app, client, db, course, bearer):
         if response.status_code == 200:
             public.append(rule.endpoint)
         else:
-            assert response.status_code == 401, rule.rule
+            # A schedule is for who has its link, and this is not one.
+            expected = 404 if rule.endpoint == "feeds.get_feed" else 401
+            assert response.status_code == expected, rule.rule
     assert {
         "campus.course",
         "organizations.get_organization",
@@ -94,11 +96,13 @@ def test_the_course_has_its_rooms(client, bearer, course, schedule, load):
         } == {"A": (PITTSBURGH, ROOM), "B": (PITTSBURGH, None)}
 
 
-def test_the_export_has_the_room(client, bearer, course, schedule, choose):
+def test_the_feed_of_a_schedule_has_the_room(client, bearer, course, schedule, choose):
     schedule_id = schedule(course)
     choose(schedule_id, course, "A")
-    export = client.get(f"/api/schedules/{schedule_id}/export", headers=bearer(**ALICE))
-    [event] = Calendar.from_ical(export.data).walk("VEVENT")
+    path = f"/api/schedules/{schedule_id}/feed"
+    token = client.post(path, headers=bearer(**ALICE)).get_json()["token"]
+    feed = client.get(f"/api/feeds/{token}.ics")
+    [event] = Calendar.from_ical(feed.data).walk("VEVENT")
     assert event["location"] == ROOM
 
 

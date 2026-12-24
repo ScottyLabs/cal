@@ -40,6 +40,8 @@ MUTATING_ROUTES = [
     ("POST", "/api/schedules", {"name": "x"}),
     ("PATCH", "/api/schedules/1", {"name": "x"}),
     ("DELETE", "/api/schedules/1", None),
+    ("POST", "/api/schedules/1/feed", None),
+    ("DELETE", "/api/schedules/1/feed", None),
     ("PUT", "/api/schedules/1/organizations/1", None),
     ("DELETE", "/api/schedules/1/organizations/1", None),
     ("PUT", "/api/schedules/1/organizations/1/section", {"section": None}),

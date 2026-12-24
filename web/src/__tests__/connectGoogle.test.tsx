@@ -13,15 +13,6 @@ import { useGcalEvents } from "../context/GCalEventsContext";
 import { ToastProvider } from "../context/ToastContext";
 import { Providers } from "./test-utils";
 
-vi.stubGlobal(
-  "ResizeObserver",
-  class {
-    observe() {}
-    unobserve() {}
-    disconnect() {}
-  },
-);
-
 vi.mock("../app/utils/api/googleCalendar", () => ({
   checkGoogleAuthStatus: vi.fn(),
   fetchBulkEventsFromCalendars: vi.fn(),

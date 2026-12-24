@@ -367,6 +367,8 @@ class Schedule(Base):
     )
     user_id: Mapped[int] = mapped_column(BigInteger)
     name: Mapped[Optional[str]] = mapped_column(Text)
+    # In the address of its feed, for other calendar apps. Whoever has it can read the schedule.
+    feed_token: Mapped[Optional[str]] = mapped_column(Text, unique=True)
 
     user: Mapped["User"] = relationship("User", back_populates="schedules")
     schedule_orgs: Mapped[List["ScheduleOrg"]] = relationship(

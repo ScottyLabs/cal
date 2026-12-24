@@ -9,15 +9,6 @@ import type { ClassSection, ClubListing, Course } from "../app/utils/types";
 import { useCalendar } from "../context/CalendarContext";
 import { Providers } from "./test-utils";
 
-vi.stubGlobal(
-  "ResizeObserver",
-  class {
-    observe() {}
-    unobserve() {}
-    disconnect() {}
-  },
-);
-
 vi.mock("../app/utils/api/schedules", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   getSchedule: vi.fn(),

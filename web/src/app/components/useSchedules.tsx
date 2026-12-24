@@ -2,16 +2,15 @@
 
 import { type ReactNode, useEffect, useState } from "react";
 import { useSchedule } from "~/context/ScheduleContext";
-import { useToast } from "~/context/ToastContext";
 import {
   createSchedule,
   deleteSchedule,
-  exportSchedule,
   listSchedules,
   renameSchedule,
   type ScheduleName,
 } from "../utils/api/schedules";
 import FormModal from "./FormModal";
+import SubscribeDialog from "./SubscribeDialog";
 import Field, { inputClass } from "./ui/Field";
 import Icon from "./ui/Icon";
 import { MenuDivider, MenuItem } from "./ui/Menu";
@@ -67,29 +66,21 @@ function ActionDialog({ action, scheduleName, onSubmit, onClose }: ActionDialogP
   );
 }
 
-function download(file: Blob, name: string) {
-  const link = document.createElement("a");
-  link.href = URL.createObjectURL(file);
-  link.download = name;
-  link.click();
-  URL.revokeObjectURL(link.href);
-}
-
 export type Schedules = {
   isLoading: boolean;
   /** Of the current one, if there is one. */
   name?: string;
-  /** To switch between the person's schedules, and create, rename, export and delete them. */
+  /** To switch between the person's schedules, and create, rename, subscribe to and delete them. */
   items: ReactNode;
   dialog: ReactNode;
 };
 
 export function useSchedules(): Schedules {
   const { currentScheduleId, setCurrentScheduleId, loading } = useSchedule();
-  const toast = useToast();
   const [schedules, setSchedules] = useState<ScheduleName[]>();
   const [failed, setFailed] = useState(false);
   const [action, setAction] = useState<Action | null>(null);
+  const [isSubscribing, setIsSubscribing] = useState(false);
 
   // No schedule yet is null, and -1 once the last one is deleted.
   const currentId = Number(currentScheduleId ?? -1);
@@ -132,15 +123,6 @@ export function useSchedules(): Schedules {
     }
   };
 
-  const exportCurrent = async () => {
-    try {
-      download(await exportSchedule(currentId), "cmucal.ics");
-    } catch (err) {
-      console.error("Failed to export schedule:", err);
-      toast({ message: "Couldn't export the schedule. Try again." });
-    }
-  };
-
   return {
     isLoading: !schedules && !failed,
     name: current?.name,
@@ -164,7 +146,7 @@ export function useSchedules(): Schedules {
           <>
             <MenuDivider />
             <MenuItem onClick={() => setAction("rename")}>Rename schedule</MenuItem>
-            <MenuItem onClick={() => void exportCurrent()}>Export as .ics</MenuItem>
+            <MenuItem onClick={() => setIsSubscribing(true)}>Add to your calendar</MenuItem>
             <MenuItem danger onClick={() => setAction("delete")}>
               Delete schedule
             </MenuItem>
@@ -172,14 +154,19 @@ export function useSchedules(): Schedules {
         )}
       </>
     ),
-    dialog: action && (
-      <ActionDialog
-        key={action}
-        action={action}
-        scheduleName={current?.name ?? ""}
-        onSubmit={submit}
-        onClose={() => setAction(null)}
-      />
-    ),
+    dialog:
+      isSubscribing && current ? (
+        <SubscribeDialog schedule={current} onClose={() => setIsSubscribing(false)} />
+      ) : (
+        action && (
+          <ActionDialog
+            key={action}
+            action={action}
+            scheduleName={current?.name ?? ""}
+            onSubmit={submit}
+            onClose={() => setAction(null)}
+          />
+        )
+      ),
   };
 }

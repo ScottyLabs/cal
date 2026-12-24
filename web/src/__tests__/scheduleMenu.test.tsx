@@ -2,21 +2,11 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { beforeEach, expect, it, vi } from "vitest";
 
 import { Account, AccountProvider } from "../app/components/frame/Account";
-import { api } from "../app/utils/api/api";
+import { api, API_BASE_URL } from "../app/utils/api/api";
 import { useSchedule } from "../context/ScheduleContext";
 import { Providers } from "./test-utils";
 
 vi.unmock("~/app/utils/api/schedules");
-
-// jsdom has none, and the menu measures its button with one.
-vi.stubGlobal(
-  "ResizeObserver",
-  class {
-    observe() {}
-    unobserve() {}
-    disconnect() {}
-  },
-);
 
 const get = vi.spyOn(api, "get");
 const post = vi.spyOn(api, "post");
@@ -121,6 +111,29 @@ it("asks before deleting, then moves to the next schedule", async () => {
   fireEvent.click(screen.getByRole("button", { name: "Delete" }));
   expect(await trigger("Spring 27")).toBeInTheDocument();
   expect(del.mock.calls.map(([path]) => path)).toEqual(["/schedules/1"]);
+});
+
+it("puts the schedule in another calendar app, until the link is turned off", async () => {
+  const writeText = vi.fn().mockResolvedValue(undefined);
+  vi.stubGlobal("navigator", { ...navigator, clipboard: { writeText } });
+  post.mockResolvedValue({ data: { token: "abc" } });
+  del.mockResolvedValue({ data: {} });
+  renderMenu();
+  await choose("Fall 26", "Add to your calendar");
+
+  const feed = `${API_BASE_URL}/feeds/abc.ics`;
+  const google = await screen.findByRole("link", { name: "Google Calendar" });
+  expect(new URL(google.getAttribute("href")!).searchParams.get("cid")).toBe(
+    feed.replace(/^https?:/, "webcal:"),
+  );
+  expect(post.mock.calls[0]?.[0]).toBe("/schedules/1/feed");
+  fireEvent.click(screen.getByRole("button", { name: "Copy link" }));
+  await waitFor(() => expect(writeText).toHaveBeenCalledWith(feed));
+
+  fireEvent.click(screen.getByRole("button", { name: "Turn off link" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  expect(del.mock.calls.map(([path]) => path)).toEqual(["/schedules/1/feed"]);
+  vi.unstubAllGlobals();
 });
 
 const noneTrigger = () => screen.findByRole("button", { name: "Schedules" });

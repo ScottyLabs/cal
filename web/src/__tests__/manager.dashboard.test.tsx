@@ -105,14 +105,6 @@ const text = (element: HTMLElement) => element.textContent;
 beforeEach(() => {
   vi.clearAllMocks();
   vi.stubEnv("TZ", "America/New_York");
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    },
-  );
   vi.spyOn(console, "error").mockImplementation(() => undefined);
 });
 

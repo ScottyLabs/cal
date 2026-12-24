@@ -106,7 +106,7 @@ def test_cannot_touch_someone_elses_schedule(client, world, bearer, db):
 
     for method, path in [
         ("DELETE", f"/api/schedules/{sid}"),
-        ("GET", f"/api/schedules/{sid}/export"),
+        ("POST", f"/api/schedules/{sid}/feed"),
         ("PUT", f"/api/schedules/{sid}/organizations/{world['org1']}"),
         ("DELETE", f"/api/schedules/{sid}/organizations/{world['org1']}"),
     ]:

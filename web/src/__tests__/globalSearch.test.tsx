@@ -11,15 +11,6 @@ import { Providers } from "./test-utils";
 // The formats of dates are made when their module loads.
 vi.hoisted(() => vi.stubEnv("TZ", "America/New_York"));
 
-vi.stubGlobal(
-  "ResizeObserver",
-  class {
-    observe() {}
-    unobserve() {}
-    disconnect() {}
-  },
-);
-
 const time = {
   start_datetime: "2027-01-28T23:30:00+00:00",
   end_datetime: "2027-01-29T00:30:00+00:00",

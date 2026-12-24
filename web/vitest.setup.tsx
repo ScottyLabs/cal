@@ -68,6 +68,11 @@ vi.mock("next/navigation", async () => {
 
 // jsdom has no layout, and server tests have no DOM.
 if (typeof Element !== "undefined") Element.prototype.scrollIntoView = () => undefined;
+globalThis.ResizeObserver ??= class {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+};
 
 // UserProvider loads the schedule in every test; tests about schedules replace this.
 vi.mock("~/app/utils/api/schedules", async (importOriginal) => ({
