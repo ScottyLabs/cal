@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { useCalendar, useSessions } from "~/context/CalendarContext";
 import { useChooseSection } from "../../hooks/useChooseSection";
-import { useHostColor } from "../../hooks/useOrgColors";
+import { useHostColor } from "../../hooks/useHostColor";
 import { formatBlockHours, formatDay, formatStart } from "../../utils/calendarUtils";
 import { addDays, dayKey, fromKey, startOfWeek } from "../../utils/days";
 import { hostStyle } from "../../utils/orgColors";

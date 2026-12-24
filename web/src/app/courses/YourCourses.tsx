@@ -7,7 +7,7 @@ import { helpName } from "@components/calendar/names";
 import OpenLink from "@components/OpenLink";
 import { LoadError, Skeleton } from "@components/ui/States";
 import { useNow } from "../hooks/useNow";
-import { useHostColor } from "../hooks/useOrgColors";
+import { useHostColor } from "../hooks/useHostColor";
 import { shortName } from "../utils/api/organizations";
 import { dayName, formatStart } from "../utils/calendarUtils";
 import { addDays, dayKey } from "../utils/days";

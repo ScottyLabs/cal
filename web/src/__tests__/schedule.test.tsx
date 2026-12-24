@@ -3,7 +3,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { addOrgToSchedule, removeOrgFromSchedule } from "../app/utils/api/organizations";
 import { chooseSection, getSchedule } from "../app/utils/api/schedules";
 import { useSchedule } from "../context/ScheduleContext";
-import { Providers } from "./test-utils";
+import Providers from "../app/components/frame/Providers";
 
 vi.mock("../app/utils/api/schedules");
 vi.mock("../app/utils/api/organizations", async (importOriginal) => ({

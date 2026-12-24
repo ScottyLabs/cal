@@ -11,7 +11,7 @@ import { dayKey } from "../app/utils/days";
 import type { Session } from "../app/utils/session";
 import { useOpenHost } from "../context/CalendarContext";
 import { useGcalEvents } from "../context/GCalEventsContext";
-import { Providers } from "./test-utils";
+import Providers from "../app/components/frame/Providers";
 
 vi.mock("../app/utils/api/calendar");
 vi.mock("../app/utils/api/schedules");

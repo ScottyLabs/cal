@@ -11,7 +11,7 @@ import { getFreeTimes } from "../app/utils/api/organizations";
 import { getMyCategories } from "../app/utils/api/users";
 import type { Session } from "../app/utils/session";
 import { useDraft } from "../context/DraftContext";
-import { Providers } from "./test-utils";
+import Providers from "../app/components/frame/Providers";
 
 // Formats of times are made once, when their file is loaded.
 vi.hoisted(() => (process.env.TZ = "America/New_York"));

@@ -3,7 +3,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { AxiosError, type AxiosResponse } from "axios";
 import ModalEventLink from "../app/components/ModalEventLink";
 import { getImport, linkCalendar, previewCalendar } from "../app/utils/api/linkedCalendars";
-import { Providers } from "./test-utils";
+import Providers from "../app/components/frame/Providers";
 
 vi.mock("../app/utils/api/calendar");
 vi.mock("../app/utils/api/linkedCalendars");

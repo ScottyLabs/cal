@@ -10,7 +10,7 @@ import type { Session } from "../app/utils/session";
 import type { EventPage, OrgSummary } from "../app/utils/types";
 import { useAuth } from "../context/AuthContext";
 import { useCalendar } from "../context/CalendarContext";
-import { Providers } from "./test-utils";
+import Providers from "../app/components/frame/Providers";
 
 // Formats of times are made once, when their file is loaded.
 vi.hoisted(() => (process.env.TZ = "America/New_York"));

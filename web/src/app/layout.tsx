@@ -6,11 +6,6 @@ import type { Metadata, Viewport } from "next";
 import ThemeProvider from "@components/ThemeProvider";
 import Shell from "@components/frame/Shell";
 import { AuthProvider } from "~/context/AuthContext";
-import { GcalEventsProvider } from "../context/GCalEventsContext";
-import { DraftProvider } from "~/context/DraftContext";
-import { ToastProvider } from "~/context/ToastContext";
-import { CalendarProvider } from "~/context/CalendarContext";
-import { ScheduleProvider } from "~/context/ScheduleContext";
 import PostHogPageViews from "@components/PostHogPageViews";
 import { getSessionProfile } from "~/server/auth/current";
 import { archivo } from "./fonts/archivo";
@@ -52,19 +47,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             apiKey={process.env.PUBLIC_POSTHOG_KEY}
             apiHost={process.env.PUBLIC_POSTHOG_HOST}
           />
-          <ToastProvider>
-            <GcalEventsProvider>
-              <ScheduleProvider>
-                <CalendarProvider>
-                  <ThemeProvider>
-                    <DraftProvider>
-                      <Shell>{children}</Shell>
-                    </DraftProvider>
-                  </ThemeProvider>
-                </CalendarProvider>
-              </ScheduleProvider>
-            </GcalEventsProvider>
-          </ToastProvider>
+          <ThemeProvider>
+            <Shell>{children}</Shell>
+          </ThemeProvider>
         </body>
       </html>
     </AuthProvider>

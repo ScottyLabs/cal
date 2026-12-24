@@ -6,7 +6,7 @@ import { memory } from "../app/hooks/useRemembered";
 import { api } from "../app/utils/api/api";
 import type { Session } from "../app/utils/session";
 import { getSchedule } from "../app/utils/api/schedules";
-import { Providers } from "./test-utils";
+import Providers from "../app/components/frame/Providers";
 
 vi.mock("../app/utils/api/schedules", () => ({ getSchedule: vi.fn() }));
 

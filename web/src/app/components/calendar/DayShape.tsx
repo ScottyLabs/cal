@@ -1,4 +1,4 @@
-import { useHostColor } from "../../hooks/useOrgColors";
+import { useHostColor } from "../../hooks/useHostColor";
 import { minutesOn } from "../../utils/days";
 import { belongsTo, endOf, keyOf, type Session, startOf } from "../../utils/session";
 import { during } from "./placement";

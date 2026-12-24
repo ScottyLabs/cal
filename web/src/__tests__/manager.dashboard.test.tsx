@@ -13,7 +13,7 @@ import {
   removePerson,
 } from "../app/utils/api/organizations";
 import type { CalendarSourceType, EventOccurrence, Org } from "../app/utils/types";
-import { Providers } from "./test-utils";
+import Providers from "../app/components/frame/Providers";
 
 vi.mock("../app/utils/api/events");
 vi.mock("../app/utils/api/linkedCalendars");

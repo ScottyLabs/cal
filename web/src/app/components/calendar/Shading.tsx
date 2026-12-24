@@ -1,5 +1,5 @@
 import type { FreeTimes } from "../../utils/api/organizations";
-import { useHostColor } from "../../hooks/useOrgColors";
+import { useHostColor } from "../../hooks/useHostColor";
 import { dayKey, daysFrom, fromKey } from "../../utils/days";
 import { hostStyle } from "../../utils/orgColors";
 

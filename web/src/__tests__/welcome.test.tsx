@@ -3,11 +3,10 @@ import { ThemeProvider } from "next-themes";
 import { beforeEach, expect, it, vi } from "vitest";
 
 import FollowButton from "../app/components/FollowButton";
-import SignedOutFrame from "../app/components/frame/SignedOutFrame";
+import Shell from "../app/components/frame/Shell";
 import { api } from "../app/utils/api/api";
 import * as auth from "../context/AuthContext";
 import { useSessions } from "../context/CalendarContext";
-import { Providers } from "./test-utils";
 
 vi.hoisted(() => vi.stubEnv("TZ", "America/New_York"));
 
@@ -40,17 +39,17 @@ function HostPage() {
   );
 }
 
-function open(address: string) {
+async function open(address: string) {
   window.history.replaceState(null, "", address);
   render(
     <ThemeProvider>
-      <Providers>
-        <SignedOutFrame>
-          <HostPage />
-        </SignedOutFrame>
-      </Providers>
+      <Shell>
+        <HostPage />
+      </Shell>
     </ThemeProvider>,
   );
+  // The frame arrives by itself.
+  await screen.findAllByRole("heading");
 }
 
 beforeEach(() => {
@@ -82,8 +81,8 @@ it.each([
   ["/manager?org=3", "/manager?org=3"],
   ["/?login_error=expired", "/"],
   ["/events?login_error=expired&n=1", "/events?n=1"],
-])("welcomes people at %s, and signing in returns to %s", (address, expected) => {
-  open(address);
+])("welcomes people at %s, and signing in returns to %s", async (address, expected) => {
+  await open(address);
   expect(
     screen.getByRole("heading", { level: 1, name: "Everything happening at CMU" }),
   ).toBeInTheDocument();
@@ -93,15 +92,15 @@ it.each([
 
 it.each(["/clubs/9?from=poster", "/courses/15-122", "/events/4?day=2027-01-21"])(
   "shows the page at %s, with a way to sign in and come back",
-  (address) => {
-    open(address);
+  async (address) => {
+    await open(address);
     expect(screen.getByRole("heading", { name: "Origami Club" })).toBeInTheDocument();
     expect(returnTo(screen.getByRole("link", { name: "Sign in" }))).toBe(address);
   },
 );
 
-it("asks the API for nothing of a person who is not signed in, and following signs them in", () => {
-  open("/clubs/9");
+it("asks the API for nothing of a person who is not signed in, and following signs them in", async () => {
+  await open("/clubs/9");
   expect(api.get).not.toHaveBeenCalled();
   expect(screen.getByText("Loaded")).toBeInTheDocument();
 
@@ -113,13 +112,13 @@ it.each([
   ["expired", "Sign-in timed out. Try again."],
   ["access_denied", "Sign-in canceled."],
   ["callback", "Sign-in failed. Try again."],
-])("explains the login error %s", (reason, message) => {
-  open(`/?login_error=${reason}`);
+])("explains the login error %s", async (reason, message) => {
+  await open(`/?login_error=${reason}`);
   expect(screen.getByRole("alert")).toHaveTextContent(message);
 });
 
 it("makes a poster of each event that opens its page, on its campus day", async () => {
-  open("/");
+  await open("/");
   // 1 AM UTC on Friday is Thursday evening in Pittsburgh.
   const poster = await screen.findByRole("link", {
     name: "Folding night, Thu, Jan 21, 8 PM, Origami Club",
@@ -137,7 +136,7 @@ it("makes one poster of what is on every day", async () => {
     end_datetime: "2027-01-23T02:00:00+00:00",
   };
   week = { start: "2027-01-20", events: [meeting, nextDay, { ...meeting, id: 5, title: "Gala" }] };
-  open("/");
+  await open("/");
   const wall = screen.getByRole("region", { name: "On campus" });
   expect(await within(wall).findAllByRole("link")).toHaveLength(2);
 });
@@ -147,7 +146,7 @@ it("gives an event that lasts for days its date, not hours", async () => {
     start: "2027-01-20",
     events: [{ ...meeting, title: "Homecoming", end_datetime: "2027-01-25T04:55:00+00:00" }],
   };
-  open("/");
+  await open("/");
   expect(
     await screen.findByRole("link", { name: "Homecoming, Thu, Jan 21, Origami Club" }),
   ).toBeInTheDocument();
@@ -158,7 +157,7 @@ it.each([
   ["the API is down", undefined],
 ])("leaves the week out when %s, and signing in still works", async (_, answer) => {
   week = answer;
-  open("/");
+  await open("/");
   await waitFor(() =>
     expect(screen.queryByRole("region", { name: "On campus" })).not.toBeInTheDocument(),
   );

@@ -1,5 +1,5 @@
 import { useCalendar } from "~/context/CalendarContext";
-import { useHostColor } from "../../hooks/useOrgColors";
+import { useHostColor } from "../../hooks/useHostColor";
 import { formatDay, formatStart } from "../../utils/calendarUtils";
 import { addDays } from "../../utils/days";
 import { openOf } from "../../utils/open";

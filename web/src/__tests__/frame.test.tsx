@@ -4,7 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { PhoneAccount } from "../app/components/frame/Account";
 import Frame from "../app/components/frame/Frame";
 import { api } from "../app/utils/api/api";
-import { Providers } from "./test-utils";
+import Providers from "../app/components/frame/Providers";
 
 beforeEach(() => {
   vi.stubGlobal("innerWidth", 390);
