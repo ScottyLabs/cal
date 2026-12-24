@@ -35,9 +35,12 @@ export interface EventPayloadType {
   event_timezone: string;
   location: string;
   source_url: string;
-  category_id: number;
-  org_id: string;
+  /** Without a host, the person holds it under their own name. Without a category, it goes into the first one of the host. */
+  org_id?: string;
+  category_id?: number;
   event_tags: string[];
+  /** Going is signing up, and the people who run the host see who goes. */
+  guest_list?: boolean;
   recurrence: "RECURRING" | "ONETIME";
   recurrence_data?: RecurrenceRule & { start_datetime: string };
 }
@@ -232,6 +235,54 @@ export type ReadIcalLinkResponse = { message: string; calendar_source_id: number
 export type CalendarPreview = { name: string; events: number; too_old: number; titles: string[] };
 
 export type CalendarImport = { status: string; events: number };
+
+/** One date of an event. A meeting that is posted date by date has another event for each. */
+export interface EventDate {
+  event_id: number;
+  /** YYYY-MM-DD in the event's timezone. */
+  day: string;
+  start: string;
+  end: string;
+  location: string;
+}
+
+/** What the page of an event says about `date`. */
+export interface EventPage {
+  id: number;
+  title: string;
+  description: string | null;
+  host: {
+    id: number;
+    name: string;
+    kind: "course" | "club" | "group" | "person";
+    /** "15-122" */
+    course_number: string | null;
+  };
+  tags: string[];
+  source_url: string | null;
+  all_day: boolean;
+  timezone: string;
+  repeats: "weekly" | "other" | null;
+  date: EventDate;
+  /** Up to 8, soonest first. */
+  next_dates: EventDate[];
+  /** Going is signing up, and the people who run the host see the name and email. Say so before they do. */
+  guest_list: boolean;
+  /** How many go, and how many of them to this host for the first time. Null when it is too few to say, except for who can edit. */
+  going: number | null;
+  first_time: number | null;
+  /** Null when not signed in. */
+  you: { going: boolean; every: boolean } | null;
+  can_edit: boolean;
+}
+
+/** A class section has no page of its own, only its course ("15-122"). */
+export type ClassPage = { class_of: string };
+
+export interface GuestList {
+  day: string;
+  guests: { name: string; email: string }[];
+}
 
 export type CreateEventResponse = { status: string; event_id: number };
 
