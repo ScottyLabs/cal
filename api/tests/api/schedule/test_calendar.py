@@ -2,7 +2,13 @@ from datetime import timedelta
 
 import pytest
 
-from app.models.models import Event, EventOccurrence, GoingDate, UserSavedEvent
+from app.models.models import (
+    Event,
+    EventOccurrence,
+    GoingDate,
+    Organization,
+    UserSavedEvent,
+)
 
 from ..conftest import ALICE, BOB
 from .conftest import NOW
@@ -43,8 +49,9 @@ def meeting(
 
 
 def test_every_section_and_club_is_there_and_only_the_chosen_one_is_gone_to(
-    add_course, occurrences, schedule, choose, calendar, meeting
+    db, add_course, occurrences, schedule, choose, calendar, meeting
 ):
+    db.query(Organization).filter_by(name="KGB").one().logo_url = "https://logo.test"
     org = add_course("Lec", "A", "B")
     add_course("Z", name="15-150 Not followed")
     schedule_id = schedule(org)
@@ -62,6 +69,7 @@ def test_every_section_and_club_is_there_and_only_the_chosen_one_is_gone_to(
             "event_id": meeting,
             "day": DAY,
             "host": "KGB",
+            "logo": "https://logo.test",
             "repeats": "weekly",
             "going": False,
             "every": False,

@@ -4,12 +4,13 @@ import { formatDay, formatStart } from "../../utils/calendarUtils";
 import { addDays } from "../../utils/days";
 import { openOf } from "../../utils/open";
 import { hostStyle } from "../../utils/orgColors";
+import { placeText } from "../../utils/places";
 import { sectionName } from "../../utils/sections";
 import { belongsTo, endOf, hasHours, type Session, startOf, titleOf } from "../../utils/session";
 import { GoButton } from "../EventRow";
 import { ClubLogo, CourseNumber } from "../host/HostMark";
 import OpenLink from "../OpenLink";
-import { courseNumber, fullName, helpName, hoursOf, roomOf } from "./names";
+import { courseNumber, fullName, helpName, hoursOf } from "./names";
 
 /** "Lec 2, until 12:20 PM" */
 function whatAndUntil(sessions: Session[]) {
@@ -42,8 +43,10 @@ export default function DayRow({ sessions, time, isSameTime, overlap }: Props) {
   const session = sessions[0]!;
   const { kind, going, host_id, host, logo } = session;
   const isCourse = kind === "class" || kind === "help";
-  const room = roomOf(session);
-  const canGo = sessions.length === 1 && (kind === "help" || kind === "event");
+  const room = placeText(session.location);
+  // A guest list needs more words than a row has room for.
+  const needsPage = session.guest_list && !going;
+  const canGo = sessions.length === 1 && (kind === "help" || kind === "event") && !needsPage;
 
   return (
     <li

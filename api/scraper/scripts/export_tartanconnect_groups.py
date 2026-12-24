@@ -1,12 +1,12 @@
 # scraper/scripts/export_tartanconnect_groups.py
-"""Import every TartanConnect group with its mission, categories and links.
+"""Import every TartanConnect group with its mission, categories, links and logo.
 
     python -m scraper.scripts.export_tartanconnect_groups [--dry-run] [--page FILE]
 
 Groups that students run become clubs, the others campus groups. An org that
 exists is updated in place, so its followers and events stay. An org with an
-admin belongs to its managers: only what they left empty is filled in. A group
-whose name another org has is skipped. Nothing is ever deleted.
+admin belongs to its managers: only what they left empty is filled in, and the
+logo is kept up to date. A group whose name another org has is skipped. Nothing is ever deleted.
 
 Runs in one transaction on SUPABASE_DB_URL. TARTANCONNECT_DRY_RUN=true is the
 same as --dry-run, which prints the changes and rolls them back.
@@ -58,11 +58,15 @@ def import_groups(db: Session, groups: list[dict]) -> None:
             or (
                 value
                 and value != getattr(org, field)
-                and not (org.id in managed and field != "type" and getattr(org, field))
+                and not (
+                    org.id in managed
+                    and field not in ("type", "logo_url")
+                    and getattr(org, field)
+                )
             )
         }
 
-    taken = {name for (name,) in db.query(Organization.name)}
+    taken = {name for (name,) in db.query(Organization.unique_name)}
     new = updated = 0
     todo = list(group_orgs)
     # A name can be free only after another org gives it up, so go on until none is.

@@ -119,6 +119,7 @@ def test_accents_and_apostrophes_do_not_matter(search, org_factory, term):
 
 def test_a_club_comes_with_its_next_event(search, add_event, org_factory, add_course):
     chess = org_factory(name="CMU Chess Club", type="CLUB")
+    chess.logo_url = "https://logo.test"
     org_factory(name="Chessboxing", type="CLUB")
     add_course("98100", "Chess")
     add_event("Blitz night", NOW - DAY, NOW + 2 * DAY, NOW + 9 * DAY, org=chess)
@@ -129,6 +130,7 @@ def test_a_club_comes_with_its_next_event(search, add_event, org_factory, add_co
     club, boxing = search("chess")["clubs"]
     assert (boxing["name"], boxing["next_event"]) == ("Chessboxing", None)
     assert (club["id"], club["name"]) == (chess.id, "CMU Chess Club")
+    assert (club["logo"], boxing["logo"]) == ("https://logo.test", None)
     assert club["next_event"]["title"] == "Blitz night"
     start = datetime.fromisoformat(club["next_event"]["start_datetime"])
     assert start == NOW + 2 * DAY

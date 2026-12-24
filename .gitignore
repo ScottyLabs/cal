@@ -9,6 +9,7 @@ result-*
 !web/.env.production
 !web/.env.development
 client_secret.json
+stellic-cookie.txt
 
 # Python
 __pycache__/

@@ -24,7 +24,7 @@ import {
 } from "../../utils/session";
 import { weekday } from "../calendar/DayNumber";
 import FeedbackModal from "../FeedbackModal";
-import LocationLink, { isPlace } from "../LocationLink";
+import Place from "../Place";
 import OpenLink from "../OpenLink";
 import Button from "../ui/Button";
 import { LoadError } from "../ui/States";
@@ -172,14 +172,14 @@ function Details({ session }: { session: Session }) {
           )}
         </p>
         <p>{formatForViewer(session.start, session.end, session.timezone, session.all_day)}</p>
-        {!isOwn && !isPlace(session.location) && session.kind === "class" ? (
-          <p>Room not listed</p>
-        ) : (
-          session.location && (
-            <p className="break-words">
-              <LocationLink location={session.location} />
-            </p>
-          )
+        {(!isOwn || session.location) && (
+          <p className="break-words">
+            <Place
+              location={session.location}
+              campus={session.campus}
+              sourceUrl={event && hasPage(event) ? event.source_url : undefined}
+            />
+          </p>
         )}
         {overlap && <p className="text-ink">Overlaps {titleOf(overlap)}</p>}
       </div>

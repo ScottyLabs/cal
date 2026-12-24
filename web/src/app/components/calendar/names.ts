@@ -1,5 +1,4 @@
 import { formatBlockHours } from "../../utils/calendarUtils";
-import { placeOf } from "../../utils/event";
 import { sectionName } from "../../utils/sections";
 import { endOf, type Session, startOf, titleOf } from "../../utils/session";
 
@@ -24,10 +23,6 @@ export function helpName(sessions: Session[]) {
 
 /** Beside its number on a bracket, where there is room for no more. */
 export const shortHelp = (sessions: Session[]) => (sessions.every(isOfficeHours) ? "OH" : "help");
-
-/** Its room or place. A link is where an online meeting is, not something to read. */
-export const roomOf = (session: Session) =>
-  /^https?:/i.test(session.location) ? "" : placeOf(session);
 
 /** From the first start to the last end. */
 export function hoursOf(sessions: Session[]) {

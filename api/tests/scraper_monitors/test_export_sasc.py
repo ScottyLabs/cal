@@ -76,6 +76,16 @@ class _Query:
         self.run = run
         return self
 
+    def update(self, values):
+        def run():
+            rows = [r for r in self.rows if all(f(r) for f in self.filters)]
+            for row in rows:
+                row.update(values)
+            return rows
+
+        self.run = run
+        return self
+
     def delete(self):
         def run():
             gone = self._matching()

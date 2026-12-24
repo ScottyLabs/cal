@@ -6,10 +6,11 @@ import { formatBlockHours, formatDay, formatStart } from "../../utils/calendarUt
 import { addDays } from "../../utils/days";
 import { openOf } from "../../utils/open";
 import { hostStyle } from "../../utils/orgColors";
+import { placeText } from "../../utils/places";
 import { belongsTo, hasHours, keyOf, type Session } from "../../utils/session";
 import { ClubLogo } from "../host/HostMark";
 import OpenLink from "../OpenLink";
-import { courseNumber, fullName, hoursOf, labelOf, roomOf, shortHelp } from "./names";
+import { courseNumber, fullName, hoursOf, labelOf, shortHelp } from "./names";
 
 type Props = {
   /** Sections at the same time are one, and so are office hours that overlap. */
@@ -56,7 +57,7 @@ function useDrawn(sessions: Session[]) {
 export default function SessionBlock({ sessions, style }: Props) {
   const { session, isSelected, className, color, link } = useDrawn(sessions);
   const { name, isNumber, note } = labelOf(sessions);
-  const room = roomOf(session);
+  const room = placeText(session.location);
   // Only what was outlined here before fills in, not what the person already went to.
   const [wasOpen] = useState(!session.going);
   const look = isSelected ? "host-full" : session.going ? "host-tint" : "is-open";

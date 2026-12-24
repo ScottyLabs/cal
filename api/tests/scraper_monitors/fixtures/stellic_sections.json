@@ -1,0 +1,93 @@
+{
+  "success": true,
+  "data_list": [
+    {
+      "current": true,
+      "course": {
+        "code": "15-122",
+        "name": "Principles of Imperative Computation",
+        "is_registered": true,
+        "registration_status": "enrolled"
+      },
+      "section_groups": [
+        {
+          "group_name": "Lecture",
+          "sections": [
+            {
+              "id": 1,
+              "name": "1",
+              "start_date": "2027-01-12",
+              "campus": 1,
+              "instructors": [{ "id": 7, "first_name": "Iliano", "last_name": [] }],
+              "timings": [
+                {
+                  "days": ["tuesday", "thursday"],
+                  "time": { "start": "09:30AM", "end": "10:50AM" },
+                  "building": "GHC",
+                  "room": "4401"
+                },
+                {
+                  "days": ["tuesday"],
+                  "time": { "start": "07:00PM", "end": "08:20PM" },
+                  "building": "TBA",
+                  "room": "TBA"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "group_name": "Recitation",
+          "sections": [
+            {
+              "id": 2,
+              "name": "A",
+              "start_date": "2027-01-12",
+              "timings": [
+                {
+                  "days": ["friday"],
+                  "time": { "start": "09:00 am", "end": "09:50 am" },
+                  "building": "WEH",
+                  "room": "5310"
+                }
+              ]
+            },
+            {
+              "id": 3,
+              "name": "B",
+              "start_date": "2027-01-12",
+              "timings": [
+                {
+                  "days": ["monday"],
+                  "time": { "start": "10:00AM", "end": "10:50AM" },
+                  "building": "DH",
+                  "room": "1112"
+                },
+                {
+                  "days": ["wednesday"],
+                  "time": { "start": "10:00AM", "end": "10:50AM" },
+                  "building": "DH",
+                  "room": "1117"
+                }
+              ]
+            },
+            {
+              "id": 4,
+              "name": "C",
+              "start_date": null,
+              "timings": [
+                {
+                  "days": ["friday"],
+                  "time": { "start": "11:00AM", "end": "11:50AM" },
+                  "building": "PH",
+                  "room": "A18"
+                }
+              ]
+            },
+            { "id": 5, "name": "D", "start_date": "2027-01-12", "timings": [{ "days": [], "time": [], "building": [], "room": [] }] }
+          ]
+        }
+      ]
+    }
+  ]
+}
