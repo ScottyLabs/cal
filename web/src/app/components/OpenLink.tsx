@@ -6,7 +6,8 @@ import { type Open, pathOf } from "../utils/open";
 
 type Props = Omit<ComponentProps<"a">, "href"> & { to: Open };
 
-const isPlainClick = (e: MouseEvent) =>
+/** Not one that asks for a new tab or window. */
+export const isPlainClick = (e: MouseEvent) =>
   e.button === 0 && !(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey);
 
 /** A link to a course, club or event. A click opens it beside what the person is doing, a new tab gets its page. */

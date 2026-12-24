@@ -1,4 +1,5 @@
 import dayjs from "dayjs";
+import { isOfficeHours } from "../components/calendar/names";
 import { formatMinutes, zoneName } from "./dateService";
 import { groupBy } from "./helpers";
 import { meet, merged, type Span } from "./lanes";
@@ -147,7 +148,6 @@ export function helpOnDays(help: HelpHours[]): OnDay[] {
 
 /** What help is called, on its own and beside a bracket. */
 export function helpKinds(help: HelpHours[]) {
-  const isOfficeHours = ({ title }: HelpHours) => /office hours|\bOH\b/i.test(title);
   const others = help.filter((hours) => !isOfficeHours(hours));
   const areTutoring = others.every(({ title }) => /tutor/i.test(title));
   return [

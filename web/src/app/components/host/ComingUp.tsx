@@ -7,11 +7,11 @@ import { rhythmOf, startsAt } from "../../utils/meetings";
 import { endOf, hasHours, overlapOf, startOf } from "../../utils/session";
 import type { OrgSummary, Series } from "../../utils/types";
 import { placeText } from "../../utils/places";
-import EventRow from "../EventRow";
 import { LoadError, Skeleton } from "../ui/States";
 import More from "./More";
 import Part from "./Part";
 import { inSpans, nextDay, sessionOf } from "./upcoming";
+import DateRow from "./DateRow";
 import { dayLabel } from "./dayLabel";
 
 // The most that useSessions loads at once.
@@ -48,7 +48,7 @@ function Span({ org, upcoming }: { org: OrgSummary; upcoming: Series[] }) {
       ? formatBlockHours(startOf(session), endOf(session))
       : "All day";
     return (
-      <EventRow
+      <DateRow
         key={key}
         session={session}
         label={startOf(session) < nextDay(series) ? "Now" : dayLabel(startOf(session))}
@@ -58,7 +58,7 @@ function Span({ org, upcoming }: { org: OrgSummary; upcoming: Series[] }) {
       >
         <span className="block">{[hours, rhythmOf(series)].filter(Boolean).join(", ")}</span>
         {placeText(session.location)}
-      </EventRow>
+      </DateRow>
     );
   });
 }

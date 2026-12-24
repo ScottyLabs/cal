@@ -2,59 +2,12 @@
 
 import type { ReactNode } from "react";
 import { useCalendar } from "~/context/CalendarContext";
-import { formatDay } from "../utils/calendarUtils";
-import { openOf } from "../utils/open";
-import { placeText } from "../utils/places";
-import { endOf, hasHours, keyOf, nameOf, type Session, startOf, titleOf } from "../utils/session";
-import OpenLink from "./OpenLink";
-import { buttonClass } from "./ui/Button";
-
-type GoButtonProps = {
-  session: Session;
-  name: string;
-  /** Not going to this one any more, as with another section for a week. */
-  insteadOf?: Session;
-  /** On a page, where it is the action beside the week. */
-  isLarge?: boolean;
-};
-
-/** Goes to this date, or not. With a guest list, the event says first that the host sees who comes. */
-export function GoButton({ session, name, insteadOf, isLarge = false }: GoButtonProps) {
-  const { go } = useCalendar();
-  const when = formatDay(startOf(session));
-  const look = isLarge
-    ? `${buttonClass({ variant: "outline" })} h-9`
-    : buttonClass({ variant: session.going ? "quiet" : "go", size: "go" });
-  if (session.guest_list && !session.going) {
-    return (
-      <OpenLink to={openOf(session)} aria-label={`Sign up for ${name}, ${when}`} className={look}>
-        Sign up
-      </OpenLink>
-    );
-  }
-  return (
-    <button
-      type="button"
-      className={look}
-      aria-pressed={session.going}
-      aria-label={`${session.going ? "Going to" : "Go to"} ${name}, ${when}`}
-      onClick={() =>
-        void go(...(insteadOf ? [{ session: insteadOf, going: false }] : []), {
-          session,
-          going: !session.going,
-        })
-      }
-    >
-      {session.going ? "Going" : "Go"}
-    </button>
-  );
-}
-
-/** Of an event that is not over on the day it starts. */
-function lastDayOf(session: Session) {
-  const last = formatDay(new Date(endOf(session).getTime() - 1));
-  return !hasHours(session) && last !== formatDay(startOf(session)) ? last : undefined;
-}
+import { openOf } from "../../utils/open";
+import { placeText } from "../../utils/places";
+import { endOf, keyOf, nameOf, type Session, titleOf } from "../../utils/session";
+import { lastDayOf } from "../../events/Row";
+import GoButton from "../GoButton";
+import OpenLink from "../OpenLink";
 
 type Props = {
   session: Session;
@@ -71,7 +24,7 @@ type Props = {
 };
 
 /** One date of an event in a list. Pointing at it shows it on the calendar, and opening it opens its card. */
-export default function EventRow({
+export default function DateRow({
   session,
   label,
   title,

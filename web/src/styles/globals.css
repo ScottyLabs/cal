@@ -125,6 +125,11 @@ body .react-datepicker__day--selected:hover {
     display: none;
   }
 
+  /* It takes room from the placeholder even when there is nothing to clear. */
+  input:placeholder-shown::-webkit-search-cancel-button {
+    display: none;
+  }
+
   .toast {
     animation: toast 0.25s cubic-bezier(0.2, 0.8, 0.2, 1);
   }

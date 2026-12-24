@@ -15,7 +15,7 @@ import {
   titleOf,
 } from "../../utils/session";
 import type { OrgSummary } from "../../utils/types";
-import { GoButton } from "../EventRow";
+import GoButton from "../GoButton";
 import EventPoster from "../event/EventPoster";
 import { LoadError } from "../ui/States";
 import About, { hasAbout } from "./About";

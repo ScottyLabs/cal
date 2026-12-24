@@ -4,10 +4,10 @@ import { formatBlockHours } from "../../utils/calendarUtils";
 import { addDays, dayKey } from "../../utils/days";
 import { placeOf } from "../../utils/places";
 import { endOf, keyOf, startOf } from "../../utils/session";
-import EventRow from "../EventRow";
 import { LoadError } from "../ui/States";
 import More from "./More";
 import Part from "./Part";
+import DateRow from "./DateRow";
 import { dayLabel } from "./dayLabel";
 
 /** Big courses have dozens in a week. */
@@ -28,14 +28,14 @@ export default function ComingHelp({ courseId, number }: { courseId: number; num
     <Part title="Next office hours">
       <ul className="space-y-[3px]">
         {coming.slice(0, isAll ? undefined : SHOWN).map((session) => (
-          <EventRow
+          <DateRow
             key={keyOf(session)}
             session={session}
             label={dayLabel(startOf(session))}
             title={formatBlockHours(startOf(session), endOf(session))}
           >
             {[session.title.replace(`${number} `, ""), placeOf(session.location).text].join(", ")}
-          </EventRow>
+          </DateRow>
         ))}
       </ul>
       {!isAll && <More count={coming.length - SHOWN} onClick={() => setIsAll(true)} />}

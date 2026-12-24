@@ -70,7 +70,7 @@ export default function HostWeek({ size, days, from, to, style }: Props) {
         ))}
       </div>
       {days.map(({ name, isPast, children }) => (
-        <div key={name} className={`week-day ${isPast ? "is-past" : ""}`}>
+        <div key={name} className={`week-day ${isPast ? "has-passed" : ""}`}>
           {children}
         </div>
       ))}

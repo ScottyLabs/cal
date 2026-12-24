@@ -6,7 +6,7 @@ type Props = { count: number; onClick: () => void };
 export default function More({ count, onClick }: Props) {
   if (count <= 0) return null;
   return (
-    <Button variant="quiet" size="sm" className="-ml-3 mt-1" onClick={onClick}>
+    <Button variant="faint" size="sm" className="-ml-3 mt-1" onClick={onClick}>
       {count} more
     </Button>
   );

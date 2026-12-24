@@ -127,13 +127,16 @@ export type Visibility = {
   followed: Set<number>;
   /** The course or club that is open: everything it holds is there. */
   host?: number;
+  /** Where the person's own classes are. Sections on another campus are not open to them. */
+  campuses?: Set<string | undefined>;
   /** The one that is open, with the same thing at other times around it. */
   selected?: Session;
 };
 
 /** What the person goes to, and what is open to them from what they follow. Sections they are not in are only there while their course is open. */
-export function isVisible(session: Session, { followed, host, selected }: Visibility) {
+export function isVisible(session: Session, { followed, host, campuses, selected }: Visibility) {
   if (session.going || session.kind === "own") return true;
+  if (session.kind === "class" && campuses?.size && !campuses.has(session.campus)) return false;
   const owner = belongsTo(session);
   if (owner === host) return true;
   if (selected && (keyOf(selected) === keyOf(session) || sameThing(selected, session))) return true;

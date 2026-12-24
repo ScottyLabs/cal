@@ -18,7 +18,6 @@ import { addOrgToSchedule, removeOrgFromSchedule, shortName } from "~/app/utils/
 
 /** What `currentScheduleId` is after the last schedule was deleted. */
 const NO_SCHEDULE = -1;
-const HIDDEN = "hidden";
 
 type Orgs = { courses: Course[]; clubs: Club[] };
 type Loaded = Orgs & { chosenId: number | null; id: number | null };
@@ -34,9 +33,6 @@ type ScheduleContextType = Orgs & {
   followed: Set<number>;
   /** The color of each of them, by id. */
   colors: Map<number, string>;
-  /** Those the calendar leaves out for now. */
-  hidden: Set<number>;
-  setHidden: (orgId: number, hidden: boolean) => void;
   /** Both save the change, and undo it and say so when that fails. */
   follow: (orgId: number) => Promise<void>;
   unfollow: (orgId: number) => Promise<void>;
@@ -61,13 +57,8 @@ export const ScheduleProvider = ({ children }: { children: ReactNode }) => {
   const [loadFailed, setLoadFailed] = useState(false);
   // "schedule/org" of what was removed here, which `loaded` can still hold.
   const [removed, setRemoved] = useState<string[]>([]);
-  const [hidden, setHiddenIds] = useState(new Set<number>());
   const chosen = useRef<number | null>(null);
   const latest = useRef<Promise<Loaded | undefined>>(undefined);
-
-  useEffect(() => {
-    setHiddenIds(new Set(JSON.parse(localStorage.getItem(HIDDEN) ?? "[]") as number[]));
-  }, []);
 
   const load = useCallback((): Promise<Loaded | undefined> => {
     const id = chosen.current;
@@ -133,16 +124,6 @@ export const ScheduleProvider = ({ children }: { children: ReactNode }) => {
     if (colors.size > 0) saveColors(new Map([...savedColors(), ...colors]));
   }, [colors]);
 
-  const setHidden = useCallback((orgId: number, isHidden: boolean) => {
-    setHiddenIds((prev) => {
-      const next = new Set(prev);
-      if (isHidden) next.add(orgId);
-      else next.delete(orgId);
-      localStorage.setItem(HIDDEN, JSON.stringify([...next]));
-      return next;
-    });
-  }, []);
-
   const follow = async (orgId: number) => {
     if (!isSignedIn) return signIn();
     if (loading || failed) return;
@@ -162,8 +143,6 @@ export const ScheduleProvider = ({ children }: { children: ReactNode }) => {
     }
     await load();
     setRemoved((prev) => prev.filter((key) => key !== `${schedule.id}/${orgId}`));
-    // It can have been here before, hidden.
-    setHidden(orgId, false);
   };
 
   const unfollow = async (orgId: number) => {
@@ -217,8 +196,6 @@ export const ScheduleProvider = ({ children }: { children: ReactNode }) => {
         reloadSchedule,
         followed,
         colors,
-        hidden,
-        setHidden,
         follow,
         unfollow,
       }}

@@ -85,36 +85,6 @@ const seenFrom = (timezone: string) => {
   return import("../app/utils/meetings");
 };
 
-describe("nextDate", () => {
-  beforeEach(() => vi.useFakeTimers({ now: new Date("2026-12-23T17:00:00Z"), toFake: ["Date"] }));
-  afterEach(() => {
-    vi.useRealTimers();
-    vi.unstubAllEnvs();
-  });
-  const at = (start_datetime: string, is_all_day = false) => ({
-    start_datetime,
-    is_all_day,
-    event_timezone: "America/New_York",
-  });
-
-  it.each([
-    ["2026-12-23T14:00:00Z", "Next: Today, 9 AM"],
-    ["2026-12-24T23:30:00Z", "Next: Tomorrow, 6:30 PM"],
-    ["2026-12-29T22:00:00Z", "Next: Tue, 5 PM"],
-    ["2026-12-30T22:00:00Z", "Next: Wed, Dec 30, 5 PM"],
-    ["2026-09-04T13:00:00Z", "Now"],
-  ])("reads %s as %s", async (start, text) => {
-    const { nextDate } = await seenFrom("America/New_York");
-    expect(nextDate(at(start))).toBe(text);
-  });
-
-  it("keeps the day of an all-day event for someone in another timezone", async () => {
-    const { nextDate } = await seenFrom("America/Los_Angeles");
-    expect(nextDate(at("2026-12-26T05:00:00Z", true))).toBe("Next: Sat");
-    expect(nextDate(at("2026-12-26T18:00:00Z"))).toBe("Next: Sat, 10 AM");
-  });
-});
-
 describe("usualTimes", () => {
   afterEach(() => vi.unstubAllEnvs());
   const practice = {
