@@ -52,13 +52,9 @@ def host(api):
 
     def create(user=BOB, start=None, weekly=False, **fields):
         start = start or at(TODAY + timedelta(days=1))
-        repeats = {
-            "recurrence": "RECURRING",
-            "recurrence_data": {"frequency": "WEEKLY", "interval": 1, "count": 6},
-        }
         return api(
             "POST",
-            "/events/create_event",
+            "/events",
             user,
             **{
                 "title": "Board games",
@@ -66,8 +62,7 @@ def host(api):
                 "start_datetime": start.isoformat(),
                 "end_datetime": (start + timedelta(hours=1)).isoformat(),
                 "event_timezone": "America/New_York",
-                "recurrence": "ONETIME",
-                **(repeats if weekly else {}),
+                "repeats": {"frequency": "WEEKLY", "count": 6} if weekly else None,
                 **fields,
             },
         )
@@ -92,7 +87,7 @@ def go(api):
 
     def put(user, event_id, day=None, going=True, **change):
         if user["sub"] not in ready:
-            api("POST", "/users/create_schedule", user, name="Spring")
+            api("POST", "/schedules", user, name="Spring")
             ready.add(user["sub"])
         if day:
             change["day"] = day.isoformat()
@@ -120,7 +115,7 @@ def page(api):
 @pytest.fixture
 def edit(api):
     def patch(event_id, user=BOB, **fields):
-        return api("PATCH", f"/events/{event_id}", user, updated_event=fields)
+        return api("PATCH", f"/events/{event_id}", user, **fields)
 
     return patch
 
@@ -146,20 +141,17 @@ def test_people_are_in_no_list_of_hosts_but_their_events_are_found(
 ):
     club = org_factory(name="Test User Club", type="CLUB")
     event_id = hosted(user=student(0))
-    person = page(event_id)["host"]["id"]
+    assert page(event_id)["host"]["kind"] == "person"
 
-    listed = {org["id"] for org in api("GET", "/organizations/get_all_orgs").json}
-    assert club.id in listed
-    assert person not in listed
-    assert [c["id"] for c in api("GET", "/organizations/clubs").json] == [club.id]
-    assert api("GET", "/organizations/get_course_orgs").json == []
-    found = api("GET", "/search/?term=test").json
+    assert [c["id"] for c in api("GET", "/clubs").json] == [club.id]
+    assert api("GET", "/courses/names").json == []
+    found = api("GET", "/search?term=test").json
     assert [c["id"] for c in found["clubs"]] == [club.id]
     assert [e["id"] for e in found["events"]] == [event_id]
     assert [(s["host"], s["kind"]) for s in calendar(None)] == [("Test User", "event")]
     # Nor does hosting make someone a manager.
-    assert api("GET", "/users/get_admin_categories", student(0)).json == []
-    assert api("GET", "/users/get_role", student(0)).json["is_admin"] is False
+    assert api("GET", "/me/categories", student(0)).json == []
+    assert api("GET", "/me/organizations", student(0)).json == []
 
 
 def test_only_you_can_host_under_your_name(host, hosted, page, world):
@@ -191,15 +183,14 @@ def test_a_host_has_a_number_of_own_events_a_day(host, hosted, world):
     hosted(user=ALICE)
 
 
-@pytest.mark.parametrize("path", ["read_gcal_link", "preview_gcal_link"])
+@pytest.mark.parametrize("path", ["calendars", "calendars/preview"])
 def test_a_person_cannot_import_a_calendar(api, hosted, db, path):
     event = db.get(Event, hosted())
     response = api(
         "POST",
-        f"/events/{path}",
+        f"/organizations/{event.org_id}/{path}",
         BOB,
-        gcal_link="https://x.test/a.ics",
-        org_id=event.org_id,
+        url="https://x.test/a.ics",
         category_id=event.category_id,
     )
     assert response.status_code == 403
@@ -212,21 +203,14 @@ def test_a_person_cannot_import_a_calendar(api, hosted, db, path):
         {"title": ["x"]},
         {"description": "x" * 5001},
         {"location": None},
-        {"source_url": "javascript:alert(1)"},
-        {"source_url": SOC_SOURCE_URL},
         {"guest_list": "yes"},
         {"poster": 32},
         {"poster": "red"},
         {"event_timezone": "Mars/Base"},
-        {"event_tags": ["x"] * 11},
-        {
-            "recurrence": "RECURRING",
-            "recurrence_data": {"frequency": "DAILY", "count": 10**7},
-        },
+        {"repeats": {"frequency": "DAILY", "count": 10**7}},
         {
             "start_datetime": "1000-01-01T00:00:00Z",
-            "recurrence": "RECURRING",
-            "recurrence_data": {"frequency": "DAILY"},
+            "repeats": {"frequency": "DAILY"},
         },
     ],
 )
@@ -247,14 +231,13 @@ def test_only_the_host_edits_and_deletes(api, hosted, edit, page):
     assert page(event_id)["poster"] == 7
     assert edit(event_id, poster=None).status_code == 200
     assert page(event_id)["poster"] is None
-    assert edit(event_id, source_url="javascript:alert(1)").status_code == 400
-    assert api("DELETE", f"/events/{event_id}", BOB).status_code == 200
+    assert api("DELETE", f"/events/{event_id}", BOB).status_code == 204
     assert api("GET", f"/events/{event_id}/page").status_code == 404
 
 
 def test_a_site_admin_can_delete_the_event_of_a_person(api, hosted):
     event_id = hosted()
-    assert api("DELETE", f"/events/{event_id}", SITE_ADMIN).status_code == 200
+    assert api("DELETE", f"/events/{event_id}", SITE_ADMIN).status_code == 204
 
 
 def test_a_series_cannot_be_moved_to_long_ago(hosted, edit):
@@ -264,9 +247,11 @@ def test_a_series_cannot_be_moved_to_long_ago(hosted, edit):
 
 def test_an_edit_cannot_write_what_an_import_does(edit, hosted, db):
     event_id = hosted()
-    assert edit(event_id, title="Chess", ical_uid="x").status_code == 200
+    changes = {"ical_uid": "x", "source_url": SOC_SOURCE_URL}
+    assert edit(event_id, title="Chess", **changes).status_code == 200
     db.expire_all()
-    assert db.get(Event, event_id).ical_uid is None
+    event = db.get(Event, event_id)
+    assert (event.ical_uid, event.source_url) == (None, None)
 
 
 # --- Guest lists ---
@@ -382,8 +367,6 @@ def test_anyone_can_read_a_page_and_it_says_only_this(hosted, page, world):
         org_id=world["org1"],
         category_id=world["cat1"],
         description="Bring one",
-        source_url="https://games.test",
-        event_tags=["Games"],
     )
     start = at(TODAY + timedelta(days=1))
     day = {
@@ -410,8 +393,7 @@ def test_anyone_can_read_a_page_and_it_says_only_this(hosted, page, world):
             "kind": "club",
             "course_number": None,
         },
-        "tags": ["games"],
-        "source_url": "https://games.test",
+        "source_url": None,
         "all_day": False,
         "timezone": "America/New_York",
         "repeats": None,

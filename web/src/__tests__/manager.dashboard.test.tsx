@@ -2,16 +2,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import ClubManager from "../app/manager/ClubManager";
 import { useDraft } from "../context/DraftContext";
-import { deleteEvent, readIcalLink } from "../app/utils/api/events";
+import { deleteEvent } from "../app/utils/api/events";
+import { getCalendars, linkCalendar, showCalendar } from "../app/utils/api/linkedCalendars";
 import {
-  bulkCreateAdmins,
-  deleteAdmin,
+  addPeople,
   deleteCategory,
   deleteOrganization,
-  getAdminsInOrg,
-  getCalendarSources,
   getOrganizationData,
-  toggleCalendarSource,
+  getPeople,
+  removePerson,
 } from "../app/utils/api/organizations";
 import type {
   AdminInOrg,
@@ -23,6 +22,7 @@ import type {
 import { Providers } from "./test-utils";
 
 vi.mock("../app/utils/api/events");
+vi.mock("../app/utils/api/linkedCalendars");
 vi.mock("../app/utils/api/organizations");
 
 const org: Org = { id: 2, name: "Origami Club", type: "CLUB" };
@@ -48,14 +48,13 @@ const event = (title: string, start: string, more: Partial<EventOccurrence> = {}
   } as EventOccurrence;
 };
 const person = (user_id: number, andrew_id: string, role: string, category_id: number | null) =>
-  ({ user_id, andrew_id, role, category_id, org_id: 2 }) as AdminInOrg;
+  ({ user_id, andrew_id, role, category_id }) as AdminInOrg;
 const link = (more: Partial<CalendarSourceType> = {}) =>
   ({
     id: 9,
     url: FEED,
     active: true,
     category_id: 5,
-    default_event_type: "CLUB",
     event_count: 3,
     last_sync_status: "ok",
     last_error: null,
@@ -84,8 +83,8 @@ async function open({
     categories,
     events: { Meetings: events },
   } as Organization);
-  vi.mocked(getAdminsInOrg).mockResolvedValue(people);
-  vi.mocked(getCalendarSources).mockResolvedValue({ calendar_sources: links });
+  vi.mocked(getPeople).mockResolvedValue(people);
+  vi.mocked(getCalendars).mockResolvedValue(links);
   render(
     <Providers>
       <ClubManager org={org} onGone={onGone} />
@@ -232,13 +231,13 @@ describe("calendar links", () => {
     await open({ links: [link()] });
     const dialog = await choose("origami@andrew.cmu.edu", "Turn off");
     expect(dialog.getByText(/3 events will be hidden/)).toBeInTheDocument();
-    expect(toggleCalendarSource).not.toHaveBeenCalled();
+    expect(showCalendar).not.toHaveBeenCalled();
     fireEvent.click(dialog.getByRole("button", { name: "Turn off" }));
-    await waitFor(() => expect(toggleCalendarSource).toHaveBeenCalledWith(2, 9));
+    await waitFor(() => expect(showCalendar).toHaveBeenCalledWith(2, 9, false));
   });
 
   it("reads a calendar again when asked, and says why it cannot", async () => {
-    vi.mocked(readIcalLink).mockRejectedValue({
+    vi.mocked(linkCalendar).mockRejectedValue({
       response: { status: 400, data: { error: "That is a secret address." } },
     });
     await open({ links: [link()] });
@@ -246,12 +245,7 @@ describe("calendar links", () => {
     fireEvent.click(await screen.findByRole("menuitem", { name: "Sync now" }));
 
     expect(await screen.findByText("That is a secret address.")).toBeInTheDocument();
-    expect(readIcalLink).toHaveBeenCalledWith({
-      gcal_link: FEED,
-      org_id: "2",
-      category_id: 5,
-      event_type: "CLUB",
-    });
+    expect(linkCalendar).toHaveBeenCalledWith(2, { url: FEED, category_id: 5 });
   });
 });
 
@@ -271,17 +265,14 @@ describe("people", () => {
   });
 
   it("adds several at once and names those who already have access", async () => {
-    vi.mocked(bulkCreateAdmins).mockResolvedValue({
-      existing_admins: ["jdoe@andrew.cmu.edu"],
-      errors: [],
-    } as never);
+    vi.mocked(addPeople).mockResolvedValue({ already: ["jdoe@andrew.cmu.edu"] });
     await open();
     await add("acarnegi, jdoe@andrew.cmu.edu");
 
     expect(await screen.findByRole("alert")).toHaveTextContent("jdoe already has access.");
-    expect(bulkCreateAdmins).toHaveBeenCalledWith(
-      "acarnegi@andrew.cmu.edu,jdoe@andrew.cmu.edu",
-      "Origami Club",
+    expect(addPeople).toHaveBeenCalledWith(
+      2,
+      ["acarnegi@andrew.cmu.edu", "jdoe@andrew.cmu.edu"],
       "manager",
     );
   });
@@ -291,7 +282,7 @@ describe("people", () => {
     ["403 FORBIDDEN", "You no longer have access. Ask an admin of this page."],
     ["Network Error", "Couldn't connect. Check your internet and try again."],
   ])("turns %s into a sentence", async (message, sentence) => {
-    vi.mocked(bulkCreateAdmins).mockRejectedValue(new Error(message));
+    vi.mocked(addPeople).mockRejectedValue(new Error(message));
     await open();
     await add("acarnegi");
     expect(await screen.findByRole("alert")).toHaveTextContent(sentence);
@@ -303,7 +294,7 @@ describe("people", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "joe@gmail.com is not an Andrew ID. Enter the part before @andrew.cmu.edu.",
     );
-    expect(bulkCreateAdmins).not.toHaveBeenCalled();
+    expect(addPeople).not.toHaveBeenCalled();
   });
 
   it("does not let the only admin leave", async () => {
@@ -318,7 +309,7 @@ describe("people", () => {
     const dialog = await choose("me", "Leave");
     fireEvent.click(dialog.getByRole("button", { name: "Leave" }));
     await waitFor(() => expect(onGone).toHaveBeenCalled());
-    expect(deleteAdmin).toHaveBeenCalledWith(1, 2);
+    expect(removePerson).toHaveBeenCalledWith(2, 1);
   });
 });
 
@@ -352,8 +343,8 @@ it("deletes the club only after its name is typed", async () => {
 
 it("offers another try when the club does not load", async () => {
   vi.mocked(getOrganizationData).mockRejectedValue(new Error("500"));
-  vi.mocked(getAdminsInOrg).mockResolvedValue([]);
-  vi.mocked(getCalendarSources).mockResolvedValue({ calendar_sources: [] });
+  vi.mocked(getPeople).mockResolvedValue([]);
+  vi.mocked(getCalendars).mockResolvedValue([]);
   render(
     <Providers>
       <ClubManager org={org} onGone={onGone} />

@@ -58,12 +58,8 @@ def feed(monkeypatch):
 def preview(client, world, bearer):
     def _preview(link=LINK, user=BOB):
         return client.post(
-            "/api/events/preview_gcal_link",
-            json={
-                "gcal_link": link,
-                "org_id": world["org1"],
-                "category_id": world["cat1"],
-            },
+            f"/api/organizations/{world['org1']}/calendars/preview",
+            json={"url": link, "category_id": world["cat1"]},
             headers=bearer(**user),
         )
 
@@ -136,12 +132,8 @@ def test_a_secret_address_is_never_stored(client, world, bearer, db):
     before = db.query(CalendarSource).count()
 
     resp = client.post(
-        "/api/events/read_gcal_link",
-        json={
-            "gcal_link": link,
-            "org_id": world["org1"],
-            "category_id": world["cat1"],
-        },
+        f"/api/organizations/{world['org1']}/calendars",
+        json={"url": link, "category_id": world["cat1"]},
         headers=bearer(**BOB),
     )
 
@@ -157,7 +149,8 @@ def test_import_result(client, world, bearer, db, event_factory):
     db.commit()
 
     def get(user):
-        return client.get(f"/api/events/imports/{world['cs1']}", headers=bearer(**user))
+        path = f"/api/organizations/{world['org1']}/calendars/{world['cs1']}"
+        return client.get(path, headers=bearer(**user))
 
     assert get(BOB).get_json() == {"status": "ok", "events": 1}
     assert get(ALICE).status_code == 403

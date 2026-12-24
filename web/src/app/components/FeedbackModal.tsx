@@ -30,7 +30,7 @@ export default function FeedbackModal({ title = "Send feedback", about, onClose 
       onFail={() => "Couldn't send. Try again."}
       onClose={onClose}
       onSubmit={async () => {
-        await apiPost("/users/feedback", { message, page: about ?? page });
+        await apiPost("/feedback", { message, page: about ?? page });
         toast({ message: "Thanks for the feedback" });
       }}
     >

@@ -67,7 +67,7 @@ export function AuthProvider({
   useEffect(() => {
     if (!user) return;
     let cancelled = false;
-    apiGet<DbUser>("/users/me")
+    apiGet<DbUser>("/me")
       .then((me) => {
         if (!cancelled) setDbUser(me);
       })

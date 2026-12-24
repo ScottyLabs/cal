@@ -1,18 +1,15 @@
-import { apiGet, apiPost, apiPatch, apiDelete } from "./api";
+import { api, apiGet, apiPost, apiPatch, apiDelete } from "./api";
 import {
   AdminInOrg,
   ClubListing,
   CourseDirectory,
-  CourseOption,
   CourseSummary,
   Org,
   OrgSummary,
   Organization,
-  CalendarSourceType,
-  BulkCreateAdminsResponse,
 } from "../types";
 
-export const getClubDirectory = () => apiGet<ClubListing[]>("/organizations/clubs");
+export const getClubDirectory = () => apiGet<ClubListing[]>("/clubs");
 
 /** In quarters of an hour, for seven days from `start` (YYYY-MM-DD): how many followers are busy then, and how many are free for all of an event that starts then. */
 export type FreeTimes = {
@@ -32,56 +29,31 @@ export const getFreeTimes = async (orgId: number, start: string, minutes: number
 };
 
 /** How many courses and clubs there are to look through. */
-export const getCounts = () => apiGet<{ courses: number; clubs: number }>("/organizations/counts");
+export const getCounts = () => apiGet<{ courses: number; clubs: number }>("/counts");
 
-export const getAllOrganizations = async (): Promise<Org[]> => {
-  return apiGet<Org[]>("/organizations/get_all_orgs");
-};
+/** The clubs and courses that the person helps to run, by name. */
+export const getMyOrganizations = () => apiGet<Org[]>("/me/organizations");
 
-export const addOrgToSchedule = async (scheduleId: number, orgId: number): Promise<void> => {
-  try {
-    await apiPost<void, { schedule_id: number; org_id: number }>("/users/add_org_to_schedule", {
-      schedule_id: scheduleId,
-      org_id: orgId,
-    });
-  } catch (error) {
-    console.error("Failed to add organization to schedule:", error);
-    throw error;
-  }
-};
+export const addOrgToSchedule = (scheduleId: number, orgId: number) =>
+  api.put(`/schedules/${scheduleId}/organizations/${orgId}`);
 
-export const removeOrgFromSchedule = async (scheduleId: number, orgId: number): Promise<void> => {
-  try {
-    await apiPost<void, { schedule_id: number; org_id: number }>(
-      "/users/remove_org_from_schedule",
-      { schedule_id: scheduleId, org_id: orgId },
-    );
-  } catch (error) {
-    console.error("Failed to remove organization from schedule:", error);
-    throw error;
-  }
-};
+export const removeOrgFromSchedule = (scheduleId: number, orgId: number) =>
+  apiDelete(`/schedules/${scheduleId}/organizations/${orgId}`);
 
-export const getCourseOrgs = async (): Promise<CourseOption[]> => {
-  return apiGet<CourseOption[]>("/organizations/get_course_orgs");
-};
+export const getCourseNames = () => apiGet<{ id: number; name: string }[]>("/courses/names");
 
-export const getAdminsInOrg = async (orgId: number): Promise<AdminInOrg[]> => {
-  return apiGet<AdminInOrg[]>("/organizations/get_admins_in_org", {
-    params: { org_id: orgId },
-  });
-};
+export const getPeople = (orgId: number) => apiGet<AdminInOrg[]>(`/organizations/${orgId}/people`);
 
 // Fetch a single organization's data with categories and events
 export const getOrganizationData = async (orgId: number): Promise<Organization> => {
-  return apiGet<Organization>(`/organizations/org/${orgId}`);
+  return apiGet<Organization>(`/organizations/${orgId}`);
 };
 
 export const getOrgSummary = (orgId: string) =>
   apiGet<OrgSummary>(`/organizations/${encodeURIComponent(orgId)}/summary`);
 
 export const getCourse = (courseNumber: string) =>
-  apiGet<CourseSummary>(`/organizations/courses/${encodeURIComponent(courseNumber)}`);
+  apiGet<CourseSummary>(`/courses/${encodeURIComponent(courseNumber)}`);
 
 /** The directory as it is sent: short, because it has thousands of sections. */
 type PackedDirectory = {
@@ -100,7 +72,7 @@ type PackedDirectory = {
 };
 
 export const getCourseDirectory = async (): Promise<CourseDirectory> => {
-  const { semester, campuses, courses } = await apiGet<PackedDirectory>("/organizations/courses");
+  const { semester, campuses, courses } = await apiGet<PackedDirectory>("/courses");
   return {
     semester,
     courses: courses.map(([org_id, number, name, sections]) => ({
@@ -126,82 +98,25 @@ export const coursePath = (orgName: string) => `/courses/${orgName.split(" ")[0]
 /** "15-122" for a course, the whole name for a club. */
 export const shortName = (orgName: string) => /^\d\d-\d{3}\b/.exec(orgName)?.[0] ?? orgName;
 
-// Admin management
-export const bulkCreateAdmins = async (
-  userEmails: string,
-  organizationName: string,
-  role: string,
-): Promise<BulkCreateAdminsResponse> => {
-  return apiPost("/organizations/bulk_create_admins", {
-    user_emails: userEmails,
-    organization_name: organizationName,
-    role,
-  });
-};
+/** Says who of them had access `already`. */
+export const addPeople = (orgId: number, emails: string[], role: string) =>
+  apiPost<{ already: string[] }>(`/organizations/${orgId}/people`, { emails, role });
 
 /** A `categoryId` of null means the whole org. */
-export const updateAdmin = async (
-  userId: number,
+export const updatePerson = (
   orgId: number,
+  userId: number,
   role: string,
   categoryId: number | null,
-): Promise<void> => {
-  await apiPatch("/organizations/update_admin", {
-    user_id: userId,
-    org_id: orgId,
-    role,
-    category_id: categoryId,
-  });
-};
+) => apiPatch(`/organizations/${orgId}/people/${userId}`, { role, category_id: categoryId });
 
-export const deleteAdmin = async (
-  userId: number,
-  orgId: number,
-): Promise<{ status: string; user: number; org: number }> => {
-  return apiDelete("/organizations/delete_admin", {
-    data: { user_id: userId, org_id: orgId },
-  });
-};
+export const removePerson = (orgId: number, userId: number) =>
+  apiDelete(`/organizations/${orgId}/people/${userId}`);
 
-// Calendar source management
-export const getCalendarSources = async (
-  orgId: number,
-): Promise<{ calendar_sources: CalendarSourceType[] }> => {
-  return apiGet<{ calendar_sources: CalendarSourceType[] }>(
-    `/organizations/${orgId}/calendar_sources`,
-  );
-};
+export const createCategory = (orgId: number, name: string) =>
+  apiPost<{ category_id: number }>(`/organizations/${orgId}/categories`, { name });
 
-export const toggleCalendarSource = async (
-  orgId: number,
-  csId: number,
-): Promise<{ id: number; active: boolean; updated_at: string }> => {
-  return apiPatch(`/organizations/${orgId}/calendar_sources/${csId}`, {});
-};
+export const deleteCategory = (orgId: number, categoryId: number) =>
+  apiDelete(`/organizations/${orgId}/categories/${categoryId}`);
 
-export const deleteCalendarSource = async (
-  orgId: number,
-  csId: number,
-): Promise<{ status: string; deleted_calendar_source_id: number }> => {
-  return apiDelete(`/organizations/${orgId}/calendar_sources/${csId}`);
-};
-
-// Category management
-export const createCategory = async (
-  orgId: number,
-  name: string,
-): Promise<{ category_id: number }> => {
-  return apiPost<{ category_id: number }, { org_id: number; name: string }>(
-    "/organizations/create_category",
-    { org_id: orgId, name },
-  );
-};
-
-export const deleteCategory = async (orgId: number, catId: number): Promise<void> => {
-  await apiDelete(`/organizations/${orgId}/categories/${catId}`);
-};
-
-// Organization management
-export const deleteOrganization = async (orgId: number): Promise<void> => {
-  return apiDelete(`/organizations/${orgId}`);
-};
+export const deleteOrganization = (orgId: number) => apiDelete(`/organizations/${orgId}`);

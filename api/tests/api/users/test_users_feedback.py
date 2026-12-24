@@ -3,7 +3,7 @@ import pytest
 from app.models.models import Feedback
 from tests.api.conftest import ALICE
 
-URL = "/api/users/feedback"
+URL = "/api/feedback"
 
 
 @pytest.mark.parametrize("sent", ["Room is wrong", "  Room is wrong\n", "x" * 2000])
@@ -12,7 +12,7 @@ def test_feedback_is_saved_with_its_author_and_page(client, world, bearer, db, s
 
     resp = client.post(URL, json=body, headers=bearer(**ALICE))
 
-    assert resp.status_code == 201
+    assert resp.status_code == 204
     row = db.query(Feedback).one()
     assert (row.user_id, row.message, row.page) == (
         world["alice"],

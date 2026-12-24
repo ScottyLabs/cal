@@ -4,7 +4,7 @@ import Button from "@components/ui/Button";
 import Field, { inputClass } from "@components/ui/Field";
 import { MenuItem } from "@components/ui/Menu";
 import { useAuth } from "~/context/AuthContext";
-import { bulkCreateAdmins, deleteAdmin, updateAdmin } from "../utils/api/organizations";
+import { addPeople, removePerson, updatePerson } from "../utils/api/organizations";
 import type { AdminInOrg, Category, Org } from "../utils/types";
 import type { SectionProps } from "./ClubManager";
 import { failure, LAST_ADMIN, Rejected } from "./failure";
@@ -93,6 +93,7 @@ export default function PeopleSection({
       )}
       {editing && (
         <ChangeRole
+          org={org}
           person={editing}
           categories={data.categories}
           reload={reload}
@@ -110,7 +111,7 @@ export default function PeopleSection({
           )}
           onClose={() => setRemoving(null)}
           onSubmit={async () => {
-            await deleteAdmin(removing.user_id, org.id);
+            await removePerson(org.id, removing.user_id);
             if (isSelf) onLeft();
             else await reload();
           }}
@@ -138,8 +139,6 @@ function parseAndrewIds(text: string) {
   return { ids: [...new Set(ids)], invalid: ids.filter((id) => !/^[a-z0-9]+$/.test(id)) };
 }
 
-const andrewId = (email: string) => email.split("@")[0]!;
-
 type DialogProps = { categories: Category[]; reload: () => Promise<void>; onClose: () => void };
 
 function AddPeople({ org, categories, reload, onClose }: DialogProps & { org: Org }) {
@@ -153,16 +152,14 @@ function AddPeople({ org, categories, reload, onClose }: DialogProps & { org: Or
         `${list(invalid)} ${invalid.length > 1 ? "are not Andrew IDs" : "is not an Andrew ID"}. Enter the part before @andrew.cmu.edu.`,
       );
     }
-    const added = await bulkCreateAdmins(
-      ids.map((id) => `${id}@andrew.cmu.edu`).join(","),
-      org.name,
+    const added = await addPeople(
+      org.id,
+      ids.map((id) => `${id}@andrew.cmu.edu`),
       role,
     );
     await reload();
-    const already = added.existing_admins.map(andrewId);
-    const failed = added.errors.map((error) => andrewId(error.replace("Could not add ", "")));
-    setText([...failed, ...already].join(", "));
-    if (failed.length > 0) throw new Rejected(`Couldn't add ${list(failed)}. Try again.`);
+    const already = added.already.map((email) => email.split("@")[0]!);
+    setText(already.join(", "));
     if (already.length > 0) {
       throw new Rejected(
         `${list(already)} already ${already.length > 1 ? "have" : "has"} access. You can change their role in the list.`,
@@ -226,7 +223,13 @@ function RoleField({ value, onChange }: { value: string; onChange: (role: string
   );
 }
 
-function ChangeRole({ person, categories, reload, onClose }: DialogProps & { person: AdminInOrg }) {
+function ChangeRole({
+  org,
+  person,
+  categories,
+  reload,
+  onClose,
+}: DialogProps & { org: Org; person: AdminInOrg }) {
   const [role, setRole] = useState(person.role);
   const [categoryId, setCategoryId] = useState(person.category_id);
 
@@ -237,7 +240,7 @@ function ChangeRole({ person, categories, reload, onClose }: DialogProps & { per
       onFail={failure("Couldn't change the role. Try again.")}
       onClose={onClose}
       onSubmit={async () => {
-        await updateAdmin(person.user_id, person.org_id, role, categoryId);
+        await updatePerson(org.id, person.user_id, role, categoryId);
         await reload();
       }}
     >

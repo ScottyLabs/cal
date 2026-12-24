@@ -1,10 +1,9 @@
 import logging
 from calendar import monthrange
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta
 from typing import List, Optional, Union
 from zoneinfo import ZoneInfo
 
-from dateutil.parser import parse as parse_datetime
 from dateutil.rrule import (
     DAILY,
     FR,
@@ -45,28 +44,9 @@ def save_recurrence_rule(
     by_month_day: int = None,
     by_day: List[str] = None,
 ):
-    """
-    Writes a recurrence pattern to a new or existing rule. If count is set, it will respect the count.
-    If count is not set and until is set, it will respect the until date with a 6-month cap, and add orig_until to the database.
-    If both count and until are not set, it will use a 6-month cap from now, and add orig_until to the database.
-
-    when rendering the rule, it will use the count or until date to determine the end of the recurrence (regenerate if count is NULL).
-    """
+    """Writes a pattern to a new or existing rule. Without `count` and `until` it goes on: its dates are stored up to the HORIZON, and extend_occurrences adds the next ones."""
     start_dt = ensure_aware_datetime(start_datetime)
     until = ensure_aware_datetime(until) if until else None
-
-    six_months_later = datetime.now(timezone.utc) + timedelta(days=180)
-    orig_until = None
-
-    if isinstance(until, str):
-        until = parse_datetime(until)
-
-    if count is None:
-        orig_until = until
-        if until is None:
-            until = six_months_later
-        else:
-            until = min(until, six_months_later)
 
     rule.frequency = frequency
     rule.interval = interval
@@ -76,7 +56,7 @@ def save_recurrence_rule(
     rule.by_month = by_month
     rule.by_month_day = by_month_day
     rule.by_day = by_day
-    rule.orig_until = orig_until  # Store the original until date if applicable
+    rule.orig_until = until
 
     db.add(rule)
     db.flush()
@@ -93,7 +73,6 @@ def how_it_repeats(frequency: FrequencyType | None, interval: int | None) -> str
 
 
 def recurrence_rule_to_dict(rule: RecurrenceRule) -> dict:
-    """`until` is the last date there are occurrences for, which may be earlier than what was asked for (see save_recurrence_rule)."""
     return {
         "frequency": FrequencyType(rule.frequency).value,
         "interval": rule.interval,

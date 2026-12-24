@@ -101,7 +101,7 @@ def schedule(db, alice):
 def choose(client, bearer):
     def put(schedule_id, org, section, semester="Spring_27", user=ALICE):
         return client.put(
-            f"/api/schedule/{schedule_id}/courses/{org.id}/section",
+            f"/api/schedules/{schedule_id}/organizations/{org.id}/section",
             json={"semester": semester, "section": section},
             headers=bearer(**user),
         )
@@ -113,7 +113,7 @@ def choose(client, bearer):
 def load(client, bearer):
     def get(schedule_id, **params):
         response = client.get(
-            f"/api/schedule/?schedule_id={schedule_id}", headers=bearer(**ALICE)
+            f"/api/schedule?schedule_id={schedule_id}", headers=bearer(**ALICE)
         )
         assert response.status_code == 200
         return response.get_json()["courses"][0]
@@ -128,7 +128,7 @@ def calendar(client, bearer):
     def get(schedule_id, **params):
         first = min(NOW, NOW - timedelta(weeks=3)).date()
         response = client.get(
-            "/api/calendar/",
+            "/api/calendar",
             query_string={
                 "schedule_id": schedule_id,
                 "start": first.isoformat(),

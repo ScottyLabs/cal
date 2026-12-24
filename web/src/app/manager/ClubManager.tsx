@@ -10,11 +10,11 @@ import { useAuth } from "~/context/AuthContext";
 import { useDraft } from "~/context/DraftContext";
 import {
   deleteOrganization,
-  getAdminsInOrg,
-  getCalendarSources,
   getOrganizationData,
+  getPeople,
   shortName,
 } from "../utils/api/organizations";
+import { getCalendars } from "../utils/api/linkedCalendars";
 import type { AdminInOrg, CalendarSourceType, Org, Organization } from "../utils/types";
 import CategoriesSection from "./CategoriesSection";
 import { countEvents } from "./events";
@@ -41,12 +41,12 @@ export type SectionProps = {
 };
 
 async function loadClub(orgId: number): Promise<ClubData> {
-  const [{ events, categories }, people, { calendar_sources }] = await Promise.all([
+  const [{ events, categories }, people, links] = await Promise.all([
     getOrganizationData(orgId),
-    getAdminsInOrg(orgId),
-    getCalendarSources(orgId),
+    getPeople(orgId),
+    getCalendars(orgId),
   ]);
-  return { events, categories, people, links: calendar_sources };
+  return { events, categories, people, links };
 }
 
 /** One club or course: what students see of it, and who can change that. `onGone` runs when the person no longer manages it. */

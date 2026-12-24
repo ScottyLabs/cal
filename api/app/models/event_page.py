@@ -5,7 +5,6 @@ from datetime import date, datetime, timezone
 from sqlalchemy import or_
 from sqlalchemy.orm import Session, contains_eager
 
-from app.models.event_tag import get_tags_by_event
 from app.models.going import (
     count_newcomers,
     day_of,
@@ -110,7 +109,6 @@ def event_page(
             "kind": KINDS.get(host.type, "group"),
             "course_number": host.name.split(" ")[0] if host.type == "COURSE" else None,
         },
-        "tags": [tag.name for tag in get_tags_by_event(db, event.id)],
         "source_url": event.source_url,
         "all_day": event.is_all_day,
         "timezone": event.event_timezone,

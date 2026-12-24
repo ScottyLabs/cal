@@ -47,7 +47,7 @@ def test_course_lists_the_sections_that_have_not_ended(client, add_course):
     add_course("Office hours", SOON, ["MO"])
 
     for number in ("15-122", "15122"):
-        course = client.get(f"/api/organizations/courses/{number}").get_json()
+        course = client.get(f"/api/courses/{number}").get_json()
         assert (course["number"], course["name"]) == ("15-122", "Principles")
         assert (course["managed"], course["source"]) == (
             False,
@@ -67,7 +67,7 @@ def test_course_lists_the_sections_that_have_not_ended(client, add_course):
 def test_course_without_current_sections_says_when_it_ran(client, add_course):
     add_course("15122 A", ENDED, ["FR"], semester="Fall_26")
 
-    course = client.get("/api/organizations/courses/15122").get_json()
+    course = client.get("/api/courses/15122").get_json()
 
     assert course["terms"] == []
     assert course["last_offered"] == "Fall_26"
@@ -76,19 +76,19 @@ def test_course_without_current_sections_says_when_it_ran(client, add_course):
 def test_course_without_any_section_does_not_name_a_source(client, add_course):
     add_course("Office hours", SOON, ["MO"])
 
-    course = client.get("/api/organizations/courses/15122").get_json()
+    course = client.get("/api/courses/15122").get_json()
 
     assert course["source"] is None
 
 
 def test_unknown_course(client, add_course):
-    assert client.get("/api/organizations/courses/99-999").status_code == 404
+    assert client.get("/api/courses/99-999").status_code == 404
 
 
 @pytest.fixture
 def directory(client):
     def get():
-        response = client.get("/api/organizations/courses")
+        response = client.get("/api/courses")
         assert response.status_code == 200
         return response.get_json()
 
@@ -172,7 +172,7 @@ def test_a_course_says_when_there_is_help_in_a_normal_week(
     hold(course, "Lab open", monday, range(6), is_all_day=True)
     hold(course, "15122 A", monday, range(6), source_url=SOC_SOURCE_URL)
 
-    help = client.get("/api/organizations/courses/15122").get_json()["help"]
+    help = client.get("/api/courses/15122").get_json()["help"]
 
     assert [(h["title"], h["days"], h["location"]) for h in help] == [
         ("Office hours", ["SU", "MO"], "GHC 4"),

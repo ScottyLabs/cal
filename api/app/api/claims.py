@@ -48,7 +48,7 @@ def _taken(db, name: str):
     return None
 
 
-@claims_bp.route("/", methods=["POST"])
+@claims_bp.post("/claims")
 def create_claim():
     """Asks to run a host: {"org_id", "note"}, or {"name", "kind": "club", "note"} for a club that is not here yet."""
     data = request.get_json(silent=True)
@@ -89,7 +89,7 @@ def create_claim():
     return jsonify({"id": claim.id}), 201
 
 
-@claims_bp.route("/", methods=["GET"])
+@claims_bp.get("/claims")
 def get_claims():
     """The open claims that the caller may decide, oldest first"""
     query = (
@@ -122,7 +122,7 @@ def get_claims():
     )
 
 
-@claims_bp.route("/<int:claim_id>", methods=["POST"])
+@claims_bp.post("/claims/<int:claim_id>")
 def decide_claim(claim_id: int):
     """{"approve": bool}. Approving makes the person an admin of the whole host, who can add others, and creates it when it is new."""
     data = request.get_json(silent=True)

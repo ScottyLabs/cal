@@ -182,7 +182,7 @@ def test_the_export_follows_the_choice(
     choose(schedule_id, org, "B")
 
     response = client.get(
-        f"/api/schedule/export?schedule_id={schedule_id}", headers=bearer(**ALICE)
+        f"/api/schedules/{schedule_id}/export", headers=bearer(**ALICE)
     )
 
     events = Calendar.from_ical(response.data).walk("VEVENT")
@@ -213,7 +213,7 @@ def test_choosing_keeps_the_courses_in_the_order_they_were_added(
     choose(schedule_id, courses[1], "A")
 
     response = client.get(
-        f"/api/schedule/?schedule_id={schedule_id}", headers=bearer(**ALICE)
+        f"/api/schedule?schedule_id={schedule_id}", headers=bearer(**ALICE)
     )
     assert [course["name"] for course in response.get_json()["courses"]] == [
         "One",
@@ -228,7 +228,7 @@ def test_a_club_comes_with_its_logo(client, bearer, org_factory, schedule):
     schedule_id = schedule(club)
 
     response = client.get(
-        f"/api/schedule/?schedule_id={schedule_id}", headers=bearer(**ALICE)
+        f"/api/schedule?schedule_id={schedule_id}", headers=bearer(**ALICE)
     )
     assert response.get_json()["clubs"] == [
         {"org_id": club.id, "name": "Origami Club", "logo": "https://logo.test"}
@@ -251,7 +251,7 @@ def test_bad_choices_change_nothing(db, add_course, schedule, choose, load):
 def test_signed_out_users_cannot_choose(client, add_course):
     org = add_course("A")
     response = client.put(
-        f"/api/schedule/1/courses/{org.id}/section",
+        f"/api/schedules/1/organizations/{org.id}/section",
         json={"semester": "Spring_27", "section": "A"},
     )
     assert response.status_code == 401

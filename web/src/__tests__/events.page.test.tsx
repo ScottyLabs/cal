@@ -70,7 +70,7 @@ beforeEach(() => {
   });
   // Like the API: everything that touches the days asked for.
   vi.spyOn(api, "get").mockImplementation((path, config) => {
-    if (path !== "/calendar/") return Promise.resolve({ data: [] });
+    if (path !== "/calendar") return Promise.resolve({ data: [] });
     if (failing) return Promise.reject(new Error("500"));
     const { start, end } = config?.params as { start: string; end: string };
     const [from, to] = [at(start, "00:00"), at(end, "00:00")];

@@ -3,28 +3,15 @@ import type { RecurrenceRule } from "./recurrence";
 export interface Org {
   id: number;
   name: string;
-  description?: string;
   type: "COURSE" | "CLUB" | "ACADEMIC";
-  tags?: string[];
   logo?: string | null;
 }
 
 export interface AdminInOrg {
   user_id: number;
   andrew_id: string;
-  user_email: string;
-  org_id: number;
-  org_name: string;
   role: string;
   category_id: number | null;
-}
-
-export interface GCalLinkPayloadType {
-  gcal_link: string;
-  org_id: string;
-  category_id: string | number;
-  /** Follows from the org when left out. */
-  event_type?: string;
 }
 
 export interface EventPayloadType {
@@ -42,8 +29,8 @@ export interface EventPayloadType {
   guest_list?: boolean;
   /** See PosterEvent. */
   poster?: number | null;
-  recurrence: "RECURRING" | "ONETIME";
-  recurrence_data?: RecurrenceRule & { start_datetime: string };
+  /** Null for an event that happens once. */
+  repeats?: RecurrenceRule | null;
 }
 
 export interface EventOccurrence {
@@ -72,7 +59,6 @@ export interface CategoryOrg {
   name: string;
   org_id: string;
   organization_name: string;
-  created_at: Date | null;
 }
 
 /** Everything of a club, for the people who run it. */
@@ -237,13 +223,6 @@ export interface CourseDirectory {
   courses: ListedCourse[];
 }
 
-export interface CourseOption {
-  id: string;
-  number: string;
-  title: string;
-  label: string;
-}
-
 export interface CalendarFields {
   id: string;
   summary: string;
@@ -284,8 +263,6 @@ export type CoursesClubsResponse = {
   schedule_id?: number;
 };
 
-export type ReadIcalLinkResponse = { message: string; calendar_source_id: number };
-
 /** What an import from a calendar link would add. */
 export type CalendarPreview = { name: string; events: number; too_old: number; titles: string[] };
 
@@ -313,7 +290,6 @@ export interface EventPage {
     /** "15-122" */
     course_number: string | null;
   };
-  tags: string[];
   source_url: string | null;
   all_day: boolean;
   timezone: string;
@@ -341,35 +317,15 @@ export interface GuestList {
   guests: { name: string; email: string }[];
 }
 
-export type CreateEventResponse = { status: string; event_id: number };
-
-export interface BulkCreateAdminsResponse {
-  status: string;
-  organization: { id: number; name: string };
-  categories: { id: number; name: string }[];
-  created_users: string[];
-  created_admins: {
-    user_email: string;
-    user_id: number;
-    org_id: number;
-    category_id: number | null;
-  }[];
-  existing_admins: string[];
-  errors: string[];
-}
+export type CreateEventResponse = { event_id: number };
 
 export interface CalendarSourceType {
   id: number;
   url: string;
   active: boolean;
-  category_id: number | null;
-  notes: string | null;
-  default_event_type: string | null;
-  created_by_user_id: number | null;
+  category_id: number;
   event_count: number;
   last_sync_status: string | null;
   last_error: string | null;
   last_fetched_at: string | null;
-  created_at: string | null;
-  updated_at: string | null;
 }

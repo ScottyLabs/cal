@@ -11,7 +11,7 @@ from ..conftest import ALICE, BOB
 @pytest.fixture
 def export(client, bearer):
     return lambda schedule_id, who=ALICE: client.get(
-        f"/api/schedule/export?schedule_id={schedule_id}", headers=bearer(**who)
+        f"/api/schedules/{schedule_id}/export", headers=bearer(**who)
     )
 
 

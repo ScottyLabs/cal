@@ -23,7 +23,7 @@ def test_org_occurrences_carry_the_event_timezone(client, world, db):
     )
     db.commit()
 
-    org = client.get(f"/api/organizations/org/{world['org1']}").get_json()
+    org = client.get(f"/api/organizations/{world['org1']}").get_json()
 
     [occurrence] = org["events"]["General"]
     assert occurrence["event_timezone"] == "Asia/Qatar"

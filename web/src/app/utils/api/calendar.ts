@@ -7,7 +7,7 @@ export const fetchSessions = async (params: {
   start: string;
   end: string;
   course_id?: number;
-}) => (await apiGet<Session[]>("/calendar/", { params })).map(onSameDay);
+}) => (await apiGet<Session[]>("/calendar", { params })).map(onSameDay);
 
 /** Makes the changes in order, or none of them. */
 export const saveGoing = (scheduleId: number | null, changes: Change[]) =>

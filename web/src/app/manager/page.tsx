@@ -8,8 +8,7 @@ import Icon from "@components/ui/Icon";
 import { LoadError, Skeleton } from "@components/ui/States";
 import { useAuth } from "~/context/AuthContext";
 import { useIsMobile } from "../hooks/useIsMobile";
-import { getAllOrganizations } from "../utils/api/organizations";
-import { getUserRole } from "../utils/api/users";
+import { getMyOrganizations } from "../utils/api/organizations";
 import type { Org } from "../utils/types";
 import ClubList from "./ClubList";
 import ClubManager, { ClubSkeleton } from "./ClubManager";
@@ -18,34 +17,28 @@ import Requests from "./Requests";
 export default function ManagerPage() {
   const router = useRouter();
   const orgParam = useSearchParams().get("org");
-  const { isSignedIn } = useAuth();
+  const { dbUser } = useAuth();
   const isMobile = useIsMobile();
   const [clubs, setClubs] = useState<Org[]>();
   const [failed, setFailed] = useState(false);
   const [approvals, setApprovals] = useState(0);
 
   const load = useCallback(async () => {
+    if (!dbUser) return;
     setFailed(false);
     try {
-      const { is_manager, is_admin, is_site_admin, roles } = await getUserRole();
-      if (!is_manager && !is_admin && !is_site_admin) {
-        router.replace("/");
-        return;
-      }
-      const managed = new Set(roles.map((role) => role.org_id));
-      const orgs = await getAllOrganizations();
-      setClubs(
-        orgs.filter((org) => managed.has(org.id)).sort((a, b) => a.name.localeCompare(b.name)),
-      );
+      const orgs = await getMyOrganizations();
+      if (orgs.length > 0 || dbUser.is_site_admin) setClubs(orgs);
+      else router.replace("/");
     } catch (error) {
       console.error("Failed to load what the person runs:", error);
       setFailed(true);
     }
-  }, [router]);
+  }, [router, dbUser]);
 
   useEffect(() => {
-    if (isSignedIn) void load();
-  }, [isSignedIn, load]);
+    void load();
+  }, [load]);
 
   if (failed) {
     return (

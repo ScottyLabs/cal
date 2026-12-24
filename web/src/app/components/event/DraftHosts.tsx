@@ -3,7 +3,7 @@ import { useDraft } from "~/context/DraftContext";
 import { useSchedule } from "~/context/ScheduleContext";
 import { useResource } from "../../hooks/useResource";
 import { shortName } from "../../utils/api/organizations";
-import { getAdminCategories } from "../../utils/api/users";
+import { getMyCategories } from "../../utils/api/users";
 import { groupBy } from "../../utils/helpers";
 import type { CategoryOrg } from "../../utils/types";
 import { ClubLogo, CourseNumber } from "../host/HostMark";
@@ -37,7 +37,7 @@ type Props = { value?: CategoryOrg; onChange: (category?: CategoryOrg) => void }
 
 /** As whom: a club or course that the person runs, or themselves. Not there for someone who runs none. */
 export default function DraftHosts({ value, onChange }: Props) {
-  const { data, error, retry } = useResource(getAdminCategories, "");
+  const { data, error, retry } = useResource(getMyCategories, "");
   const { suggestHost } = useDraft();
 
   // Someone who runs one club mostly hosts for it. With more of them, any would be a guess.

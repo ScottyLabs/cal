@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { useSchedule } from "~/context/ScheduleContext";
-import { getCourseOrgs } from "../utils/api/organizations";
+import { getCourseNames } from "../utils/api/organizations";
 import { findOrgs, toOption, type OrgOption } from "../utils/orgSearch";
 import OrgName from "./OrgName";
 import { buttonClass } from "./ui/Button";
@@ -13,11 +13,9 @@ import { LoadError, Skeleton } from "./ui/States";
 let courses: Promise<OrgOption[]> | undefined;
 
 function loadCourses() {
-  return (courses ??= getCourseOrgs()
+  return (courses ??= getCourseNames()
     .then((orgs) =>
-      orgs
-        .map((org) => toOption(Number(org.id), org.label))
-        .sort((a, b) => a.name.localeCompare(b.name)),
+      orgs.map((org) => toOption(org.id, org.name)).sort((a, b) => a.name.localeCompare(b.name)),
     )
     .catch((error) => {
       courses = undefined;

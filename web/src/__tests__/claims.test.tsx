@@ -84,7 +84,7 @@ describe("who runs a host", () => {
     fireEvent.click(send);
 
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
-    expect(post).toHaveBeenCalledWith("/claims/", { org_id: 4, note: "president" });
+    expect(post).toHaveBeenCalledWith("/claims", { org_id: 4, note: "president" });
     expect(button("Request pending")).toBeDisabled();
 
     // The side panel shows another club in the same place.
@@ -125,7 +125,7 @@ describe("adding a club", () => {
     expect(
       await screen.findByText("Request sent. We'll review Robotics Club soon."),
     ).toBeInTheDocument();
-    expect(post).toHaveBeenCalledWith("/claims/", {
+    expect(post).toHaveBeenCalledWith("/claims", {
       name: "Robotics Club",
       kind: "club",
       note: "treasurer",

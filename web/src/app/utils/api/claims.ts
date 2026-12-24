@@ -19,9 +19,9 @@ interface Refusal {
 
 type NewClaim = { note: string } & ({ org_id: number } | { name: string; kind: "club" });
 
-export const getClaims = () => apiGet<Claim[]>("/claims/");
+export const getClaims = () => apiGet<Claim[]>("/claims");
 
-export const sendClaim = (claim: NewClaim) => api.post("/claims/", claim);
+export const sendClaim = (claim: NewClaim) => api.post("/claims", claim);
 
 export const decideClaim = (id: number, approve: boolean) => api.post(`/claims/${id}`, { approve });
 

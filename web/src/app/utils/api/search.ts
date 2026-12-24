@@ -8,4 +8,4 @@ export type SearchResults = {
 };
 
 export const search = (term: string, signal: AbortSignal) =>
-  apiGet<SearchResults>("/search/", { params: { term }, signal });
+  apiGet<SearchResults>("/search", { params: { term }, signal });

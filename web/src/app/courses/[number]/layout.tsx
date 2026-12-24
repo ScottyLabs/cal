@@ -11,7 +11,7 @@ const isNumber = (number: string) => /^\d\d-?\d{3}$/.test(number);
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const { number } = await params;
   if (!isNumber(number)) notFound();
-  const course = await fetchPublic<CourseSummary>(`/organizations/courses/${number}`);
+  const course = await fetchPublic<CourseSummary>(`/courses/${number}`);
   if (!course) return { title: number };
   return previewOf(`${course.number} ${course.name}`, "Sections, times and office hours.");
 }

@@ -144,7 +144,7 @@ describe("ClubsPage", () => {
   });
 
   it("keeps a club in its place when it is followed", async () => {
-    vi.spyOn(api, "post").mockResolvedValue({ data: {} });
+    vi.spyOn(api, "put").mockResolvedValue({ data: {} });
     open();
     const list = await section("More clubs");
     const before = rows(list);

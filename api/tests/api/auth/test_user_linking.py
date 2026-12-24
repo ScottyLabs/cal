@@ -7,7 +7,7 @@ from app.models.models import Admin, User
 
 
 def _me(client, bearer, **claims):
-    return client.get("/api/users/me", headers=bearer(**claims))
+    return client.get("/api/me", headers=bearer(**claims))
 
 
 def test_links_existing_clerk_user_by_email(client, db, bearer, user_factory):
@@ -41,11 +41,11 @@ def test_links_bulk_created_admin_placeholder(
     db.commit()
 
     resp = client.get(
-        "/api/users/get_role",
+        "/api/me/organizations",
         headers=bearer(sub="kc-erin", email="erin@andrew.cmu.edu"),
     )
     assert resp.status_code == 200
-    assert resp.get_json()["is_admin"] is True
+    assert [found["id"] for found in resp.get_json()] == [org.id]
 
 
 def test_creates_a_new_user(client, db, bearer):

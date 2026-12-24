@@ -47,7 +47,7 @@ def add_event(db, event_factory, occurrence_factory):
 @pytest.fixture
 def search(client):
     def get(term):
-        resp = client.get("/api/search/", query_string={"term": term})
+        resp = client.get("/api/search", query_string={"term": term})
         assert resp.status_code == 200, resp.get_json()
         return resp.get_json()
 
@@ -200,6 +200,6 @@ def test_wildcards_are_plain_text(search, add_course, org_factory):
 
 @pytest.mark.parametrize("term", ["", "  ", "x" * 101])
 def test_the_term_is_1_to_100_characters(client, term):
-    resp = client.get("/api/search/", query_string={"term": term})
+    resp = client.get("/api/search", query_string={"term": term})
 
     assert resp.status_code == 400

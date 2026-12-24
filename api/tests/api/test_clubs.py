@@ -58,14 +58,14 @@ def test_counts_are_of_clubs_and_of_courses_with_classes(client, club):
     club("Chess")
     club("15-122 Principles", type="COURSE")
     club("Dining", type="GROUP")
-    counts = client.get("/api/organizations/counts").get_json()
+    counts = client.get("/api/counts").get_json()
     assert counts == {"courses": 0, "clubs": 1}
 
 
 @pytest.fixture
 def directory(client):
     def get():
-        response = client.get("/api/organizations/clubs")
+        response = client.get("/api/clubs")
         assert response.status_code == 200
         return response.get_json()
 

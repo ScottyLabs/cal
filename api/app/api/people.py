@@ -1,0 +1,137 @@
+"""The people who run a host."""
+
+from flask import Blueprint, abort, g, jsonify
+
+from app.api.organizations import find_org
+from app.api.request import body
+from app.models.models import Admin, Category, User
+from app.models.user import get_user_by_email
+from app.utils.auth import (
+    CMU_EMAIL_DOMAINS,
+    ORG_ROLES,
+    can_manage_org,
+    is_org_member,
+)
+
+people_bp = Blueprint("people", __name__)
+
+
+def _role(data: dict, otherwise: str) -> str:
+    role = data.get("role") or otherwise
+    if role not in ORG_ROLES:
+        abort(400, f"role must be one of {list(ORG_ROLES)}")
+    return role
+
+
+def _find(db, org_id: int, user_id: int) -> Admin:
+    if not can_manage_org(db, org_id):
+        abort(403)
+    admin = db.get(Admin, (user_id, org_id))
+    if not admin:
+        abort(404, "Admin not found")
+    return admin
+
+
+def _keep_an_admin(db, admin: Admin) -> None:
+    """Someone has to be left who can manage the people."""
+    admins = (
+        db.query(Admin.user_id)
+        .filter(
+            Admin.org_id == admin.org_id,
+            Admin.role == "admin",
+            Admin.category_id.is_(None),
+        )
+        .with_for_update()
+        .all()
+    )
+    if [user_id for (user_id,) in admins] == [admin.user_id]:
+        abort(409, "The org needs at least one admin of the whole org")
+
+
+@people_bp.get("/organizations/<int:org_id>/people")
+def get_people(org_id: int):
+    db = g.db
+    if not is_org_member(db, org_id):
+        abort(403)
+    rows = (
+        db.query(Admin, User.email)
+        .join(User, User.id == Admin.user_id)
+        .filter(Admin.org_id == org_id)
+        .order_by(Admin.created_at, Admin.user_id)
+    )
+    return jsonify(
+        [
+            {
+                "user_id": admin.user_id,
+                "andrew_id": email.split("@")[0],
+                "role": admin.role,
+                "category_id": admin.category_id,
+            }
+            for admin, email in rows
+        ]
+    )
+
+
+@people_bp.post("/organizations/<int:org_id>/people")
+def add_people(org_id: int):
+    """Everyone in `emails`, a list, with one `role` for the whole org. Someone who never signed in gets it when they do."""
+    db = g.db
+    if not can_manage_org(db, org_id):
+        abort(403)
+    find_org(db, org_id)
+    data = body()
+    role = _role(data, "admin")
+    emails = data.get("emails")
+    if not isinstance(emails, list) or not all(isinstance(e, str) for e in emails):
+        abort(400, "emails must be a list of addresses")
+    emails = list(dict.fromkeys(filter(None, (e.strip().lower() for e in emails))))
+    if not emails:
+        abort(400, "No emails provided")
+    # Only a CMU address can ever sign in and claim the row.
+    if invalid := [e for e in emails if e.partition("@")[2] not in CMU_EMAIL_DOMAINS]:
+        abort(400, f"Not a CMU email: {', '.join(invalid)}")
+
+    already = []
+    for email in emails:
+        user = get_user_by_email(db, email)
+        if not user:
+            user = User(email=email)
+            db.add(user)
+            db.flush()
+        if db.get(Admin, (user.id, org_id)):
+            already.append(email)
+        else:
+            db.add(Admin(org_id=org_id, user_id=user.id, role=role))
+    db.commit()
+    return jsonify({"already": already}), 201
+
+
+@people_bp.patch("/organizations/<int:org_id>/people/<int:user_id>")
+def update_person(org_id: int, user_id: int):
+    """Their `role` and `category_id`, where null means the whole org."""
+    db = g.db
+    admin = _find(db, org_id, user_id)
+    data = body()
+    role = _role(data, admin.role)
+    category_id = data.get("category_id", admin.category_id)
+    if (
+        category_id is not None
+        and not db.query(Category).filter_by(id=category_id, org_id=org_id).first()
+    ):
+        abort(400, "Category does not belong to that org")
+    if role != "admin" or category_id is not None:
+        _keep_an_admin(db, admin)
+    admin.role = role
+    admin.category_id = category_id
+    db.commit()
+    return jsonify({"role": role, "category_id": category_id})
+
+
+@people_bp.delete("/organizations/<int:org_id>/people/<int:user_id>")
+def remove_person(org_id: int, user_id: int):
+    db = g.db
+    admin = _find(db, org_id, user_id)
+    _keep_an_admin(db, admin)
+    db.delete(admin)
+    db.commit()
+    return "", 204

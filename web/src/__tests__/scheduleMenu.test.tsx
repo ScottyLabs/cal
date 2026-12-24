@@ -35,8 +35,7 @@ beforeEach(() => {
   ];
   get.mockImplementation((path) =>
     Promise.resolve({
-      data:
-        path === "/users/schedules" ? saved : { schedule_id: saved[0]?.id, courses: [], clubs: [] },
+      data: path === "/schedules" ? saved : { schedule_id: saved[0]?.id, courses: [], clubs: [] },
     }),
   );
 });
@@ -90,7 +89,7 @@ it("creates a schedule, keeps the name after a failure, and switches to it", asy
   expect(await screen.findByText("Couldn't create the schedule. Try again.")).toBeInTheDocument();
   expect(name).toHaveValue(" Summer ");
 
-  post.mockResolvedValueOnce({ data: { schedule_id: 3 } });
+  post.mockResolvedValueOnce({ data: { id: 3, name: "Summer" } });
   fireEvent.click(create);
   expect(await trigger("Summer")).toBeInTheDocument();
   expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
@@ -106,7 +105,7 @@ it("renames the current schedule", async () => {
   fireEvent.click(screen.getByRole("button", { name: "Rename" }));
 
   expect(await trigger("Fall")).toBeInTheDocument();
-  expect(patch.mock.calls[0]?.slice(0, 2)).toEqual(["/users/schedules/1", { name: "Fall" }]);
+  expect(patch.mock.calls[0]?.slice(0, 2)).toEqual(["/schedules/1", { name: "Fall" }]);
 });
 
 it("asks before deleting, then moves to the next schedule", async () => {
@@ -121,7 +120,7 @@ it("asks before deleting, then moves to the next schedule", async () => {
   await choose("Fall 26", "Delete schedule");
   fireEvent.click(screen.getByRole("button", { name: "Delete" }));
   expect(await trigger("Spring 27")).toBeInTheDocument();
-  expect(del).toHaveBeenCalledWith("/users/delete_schedule", { data: { schedule_id: 1 } });
+  expect(del.mock.calls.map(([path]) => path)).toEqual(["/schedules/1"]);
 });
 
 const noneTrigger = () => screen.findByRole("button", { name: "Schedules" });

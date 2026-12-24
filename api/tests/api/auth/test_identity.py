@@ -17,11 +17,11 @@ def test_health_is_public(client):
 @pytest.mark.parametrize(
     "method, path",
     [
-        ("GET", "/api/users/me"),
-        ("GET", "/api/users/get_role"),
-        ("GET", "/api/users/get_admin_categories"),
-        ("GET", "/api/users/schedules"),
-        ("GET", "/api/schedule/"),
+        ("GET", "/api/me"),
+        ("GET", "/api/me/organizations"),
+        ("GET", "/api/me/categories"),
+        ("GET", "/api/schedules"),
+        ("GET", "/api/schedule"),
         ("POST", "/api/google/sync"),
     ],
 )
@@ -33,9 +33,9 @@ def test_clerk_user_id_header_grants_nothing(client, world, method, path):
 @pytest.mark.parametrize(
     "path",
     [
-        "/api/calendar/?start=2026-01-01&end=2026-01-08&user_id={bob}",
-        "/api/schedule/?user_id={bob}",
-        "/api/users/schedules?user_id={bob}",
+        "/api/calendar?start=2026-01-01&end=2026-01-08&user_id={bob}",
+        "/api/schedule?user_id={bob}",
+        "/api/schedules?user_id={bob}",
     ],
 )
 def test_user_id_query_param_grants_nothing_anonymously(client, world, path):
@@ -46,7 +46,7 @@ def test_user_id_query_param_grants_nothing_anonymously(client, world, path):
     "header", ["Basic Ym9iOmh1bnRlcjI=", "Bearer", "Bearer   ", "sub-bob"]
 )
 def test_malformed_authorization_header(client, world, header):
-    resp = client.get("/api/users/me", headers={"Authorization": header})
+    resp = client.get("/api/me", headers={"Authorization": header})
     assert resp.status_code == 401
 
 
@@ -56,7 +56,7 @@ def test_invalid_token_is_rejected_even_on_public_routes(client, world):
 
 
 def test_me_returns_the_token_owner(client, world, bearer):
-    resp = client.get("/api/users/me", headers=bearer(**BOB))
+    resp = client.get("/api/me", headers=bearer(**BOB))
     assert resp.status_code == 200
     body = resp.get_json()
     assert body["id"] == world["bob"]
@@ -67,7 +67,7 @@ def test_me_returns_the_token_owner(client, world, bearer):
 def test_someone_elses_id_is_ignored_when_reading(client, world, bearer, db):
     db.add(Schedule(user_id=world["bob"], name="Bob's"))
     db.commit()
-    path = f"/api/schedule/?user_id={world['bob']}"
+    path = f"/api/schedule?user_id={world['bob']}"
     assert "schedule_id" not in client.get(path, headers=bearer(**ALICE)).get_json()
     assert "schedule_id" in client.get(path, headers=bearer(**BOB)).get_json()
 
@@ -90,12 +90,11 @@ def test_someone_elses_id_is_ignored_when_going(client, world, bearer, db):
 
 def test_body_user_id_is_ignored_when_creating_a_schedule(client, world, bearer, db):
     resp = client.post(
-        "/api/users/create_schedule",
+        "/api/schedules",
         json={"user_id": world["bob"], "name": "Mine"},
         headers=bearer(**ALICE),
     )
     assert resp.status_code == 201
-    assert resp.get_json()["user_id"] == world["alice"]
     assert db.query(Schedule).one().user_id == world["alice"]
 
 
@@ -105,21 +104,18 @@ def test_cannot_touch_someone_elses_schedule(client, world, bearer, db):
     db.commit()
     sid = bobs.id
 
-    for method, path, body in [
-        ("DELETE", "/api/users/delete_schedule", {"schedule_id": sid}),
-        ("POST", "/api/users/add_org_to_schedule", {"schedule_id": sid, "org_id": 1}),
-        (
-            "POST",
-            "/api/users/remove_org_from_schedule",
-            {"schedule_id": sid, "org_id": 1},
-        ),
+    for method, path in [
+        ("DELETE", f"/api/schedules/{sid}"),
+        ("GET", f"/api/schedules/{sid}/export"),
+        ("PUT", f"/api/schedules/{sid}/organizations/{world['org1']}"),
+        ("DELETE", f"/api/schedules/{sid}/organizations/{world['org1']}"),
     ]:
-        resp = client.open(path, method=method, json=body, headers=bearer(**ALICE))
+        resp = client.open(path, method=method, headers=bearer(**ALICE))
         assert resp.status_code == 404, path
     db.expire_all()
     assert db.get(Schedule, sid) is not None
 
-    resp = client.get(f"/api/schedule/?schedule_id={sid}", headers=bearer(**ALICE))
+    resp = client.get(f"/api/schedule?schedule_id={sid}", headers=bearer(**ALICE))
     assert resp.status_code == 200
     assert resp.get_json().get("schedule_id") != sid
 

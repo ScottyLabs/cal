@@ -1,18 +1,7 @@
-import { apiGet, apiPost, apiPostWithStatus, apiPatch, apiDelete } from "./api";
-import {
-  EventPayloadType,
-  GCalLinkPayloadType,
-  ReadIcalLinkResponse,
-  CreateEventResponse,
-  CalendarImport,
-  CalendarPreview,
-  ClassPage,
-  EventPage,
-  GuestList,
-} from "../types";
+import { apiGet, apiPost, apiPatch, apiDelete } from "./api";
+import { EventPayloadType, CreateEventResponse, ClassPage, EventPage, GuestList } from "../types";
 import { EventType } from "../../types/EventType";
 import type { ListedEvent } from "../event";
-import type { RecurrenceRule } from "../recurrence";
 
 export const fetchEvent = (eventId: number) => apiGet<EventType>(`/events/${eventId}`);
 
@@ -45,31 +34,10 @@ export type NextEvent = {
 export const fetchNextEvents = () => apiGet<NextEvent[]>("/events/next");
 
 export const createEvent = (payload: EventPayloadType) =>
-  apiPost<CreateEventResponse>("/events/create_event", payload);
+  apiPost<CreateEventResponse>("/events", payload);
 
-/** What `readIcalLink` would import, without importing it. */
-export const previewIcalLink = (payload: GCalLinkPayloadType) =>
-  apiPostWithStatus<CalendarPreview, GCalLinkPayloadType>("/events/preview_gcal_link", payload);
+/** Only what is in it changes. */
+export const updateEvent = (eventId: number, changes: Partial<EventPayloadType>) =>
+  apiPatch<EventType>(`/events/${eventId}`, changes);
 
-export const fetchImport = (sourceId: number) =>
-  apiGet<CalendarImport>(`/events/imports/${sourceId}`);
-
-export const readIcalLink = (payload: GCalLinkPayloadType) =>
-  apiPostWithStatus<ReadIcalLinkResponse, GCalLinkPayloadType>("/events/read_gcal_link", payload);
-
-export const updateEvent = async (
-  eventId: number,
-  payload: {
-    updated_event: Partial<EventType>;
-    /** Null makes it a one-time event; left out, the event repeats as before. */
-    updated_recurrence?: RecurrenceRule | null;
-  },
-): Promise<EventType> => {
-  return apiPatch(`/events/${eventId}`, payload);
-};
-
-export const deleteEvent = async (
-  eventId: number,
-): Promise<{ status: string; deleted_event_id: number }> => {
-  return apiDelete(`/events/${eventId}`);
-};
+export const deleteEvent = (eventId: number) => apiDelete(`/events/${eventId}`);

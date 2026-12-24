@@ -11,8 +11,8 @@ def test_a_signed_in_user_gets_the_term_to_name_a_schedule_after(
         def now(cls, tz=None):
             return cls(2026, 12, 25, tzinfo=tz)
 
-    monkeypatch.setattr("app.api.users.datetime", Christmas)
+    monkeypatch.setattr("app.api.schedules.datetime", Christmas)
 
-    assert client.get("/api/users/term").status_code == 401
-    body = client.get("/api/users/term", headers=bearer(**ALICE)).get_json()
+    assert client.get("/api/term").status_code == 401
+    body = client.get("/api/term", headers=bearer(**ALICE)).get_json()
     assert body == {"name": "Spring 2027"}

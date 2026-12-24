@@ -25,7 +25,7 @@ def test_only_its_owner_renames_a_schedule(
     client, bearer, db, schedule, caller, name, status, kept
 ):
     resp = client.patch(
-        f"/api/users/schedules/{schedule}",
+        f"/api/schedules/{schedule}",
         json={"name": name},
         headers=bearer(**caller),
     )

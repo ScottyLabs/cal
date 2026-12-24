@@ -6,7 +6,7 @@ from zoneinfo import ZoneInfo
 import pytest
 from sqlalchemy.orm import sessionmaker
 
-from app.api.events import CAMPUS_EVENTS_PER_DAY, FULL_WEEK
+from app.api.campus import EVENTS_PER_DAY, FULL_WEEK
 from app.models.schedule_sections import SOC_SOURCE_URL
 from tests.api.conftest import ALICE
 
@@ -139,7 +139,7 @@ def test_nothing_scheduled(campus):
 
 
 def test_a_day_is_capped_and_late_evening_stays_on_its_campus_day(campus, add):
-    for n in range(CAMPUS_EVENTS_PER_DAY + 3):
+    for n in range(EVENTS_PER_DAY + 3):
         add(f"Event {n}", 1, hour=10 + n)
     add("Late", 2, hour=23)
     for n in range(FULL_WEEK):
@@ -147,7 +147,7 @@ def test_a_day_is_capped_and_late_evening_stays_on_its_campus_day(campus, add):
 
     shown = titles(campus())
 
-    assert len([t for t in shown if t.startswith("Event")]) == CAMPUS_EVENTS_PER_DAY
+    assert len([t for t in shown if t.startswith("Event")]) == EVENTS_PER_DAY
     assert "Late" in shown
 
 

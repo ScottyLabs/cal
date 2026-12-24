@@ -131,20 +131,24 @@ beforeEach(() => {
   memory.clear();
   vi.spyOn(console, "error").mockImplementation(() => undefined);
   added = [];
-  vi.spyOn(api, "post").mockImplementation((path, body) => {
-    const { org_id } = body as { org_id: number };
-    added = path.includes("remove") ? added.filter((id) => id !== org_id) : [...added, org_id];
+  const orgOf = (path: string) => Number(path.split("/").pop());
+  vi.spyOn(api, "put").mockImplementation((path) => {
+    added = [...added, orgOf(path)];
+    return Promise.resolve({ data: {} });
+  });
+  vi.spyOn(api, "delete").mockImplementation((path) => {
+    added = added.filter((id) => id !== orgOf(path));
     return Promise.resolve({ data: {} });
   });
   vi.spyOn(api, "get").mockImplementation((path) =>
     Promise.resolve({
       data:
         {
-          "/organizations/get_course_orgs": offered.map(({ org_id, name }) => ({
+          "/courses/names": offered.map(({ org_id, name }) => ({
             id: org_id,
-            label: name,
+            name,
           })),
-          "/organizations/clubs": directory,
+          "/clubs": directory,
         }[path] ?? [],
     }),
   );
@@ -257,7 +261,7 @@ it("opens the sections of a course that was just added, and shows them in their 
   fireEvent.click(within(row).getByRole("button", { name: /^Sections A, B/ }));
   fireEvent.click(within(row).getByRole("button", { name: "Choose: Section B" }));
   await waitFor(() =>
-    expect(put).toHaveBeenCalledWith("/schedule/5/courses/1/section", {
+    expect(put).toHaveBeenCalledWith("/schedules/5/organizations/1/section", {
       semester: "Spring_27",
       section: "B",
     }),

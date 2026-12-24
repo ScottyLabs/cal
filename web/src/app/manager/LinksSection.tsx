@@ -3,8 +3,7 @@ import FormModal from "@components/FormModal";
 import Button from "@components/ui/Button";
 import { MenuItem } from "@components/ui/Menu";
 import { useToast } from "~/context/ToastContext";
-import { readIcalLink } from "../utils/api/events";
-import { deleteCalendarSource, toggleCalendarSource } from "../utils/api/organizations";
+import { linkCalendar, showCalendar, unlinkCalendar } from "../utils/api/linkedCalendars";
 import type { CalendarSourceType } from "../utils/types";
 import type { SectionProps } from "./ClubManager";
 import { failure } from "./failure";
@@ -56,13 +55,9 @@ export default function LinksSection({
                       <MenuItem
                         onClick={() =>
                           void change(
-                            readIcalLink({
-                              gcal_link: link.url,
-                              org_id: String(org.id),
-                              category_id: link.category_id!,
-                              event_type:
-                                link.default_event_type ??
-                                (org.type === "CLUB" ? "CLUB" : "ACADEMIC"),
+                            linkCalendar(org.id, {
+                              url: link.url,
+                              category_id: link.category_id,
                             }),
                           )
                         }
@@ -75,7 +70,7 @@ export default function LinksSection({
                         Turn off
                       </MenuItem>
                     ) : (
-                      <MenuItem onClick={() => void change(toggleCalendarSource(org.id, link.id))}>
+                      <MenuItem onClick={() => void change(showCalendar(org.id, link.id, true))}>
                         Turn on
                       </MenuItem>
                     )}
@@ -105,7 +100,7 @@ export default function LinksSection({
           onFail={failure("Couldn't turn it off. Try again.")}
           onClose={() => setAsking(undefined)}
           onSubmit={async () => {
-            await toggleCalendarSource(org.id, asking.link.id);
+            await showCalendar(org.id, asking.link.id, false);
             await reload();
           }}
         >
@@ -124,7 +119,7 @@ export default function LinksSection({
           onFail={failure("Couldn't remove the calendar. Try again.")}
           onClose={() => setAsking(undefined)}
           onSubmit={async () => {
-            await deleteCalendarSource(org.id, asking.link.id);
+            await unlinkCalendar(org.id, asking.link.id);
             await reload();
           }}
         >

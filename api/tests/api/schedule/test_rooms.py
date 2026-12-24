@@ -29,6 +29,7 @@ def url_of(rule, course, event):
         "event_id": event.id,
         "category_id": event.category_id,
         "org_id": course.id,
+        "number": "15122",
         "course_number": "15122",
     }
     return re.sub(r"<(?:\w+:)?(\w+)>", lambda m: str(values.get(m[1], 1)), rule.rule)
@@ -50,23 +51,23 @@ def test_nobody_gets_a_room_without_signing_in(app, client, db, course, bearer):
         else:
             assert response.status_code == 401, rule.rule
     assert {
-        "orgs.get_course",
-        "orgs.get_organization_data",
-        "orgs.get_organization_summary",
-        "events.get_specific_events",
+        "campus.course",
+        "organizations.get_organization",
+        "organizations.get_summary",
+        "events.get_event",
         "search.search",
     } <= set(public)
 
     # Someone with an account that is not from CMU counts as nobody.
     outsider = bearer(sub="sub-x", email="x@example.com")
-    response = client.get("/api/organizations/courses/15122", headers=outsider)
+    response = client.get("/api/courses/15122", headers=outsider)
     assert response.status_code == 200 and ROOM not in response.text
 
 
 def test_public_answers_still_name_the_campus(client, db, course):
     event = db.query(Event).filter_by(title="15122 A").one()
 
-    page = client.get("/api/organizations/courses/15122").get_json()
+    page = client.get("/api/courses/15122").get_json()
     [a, b] = page["terms"][0]["sections"]
     assert (a["location"], b["location"]) == (PITTSBURGH, PITTSBURGH)
     assert a["meetings"][0]["room"] is None
@@ -85,7 +86,7 @@ def test_the_room_is_the_place_on_the_calendar(course, schedule, calendar):
 
 
 def test_the_course_has_its_rooms(client, bearer, course, schedule, load):
-    page = client.get("/api/organizations/courses/15122", headers=bearer(**ALICE))
+    page = client.get("/api/courses/15122", headers=bearer(**ALICE))
     for terms in (page.get_json()["terms"], load(schedule(course))["terms"]):
         assert {
             s["name"]: (s["location"], s["meetings"][0]["room"])
@@ -96,9 +97,7 @@ def test_the_course_has_its_rooms(client, bearer, course, schedule, load):
 def test_the_export_has_the_room(client, bearer, course, schedule, choose):
     schedule_id = schedule(course)
     choose(schedule_id, course, "A")
-    export = client.get(
-        f"/api/schedule/export?schedule_id={schedule_id}", headers=bearer(**ALICE)
-    )
+    export = client.get(f"/api/schedules/{schedule_id}/export", headers=bearer(**ALICE))
     [event] = Calendar.from_ical(export.data).walk("VEVENT")
     assert event["location"] == ROOM
 
@@ -109,7 +108,7 @@ def test_a_place_that_a_person_gives_replaces_the_room(client, bearer, db, cours
     def save(**fields):
         response = client.patch(
             f"/api/events/{event.id}",
-            json={"updated_event": fields},
+            json=fields,
             headers=bearer(**SITE_ADMIN),
         )
         assert response.status_code == 200

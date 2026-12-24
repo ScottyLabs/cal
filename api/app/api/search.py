@@ -3,7 +3,7 @@ import re
 import unicodedata
 from datetime import datetime, timezone
 
-from flask import Blueprint, g, jsonify, request
+from flask import Blueprint, abort, g, jsonify, request
 from sqlalchemy import and_, case, func, or_, select, text
 
 from app.models.models import (
@@ -209,48 +209,44 @@ def times(event):
 
 
 # Everything found here is public elsewhere: course and club pages, and the event list.
-@search_bp.route("/", methods=["GET"])
+@search_bp.get("/search")
 @public
 def search():
     """The few courses, clubs and coming events that match `term` best."""
     term = " ".join(request.args.get("term", "").split())
     if not term or len(term) > MAX_TERM_LENGTH:
-        return jsonify({"error": f"term is 1 to {MAX_TERM_LENGTH} characters"}), 400
+        abort(400, f"term is 1 to {MAX_TERM_LENGTH} characters")
 
     patterns = to_patterns(term)
     if not patterns:
         return jsonify({"courses": [], "clubs": [], "events": []})
 
     db = g.db
-    try:
-        return jsonify(
-            {
-                "courses": [
-                    {
-                        "id": course.org_id,
-                        "number": f"{course.course_number[:2]}-{course.course_number[2:]}",
-                        "name": course.course_name,
-                    }
-                    for course in find_courses(db, term, patterns)
-                ],
-                "clubs": [
-                    {"id": club.id, "name": club.name, "logo": club.logo_url}
-                    for club in find_clubs(db, patterns)
-                ],
-                "events": [
-                    {
-                        "id": event.id,
-                        **times(event),
-                        "location": event.location,
-                        "org_id": event.org_id,
-                        "org": event.org,
-                        "org_type": event.org_type,
-                        "logo": event.logo_url,
-                    }
-                    for event in find_events(db, patterns)
-                ],
-            }
-        )
-    except Exception:
-        log.exception("search failed")
-        return jsonify({"error": "Internal server error"}), 500
+    return jsonify(
+        {
+            "courses": [
+                {
+                    "id": course.org_id,
+                    "number": f"{course.course_number[:2]}-{course.course_number[2:]}",
+                    "name": course.course_name,
+                }
+                for course in find_courses(db, term, patterns)
+            ],
+            "clubs": [
+                {"id": club.id, "name": club.name, "logo": club.logo_url}
+                for club in find_clubs(db, patterns)
+            ],
+            "events": [
+                {
+                    "id": event.id,
+                    **times(event),
+                    "location": event.location,
+                    "org_id": event.org_id,
+                    "org": event.org,
+                    "org_type": event.org_type,
+                    "logo": event.logo_url,
+                }
+                for event in find_events(db, patterns)
+            ],
+        }
+    )

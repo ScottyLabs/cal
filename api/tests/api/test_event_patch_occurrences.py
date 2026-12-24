@@ -72,10 +72,10 @@ def make_event(db, world, event_factory):
 
 @pytest.fixture
 def patch(client, bearer):
-    def _patch(event_id, updated_event, **rest):
+    def _patch(event_id, changes):
         return client.patch(
             f"/api/events/{event_id}",
-            json={"updated_event": updated_event, **rest},
+            json=changes,
             headers=bearer(**BOB),
         )
 
@@ -87,9 +87,7 @@ def shown(client, world):
     """What the org page and the calendar show: (local start, minutes, title, location)."""
 
     def _shown(event_id, tz=NY):
-        events = client.get(f"/api/organizations/org/{world['org1']}").get_json()[
-            "events"
-        ]
+        events = client.get(f"/api/organizations/{world['org1']}").get_json()["events"]
         rows = [
             (
                 datetime.fromisoformat(o["start_datetime"]).astimezone(tz),
@@ -130,7 +128,7 @@ def test_one_time_event_as_the_web_sends_it(
     )
     db.commit()
 
-    # The body ModalEventUpdate.tsx builds.
+    # With things that are not for the person to change.
     resp = patch(
         event_id,
         {
@@ -147,17 +145,13 @@ def test_one_time_event_as_the_web_sends_it(
             "description": "Bring questions",
             "user_is_admin": True,
         },
-        updated_tags=[{"name": "exam"}],
-        updated_recurrence={},
-        updated_child={},
-        update_scope="all",
     )
 
     assert resp.status_code == 200, resp.get_json()
     assert shown(event_id) == [("03-02 13:00", 120, "Review session", "WEH 5421")]
     occurrence = db.query(EventOccurrence).filter_by(event_id=event_id).one()
     assert occurrence.description == "Bring questions"
-    assert occurrence.source_url == "https://example.test"
+    assert occurrence.source_url != "https://example.test"
     assert occurrence.recurrence.name == "ONETIME"
     assert db.query(UserSavedEvent).filter_by(event_id=event_id).count() == 1
 
@@ -227,7 +221,6 @@ def test_recurring_time_change_keeps_exceptions(db, make_event, patch, shown):
             "start_datetime": _iso(START + timedelta(hours=1)),
             "end_datetime": _iso(START + timedelta(hours=3)),
         },
-        updated_recurrence={},
     )
 
     assert resp.status_code == 200, resp.get_json()
@@ -341,7 +334,6 @@ END:VCALENDAR
             "start_datetime": _iso(START.replace(hour=14)),
             "end_datetime": _iso(START.replace(hour=15)),
         },
-        updated_recurrence={},
     )
 
     assert resp.status_code == 200, resp.get_json()
@@ -373,7 +365,7 @@ def test_updated_recurrence(db, make_event, patch, shown):
         "start_datetime": _iso(START),
     }
 
-    resp = patch(event_id, {"title": "OH"}, updated_recurrence=recurrence)
+    resp = patch(event_id, {**{"title": "OH"}, "repeats": recurrence})
 
     assert resp.status_code == 200, resp.get_json()
     assert _dates(shown(event_id)) == [
@@ -384,7 +376,7 @@ def test_updated_recurrence(db, make_event, patch, shown):
     ]
 
     one_time = make_event(title="Review")
-    resp = patch(one_time, {"title": "Final review"}, updated_recurrence=recurrence)
+    resp = patch(one_time, {**{"title": "Final review"}, "repeats": recurrence})
     assert resp.status_code == 200, resp.get_json()
     assert len(shown(one_time)) == 5
 
@@ -410,27 +402,19 @@ def test_timezone_change(make_event, patch, shown):
 @pytest.mark.parametrize(
     "body, message",
     [
-        ({"updated_event": {"start_datetime": "tomorrow"}}, "start_datetime"),
-        ({"updated_event": {"event_timezone": "Mars/Olympus"}}, "event_timezone"),
-        ({"updated_event": {"title": None}}, "title"),
-        (
-            {"updated_event": {"end_datetime": _iso(START - timedelta(hours=1))}},
-            "end_datetime",
-        ),
-        (
-            {
-                "updated_event": {"title": "x"},
-                "updated_recurrence": {"frequency": "HOURLY"},
-            },
-            "frequency",
-        ),
+        ({"start_datetime": "tomorrow"}, "start_datetime"),
+        ({"event_timezone": "Mars/Olympus"}, "event_timezone"),
+        ({"title": None}, "title"),
+        ({"title": ""}, "title"),
+        ({"end_datetime": _iso(START - timedelta(hours=1))}, "end_datetime"),
+        ({"title": "x", "repeats": {"frequency": "HOURLY"}}, "frequency"),
+        ({"title": "x", "repeats": "weekly"}, "frequency"),
         (
             {
-                "updated_event": {"title": "x"},
-                "updated_recurrence": {
+                "repeats": {
                     "frequency": "WEEKLY",
                     "until": _iso(START - timedelta(days=30)),
-                },
+                }
             },
             "no dates",
         ),
@@ -453,7 +437,7 @@ def test_rejected_edit_changes_nothing(
 def create(client, world, bearer):
     def _create(start, end, **fields):
         return client.post(
-            "/api/events/create_event",
+            "/api/events",
             json={
                 "org_id": world["org1"],
                 "category_id": world["cat1"],
@@ -462,7 +446,6 @@ def create(client, world, bearer):
                 "start_datetime": _iso(start),
                 "end_datetime": _iso(end),
                 "event_timezone": "America/New_York",
-                "recurrence": "ONETIME",
                 **fields,
             },
             headers=bearer(**BOB),
@@ -472,16 +455,7 @@ def create(client, world, bearer):
 
 
 def _weekly(start, **rule):
-    return {
-        "recurrence": "RECURRING",
-        "recurrence_data": {
-            "frequency": "WEEKLY",
-            "interval": 1,
-            "by_day": ["MO"],
-            "start_datetime": _iso(start),
-            **rule,
-        },
-    }
+    return {"repeats": {"frequency": "WEEKLY", "by_day": ["MO"], **rule}}
 
 
 def test_create_past_midnight(create, shown):
@@ -539,10 +513,10 @@ def test_change_how_an_event_repeats(client, create, patch, shown):
     assert rule["by_day"] == ["MO"]
     assert datetime.fromisoformat(rule["until"]) == START + timedelta(weeks=2, hours=5)
 
-    patch(event_id, {"title": "x"}, updated_recurrence={**rule, "interval": 2})
+    patch(event_id, {"title": "x", "repeats": {**rule, "interval": 2}})
     assert _dates(shown(event_id)) == ["03-01 10:00", "03-15 10:00"]
 
-    resp = patch(event_id, {"title": "x"}, updated_recurrence=None)
+    resp = patch(event_id, {**{"title": "x"}, "repeats": None})
     assert resp.status_code == 200, resp.get_json()
     assert _dates(shown(event_id)) == ["03-01 10:00"]
     event = client.get(f"/api/events/{event_id}").get_json()

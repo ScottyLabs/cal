@@ -5,18 +5,16 @@ import requests
 from tests.api.conftest import BOB
 
 
-def test_non_numeric_event_id_is_404(client, world, bearer, mocker):
-    lookup = mocker.patch("app.api.events.get_event_by_id")
-
+def test_an_address_that_is_not_there(client, world, bearer):
     resp = client.get("/api/events/abc", headers=bearer(**BOB))
 
     assert resp.status_code == 404
-    lookup.assert_not_called()
+    assert "error" in resp.get_json()
 
 
 def test_500_body_hides_exception_text(client, world, bearer, mocker):
     mocker.patch(
-        "app.api.events.get_event_by_id",
+        "app.api.events.can_edit_category",
         side_effect=Exception('relation "events" does not exist'),
     )
 
