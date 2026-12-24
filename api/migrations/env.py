@@ -112,6 +112,9 @@ def run_migrations_online() -> None:
             # render_nullability=True,         # optional
         )
 
+        # A change of a table waits until nobody uses it, and everyone after it waits as well. Better to fail and try again.
+        connection.exec_driver_sql("SET lock_timeout = '5s'")
+        connection.commit()
         with context.begin_transaction():
             context.run_migrations()
 

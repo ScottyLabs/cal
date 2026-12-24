@@ -51,25 +51,6 @@ def default_category_id(db, org_id: int, user: User) -> int:
     return category.id
 
 
-def get_orgs_by_type(db, org_type: str):
-    """
-    Fetch all organizations of a specific type.
-    """
-    return db.query(Organization).filter(Organization.type == org_type).all()
-
-
-def get_organization_by_id(db, org_id: int):
-    """
-    Retrieve an organization by its ID.
-    Args:
-        db: Database session.
-        org_id: ID of the organization.
-    Returns:
-        The Organization object if found, otherwise None.
-    """
-    return db.query(Organization).filter(Organization.id == org_id).first()
-
-
 def get_organization_by_name(db, name: str):
     """
     Retrieve an organization by its name, which for a person is not the one shown.

@@ -69,7 +69,6 @@ def create_app():
         from app.api.events import events_bp
         from app.api.google import google_bp
         from app.api.me import me_bp
-        from app.api.old import events, organizations, schedule, users
         from app.api.organizations import orgs_bp
         from app.api.people import people_bp
         from app.api.request import say_why
@@ -115,10 +114,5 @@ def create_app():
             search_bp,
         ):
             app.register_blueprint(blueprint, url_prefix="/api")
-        # For pages that were open before the web app was updated.
-        app.register_blueprint(users.users_bp, url_prefix="/api/users")
-        app.register_blueprint(organizations.orgs_bp, url_prefix="/api/organizations")
-        app.register_blueprint(events.events_bp, url_prefix="/api/events")
-        app.register_blueprint(schedule.schedule_bp, url_prefix="/api/schedule")
 
     return app

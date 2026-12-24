@@ -1,6 +1,5 @@
 from datetime import datetime, timedelta, timezone
 
-from app.models.calendar_source import create_calendar_source
 from app.models.models import Event
 from app.services.ical import import_ical_feed_using_helpers
 
@@ -24,7 +23,7 @@ END:VCALENDAR
 
 
 def test_ical_import_idempotent_no_duplicates(
-    db, org_factory, category_factory, user_factory
+    db, calendar_source_factory, org_factory, category_factory, user_factory
 ):
     """
     Importing the same ICS twice for the same CalendarSource
@@ -36,15 +35,7 @@ def test_ical_import_idempotent_no_duplicates(
     user = user_factory()
 
     # Create CalendarSource
-    calendar_source = create_calendar_source(
-        db_session=db,
-        url="https://example.com/test.ics",
-        org_id=org.id,
-        category_id=category.id,
-        active=True,
-        created_by_user_id=user.id,
-    )
-    db.flush()
+    calendar_source = calendar_source_factory(org=org, category=category)
 
     # First import
     result1 = import_ical_feed_using_helpers(

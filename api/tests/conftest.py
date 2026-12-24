@@ -62,7 +62,6 @@ def db(engine):
 from tests.factories.admin_factory import *
 from tests.factories.calendar_source_factory import *
 from tests.factories.category_factory import *
-from tests.factories.course_factory import *
 from tests.factories.event_factory import *
 from tests.factories.org_factory import *
 from tests.factories.recurrence_rule_factory import *

@@ -151,35 +151,6 @@ class Course(Base):
     org: Mapped["Organization"] = relationship("Organization", back_populates="courses")
 
 
-class Tag(Base):
-    __tablename__ = "tags"
-    __table_args__ = (
-        # PrimaryKeyConstraint('id', name='tags_pkey'),
-        UniqueConstraint("name", name="tags_name_key"),
-    )
-
-    id: Mapped[int] = mapped_column(
-        BigInteger,
-        Identity(
-            start=1,
-            increment=1,
-            minvalue=1,
-            maxvalue=9223372036854775807,
-            cycle=False,
-            cache=1,
-        ),
-        primary_key=True,
-    )
-    created_at: Mapped[datetime.datetime] = mapped_column(
-        DateTime(True), server_default=text("now()")
-    )
-    name: Mapped[str] = mapped_column(Text)
-
-    event_tags: Mapped[List["EventTag"]] = relationship(
-        "EventTag", back_populates="tag"
-    )
-
-
 class User(Base):
     __tablename__ = "users"
     __table_args__ = (UniqueConstraint("oidc_sub", name="users_oidc_sub_key"),)
@@ -577,9 +548,6 @@ class Event(Base):
     event_occurrences: Mapped[List["EventOccurrence"]] = relationship(
         "EventOccurrence", back_populates="event", passive_deletes=True
     )
-    event_tags: Mapped[List["EventTag"]] = relationship(
-        "EventTag", back_populates="event", passive_deletes=True
-    )
     recurrence_rules: Mapped[List["RecurrenceRule"]] = relationship(
         "RecurrenceRule", back_populates="event", passive_deletes=True
     )
@@ -698,31 +666,6 @@ class EventOccurrence(Base):
     )
 
 
-class EventTag(Base):
-    __tablename__ = "event_tags"
-    __table_args__ = (
-        ForeignKeyConstraint(
-            ["event_id"],
-            ["events.id"],
-            ondelete="CASCADE",
-            name="event_tags_event_id_fkey",
-        ),
-        ForeignKeyConstraint(
-            ["tag_id"], ["tags.id"], ondelete="CASCADE", name="event_tags_tag_id_fkey"
-        ),
-        PrimaryKeyConstraint("event_id", "tag_id", name="event_tags_pkey"),
-    )
-
-    event_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
-    tag_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
-    created_at: Mapped[datetime.datetime] = mapped_column(
-        DateTime(True), server_default=text("now()")
-    )
-
-    event: Mapped["Event"] = relationship("Event", back_populates="event_tags")
-    tag: Mapped["Tag"] = relationship("Tag", back_populates="event_tags")
-
-
 class RecurrenceRule(Base):
     __tablename__ = "recurrence_rules"
     __table_args__ = (
@@ -762,9 +705,6 @@ class RecurrenceRule(Base):
     by_month: Mapped[Optional[list]] = mapped_column(SmallInteger)
     by_month_day: Mapped[Optional[list]] = mapped_column(SmallInteger)
     by_day: Mapped[Optional[list]] = mapped_column(ARRAY(Text()))
-    orig_until: Mapped[Optional[datetime.date]] = mapped_column(
-        DateTime(timezone=True), nullable=True
-    )
     last_generated_at: Mapped[Optional[datetime.datetime]] = mapped_column(
         DateTime(timezone=True), nullable=True
     )

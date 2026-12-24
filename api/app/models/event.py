@@ -76,15 +76,3 @@ def save_event(
     db.add(event)
     db.flush()  # Allocate event.id without committing
     return event
-
-
-def get_event_by_id(db, event_id: int):
-    """
-    Retrieve an event by its ID.
-    Args:
-        db: Database session.
-        event_id: ID of the event.
-    Returns:
-        The Event object if found, otherwise None.
-    """
-    return db.query(Event).filter(Event.id == event_id).first()

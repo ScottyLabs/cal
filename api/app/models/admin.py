@@ -1,9 +1,7 @@
 # app/models/admin.py
-from typing import List
 
-from sqlalchemy import or_
 
-from app.models.models import Admin, Category, Organization
+from app.models.models import Admin
 
 
 def create_admin(
@@ -37,87 +35,4 @@ def get_admin_by_org_and_user(db, org_id: int, user_id: int):
     """
     return (
         db.query(Admin).filter(Admin.org_id == org_id, Admin.user_id == user_id).first()
-    )
-
-
-def get_role(db, user_id: int):
-    """
-    Retrieve the role of a user by user ID, in what they run besides their own events.
-    Args:
-        db: Database session.
-        user_id: ID of the user.
-    Returns:
-        is_manager (boolean), is_admin (boolean), and pairs of (role, org_id) if found.
-    """
-    admin_data = (
-        db.query(Admin)
-        .join(Admin.org)
-        .filter(Admin.user_id == user_id, Organization.type.is_distinct_from("PERSON"))
-    )
-    is_manager = False
-    is_admin = False
-    role_orgs = []
-    if admin_data.count() > 0:
-        for admin in admin_data:
-            if admin.role == "manager":
-                is_manager = True
-            if admin.role == "admin":
-                is_admin = True
-            role_orgs.append((admin.role, admin.org_id))
-    return is_manager, is_admin, role_orgs
-
-
-def delete_admin(db, org_id: int, user_id: int):
-    """
-    Delete an admin by organization ID and user ID.
-    Args:
-        db: Database session.
-        org_id: ID of the organization.
-        user_id: ID of the user.
-    Returns:
-        True if the admin was deleted, False if it was not found.
-    """
-    admin = (
-        db.query(Admin).filter(Admin.org_id == org_id, Admin.user_id == user_id).first()
-    )
-
-    if admin:
-        db.delete(admin)
-        return True
-    return False
-
-
-def get_admins_by_org(db, org_id: int) -> List[Admin]:
-    """
-    Retrieve all admins for a specific organization.
-
-    Args:
-        db: Database session.
-        org_id: ID of the organization.
-    """
-    return db.query(Admin).filter(Admin.org_id == org_id).all()
-
-
-def get_categories_for_admin_user(db, user_id: int):
-    """
-    Retrieve all categories the user's org roles let them edit, by the same rule as can_edit_category: a role without a category_id covers the whole org, one with it covers only that category. Their own events are not among them.
-
-    Args:
-        db: Database session
-        user_id: ID of the user
-
-    Returns:
-        A list of Category objects
-    """
-    return (
-        db.query(Category)
-        .join(Admin, Admin.org_id == Category.org_id)
-        .join(Category.org)
-        .filter(
-            Admin.user_id == user_id,
-            Organization.type.is_distinct_from("PERSON"),
-            Admin.role.in_(["admin", "manager"]),
-            or_(Admin.category_id.is_(None), Admin.category_id == Category.id),
-        )
-        .all()
     )
