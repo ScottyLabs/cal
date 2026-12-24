@@ -249,7 +249,7 @@ it("loads further days at the end of the list, without gaps or doubles", async (
     session(`Night ${i}.`, new Date(2027, 1, 2 + i, 23), 2),
   );
   open();
-  const night = (i: number) => ({ name: new RegExp(`Night ${i}\\.`) });
+  const night = (i: number) => ({ name: (name: string) => name.includes(`Night ${i}.`) });
   await screen.findByRole("link", night(0));
   expect(screen.queryByRole("link", night(28))).not.toBeInTheDocument();
 

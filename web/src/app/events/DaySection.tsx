@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { Skeleton } from "@components/ui/States";
-import { dayName, isThisWeek } from "../utils/dayName";
-import { fromKey } from "../utils/days";
+import { dayName } from "../utils/calendarUtils";
+import { fromKey, isThisWeek } from "../utils/days";
 import { keyOf } from "../utils/session";
 import type { Day, Listed } from "./days";
 import EventPoster from "./EventPoster";
@@ -20,11 +20,9 @@ function Section({ heading, children }: { heading: ReactNode; children: ReactNod
 }
 
 const month = (date: Date) => date.toLocaleDateString("en-US", { month: "long" });
-const weekday = (date: Date) => date.toLocaleDateString("en-US", { weekday: "long" });
 
 function DayHeading({ date }: { date: Date }) {
-  const isNear = isThisWeek(date);
-  const name = isNear ? dayName(date) : weekday(date);
+  const name = dayName(date, new Date());
   return (
     <h2
       aria-label={`${name}, ${month(date)} ${date.getDate()}`}
@@ -37,7 +35,9 @@ function DayHeading({ date }: { date: Date }) {
         {name}
       </span>
       {/* From a week on, the day of the week alone does not say which one. */}
-      {!isNear && <span className="block text-faint max-md:text-base">{month(date)}</span>}
+      {!isThisWeek(date) && (
+        <span className="block text-faint max-md:text-base">{month(date)}</span>
+      )}
     </h2>
   );
 }
@@ -86,7 +86,7 @@ export default function DaySection({ day: { key, help, posters, again } }: { day
 
 export function LoadingDays() {
   return (
-    <div aria-busy>
+    <div aria-busy className="border-t border-line first:border-0">
       {[0, 1].map((day) => (
         <Section key={day} heading={<Skeleton className="h-10 w-10" />}>
           <div className={POSTERS}>

@@ -3,15 +3,14 @@
 import { useSessions } from "~/context/CalendarContext";
 import { useSchedule } from "~/context/ScheduleContext";
 import ListSection from "@components/list/ListSection";
+import { helpName } from "@components/calendar/names";
 import OpenLink from "@components/OpenLink";
 import { LoadError, Skeleton } from "@components/ui/States";
 import { useNow } from "../hooks/useNow";
 import { useHostColor } from "../hooks/useOrgColors";
 import { shortName } from "../utils/api/organizations";
-import { formatStart } from "../utils/calendarUtils";
-import { dayName } from "../utils/dayName";
+import { dayName, formatStart } from "../utils/calendarUtils";
 import { addDays, dayKey } from "../utils/days";
-import { helpName } from "../utils/help";
 import { endOf, type Session, startOf } from "../utils/session";
 import CourseWeek from "./CourseWeek";
 import { sectionsText, weekOfFollowed } from "./week";
@@ -21,9 +20,10 @@ const GRID = "grid grid-cols-4 gap-y-6 max-lg:grid-cols-2 max-md:-mr-3.5";
 /** "Office hours today at 5 PM" */
 function helpText(session: Session, now: Date) {
   const start = startOf(session);
-  if (start <= now) return `${helpName(session)} until ${formatStart(endOf(session))}`;
-  const day = dayName(start).replace(/^To/, "to");
-  return `${helpName(session)} ${day} at ${formatStart(start)}`;
+  const name = helpName([session]);
+  if (start <= now) return `${name} until ${formatStart(endOf(session))}`;
+  const day = dayName(start, now).replace(/^To/, "to");
+  return `${name} ${day} at ${formatStart(start)}`;
 }
 
 /** The week of each course the person follows, with their sections and the next office hours. */

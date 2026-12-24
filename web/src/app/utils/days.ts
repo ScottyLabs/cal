@@ -9,6 +9,9 @@ export const fromKey = (key: string) => new Date(`${key}T00:00`);
 export const addDays = (date: Date, days: number) =>
   new Date(date.getFullYear(), date.getMonth(), date.getDate() + days);
 
+/** Whether the name of the day is enough to say which one: up to six days after today. */
+export const isThisWeek = (date: Date) => date < addDays(new Date(), 7);
+
 export const startOfWeek = (date: Date) => addDays(date, -date.getDay());
 
 export const daysFrom = (start: Date, count: number) =>

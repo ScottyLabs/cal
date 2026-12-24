@@ -1,5 +1,4 @@
-import { dayKey, fromKey } from "../utils/days";
-import { isThisWeek } from "../utils/dayName";
+import { dayKey, fromKey, isThisWeek } from "../utils/days";
 import { matches } from "../utils/event";
 import { groupBy } from "../utils/helpers";
 import {

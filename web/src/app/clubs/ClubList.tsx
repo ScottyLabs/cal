@@ -5,7 +5,7 @@ import ListSection from "@components/list/ListSection";
 import LongList from "@components/list/LongList";
 import { Empty } from "@components/ui/States";
 import { useOpen } from "../hooks/useOpen";
-import { isThisWeek } from "../utils/dayName";
+import { isThisWeek } from "../utils/days";
 import { startsAt } from "../utils/meetings";
 import type { ClubListing } from "../utils/types";
 import ClubRow from "./ClubRow";

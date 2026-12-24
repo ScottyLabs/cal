@@ -1,8 +1,8 @@
 import type { ReactNode } from "react";
 import OpenLink from "@components/OpenLink";
+import { courseNumber, helpName } from "@components/calendar/names";
 import { ClubLogo, CourseNumber } from "@components/host/HostMark";
 import { formatBlockHours, formatDay } from "../utils/calendarUtils";
-import { courseNumber, helpName } from "../utils/help";
 import { openOf } from "../utils/open";
 import { belongsTo, endOf, hasHours, nameOf, type Session, startOf } from "../utils/session";
 import type { Help, Listed } from "./days";
@@ -53,7 +53,7 @@ export function HelpRow({ session, more }: Help) {
         className="block"
       />
       {session.going && <Going />}
-      {helpName(session)}, {formatBlockHours(startOf(session), endOf(session))}
+      {helpName([session])}, {formatBlockHours(startOf(session), endOf(session))}
       {more > 0 && `, ${more} more`}
     </Row>
   );

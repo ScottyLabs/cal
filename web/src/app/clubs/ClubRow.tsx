@@ -2,9 +2,8 @@ import { useSchedule } from "~/context/ScheduleContext";
 import FollowButton from "@components/FollowButton";
 import { ClubLogo } from "@components/host/HostMark";
 import OpenLink from "@components/OpenLink";
-import { formatStart } from "../utils/calendarUtils";
-import { dayName, isThisWeek } from "../utils/dayName";
-import { dayKey, fromKey } from "../utils/days";
+import { dayName, formatDay, formatStart } from "../utils/calendarUtils";
+import { dayKey, fromKey, isThisWeek } from "../utils/days";
 import { startsAt } from "../utils/meetings";
 import type { ClubListing } from "../utils/types";
 
@@ -14,8 +13,10 @@ type Next = NonNullable<ClubListing["next"]>;
 function nextText(next: Next) {
   const start = startsAt(next);
   const now = new Date();
-  if (next.is_all_day) return start < fromKey(dayKey(now)) ? "Now" : dayName(start);
-  return start <= now ? "Now" : `${dayName(start)}, ${formatStart(start)}`;
+  const today = fromKey(dayKey(now));
+  if (next.is_all_day ? start < today : start <= now) return "Now";
+  const day = isThisWeek(start) ? dayName(start, now) : formatDay(start);
+  return next.is_all_day ? day : `${day}, ${formatStart(start)}`;
 }
 
 type Props = { club: ClubListing; isOpen: boolean };

@@ -56,7 +56,7 @@ export default function ListPage(props: Props) {
         </div>
         {filters}
       </header>
-      {children}
+      <div>{children}</div>
     </div>
   );
 }
