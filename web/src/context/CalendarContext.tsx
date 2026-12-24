@@ -76,8 +76,8 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
   const [selected, setSelected] = useState<Session | null>(null);
   const [anchor, setAnchor] = useState<DOMRect | null>(null);
   const [pointed, setPointed] = useState<string | null>(null);
-  // Goes up with every change, so that an answer from before it is thrown away.
-  const version = useRef(0);
+  // The last request for each range. A change empties it, so that an answer from before it is thrown away.
+  const requests = useRef<Record<string, object>>({});
   const saving = useRef(Promise.resolve());
   const [saves, setSaves] = useState(0);
   const ready = !loading && !failed;
@@ -100,7 +100,7 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
     async (start: string, end: string) => {
       if (!ready) return;
       const key = `${start}/${end}`;
-      const asked = version.current;
+      const request = (requests.current[key] = {});
       let range: Range;
       try {
         // A day more on both sides, for people who are not in Pittsburgh's timezone.
@@ -117,7 +117,7 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
         console.error("Failed to load the calendar", key, error);
         range = { failed: true };
       }
-      if (asked === version.current) setRanges((prev) => ({ ...prev, [key]: range }));
+      if (requests.current[key] === request) setRanges((prev) => ({ ...prev, [key]: range }));
     },
     [ready, currentScheduleId, courses, clubs, saves, visited],
   );
@@ -134,7 +134,7 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
   }, [isGoogleConnected, ready, currentScheduleId, courses, clubs, saves, toast]);
 
   const go = async (...steps: Step[]) => {
-    version.current++;
+    requests.current = {};
     setRanges((prev) =>
       Object.fromEntries(
         Object.entries(prev).map(([key, range]) => [
