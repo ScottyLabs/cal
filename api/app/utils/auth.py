@@ -409,14 +409,16 @@ def can_manage_org(db, org_id) -> bool:
 
 
 def can_edit_category(db, org_id, category_id) -> bool:
-    """Events and iCal sources in one category of an org.
+    """Events and iCal sources in one category of an org: those who run it, and site admins."""
+    return is_site_admin() or runs_category(db, org_id, category_id)
 
-    Site admin, an org-wide admin/manager, or one scoped to this category.
+
+def runs_category(db, org_id, category_id) -> bool:
+    """An org-wide admin/manager, or one scoped to this category.
+
     This matches the manager dashboard, where `category_id: null` means the
     whole org.
     """
-    if is_site_admin():
-        return True
     admin = org_admin_record(db, org_id)
     if admin is None or admin.role not in ORG_ROLES:
         return False

@@ -62,7 +62,7 @@ def import_groups(db: Session, groups: list[dict]) -> None:
             )
         }
 
-    taken = {name for (name,) in db.query(Organization.name)}
+    taken = {name for (name,) in db.query(Organization.unique_name)}
     new = updated = 0
     todo = list(group_orgs)
     # A name can be free only after another org gives it up, so go on until none is.

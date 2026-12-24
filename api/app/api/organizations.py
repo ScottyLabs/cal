@@ -364,7 +364,9 @@ def get_course(course_number: str):
 def get_all_orgs():
     db = g.db
     try:
-        orgs = db.query(Organization).all()
+        orgs = db.query(Organization).filter(
+            Organization.type.is_distinct_from("PERSON")
+        )
         orgs_list = []
         for org in orgs:
             orgs_list.append(

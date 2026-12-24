@@ -1,17 +1,18 @@
 import logging
 import re
 from collections import defaultdict
-from datetime import date, datetime, time
+from datetime import datetime, time
 
 from flask import Blueprint, g, jsonify, request
 from sqlalchemy import or_, select, tuple_
 
 from app.api.schedule import CAMPUS_TZ, find_user_schedule
 from app.models.going import (
-    HAS_RULE,
+    BY_TITLE,
     day_of,
     go_every_time,
     go_on_day,
+    how_days_repeat,
     load_going,
     repeats_by_title,
 )
@@ -29,6 +30,7 @@ from app.models.schedule_sections import (
     section_of,
 )
 from app.utils.auth import current_user
+from app.utils.date import parse_day
 
 log = logging.getLogger(__name__)
 
@@ -44,13 +46,6 @@ def _bad(message: str):
     return jsonify({"error": message}), 400
 
 
-def _day(value) -> date | None:
-    try:
-        return date.fromisoformat(value)
-    except (TypeError, ValueError):
-        return None
-
-
 def _repeats(db, rows) -> dict[int, str]:
     """ "weekly" or "other" for the events that happen more than once, by themselves or as several events with one title."""
     repeats = {}
@@ -58,22 +53,19 @@ def _repeats(db, rows) -> dict[int, str]:
     for row in rows:
         if row.frequency:
             repeats[row.event_id] = how_it_repeats(row.frequency, row.interval)
-        else:
+        elif not row.guest_list:
             titles[row.event_id] = (row.org_id, row.title)
 
     dates = defaultdict(set)
     for org_id, title, start, timezone in db.execute(
         select(
             Event.org_id, Event.title, Event.start_datetime, Event.event_timezone
-        ).where(tuple_(Event.org_id, Event.title).in_(set(titles.values())), ~HAS_RULE)
+        ).where(tuple_(Event.org_id, Event.title).in_(set(titles.values())), BY_TITLE)
     ):
         dates[org_id, title].add(day_of(start, timezone))
     for event_id, title in titles.items():
-        days = dates[title]
-        if len(days) > 1:
-            first = min(days)
-            weekly = all((day - first).days % 7 == 0 for day in days)
-            repeats[event_id] = "weekly" if weekly else "other"
+        if how := how_days_repeat(dates[title]):
+            repeats[event_id] = how
     return repeats
 
 
@@ -83,7 +75,10 @@ def get_calendar():
 
     `going` is the answer for this date and `every` the one for the whole event.
     """
-    start, end = _day(request.args.get("start")), _day(request.args.get("end"))
+    start, end = (
+        parse_day(request.args.get("start")),
+        parse_day(request.args.get("end")),
+    )
     if not start or not end or not 0 < (end - start).days <= MAX_DAYS:
         return _bad(f"start and end must be dates at most {MAX_DAYS} days apart")
     schedule_id = request.args.get("schedule_id", type=int)
@@ -116,6 +111,7 @@ def get_calendar():
                 Event.event_timezone,
                 Event.source_url,
                 Event.semester,
+                Event.guest_list,
                 Organization.name.label("host"),
                 Organization.type.label("host_type"),
                 RecurrenceRule.frequency,
@@ -162,6 +158,7 @@ def get_calendar():
                     row.event_id, day_of(row.start_datetime, row.event_timezone)
                 ),
                 "every": row.event_id in going.series,
+                "guest_list": row.guest_list,
             }
             if session["repeats"] and not row.frequency:
                 session["every"] = row.event_id in going.by_title
@@ -192,7 +189,7 @@ def get_calendar():
 def put_going():
     """Applies {"schedule_id", "changes": [{"event_id", "day", "going"}]} in order, all or nothing.
 
-    Without a `day`, or for an event that happens once, a change is about the whole event.
+    Without a `day`, or for an event that happens once, a change is about the whole event. Going to one with a guest list takes `"guest_list": true` in the change: the person was told that the host will see their name.
     """
     data = request.get_json(silent=True)
     if not isinstance(data, dict):
@@ -207,7 +204,7 @@ def put_going():
             return _bad("event_id must be an integer")
         if not isinstance(change.get("going"), bool):
             return _bad("going must be true or false")
-        if change.get("day") is not None and not _day(change["day"]):
+        if change.get("day") is not None and not parse_day(change["day"]):
             return _bad("day must be a date")
 
     db = g.db
@@ -216,10 +213,17 @@ def put_going():
         if not schedule:
             return jsonify({"error": "Schedule not found"}), 404
         for change in changes:
-            event = db.get(Event, change["event_id"])
+            # The lock keeps a guest list from being turned on meanwhile.
+            event = db.get(Event, change["event_id"], with_for_update={"read": True})
             if not event:
                 return jsonify({"error": "Event not found"}), 404
-            day = _day(change.get("day"))
+            if (
+                event.guest_list
+                and change["going"]
+                and change.get("guest_list") is not True
+            ):
+                return jsonify({"error": "This event has a guest list"}), 409
+            day = parse_day(change.get("day"))
             if day and (event.recurrence_rules or repeats_by_title(db, event)):
                 go_on_day(db, schedule, event, day, change["going"])
             else:
