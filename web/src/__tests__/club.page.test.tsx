@@ -52,6 +52,10 @@ const club: OrgSummary = {
   tags: ["Social", "Maker Activities"],
   website: "https://origami.example",
   join_url: "https://tartanconnect.cmu.edu/club_signup?club_id=1",
+  managed: false,
+  source: "TartanConnect",
+  yours: false,
+  claimed: false,
   upcoming: [],
   past: [],
 };

@@ -13,6 +13,7 @@ import { getUserRole } from "../utils/api/users";
 import type { Org } from "../utils/types";
 import ClubList from "./ClubList";
 import ClubManager, { ClubSkeleton } from "./ClubManager";
+import Requests from "./Requests";
 
 export default function ManagerPage() {
   const router = useRouter();
@@ -21,12 +22,13 @@ export default function ManagerPage() {
   const isMobile = useIsMobile();
   const [clubs, setClubs] = useState<Org[]>();
   const [failed, setFailed] = useState(false);
+  const [approvals, setApprovals] = useState(0);
 
   const load = useCallback(async () => {
     setFailed(false);
     try {
-      const { is_manager, is_admin, roles } = await getUserRole();
-      if (!is_manager && !is_admin) {
+      const { is_manager, is_admin, is_site_admin, roles } = await getUserRole();
+      if (!is_manager && !is_admin && !is_site_admin) {
         router.replace("/");
         return;
       }
@@ -61,6 +63,14 @@ export default function ManagerPage() {
     );
   }
 
+  const requests = (
+    <Requests
+      onApproved={() => {
+        setApprovals(approvals + 1);
+        void load();
+      }}
+    />
+  );
   const isOnly = clubs.length === 1;
   const club = orgParam
     ? clubs.find((org) => org.id === Number(orgParam))
@@ -70,7 +80,8 @@ export default function ManagerPage() {
 
   const content = club ? (
     <ClubManager
-      key={club.id}
+      // Someone approved is one of its people now.
+      key={`${club.id} ${approvals}`}
       org={club}
       onGone={() => {
         if (clubs.length > 1) setClubs(clubs.filter((other) => other !== club));
@@ -79,12 +90,27 @@ export default function ManagerPage() {
     />
   ) : (
     <p className="px-4 py-5 text-sm text-muted md:px-6">
-      You do not manage this club. Ask one of its admins to add you.
+      {clubs.length > 0
+        ? "You do not manage this club. Ask one of its admins to add you."
+        : "You do not manage any clubs."}
     </p>
   );
 
-  if (isOnly && club) return content;
-  const list = <ClubList clubs={clubs} selectedId={club?.id} />;
+  if (clubs.length === 0 || (isOnly && club)) {
+    return (
+      <div className="md:h-full md:overflow-y-auto">
+        {requests}
+        {/* Not a scroller of its own below the requests. */}
+        <div>{content}</div>
+      </div>
+    );
+  }
+  const list = (
+    <>
+      {requests}
+      <ClubList clubs={clubs} selectedId={club?.id} />
+    </>
+  );
   if (!isMobile) return <TwoColumnLayout leftContent={list} rightContent={content} />;
   if (!orgParam) return list;
   return (

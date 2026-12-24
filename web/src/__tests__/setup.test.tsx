@@ -58,6 +58,7 @@ const club = (id: number, name: string, rest: Partial<ClubListing> = {}): ClubLi
   name,
   tags: [],
   about: null,
+  managed: false,
   next: null,
   ...rest,
 });

@@ -47,6 +47,10 @@ def test_course_lists_the_sections_that_have_not_ended(client, add_course):
     for number in ("15-122", "15122"):
         course = client.get(f"/api/organizations/courses/{number}").get_json()
         assert (course["number"], course["name"]) == ("15-122", "Principles")
+        assert (course["managed"], course["source"]) == (
+            False,
+            "the Schedule of Classes",
+        )
         [term] = course["terms"]
         assert term["semester"] == "Spring_27"
         sections = term["sections"]
@@ -65,6 +69,14 @@ def test_course_without_current_sections_says_when_it_ran(client, add_course):
 
     assert course["terms"] == []
     assert course["last_offered"] == "Fall_26"
+
+
+def test_course_without_any_section_does_not_name_a_source(client, add_course):
+    add_course("Office hours", SOON, ["MO"])
+
+    course = client.get("/api/organizations/courses/15122").get_json()
+
+    assert course["source"] is None
 
 
 def test_unknown_course(client, add_course):

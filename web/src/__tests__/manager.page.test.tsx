@@ -1,9 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import ManagerPage from "../app/manager/page";
+import { getClaims } from "../app/utils/api/claims";
 import { getAllOrganizations } from "../app/utils/api/organizations";
 import { getUserRole, type RoleResponse } from "../app/utils/api/users";
 import type { Org } from "../app/utils/types";
+import { ToastProvider } from "../context/ToastContext";
 
 const { router, location } = vi.hoisted(() => ({
   router: { replace: vi.fn() },
@@ -15,6 +17,7 @@ vi.mock("next/navigation", () => ({
 }));
 vi.mock("../app/utils/api/users");
 vi.mock("../app/utils/api/organizations");
+vi.mock("../app/utils/api/claims");
 vi.mock("../app/manager/ClubManager", () => ({
   default: ({ org }: { org: Org }) => <h1>{org.name}</h1>,
   ClubSkeleton: () => <div role="status" />,
@@ -28,13 +31,14 @@ const roles = (...orgIds: number[]): RoleResponse => ({
 });
 const open = (search = "") => {
   location.search = search;
-  return render(<ManagerPage />);
+  return render(<ManagerPage />, { wrapper: ToastProvider });
 };
 
 describe("ManagerPage", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     window.innerWidth = 1440;
+    vi.mocked(getClaims).mockResolvedValue([]);
     vi.mocked(getAllOrganizations).mockResolvedValue([
       { id: 7, name: "Origami Club", type: "CLUB" },
       { id: 3, name: "KGB", type: "CLUB" },
@@ -81,6 +85,17 @@ describe("ManagerPage", () => {
     open();
     await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/"));
     expect(getAllOrganizations).not.toHaveBeenCalled();
+  });
+
+  it("lets a site admin without clubs decide requests", async () => {
+    vi.mocked(getUserRole).mockResolvedValue({ ...roles(), is_site_admin: true });
+    vi.mocked(getClaims).mockResolvedValue([
+      { id: 5, org_id: 3, host: "KGB", name: "Ada Lee", email: "ada@cmu.edu", note: "president" },
+    ]);
+    open();
+    expect(await screen.findByRole("button", { name: "Approve Ada Lee for KGB" })).toBeEnabled();
+    expect(screen.getByText("You do not manage any clubs.")).toBeInTheDocument();
+    expect(router.replace).not.toHaveBeenCalled();
   });
 
   it("offers another try when the clubs do not load", async () => {

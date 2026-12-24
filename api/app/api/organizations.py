@@ -14,8 +14,9 @@ from app.models.admin import (
 from app.models.category import (
     create_category,
     delete_category,
-    get_categories_by_org_id,
+    get_or_create_categories,
 )
+from app.models.claim import host_standing, managed_org_ids
 from app.models.models import (
     Admin,
     CalendarSource,
@@ -56,6 +57,7 @@ from app.utils.auth import (
     public,
 )
 from app.utils.date import DEFAULT_TZ
+from scraper.monitors.career_club.tartanconnect import BASE_URL as TARTANCONNECT_URL
 
 log = logging.getLogger(__name__)
 
@@ -237,6 +239,13 @@ def get_organization_summary(org_id: int):
                 "tags": org.tags or [],
                 "website": org.website,
                 "join_url": org.join_url,
+                **host_standing(
+                    db,
+                    org_id,
+                    "TartanConnect"
+                    if (org.join_url or "").startswith(TARTANCONNECT_URL)
+                    else None,
+                ),
                 "upcoming": upcoming,
                 "past": [] if upcoming else past,
             }
@@ -293,6 +302,7 @@ def get_club_directory():
                 "name": club.name,
                 "tags": club.tags or [],
                 "about": first_sentence(club.description),
+                "managed": club.managed,
                 "next": next_events.get(club.id),
             }
             for club in db.query(
@@ -300,6 +310,7 @@ def get_club_directory():
                 Organization.name,
                 Organization.tags,
                 Organization.description,
+                Organization.id.in_(managed_org_ids()).label("managed"),
             ).filter(Organization.type == "CLUB")
         ]
         clubs.sort(
@@ -344,6 +355,9 @@ def get_course(course_number: str):
                 "org_id": course.org_id,
                 "number": f"{number[:2]}-{number[2:]}",
                 "name": course.course_name,
+                **host_standing(
+                    db, course.org_id, "the Schedule of Classes" if events else None
+                ),
                 "last_offered": None if current else next(reversed(terms), None),
                 "terms": [
                     {
@@ -595,10 +609,7 @@ def bulk_create_admins():
             organization = create_organization(db, name=organization_name, type="CLUB")
             db.flush()
 
-        categories = get_categories_by_org_id(db, organization.id)
-        if not categories:
-            categories = [create_category(db, org_id=organization.id, name="Main")]
-            db.flush()
+        categories = get_or_create_categories(db, organization.id)
         category_id = categories[0].id
 
         created_users = []

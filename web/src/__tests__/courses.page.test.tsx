@@ -37,6 +37,10 @@ const summary: CourseSummary = {
   org_id: 3,
   number: "15-122",
   name: "Principles of Imperative Computation",
+  managed: false,
+  source: "the Schedule of Classes",
+  yours: false,
+  claimed: false,
   last_offered: null,
   terms: [{ semester: "Spring_27", sections }],
 };

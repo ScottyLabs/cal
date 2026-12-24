@@ -66,6 +66,15 @@ def get_categories_by_org_id(db, org_id: int):
     return db.query(Category).filter(Category.org_id == org_id).all()
 
 
+def get_or_create_categories(db, org_id: int):
+    """The categories of an organization, with one to start with if it has none."""
+    categories = get_categories_by_org_id(db, org_id)
+    if not categories:
+        categories = [create_category(db, org_id=org_id, name="Main")]
+        db.flush()
+    return categories
+
+
 def delete_category(db, category_id: int):
     """
     Delete a category by its ID.
