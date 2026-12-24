@@ -15,7 +15,10 @@ from sqlalchemy import (
     SmallInteger,
     Text,
     UniqueConstraint,
+    and_,
     func,
+    literal_column,
+    or_,
     text,
 )
 from sqlalchemy.dialects.postgresql import JSONB
@@ -589,6 +592,14 @@ class EventOccurrence(Base):
         Index(
             "event_occurrences_org_id_start_datetime_idx", "org_id", "start_datetime"
         ),
+        # For is_on().
+        Index(
+            "event_occurrences_during_idx",
+            text(
+                "tstzrange(start_datetime, greatest(start_datetime, end_datetime), '[]')"
+            ),
+            postgresql_using="gist",
+        ).ddl_if(dialect="postgresql"),
         ForeignKeyConstraint(
             ["org_id"],
             ["organizations.id"],
@@ -636,6 +647,20 @@ class EventOccurrence(Base):
     org: Mapped["Organization"] = relationship(
         "Organization", back_populates="event_occurrences"
     )
+
+    @classmethod
+    def is_on(cls, first: datetime.datetime, last: datetime.datetime):
+        """Whether it is on at some time from `first` up to `last`."""
+        start, end = cls.start_datetime, cls.end_datetime
+        during = func.tstzrange(
+            start, func.greatest(start, end), literal_column("'[]'")
+        )
+        return and_(
+            # Found with the index. It has what ends just when `first` begins too.
+            during.op("&&")(func.tstzrange(first, last)),
+            # An event with no length is on the day it starts.
+            or_(start >= first, end > first),
+        )
 
 
 class RecurrenceRule(Base):

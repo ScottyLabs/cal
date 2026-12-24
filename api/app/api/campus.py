@@ -6,7 +6,7 @@ from typing import Any
 from zoneinfo import ZoneInfo
 
 from flask import Blueprint, abort, g, jsonify
-from sqlalchemy import and_, func, or_
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import selectinload
 
 from app.api.request import for_a_while
@@ -379,6 +379,15 @@ def _find_help(db, course: Course) -> list[dict]:
         .join(Organization, EventOccurrence.org_id == Organization.id)
         .outerjoin(CalendarSource, Event.calendar_source_id == CalendarSource.id)
         .filter(
+            # Without this, every date on campus is read.
+            EventOccurrence.org_id.in_(
+                select(Organization.id).where(
+                    or_(
+                        Organization.id == course.org_id,
+                        Organization.type == "DEPARTMENT",
+                    )
+                )
+            ),
             or_(
                 and_(
                     EventOccurrence.org_id == course.org_id,
