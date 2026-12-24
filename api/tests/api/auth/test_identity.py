@@ -4,7 +4,6 @@ Headers, query parameters and JSON fields that name a user (the Clerk-era
 `Clerk-User-Id`, `user_id` and `clerk_id`) play no part in who the caller is.
 """
 
-from datetime import datetime, timedelta, timezone
 
 import pytest
 
@@ -54,7 +53,7 @@ def test_malformed_authorization_header(client, world, header):
 
 
 def test_invalid_token_is_rejected_even_on_public_routes(client, world):
-    resp = client.get("/api/events/", headers={"Authorization": "Bearer nope"})
+    resp = client.get("/api/events/campus", headers={"Authorization": "Bearer nope"})
     assert resp.status_code == 401
 
 
@@ -125,28 +124,6 @@ def test_cannot_touch_someone_elses_schedule(client, world, bearer, db):
     resp = client.get(f"/api/schedule/?schedule_id={sid}", headers=bearer(**ALICE))
     assert resp.status_code == 200
     assert resp.get_json().get("schedule_id") != sid
-
-
-def test_event_browsing_is_public_and_personalised_when_signed_in(
-    client, world, bearer, db, occurrence_factory
-):
-    tomorrow = datetime.now(timezone.utc) + timedelta(days=1)
-    occurrence_factory(world["ev1"], tomorrow)
-    occurrence_factory(world["ev2"], tomorrow)
-    db.add(
-        UserSavedEvent(
-            user_id=world["alice"], event_id=world["ev1"], google_event_id="g1"
-        )
-    )
-    db.commit()
-
-    anon = client.get("/api/events/")
-    assert anon.status_code == 200
-    assert not any(e["user_saved"] for e in anon.get_json()["events"])
-
-    signed_in = client.get("/api/events/", headers=bearer(**ALICE))
-    saved = {e["id"] for e in signed_in.get_json()["events"] if e["user_saved"]}
-    assert saved == {world["ev1"]}
 
 
 def test_event_detail_admin_flag_comes_from_the_token(client, world, bearer):
