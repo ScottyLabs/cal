@@ -1,4 +1,5 @@
 import type { EventType } from "../../types/EventType";
+import type { ListedEvent } from "../event";
 import { apiGet } from "./api";
 
 export type SearchResults = {
@@ -11,7 +12,7 @@ export type SearchResults = {
       "title" | "start_datetime" | "end_datetime" | "is_all_day" | "event_timezone"
     > | null;
   }[];
-  events: EventType[];
+  events: ListedEvent[];
 };
 
 export const search = (term: string, signal: AbortSignal) =>

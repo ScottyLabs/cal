@@ -5,8 +5,8 @@ from datetime import datetime, timedelta, timezone
 import pytest
 from sqlalchemy.orm import sessionmaker
 
-from app.api.events import SOC_SOURCE_URL
 from app.models.models import Course
+from app.models.schedule_sections import SOC_SOURCE_URL
 
 NOW = datetime.now(timezone.utc)
 DAY = timedelta(days=1)
@@ -34,10 +34,10 @@ def add_course(db, org_factory):
 
 @pytest.fixture
 def add_event(db, event_factory, occurrence_factory):
-    def add(title, *starts, **kwargs):
+    def add(title, *starts, length=timedelta(hours=1), **kwargs):
         event = event_factory(title=title, start_datetime=starts[0], **kwargs)
         for start in starts:
-            occurrence_factory(event.id, start)
+            occurrence_factory(event.id, start, length)
         db.commit()
         return event.id
 
@@ -54,7 +54,17 @@ def search(client):
     return get
 
 
-@pytest.mark.parametrize("term", ["15-122", "15122", " 15 122 ", "15-12"])
+@pytest.mark.parametrize(
+    "term",
+    [
+        "15-122",
+        "15122",
+        " 15 122 ",
+        "15-12",
+        "15-122 Principles of Imperative Computation",
+        "imperative 15122",
+    ],
+)
 def test_a_course_number_can_be_written_any_way(search, add_course, term):
     org = add_course("15122", "Principles of Imperative Computation")
     add_course("21122", "Integration and Approximation")
@@ -68,15 +78,43 @@ def test_a_course_number_can_be_written_any_way(search, add_course, term):
     ]
 
 
-def test_titles_that_start_with_the_words_come_first(search, add_course):
+def test_words_match_from_their_start_and_whole_names_come_first(search, add_course):
     add_course("10101", "Intromachines and Learning")
+    add_course("10201", "Machine Learnings")
     add_course("10301", "Introduction to Machine Learning")
     add_course("10405", "Machine Learning with Large Datasets")
     add_course("10500", "Learning about Machine Shops")
     add_course("10600", "Machine Design")
 
     found = [course["number"] for course in search("machine learning")["courses"]]
-    assert found == ["10-405", "10-301", "10-101", "10-500"]
+    assert found == ["10-405", "10-301", "10-201", "10-500"]
+
+
+def test_clubs_are_found_by_name_then_topic_then_description(search, org_factory):
+    org_factory(name="Start Up Club", type="CLUB", description="We start things")
+    org_factory(name="Zine Makers", type="CLUB", description="Print, art and paper.")
+    org_factory(name="Crochet Club", type="CLUB", tags=["Hobby", "Fine Arts"])
+    org_factory(name="Artists of CMU", type="CLUB")
+    org_factory(name="Pottery and Art", type="CLUB")
+
+    assert [club["name"] for club in search("art")["clubs"]] == [
+        "Pottery and Art",
+        "Artists of CMU",
+        "Crochet Club",
+        "Zine Makers",
+    ]
+    assert [club["name"] for club in search("crochet hobby")["clubs"]] == [
+        "Crochet Club"
+    ]
+
+
+@pytest.mark.parametrize(
+    "term", ["agape mens", "AGAP\u00c9 Men's", "agap\u00e9 men\u2019s"]
+)
+def test_accents_and_apostrophes_do_not_matter(search, org_factory, term):
+    club = org_factory(name="Agap\u00e9 Men's Choir", type="CLUB")
+
+    assert [found["id"] for found in search(term)["clubs"]] == [club.id]
 
 
 def test_a_club_comes_with_its_next_event(search, add_event, org_factory, add_course):
@@ -86,7 +124,9 @@ def test_a_club_comes_with_its_next_event(search, add_event, org_factory, add_co
     add_event("Blitz night", NOW - DAY, NOW + 2 * DAY, NOW + 9 * DAY, org=chess)
     add_event("Tournament", NOW + 5 * DAY, org=chess)
 
-    boxing, club = search("chess")["clubs"]
+    add_event("Merch sale", NOW - 30 * DAY, length=60 * DAY, org=chess)
+
+    club, boxing = search("chess")["clubs"]
     assert (boxing["name"], boxing["next_event"]) == ("Chessboxing", None)
     assert (club["id"], club["name"]) == (chess.id, "CMU Chess Club")
     assert club["next_event"]["title"] == "Blitz night"
@@ -94,22 +134,34 @@ def test_a_club_comes_with_its_next_event(search, add_event, org_factory, add_co
     assert start == NOW + 2 * DAY
 
 
-def test_events_are_named_matches_first_then_soonest(search, add_event, org_factory):
+def test_events_match_by_title_then_host_then_topic_and_the_soonest_comes_first(
+    search, add_event, org_factory
+):
     host = org_factory(name="Swing Dance Club", type="CLUB")
     add_event("Budget meeting", NOW + DAY, description="Attendance is required")
+    add_event("Showcase", NOW + DAY, description="Performance, Dance")
     add_event("Lindy hop", NOW + 4 * DAY, org=host)
-    add_event("Dance social", NOW + 3 * DAY, NOW + 10 * DAY)
-    add_event("Dance class", NOW + 2 * DAY)
+    add_event("Swing dance social", NOW + 3 * DAY, NOW + 10 * DAY)
+    add_event("Dance class", NOW + 5 * DAY)
+    add_event("Dance marathon", NOW - DAY, length=2 * DAY)
     add_event("Dance last year", NOW - DAY)
 
     events = search("dance")["events"]
     assert [event["title"] for event in events] == [
+        "Dance marathon",
+        "Swing dance social",
         "Dance class",
-        "Dance social",
         "Lindy hop",
-        "Budget meeting",
+        "Showcase",
     ]
-    assert (events[2]["org"], events[2]["org_type"]) == ("Swing Dance Club", "CLUB")
+    assert (events[3]["org"], events[3]["org_type"]) == ("Swing Dance Club", "CLUB")
+
+
+def test_the_placeholder_for_a_private_location_is_not_searched(search, add_event):
+    add_event("Chess", NOW + DAY, location="See TartanConnect")
+    add_event("Go", NOW + DAY, location="Tartan Lounge")
+
+    assert [event["title"] for event in search("tartan")["events"]] == ["Go"]
 
 
 def test_events_leave_out_class_sections_and_removed_calendars(
@@ -126,9 +178,9 @@ def test_events_leave_out_class_sections_and_removed_calendars(
         category=category,
         calendar_source_id=removed.id,
     )
-    add_event("15122 review", NOW + DAY)
+    add_event("15-122 review", NOW + DAY)
 
-    assert [event["title"] for event in search("15122")["events"]] == ["15122 review"]
+    assert [event["title"] for event in search("15122")["events"]] == ["15-122 review"]
 
 
 def test_wildcards_are_plain_text(search, add_course, org_factory):

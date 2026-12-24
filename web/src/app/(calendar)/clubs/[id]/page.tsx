@@ -29,7 +29,8 @@ function Mission({ text }: { text: string }) {
         ref={measure}
         className={`whitespace-pre-line break-words ${isOpen ? "" : "line-clamp-5"}`}
       >
-        {text}
+        {/* Folded, an empty line would be one less to read. */}
+        {isOpen ? text : text.replace(/\n\s*\n/gu, "\n")}
       </p>
       {isLong && (
         <button

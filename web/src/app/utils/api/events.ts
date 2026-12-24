@@ -13,23 +13,6 @@ import type { RecurrenceRule } from "../recurrence";
 
 export const fetchEvent = (eventId: number) => apiGet<EventType>(`/events/${eventId}`);
 
-export type EventFilters = {
-  term: string;
-  tags: string; // comma-separated ids
-  start_date: string; // YYYY-MM-DD
-  end_date: string;
-  event_type?: "CLUB" | "ACADEMIC";
-  page: number;
-};
-
-export const EVENTS_PER_PAGE = 20;
-
-export const fetchEvents = (filters: EventFilters, signal?: AbortSignal) =>
-  apiGet<{ events: EventType[]; total: number }>("/events/", {
-    params: { ...filters, limit: EVENTS_PER_PAGE },
-    signal,
-  });
-
 export type CampusEvent = {
   title: string;
   start_datetime: string;
@@ -37,7 +20,6 @@ export type CampusEvent = {
   is_all_day: boolean;
   event_timezone: string;
   location: string | null;
-  org_id: number;
   org: string;
 };
 

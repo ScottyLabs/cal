@@ -16,9 +16,6 @@ export type EventType = {
   source_url?: string;
   description?: string;
   event_type?: string;
-  /** How many upcoming dates it stands for in a list. */
-  dates?: number;
-  user_saved?: boolean;
   user_is_admin?: boolean;
   recurrence_rule?: RecurrenceRule | null; // these two only from fetchEvent
   calendar_source_id?: number | null;

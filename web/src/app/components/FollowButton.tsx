@@ -21,9 +21,13 @@ export default function FollowButton({ orgId, name, primary = false }: Props) {
     setSaving(false);
   };
 
+  const [follows, followable] = primary
+    ? (["outline", "primary"] as const)
+    : (["quiet", "neutral"] as const);
+
   return (
     <Button
-      variant={isFollowed ? "quiet" : primary ? "primary" : "neutral"}
+      variant={isFollowed ? follows : followable}
       className="max-md:h-11"
       disabled={loading || failed || saving}
       aria-pressed={isFollowed}

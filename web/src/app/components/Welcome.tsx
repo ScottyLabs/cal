@@ -16,9 +16,8 @@ const LOGIN_ERRORS: Record<string, string> = {
 /** The name of the page at `path`, or null for one that needs no introduction. */
 async function pageName(path: string) {
   const [, page, id] = path.split("/");
-  if (page === "explore") return "Explore";
   if (!id) return null;
-  if (page === "orgs") return (await getOrgSummary(id)).name;
+  if (page === "clubs") return (await getOrgSummary(id)).name;
   if (page === "courses") {
     const course = await getCourse(id);
     return `${course.number} ${course.name}`;
@@ -39,14 +38,10 @@ export default function Welcome() {
 
   return (
     <main className="min-h-0 flex-1 overflow-y-auto md:flex md:overflow-hidden">
-      <section className="flex flex-shrink-0 flex-col px-4 pb-10 pt-12 md:w-[400px] md:overflow-y-auto md:px-10 md:pb-6 md:pt-[16vh]">
-        <h1 className="text-balance text-[32px] font-medium leading-tight tracking-tight">
-          Find your people at CMU
+      <section className="flex flex-shrink-0 flex-col px-4 pb-10 pt-10 md:w-[380px] md:overflow-y-auto md:px-6 md:pb-6 md:pt-[16vh]">
+        <h1 className="text-balance text-[28px] font-medium leading-tight tracking-tight">
+          Your classes, your clubs and everything going on at CMU, on one calendar
         </h1>
-        <p className="mt-4 text-base text-muted">
-          See what clubs and classes are doing, who is behind it, and what fits your week. All on
-          one calendar.
-        </p>
         {destination && (
           <p className="mt-8 text-sm">
             Sign in to open <span className="font-medium">{destination}</span>

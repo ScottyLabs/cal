@@ -7,10 +7,9 @@ import { useRouter } from "next/navigation";
 import { FiSearch } from "react-icons/fi";
 
 import { useCalendar } from "~/context/CalendarContext";
-import type { EventType } from "../types/EventType";
 import { search, type SearchResults } from "../utils/api/search";
 import { formatTimeRange } from "../utils/dateService";
-import { toSession } from "../utils/event";
+import { type ListedEvent, toSession } from "../utils/event";
 import Button from "./ui/Button";
 import { LoadError } from "./ui/States";
 
@@ -18,18 +17,18 @@ const LABEL = "Search courses, clubs and events";
 
 type Option = {
   key: string;
-  title: ReactNode;
+  title: string;
   /** A second, muted line. */
   context?: ReactNode;
-} & ({ href: string } | { event: EventType });
+} & ({ href: string } | { event: ListedEvent });
 
-type Group = { heading?: string; options: Option[] };
+type Group = { heading: string; options: Option[] };
 
 const when = (event: NonNullable<SearchResults["clubs"][number]["next_event"]>) =>
   formatTimeRange(event.start_datetime, event.end_datetime, event.event_timezone, event.is_all_day);
 
-function toGroups(term: string, { courses, clubs, events }: SearchResults): Group[] {
-  const groups: Group[] = [
+function toGroups({ courses, clubs, events }: SearchResults): Group[] {
+  return [
     {
       heading: "Courses",
       options: courses.map(({ id, number, name }) => ({
@@ -67,14 +66,6 @@ function toGroups(term: string, { courses, clubs, events }: SearchResults): Grou
       })),
     },
   ].filter(({ options }) => options.length > 0);
-
-  if (groups.length === 0) return [];
-  const all = {
-    key: "all",
-    title: <span className="font-normal text-muted">See all events for &quot;{term}&quot;</span>,
-    href: `/events?q=${encodeURIComponent(term)}`,
-  };
-  return [...groups, { options: [all] }];
 }
 
 function SearchPanel({ onClose }: { onClose: () => void }) {
@@ -119,7 +110,7 @@ function SearchPanel({ onClose }: { onClose: () => void }) {
       try {
         const results = await search(query, controller.signal);
         if (controller.signal.aborted) return;
-        setFound({ term: query, groups: toGroups(query, results) });
+        setFound({ term: query, groups: toGroups(results) });
         setActive(0);
       } catch (err) {
         if (controller.signal.aborted) return;
@@ -201,12 +192,10 @@ function SearchPanel({ onClose }: { onClose: () => void }) {
             className="min-h-0 overflow-y-auto border-t border-line p-2"
           >
             {found.groups.map(({ heading, options: groupOptions }) => (
-              <div key={heading ?? "all"} role="group" aria-label={heading}>
-                {heading && (
-                  <p aria-hidden className="px-2 pb-1 pt-2 text-[13px] font-medium text-muted">
-                    {heading}
-                  </p>
-                )}
+              <div key={heading} role="group" aria-label={heading}>
+                <p aria-hidden className="px-2 pb-1 pt-2 text-[13px] font-medium text-muted">
+                  {heading}
+                </p>
                 {groupOptions.map((option) => {
                   const index = options.indexOf(option);
                   const row = {
