@@ -308,23 +308,18 @@ class CalendarSource(Base):
     # ownership
     category_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
     org_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
-    # feed identity
     url: Mapped[str] = mapped_column(Text, nullable=False)
     active: Mapped[bool] = mapped_column(
         Boolean, server_default=text("true"), nullable=False
     )
-    # sync behavior
     fetch_interval_seconds: Mapped[int] = mapped_column(
         BigInteger, server_default=text("'21600'::bigint")
     )
     default_event_type: Mapped[Optional[str]] = mapped_column(Text)
-    # sync metadata
     last_fetched_at: Mapped[Optional[datetime.datetime]] = mapped_column(DateTime(True))
     last_sync_status: Mapped[Optional[str]] = mapped_column(Text)
     last_error: Mapped[Optional[str]] = mapped_column(Text)
     next_due_at: Mapped[Optional[datetime.datetime]] = mapped_column(DateTime(True))
-    # locking
-    # audit
     created_at: Mapped[datetime.datetime] = mapped_column(
         DateTime(True), server_default=text("now()")
     )
@@ -332,7 +327,6 @@ class CalendarSource(Base):
         DateTime(True), server_default=text("now()")
     )
     created_by_user_id: Mapped[Optional[int]] = mapped_column(BigInteger)
-    # relationships
     events: Mapped[List["Event"]] = relationship(
         "Event",
         back_populates="calendar_source",
