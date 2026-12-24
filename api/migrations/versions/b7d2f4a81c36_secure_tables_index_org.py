@@ -18,12 +18,12 @@ down_revision: Union[str, Sequence[str], None] = "a93c5e60b7d8"
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
-TABLES = ("agent_runs", "alembic_version", "course_websites", "recurrence_overrides")
-
 
 def upgrade() -> None:
-    for table in TABLES:
-        op.execute(f"ALTER TABLE {table} ENABLE ROW LEVEL SECURITY")
+    op.execute("ALTER TABLE agent_runs ENABLE ROW LEVEL SECURITY")
+    op.execute("ALTER TABLE alembic_version ENABLE ROW LEVEL SECURITY")
+    op.execute("ALTER TABLE course_websites ENABLE ROW LEVEL SECURITY")
+    op.execute("ALTER TABLE recurrence_overrides ENABLE ROW LEVEL SECURITY")
     op.create_index(
         "event_occurrences_org_id_start_datetime_idx",
         "event_occurrences",
@@ -35,5 +35,7 @@ def downgrade() -> None:
     op.drop_index(
         "event_occurrences_org_id_start_datetime_idx", table_name="event_occurrences"
     )
-    for table in TABLES:
-        op.execute(f"ALTER TABLE {table} DISABLE ROW LEVEL SECURITY")
+    op.execute("ALTER TABLE agent_runs DISABLE ROW LEVEL SECURITY")
+    op.execute("ALTER TABLE alembic_version DISABLE ROW LEVEL SECURITY")
+    op.execute("ALTER TABLE course_websites DISABLE ROW LEVEL SECURITY")
+    op.execute("ALTER TABLE recurrence_overrides DISABLE ROW LEVEL SECURITY")
