@@ -187,6 +187,9 @@ export default function ModalEventLink({ categories, selectedCategory, onClose }
                   {count(step.found.too_old)} older than a year will be skipped.
                 </p>
               )}
+              {step.found.unreadable > 0 && (
+                <p className="text-muted">{count(step.found.unreadable)} can't be imported.</p>
+              )}
               <p className="text-muted">Adding to {place}</p>
               {step.name === "importing" && (
                 <p className="text-muted">You can close this window. The import will continue.</p>

@@ -17,7 +17,7 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-from app.models.event_occurrence import populate_event_occurrences
+from app.models.event_occurrence import build_occurrences
 from app.models.models import (
     Event,
     EventOccurrence,
@@ -25,7 +25,7 @@ from app.models.models import (
     RecurrenceExdate,
     RecurrenceRule,
 )
-from app.services.ical import import_ical_feed_using_helpers
+from app.services import ical
 
 # ---------------------------------------------------------------------------
 # Helper to build ICS timestamps relative to "now" so tests don't go stale
@@ -72,18 +72,12 @@ def scaffold(db, org_factory, category_factory, user_factory, calendar_source_fa
     }
 
 
-def _import(scaffold, ics_text, delete_missing=False):
-    """Convenience wrapper around import_ical_feed_using_helpers."""
-    return import_ical_feed_using_helpers(
-        db_session=scaffold["db"],
-        ical_text_or_url=ics_text,
-        calendar_source_id=scaffold["source"].id,
-        org_id=scaffold["org"].id,
-        category_id=scaffold["category"].id,
-        user_id=scaffold["user"].id,
-        source_url=scaffold["source"].url,
-        delete_missing_uids=delete_missing,
-    )
+def _import(scaffold, ics_text):
+    db, source = scaffold["db"], scaffold["source"]
+    ical.save(db, source, ical.read(ics_text))
+    db.flush()
+    events = db.query(Event.id).filter_by(calendar_source_id=source.id)
+    return {"success": True, "event_ids": [id for (id,) in events]}
 
 
 def _occurrence_starts(db, event_id):
@@ -885,7 +879,7 @@ END:VCALENDAR
 """
 
     def test_event_removed_when_uid_missing_from_feed(self, scaffold):
-        result1 = _import(scaffold, self.ICS_WITH_EVENT, delete_missing=True)
+        result1 = _import(scaffold, self.ICS_WITH_EVENT)
         assert result1["success"]
         db = scaffold["db"]
         source_id = scaffold["source"].id
@@ -894,7 +888,7 @@ END:VCALENDAR
         assert len(events_before) == 1
 
         # Second import: event gone from feed
-        result2 = _import(scaffold, self.ICS_WITHOUT_EVENT, delete_missing=True)
+        result2 = _import(scaffold, self.ICS_WITHOUT_EVENT)
         assert result2["success"]
 
         events_after = db.query(Event).filter_by(calendar_source_id=source_id).all()
@@ -1061,12 +1055,12 @@ END:VCALENDAR
 
 
 # ============================================================================
-# 16. Occurrence generation directly (unit test for populate_event_occurrences)
+# 16. Occurrence generation directly (unit test for build_occurrences)
 # ============================================================================
 class TestPopulateOccurrencesWithExdates:
     """
     Unit test: create event + rule + exdates directly in DB, then call
-    populate_event_occurrences and verify the exclusion.
+    build_occurrences and verify the exclusion.
     """
 
     def test_populate_skips_exdates(self, db, event_factory, recurrence_rule_factory):
@@ -1093,7 +1087,7 @@ class TestPopulateOccurrencesWithExdates:
         db.add(RecurrenceExdate(rrule_id=rule.id, exdate=exdate_dt))
         db.flush()
 
-        populate_event_occurrences(db, event, rule)
+        build_occurrences(db, [event.id])
 
         occs = db.query(EventOccurrence).filter_by(event_id=event.id).all()
         assert len(occs) == 4, f"Expected 4 (5 - 1 exdate), got {len(occs)}"
@@ -1107,7 +1101,7 @@ class TestPopulateOccurrencesWithExdates:
 # ============================================================================
 class TestOccurrenceRegenerationIdempotent:
     """
-    Re-running populate_event_occurrences should produce the same number
+    Re-running build_occurrences should produce the same number
     of occurrences (not duplicate them).
     """
 
@@ -1138,7 +1132,7 @@ END:VCALENDAR
         # Re-populate
         event = db.query(Event).get(event_id)
         rule = db.query(RecurrenceRule).filter_by(event_id=event_id).first()
-        populate_event_occurrences(db, event, rule)
+        build_occurrences(db, [event.id])
 
         count2 = db.query(EventOccurrence).filter_by(event_id=event_id).count()
         assert count1 == count2, (

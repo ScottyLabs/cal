@@ -10,11 +10,11 @@ from app.api.organizations import find_org
 from app.api.request import body
 from app.errors.ical import ICalFetchError
 from app.models.models import CalendarSource, Category, Event
+from app.services import ical
 from app.services.calendar_sync import import_calendar, next_sync
 from app.services.ical import (
     SECRET_LINK_MESSAGE,
     is_secret_google_link,
-    preview_ical_feed,
 )
 from app.utils.auth import can_edit_category, current_user, is_org_member
 
@@ -90,7 +90,7 @@ def preview_calendar(org_id: int):
     """What linking would copy, or why it cannot. Writes nothing."""
     url, _ = _new_link(g.db, org_id)
     try:
-        return jsonify(preview_ical_feed(url))
+        return jsonify(ical.preview(ical.read(ical.fetch(url))))
     except ICalFetchError as error:
         abort(400, error.message)
 
@@ -101,7 +101,6 @@ def link_calendar(org_id: int):
     db = g.db
     url, category_id = _new_link(db, org_id)
     org = find_org(db, org_id)
-    user_id = current_user().id
     source = (
         db.query(CalendarSource).filter_by(url=url, category_id=category_id).first()
     )
@@ -111,7 +110,7 @@ def link_calendar(org_id: int):
             org_id=org_id,
             category_id=category_id,
             default_event_type="CLUB" if org.type == "CLUB" else "ACADEMIC",
-            created_by_user_id=user_id,
+            created_by_user_id=current_user().id,
         )
         db.add(source)
     source.active = True
@@ -120,9 +119,7 @@ def link_calendar(org_id: int):
     source.next_due_at = next_sync(source)
     # Before the copy starts, which has a session of its own.
     db.commit()
-    threading.Thread(
-        target=import_calendar, args=(source.id, None, user_id), daemon=True
-    ).start()
+    threading.Thread(target=import_calendar, args=(source.id,), daemon=True).start()
     return jsonify({"id": source.id}), 201
 
 

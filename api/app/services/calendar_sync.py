@@ -9,8 +9,8 @@ from sqlalchemy import or_
 
 from app.errors.ical import ICalFetchError
 from app.models.models import CalendarSource
+from app.services import ical
 from app.services.db import get_session
-from app.services.ical import import_ical_feed_using_helpers
 
 log = logging.getLogger(__name__)
 
@@ -21,7 +21,7 @@ def next_sync(source: CalendarSource) -> datetime:
     return datetime.now(timezone.utc) + timedelta(seconds=source.fetch_interval_seconds)
 
 
-def import_calendar(source_id: int, semester=None, user_id=None) -> None:
+def import_calendar(source_id: int) -> None:
     """Copies the events of a linked calendar, and records on the link how that went."""
     db = get_session()
     try:
@@ -33,30 +33,13 @@ def import_calendar(source_id: int, semester=None, user_id=None) -> None:
 
         error = None
         try:
-            result = import_ical_feed_using_helpers(
-                db_session=db,
-                ical_text_or_url=source.url,
-                org_id=source.org_id,
-                category_id=source.category_id,
-                semester=semester,
-                default_event_type=source.default_event_type,
-                user_id=user_id or source.created_by_user_id,
-                source_url=source.url,
-                calendar_source_id=source_id,
-                delete_missing_uids=True,
-            )
-            if not result["success"]:
-                error = result["message"]
-        except ICalFetchError as e:
-            error = e.message
-        if error:
-            db.rollback()
-            source.last_sync_status = "error"
-            source.last_error = error
-        else:
+            ical.save(db, source, ical.read(ical.fetch(source.url)))
             source.last_sync_status = "ok"
-            source.last_error = None
             source.last_fetched_at = datetime.now(timezone.utc)
+        except ICalFetchError as reason:
+            error = reason.message
+            source.last_sync_status = "error"
+        source.last_error = error
         db.commit()
     except Exception:
         log.exception("Import failed for calendar source %s", source_id)

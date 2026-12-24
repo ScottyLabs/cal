@@ -16,9 +16,15 @@ from sqlalchemy import and_, select
 from sqlalchemy.orm import Session as Database
 
 from app.models.models import AgentRun, Event, Organization
+from app.services.save_events import (
+    WEEKDAYS,
+    Listing,
+    Repeats,
+    ensure_categories,
+    sync,
+)
 from app.utils.date import DEFAULT_TZ
 from scraper.classes import SAME_SECTION
-from scraper.save import WEEKDAYS, Listing, Weekly, ensure_categories, sync
 from scraper.semester import CALENDARS, PITTSBURGH, get_academic_calendar
 from scraper.web import fetch
 
@@ -328,11 +334,11 @@ def build(
                     "event_type": "ACADEMIC",
                     "source_url": program.url,
                 },
-                Weekly(
-                    frozenset({s.day}),
+                Repeats(
                     _at(start, s.start_time),
-                    _at(calendar.last_day, dt.time(23, 59, 59)),
-                    frozenset(
+                    (s.day,),
+                    until=_at(calendar.last_day, dt.time(23, 59, 59)),
+                    skip=frozenset(
                         _at(day, s.start_time)
                         for day in _days_off(calendar, s)
                         if WEEKDAYS[day.weekday()] == s.day

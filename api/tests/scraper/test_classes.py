@@ -5,7 +5,7 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-from app.models.event_occurrence import _build_occurrence_rows
+from app.models.event_occurrence import occurrences_of
 from app.models.models import (
     Course,
     Event,
@@ -116,7 +116,7 @@ def test_it_says_when_the_dates_of_the_next_semester_are_missing():
 
 def test_rows_that_differ_only_in_their_days_are_one_event():
     [listing] = listings(section(days="M"), section(days="W"))
-    assert listing.weekly.days == {"MO", "WE"}
+    assert listing.repeats.by_day == ("MO", "WE")
 
 
 @pytest.mark.parametrize(
@@ -141,13 +141,13 @@ def test_rows_that_differ_in_something_else_are_not(other):
 def test_times_are_those_of_the_campus(campus, tz):
     [listing] = listings(section(campus=campus))
     assert listing.fields["event_timezone"] == tz
-    for start in (listing.fields["start_datetime"], listing.weekly.start):
+    for start in (listing.fields["start_datetime"], listing.repeats.start):
         assert (start.tzinfo, start.hour) == (ZoneInfo(tz), 10)
 
 
 def test_a_mini_after_the_clocks_change_starts_at_the_same_hour():
     [listing] = listings(section("A4"))
-    assert listing.weekly.start.isoformat() == "2027-03-15T10:00:00-04:00"
+    assert listing.repeats.start.isoformat() == "2027-03-15T10:00:00-04:00"
 
 
 def categories(*sections):
@@ -189,7 +189,9 @@ def class_days(label="Spring_27", campus=PITTSBURGH, name="A", **kwargs):
     """The days that the calendar shows for one section."""
     row = section(name, campus=campus, semester=label, **kwargs)
     [listing] = listings(row)
-    days, start, until, skip = listing.weekly
+    start, days, until, skip = (
+        getattr(listing.repeats, name) for name in ("start", "by_day", "until", "skip")
+    )
     event = Event(id=1, **{**listing.fields, "category_id": 1})
     rule = RecurrenceRule(
         frequency="WEEKLY",
@@ -198,9 +200,11 @@ def class_days(label="Spring_27", campus=PITTSBURGH, name="A", **kwargs):
         start_datetime=start,
         until=until,
     )
-    exdates = [RecurrenceExdate(exdate=day) for day in skip]
-    now = datetime.combine(start.date(), time(), tzinfo=timezone.utc)
-    rows = _build_occurrence_rows(event, rule, exdates, [], [], [], now)
+    rule.recurrence_exdates = [RecurrenceExdate(exdate=day) for day in skip]
+    event.recurrence_rules = [rule]
+    rows = occurrences_of(
+        event, datetime.combine(start.date(), time(), tzinfo=timezone.utc)
+    )
     local = [r["start_datetime"].astimezone(start.tzinfo) for r in rows]
     assert {day.time() for day in local} == {row.start}
     return {day.date() for day in local}

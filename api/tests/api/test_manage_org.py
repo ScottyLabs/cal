@@ -173,14 +173,12 @@ def test_calendars_sync_by_themselves_when_due(world, db, sync):
 def test_one_broken_calendar_does_not_stop_the_others(world, db, sync, monkeypatch):
     tried = []
 
-    def fail(**kwargs):
-        tried.append(kwargs["calendar_source_id"])
+    def fail(db, source, feed):
+        tried.append(source.id)
         raise RuntimeError("broken")
 
-    monkeypatch.setattr(
-        "app.services.calendar_sync.import_ical_feed_using_helpers", fail
-    )
-    sync(200, run_sync=sync_due_calendars)
+    monkeypatch.setattr("app.services.ical.save", fail)
+    sync(200, ICS.format(events=""), sync_due_calendars)
 
     assert sorted(tried) == [world["cs1"], world["cs2"]]
 

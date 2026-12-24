@@ -26,8 +26,8 @@ from urllib3.util import Retry
 from app.env import load_env
 from app.models.models import Event
 from app.models.schedule_sections import SOC_SOURCE_URL, section_of
+from app.services.save_events import WEEKDAYS
 from scraper.classes import parse_time
-from scraper.save import WEEKDAYS
 
 BASE_URL = "https://academicaudit.andrew.cmu.edu"
 # Seconds before every request.

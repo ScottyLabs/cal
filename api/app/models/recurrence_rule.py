@@ -83,10 +83,6 @@ def recurrence_rule_to_dict(rule: RecurrenceRule) -> dict:
     }
 
 
-def add_recurrence_rule(db, event_id: int, **pattern):
-    return save_recurrence_rule(db, RecurrenceRule(event_id=event_id), **pattern)
-
-
 # Mapping for weekday strings to dateutil constants
 WEEKDAY_MAP = {"MO": MO, "TU": TU, "WE": WE, "TH": TH, "FR": FR, "SA": SA, "SU": SU}
 

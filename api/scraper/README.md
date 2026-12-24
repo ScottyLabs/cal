@@ -20,7 +20,7 @@ uv run python -m scraper classes              # change it
 ## How it works
 
 - `jobs.py` is the list of sources. Each has a `read`, which asks the site and never touches the database, and a `save`, which never touches the site.
-- `save.py` is the only code that writes events. `sync()` compares what is listed with what is stored and writes only what differs. An event that changes keeps its row, and so who goes there.
+- `app/services/save_events.py` is the only code that writes events from elsewhere, linked calendars too. `sync()` compares what is listed with what is stored and writes only what differs. An event that changes keeps its row, and so who goes there.
 - A run saves all of a source or nothing. When a page is missing, for another semester or not as expected, `read` raises, everything stays as it was, and it is tried again an hour later. Sentry gets the error.
 - If many events are missing at once, the list is taken for incomplete and none are deleted.
 - What a manager edited is left alone.

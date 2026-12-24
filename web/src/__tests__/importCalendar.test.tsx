@@ -35,7 +35,7 @@ beforeEach(() => {
 it("shows what a calendar holds, imports it, and says how many events came in", async () => {
   vi.mocked(previewCalendar).mockResolvedValue({
     status: 200,
-    data: { name: "Origami", events: 12, too_old: 2, titles: ["GBM", "Paper fair"] },
+    data: { name: "Origami", events: 12, too_old: 2, unreadable: 1, titles: ["GBM", "Paper fair"] },
   });
   vi.mocked(linkCalendar).mockResolvedValue({ id: 3 });
   vi.mocked(getImport)
@@ -45,6 +45,7 @@ it("shows what a calendar holds, imports it, and says how many events came in", 
 
   expect(await screen.findByText("12 events: GBM, Paper fair...")).toBeInTheDocument();
   expect(screen.getByText("2 events older than a year will be skipped.")).toBeInTheDocument();
+  expect(screen.getByText("1 event can't be imported.")).toBeInTheDocument();
   expect(linkCalendar).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole("button", { name: "Import 12 events" }));
 
