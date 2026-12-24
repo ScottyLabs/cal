@@ -33,10 +33,7 @@ export default function Field({ label, hint, error, children }: FieldProps) {
         "aria-invalid": error ? true : undefined,
       })}
       {note && (
-        <p
-          id={`${id}-note`}
-          className={`mt-1.5 text-[13px] ${error ? "text-now" : "text-muted"}`}
-        >
+        <p id={`${id}-note`} className={`mt-1.5 text-[13px] ${error ? "text-now" : "text-muted"}`}>
           {note}
         </p>
       )}

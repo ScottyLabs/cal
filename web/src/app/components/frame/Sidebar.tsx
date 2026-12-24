@@ -3,22 +3,24 @@
 import { useMemo } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { FiPlus } from "react-icons/fi";
 import { useSessions } from "~/context/CalendarContext";
 import { useSchedule } from "~/context/ScheduleContext";
 import { useNow } from "../../hooks/useNow";
 import { useOpen } from "../../hooks/useOpen";
+import { useResource } from "../../hooks/useResource";
 import { formatStart } from "../../utils/calendarUtils";
 import { addDays, dayKey } from "../../utils/days";
 import { belongsTo, endOf, hasHours, type Session, startOf } from "../../utils/session";
 import { isUndecided } from "../../utils/sections";
-import { shortName } from "../../utils/api/organizations";
+import { getCounts, shortName } from "../../utils/api/organizations";
 import { weekday } from "../calendar/DayNumber";
 import GlobalSearch from "../GlobalSearch";
 import { ClubLogo, CourseNumber } from "../host/HostMark";
 import OpenLink from "../OpenLink";
+import Icon from "../ui/Icon";
 import Account from "./Account";
 import { PLACES, placeOf } from "./places";
+import ThemeButton from "./ThemeButton";
 
 const HOUR = 3_600_000;
 const NEXT = "text-xs leading-[17px] text-muted";
@@ -34,7 +36,9 @@ function Next({ session, now }: { session?: Session; now: Date }) {
     return <span className={`${NEXT} font-semibold text-now`}>{minutes} min</span>;
   }
   const isToday = dayKey(start) === dayKey(now);
-  return <span className={NEXT}>{`${isToday ? "" : `${weekday(start)} `}${formatStart(start)}`}</span>;
+  return (
+    <span className={NEXT}>{`${isToday ? "" : `${weekday(start)} `}${formatStart(start)}`}</span>
+  );
 }
 
 /** The next thing of each course and club: for a course only what the person goes to. */
@@ -54,21 +58,21 @@ function useNextOfHosts(now: Date) {
 
 function SectionTitle({ title, href, add }: { title: string; href: string; add: string }) {
   return (
-    <div className="mb-1.5 mt-5 flex items-center text-xs text-faint">
+    <div className="mb-1.5 mt-[22px] flex items-center text-xs text-faint">
       <h2>{title}</h2>
       <Link
         href={href}
         aria-label={add}
         className="-my-1.5 -mr-1.5 ml-auto rounded-[7px] p-1.5 hover:text-ink"
       >
-        <FiPlus aria-hidden size={15} />
+        <Icon name="plus" />
       </Link>
     </div>
   );
 }
 
 const ROW =
-  "-mx-1.5 flex items-center gap-2.5 rounded-[7px] p-1.5 hover:bg-fill aria-[current=true]:bg-fill-strong";
+  "-mx-1.5 flex items-center gap-[11px] rounded-[7px] p-1.5 hover:bg-fill aria-[current=true]:bg-fill-strong";
 
 /** Where to go, and the courses and clubs the person follows with what is next in each. */
 export default function Sidebar() {
@@ -77,26 +81,39 @@ export default function Sidebar() {
   const { open } = useOpen();
   const now = useNow();
   const next = useNextOfHosts(now);
+  const { data: counts } = useResource(getCounts, "all");
+  const countOf: Record<string, number | undefined> = {
+    "/courses": counts?.courses,
+    "/clubs": counts?.clubs,
+  };
 
   return (
     <aside className="no-scrollbar flex min-h-0 flex-col overflow-y-auto px-3.5 pb-1 pt-1.5">
-      <Link href="/" className="flex h-[38px] flex-shrink-0 items-center gap-2 rounded-[7px]">
-        <img src="/newLogo.png" alt="" className="h-[22px] w-[22px] object-contain" />
-        <span className="text-[15px] font-bold tracking-tight">CMU Cal</span>
-      </Link>
+      <div className="flex h-[38px] flex-shrink-0 items-center">
+        <Link href="/" className="flex items-center gap-[9px] rounded-[7px]">
+          <img src="/logo.svg" alt="" className="h-[21px] w-[21px]" />
+          <span className="text-[15px] font-bold tracking-[-0.01em] [font-stretch:92%]">
+            CMU Cal
+          </span>
+        </Link>
+        <ThemeButton />
+      </div>
       <div className="-mx-1 mb-3 mt-2">
         <GlobalSearch />
       </div>
       <nav aria-label="Main">
-        {PLACES.map(({ href, label, Icon }) => (
+        {PLACES.map(({ href, label, icon }) => (
           <Link
             key={href}
             href={href}
             aria-current={placeOf(pathname) === href ? "page" : undefined}
-            className="flex h-[31px] items-center gap-2.5 rounded-[7px] text-[13.5px] font-medium text-muted hover:text-ink aria-[current=page]:font-semibold aria-[current=page]:text-ink"
+            className="flex h-[31px] items-center gap-2.5 rounded-[7px] text-[13.5px] font-medium text-muted hover:text-ink aria-[current=page]:font-[650] aria-[current=page]:text-ink"
           >
-            <Icon aria-hidden size={16} strokeWidth={placeOf(pathname) === href ? 2.25 : 1.75} />
+            <Icon name={icon} strokeWidth={placeOf(pathname) === href ? 2 : 1.5} />
             {label}
+            <span className="ml-auto text-xs font-normal text-faint">
+              {countOf[href]?.toLocaleString()}
+            </span>
           </Link>
         ))}
       </nav>
@@ -138,12 +155,7 @@ export default function Sidebar() {
               aria-current={open?.kind === "club" && open.id === club.org_id}
               className={ROW}
             >
-              <ClubLogo
-                id={club.org_id}
-                name={club.name}
-                logo={next.get(club.org_id)?.logo}
-                size={28}
-              />
+              <ClubLogo id={club.org_id} name={club.name} logo={club.logo} size={28} />
               <span className="min-w-0 flex-1 truncate font-semibold">{club.name}</span>
               <Next session={next.get(club.org_id)} now={now} />
             </OpenLink>
