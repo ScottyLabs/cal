@@ -1,6 +1,12 @@
 import type { ReactNode } from "react";
 import { formatBlockHours, formatDay } from "../../utils/calendarUtils";
-import { clockSlice, hoursOf, POSTER_WIDTH as W, type PosterEvent, posterStyle } from "../../utils/poster";
+import {
+  clockSlice,
+  hoursOf,
+  POSTER_WIDTH as W,
+  type PosterEvent,
+  posterStyle,
+} from "../../utils/poster";
 
 type ArtProps = { event: PosterEvent; height: number; text: string; shape: string; paper: string };
 
@@ -127,7 +133,13 @@ type Props = {
 };
 
 /** A poster made from the day and time of an event. Its text is hidden from screen readers, so say it next to it. */
-export default function Poster({ event, mark, withTitle = true, tall = false, className = "" }: Props) {
+export default function Poster({
+  event,
+  mark,
+  withTitle = true,
+  tall = false,
+  className = "",
+}: Props) {
   const { kind, paper, text, shape } = posterStyle(event);
   const height = tall ? 620 : 500;
   const Art = ART[kind];

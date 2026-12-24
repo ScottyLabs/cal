@@ -114,7 +114,7 @@ def get_schedule_route():
             if org.type == "COURSE":
                 courses.append({**host, "terms": terms_by_org[org.id]})
             else:
-                clubs.append(host)
+                clubs.append({**host, "logo": org.logo_url})
 
         return jsonify({"courses": courses, "clubs": clubs, "schedule_id": schedule.id})
     except Exception:

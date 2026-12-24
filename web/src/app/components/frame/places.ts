@@ -1,11 +1,13 @@
-import { FiBookOpen, FiCalendar, FiGrid, FiUsers } from "react-icons/fi";
+import type { IconName } from "../ui/Icon";
+
+type Place = { href: string; label: string; icon: IconName };
 
 /** The four places of the app. */
-export const PLACES = [
-  { href: "/", label: "Calendar", Icon: FiCalendar },
-  { href: "/courses", label: "Courses", Icon: FiBookOpen },
-  { href: "/clubs", label: "Clubs", Icon: FiUsers },
-  { href: "/events", label: "Events", Icon: FiGrid },
+export const PLACES: Place[] = [
+  { href: "/", label: "Calendar", icon: "calendar" },
+  { href: "/courses", label: "Courses", icon: "course" },
+  { href: "/clubs", label: "Clubs", icon: "clubs" },
+  { href: "/events", label: "Events", icon: "events" },
 ];
 
 /** The place a page belongs to. */

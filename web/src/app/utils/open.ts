@@ -3,7 +3,12 @@ import { shortName } from "./api/organizations";
 
 /** What the side panel shows. Each course, club and event also has a page of its own, see `pathOf`. */
 export type Open =
-  | { kind: "course"; number: string; /** One meeting of a section. */ event?: number; day?: string }
+  | {
+      kind: "course";
+      number: string;
+      /** One meeting of a section. */ event?: number;
+      day?: string;
+    }
   | { kind: "club"; id: number }
   | { kind: "event"; id: number; /** YYYY-MM-DD, the next date when left out. */ day?: string }
   /** From the person's own Google Calendar. */
