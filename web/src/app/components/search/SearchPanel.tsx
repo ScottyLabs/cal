@@ -74,6 +74,7 @@ export default function SearchPanel({ onClose }: { onClose: () => void }) {
       choose(options[0], pending.current.wide);
     }
     pending.current = null;
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- only when results arrive
   }, [found]);
 
   const move = (index: number) => {

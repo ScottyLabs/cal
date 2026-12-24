@@ -114,7 +114,7 @@ export const ScheduleProvider = ({ children }: { children: ReactNode }) => {
   );
 
   const colors = useMemo(
-    () => (followed.size > 0 ? assignOrgColors([...followed], savedColors()) : new Map()),
+    () => (followed.size > 0 ? assignOrgColors([...followed], savedColors()) : new Map<number, string>()),
     [followed],
   );
   useEffect(() => {

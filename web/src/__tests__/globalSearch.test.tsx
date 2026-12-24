@@ -39,7 +39,7 @@ beforeEach(() => {
   vi.spyOn(api, "get").mockImplementation((path, config) => {
     if (path !== "/search") return Promise.resolve({ data: [] });
     return new Promise((resolve, reject) => {
-      const { term } = config?.params as { term: string };
+      const { term } = config!.params as { term: string };
       answers[term] = (result) =>
         result instanceof Error ? reject(result) : resolve({ data: result });
     });

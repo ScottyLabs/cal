@@ -21,13 +21,13 @@ export function useFreeTimes(writing?: Writing): FreeTimes | undefined {
     draft?.timeZone === CAMPUS && zoneName(new Date()) === zoneName(new Date(), CAMPUS);
   const minutes = draft && isTimed(draft) && !draft.when.allDay ? draft.when.minutes : 0;
   const isAsked = host > 0 && isOnCampus && minutes > 0 && minutes <= LONGEST;
-  const week = isAsked ? dayKey(startOfWeek(fromKey(draft!.when.startDate))) : "";
+  const week = isAsked ? dayKey(startOfWeek(fromKey(draft.when.startDate))) : "";
 
   useEffect(() => {
     if (!isAsked) return;
     let current = true;
     const timer = setTimeout(() => {
-      getFreeTimes(host, week, minutes)
+      void getFreeTimes(host, week, minutes)
         // Site admins edit events of hosts that they do not run.
         .catch(() => undefined)
         .then((found) => {

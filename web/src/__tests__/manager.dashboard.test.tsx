@@ -12,13 +12,7 @@ import {
   getPeople,
   removePerson,
 } from "../app/utils/api/organizations";
-import type {
-  AdminInOrg,
-  CalendarSourceType,
-  EventOccurrence,
-  Org,
-  Organization,
-} from "../app/utils/types";
+import type { CalendarSourceType, EventOccurrence, Org } from "../app/utils/types";
 import { Providers } from "./test-utils";
 
 vi.mock("../app/utils/api/events");
@@ -47,20 +41,23 @@ const event = (title: string, start: string, more: Partial<EventOccurrence> = {}
     ...more,
   } as EventOccurrence;
 };
-const person = (user_id: number, andrew_id: string, role: string, category_id: number | null) =>
-  ({ user_id, andrew_id, role, category_id }) as AdminInOrg;
-const link = (more: Partial<CalendarSourceType> = {}) =>
-  ({
-    id: 9,
-    url: FEED,
-    active: true,
-    category_id: 5,
-    event_count: 3,
-    last_sync_status: "ok",
-    last_error: null,
-    last_fetched_at: "2098-12-20T20:14:00Z",
-    ...more,
-  }) as CalendarSourceType;
+const person = (user_id: number, andrew_id: string, role: string, category_id: number | null) => ({
+  user_id,
+  andrew_id,
+  role,
+  category_id,
+});
+const link = (more: Partial<CalendarSourceType> = {}) => ({
+  id: 9,
+  url: FEED,
+  active: true,
+  category_id: 5,
+  event_count: 3,
+  last_sync_status: "ok",
+  last_error: null,
+  last_fetched_at: "2098-12-20T20:14:00Z",
+  ...more,
+});
 
 // The signed-in user of vitest.setup is user 1.
 const ME = person(1, "me", "admin", null);
@@ -82,7 +79,7 @@ async function open({
     name: org.name,
     categories,
     events: { Meetings: events },
-  } as Organization);
+  });
   vi.mocked(getPeople).mockResolvedValue(people);
   vi.mocked(getCalendars).mockResolvedValue(links);
   render(

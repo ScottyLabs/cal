@@ -1,6 +1,6 @@
 import type { Meeting } from "./week";
 
-const WORKDAYS = [1, 2, 3, 4, 5];
+const WORKDAYS = new Set([1, 2, 3, 4, 5]);
 const MORNING = 8 * 60;
 const EVENING = 18 * 60;
 const NIGHT = 21.5 * 60;
@@ -27,7 +27,7 @@ export default function CourseWeek({
   className = "",
 }: Props) {
   const days = [0, 1, 2, 3, 4, 5, 6].filter(
-    (day) => WORKDAYS.includes(day) || meetings.some((meeting) => meeting.days.includes(day)),
+    (day) => WORKDAYS.has(day) || meetings.some((meeting) => meeting.days.includes(day)),
   );
   const column = (width - gap * (days.length - 1)) / days.length;
   const last = meetings.some(({ end }) => end > EVENING + 36) ? NIGHT : EVENING;

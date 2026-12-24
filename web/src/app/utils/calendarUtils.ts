@@ -41,17 +41,17 @@ export const formatMonthDay = (date: Date) =>
 
 /** "9 AM" or "6:30 PM" */
 export const formatStart = (date: Date) =>
-  timeFormat.format(date).replace(":00", "").replace(/\s/gu, " ");
+  timeFormat.format(date).replace(":00", "").replaceAll(/\s/gu, " ");
 
 /** "6:30 - 8 PM", like formatHours but fast enough for every block of a week. */
 export const formatBlockHours = (start: Date, end: Date) =>
   timeFormat
     .formatRange(start, end)
-    .replace(/:00/g, "")
-    .replace(/\s*\u2013\s*/gu, " - ")
-    .replace(/\s/gu, " ")
+    .replaceAll(":00", "")
+    .replaceAll(/\s*\u2013\s*/gu, " - ")
+    .replaceAll(/\s/gu, " ")
     // Past midnight it names both dates.
-    .replace(/\d+\/\d+\/\d+, /g, "");
+    .replaceAll(/\d+\/\d+\/\d+, /g, "");
 
 /** "48 min", "1 hr 20 min" */
 export const formatLength = (minutes: number) =>

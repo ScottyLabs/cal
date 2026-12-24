@@ -72,7 +72,7 @@ beforeEach(() => {
   vi.spyOn(api, "get").mockImplementation((path, config) => {
     if (path !== "/calendar") return Promise.resolve({ data: [] });
     if (failing) return Promise.reject(new Error("500"));
-    const { start, end } = config?.params as { start: string; end: string };
+    const { start, end } = config!.params as { start: string; end: string };
     const [from, to] = [at(start, "00:00"), at(end, "00:00")];
     const data = campus.filter((s) => new Date(s.start) < to && new Date(s.end) > from);
     return Promise.resolve({ data });
@@ -215,7 +215,7 @@ it("narrows to the person's clubs, and to what fits their week", async () => {
   open();
   await screen.findByRole("link", { name: /Talk/ });
   const titles = () =>
-    screen.getAllByRole("link").map((link) => /Talk|Build|Party/.exec(link.textContent!)![0]);
+    screen.getAllByRole("link").map((link) => /Talk|Build|Party/.exec(link.textContent)![0]);
   expect(titles()).toEqual(["Talk", "Build", "Party"]);
   fireEvent.click(screen.getByRole("button", { name: "Your clubs" }));
   await waitFor(() => expect(titles()).toEqual(["Build"]));
@@ -263,7 +263,7 @@ it("loads further days at the end of the list, without gaps or doubles", async (
   expect(
     screen
       .getAllByRole("link", { name: /Night/ })
-      .map((link) => /Night \d+\./.exec(link.textContent!)![0]),
+      .map((link) => /Night \d+\./.exec(link.textContent)![0]),
   ).toEqual(campus.map(({ title }) => title));
 });
 
@@ -280,7 +280,7 @@ it("ends where it stops looking", async () => {
 it("finds events months away by title, host and place, by the start of words", async () => {
   campus = [
     session("Start of term", at("2027-02-04", "12:00"), 1, { location: "See TartanConnect" }),
-    session("Agap\u00e9 dinner", at("2027-02-05", "18:00"), 1, { host: "Men's Choir" }),
+    session("Agap\u00E9 dinner", at("2027-02-05", "18:00"), 1, { host: "Men's Choir" }),
     session("Art show", at("2027-04-20", "12:00"), 1, { host: "KGB", location: "DH 1211" }),
   ];
   open();
@@ -293,7 +293,7 @@ it("finds events months away by title, host and place, by the start of words", a
   search("kgb dh show");
   expect(await screen.findByRole("link", { name: /Art show/ })).toBeInTheDocument();
   search("agape mens");
-  expect(await screen.findByRole("link", { name: /Agap\u00e9 dinner/ })).toBeInTheDocument();
+  expect(await screen.findByRole("link", { name: /Agap\u00E9 dinner/ })).toBeInTheDocument();
 
   search("tartanconnect");
   expect(

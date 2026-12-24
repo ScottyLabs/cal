@@ -58,6 +58,7 @@ const help = (id: number, start: string, rest: Partial<Session> = {}) =>
 const lecture = (id: number, start: string, name: string, going = false) =>
   session(id, start, { section: name, going, every: going });
 
+// oxlint-disable-next-line react-hooks/rules-of-hooks -- a mock, the same everywhere
 const auth = useAuth() as { isSignedIn: boolean; signIn: () => void };
 const put = vi.spyOn(api, "put");
 let followed: Course[];

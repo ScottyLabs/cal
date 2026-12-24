@@ -51,10 +51,7 @@ export default function DayList({ day, sessions }: { day: Date; sessions: Sessio
   const toRow = (entry: Entry, i: number, list: Entry[]) => {
     if (entry.kind === "free")
       return <FreeRow key={`free/${entry.start}`} day={day} free={entry} />;
-    const before = list
-      .slice(0, i)
-      .filter(({ kind }) => kind === "session")
-      .at(-1);
+    const before = list.slice(0, i).findLast(({ kind }) => kind === "session");
     return (
       <DayRow
         key={keyOf(entry.sessions[0]!)}

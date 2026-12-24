@@ -84,7 +84,9 @@ describe("the words", () => {
       ts.forEachChild(node, read);
     };
     read(ts.createSourceFile(path, code, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX));
-    return found.map((text) => text.replace(/\s+/g, " ").trim()).filter((text) => / /.test(text));
+    return found
+      .map((text) => text.replaceAll(/\s+/g, " ").trim())
+      .filter((text) => text.includes(" "));
   }
   const strings = files
     .filter(({ path }) => /^(app|context)\/.*tsx?$/.test(path))

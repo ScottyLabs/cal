@@ -59,14 +59,14 @@ export function plainText(description: string) {
   // TartanConnect cuts this label off.
   description = description.replace("All Students ( Undergraduate and ...", "All students");
   if (!/<(html|p|br|div|span|a|b|ul)\b/i.test(description)) return description.trim();
-  const html = description.replace(/<br\s*\/?>|<\/(p|div|li)>/gi, "\n");
+  const html = description.replaceAll(/<br\s*\/?>|<\/(p|div|li)>/gi, "\n");
   return new DOMParser().parseFromString(html, "text/html").body.textContent?.trim() ?? "";
 }
 
 const wordsOf = (text: string) =>
   text
     .normalize("NFD")
-    .replace(/[\p{M}'\u2019]/gu, "")
+    .replaceAll(/[\p{M}'\u2019]/gu, "")
     .toLowerCase()
     .split(/[^\p{L}\p{N}]+/u)
     .filter(Boolean);

@@ -25,7 +25,7 @@ const INKS = [
 ] as const;
 
 const hash = (text: string) =>
-  [...text].reduce((sum, letter) => (sum * 31 + letter.charCodeAt(0)) >>> 0, 7);
+  [...text].reduce((sum, letter) => (sum * 31 + letter.codePointAt(0)!) >>> 0, 7);
 
 const POSTERS = KINDS.length * INKS.length;
 
@@ -47,7 +47,7 @@ export function posterStyle(event: PosterEvent) {
 function linesOf(title: string, letters: number) {
   let [lines, used] = [1, 0];
   for (const word of title.trim().split(/\s+/)) {
-    const length = word.length + 0.3 * word.replace(/[^A-Z]/g, "").length;
+    const length = word.length + 0.3 * word.replaceAll(/[^A-Z]/g, "").length;
     if (used > 0 && used + 1 + length > letters) [lines, used] = [lines + 1, length];
     else used += length + Number(used > 0);
   }

@@ -21,7 +21,7 @@ const help = (number: string, from: number) =>
 
 it("says when and where, and which building to light up", () => {
   const rows = nextRows([help("21-241", 16), event("GBM", 18), event("Late", 26)], NOW);
-  expect(rows.map(({ key: _, ...row }) => row)).toEqual([
+  expect(rows.map(({ key: _key, ...row }) => row)).toEqual([
     {
       time: "Now",
       title: "21-241",

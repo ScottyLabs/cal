@@ -37,7 +37,7 @@ const games = club("Board Game Club", {
   },
 });
 const polo = club("Men's Water Polo", { tags: ["Club Sports/Recreation"] });
-const agape = club("Agap\u00e9 Ministry", { tags: ["Religious/Spiritual"] });
+const agape = club("Agap\u00E9 Ministry", { tags: ["Religious/Spiritual"] });
 const anime = club("Vermillion Anime Club", { about: "We watch films and play video games." });
 const clubs = [games, polo, agape, anime];
 
@@ -56,7 +56,7 @@ describe("findClubs", () => {
 
   it.each([
     ["mens", "Men's Water Polo"],
-    ["agape", "Agap\u00e9 Ministry"],
+    ["agape", "Agap\u00E9 Ministry"],
     ["boardgame", "Board Game Club"],
     ["club anime", "Vermillion Anime Club"],
     ["sport", "Men's Water Polo"],
@@ -122,7 +122,7 @@ describe("ClubsPage", () => {
     expect(rows(await section("More clubs"))).toEqual([
       // A campus group is not in the list of clubs, but can be followed.
       "University Events",
-      "Agap\u00e9 Ministry",
+      "Agap\u00E9 Ministry",
       "Men's Water Polo",
       "Vermillion Anime ClubWe watch films and play video games.",
     ]);
@@ -165,11 +165,11 @@ describe("ClubsPage", () => {
     await section("More clubs");
     search("ministry");
     await waitFor(() => expect(screen.queryByText("Men's Water Polo")).not.toBeInTheDocument());
-    expect(rows(await section("Clubs"))).toEqual(["Agap\u00e9 Ministry"]);
+    expect(rows(await section("Clubs"))).toEqual(["Agap\u00E9 Ministry"]);
 
     unmount();
     open();
-    expect(rows(await section("Clubs"))).toEqual(["Agap\u00e9 Ministry"]);
+    expect(rows(await section("Clubs"))).toEqual(["Agap\u00E9 Ministry"]);
     expect(screen.getByRole("searchbox")).toHaveValue("ministry");
   });
 

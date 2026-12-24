@@ -17,6 +17,7 @@ vi.mock("../app/utils/api/schedules", async (importOriginal) => ({
   getSchedule: vi.fn(),
 }));
 
+// oxlint-disable-next-line react-hooks/rules-of-hooks -- a mock, the same everywhere
 const auth = useAuth() as { isSignedIn: boolean; signIn: () => void };
 const Day = () => <output data-testid="day">{useCalendar().day}</output>;
 

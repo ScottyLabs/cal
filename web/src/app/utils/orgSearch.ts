@@ -13,8 +13,8 @@ const RESULTS = 8;
 const toKey = (text: string) =>
   text
     .toLowerCase()
-    .replace(/\b(\d\d)[- ](?=\d)/g, "$1")
-    .replace(/[^a-z0-9 ]/g, "");
+    .replaceAll(/\b(\d\d)[- ](?=\d)/g, "$1")
+    .replaceAll(/[^a-z0-9 ]/g, "");
 
 export const toOption = (id: number, name: string, description?: string | null): OrgOption => ({
   id,

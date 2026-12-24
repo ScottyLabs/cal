@@ -23,8 +23,8 @@ type Colors = Map<number, string>;
 
 /** Their colors, all different for the first eight. Each keeps the one it had before, and the others get the first that are free. */
 export function assignOrgColors(orgIds: number[], before: Colors = new Map()): Colors {
-  const taken = orgIds.flatMap((id) => before.get(id) ?? []);
-  const free = PALETTE.filter((color) => !taken.includes(color));
+  const taken = new Set(orgIds.flatMap((id) => before.get(id) ?? []));
+  const free = PALETTE.filter((color) => !taken.has(color));
   let added = 0;
   return new Map(
     orgIds.map((id) => [id, before.get(id) ?? free[added++] ?? PALETTE[added % PALETTE.length]!]),

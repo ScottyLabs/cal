@@ -93,7 +93,7 @@ export default function DraftBlock({ days }: { days: Date[] }) {
           >
             {block.title.trim() || "New event"}
           </span>
-          <span>{formatBlockHours(block.start, block.end).replace(/ [AP]M/g, "")}</span>
+          <span>{formatBlockHours(block.start, block.end).replaceAll(/ [AP]M/g, "")}</span>
         </div>
         <span className="draft-edge" />
       </div>

@@ -3,7 +3,7 @@ import { useCalendar } from "~/context/CalendarContext";
 import { useDraft } from "~/context/DraftContext";
 import { useOpen } from "../../hooks/useOpen";
 import { formatBlockHours, formatDay } from "../../utils/calendarUtils";
-import { dayKey, minutesOn, timeOn } from "../../utils/days";
+import { dayKey, fromKey, minutesOn, timeOn } from "../../utils/days";
 import { keyOf, type Session } from "../../utils/session";
 import OpenLink from "../OpenLink";
 import { type Free, freeOn } from "./free";
@@ -30,7 +30,7 @@ function FreeTime({ day, free }: { day: Date; free: Free }) {
       style={between(free)}
       aria-label={`Free ${hours}, ${formatDay(day)}`}
     >
-      <span>Free {hours.replace(/ [AP]M/g, "")}</span>
+      <span>Free {hours.replaceAll(/ [AP]M/g, "")}</span>
     </OpenLink>
   );
 }
@@ -59,7 +59,7 @@ export default function DayColumn({ day, now, shown, all, isLoading, most, onDay
   const { blocks, brackets } = useMemo(() => {
     // Office hours step aside for the shading.
     const drawn = hasShading ? shown.filter((session) => !isOpenHelp(session)) : shown;
-    return layoutDay(drawn, day, { most, host, selected: selectedKey });
+    return layoutDay(drawn, fromKey(key), { most, host, selected: selectedKey });
   }, [shown, key, most, host, selectedKey, hasShading]);
   const isWriting = open?.kind === "draft" && !!block && !block.allDay;
   const free = isLoading || isWriting ? [] : freeOn(all, day, now);
@@ -91,7 +91,7 @@ export default function DayColumn({ day, now, shown, all, isLoading, most, onDay
         <div aria-hidden className="free-time is-chosen" style={between(chosen)}>
           <span>
             Free{" "}
-            {formatBlockHours(timeOn(day, chosen.start), timeOn(day, chosen.end)).replace(
+            {formatBlockHours(timeOn(day, chosen.start), timeOn(day, chosen.end)).replaceAll(
               / [AP]M/g,
               "",
             )}

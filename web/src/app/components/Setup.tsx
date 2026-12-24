@@ -165,7 +165,7 @@ export default function Setup({ step }: { step: SetupStep }) {
     if (!isReady) return;
     const added = courses.filter((course) => !seen.current.has(course.org_id));
     seen.current = new Set(courses.map((course) => course.org_id));
-    const last = added.filter(isUndecided).at(-1) ?? added.at(-1);
+    const last = added.findLast(isUndecided) ?? added.at(-1);
     if (!last) return;
     show(
       last.terms.flatMap(({ sections, chosen }) => {
@@ -174,6 +174,7 @@ export default function Setup({ step }: { step: SetupStep }) {
       }),
     );
     if (isUndecided(last)) setOpenId(last.org_id);
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- only for a course that was added
   }, [isReady, courses]);
 
   // The other steps start in their search box.

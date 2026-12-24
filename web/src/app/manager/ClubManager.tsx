@@ -146,7 +146,7 @@ export default function ClubManager({ org, onGone }: { org: Org; onGone: () => v
             setDialog(null);
             void reload();
           }}
-          selectedCategory={uploadCategories[0]!}
+          selectedCategory={uploadCategories[0]}
           categories={uploadCategories}
         />
       )}

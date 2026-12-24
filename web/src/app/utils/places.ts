@@ -72,7 +72,7 @@ function buildingsIn(text: string) {
 function onMaps(code: string, room?: string) {
   const level = room?.toUpperCase().match(/^(LL|[A-FM]|\d)/)?.[0];
   return level && BUILDINGS[code]!.floors?.split(" ").includes(level)
-    ? room!.toUpperCase()
+    ? room.toUpperCase()
     : undefined;
 }
 
@@ -124,7 +124,7 @@ function campusPlace(location: string): Place | undefined {
 
 /** What a place in an import, or one that a person typed, says and where it links. It stays as written unless it is certain. */
 export function placeOf(location: string, campus = PITTSBURGH): Place {
-  const written = location.trim().replace(/\s+/g, " ");
+  const written = location.trim().replaceAll(/\s+/g, " ");
   if (UNKNOWN.test(written)) return { kind: "unknown", text: "Room TBA" };
   if (AT_TARTANCONNECT.test(written)) return { kind: "source", text: "Location on TartanConnect" };
   if (/^see event page$/i.test(written)) {

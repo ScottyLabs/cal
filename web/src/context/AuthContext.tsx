@@ -75,6 +75,7 @@ export function AuthProvider({
     return () => {
       cancelled = true;
     };
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- only for another person
   }, [user?.sub]);
 
   const signIn = useCallback((returnTo?: string) => {
