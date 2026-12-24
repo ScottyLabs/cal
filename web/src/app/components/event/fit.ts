@@ -29,7 +29,7 @@ export function fitOf(session: Session, sessions: Session[]) {
   if (overlap) return { text: `Overlaps ${titleOf(overlap)}`, overlap };
   if (session.going) return { text: "On your calendar" };
 
-  const before = others.filter((other) => endOf(other) <= start).at(-1);
+  const before = others.findLast((other) => endOf(other) <= start);
   if (before && start.getTime() - endOf(before).getTime() <= NEAR) {
     return { text: `You're free after ${titleOf(before)} at ${formatStart(endOf(before))}` };
   }

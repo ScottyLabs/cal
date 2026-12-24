@@ -5,7 +5,7 @@ from sqlalchemy import or_
 
 from app.api.request import body
 from app.models.models import Admin, Category, Feedback, Organization
-from app.utils.auth import ORG_ROLES, current_user, is_site_admin
+from app.utils.auth import ORG_ROLES, is_site_admin, me
 
 me_bp = Blueprint("me", __name__)
 
@@ -14,7 +14,7 @@ MAX_FEEDBACK_LENGTH = 2000
 
 @me_bp.get("/me")
 def get_me():
-    user = current_user()
+    user = me()
     return jsonify(
         {
             "id": user.id,
@@ -30,7 +30,7 @@ def get_me():
 def _run_by_me(query):
     """Of what the caller runs, besides their own events."""
     return query.filter(
-        Admin.user_id == current_user().id,
+        Admin.user_id == me().id,
         Admin.role.in_(ORG_ROLES),
         Organization.type.is_distinct_from("PERSON"),
     )
@@ -82,6 +82,6 @@ def send_feedback():
         abort(400, "Message is too long")
     if not isinstance(page, str) or not page:
         abort(400, "Missing page")
-    db.add(Feedback(user_id=current_user().id, message=message.strip(), page=page))
+    db.add(Feedback(user_id=me().id, message=message.strip(), page=page))
     db.commit()
     return "", 204

@@ -168,7 +168,7 @@ export function useConnectGoogle() {
       ),
       footer: (
         <>
-          <Button onClick={disconnect} disabled={isDisconnecting}>
+          <Button onClick={() => void disconnect()} disabled={isDisconnecting}>
             Stop syncing
           </Button>
           <Button variant="primary" onClick={connectGoogle}>
@@ -201,7 +201,7 @@ export function useConnectGoogle() {
       ),
       footer: (
         <>
-          <Button onClick={disconnect} disabled={isDisconnecting}>
+          <Button onClick={() => void disconnect()} disabled={isDisconnecting}>
             Disconnect
           </Button>
           <Button variant="primary" onClick={close}>
@@ -212,7 +212,7 @@ export function useConnectGoogle() {
     },
     failed: {
       title: "Google Calendar",
-      body: <LoadError onRetry={load}>Couldn't reach Google Calendar.</LoadError>,
+      body: <LoadError onRetry={() => void load()}>Couldn't reach Google Calendar.</LoadError>,
     },
   };
   const { title, body, footer } = views[connection];

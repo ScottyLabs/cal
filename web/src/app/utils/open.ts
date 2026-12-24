@@ -34,7 +34,8 @@ export function toParam(open: Open): string {
       return `free-${open.day}.${open.start}.${open.end}`;
     case "draft":
       return "draft";
-    default:
+    case "club":
+    case "own":
       return `${open.kind}-${Math.abs(open.id)}`;
   }
 }

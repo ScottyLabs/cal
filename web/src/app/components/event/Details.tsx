@@ -47,7 +47,7 @@ function Links({ event: { session, page, isHosting } }: { event: EventData }) {
     <div className="mt-[26px] flex flex-wrap gap-x-4 gap-y-2 max-md:gap-y-4">
       {hasPage(page) && (
         <a href={page.source_url!} target="_blank" rel="noopener noreferrer" className={LINK}>
-          {/tartanconnect/.test(page.source_url!) ? "View on TartanConnect" : "View original"}
+          {page.source_url!.includes("tartanconnect") ? "View on TartanConnect" : "View original"}
         </a>
       )}
       {page.can_edit && !isHosting && (

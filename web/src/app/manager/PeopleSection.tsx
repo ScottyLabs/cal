@@ -248,9 +248,9 @@ function ChangeRole({
       <Field
         label="Access"
         hint={
-          categoryId !== null
-            ? "Limited to events and linked calendars in this category."
-            : undefined
+          categoryId === null
+            ? undefined
+            : "Limited to events and linked calendars in this category."
         }
       >
         {(control) => (

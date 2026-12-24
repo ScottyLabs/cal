@@ -84,12 +84,12 @@ def parse(html: str, semester: str) -> list[Section]:
     html = re.sub(r"(</TR>)\s*(<TD)", r"\1\n<TR>\2", html, flags=re.IGNORECASE)
     sections = []
     # What a row leaves out is as in the row above.
-    title = section = None
+    title = section = ""
     for table in bs4.BeautifulSoup(html, "html.parser")("table", border="0"):
         rows = table("tr")
         if not any(row.find("b", string="Course") for row in rows[:3]):
             continue
-        course = name = None
+        course = name = ""
         for row in rows:
             cells = [cell.text.strip() for cell in row("td")]
             if len(cells) < 7:
@@ -101,7 +101,7 @@ def parse(html: str, semester: str) -> list[Section]:
                 name = f"{title} {cells[1]}"
             section = cells[3] or section
             days, start, end = cells[4:7]
-            if not (course and course.isdigit()) or days == "TBA" or not start:
+            if not course.isdigit() or days == "TBA" or not start:
                 continue
             campus = cells[7] if len(cells) > 7 else "TBA"
             sections.append(

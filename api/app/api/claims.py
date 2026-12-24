@@ -11,9 +11,9 @@ from app.models.models import Admin, Claim, Organization, User
 from app.models.organization import create_organization
 from app.utils.auth import (
     can_manage_org,
-    current_user,
     forbidden,
     is_site_admin,
+    me,
     org_admin_record,
 )
 from scraper.tartanconnect_groups import name_key
@@ -57,7 +57,7 @@ def create_claim():
     note = _text(data.get("note"), MAX_NOTE_LENGTH)
     if not note:
         return _bad(f"note must have 1 to {MAX_NOTE_LENGTH} characters")
-    claim = Claim(user_id=current_user().id, note=note)
+    claim = Claim(user_id=me().id, note=note)
 
     db = g.db
     if data.get("org_id") is None:
@@ -102,9 +102,7 @@ def get_claims():
     if not is_site_admin():
         query = query.where(
             Claim.org_id.in_(
-                select(Admin.org_id).where(
-                    Admin.user_id == current_user().id, runs_whole_org()
-                )
+                select(Admin.org_id).where(Admin.user_id == me().id, runs_whole_org())
             )
         )
     return jsonify(
@@ -153,7 +151,7 @@ def decide_claim(claim_id: int):
         else:
             create_admin(db, org_id=claim.org_id, user_id=claim.user_id, role="admin")
     claim.status = "approved" if data["approve"] else "declined"
-    claim.decided_by = current_user().id
+    claim.decided_by = me().id
     claim.decided_at = datetime.now(timezone.utc)
     db.commit()
     return "", 204

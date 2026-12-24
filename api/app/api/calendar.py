@@ -27,7 +27,7 @@ from app.models.schedule_sections import (
     schedule_sections,
     section_of,
 )
-from app.utils.auth import current_user
+from app.utils.auth import me
 from app.utils.date import DEFAULT_TZ, parse_day
 
 log = logging.getLogger(__name__)
@@ -52,7 +52,7 @@ def get_calendar():
     schedule_id = request.args.get("schedule_id", type=int)
 
     db = g.db
-    user = current_user()
+    user = me()
     schedule = find_schedule(db, user, schedule_id)
     sections = schedule_sections(db, schedule)[0] if schedule else set()
     going = load_going(db, user.id, sections)
@@ -177,7 +177,7 @@ def put_going():
             abort(400, "day must be a date")
 
     db = g.db
-    schedule = find_schedule(db, current_user(), data.get("schedule_id"))
+    schedule = find_schedule(db, me(), data.get("schedule_id"))
     if not schedule:
         abort(404, "Schedule not found")
     for change in changes:

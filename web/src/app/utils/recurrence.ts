@@ -198,7 +198,7 @@ export function fromRule(rule: RecurrenceRule, startDate: string, timeZone: stri
   const custom = {
     frequency: rule.frequency,
     interval: rule.interval,
-    days: weekly && byDay.length ? byDay.map((code) => CODES.indexOf(code)) : base.custom.days,
+    days: weekly && byDay.length > 0 ? byDay.map((code) => CODES.indexOf(code)) : base.custom.days,
   };
   const candidates: Repeat[] = [
     ...(rule.count ? [] : (["weekly", "biweekly", "monthly"] as const)).map((choice) => ({
@@ -214,10 +214,11 @@ export function fromRule(rule: RecurrenceRule, startDate: string, timeZone: stri
   ];
 
   // Imported rules may leave out what follows from the first date, and list days in any order.
-  const plain = !byDay.length && !rule.by_month && !rule.by_month_day;
+  const plain = byDay.length === 0 && !rule.by_month && !rule.by_month_day;
   const wanted = daysOf({
     ...rule,
-    by_day: byDay.length ? [...byDay].sort((a, b) => CODES.indexOf(a) - CODES.indexOf(b)) : null,
+    by_day:
+      byDay.length > 0 ? [...byDay].sort((a, b) => CODES.indexOf(a) - CODES.indexOf(b)) : null,
   });
   return (
     candidates.find((candidate) => {

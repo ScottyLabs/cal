@@ -18,7 +18,7 @@ from app.services.google_service import (
     revoke_user_google_credentials,
     sync_google_calendar,
 )
-from app.utils.auth import current_user, public
+from app.utils.auth import me, public
 
 log = logging.getLogger(__name__)
 
@@ -117,7 +117,7 @@ def sync():
     # One sync at a time for each student. key_share lets them save changes meanwhile.
     user = db.get(
         User,
-        current_user().id,
+        me().id,
         with_for_update={"key_share": True},
         populate_existing=True,
     )
@@ -141,7 +141,7 @@ def list_calendars():
     creds = fetch_user_credentials()
     if not creds:
         abort(401, "Unauthorized")
-    ours = current_user().calendar_id
+    ours = me().calendar_id
     return jsonify([c for c in list_user_calendars(creds) if c["id"] != ours])
 
 

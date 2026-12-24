@@ -15,6 +15,7 @@ import jwt
 import pytest
 import requests
 from cryptography.hazmat.primitives.asymmetric import rsa
+from jwt.algorithms import RSAAlgorithm
 from sqlalchemy import JSON, BigInteger, create_engine, text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.ext.compiler import compiles
@@ -100,7 +101,7 @@ def attacker_key():
 
 @pytest.fixture(scope="session")
 def jwks(rsa_key):
-    jwk = json.loads(jwt.algorithms.RSAAlgorithm.to_jwk(rsa_key.public_key()))
+    jwk = json.loads(RSAAlgorithm.to_jwk(rsa_key.public_key()))
     jwk.update(kid=KID, alg="RS256", use="sig")
     return {"keys": [jwk]}
 

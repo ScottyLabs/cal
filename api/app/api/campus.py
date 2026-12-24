@@ -2,6 +2,7 @@
 
 from datetime import datetime, time, timedelta, timezone
 from itertools import groupby
+from typing import Any
 from zoneinfo import ZoneInfo
 
 from flask import Blueprint, abort, g, jsonify
@@ -238,7 +239,7 @@ def clubs():
         }
         for row in rows
     }
-    found = [
+    found: list[dict[str, Any]] = [
         {
             "id": club.id,
             "name": club.name,

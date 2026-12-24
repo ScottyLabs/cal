@@ -61,7 +61,7 @@ beforeEach(() => {
     isSignedIn: false,
     signIn,
     signOut: vi.fn(),
-  } as unknown as ReturnType<typeof auth.useAuth>);
+  });
   week = { start: "2027-01-20", events: [meeting] };
   vi.spyOn(console, "error").mockImplementation(() => undefined);
   vi.spyOn(api, "get")

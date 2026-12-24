@@ -9,6 +9,7 @@ export default function NearEnd({ onNear }: { onNear: () => void }) {
     });
     observer.observe(ref.current!);
     return () => observer.disconnect();
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- one observer for as long as the list is there
   }, []);
   return (
     <div aria-hidden className="relative">

@@ -44,7 +44,7 @@ def link(id):
 @pytest.fixture
 def run(db, agent_run):
     def run(*listings):
-        found = [], parse_events(listings)
+        found = [], parse_events(list(listings))
         tartanconnect.save(db, agent_run("tartanconnect"), found)
         db.expire_all()
 

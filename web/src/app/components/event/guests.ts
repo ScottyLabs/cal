@@ -17,4 +17,4 @@ export const toCsv = (guests: Guests) =>
 
 /** "Game night 2027-02-06.csv" */
 export const fileName = ({ title, day }: Session) =>
-  `${title.replace(/[^\p{L}\p{N} -]/gu, "").trim()} ${day}.csv`;
+  `${title.replaceAll(/[^\p{L}\p{N} -]/gu, "").trim()} ${day}.csv`;

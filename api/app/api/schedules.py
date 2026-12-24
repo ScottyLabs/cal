@@ -15,7 +15,7 @@ from app.models.going import (
 from app.models.models import Schedule, ScheduleOrg
 from app.models.schedule import find_schedule
 from app.models.schedule_sections import schedule_sections
-from app.utils.auth import current_user
+from app.utils.auth import me
 from app.utils.date import DEFAULT_TZ
 from scraper.semester import upcoming_term
 
@@ -24,7 +24,7 @@ schedules_bp = Blueprint("schedules", __name__)
 
 def _find(db, schedule_id: int) -> Schedule:
     """One of the caller. That of someone else is not there either."""
-    schedule = find_schedule(db, current_user(), schedule_id)
+    schedule = find_schedule(db, me(), schedule_id)
     if not schedule:
         abort(404, "Schedule not found")
     return schedule
@@ -45,14 +45,14 @@ def get_term():
 
 @schedules_bp.get("/schedules")
 def get_schedules():
-    mine = g.db.query(Schedule).filter_by(user_id=current_user().id)
+    mine = g.db.query(Schedule).filter_by(user_id=me().id)
     return jsonify([{"id": s.id, "name": s.name} for s in mine.order_by(Schedule.id)])
 
 
 @schedules_bp.post("/schedules")
 def create_schedule():
     db = g.db
-    schedule = Schedule(user_id=current_user().id, name=_name())
+    schedule = Schedule(user_id=me().id, name=_name())
     db.add(schedule)
     db.commit()
     return jsonify({"id": schedule.id, "name": schedule.name}), 201
@@ -63,9 +63,7 @@ def get_schedule():
     """The one with `schedule_id`, or else the first: the web app remembers one that can be gone."""
     db = g.db
     schedule_id = request.args.get("schedule_id", type=int)
-    schedule = find_schedule(db, current_user(), schedule_id) or find_schedule(
-        db, current_user()
-    )
+    schedule = find_schedule(db, me(), schedule_id) or find_schedule(db, me())
     if not schedule:
         return jsonify({"courses": [], "clubs": []})
     _, terms_by_org = schedule_sections(db, schedule)

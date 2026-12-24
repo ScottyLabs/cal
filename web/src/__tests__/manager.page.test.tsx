@@ -23,6 +23,7 @@ const CLUBS: Org[] = [
   { id: 7, name: "Origami Club", type: "CLUB" },
 ];
 const runs = (...ids: number[]) => CLUBS.filter((club) => ids.includes(club.id));
+// oxlint-disable-next-line react-hooks/rules-of-hooks -- a mock, the same everywhere
 const { replace } = useRouter();
 const open = (search = "") => {
   window.history.replaceState(null, "", `/manager${search}`);

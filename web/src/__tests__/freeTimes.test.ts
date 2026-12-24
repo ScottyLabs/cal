@@ -5,7 +5,7 @@ import type { Session } from "../app/utils/session";
 const WEEK = "2027-01-31";
 /** Everyone is free, but for these: [day, from hour, to hour, how many are left]. */
 const times = (...busy: [number, number, number, number][]) => {
-  const free = Array.from({ length: 7 }, () => Array<number>(96).fill(50));
+  const free = Array.from({ length: 7 }, () => new Array<number>(96).fill(50));
   for (const [day, from, to, left] of busy) free[day]!.fill(left, from * 4, to * 4);
   return { host: 1, start: WEEK, followers: 50, busy: free, free };
 };

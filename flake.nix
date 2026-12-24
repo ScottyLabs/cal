@@ -76,10 +76,62 @@
 
           pre-commit.settings.hooks = {
             deno-test.enable = lib.mkForce false;
-            # off until their existing backlog is fixed (431 oxlint errors, 144 ty diagnostics); deno-check also needs .scottylabs excluded first
-            oxlint.enable = lib.mkForce false;
-            ty.enable = lib.mkForce false;
-            deno-check.enable = lib.mkForce false;
+            oxlint.settings = {
+              # `deno check` covers the scripts, and knows the types of Deno
+              ignorePattern = [ "scripts/**" ];
+              allow = [
+                # for the React Compiler, which the website does not use
+                "capitalized-calls"
+                "exhaustive-effect-dependencies"
+                "globals"
+                "immutability"
+                "memo-dependencies"
+                "preserve-manual-memoization"
+                "purity"
+                "refs"
+                "set-state-in-effect"
+                "use-memo"
+                # lists and search boxes that handle the keyboard on the element around them
+                "anchor-has-content"
+                "click-events-have-key-events"
+                "no-autofocus"
+                "no-noninteractive-element-interactions"
+                "no-noninteractive-element-to-interactive-role"
+                "prefer-tag-over-role"
+                # style
+                "consistent-function-scoping"
+                "consistent-return"
+                "jsx-no-constructed-context-values"
+                "max-lines"
+                "max-lines-per-function"
+                "no-array-callback-reference"
+                "no-array-index-key"
+                "no-array-reverse"
+                "no-array-sort"
+                "no-await-in-loop"
+                "no-confusing-void-expression"
+                "no-deprecated"
+                "no-inline-comments"
+                "no-map-spread"
+                "no-misused-spread"
+                "no-new-array"
+                "no-promise-executor-return"
+                "no-shadow"
+                "no-underscore-dangle"
+                "no-unescaped-entities"
+                "no-unnecessary-type-conversion"
+                "no-unnecessary-type-parameters"
+                "no-unsafe-type-assertion"
+                "no-useless-undefined"
+                "prefer-nullish-coalescing"
+                "prefer-number-coercion"
+                "require-await"
+                "require-unicode-regexp"
+                "strict-boolean-expressions"
+                "strict-void-return"
+                "unbound-method"
+              ];
+            };
             # the dev shell exports the shared dev database as SUPABASE_DB_URL, so point the tests at the local one instead (`pitchfork start postgres-setup`)
             pytest.entry = lib.mkForce (
               lib.getExe (

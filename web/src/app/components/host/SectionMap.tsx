@@ -16,7 +16,7 @@ import { hostStyle } from "../../utils/orgColors";
 import { sectionName } from "../../utils/sections";
 import HostWeek, { BusyTimes, hoursAround, placeAt, type Size } from "./HostWeek";
 
-const WEEKEND = ["SU", "SA"];
+const WEEKEND = new Set(["SU", "SA"]);
 
 type Props = {
   orgId: number;
@@ -83,7 +83,7 @@ export default function SectionMap(props: Props) {
       to={to}
       style={hostStyle(color)}
       days={WEEKDAYS.filter(
-        (day) => !WEEKEND.includes(day) || all.some((other) => other.day === day),
+        (day) => !WEEKEND.has(day) || all.some((other) => other.day === day),
       ).map((day) => {
         const date = sunday && addDays(sunday, WEEKDAYS.indexOf(day));
         const helpToday = help

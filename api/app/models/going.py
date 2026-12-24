@@ -144,7 +144,7 @@ def how_days_repeat(days: set[date]) -> str | None:
     return "weekly" if all((day - first).days % 7 == 0 for day in days) else "other"
 
 
-def how_events_repeat(db: Session, rows) -> dict[int, str]:
+def how_events_repeat(db: Session, rows) -> dict[int, str | None]:
     """ "weekly" or "other" for the events that happen more than once, by themselves or as several events with one title. `rows`: dates of events, with the rule of each."""
     repeats = {}
     titles = {}
@@ -198,7 +198,7 @@ def who_goes(db: Session, event: Event, day: date) -> set[int]:
     if event.recurrence_rules:
         said = said.where(GoingDate.day == day)
     answers = {user_id: True for user_id in every_time}
-    answers.update(db.execute(said).all())
+    answers.update((user_id, going) for user_id, going in db.execute(said))
     return {user_id for user_id, going in answers.items() if going}
 
 

@@ -15,7 +15,7 @@ MIN_DATES = 4
 
 
 def group_series(
-    rows, repeats: dict[int, str], now: datetime
+    rows, repeats: dict[int, str | None], now: datetime
 ) -> tuple[list[dict], list[dict]]:
     """What is still to come, each with its next date and soonest first, and what is over, each with its last date and latest first. `rows`: the dates of one host in order, `repeats`: from how_events_repeat."""
     series = defaultdict(list)
@@ -86,7 +86,9 @@ def weekly_hours(rows, now: datetime) -> list[dict]:
     return sorted(hours, key=lambda h: (DAYS.index(h["days"][0]), h["start"]))
 
 
-def _to_dict(row, repeats: dict[int, str], more_dates: int, days: list[dict]) -> dict:
+def _to_dict(
+    row, repeats: dict[int, str | None], more_dates: int, days: list[dict]
+) -> dict:
     return {
         "event_id": row.event_id,
         "day": day_of(row.start_datetime, row.event_timezone).isoformat(),

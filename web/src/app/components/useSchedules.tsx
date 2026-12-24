@@ -99,6 +99,7 @@ export function useSchedules(): Schedules {
   // Also when first-run setup has just created the current schedule.
   useEffect(() => {
     if (!loading && !current && !(schedules && currentId === -1)) void load();
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- only when the schedule changes, not after each load
   }, [loading, currentId]);
 
   useEffect(() => {

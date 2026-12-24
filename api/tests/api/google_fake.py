@@ -3,6 +3,7 @@
 import json
 import re
 from email import message_from_string
+from typing import Any
 from urllib.parse import parse_qsl, unquote
 
 import httplib2
@@ -83,14 +84,14 @@ class FakeGoogle:
     # httplib2: the Calendar API
     def calendar(self, _http, uri, method="GET", body=None, headers=None, **_kwargs):
         if uri == BATCH_API:
-            return self._batch(body, headers["content-type"])
+            return self._batch(body, (headers or {})["content-type"])
         self.requests.append(uri)
         status, result = self._answer(method, uri, body)
         headers = {"status": str(status), "content-type": "application/json"}
         return httplib2.Response(headers), json.dumps(result).encode()
 
     def _batch(self, body, content_type):
-        parts = message_from_string(f"content-type: {content_type}\n\n{body}")
+        parts: Any = message_from_string(f"content-type: {content_type}\n\n{body}")
         answers = ""
         self._writes_left = self.batch_quotas.pop(0) if self.batch_quotas else None
         for part in parts.get_payload():
@@ -126,9 +127,9 @@ class FakeGoogle:
             calendar_id = self._new_id("calendar")
             self.calendars[calendar_id] = {}
             return 200, {"id": calendar_id}
-        calendar_id, event_id = re.fullmatch(
-            r"/([^/]+)/events(?:/([^/]+))?", path
-        ).groups()
+        match = re.fullmatch(r"/([^/]+)/events(?:/([^/]+))?", path)
+        assert match, path
+        calendar_id, event_id = match.groups()
         events = self.calendars.get(unquote(calendar_id))
         if events is None:
             return _error(404, "Not Found")

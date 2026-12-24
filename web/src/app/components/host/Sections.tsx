@@ -153,14 +153,14 @@ function Week({ orgId, semester, week, size, name, help, canLeave }: WeekProps) 
   const pointAt = (slot?: Slot) => {
     if (!slot || !day) return point();
     const start = startOfWeek(fromKey(day));
-    const names = slot.sections.map((section) => section.name);
+    const names = new Set(slot.sections.map((section) => section.name));
     const classes = Object.values(ranges)
       .flatMap((range) => range.sessions ?? [])
       .filter(
         (other) =>
           other.host_id === orgId &&
           other.semester === semester &&
-          names.includes(other.section!) &&
+          names.has(other.section!) &&
           startOf(other) >= start &&
           startOf(other) < addDays(start, 7),
       );

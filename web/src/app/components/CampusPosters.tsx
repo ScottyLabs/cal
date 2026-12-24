@@ -13,7 +13,7 @@ const period = (start: string) => {
   const days = daysFrom(fromKey(start), 7);
   return new Intl.DateTimeFormat("en-US", { month: "long", day: "numeric" })
     .formatRange(days[0]!, days.at(-1)!)
-    .replace(/\s*\u2013\s*/gu, " - ");
+    .replaceAll(/\s*\u2013\s*/gu, " - ");
 };
 
 /** A wall of what clubs and campus groups hold this week. Takes no space when there is nothing to show. */

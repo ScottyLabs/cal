@@ -81,7 +81,7 @@ export async function apiGet<T>(path: string, config?: AxiosRequestConfig): Prom
     const e = err as AxiosError;
     const status = e.response?.status ?? "";
     const statusText = e.response?.statusText ?? e.message;
-    throw new Error(`${status} ${statusText}`.trim());
+    throw new Error(`${status} ${statusText}`.trim(), { cause: err });
   }
 }
 
@@ -97,7 +97,7 @@ export async function apiPost<T, B = unknown>(
     const e = err as AxiosError;
     const status = e.response?.status ?? "";
     const statusText = e.response?.statusText ?? e.message;
-    throw new Error(`${status} ${statusText}`.trim());
+    throw new Error(`${status} ${statusText}`.trim(), { cause: err });
   }
 }
 
@@ -123,7 +123,7 @@ export async function apiPatch<T, B = unknown>(
     const e = err as AxiosError;
     const status = e.response?.status ?? "";
     const statusText = e.response?.statusText ?? e.message;
-    throw new Error(`${status} ${statusText}`.trim());
+    throw new Error(`${status} ${statusText}`.trim(), { cause: err });
   }
 }
 
@@ -139,14 +139,12 @@ export async function apiDelete<T = unknown>(
     const status = e.response?.status;
     const statusText = e.response?.statusText;
     const data = e.response?.data;
-    const serverMsg =
-      (data && (data.message == null || data.message === "" ? data.error : data.message)) ??
-      undefined;
+    const serverMsg = data?.message || data?.error;
 
     const parts = [status ? String(status) : undefined, statusText, serverMsg ?? e.message].filter(
       Boolean,
     );
 
-    throw new Error(parts.join(" - "));
+    throw new Error(parts.join(" - "), { cause: err });
   }
 }

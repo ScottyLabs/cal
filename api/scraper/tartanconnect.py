@@ -4,7 +4,7 @@ import logging
 import re
 from datetime import date, datetime, timedelta, timezone
 from itertools import count
-from typing import NamedTuple
+from typing import Any, NamedTuple
 
 from sqlalchemy.orm import Session
 
@@ -79,9 +79,10 @@ def read_rows() -> list[dict]:
             headers={"X-Requested-With": "XMLHttpRequest"},
         ).json()
         if not page:
-            return rows
+            break
         # With the headings of the days it is longer than PAGE_SIZE.
         rows += page
+    return rows
 
 
 def parse_events(rows: list[dict]) -> list[Post]:
@@ -90,7 +91,7 @@ def parse_events(rows: list[dict]) -> list[Post]:
         if row.get("listingSeparator") == "true":  # date headings
             continue
         # The values are p0, p1, ... in the order "fields" names them.
-        event = {
+        event: dict[str, Any] = {
             name: row.get(f"p{i}")
             for i, name in enumerate(row["fields"].split(","))
             if name

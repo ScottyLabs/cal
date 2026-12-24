@@ -11,9 +11,11 @@ export function inLanes<T extends Span>(items: T[]): Placed<T>[] {
   let cluster: Placed<T>[] = [];
   for (const item of [...items].sort((a, b) => a.start - b.start || b.end - a.end)) {
     if (!cluster.some((other) => meet(other.item, item))) cluster = [];
-    const taken = cluster.filter((other) => meet(other.item, item)).map(({ lane }) => lane);
+    const taken = new Set(
+      cluster.filter((other) => meet(other.item, item)).map(({ lane }) => lane),
+    );
     let lane = 0;
-    while (taken.includes(lane)) lane++;
+    while (taken.has(lane)) lane++;
     const added = { item, lane, lanes: 1 };
     placed.push(added);
     cluster.push(added);

@@ -25,7 +25,7 @@ export default function About({ org, size }: { org: OrgSummary; size: Size }) {
           className={`whitespace-pre-line break-words [text-wrap:pretty] ${isOpen ? "" : "line-clamp-[10]"}`}
         >
           {/* Folded, an empty line would be one less to read. */}
-          {isOpen ? description : description.replace(/\n\s*\n/gu, "\n")}
+          {isOpen ? description : description.replaceAll(/\n\s*\n/gu, "\n")}
         </p>
       )}
       {isLong && (

@@ -9,6 +9,7 @@ import type { HostStanding } from "../app/utils/types";
 import { useAuth } from "../context/AuthContext";
 import { ToastProvider } from "../context/ToastContext";
 
+// oxlint-disable-next-line react-hooks/rules-of-hooks -- a mock, the same everywhere
 const auth = useAuth();
 const post = vi.spyOn(api, "post");
 const refuse = (status: number, data: object) =>

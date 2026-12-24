@@ -8,6 +8,7 @@ port is read at startup rather than hardcoded.
 import os
 
 from gunicorn.app.base import BaseApplication
+from gunicorn.config import Config
 
 from app import create_app
 from app.services.calendar_sync import start_syncing
@@ -15,15 +16,16 @@ from app.services.scraping import start_scraping
 
 
 class StandaloneApplication(BaseApplication):
-    def __init__(self, app, options=None):
+    cfg: Config
+
+    def __init__(self, app, options: dict):
         self.application = app
-        self.options = options or {}
+        self.options = options
         super().__init__()
 
     def load_config(self):
         for key, value in self.options.items():
-            if key in self.cfg.settings and value is not None:
-                self.cfg.set(key.lower(), value)
+            self.cfg.set(key, value)
 
     def load(self):
         return self.application

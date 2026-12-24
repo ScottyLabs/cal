@@ -15,7 +15,7 @@ export const isOfficeHours = ({ title }: Pick<Session, "title">) =>
 export function helpName(sessions: Pick<Session, "title">[]) {
   if (sessions.every(isOfficeHours)) return "Office hours";
   const names = new Set(
-    sessions.map(({ title }) => title.replace(NUMBER, "").replace(/^[\s:,-]+|[\s:,-]+$/g, "")),
+    sessions.map(({ title }) => title.replace(NUMBER, "").replaceAll(/^[\s:,-]+|[\s:,-]+$/g, "")),
   );
   return names.size === 1 ? [...names][0] || "Help" : "Office hours and tutoring";
 }

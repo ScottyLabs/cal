@@ -4,7 +4,7 @@ import logging
 import re
 from html import unescape
 
-from bs4 import BeautifulSoup
+from bs4 import BeautifulSoup, Tag
 from sqlalchemy.orm import Session
 
 from app.models.models import Admin, Organization
@@ -44,6 +44,13 @@ def group_url(group_id: str) -> str:
     return f"{BASE_URL}/club_signup?club_id={group_id}"
 
 
+def _in(item: Tag, selector: str) -> Tag:
+    found = item.select_one(selector)
+    if not found:
+        raise RuntimeError(f"A group on the list has no {selector}")
+    return found
+
+
 def parse_groups(html: str) -> list[dict]:
     """Every group on the public list, once. The officers it names are left out."""
     groups = {}
@@ -51,20 +58,20 @@ def parse_groups(html: str) -> list[dict]:
         mission = item.find("p", id=_MISSION_ID)
         if not mission:  # the table header
             continue
-        group_id = _MISSION_ID.match(mission["id"]).group(1)
+        group_id = str(mission["id"]).removeprefix("club_")
         # "Tepper Graduate Organizations - Social, Educational"
-        label = " ".join(item.select_one("p.grey-element").text.split())
+        label = " ".join(_in(item, "p.grey-element").text.split())
         kind, _, categories = label.partition(" - ")
-        logo = item.select_one(".media-left img")["src"]
+        logo = str(_in(item, ".media-left img")["src"])
         if mission.strong:  # the word "Mission"
             mission.strong.decompose()
         groups[group_id] = {
             "id": group_id,
-            "name": " ".join(item.h2.text.split()),
+            "name": " ".join(_in(item, "h2").text.split()),
             "kind": kind,
             "categories": [c.strip() for c in categories.split(",") if c.strip()],
             "mission": mission.decode_contents(),
-            "website": item.select_one("a[aria-label=Website]")["href"].strip(),
+            "website": str(_in(item, "a[aria-label=Website]")["href"]).strip(),
             "logo": None if logo == NO_LOGO else BASE_URL + logo,
         }
     if not groups:

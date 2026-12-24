@@ -250,7 +250,7 @@ def find_room(event: Event, meetings: list[Meeting]) -> tuple[str | None, str | 
     )
     same = [m for m in meetings if (m.section, m.start, m.end) == name_and_times]
     [rule] = event.recurrence_rules
-    if set(rule.by_day) != {day for meeting in same for day in meeting.days}:
+    if set(rule.by_day or ()) != {day for meeting in same for day in meeting.days}:
         return None, NO_MATCH
     rooms = {meeting.room for meeting in same}
     if len(rooms) > 1:
@@ -302,7 +302,9 @@ def print_course(
         start, end = (
             time.astimezone(tz) for time in (event.start_datetime, event.end_datetime)
         )
-        days = " ".join(day for rule in event.recurrence_rules for day in rule.by_day)
+        days = " ".join(
+            day for rule in event.recurrence_rules for day in rule.by_day or ()
+        )
         print(
             f"   {event.title}, {days} {start:%H:%M}-{end:%H:%M}: "
             f"{reason or event.room}"

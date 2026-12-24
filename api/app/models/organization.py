@@ -4,7 +4,9 @@ from app.models.models import Category, Organization, User
 from app.models.user import name_of
 
 
-def create_organization(db, name: str, description: str = None, type: str = None):
+def create_organization(
+    db, name: str, description: str | None = None, type: str | None = None
+):
     """
     Create a new organization in the database.
 

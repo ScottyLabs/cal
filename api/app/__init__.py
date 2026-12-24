@@ -34,9 +34,8 @@ def create_app():
         app.config.from_object(TestingConfig)
     else:
         app.config.from_object(DevelopmentConfig)
-    app.wsgi_app = ProxyFix(
-        app.wsgi_app, x_proto=1, x_host=1
-    )  # Kennel's Caddy is in front of it
+    # Kennel's Caddy is in front of it.
+    app.wsgi_app = ProxyFix(app.wsgi_app, x_proto=1, x_host=1)  # ty: ignore[invalid-assignment]
 
     init_db()
 

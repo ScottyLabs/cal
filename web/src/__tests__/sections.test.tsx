@@ -34,6 +34,7 @@ const algebra: Course = {
 };
 
 const put = vi.spyOn(api, "put");
+// oxlint-disable-next-line react-hooks/rules-of-hooks -- a mock, the same everywhere
 const auth = useAuth() as { isSignedIn: boolean; signIn: () => void };
 let schedule: { schedule_id: number; courses: Course[]; clubs: [] };
 

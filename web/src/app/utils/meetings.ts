@@ -49,7 +49,7 @@ export function groupMeetings<T extends EventOccurrence>(events: T[]): Meeting<T
       days: listFormat.format(
         sameHours
           .map((slot) => slot.day)
-          .sort()
+          .sort((a, b) => a - b)
           .map((day) => `${DAYS[day]}s`),
       ),
       hours: sameHours[0]!.hours,

@@ -22,7 +22,7 @@ export async function fetchPublic<T>(path: string): Promise<T | undefined> {
 
 /** The title and the preview of a link that is shared. */
 export function previewOf(title: string, about?: string | null, logo?: string | null): Metadata {
-  const text = about?.replace(/\s+/g, " ").trim();
+  const text = about?.replaceAll(/\s+/g, " ").trim();
   const description =
     text && text.length > LONGEST ? `${text.slice(0, LONGEST).replace(/\s\S*$/, "")}...` : text;
   return {

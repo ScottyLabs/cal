@@ -3,7 +3,6 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { AxiosError, type AxiosResponse } from "axios";
 import ModalEventLink from "../app/components/ModalEventLink";
 import { getImport, linkCalendar, previewCalendar } from "../app/utils/api/linkedCalendars";
-import type { CategoryOrg } from "../app/utils/types";
 import { Providers } from "./test-utils";
 
 vi.mock("../app/utils/api/calendar");
@@ -14,7 +13,7 @@ const category = {
   name: "Meetings",
   org_id: "2",
   organization_name: "ScottyLabs",
-} as CategoryOrg;
+};
 const LINK = "https://calendar.google.com/calendar/ical/x/public/basic.ics";
 
 function findEvents(link: string) {

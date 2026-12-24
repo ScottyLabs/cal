@@ -11,7 +11,7 @@ import {
   type ReactNode,
 } from "react";
 import { fetchSessions, saveGoing, syncGoogle } from "~/app/utils/api/calendar";
-import { addDays, dayKey, fromKey, startOfWeek } from "~/app/utils/days";
+import { addDays, dayKey, fromKey } from "~/app/utils/days";
 import { type Change, keyOf, type Session, withChange } from "~/app/utils/session";
 import { openOf } from "~/app/utils/open";
 import { useOpen } from "~/app/hooks/useOpen";
@@ -120,6 +120,7 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
       }
       if (requests.current[key] === request) setRanges((prev) => ({ ...prev, [key]: range }));
     },
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- a change of any of them asks again
     [ready, currentScheduleId, courses, clubs, saves, visited],
   );
 

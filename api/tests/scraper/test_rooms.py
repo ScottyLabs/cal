@@ -59,7 +59,7 @@ class Handler(BaseHTTPRequestHandler):
         elif isinstance(answer, dict):
             self.wfile.write(f")]}}',\n{json.dumps(answer)}".encode())
 
-    def log_message(self, *args):
+    def log_message(self, format, *args):
         pass
 
 

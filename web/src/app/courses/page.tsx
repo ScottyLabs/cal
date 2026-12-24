@@ -57,7 +57,7 @@ export default function CoursesPage() {
   return (
     <ListPage
       title={department ? `${department} ${DEPARTMENTS[department] ?? ""}` : "Courses"}
-      detail={department ? data && courses.length : semester}
+      detail={department ? (data ? courses.length : undefined) : semester}
       back={
         department && (
           <DepartmentLink

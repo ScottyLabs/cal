@@ -8,6 +8,7 @@ several.
 
 import re
 from collections import defaultdict
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
@@ -109,7 +110,7 @@ def section_of(title: str) -> str:
     return title.split(" ", 1)[1]
 
 
-def group_sections(events: list[Event]) -> Terms:
+def group_sections(events: Iterable[Event]) -> Terms:
     """The sections of one course by semester, soonest first. `events`: from class_events."""
     terms: dict[str, dict[str, Section]] = defaultdict(dict)
     for event in events:

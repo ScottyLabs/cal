@@ -10,7 +10,6 @@ import { createEvent, deleteEvent, fetchEvent, updateEvent } from "../app/utils/
 import { getFreeTimes } from "../app/utils/api/organizations";
 import { getMyCategories } from "../app/utils/api/users";
 import type { Session } from "../app/utils/session";
-import type { CategoryOrg } from "../app/utils/types";
 import { useDraft } from "../context/DraftContext";
 import { Providers } from "./test-utils";
 
@@ -29,7 +28,7 @@ const meetings = {
   name: "Meetings",
   org_id: "2",
   organization_name: "ScottyLabs",
-} as CategoryOrg;
+};
 const social = { ...meetings, id: 6, name: "Social" };
 
 // 6 to 7 PM in Pittsburgh.
@@ -106,7 +105,7 @@ async function open(button: string) {
 }
 
 async function edit(changes: Partial<EventType> = {}) {
-  vi.mocked(fetchEvent).mockResolvedValue({ ...gbm, ...changes } as EventType);
+  vi.mocked(fetchEvent).mockResolvedValue({ ...gbm, ...changes });
   await open("Edit GBM");
   await screen.findByRole("button", { name: "Save" });
 }
@@ -407,8 +406,8 @@ describe("when followers are free", () => {
     host: 2,
     start: "2027-01-10",
     followers: 50,
-    busy: Array.from({ length: 7 }, () => Array<number>(96).fill(busy)),
-    free: Array.from({ length: 7 }, () => Array<number>(96).fill(50 - busy)),
+    busy: Array.from({ length: 7 }, () => new Array<number>(96).fill(busy)),
+    free: Array.from({ length: 7 }, () => new Array<number>(96).fill(50 - busy)),
   });
 
   it("is said to someone who hosts for a club, with better times to choose", async () => {

@@ -81,6 +81,7 @@ function Course({ course, event, day, size }: Omit<Props, "number"> & { course: 
   const isReady = dayInView !== "" && !isPage && !isMobile && !hasMeeting;
   useEffect(() => {
     if (isReady) show(terms.flatMap(({ sections }) => sections));
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- only on opening
   }, [isReady, terms]);
 
   const follow = <FollowButton orgId={org_id} name={number} primary />;

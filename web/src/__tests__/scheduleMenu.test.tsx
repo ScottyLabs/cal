@@ -51,7 +51,6 @@ function renderMenu() {
   );
 }
 
-const current = () => screen.getByRole("status", { name: "" }).textContent;
 const trigger = (name: string) => screen.findByRole("button", { name: `Schedule: ${name}` });
 
 async function choose(from: string, item: string) {

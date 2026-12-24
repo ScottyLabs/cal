@@ -16,7 +16,7 @@ from app.utils.auth import (
 people_bp = Blueprint("people", __name__)
 
 
-def _role(data: dict, otherwise: str) -> str:
+def _role(data: dict, otherwise: str | None) -> str:
     role = data.get("role") or otherwise
     if role not in ORG_ROLES:
         abort(400, f"role must be one of {list(ORG_ROLES)}")

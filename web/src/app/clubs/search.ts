@@ -26,7 +26,7 @@ export const KIND_OPTIONS = {
 const wordsOf = (text: string) =>
   text
     .normalize("NFD")
-    .replace(/[\p{M}'\u2019]/gu, "")
+    .replaceAll(/[\p{M}'\u2019]/gu, "")
     .toLowerCase()
     .split(/[^\p{L}\p{N}]+/u)
     .filter(Boolean);

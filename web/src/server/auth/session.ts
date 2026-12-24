@@ -181,7 +181,7 @@ const RETURN_TO_BASE = "http://return-to.invalid";
 
 function hasControlChars(value: string): boolean {
   for (let i = 0; i < value.length; i++) {
-    const code = value.charCodeAt(i);
+    const code = value.codePointAt(i)!;
     if (code <= 0x1f || code === 0x7f) return true;
   }
   return false;
