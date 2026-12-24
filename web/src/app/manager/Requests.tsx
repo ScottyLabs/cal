@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import Button from "@components/ui/Button";
+import { useRecountRequests } from "@components/frame/Account";
 import { LoadError } from "@components/ui/States";
 import { useToast } from "~/context/ToastContext";
 import { type Claim, decideClaim, getClaims, refusal } from "../utils/api/claims";
@@ -11,6 +12,7 @@ export default function Requests({ onApproved }: { onApproved: () => void }) {
   const [failed, setFailed] = useState(false);
   const [deciding, setDeciding] = useState<number | null>(null);
   const toast = useToast();
+  const recount = useRecountRequests();
 
   const load = useCallback(async () => {
     try {
@@ -33,6 +35,7 @@ export default function Requests({ onApproved }: { onApproved: () => void }) {
       toast({ message: refusal(err, "That could not be saved. Try again.").error });
     }
     await load();
+    recount();
     setDeciding(null);
   };
 

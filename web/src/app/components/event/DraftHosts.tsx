@@ -1,3 +1,5 @@
+import { useEffect } from "react";
+import { useDraft } from "~/context/DraftContext";
 import { useSchedule } from "~/context/ScheduleContext";
 import { useResource } from "../../hooks/useResource";
 import { shortName } from "../../utils/api/organizations";
@@ -36,6 +38,16 @@ type Props = { value?: CategoryOrg; onChange: (category?: CategoryOrg) => void }
 /** As whom: a club or course that the person runs, or themselves. Not there for someone who runs none. */
 export default function DraftHosts({ value, onChange }: Props) {
   const { data, error, retry } = useResource(getAdminCategories, "");
+  const { suggestHost } = useDraft();
+
+  // Someone who runs one club mostly hosts for it. With more of them, any would be a guess.
+  useEffect(() => {
+    const clubs = groupBy(data ?? [], ({ org_id }) => org_id)
+      .map(([first]) => first!)
+      .filter(({ organization_name: name }) => shortName(name) === name);
+    if (clubs.length === 1) suggestHost(clubs[0]!);
+  }, [data, suggestHost]);
+
   if (error) return <LoadError onRetry={retry}>Could not load the clubs you run.</LoadError>;
   // The one it was started for is there from the start.
   const categories = data ?? (value ? [value] : []);

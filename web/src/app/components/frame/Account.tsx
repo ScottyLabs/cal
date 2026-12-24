@@ -19,6 +19,8 @@ type AccountContextType = {
   canManage: boolean;
   /** How many people wait for an answer to run a club or course. */
   requests: number;
+  /** After one was answered. */
+  recount: () => void;
 };
 
 const loadClaims = async (key: string) => (key ? getClaims() : []);
@@ -33,7 +35,7 @@ export function AccountProvider({ children }: { children: ReactNode }) {
   const google = useConnectGoogle();
   const [runsSome, setRunsSome] = useState(false);
   const canManage = runsSome || dbUser?.is_site_admin === true;
-  const { data: claims } = useResource(loadClaims, canManage ? "claims" : "");
+  const { data: claims, retry: recount } = useResource(loadClaims, canManage ? "claims" : "");
   const requests = claims?.length ?? 0;
 
   useEffect(() => {
@@ -47,13 +49,17 @@ export function AccountProvider({ children }: { children: ReactNode }) {
   }, []);
 
   return (
-    <AccountContext.Provider value={{ schedules, google, canManage, requests }}>
+    <AccountContext.Provider value={{ schedules, google, canManage, requests, recount }}>
       {children}
       {schedules.dialog}
       {google.modals}
     </AccountContext.Provider>
   );
 }
+
+const nothing = () => undefined;
+
+export const useRecountRequests = () => useContext(AccountContext)?.recount ?? nothing;
 
 /** At the bottom of the sidebar. */
 export function Account() {

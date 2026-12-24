@@ -188,6 +188,26 @@ describe("a new event", () => {
     expect(screen.getByRole("button", { name: "You" })).toHaveAttribute("aria-pressed", "false");
   });
 
+  it("starts with the one club that the person runs, and keeps another choice", async () => {
+    const course = { ...meetings, id: 7, org_id: "3", organization_name: "15-122 Imperative" };
+    vi.mocked(getAdminCategories).mockResolvedValue([meetings, course]);
+    await open("Host");
+    const club = await screen.findByRole("button", { name: /ScottyLabs$/ });
+    expect(club).toHaveAttribute("aria-pressed", "true");
+
+    click("You");
+    click("Drag Friday");
+    expect(club).toHaveAttribute("aria-pressed", "false");
+  });
+
+  it("does not guess between two clubs", async () => {
+    const other = { ...meetings, id: 7, org_id: "3", organization_name: "Origami Club" };
+    vi.mocked(getAdminCategories).mockResolvedValue([meetings, other]);
+    await open("Host");
+    await screen.findByRole("button", { name: /Origami Club$/ });
+    expect(screen.getByRole("button", { name: "You" })).toHaveAttribute("aria-pressed", "true");
+  });
+
   it("goes past midnight", async () => {
     await open("Drag Thursday");
     type("Event name", "Movie night");
@@ -298,8 +318,10 @@ describe("leaving", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Discard" }));
     await waitFor(() => expect(opened()).toBe(then));
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    // The address changes just before the page does.
+    await waitFor(() => expect(screen.queryByLabelText("Event name")).not.toBeInTheDocument());
     await act(async () => click("Host"));
-    expect(field("Event name")).toHaveValue("");
+    expect(await screen.findByLabelText("Event name")).toHaveValue("");
   });
 });
 

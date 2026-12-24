@@ -37,6 +37,8 @@ type Writing = {
   first: Draft;
   /** The one that is edited, if it is not a new one. */
   event?: EventType;
+  /** Whether it was started for a host, or one was suggested. */
+  hasHost?: boolean;
 };
 
 type DraftContextType = {
@@ -50,6 +52,8 @@ type DraftContextType = {
   /** Opens an event to change it. */
   edit: (eventId: number) => Promise<void>;
   change: (change: Partial<Draft>) => void;
+  /** Hosts a new event as the club that the person runs, once that is known. They may still choose another. */
+  suggestHost: (category: CategoryOrg) => void;
   /** Forgets what was written, because it is saved. */
   done: () => void;
 };
@@ -72,7 +76,7 @@ export function DraftProvider({ children }: { children: ReactNode }) {
   const start = useCallback(
     (category?: CategoryOrg) =>
       leave(() => {
-        setWriting(asNew(newDraft(undefined, category)));
+        setWriting({ ...asNew(newDraft(undefined, category)), hasHost: !!category });
         show({ kind: "draft" });
       }),
     [show],
@@ -112,6 +116,20 @@ export function DraftProvider({ children }: { children: ReactNode }) {
   const change = useCallback(
     (next: Partial<Draft>) =>
       setWriting((prev) => prev && { ...prev, draft: { ...prev.draft, ...next } }),
+    [],
+  );
+
+  const suggestHost = useCallback(
+    (category: CategoryOrg) =>
+      setWriting((prev) => {
+        if (!prev || prev.event || prev.hasHost) return prev;
+        const { draft, first } = prev;
+        return {
+          draft: { ...draft, category },
+          first: { ...first, category },
+          hasHost: true,
+        };
+      }),
     [],
   );
 
@@ -172,8 +190,8 @@ export function DraftProvider({ children }: { children: ReactNode }) {
     [isOpen, writing],
   );
   const value = useMemo(
-    () => ({ writing, block, start, place, edit, change, done }),
-    [writing, block, start, place, edit, change, done],
+    () => ({ writing, block, start, place, edit, change, suggestHost, done }),
+    [writing, block, start, place, edit, change, suggestHost, done],
   );
 
   return (
