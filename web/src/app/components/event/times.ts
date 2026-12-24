@@ -1,0 +1,28 @@
+import { formatBlockHours, formatLongDay, formatStart } from "../../utils/calendarUtils";
+import { zoneName } from "../../utils/dateService";
+import type { PosterEvent } from "../../utils/poster";
+import { endOf, hasHours, type Session, startOf } from "../../utils/session";
+
+/** ["Saturday, February 6", "1 - 3 PM"], on the clock of the person looking, which is named for an event in another timezone. */
+export function timesOf(session: Session): [string, string] {
+  const [start, end] = [startOf(session), endOf(session)];
+  const day = formatLongDay(start);
+  if (session.all_day) {
+    const last = formatLongDay(new Date(Math.max(start.getTime(), end.getTime() - 1)));
+    return [day, last === day ? "All day" : `Until ${last}`];
+  }
+  const zone = zoneName(end);
+  const suffix = zone === zoneName(end, session.timezone) ? "" : ` ${zone}`;
+  if (hasHours(session)) return [day, formatBlockHours(start, end) + suffix];
+  return [
+    `${day}, ${formatStart(start)}`,
+    `Until ${formatLongDay(end)}, ${formatStart(end)}${suffix}`,
+  ];
+}
+
+export const posterOf = (session: Session): PosterEvent => ({
+  title: session.title,
+  start: startOf(session),
+  end: endOf(session),
+  allDay: session.all_day,
+});
