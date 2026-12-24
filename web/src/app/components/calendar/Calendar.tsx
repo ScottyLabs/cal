@@ -1,47 +1,26 @@
 "use client";
 
-import { type ReactNode, type TouchEvent, useMemo, useRef, useState } from "react";
-import { FiChevronLeft, FiChevronRight } from "react-icons/fi";
+import { type CSSProperties, type ReactNode, useMemo, useState } from "react";
 import { useCalendar, useSessions } from "~/context/CalendarContext";
 import { useSchedule } from "~/context/ScheduleContext";
 import "~/styles/calendar.css";
 import { useIsMobile } from "../../hooks/useIsMobile";
-import { formatDay, periodTitle } from "../../utils/calendarUtils";
+import { useOpen } from "../../hooks/useOpen";
+import { useRemembered } from "../../hooks/useRemembered";
+import { dayName, formatDay, formatMonthDay, periodTitle } from "../../utils/calendarUtils";
 import { addDays, dayKey, daysFrom, fromKey, monthStart, startOfWeek } from "../../utils/days";
-import { isVisible } from "../../utils/session";
-import Button from "../ui/Button";
+import { endOf, isVisible, startOf } from "../../utils/session";
 import { LoadError } from "../ui/States";
-import DayNumber, { isToday, weekday } from "./DayNumber";
-import MonthGrid, { Dots } from "./MonthGrid";
-import { sessionsOn } from "./placement";
+import CalendarBar, { type View } from "./CalendarBar";
+import DayList from "./DayList";
+import { RowsLoading } from "./DayPanel";
+import MonthGrid from "./MonthGrid";
 import TimeGrid from "./TimeGrid";
+import { useSwipe } from "./useSwipe";
+import WeekStrip from "./WeekStrip";
 
-const VIEWS = ["day", "week", "month"] as const;
-type View = (typeof VIEWS)[number];
-
-const swipe = { distance: 48, ms: 150 };
-
-/** Moves by a period when a finger goes sideways, and lets the new one slide in. */
-function useSwipe(move: (direction: 1 | -1) => void) {
-  const from = useRef({ x: 0, y: 0 });
-  return {
-    onTouchStart: ({ touches }: TouchEvent) => {
-      from.current = { x: touches[0]!.clientX, y: touches[0]!.clientY };
-    },
-    onTouchEnd: ({ changedTouches, currentTarget }: TouchEvent) => {
-      const x = changedTouches[0]!.clientX - from.current.x;
-      const y = changedTouches[0]!.clientY - from.current.y;
-      if (Math.abs(x) < swipe.distance || Math.abs(x) < 2 * Math.abs(y)) return;
-      const direction = x < 0 ? 1 : -1;
-      move(direction);
-      if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-      currentTarget.animate(
-        [{ opacity: 0, transform: `translateX(${direction * 32}px)` }, { opacity: 1 }],
-        { duration: swipe.ms, easing: "ease-out" },
-      );
-    },
-  };
-}
+/** Below this the panel leaves no room for seven days to be read. */
+const ROOM_FOR_WEEK = 1000;
 
 /** The first day of class after `day`, for a week with nothing in it. */
 function useNextClass(day: Date): Date | undefined {
@@ -54,162 +33,144 @@ function useNextClass(day: Date): Date | undefined {
   return first ? fromKey(first) : undefined;
 }
 
-/** The person's week, one day under a strip of the week on phones, or a month. */
-export default function Calendar() {
-  const { day: dayInView, goTo, host, selected } = useCalendar();
-  const { followed } = useSchedule();
-  const isMobile = useIsMobile();
-  const [chosen, setView] = useState<View>("week");
-  // A phone has room for one day; its week is the strip.
-  const view = isMobile && chosen === "week" ? "day" : chosen;
+/** Which way the calendar last went: 1 is to a later day. */
+function useDirection(day: string) {
+  const [last, setLast] = useState({ day, direction: 0 });
+  if (last.day !== day) {
+    const direction = day > last.day ? 1 : -1;
+    setLast({ day, direction: last.day ? direction : 0 });
+  }
+  return last.direction;
+}
 
-  const day = useMemo(() => fromKey(dayInView || dayKey(new Date())), [dayInView]);
-  const inMonth = view === "month";
+/** The person's week, a day in order of time on phones, or a month. */
+export default function Calendar() {
+  const { day: inView, goTo, host, selected } = useCalendar();
+  const { followed } = useSchedule();
+  const { open, close } = useOpen();
+  const isPhone = useIsMobile();
+  const isNarrow = useIsMobile(ROOM_FOR_WEEK);
+  const [chosen, setView] = useRemembered<View>("calendar.view", "week");
+  const view = isNarrow && chosen === "week" ? "day" : chosen;
+  const direction = useDirection(inView);
+
+  const day = useMemo(() => fromKey(inView || dayKey(new Date())), [inView]);
   // One day comes with its week, so that moving within the week loads nothing.
-  const first = inMonth ? monthStart(day) : startOfWeek(day);
-  const days = daysFrom(first, inMonth ? 42 : 7);
+  const first = view === "month" ? monthStart(day) : startOfWeek(day);
+  const days = daysFrom(first, view === "month" ? 42 : 7);
   const { sessions, loading, failed, retry } = useSessions(
-    dayInView && dayKey(first),
+    inView && dayKey(first),
     dayKey(addDays(first, days.length)),
   );
-
-  const visible = useMemo(
-    () =>
-      sessions.filter((session) =>
-isVisible(session, { followed, host, selected })),
+  const shown = useMemo(
+    () => sessions.filter((session) => isVisible(session, { followed, host, selected })),
     [sessions, followed, host, selected],
   );
-  const going = useMemo(() => visible.filter((session) => session.going), [visible]);
 
-  const shownDays = view === "day" ? [day] : days;
-  const isEmpty = useMemo(() => {
-    const [from, to] = [shownDays[0]!, addDays(shownDays.at(-1)!, 1)];
-    return !visible.some(
-      (s) => Date.parse(s.start) < to.getTime() && Date.parse(s.end) > from.getTime(),
-    );
-  }, [visible, view, dayInView]);
-  const nextClass = useNextClass(shownDays.at(-1)!);
+  // The strip of a phone shows the week of its day.
+  const daysShown = view === "day" && !isPhone ? [day] : days;
+  const isEmpty = !shown.some(
+    (session) =>
+      startOf(session) < addDays(daysShown.at(-1)!, 1) && endOf(session) > daysShown[0]!,
+  );
+  const nextClass = useNextClass(daysShown.at(-1)!);
 
-  const step = (direction: 1 | -1, by: View = isMobile && !inMonth ? "week" : view) => {
-    if (by === "month") goTo(new Date(day.getFullYear(), day.getMonth() + direction, 1));
-    else goTo(addDays(day, direction * (by === "week" ? 7 : 1)));
+  const step = (by: View) => (way: 1 | -1) => {
+    if (by === "month") goTo(new Date(day.getFullYear(), day.getMonth() + way, 1));
+    else goTo(addDays(day, way * (by === "week" ? 7 : 1)));
   };
+  const isPhoneDay = isPhone && view === "day";
+  const swipe = useSwipe(step(view));
   const openDay = (date: Date) => {
     goTo(date);
     setView("day");
   };
-  const period = isMobile && !inMonth ? "week" : view;
-  const swipeStrip = useSwipe((direction) => step(direction));
-  const swipeBody = useSwipe((direction) => step(direction, view));
+  /** Beside the calendar, in place of what is open. */
+  const showDay = (date: Date) => {
+    goTo(date);
+    if (open) close();
+  };
+
+  if (!inView) return null;
 
   let body: ReactNode;
   if (failed) {
     body = (
-      <div className="px-6">
+      <div className="px-[22px] max-md:px-[18px]">
         <LoadError onRetry={retry}>Could not load your calendar.</LoadError>
       </div>
     );
-  } else if (inMonth) {
-    body = <MonthGrid days={days} month={day.getMonth()} sessions={visible} onDay={openDay} />;
+  } else if (view === "month") {
+    body = <MonthGrid days={days} month={day.getMonth()} sessions={shown} onDay={openDay} />;
+  } else if (isPhoneDay) {
+    body = (
+      <div key={inView} className="slides h-full overflow-y-auto px-[18px] pb-10 pt-2">
+        {loading ? <RowsLoading /> : <DayList day={day} sessions={sessions} />}
+      </div>
+    );
   } else {
     body = (
       <TimeGrid
-        key={view}
-        days={shownDays}
-        sessions={visible}
-        withHeader={!isMobile}
-        onDay={openDay}
+        days={view === "day" ? [day] : days}
+        shown={shown}
+        all={sessions}
+        isLoading={loading}
+        onDay={showDay}
       />
     );
   }
 
-  return (
-    <div className="flex h-full flex-col">
-      <div className="flex h-14 flex-shrink-0 items-center gap-1 px-4 md:h-[72px] md:px-6">
-        <Button
-          variant="outline"
-          className="max-md:order-3 max-md:h-10 md:mr-2"
-          onClick={() => goTo(new Date())}
+  const nothing = isEmpty && !loading && !failed && (
+    <p className="mx-auto w-fit rounded-[7px] bg-surface px-3 py-2 text-muted">
+      Nothing in your {isPhoneDay ? "week" : view}
+      {nextClass && (
+        <button
+          type="button"
+          className="ml-2 font-semibold text-ink underline underline-offset-2"
+          onClick={() => goTo(nextClass)}
         >
-          Today
-        </Button>
-        {([-1, 1] as const).map((direction) => (
-          <Button
-            key={direction}
-            variant="quiet"
-            size="icon"
-            className={`max-md:h-11 ${direction < 0 ? "max-md:-ml-2" : ""}`}
-            aria-label={`${direction < 0 ? "Previous" : "Next"} ${period}`}
-            onClick={() => step(direction)}
-          >
-            {direction < 0 ? <FiChevronLeft size={18} /> : <FiChevronRight size={18} />}
-          </Button>
-        ))}
-        <h2
-          aria-live="polite"
-          className="ml-1 flex-1 truncate text-base font-medium md:ml-2 md:text-lg"
-        >
-          {dayInView &&
-            (view !== "week"
-              ? periodTitle(day, addDays(day, 1), isMobile ? "short" : "long")
-              : periodTitle(first, addDays(first, 7)))}
-        </h2>
-        <div
-          role="group"
-          aria-label="View"
-          className="flex rounded-lg border border-line p-0.5 max-md:order-4 max-md:ml-1"
-        >
-          {VIEWS.filter((option) => !isMobile || option !== "week").map((option) => (
-            <button
-              key={option}
-              type="button"
-              aria-pressed={option === view}
-              className="h-[34px] rounded-md px-3 text-[13px] font-medium capitalize text-muted transition-colors hover:text-ink aria-pressed:bg-fill-strong aria-pressed:text-ink md:h-[30px]"
-              onClick={() => setView(option)}
-            >
-              {option}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {isMobile && !inMonth && (
-        <div className="flex flex-shrink-0 px-2 pb-1.5" {...swipeStrip}>
-          {days.map((date) => {
-            const isShown = dayKey(date) === dayKey(day);
-            return (
-              <button
-                key={dayKey(date)}
-                type="button"
-                aria-label={formatDay(date)}
-                aria-current={isShown ? "date" : undefined}
-                className="flex h-[68px] flex-1 flex-col items-center gap-1 rounded-lg text-xs text-muted"
-                onClick={() => goTo(date)}
-              >
-                {weekday(date)}
-                <DayNumber date={date} selected={isShown} className="h-8 min-w-8 text-base" />
-                <Dots sessions={sessionsOn(going, date)} />
-              </button>
-            );
-          })}
-        </div>
+          Classes start {formatDay(nextClass)}
+        </button>
       )}
+    </p>
+  );
 
-      <div className="relative min-h-0 flex-1 touch-pan-y" {...swipeBody}>
-        {dayInView && body}
-        {isEmpty && dayInView && !loading && !failed && (
-          <p className="absolute inset-x-0 top-1/3 z-10 mx-auto w-fit rounded-lg bg-surface px-3 py-2 text-center text-sm text-muted">
-            {view === "day" && isToday(day) ? "Nothing today." : `Nothing this ${view}.`}{" "}
-            {nextClass && (
-              <button
-                type="button"
-                className="font-medium text-ink underline hover:underline max-md:block"
-                onClick={() => goTo(nextClass)}
-              >
-                Classes start {formatDay(nextClass)}
-              </button>
-            )}
-          </p>
+  return (
+    <div
+      className="flex h-full flex-col overflow-hidden"
+      style={{ "--direction": direction } as CSSProperties}
+    >
+      <CalendarBar
+        title={
+          isPhoneDay
+            ? [dayName(day, new Date()), formatMonthDay(day)]
+            : view === "week"
+              ? periodTitle(first, addDays(first, 7))
+              : periodTitle(day, addDays(day, 1))
+        }
+        view={view}
+        views={isNarrow ? ["day", "month"] : ["day", "week", "month"]}
+        isPhone={isPhone}
+        onView={setView}
+        onStep={step(view)}
+        onToday={() => goTo(new Date())}
+      />
+      {isPhoneDay && (
+        <WeekStrip
+          days={days}
+          day={inView}
+          sessions={sessions}
+          onDay={goTo}
+          onWeek={step("week")}
+        />
+      )}
+      {isPhoneDay && nothing}
+      <div className="relative min-h-0 flex-1 touch-pan-y" {...swipe}>
+        {body}
+        {!isPhoneDay && nothing && (
+          <div className="pointer-events-none absolute inset-x-0 top-1/3 z-10 [&>*]:pointer-events-auto">
+            {nothing}
+          </div>
         )}
       </div>
     </div>
