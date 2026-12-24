@@ -57,7 +57,7 @@ export default function SessionBlock({ sessions, shape, style }: Props) {
         .filter(Boolean)
         .join(", ")}
       aria-current={selected && keys.includes(keyOf(selected)) ? "true" : undefined}
-      data-pointed={pointed && keys.includes(pointed) ? "" : undefined}
+      data-pointed={keys.some((key) => pointed.includes(key)) ? "" : undefined}
       title={[title, hours].filter(Boolean).join(", ")}
       onClick={(e) => select(session, e.currentTarget.getBoundingClientRect())}
     >

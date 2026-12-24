@@ -47,13 +47,13 @@ export default function EventRow({ session, label, title, children, overlap }: P
   const name = title ?? titleOf(session);
   const key = keyOf(session);
   const lastDay = lastDayOf(session);
-  const isOpen = pointed === key || (selected && keyOf(selected) === key);
+  const isOpen = pointed.includes(key) || (selected && keyOf(selected) === key);
 
   return (
     <li
       className={`-mx-2 flex items-start gap-3 rounded-lg px-2 py-2 ${isOpen ? "bg-fill" : ""}`}
       onMouseEnter={() => point(session)}
-      onMouseLeave={() => point(null)}
+      onMouseLeave={() => point()}
     >
       <button
         type="button"
@@ -61,7 +61,7 @@ export default function EventRow({ session, label, title, children, overlap }: P
         className="group flex min-w-0 flex-1 items-start gap-3 rounded-md text-left"
         onClick={(e) => select(session, e.currentTarget.getBoundingClientRect())}
         onFocus={() => point(session)}
-        onBlur={() => point(null)}
+        onBlur={() => point()}
       >
         {label && (
           <span className="w-[70px] flex-shrink-0 pt-px text-[13px] leading-5 text-muted">

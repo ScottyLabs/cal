@@ -73,12 +73,12 @@ function TermSections({
     [sections, courses, orgId],
   );
 
-  /** Highlights its first class in the week the calendar shows. */
+  /** Highlights its classes in the week the calendar shows. */
   const pointAt = (name: string) => {
     const week = startOfWeek(fromKey(day));
-    const session = Object.values(ranges)
+    const classes = Object.values(ranges)
       .flatMap((range) => range.sessions ?? [])
-      .find(
+      .filter(
         (other) =>
           other.host_id === orgId &&
           other.semester === semester &&
@@ -86,7 +86,7 @@ function TermSections({
           startOf(other) >= week &&
           startOf(other) < addDays(week, 7),
       );
-    point(session ?? null);
+    point(...classes);
   };
 
   const pick = (section: ClassSection) => {
@@ -147,9 +147,9 @@ function TermSections({
                             className={`${PILL} transition-colors ${isChosen ? CHOSEN : "border-line hover:bg-fill"}`}
                             onClick={() => pick(section)}
                             onMouseEnter={() => pointAt(name)}
-                            onMouseLeave={() => point(null)}
+                            onMouseLeave={() => point()}
                             onFocus={() => pointAt(name)}
-                            onBlur={() => point(null)}
+                            onBlur={() => point()}
                           >
                             {name}
                           </button>

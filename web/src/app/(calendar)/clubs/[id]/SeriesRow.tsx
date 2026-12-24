@@ -21,13 +21,13 @@ export default function SeriesRow({ series, session, overlap }: Props) {
   const { title, location, more_dates } = series;
   const usual = usualTimes(series);
   const key = session && keyOf(session);
-  const isOpen = key && (pointed === key || (selected && keyOf(selected) === key));
+  const isOpen = key && (pointed.includes(key) || (selected && keyOf(selected) === key));
 
   return (
     <li
       className={`-mx-2 rounded-lg px-2 py-2 text-[13px] leading-5 text-muted ${isOpen ? "bg-fill" : ""}`}
       onMouseEnter={() => session && point(session)}
-      onMouseLeave={() => point(null)}
+      onMouseLeave={() => point()}
     >
       <h3 className="break-words text-sm font-medium text-ink">
         {session ? (
@@ -37,7 +37,7 @@ export default function SeriesRow({ series, session, overlap }: Props) {
             className="rounded-md text-left underline-offset-2 hover:underline"
             onClick={(e) => select(session, e.currentTarget.getBoundingClientRect())}
             onFocus={() => point(session)}
-            onBlur={() => point(null)}
+            onBlur={() => point()}
           >
             {title}
           </button>

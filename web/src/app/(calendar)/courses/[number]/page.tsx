@@ -18,7 +18,7 @@ import { getCourse } from "../../../utils/api/organizations";
 import { formatBlockHours, formatDay } from "../../../utils/calendarUtils";
 import { addDays, dayKey } from "../../../utils/days";
 import { choiceOf, isUndecided, semesterName } from "../../../utils/sections";
-import { endOf, keyOf, type Session, startOf } from "../../../utils/session";
+import { endOf, keyOf, nameOf, type Session, startOf } from "../../../utils/session";
 import type { CourseSummary } from "../../../utils/types";
 
 const WEEKS_AHEAD = 4;
@@ -64,7 +64,7 @@ function Help({ courseId }: { courseId: number }) {
           label={dayLabel(startOf(session), now)}
           title={formatBlockHours(startOf(session), endOf(session))}
         >
-          {session.title}, {placeOf(session)}
+          {session.title.replace(`${nameOf(session)} `, "")}, {placeOf(session)}
         </EventRow>
       ))}
       {!all && help.length > SHOWN && (

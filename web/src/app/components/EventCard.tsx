@@ -93,7 +93,7 @@ function OtherTimes({ session, sessions }: { session: Session; sessions: Session
 
   const move = (to: Session) => {
     if (session.going) void go({ session, going: false }, { session: to, going: true });
-    point(null);
+    point();
     select(to);
   };
 
@@ -110,9 +110,9 @@ function OtherTimes({ session, sessions }: { session: Session; sessions: Session
               className="flex w-full items-baseline gap-2 rounded-lg px-2 py-1.5 text-left text-[13px] hover:bg-fill max-md:py-3"
               onClick={() => move(first!)}
               onMouseEnter={() => point(first!)}
-              onMouseLeave={() => point(null)}
+              onMouseLeave={() => point()}
               onFocus={() => point(first!)}
-              onBlur={() => point(null)}
+              onBlur={() => point()}
             >
               <span>
                 {weekday(startOf(first!))}, {formatBlockHours(startOf(first!), endOf(first!))}

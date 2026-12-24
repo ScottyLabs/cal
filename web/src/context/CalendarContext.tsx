@@ -48,9 +48,10 @@ type CalendarContextType = {
   /** Opens its card, next to `anchor` when it is not on the calendar. */
   select: (session: Session | null, anchor?: DOMRect) => void;
   anchor: DOMRect | null;
-  /** The key of the one that is pointed at in a list. */
-  pointed: string | null;
-  point: (session: Session | null) => void;
+  /** The keys of what is pointed at in a list. */
+  pointed: string[];
+  /** Highlights these on the calendar, or nothing. */
+  point: (...sessions: Session[]) => void;
 };
 
 const CalendarContext = createContext<CalendarContextType | null>(null);
@@ -77,7 +78,7 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
   const [showHelp, setShowHelpState] = useState(true);
   const [selected, setSelected] = useState<Session | null>(null);
   const [anchor, setAnchor] = useState<DOMRect | null>(null);
-  const [pointed, setPointed] = useState<string | null>(null);
+  const [pointed, setPointed] = useState<string[]>([]);
   // The last request for each range. A change empties it, so that an answer from before it is thrown away.
   const requests = useRef<Record<string, object>>({});
   const saving = useRef(Promise.resolve());
@@ -184,7 +185,7 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
     if (session) setDay(dayKey(startOf(session)));
   }, []);
 
-  const point = useCallback((session: Session | null) => setPointed(session && keyOf(session)), []);
+  const point = useCallback((...sessions: Session[]) => setPointed(sessions.map(keyOf)), []);
 
   // The open one with the latest answer about it.
   const current = useMemo(() => {
