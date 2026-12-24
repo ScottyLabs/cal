@@ -1,0 +1,314 @@
+/* The page of a course or club. Its parts follow each other as in the panel, and stand side by side where there is room. */
+.host-page {
+  container-type: inline-size;
+}
+
+.host-inner {
+  @apply px-[18px] pb-10;
+}
+
+.host-header {
+  @apply flex flex-wrap items-end gap-4 pb-[22px] pt-1;
+}
+
+.host-title {
+  font-size: 54px;
+  line-height: 52px;
+  font-weight: 750;
+  font-stretch: 80%;
+  letter-spacing: -0.03em;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+
+.host-title-m {
+  font-size: 42px;
+  line-height: 42px;
+}
+
+.host-title-s {
+  font-size: 31px;
+  line-height: 33px;
+}
+
+.host-title-number {
+  font-size: 88px;
+  line-height: 72px;
+  font-weight: 700;
+  font-stretch: 74%;
+  @apply whitespace-nowrap;
+}
+
+.host-subtitle {
+  @apply mt-3 text-[17px] leading-[22px];
+}
+
+.host-columns {
+  @apply grid grid-cols-[minmax(0,1fr)] gap-7 pb-5;
+}
+
+.host-aside {
+  @apply grid grid-cols-[minmax(0,1fr)] content-start gap-5;
+}
+
+.host-aside > * {
+  @apply border-t border-ink pt-2 text-[13.5px] leading-[19px] text-muted;
+}
+
+.host-aside h2 {
+  @apply mb-[3px] text-[13px] text-faint;
+}
+
+.host-aside strong {
+  @apply block text-[15px] font-semibold leading-5 text-ink;
+}
+
+.host-aside strong.num {
+  @apply text-[30px] font-bold leading-8;
+}
+
+.host-posters {
+  @apply grid grid-cols-2 gap-x-3.5 gap-y-4;
+}
+
+@container (min-width: 720px) {
+  .host-posters {
+    grid-template-columns: repeat(auto-fill, minmax(158px, 1fr));
+  }
+
+  .host-inner {
+    @apply px-10;
+  }
+
+  .host-header {
+    @apply flex-nowrap gap-6 pb-[34px] pt-3.5;
+  }
+
+  .host-follow {
+    @apply ml-auto w-[150px] flex-shrink-0;
+  }
+
+  .host-title {
+    font-size: 104px;
+    line-height: 92px;
+  }
+
+  .host-title-m {
+    font-size: 72px;
+    line-height: 70px;
+  }
+
+  .host-title-s {
+    font-size: 48px;
+    line-height: 50px;
+  }
+
+  .host-title-number {
+    font-size: 148px;
+    line-height: 116px;
+    margin-left: -5px;
+  }
+
+  .host-subtitle {
+    @apply text-[21px] leading-[26px];
+  }
+
+  .host-columns {
+    grid-template-columns: minmax(0, 1fr) 230px;
+    @apply gap-11;
+  }
+}
+
+/* The hours of some days next to each other, small as a map. --hours of them, each as high as --hour. */
+.week {
+  --hour: 21px;
+  display: grid;
+  grid-template-columns: 24px repeat(var(--days), minmax(0, 1fr));
+  column-gap: 3px;
+}
+
+.week-day-name {
+  @apply pb-1.5 text-center text-[11.5px] leading-[18px] text-faint;
+}
+
+.week-hours,
+.week-day {
+  height: calc(var(--hours) * var(--hour));
+  @apply relative;
+}
+
+.week-day {
+  background: repeating-linear-gradient(
+    rgb(var(--ink) / 0.09) 0 1px,
+    transparent 1px calc(2 * var(--hour))
+  );
+}
+
+.week-hour {
+  top: calc(var(--at) * var(--hour));
+  font-stretch: 85%;
+  @apply absolute -mt-1 whitespace-nowrap text-[10.5px] leading-[10px] text-faint;
+}
+
+/* --at and --length are hours, --lane of --lanes is its place beside others, and --help is 1 while there is help. */
+.week-block {
+  --room: calc(100% / var(--lanes));
+  top: calc(var(--at) * var(--hour));
+  height: calc(var(--length) * var(--hour) - 1px);
+  left: calc(var(--lane) * var(--room));
+  width: calc(var(--room) - var(--help) * 15px);
+  background: rgb(var(--surface));
+  color: color-mix(in oklab, var(--host) 60%, var(--toward));
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--host) 55%, rgb(var(--surface)));
+  font-stretch: 80%;
+  font-weight: 650;
+  @apply absolute flex items-center justify-center overflow-hidden whitespace-nowrap rounded-[3px] text-xs leading-none transition-colors duration-100 max-md:text-[13px];
+}
+
+button.week-block:hover,
+a.week-block:hover,
+.week-block[aria-expanded="true"] {
+  background: color-mix(in oklab, var(--host) 22%, rgb(var(--surface)));
+}
+
+.week-block.is-taken {
+  @apply bg-fill text-faint shadow-none;
+}
+
+.week-block.is-taken:hover,
+.week-block.is-taken[aria-expanded="true"] {
+  @apply bg-fill-strong text-ink;
+}
+
+.week-block.is-yours,
+.week-block.is-yours:hover {
+  background: var(--host);
+  color: var(--on-host);
+  @apply shadow-none;
+}
+
+/* The ring of the keyboard is a shadow too. */
+.week-block:focus-visible {
+  @apply z-10 ring-2 ring-ink ring-offset-1;
+}
+
+/* Help to drop in to: a bracket at the side of the day. */
+.week-help {
+  top: calc(var(--at) * var(--hour));
+  height: calc(var(--length) * var(--hour) - 1px);
+  border: 1.5px solid color-mix(in oklab, var(--host) 60%, rgb(var(--surface)));
+  border-left: 0;
+  @apply absolute right-0 w-[13px];
+}
+
+.week-help span,
+.week-busy {
+  @apply hidden;
+}
+
+.week-large {
+  grid-template-columns: 34px repeat(var(--days), minmax(0, 1fr));
+}
+
+.week-large .week-day {
+  background: repeating-linear-gradient(rgb(var(--ink) / 0.09) 0 1px, transparent 1px var(--hour));
+}
+
+.week-large .week-day-name {
+  @apply pb-2 text-left leading-5 text-muted;
+}
+
+.week-day-name b {
+  @apply block text-sm font-semibold text-ink;
+}
+
+.week-day-name.is-today,
+.week-day-name.is-today b {
+  @apply font-bold text-now;
+}
+
+.week-large .week-hour {
+  font-stretch: 100%;
+  @apply right-[3px] -mt-1.5 text-[9.5px] leading-3;
+}
+
+.week-large .week-block {
+  height: calc(var(--length) * var(--hour) - 2px);
+  width: calc(var(--room) - 2px - var(--help) * 9px);
+  @apply flex-col items-start justify-start rounded px-1 py-0.5 text-left text-[13px] leading-[15px];
+}
+
+.week-large .week-title {
+  overflow-wrap: anywhere;
+  hyphens: auto;
+  font-stretch: 70%;
+  @apply whitespace-normal text-[10px] leading-[11px];
+}
+
+.week-large .week-time {
+  @apply hidden;
+}
+
+.week-large .week-block.is-taken:not(:hover, [aria-expanded="true"]) {
+  @apply bg-transparent;
+}
+
+.week-large .week-help {
+  top: calc(var(--at) * var(--hour) + 1px);
+  height: calc(var(--length) * var(--hour) - 3px);
+  @apply right-0.5 w-[5px];
+}
+
+.week-large .week-help span {
+  color: color-mix(in oklab, var(--host) 62%, var(--toward));
+  font-stretch: 80%;
+  @apply absolute right-[7px] top-0.5 block whitespace-nowrap text-[10px] leading-[13px];
+}
+
+.week-large .week-busy {
+  top: calc(var(--at) * var(--hour));
+  height: calc(var(--length) * var(--hour) - 2px);
+  font-stretch: 80%;
+  @apply absolute left-0 right-0.5 flex items-end justify-end overflow-hidden rounded bg-fill px-[7px] py-1 text-right text-[0px] leading-[14px] text-faint;
+}
+
+.week-day.is-past > * {
+  @apply opacity-50;
+}
+
+@container (min-width: 720px) {
+  .week-large {
+    grid-template-columns: 48px repeat(var(--days), minmax(0, 1fr));
+    column-gap: 5px;
+  }
+
+  .week-large .week-day-name {
+    @apply text-[13px];
+  }
+
+  .week-day-name b {
+    @apply inline text-[13px];
+  }
+
+  .week-large .week-hour {
+    @apply right-1.5 text-[11px];
+  }
+
+  .week-large .week-block {
+    @apply px-2 py-[3px] text-base leading-[19px];
+  }
+
+  .week-large .week-title {
+    font-stretch: 90%;
+    @apply text-[12.5px] leading-4;
+  }
+
+  .week-large .week-time {
+    @apply block whitespace-normal text-xs font-normal leading-4 opacity-90;
+  }
+
+  .week-large .week-help span,
+  .week-large .week-busy {
+    @apply text-[11.5px];
+  }
+}

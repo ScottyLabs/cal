@@ -3,11 +3,17 @@
 import type { ReactNode } from "react";
 import { useCalendar } from "~/context/CalendarContext";
 import { formatDay } from "../utils/calendarUtils";
-import GoButton from "./GoButton";
-import { useOpen } from "../hooks/useOpen";
 import { openOf } from "../utils/open";
 import { placeText } from "../utils/places";
 import { endOf, hasHours, keyOf, nameOf, type Session, startOf, titleOf } from "../utils/session";
+import GoButton from "./GoButton";
+import OpenLink from "./OpenLink";
+
+/** Of an event that is not over on the day it starts. */
+function lastDayOf(session: Session) {
+  const last = formatDay(new Date(endOf(session).getTime() - 1));
+  return !hasHours(session) && last !== formatDay(startOf(session)) ? last : undefined;
+}
 
 type Props = {
   session: Session;
@@ -18,17 +24,21 @@ type Props = {
   children?: ReactNode;
   /** What the person goes to at that time. */
   overlap?: Session;
+  insteadOf?: Session;
+  /** Off where the calendar would not show it afterwards. */
+  canGo?: boolean;
 };
 
-/** Of an event that is not over on the day it starts. */
-function lastDayOf(session: Session) {
-  const last = formatDay(new Date(endOf(session).getTime() - 1));
-  return !hasHours(session) && last !== formatDay(startOf(session)) ? last : undefined;
-}
-
 /** One date of an event in a list. Pointing at it shows it on the calendar, and opening it opens its card. */
-export default function EventRow({ session, label, title, children, overlap }: Props) {
-  const { show } = useOpen();
+export default function EventRow({
+  session,
+  label,
+  title,
+  children,
+  overlap,
+  insteadOf,
+  canGo = true,
+}: Props) {
   const { point, pointed, selected } = useCalendar();
   const name = title ?? titleOf(session);
   const key = keyOf(session);
@@ -37,33 +47,36 @@ export default function EventRow({ session, label, title, children, overlap }: P
 
   return (
     <li
-      className={`-mx-2 flex items-start gap-3 rounded-lg px-2 py-2 ${isOpen ? "bg-fill" : ""}`}
+      className="flex"
       onMouseEnter={() => point(session)}
       onMouseLeave={() => point()}
+      onFocus={() => point(session)}
+      onBlur={() => point()}
     >
-      <button
-        type="button"
-        data-keys={key}
-        className="group flex min-w-0 flex-1 items-start gap-3 rounded-md text-left"
-        onClick={() => show(openOf(session))}
-        onFocus={() => point(session)}
-        onBlur={() => point()}
+      {label && (
+        <span className="w-[46px] flex-shrink-0 whitespace-pre-line pt-[9px] text-xs leading-[18px] text-faint [font-stretch:90%]">
+          {label}
+        </span>
+      )}
+      <div
+        className={`flex min-w-0 flex-1 items-center gap-[11px] rounded-[5px] ${isOpen ? "bg-fill" : "hover:bg-fill"}`}
       >
-        {label && (
-          <span className="w-[70px] flex-shrink-0 pt-px text-[13px] leading-5 text-muted">
-            {label}
-          </span>
-        )}
-        <span className="min-w-0 flex-1 break-words text-[13px] leading-5 text-muted">
-          <span className="block text-sm font-medium leading-5 text-ink group-hover:underline group-hover:underline-offset-2">
+        <OpenLink
+          to={openOf(session)}
+          data-keys={key}
+          className="min-w-0 flex-1 break-words rounded-[5px] py-2 pl-2.5 text-[12.5px] leading-4 text-muted max-md:text-[13.5px] max-md:leading-[17px]"
+        >
+          <span className="block text-[13.5px] font-semibold leading-[17px] text-ink max-md:text-[15px] max-md:leading-[18px]">
             {name}
           </span>
           {children ?? [session.host, placeText(session.location)].filter(Boolean).join(", ")}
           {lastDay && <span className="block">Until {lastDay}</span>}
-          {overlap && <span className="block text-ink">Overlaps {nameOf(overlap)}</span>}
-        </span>
-      </button>
-      {endOf(session) > new Date() && <GoButton session={session} name={name} />}
+          {overlap && <span className="block text-now">Overlaps {nameOf(overlap)}</span>}
+        </OpenLink>
+        {canGo && endOf(session) > new Date() && (
+          <GoButton session={session} name={name} insteadOf={insteadOf} />
+        )}
+      </div>
     </li>
   );
 }

@@ -110,3 +110,14 @@ export function usualTimes({ usual_days, start_datetime, event_timezone }: Serie
     return group[0]!.time ? `${days}, ${group[0]!.time}` : days;
   });
 }
+
+/** "every week", "most Mondays" or "12 more dates", with the time where it is not that of the next date. */
+export function rhythmOf(series: Series) {
+  if (series.repeats === "weekly") return "every week";
+  const time = `, ${formatStart(new Date(series.start_datetime))}`;
+  const usual = usualTimes(series).map((text) => text.replace(time, "").replace("Most", "most"));
+  if (usual.length > 0) return usual.join(", ");
+  return series.more_dates > 0
+    ? `${series.more_dates} more ${series.more_dates === 1 ? "date" : "dates"}`
+    : undefined;
+}

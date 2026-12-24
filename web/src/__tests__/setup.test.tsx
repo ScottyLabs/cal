@@ -41,6 +41,7 @@ const section = (name: string): ClassSection => ({
       days: ["TU"],
       start_datetime: `${FIRST_CLASS}T15:00:00Z`,
       end_datetime: `${FIRST_CLASS}T15:50:00Z`,
+      room: null,
     },
   ],
 });
@@ -252,7 +253,9 @@ it("opens the sections of a course that was just added, and shows them in their 
   press("15-122: Choose a section");
   const row = screen.getByRole("button", { name: "Unfollow 15-122" }).closest("li")!;
   const put = vi.spyOn(api, "put").mockResolvedValue({ data: {} });
-  fireEvent.click(within(row).getByRole("button", { name: /^Section B/ }));
+  // Both meet at the same time, so the map asks which one.
+  fireEvent.click(within(row).getByRole("button", { name: /^Sections A, B/ }));
+  fireEvent.click(within(row).getByRole("button", { name: "Choose: Section B" }));
   await waitFor(() =>
     expect(put).toHaveBeenCalledWith("/schedule/5/courses/1/section", {
       semester: "Spring_27",

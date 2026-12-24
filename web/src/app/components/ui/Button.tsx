@@ -5,6 +5,8 @@ const VARIANTS = {
   primary: "bg-ink font-semibold text-surface hover:opacity-85",
   neutral: "bg-fill font-semibold text-ink hover:bg-fill-strong",
   outline: "font-semibold text-ink shadow-[inset_0_0_0_1px_rgb(var(--ink)/0.16)] hover:bg-fill",
+  /** Is on, in the color of its host: see hostStyle. */
+  host: "host-tint font-semibold hover:opacity-85",
   /** Confirms something that cannot be undone. */
   danger: "bg-now font-semibold text-white hover:opacity-90",
   /** In a toolbar. */

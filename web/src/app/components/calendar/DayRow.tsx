@@ -7,7 +7,6 @@ import { hostStyle } from "../../utils/orgColors";
 import { placeText } from "../../utils/places";
 import { belongsTo, endOf, hasHours, type Session, startOf } from "../../utils/session";
 import GoButton from "../GoButton";
-import { buttonClass } from "../ui/Button";
 import { ClubLogo, CourseNumber } from "../host/HostMark";
 import OpenLink from "../OpenLink";
 import { courseNumber, fullName, helpName, hoursOf } from "./names";
@@ -106,16 +105,7 @@ export default function DayRow({ sessions, time, isSameTime, overlap }: Props) {
             )}
           </span>
         </OpenLink>
-        {canGo && session.guest_list && !going && (
-          <OpenLink
-            to={openOf(session)}
-            className={buttonClass({ variant: "go", size: "go" })}
-            aria-label={`Sign up for ${name}`}
-          >
-            Sign up
-          </OpenLink>
-        )}
-        {canGo && (!session.guest_list || going) && (
+        {canGo && (
           // What the person goes to says so by its color. The keyboard keeps its place, and a way back.
           <span className={going ? "sr-only focus-within:not-sr-only" : "contents"}>
             <GoButton session={session} name={name} />

@@ -168,6 +168,8 @@ export interface SectionMeeting {
   days: Weekday[];
   start_datetime: string;
   end_datetime: string;
+  /** "GHC 4401", when it is known and the person is signed in. */
+  room: string | null;
 }
 
 export interface ClassSection {

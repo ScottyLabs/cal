@@ -1,0 +1,39 @@
+import { dayName, helpKinds, helpOnDays, otherZone } from "../../utils/courseWeek";
+import { formatMinutes } from "../../utils/dateService";
+import { groupBy } from "../../utils/helpers";
+import { placeText } from "../../utils/places";
+import type { HelpHours } from "../../utils/types";
+import Fact from "./Fact";
+import type { Size } from "./HostWeek";
+
+/** One or two places, and more have no room here: each date says its own. */
+function placesOf(hours: HelpHours[]) {
+  const places = [...new Set(hours.map(({ location }) => placeText(location)).filter(Boolean))];
+  return places.length > 2 ? "In several places" : places.join(", ");
+}
+
+/** Office hours and tutoring of a normal week. */
+export default function HelpFacts({ size, help }: { size: Size; help: HelpHours[] }) {
+  if (help.length === 0) {
+    return (
+      <Fact size={size} label="Office hours">
+        <p className="text-muted">Not listed yet</p>
+      </Fact>
+    );
+  }
+  return helpKinds(help).map(({ label, hours }) => (
+    <Fact key={label} size={size} label={label}>
+      {groupBy(hours, ({ timezone }) => timezone).map((sameClock) => {
+        const zone = otherZone(sameClock[0]!.timezone);
+        return helpOnDays(sameClock).map(({ day, start, end }) => (
+          <p key={`${zone} ${day} ${start}`}>
+            {dayName(day)}
+            {size === "page" && ","} {formatMinutes(start, end)}
+            {zone && ` ${zone}`}
+          </p>
+        ));
+      })}
+      <p className="text-faint">{placesOf(hours)}</p>
+    </Fact>
+  ));
+}

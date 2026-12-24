@@ -28,6 +28,7 @@ const section = (name: string, more: Partial<ClassSection> = {}): ClassSection =
       days: ["TU", "TH"],
       start_datetime: "2027-01-12T09:30:00-05:00",
       end_datetime: "2027-01-12T10:50:00-05:00",
+      room: null,
     },
   ],
   ...more,

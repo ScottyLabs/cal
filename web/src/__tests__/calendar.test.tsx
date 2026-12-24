@@ -195,7 +195,7 @@ it("goes to something from the list, which fills it in and splits the free time"
 it("leaves signing up for a guest list to the event", async () => {
   answer(session(6, at(18), { guest_list: true }));
   show();
-  fireEvent.click(await panel().findByRole("link", { name: "Sign up for Board Games" }));
+  fireEvent.click(await panel().findByRole("link", { name: /^Sign up for Board Games/ }));
   expect(window.location.search).toBe("?open=event-6.2027-02-02");
   expect(saveGoing).not.toHaveBeenCalled();
 });
