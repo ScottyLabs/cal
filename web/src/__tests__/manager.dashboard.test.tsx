@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { useEventState } from "../context/EventStateContext";
-import { ToastProvider } from "../context/ToastContext";
 import ClubManager from "../app/manager/ClubManager";
 import { deleteEvent, fetchAllTags, readIcalLink } from "../app/utils/api/events";
 import {
@@ -17,9 +16,9 @@ import {
 import type {
   AdminInOrg,
   CalendarSourceType,
-  Club,
   EventOccurrence,
   Org,
+  Organization,
 } from "../app/utils/types";
 import { Providers } from "./test-utils";
 
@@ -69,7 +68,7 @@ const ME = person(1, "me", "admin", null);
 const JDOE = person(4, "jdoe", "manager", 5);
 
 const onGone = vi.fn();
-const AppDialog = () => <output data-testid="dialog">{useEventState().modalView}</output>;
+const AppDialog = () => <output data-testid="dialog">{useEventState().dialog?.view}</output>;
 
 async function open({
   events = [event("GBM", "2099-01-14T23:00:00Z")],
@@ -82,15 +81,13 @@ async function open({
     name: org.name,
     categories,
     events: { Meetings: events },
-  } as unknown as Club);
+  } as Organization);
   vi.mocked(getAdminsInOrg).mockResolvedValue(people);
   vi.mocked(getCalendarSources).mockResolvedValue({ calendar_sources: links });
   render(
     <Providers>
-      <ToastProvider>
-        <ClubManager org={org} onGone={onGone} />
-        <AppDialog />
-      </ToastProvider>
+      <ClubManager org={org} onGone={onGone} />
+      <AppDialog />
     </Providers>,
   );
   await screen.findByRole("heading", { name: "People" });
@@ -122,6 +119,11 @@ beforeEach(() => {
 afterEach(() => {
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
+});
+
+it("leads to the page students see", async () => {
+  await open();
+  expect(screen.getByRole("link", { name: "View page" })).toHaveAttribute("href", "/clubs/2");
 });
 
 describe("events", () => {
@@ -348,9 +350,7 @@ it("offers another try when the club does not load", async () => {
   vi.mocked(getCalendarSources).mockResolvedValue({ calendar_sources: [] });
   render(
     <Providers>
-      <ToastProvider>
-        <ClubManager org={org} onGone={onGone} />
-      </ToastProvider>
+      <ClubManager org={org} onGone={onGone} />
     </Providers>,
   );
   expect(await screen.findByText("This club could not be loaded.")).toBeInTheDocument();

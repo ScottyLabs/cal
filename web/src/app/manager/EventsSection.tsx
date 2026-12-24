@@ -125,7 +125,12 @@ export default function EventsSection({
             className="text-left font-medium hover:underline"
             onClick={(e) =>
               select(
-                toSession({ ...next, id: next.event_id, org: org.name } as unknown as EventType),
+                toSession({
+                  ...next,
+                  id: next.event_id,
+                  org: org.name,
+                  org_type: org.type,
+                } as unknown as EventType),
                 e.currentTarget.getBoundingClientRect(),
               )
             }
