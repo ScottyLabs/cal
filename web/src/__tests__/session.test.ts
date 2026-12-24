@@ -88,12 +88,7 @@ test("another section does not overlap the one it would replace", () => {
 });
 
 describe("the calendar shows", () => {
-  const view: Visibility = {
-    lens: "courses",
-    followed: new Set([1, 9]),
-    hidden: new Set(),
-    showHelp: true,
-  };
+  const view: Visibility = { followed: new Set([1, 9]) };
   const mine = section("B", 5, 10, going);
   const other = section("C", 5, 11);
   const help = session(5, 14, 16, { kind: "help", host_id: 1, course_id: 1 });
@@ -103,17 +98,14 @@ describe("the calendar shows", () => {
   const shown = (change: Partial<Visibility>) =>
     all.filter((s) => isVisible(s, { ...view, ...change }));
 
-  test("what I go to always, and what the open tab is about", () => {
+  test("what I go to, and what is open to me from what I follow", () => {
     expect(shown({})).toEqual([mine, help, followed]);
-    expect(shown({ showHelp: false })).toEqual([mine, followed]);
-    expect(shown({ lens: "clubs" })).toEqual([mine, followed]);
-    expect(shown({ lens: "events" })).toEqual([mine, followed, stranger]);
-    expect(shown({ lens: { host: 1 } })).toEqual([mine, other, help]);
+    expect(shown({ followed: new Set() })).toEqual([mine]);
   });
 
-  test("nothing of a hidden course, unless its page is open", () => {
-    expect(shown({ hidden: new Set([1]) })).toEqual([followed]);
-    expect(shown({ hidden: new Set([1]), lens: { host: 1 } })).toEqual([mine, other, help]);
+  test("everything of the course or club that is open", () => {
+    expect(shown({ host: 1 })).toEqual([mine, other, help, followed]);
+    expect(shown({ host: 77 })).toEqual([mine, help, followed, stranger]);
   });
 
   test("the other sections around an open one", () => {

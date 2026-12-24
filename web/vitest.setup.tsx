@@ -13,6 +13,7 @@ if (jsdom) {
 // Testing Library only unmounts automatically when vitest globals are enabled.
 afterEach(() => {
   cleanup();
+  if (jsdom) window.history.replaceState(null, "", "/");
 });
 
 vi.mock("~/context/AuthContext", () => {
@@ -39,14 +40,28 @@ vi.mock("~/context/AuthContext", () => {
   };
 });
 
-vi.mock("next/navigation", () => ({
-  useRouter: () => ({
-    push: vi.fn(),
-    replace: vi.fn(),
-    prefetch: vi.fn(),
-  }),
-  usePathname: () => "/",
-}));
+// Next follows the address of the browser, also when it is changed with history.pushState.
+vi.mock("next/navigation", async () => {
+  const { useSyncExternalStore } = await import("react");
+  const subscribe = (notify: () => void) => {
+    const { pushState, replaceState } = window.history;
+    window.history.pushState = (...args) => (pushState.apply(window.history, args), notify());
+    window.history.replaceState = (...args) => (replaceState.apply(window.history, args), notify());
+    window.addEventListener("popstate", notify);
+    return () => {
+      Object.assign(window.history, { pushState, replaceState });
+      window.removeEventListener("popstate", notify);
+    };
+  };
+  const useAddress = (part: "search" | "pathname") =>
+    useSyncExternalStore(subscribe, () => window.location[part]);
+  const router = { push: vi.fn(), replace: vi.fn(), prefetch: vi.fn() };
+  return {
+    useRouter: () => router,
+    usePathname: () => useAddress("pathname"),
+    useSearchParams: () => new URLSearchParams(useAddress("search")),
+  };
+});
 
 // jsdom has no layout, and server tests have no DOM.
 if (typeof Element !== "undefined") Element.prototype.scrollIntoView = () => undefined;
