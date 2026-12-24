@@ -1,0 +1,45 @@
+import { toSession } from "../../utils/event";
+import { addDays, dayKey, fromKey } from "../../utils/days";
+import { startsAt } from "../../utils/meetings";
+import type { Session } from "../../utils/session";
+import type { OrgSummary, Series } from "../../utils/types";
+
+const today = () => fromKey(dayKey(new Date()));
+
+/** The day of its next date, or today when it is on now. */
+export const nextDay = (series: Series) =>
+  new Date(Math.max(startsAt(series).getTime(), today().getTime()));
+
+/** In groups whose next dates are less than `days` apart. `upcoming` is in order of start. */
+export function inSpans(upcoming: Series[], days: number) {
+  const spans: Series[][] = [];
+  for (const series of upcoming) {
+    const last = spans.at(-1);
+    if (last && nextDay(series) < addDays(nextDay(last[0]!), days)) last.push(series);
+    else spans.push([series]);
+  }
+  return spans;
+}
+
+/** Its next date as the calendar has it, or else as everyone can see it. */
+export function sessionOf(series: Series, org: OrgSummary, sessions: Session[] = []): Session {
+  const known = sessions.find(
+    ({ event_id, start }) =>
+      event_id === series.event_id && Date.parse(start) === Date.parse(series.start_datetime),
+  );
+  return (
+    known ?? {
+      ...toSession({
+        ...series,
+        id: series.event_id,
+        org_id: String(org.org_id),
+        org: org.name,
+        org_type: org.type ?? undefined,
+        logo: org.logo,
+        source_url: series.source_url ?? undefined,
+      }),
+      day: series.day,
+      repeats: series.repeats,
+    }
+  );
+}

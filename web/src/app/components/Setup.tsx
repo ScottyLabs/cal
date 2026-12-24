@@ -17,7 +17,7 @@ import type { ClubListing, Course } from "../utils/types";
 import CourseSearch from "./CourseSearch";
 import FollowButton from "./FollowButton";
 import { ClubLogo, CourseNumber } from "./host/HostMark";
-import SectionPicker from "./SectionPicker";
+import Sections from "./host/Sections";
 import Button from "./ui/Button";
 import { SearchInput } from "./ui/Field";
 import { Empty, LoadError, Skeleton } from "./ui/States";
@@ -79,7 +79,7 @@ function CourseRow({ course, isOpen, onToggle }: CourseRowProps) {
         <p className="mt-1 text-muted">{choiceOf(course)}</p>
       )}
       <div id={id} className={isOpen ? "pb-2 pt-3" : ""}>
-        {isOpen && <SectionPicker orgId={course.org_id} terms={course.terms} />}
+        {isOpen && <Sections orgId={course.org_id} terms={course.terms} size="panel" />}
       </div>
     </li>
   );

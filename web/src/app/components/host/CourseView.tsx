@@ -1,158 +1,153 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import EventRow from "@components/EventRow";
-import FollowButton from "@components/FollowButton";
-import { ListSection } from "@components/Pane";
-import SectionPicker from "@components/SectionPicker";
-import { weekday } from "@components/calendar/DayNumber";
-import Button from "@components/ui/Button";
-import { Empty, LoadError, Skeleton } from "@components/ui/States";
-import { useCalendar, useOpenHost, useSessions } from "~/context/CalendarContext";
+import { useEffect, type ReactNode } from "react";
+import { notFound } from "next/navigation";
+import { useCalendar, useOpenHost } from "~/context/CalendarContext";
 import { useSchedule } from "~/context/ScheduleContext";
+import { useIsMobile } from "../../hooks/useIsMobile";
 import { useResource } from "../../hooks/useResource";
 import { useShowClasses } from "../../hooks/useShowClasses";
 import { getCourse } from "../../utils/api/organizations";
-import { formatBlockHours, formatDay } from "../../utils/calendarUtils";
-import { addDays, dayKey } from "../../utils/days";
-import { choiceOf, isUndecided, semesterName } from "../../utils/sections";
-import { endOf, keyOf, nameOf, startOf } from "../../utils/session";
-import { CourseNumber } from "./HostMark";
+import { semesterName } from "../../utils/sections";
 import type { CourseSummary } from "../../utils/types";
-import { placeOf } from "../../utils/places";
-
-const WEEKS_AHEAD = 4;
-/** Big courses have dozens in a week, and the sections come after them. */
-const SHOWN = 6;
-
-/** "Today", "Wed 3", or "Tue, Jan 12" when it is more than a week away. */
-function dayLabel(date: Date, now: Date) {
-  if (dayKey(date) === dayKey(now)) return "Today";
-  if (date < addDays(now, 7)) return `${weekday(date)} ${date.getDate()}`;
-  // Breaks after the weekday, where the column is too narrow for both.
-  return formatDay(date).replace(/ (\d+)$/, "\u00a0$1");
-}
-
-/** The seven days from today, or from the first session when all are later, as before classes start. */
-function Help({ courseId }: { courseId: number }) {
-  const { host } = useCalendar();
-  const [all, setAll] = useState(false);
-  // Until it is known to be open, the answer leaves out a course that is not followed.
-  const isAsked = host === courseId;
-  const now = new Date();
-  const { sessions, loading, failed, retry } = useSessions(
-    isAsked ? dayKey(now) : "",
-    dayKey(addDays(now, 7 * WEEKS_AHEAD)),
-  );
-  const coming = sessions.filter(
-    (session) => session.course_id === courseId && endOf(session) > now,
-  );
-  const first = coming[0] ? startOf(coming[0]) : now;
-  const end = addDays(first < addDays(now, 7) ? now : first, 7);
-  const help = coming.filter((session) => startOf(session) < end);
-
-  return (
-    <ListSection title="Office hours and tutoring">
-      {help.slice(0, all ? undefined : SHOWN).map((session) => (
-        <EventRow
-          key={keyOf(session)}
-          session={session}
-          label={dayLabel(startOf(session), now)}
-          title={formatBlockHours(startOf(session), endOf(session))}
-        >
-          {session.title.replace(`${nameOf(session)} `, "")}, {placeOf(session.location).text}
-        </EventRow>
-      ))}
-      {!all && help.length > SHOWN && (
-        <li>
-          <Button
-            variant="quiet"
-            size="sm"
-            className="-ml-3 max-md:h-11"
-            onClick={() => setAll(true)}
-          >
-            {help.length - SHOWN} more
-          </Button>
-        </li>
-      )}
-      {help.length === 0 && (
-        <li className="text-[13px] text-muted">
-          {failed ? (
-            <LoadError onRetry={retry}>Could not load office hours.</LoadError>
-          ) : loading ? (
-            <Skeleton className="my-1 h-4 w-2/3" />
-          ) : (
-            "None listed for this course"
-          )}
-        </li>
-      )}
-    </ListSection>
-  );
-}
-
-function Course({ course }: { course: CourseSummary }) {
-  const { org_id, number, name, terms, last_offered } = course;
-  useOpenHost(org_id);
-  const inSchedule = useSchedule().courses.find((other) => other.org_id === org_id);
-  const { day } = useCalendar();
-  const show = useShowClasses();
-
-  // Only on opening: afterwards the calendar stays where the person puts it.
-  const isReady = day !== "";
-  useEffect(() => {
-    if (isReady) show(terms.flatMap(({ sections }) => sections));
-  }, [isReady, terms]);
-
-  return (
-    <>
-      <div className="flex items-start gap-3">
-        <h1 className="min-w-0 flex-1 break-words text-xl font-medium leading-snug">
-          <CourseNumber id={org_id} number={number} size={44} className="block" />
-          {name}
-        </h1>
-        <FollowButton orgId={org_id} name={number} primary />
-      </div>
-      {terms.length === 0 ? (
-        <p className="mt-4 text-sm text-muted">
-          {last_offered ? `Last offered ${semesterName(last_offered)}` : "No sections listed"}
-        </p>
-      ) : (
-        <>
-          <Help courseId={org_id} />
-          <div className="mt-5">
-            {inSchedule && isUndecided(inSchedule) && (
-              <p className="mb-1 text-sm font-medium">{choiceOf(inSchedule)}</p>
-            )}
-            <SectionPicker orgId={org_id} terms={terms} />
-          </div>
-        </>
-      )}
-    </>
-  );
-}
+import FollowButton from "../FollowButton";
+import HostStatus from "../HostStatus";
+import { Empty, LoadError, Skeleton } from "../ui/States";
+import ClassMeeting from "./ClassMeeting";
+import ComingHelp from "./ComingHelp";
+import HelpFacts from "./HelpFacts";
+import type { Size } from "./HostWeek";
+import PageBar from "./PageBar";
+import PageLink from "./PageLink";
+import Sections from "./Sections";
 
 type Props = {
   number: string;
   /** One meeting of a section, which is open in it. */
   event?: number;
   day?: string;
-  size: "panel" | "page";
+  size: Size;
 };
 
-export default function CourseView({ number, size }: Props) {
+/** The same parts under each other in a panel, and side by side on a page. */
+function Layout({ size, number, children }: { size: Size; number: string; children: ReactNode }) {
+  if (size === "panel") return children;
+  return (
+    <div className="host-page">
+      <div className="host-inner">
+        <PageBar list="Courses" calendar={`/?open=${number}`} />
+        {children}
+      </div>
+    </div>
+  );
+}
+
+function Heading({
+  size,
+  number,
+  name,
+  follow,
+}: Pick<Props, "size" | "number"> & { name: ReactNode; follow: ReactNode }) {
+  if (size === "page") {
+    return (
+      <header className="host-header">
+        <div className="min-w-0">
+          <h1 className="host-title host-title-number">{number}</h1>
+          <div className="host-subtitle">{name}</div>
+        </div>
+        <div className="host-follow max-md:w-full">{follow}</div>
+      </header>
+    );
+  }
+  return (
+    <header className="mb-3.5 pr-[76px]">
+      <h1 className="num text-[40px] leading-10 [font-stretch:76%] [letter-spacing:-0.015em]">
+        {number}
+      </h1>
+      <div className="mt-[5px] text-[14.5px] leading-[19px] text-muted">{name}</div>
+    </header>
+  );
+}
+
+function Course({ course, event, day, size }: Omit<Props, "number"> & { course: CourseSummary }) {
+  const { org_id, number, name, terms, last_offered, help } = course;
+  const { followed } = useSchedule();
+  const { day: dayInView } = useCalendar();
+  const isMobile = useIsMobile();
+  const show = useShowClasses();
+  const isPage = size === "page";
+  const hasMeeting = event !== undefined && day !== undefined;
+  useOpenHost(org_id);
+
+  // Only on opening: afterwards the calendar stays where the person puts it. A phone has none beside this.
+  const isReady = dayInView !== "" && !isPage && !isMobile && !hasMeeting;
+  useEffect(() => {
+    if (isReady) show(terms.flatMap(({ sections }) => sections));
+  }, [isReady, terms]);
+
+  const follow = <FollowButton orgId={org_id} name={number} primary />;
+  return (
+    <>
+      <Heading size={size} number={number} name={name} follow={follow} />
+      {hasMeeting && (
+        <ClassMeeting key={`${event} ${day}`} orgId={org_id} event={event} day={day} />
+      )}
+      {!isPage && (
+        <>
+          {!(hasMeeting && followed.has(org_id)) && <div className="mt-2">{follow}</div>}
+          <PageLink to={{ kind: "course", number }}>Open the course page</PageLink>
+        </>
+      )}
+      <div className={isPage ? "" : "mt-[26px]"}>
+        {terms.length > 0 ? (
+          <Sections orgId={org_id} terms={terms} size={size} help={help} />
+        ) : (
+          <>
+            <p className="mb-4 text-muted">
+              {last_offered
+                ? `Not offered now. Last offered ${semesterName(last_offered)}.`
+                : "No sections listed"}
+            </p>
+            {help.length > 0 && <HelpFacts size="panel" help={help} />}
+          </>
+        )}
+      </div>
+      <div className={isPage ? "max-w-[520px]" : ""}>
+        <ComingHelp courseId={org_id} number={number} />
+      </div>
+      <div className="mt-[26px]">
+        <HostStatus host={{ ...course, name: `${number} ${name}` }} kind="course" />
+      </div>
+    </>
+  );
+}
+
+function Loading({ size, number }: Pick<Props, "size" | "number">) {
+  return (
+    <div aria-busy>
+      <Heading
+        size={size}
+        number={number}
+        name={<Skeleton className="my-0.5 h-[1em] w-56 max-w-full" />}
+        follow={<Skeleton className="h-[42px] max-md:h-12" />}
+      />
+      {size === "panel" && <Skeleton className="h-[42px] max-md:h-12" />}
+      <Skeleton className={size === "page" ? "h-[480px]" : "mt-[70px] h-[270px]"} />
+    </div>
+  );
+}
+
+/** A course: every section and all its help, in a week. */
+export default function CourseView({ number, event, day, size }: Props) {
   const { data: course, error, retry } = useResource(getCourse, number);
 
+  if (error === "missing" && size === "page") notFound();
   return (
-    <div className={size === "page" ? "p-6" : ""}>
-      {course && <Course key={course.org_id} course={course} />}
+    <Layout size={size} number={course?.number ?? number}>
+      {course && <Course key={course.org_id} course={course} event={event} day={day} size={size} />}
       {error === "missing" && <Empty>Course not found</Empty>}
       {error === "failed" && <LoadError onRetry={retry}>Could not load this course.</LoadError>}
-      {!course && !error && (
-        <div aria-busy className="space-y-3 pt-1">
-          <Skeleton className="h-6 w-1/3" />
-          <Skeleton className="h-4 w-2/3" />
-        </div>
-      )}
-    </div>
+      {!course && !error && <Loading size={size} number={number} />}
+    </Layout>
   );
 }
