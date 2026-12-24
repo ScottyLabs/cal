@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 from app.models.event_occurrence import extend_occurrences
 from app.models.models import AgentRun
 from app.services.db import get_session
-from scraper import classes, sasc, sasc_events, tartanconnect
+from scraper import classes, sasc, tartanconnect, university
 
 log = logging.getLogger(__name__)
 
@@ -47,7 +47,7 @@ JOBS = {
             partial(sasc.read, sasc.TUTORING),
             lambda db, run, found: sasc.save(db, run, sasc.TUTORING, found),
         ),
-        Job("sasc-events", sasc_events.read, sasc_events.save),
+        Job("university", university.read, university.save),
     )
 }
 
