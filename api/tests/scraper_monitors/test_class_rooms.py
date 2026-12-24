@@ -170,6 +170,7 @@ def test_the_only_lecture_is_the_first_section(db, add_class, export):
 
 def test_a_room_with_a_name_is_not_a_code():
     assert room_of({"building": "CUC", "room": "MCCNMY"}) == "McConomy Auditorium, CUC"
+    assert room_of({"building": "CMU", "room": "REMOTE"}) == "Remote"
     assert room_of({"building": "PH", "room": "A18B"}) == "PH A18B"
 
 

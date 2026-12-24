@@ -20,8 +20,18 @@ FALL, SPRING, SUMMER = 1, 2, 3
 # Before the JSON of every answer, so that other sites cannot run it as a script.
 PREFIX = ")]}'"
 NO_ROOM = {"", "TBA", "TBD", "DNM"}
-# Rooms that Stellic has a code for and nobody else.
-NAMED_ROOMS = {"CUC MCCNMY": "McConomy Auditorium, CUC"}
+# What Stellic has a code for and nobody else.
+NAMED_ROOMS = {
+    "CFA ACH": "Alumni Concert Hall, CFA",
+    "CFA KRESGE": "Kresge Theatre, CFA",
+    "CMU REMOTE": "Remote",
+    "CUC FITNES": "Fitness Center, CUC",
+    "CUC MCCNMY": "McConomy Auditorium, CUC",
+    "CUC POOL": "Swimming Pool, CUC",
+    "CUC W GYM": "Wiegand Gym, CUC",
+    "OFF CAMPUS": "Off campus",
+    "OFF PITT": "Off campus",
+}
 
 
 class StellicError(RuntimeError):
