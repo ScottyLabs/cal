@@ -149,8 +149,10 @@ describe("contrast", () => {
   const css = files.find(({ path }) => path.endsWith("globals.css"))!.text;
   const themes = [":root", ".dark"].map((name) => {
     const block = css.slice(css.indexOf(`${name} {`)).split("}")[0]!;
-    const value = (token: string) =>
-      new RegExp(`--${token}: ([^;]+);`).exec(block)![1]!.replace(/%$/, "");
+    const tokens = new Map(
+      [...block.matchAll(/--([\w-]+): ([^;]+);/g)].map(([, name, value]) => [name, value]),
+    );
+    const value = (token: string) => tokens.get(token)!.replace(/%$/, "");
     const color = (token: string) =>
       value(token)
         .split(" ")

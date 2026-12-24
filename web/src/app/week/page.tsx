@@ -139,7 +139,7 @@ export default function WeekPage() {
                 type="button"
                 aria-label={`Color ${index + 1}`}
                 aria-pressed={index === ink}
-                className="flex h-[52px] flex-1 items-end justify-center gap-[3px] rounded pb-[9px] ring-ink ring-offset-2 ring-offset-surface aria-pressed:ring-2"
+                className="flex h-[52px] flex-1 items-end justify-center gap-[3px] rounded pb-[9px] shadow-outline ring-ink ring-offset-2 ring-offset-surface aria-pressed:ring-2"
                 style={{ background: paper }}
                 onClick={() => setInk(index)}
               >

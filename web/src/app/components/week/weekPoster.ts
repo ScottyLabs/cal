@@ -18,6 +18,8 @@ export const HEIGHT = 1350;
 const MARGIN = 60;
 const TOP = 286;
 const BOTTOM = 1204;
+/** Of letters, in pixels. */
+const SMALLEST = 15;
 /** In minutes, also for what has no end, as in the calendar. */
 const SHORTEST = 30;
 
@@ -137,10 +139,19 @@ export function drawWeek(g: CanvasRenderingContext2D, week: Week, options: Optio
       const largest = Math.min(46, height - 10);
       setFont(700, largest, "condensed");
       const widest = Math.max(...words.map((word) => g.measureText(word).width));
-      const letters = Math.min(largest, (largest * (width - 20)) / widest);
-      setFont(700, letters, "condensed");
+      let letters = Math.min(largest, (largest * (width - 20)) / widest);
+      const fitted = () => {
+        setFont(700, letters, "condensed");
+        return linesOf(g, words, width - 20);
+      };
+      // A long name gets smaller until all of it is there.
+      let lines = fitted();
+      while (lines.length * letters * 0.98 > height - 8 && letters > SMALLEST) {
+        letters *= 0.92;
+        lines = fitted();
+      }
       const room = Math.max(1, Math.floor((height - 8) / (letters * 0.98)));
-      linesOf(g, words, width - 20)
+      lines
         .slice(0, room)
         .forEach((line, row) =>
           g.fillText(line, x + 11, top + letters * 0.78 + 11 + row * letters * 0.98),
