@@ -33,6 +33,9 @@ const REASONS: Record<number, string> = {
   429: "You've reached the limit of 10 events a day. Try again tomorrow.",
 };
 
+/** Where CMU takes requests for classrooms and for rooms in Cohon, Tepper, Heinz and Mellon Institute, from anyone with an Andrew ID. */
+const BOOK_A_ROOM = "https://25live.collegenet.com/pro/cmu";
+
 type Host = { id: number; name: string };
 
 /** A person who hosts has no mark. */
@@ -207,6 +210,15 @@ function DraftForm({ draft, first, event }: FormProps) {
             )}
           </span>
         </label>
+        {/* Once there is a place, a room is not what is missing. */}
+        {!draft.location.trim() && (
+          <p className="-mt-1.5 ml-[22px] text-muted">
+            <a href={BOOK_A_ROOM} target="_blank" rel="noopener noreferrer" className={LINK}>
+              Book a room on 25Live
+            </a>
+            <span className="block text-faint">Request at least 2 business days ahead</span>
+          </p>
+        )}
       </div>
 
       <DraftOptions
