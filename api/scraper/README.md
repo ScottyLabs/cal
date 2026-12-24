@@ -7,7 +7,7 @@ Reads what others list about campus and makes our database say the same. In prod
 | `tartanconnect` | Clubs, campus groups and their events | https://tartanconnect.cmu.edu |
 | `classes` | Courses and when their sections meet | The public Schedule of Classes |
 | `supplemental-instruction`, `tutoring` | Weekly sessions | https://www.cmu.edu/student-success |
-| `sasc-events` | Workshops | https://events.cmu.edu |
+| `university` | Concerts, plays, home games and workshops | https://events.cmu.edu |
 
 Run it from `api/`, with `SUPABASE_DB_URL` set:
 

@@ -3,6 +3,8 @@
 from collections import defaultdict
 from dataclasses import dataclass
 from datetime import date, datetime, timezone
+from itertools import pairwise
+from statistics import median_low
 from zoneinfo import ZoneInfo
 
 from sqlalchemy import (
@@ -140,8 +142,10 @@ def how_days_repeat(days: set[date]) -> str | None:
     """ "weekly", "other" or None, for the days of a meeting that is posted date by date."""
     if len(days) < 2:
         return None
-    first = min(days)
-    return "weekly" if all((day - first).days % 7 == 0 for day in days) else "other"
+    gaps = [(later - day).days for day, later in pairwise(sorted(days))]
+    # A week or two can be left out, but two concerts a month apart are not weekly.
+    is_weekly = all(gap % 7 == 0 for gap in gaps) and median_low(gaps) == 7
+    return "weekly" if is_weekly else "other"
 
 
 def how_events_repeat(db: Session, rows) -> dict[int, str | None]:
