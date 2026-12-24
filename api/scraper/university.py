@@ -66,7 +66,7 @@ def parse(pages: list[dict]) -> list[Post]:
 
 
 def _is_wanted(event: dict) -> bool:
-    host = _text(event["group_title"])
+    host = html_text(event["group_title"])
     if event["is_canceled"]:
         return False
     return host == SASC or (
@@ -75,16 +75,16 @@ def _is_wanted(event: dict) -> bool:
 
 
 def _post(event: dict) -> Post:
-    location = _text(event["location"])
+    location = html_text(event["location"])
     if not location:
         location = "Virtual" if event["is_online"] else "See event page"
-    description = _text(event["summary"])
+    description = html_text(event["summary"])
     # Left out of the feed when the event has none.
     if register := event.get("custom_event_registration_url"):
         description = f"{description}\n\nRegister: {register}".strip()
     return Post(
-        host=_text(event["group_title"]),
-        title=_HOME_GAME.sub(r"\1 vs. \2", _text(event["title"])),
+        host=html_text(event["group_title"]),
+        title=_HOME_GAME.sub(r"\1 vs. \2", html_text(event["title"])),
         start=datetime.fromisoformat(event["date_iso"]),
         end=datetime.fromisoformat(event["date2_iso"] or event["date_iso"]),
         is_all_day=bool(event["is_all_day"]),
@@ -94,7 +94,7 @@ def _post(event: dict) -> Post:
     )
 
 
-def _text(html: str | None) -> str:
+def html_text(html: str | None) -> str:
     return "\n".join(text_lines(bs4.BeautifulSoup(html or "", "html.parser")))
 
 

@@ -74,6 +74,11 @@ globalThis.ResizeObserver ??= class {
   disconnect() {}
 };
 
+// The calendar asks for them in every test; the ones about them replace this.
+vi.mock("~/app/utils/api/academicDates", () => ({
+  fetchAcademicDates: vi.fn(() => Promise.resolve([])),
+}));
+
 // UserProvider loads the schedule in every test; tests about schedules replace this.
 vi.mock("~/app/utils/api/schedules", async (importOriginal) => ({
   ...(await importOriginal<object>()),

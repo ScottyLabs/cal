@@ -5,6 +5,7 @@ import { useNow } from "../../hooks/useNow";
 import { dayName, formatLongDay } from "../../utils/calendarUtils";
 import { fromKey } from "../../utils/days";
 import { LoadError, Skeleton } from "../ui/States";
+import { DatesOfDay } from "./AcademicDates";
 import DayList from "./DayList";
 import { useWeek } from "./useWeek";
 
@@ -37,6 +38,7 @@ export default function DayPanel() {
       <h2 className="title">{name}</h2>
       {/* "February 5" under "Friday" */}
       <p className="mb-3.5 mt-[3px] text-muted">{longDay.replace(`${name}, `, "")}</p>
+      <DatesOfDay day={day} />
       {failed ? (
         <LoadError onRetry={retry}>Couldn't load your calendar.</LoadError>
       ) : loading ? (

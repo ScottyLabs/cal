@@ -898,6 +898,16 @@ class GoingTitle(Base):
     )
 
 
+class AcademicDate(Base):
+    """What the university says about a day, like "Spring Break" or "Drop deadline". A break has one for each of its days."""
+
+    __tablename__ = "academic_dates"
+
+    day: Mapped[datetime.date] = mapped_column(Date, primary_key=True)
+    name: Mapped[str] = mapped_column(Text, primary_key=True)
+    note: Mapped[Optional[str]] = mapped_column(Text)
+
+
 class Feedback(Base):
     __tablename__ = "feedback"
     __table_args__ = (

@@ -13,6 +13,7 @@ from app.api.request import for_a_while
 from app.models.claim import host_standing, managed_org_ids
 from app.models.going import how_events_repeat
 from app.models.models import (
+    AcademicDate,
     CalendarSource,
     Course,
     Event,
@@ -171,6 +172,23 @@ def next_events():
             ]
         ),
         60,
+    )
+
+
+@campus_bp.get("/academic-dates")
+@public
+def academic_dates():
+    """What the university says about single days, from half a year ago on: breaks, deadlines, finals."""
+    since = datetime.now(DEFAULT_TZ).date() - timedelta(days=180)
+    dates = g.db.query(AcademicDate).filter(AcademicDate.day >= since)
+    return for_a_while(
+        jsonify(
+            [
+                {"day": d.day.isoformat(), "name": d.name, "note": d.note}
+                for d in dates.order_by(AcademicDate.day, AcademicDate.name)
+            ]
+        ),
+        3600,
     )
 
 

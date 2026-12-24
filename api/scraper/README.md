@@ -8,6 +8,7 @@ Reads what others list about campus and makes our database say the same. In prod
 | `classes` | Courses and when their sections meet | The public Schedule of Classes |
 | `supplemental-instruction`, `tutoring` | Weekly sessions | https://www.cmu.edu/student-success |
 | `university` | Concerts, plays, home games and workshops | https://events.cmu.edu |
+| `academic-dates` | Breaks, deadlines and finals | https://events.cmu.edu |
 
 Run it from `api/`, with `SUPABASE_DB_URL` set:
 

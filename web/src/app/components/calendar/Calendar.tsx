@@ -11,6 +11,7 @@ import { dayName, formatDay, formatMonthDay, periodTitle } from "../../utils/cal
 import { addDays, dayKey, daysFrom, fromKey, monthStart, startOfWeek } from "../../utils/days";
 import { belongsTo, endOf, isVisible, keyOf, type Session, startOf } from "../../utils/session";
 import { LoadError } from "../ui/States";
+import { DatesOfDay } from "./AcademicDates";
 import CalendarBar, { PhoneBar, type View } from "./CalendarBar";
 import DayList from "./DayList";
 import { RowsLoading } from "./DayPanel";
@@ -121,6 +122,7 @@ export default function Calendar() {
         key={inView}
         className="relative slides h-full overflow-y-auto px-[18px] pb-10 pt-2 no-scrollbar"
       >
+        <DatesOfDay day={inView} />
         {loading ? <RowsLoading /> : <DayList day={day} sessions={sessions} />}
       </div>
     );

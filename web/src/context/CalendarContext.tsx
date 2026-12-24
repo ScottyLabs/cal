@@ -10,6 +10,8 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { type AcademicDate, datesFor } from "~/app/utils/academicDates";
+import { fetchAcademicDates } from "~/app/utils/api/academicDates";
 import { fetchSessions, saveGoing, syncGoogle } from "~/app/utils/api/calendar";
 import { addDays, dayKey, fromKey } from "~/app/utils/days";
 import { type Change, keyOf, type Session, withChange } from "~/app/utils/session";
@@ -48,6 +50,8 @@ type CalendarContextType = {
   setHost: (id: number | undefined) => void;
   /** The keys of what is pointed at in a list. */
   pointed: string[];
+  /** Breaks, deadlines and finals that matter to the person. */
+  academicDates: AcademicDate[];
   /** Highlights these on the calendar, or nothing. */
   point: (...sessions: Session[]) => void;
 };
@@ -82,6 +86,8 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
   const saving = useRef(Promise.resolve());
   const synced = useRef<number | null>(null);
   const [saves, setSaves] = useState(0);
+  const [allDates, setAllDates] = useState<AcademicDate[]>([]);
+  const academicDates = useMemo(() => datesFor(courses, allDates), [courses, allDates]);
   const ready = isSignedIn && !loading && !failed;
   const hasSchedule = ready && !!currentScheduleId && currentScheduleId > 0;
   // A course that is open but not followed shows its sections too.
@@ -90,6 +96,14 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     setDay(dayKey(new Date()));
   }, []);
+
+  // The calendar is complete without them.
+  useEffect(() => {
+    if (!isSignedIn) return;
+    fetchAcademicDates()
+      .then(setAllDates)
+      .catch((error) => console.error("Failed to load the academic calendar", error));
+  }, [isSignedIn]);
 
   // Another schedule has other answers.
   useEffect(() => {
@@ -214,6 +228,7 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
         host,
         setHost,
         pointed,
+        academicDates,
         point,
       }}
     >
