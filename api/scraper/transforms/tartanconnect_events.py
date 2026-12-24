@@ -8,12 +8,12 @@ def host_names(resources) -> dict[str, str]:
     return {r.metadata["group_id"]: r.event_host for r in resources}
 
 
-def build_events(resources, org_id_by_group, category_id_by_org, agent_run_id):
+def build_events(resources, org_id_by_group, category_id_by_org):
     """One-time CLUB events, one per distinct event identity.
 
     Clubs sometimes post the same event twice (same title, time and place
-    under two event IDs). Those share an identity, which the upsert cannot
-    take twice, so keep the lowest event ID.
+    under two event IDs). Those share an identity, which the database allows
+    once, so keep the lowest event ID.
     """
     events = {}
     for r in sorted(resources, key=lambda r: int(r.metadata["event_id"])):
@@ -37,11 +37,9 @@ def build_events(resources, org_id_by_group, category_id_by_org, agent_run_id):
             "is_all_day": False,
             "event_timezone": str(DEFAULT_TZ),
             "category_id": category_id_by_org[org_id],
-            "agent_run_id": agent_run_id,
             "description": ", ".join(r.categories) or None,
             "event_type": "CLUB",
             "source_url": r.metadata["source_url"],
-            "_identity": identity,  # runtime-only
         }
 
     return list(events.values())

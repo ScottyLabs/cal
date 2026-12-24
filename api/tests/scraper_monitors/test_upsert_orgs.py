@@ -1,7 +1,6 @@
 import pytest
 
 from scraper.persistence.supabase_org_course import (
-    ensure_group_orgs,
     upsert_course_orgs,
     upsert_orgs,
 )
@@ -79,28 +78,6 @@ def test_club_orgs_are_keyed_by_name():
     orgs = {"ScottyLabs": {"name": "ScottyLabs", "type": "CLUB"}}
     organizations = _Table(rows=[{"id": 7, "name": "ScottyLabs"}])
     assert upsert_orgs(_DB(organizations), orgs) == {"ScottyLabs": 7}
-
-
-def test_hosts_are_found_by_group_and_the_unlisted_get_an_org():
-    url = "https://tartanconnect.cmu.edu/club_signup?club_id="
-    organizations = _Table(
-        rows=[
-            {"id": 7, "name": "Renamed", "type": "CLUB", "join_url": f"{url}10"},
-            {"id": 8, "name": "SASC", "type": "DEPARTMENT", "join_url": None},
-        ]
-    )
-    names = {"10": "Old Name", "69001": "First Year Orientation"}
-
-    ids = ensure_group_orgs(_DB(organizations), names)
-
-    assert ids["10"] == 7
-    assert organizations.rows[7]["type"] == "CLUB"
-    assert organizations.rows[ids["69001"]] == {
-        "name": "First Year Orientation",
-        "type": "GROUP",
-        "join_url": f"{url}69001",
-        "id": ids["69001"],
-    }
 
 
 def test_new_title_renames_the_org_of_the_course():
