@@ -154,7 +154,8 @@ it("leads from the panel to the page, and back to the calendar", async () => {
   expect(screen.getByRole("link", { name: "Courses" })).toHaveAttribute("href", "/courses");
 });
 
-it("lists the next office hours, to go to one", async () => {
+it("lists the next office hours when none repeat, to go to one", async () => {
+  page = { ...summary, help: [] };
   sessions = [
     help(1, "2027-01-31T17:00"),
     help(2, "2027-02-02T17:00"),
@@ -176,6 +177,7 @@ it("lists the next office hours, to go to one", async () => {
 });
 
 it("folds many office hours", async () => {
+  page = { ...summary, help: [] };
   sessions = Array.from({ length: 6 }, (_, i) => help(i, `2027-02-03T${10 + i}:00`));
   show();
   const next = await part("Next office hours");
