@@ -4,7 +4,7 @@ import unicodedata
 from datetime import datetime, timezone
 
 from flask import Blueprint, g, jsonify, request
-from sqlalchemy import and_, case, func, or_, text
+from sqlalchemy import and_, case, func, or_, select, text
 
 from app.models.models import (
     CalendarSource,
@@ -71,19 +71,31 @@ def closeness(name, patterns: list[str]):
 
 
 def find_courses(db, term: str, patterns: list[str]):
-    """By number, however it is written and also its first digits, or by the words of the title."""
+    """By number, however it is written and also its first digits or its last three, or by the words of the title."""
     number = "".join(term.split()).replace("-", "")
     by_number = Course.course_number.startswith(number, autoescape=True)
+    # "122" is 15-122 to most, and 21-122 before a course with one section.
+    by_end = and_(
+        func.length(number) == 3, Course.course_number.endswith(number, autoescape=True)
+    )
+    sections = (
+        select(func.count())
+        .where(Event.org_id == Course.org_id)
+        .correlate(Course)
+        .scalar_subquery()
+    )
     return (
         db.query(Course)
         .filter(
             or_(
                 by_number,
+                by_end,
                 mentions(plain(Course.course_number, Course.course_name), patterns),
             )
         )
         .order_by(
-            case((by_number, 0), else_=1),
+            case((by_end, 0), (by_number, 1), else_=2),
+            case((by_end, -sections)),
             closeness(plain(Course.course_name), patterns),
             Course.course_number,
         )

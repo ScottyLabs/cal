@@ -78,6 +78,16 @@ def test_a_course_number_can_be_written_any_way(search, add_course, term):
     ]
 
 
+def test_the_last_digits_find_the_biggest_course_first(search, add_course, add_event):
+    add_course("12201", "Geology")
+    add_course("09122", "Molecular Tools")
+    big = add_course("15122", "Principles of Imperative Computation")
+    add_event("Lecture 1", NOW, org_id=big.id)
+
+    found = [course["number"] for course in search("122")["courses"]]
+    assert found == ["15-122", "09-122", "12-201"]
+
+
 def test_words_match_from_their_start_and_whole_names_come_first(search, add_course):
     add_course("10101", "Intromachines and Learning")
     add_course("10201", "Machine Learnings")
