@@ -18,9 +18,26 @@ type Props = {
   overlap?: Session;
 };
 
+/** Goes to this date, or not. */
+export function GoButton({ session, name }: { session: Session; name: string }) {
+  const { go } = useCalendar();
+  return (
+    <Button
+      variant={session.going ? "quiet" : "neutral"}
+      size="sm"
+      className="max-md:h-11"
+      aria-pressed={session.going}
+      aria-label={`${session.going ? "Going to" : "Go to"} ${name}, ${formatDay(startOf(session))}`}
+      onClick={() => void go({ session, going: !session.going })}
+    >
+      {session.going ? "Going" : "Go"}
+    </Button>
+  );
+}
+
 /** One date of an event in a list. Pointing at it shows it on the calendar, and opening it opens its card. */
 export default function EventRow({ session, label, title, children, overlap }: Props) {
-  const { select, point, pointed, selected, go } = useCalendar();
+  const { select, point, pointed, selected } = useCalendar();
   const name = title ?? titleOf(session);
   const key = keyOf(session);
   const isOpen = pointed === key || (selected && keyOf(selected) === key);
@@ -51,18 +68,7 @@ export default function EventRow({ session, label, title, children, overlap }: P
           {overlap && <span className="block text-ink">Overlaps {nameOf(overlap)}</span>}
         </span>
       </button>
-      {endOf(session) > new Date() && (
-        <Button
-          variant={session.going ? "quiet" : "neutral"}
-          size="sm"
-          className="max-md:h-11"
-          aria-pressed={session.going}
-          aria-label={`${session.going ? "Going to" : "Go to"} ${name}, ${formatDay(startOf(session))}`}
-          onClick={() => void go({ session, going: !session.going })}
-        >
-          {session.going ? "Going" : "Go"}
-        </Button>
-      )}
+      {endOf(session) > new Date() && <GoButton session={session} name={name} />}
     </li>
   );
 }
