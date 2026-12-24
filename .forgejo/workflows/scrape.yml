@@ -14,6 +14,7 @@ on:
           - soc
           - peer_tutoring
           - supplemental_instruction
+          - sasc_events
           - tartanconnect
           - all
         default: soc
@@ -31,7 +32,7 @@ on:
         type: string
         default: ""
       dry_run:
-        description: "SOC and TartanConnect only: fetch and parse, write nothing"
+        description: "Fetch and parse, write nothing"
         required: false
         type: boolean
         default: false
@@ -51,6 +52,8 @@ jobs:
       SOC_DRY_RUN: ${{ inputs.dry_run }}
       # Read by scraper/scripts/export_tartanconnect.py.
       TARTANCONNECT_DRY_RUN: ${{ inputs.dry_run }}
+      # Read by scraper/scripts/sasc.py.
+      SASC_DRY_RUN: ${{ inputs.dry_run }}
     steps:
       - uses: https://code.forgejo.org/actions/checkout@v7
 
@@ -67,11 +70,14 @@ jobs:
             soc)                      run_one export_soc ;;
             peer_tutoring)            run_one export_peer_tutoring ;;
             supplemental_instruction) run_one export_supplemental_instruction ;;
+            sasc_events)              run_one export_sasc_events ;;
             tartanconnect)            run_one export_tartanconnect ;;
             all)
               run_one export_soc
+              run_one export_tartanconnect
+              # Last, because these fail between semesters when SASC takes its schedules down.
+              run_one export_sasc_events
               run_one export_peer_tutoring
               run_one export_supplemental_instruction
-              run_one export_tartanconnect
               ;;
           esac
