@@ -5,11 +5,7 @@ import { Menu, MenuButton } from "@headlessui/react";
 import { useAuth } from "~/context/AuthContext";
 import { useEventState } from "~/context/EventStateContext";
 import { useIsMobile } from "../../hooks/useIsMobile";
-import { useOpen } from "../../hooks/useOpen";
 import { getUserRole } from "../../utils/api/users";
-import GlobalSearch from "../search/GlobalSearch";
-import Button from "../ui/Button";
-import Icon from "../ui/Icon";
 import { MenuItems } from "../ui/Menu";
 import { useConnectGoogle } from "../useConnectGoogle";
 import { type Schedules, useSchedules } from "../useSchedules";
@@ -93,25 +89,5 @@ export function PhoneAccount() {
       google={google}
       schedules={schedules.items}
     />
-  );
-}
-
-/** For the title row of the calendar on a phone: search, a new event and the account. */
-export function PhoneTools() {
-  const { show } = useOpen();
-  if (!useIsMobile()) return null;
-  return (
-    <>
-      <GlobalSearch />
-      <Button
-        variant="quiet"
-        size="icon"
-        aria-label="Host an event"
-        onClick={() => show({ kind: "draft" })}
-      >
-        <Icon name="plus" size={19} />
-      </Button>
-      <PhoneAccount />
-    </>
   );
 }

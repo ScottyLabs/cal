@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { PhoneTools } from "../app/components/frame/Account";
+import { PhoneAccount } from "../app/components/frame/Account";
 import Frame from "../app/components/frame/Frame";
 import { api } from "../app/utils/api/api";
 import { Providers } from "./test-utils";
@@ -36,11 +36,8 @@ const menu = async () => {
   return (await screen.findAllByRole("menuitem")).map((item) => item.textContent);
 };
 
-it("gives the calendar of a phone search, a new event, and everything the sidebar has", async () => {
-  await show(<PhoneTools />);
-  fireEvent.click(screen.getByRole("button", { name: "Search courses, clubs and events" }));
-  fireEvent.keyDown(await screen.findByRole("combobox"), { key: "Escape" });
-
+it("gives a page on a phone everything the bottom of the sidebar has", async () => {
+  await show(<PhoneAccount />);
   expect(await menu()).toEqual([
     "New schedule",
     "Connect Google Calendar",
@@ -53,15 +50,9 @@ it("gives the calendar of a phone search, a new event, and everything the sideba
   ]);
 });
 
-it("starts a new event from the calendar of a phone", async () => {
-  await show(<PhoneTools />);
-  fireEvent.click(screen.getByRole("button", { name: "Host an event" }));
-  expect(window.location.search).toBe("?open=draft");
-});
-
 it("has the schedules and the theme in the sidebar of a wide screen, once", async () => {
   vi.stubGlobal("innerWidth", 1280);
-  await show(<PhoneTools />);
+  await show(<PhoneAccount />);
   expect(screen.getAllByRole("button", { name: "Search courses, clubs and events" })).toHaveLength(
     1,
   );
