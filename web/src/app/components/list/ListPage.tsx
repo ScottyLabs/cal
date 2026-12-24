@@ -47,7 +47,7 @@ export default function ListPage(props: Props) {
           <SearchInput
             label={search.label}
             placeholder={search.placeholder}
-            className="w-[220px] min-w-[120px] max-md:ml-auto max-md:w-[150px] [&>input]:h-[34px] [&>input]:min-h-0 [&>input]:py-0 [&>input]:pl-[34px] [&>input]:pr-2.5 [&>svg]:left-2.5"
+            className="w-[220px] min-w-[120px] max-md:ml-auto max-md:w-[150px]"
             autoComplete="off"
             value={search.term}
             onChange={(e) => search.onChange(e.target.value)}
