@@ -4,7 +4,8 @@ import { beforeEach, expect, it, vi } from "vitest";
 import GlobalSearch from "../app/components/GlobalSearch";
 import { api } from "../app/utils/api/api";
 import type { SearchResults } from "../app/utils/api/search";
-import { useEventState } from "../context/EventStateContext";
+import { titleOf } from "../app/utils/session";
+import { useCalendar } from "../context/CalendarContext";
 import { Providers } from "./test-utils";
 
 const push = vi.hoisted(() => vi.fn());
@@ -51,14 +52,14 @@ beforeEach(() => {
 });
 
 function Opened() {
-  const { modalView, selectedEvent } = useEventState();
-  return <p>Opened: {modalView && `${modalView} ${selectedEvent}`}</p>;
+  const { selected } = useCalendar();
+  return <p>Opened: {selected && `${titleOf(selected)}, ${selected.host}`}</p>;
 }
 
 async function openSearch() {
   render(
     <Providers>
-      <GlobalSearch compact={false} />
+      <GlobalSearch />
       <Opened />
       <textarea aria-label="Notes" />
     </Providers>,
@@ -96,9 +97,8 @@ it("groups what it finds, with a line of context", async () => {
   expect(event).toHaveTextContent("Chess openTepperThu, Jan 28, 6:30 - 7:30 PM");
   expect(screen.getAllByRole("option").map((option) => option.getAttribute("href"))).toEqual([
     "/courses/98-100",
-    "/orgs/7",
+    "/clubs/7",
     null,
-    "/explore?q=chess",
   ]);
 });
 
@@ -111,15 +111,15 @@ it("moves with the arrows, around the ends, and opens with Enter", async () => {
   expect(selected()).toHaveTextContent("98-100 Chess");
 
   fireEvent.keyDown(box, { key: "ArrowUp" });
-  expect(selected()).toHaveTextContent('See all events for "chess"');
+  expect(selected()).toHaveTextContent("Chess open");
   expect(box).toHaveAttribute("aria-activedescendant", selected().id);
   fireEvent.keyDown(box, { key: "ArrowDown" });
   fireEvent.keyDown(box, { key: "ArrowDown" });
+  expect(selected()).toHaveTextContent("Chess Club");
   fireEvent.keyDown(box, { key: "ArrowDown" });
-  expect(selected()).toHaveTextContent("Chess open");
   fireEvent.keyDown(box, { key: "Enter" });
 
-  expect(screen.getByText("Opened: details 11")).toBeInTheDocument();
+  expect(screen.getByText("Opened: Chess open, Tepper")).toBeInTheDocument();
   await waitFor(() => expect(box).not.toBeInTheDocument());
 });
 

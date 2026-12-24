@@ -5,7 +5,7 @@ import { Menu, MenuButton } from "@headlessui/react";
 import { FiCalendar, FiCheck, FiChevronDown, FiPlus } from "react-icons/fi";
 
 import { useToast } from "~/context/ToastContext";
-import { useUser } from "~/context/UserContext";
+import { useSchedule } from "~/context/ScheduleContext";
 import {
   createSchedule,
   deleteSchedule,
@@ -83,7 +83,7 @@ function ActionPanel({ action, scheduleName, onSubmit, onClose }: ActionPanelPro
         <>
           <p className="break-words text-sm font-medium">Delete {scheduleName}?</p>
           <p className="mt-1 text-sm text-muted">
-            Its courses and clubs go with it. Events you added stay.
+            Its courses and clubs go with it. Events you go to stay.
           </p>
           {error && (
             <p role="alert" className="mt-2 text-[13px] text-danger-text">
@@ -135,7 +135,7 @@ function download(file: Blob, name: string) {
 
 /** Switches between the user's schedules, and creates, renames, exports and deletes them. */
 export default function ScheduleMenu() {
-  const { currentScheduleId, setCurrentScheduleId, loading } = useUser();
+  const { currentScheduleId, setCurrentScheduleId, loading } = useSchedule();
   const toast = useToast();
   const [schedules, setSchedules] = useState<ScheduleName[]>();
   const [failed, setFailed] = useState(false);

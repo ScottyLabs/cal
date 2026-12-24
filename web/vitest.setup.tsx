@@ -54,5 +54,5 @@ if (typeof Element !== "undefined") Element.prototype.scrollIntoView = () => und
 // UserProvider loads the schedule in every test; tests about schedules replace this.
 vi.mock("~/app/utils/api/schedules", async (importOriginal) => ({
   ...(await importOriginal<object>()),
-  getSchedule: () => Promise.resolve({ courses: [], clubs: [] }),
+  getSchedule: () => Promise.resolve({ schedule_id: 1, courses: [], clubs: [] }),
 }));

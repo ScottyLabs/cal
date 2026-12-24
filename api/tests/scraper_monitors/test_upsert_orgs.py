@@ -1,6 +1,9 @@
 import pytest
 
-from scraper.persistence.supabase_org_course import upsert_course_orgs, upsert_orgs
+from scraper.persistence.supabase_org_course import (
+    upsert_course_orgs,
+    upsert_orgs,
+)
 
 
 class _Result:

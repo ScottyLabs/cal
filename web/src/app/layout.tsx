@@ -13,7 +13,9 @@ import { AuthProvider, SignedIn, SignedOut } from "~/context/AuthContext";
 import { GcalEventsProvider } from "../context/GCalEventsContext";
 import { EventStateProvider } from "~/context/EventStateContext";
 import { ToastProvider } from "~/context/ToastContext";
-import { UserProvider } from "~/context/UserContext";
+import { CalendarProvider } from "~/context/CalendarContext";
+import { ScheduleProvider } from "~/context/ScheduleContext";
+import EventPopover from "@components/EventPopover";
 import ModalRender from "@components/ModalRender";
 import PostHogPageViews from "@components/PostHogPageViews";
 import { getSessionProfile } from "~/server/auth/current";
@@ -30,7 +32,7 @@ const inter = localFont({
 export const dynamic = "force-dynamic";
 
 const description =
-  "Find your people at CMU: club events, campus events and your classes, on one calendar.";
+  "Everything happening at Carnegie Mellon, around your week: classes, office hours, clubs and events on one calendar.";
 
 export const metadata: Metadata = {
   title: { default: "CMUCal", template: "%s | CMUCal" },
@@ -62,27 +64,30 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           <ToastProvider>
             <GcalEventsProvider>
               <EventStateProvider>
-                <UserProvider>
-                  <ThemeProvider>
-                    <SignedIn>
-                      <FirstSchedule />
-                      <div className="flex flex-col h-full">
-                        <Navbar />
-                        <main className="flex-1 overflow-auto">
-                          <ModalRender />
-                          {children}
-                        </main>
-                        <BottomNav />
-                      </div>
-                    </SignedIn>
-                    <SignedOut>
-                      <div className="flex h-full flex-col">
-                        <SignedOutNav />
-                        <Welcome />
-                      </div>
-                    </SignedOut>
-                  </ThemeProvider>
-                </UserProvider>
+                <ScheduleProvider>
+                  <CalendarProvider>
+                    <ThemeProvider>
+                      <SignedIn>
+                        <FirstSchedule />
+                        <div className="flex flex-col h-full">
+                          <Navbar />
+                          <main className="flex-1 overflow-auto">
+                            <ModalRender />
+                            <EventPopover />
+                            {children}
+                          </main>
+                          <BottomNav />
+                        </div>
+                      </SignedIn>
+                      <SignedOut>
+                        <div className="flex h-full flex-col">
+                          <SignedOutNav />
+                          <Welcome />
+                        </div>
+                      </SignedOut>
+                    </ThemeProvider>
+                  </CalendarProvider>
+                </ScheduleProvider>
               </EventStateProvider>
             </GcalEventsProvider>
           </ToastProvider>

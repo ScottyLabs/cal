@@ -9,9 +9,12 @@ export default function SignedOutNav() {
   const { resolvedTheme, setTheme } = useTheme();
 
   return (
-    <nav className="flex h-16 flex-shrink-0 items-center justify-between border-b border-line px-4 md:px-10">
-      <Link href="/" className="flex items-center gap-2 text-lg font-medium">
-        <img src="/newLogo.png" alt="" className="h-8 w-8 object-contain" />
+    <nav
+      aria-label="Main"
+      className="flex h-14 flex-shrink-0 items-center justify-between border-b border-line pl-4 pr-1 md:px-6"
+    >
+      <Link href="/" className="flex items-center gap-2 rounded-lg font-medium">
+        <img src="/newLogo.png" alt="" className="h-7 w-7 object-contain" />
         CMUCal
       </Link>
       <Button

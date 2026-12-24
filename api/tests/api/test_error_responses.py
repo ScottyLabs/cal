@@ -72,21 +72,6 @@ def test_unknown_event_is_404(client, world, bearer, path, body):
     assert resp.get_json() == {"error": "Event not found"}
 
 
-def test_calendar_source_404_hides_exception_text(client, world, bearer, mocker):
-    mocker.patch(
-        "app.api.organizations.delete_events_for_calendar_source",
-        side_effect=ValueError("row 7 in /srv/secret is gone"),
-    )
-
-    resp = client.delete(
-        f"/api/organizations/{world['org1']}/calendar-sources/{world['cs1']}/events",
-        headers=bearer(**BOB),
-    )
-
-    assert resp.status_code == 404
-    assert resp.get_json() == {"error": "Calendar source not found"}
-
-
 def test_failed_google_disconnect_is_502_without_exception_text(
     client, world, bearer, mocker
 ):

@@ -10,7 +10,7 @@ const PALETTE = [
   "#7c8a1e",
 ] as const;
 
-/** Added from an org that is not in the schedule. */
+/** Of a course or club that is not followed. */
 export const NO_ORG_COLOR = "#7e7e7e";
 
 /** One color for each org in the schedule. It depends on the org, so most keep theirs when another is removed, and repeats only after all eight are used. */

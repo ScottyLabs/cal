@@ -64,7 +64,7 @@ export default function TwoColumnLayout({ leftContent, rightContent }: TwoColumn
         <div className="absolute left-1/2 top-1/2 h-8 w-1 -translate-x-1/2 -translate-y-1/2 rounded-full bg-muted opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:bg-accent group-focus-visible:opacity-100" />
       </div>
 
-      <section className="min-w-0 flex-1">{rightContent}</section>
+      <section className="isolate min-w-0 flex-1">{rightContent}</section>
     </div>
   );
 }

@@ -1,12 +1,11 @@
-import { useMemo } from "react";
-import { useUser } from "~/context/UserContext";
-import { assignOrgColors } from "../utils/orgColors";
+import { useSchedule } from "~/context/ScheduleContext";
+import { NO_ORG_COLOR } from "../utils/orgColors";
+import { belongsTo, type Session } from "../utils/session";
 
-/** The color of every org in the current schedule, by org id. */
-export function useOrgColors(): Map<number, string> {
-  const { courses, clubs } = useUser();
-  return useMemo(
-    () => assignOrgColors([...courses, ...clubs].map((org) => org.org_id)),
-    [courses, clubs],
-  );
+/** The color of a course or club that is followed. */
+export const useOrgColors = () => useSchedule().colors;
+
+export function useSessionColor() {
+  const colors = useOrgColors();
+  return (session: Session) => colors.get(belongsTo(session)) ?? NO_ORG_COLOR;
 }

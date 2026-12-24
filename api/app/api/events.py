@@ -1,14 +1,12 @@
 import logging
 import threading
-from datetime import date, datetime, time, timedelta, timezone
+from datetime import datetime, time, timedelta, timezone
 from zoneinfo import ZoneInfo
 
 from flask import Blueprint, g, jsonify, request
-from sqlalchemy import Date, cast, delete, false, func, or_, select
-from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy import delete, or_, select
 from sqlalchemy.orm import joinedload
 
-from app.api.schedule import event_occurrence_to_dict
 from app.errors.ical import ICalFetchError
 from app.models.calendar_source import create_calendar_source
 from app.models.category import category_to_dict, get_category_by_id
@@ -40,7 +38,6 @@ from app.models.recurrence_rule import (
     recurrence_rule_to_dict,
     save_recurrence_rule,
 )
-from app.models.schedule_sections import SOC_SOURCE_URL
 from app.models.tag import get_all_tags, get_tag_by_name, save_tag
 from app.services.calendar_sync import import_calendar, next_sync
 from app.services.ical import (
@@ -78,19 +75,6 @@ IMMUTABLE_EVENT_FIELDS = {
 CAMPUS_WEEKS_AHEAD = 6
 FULL_WEEK = 10
 CAMPUS_EVENTS_PER_DAY = 6
-
-
-def event_mentions(term: str):
-    """For queries that join Event and Organization."""
-    return or_(
-        column.icontains(term, autoescape=True)
-        for column in (
-            Event.title,
-            Event.location,
-            Event.description,
-            Organization.name,
-        )
-    )
 
 
 # The routes answer any exception with a 500, including the 400/415 that get_json() raises on a bad body, so check it before they run.
@@ -562,157 +546,6 @@ def get_event_tags(event_id):
         return jsonify({"error": "Internal server error"}), 500
 
 
-# Event browsing is public; a signed-in caller also gets their saved flags.
-@events_bp.route("/", methods=["GET"])
-@public
-def get_all_events():
-    """
-    One page of events, soonest first, as {"events": [...], "total": n}.
-
-    start_datetime and end_datetime are those of one occurrence: the next one, or the first that is not over between `start_date` and `end_date` (YYYY-MM-DD, inclusive, in the event's timezone).
-    Unless the dates are a single day, same-titled events of an org are one row, because TartanConnect posts a weekly meeting as a separate event per week; `dates` counts them.
-    Class sections outnumber everything else, so they need a `term`, where they come last, or an `event_type`.
-    """
-    term = request.args.get("term", "").strip()
-    event_type = request.args.get("event_type")
-    tags = request.args.get("tags")
-    start_date = request.args.get("start_date")
-    end_date = request.args.get("end_date")
-    try:
-        tag_ids = [int(tag) for tag in tags.split(",")] if tags else []
-    except ValueError:
-        return jsonify({"error": "tags must be comma-separated integers"}), 400
-    try:
-        start_date = date.fromisoformat(start_date) if start_date else None
-        end_date = date.fromisoformat(end_date) if end_date else None
-    except ValueError:
-        return jsonify({"error": "start_date and end_date must be YYYY-MM-DD"}), 400
-    try:
-        page = int(request.args.get("page", 1))
-        limit = int(request.args.get("limit", 20))
-    except ValueError:
-        return jsonify({"error": "page and limit must be integers"}), 400
-    if page < 1 or not 1 <= limit <= 100:
-        return jsonify({"error": "page starts at 1 and limit is 1 to 100"}), 400
-
-    db = g.db
-    try:
-        user = current_user()
-        now = datetime.now(timezone.utc)
-        local_start = func.timezone(
-            Event.event_timezone, EventOccurrence.start_datetime
-        )
-        local_end = func.timezone(Event.event_timezone, EventOccurrence.end_datetime)
-        ongoing = cast(local_start, Date) < start_date if start_date else false()
-        is_class = Event.source_url.is_not_distinct_from(SOC_SOURCE_URL)
-        repeats_of = (
-            [EventOccurrence.event_id]
-            if start_date and start_date == end_date
-            else [EventOccurrence.org_id, EventOccurrence.title]
-        )
-        occurrences = (
-            db.query(
-                Event.id,
-                EventOccurrence.title,
-                EventOccurrence.start_datetime,
-                EventOccurrence.end_datetime,
-                EventOccurrence.is_all_day,
-                EventOccurrence.location,
-                EventOccurrence.source_url,
-                Event.event_timezone,
-                Event.event_type,
-                Event.org_id,
-                Organization.name.label("org"),
-                Organization.type.label("org_type"),
-                Event.category_id,
-                is_class.label("is_class"),
-                ongoing.label("ongoing"),
-                func.row_number()
-                .over(
-                    partition_by=repeats_of,
-                    order_by=[EventOccurrence.start_datetime, EventOccurrence.id],
-                )
-                .label("nth"),
-                func.count().over(partition_by=repeats_of).label("dates"),
-            )
-            .join(Event, EventOccurrence.event_id == Event.id)
-            .join(Organization, Event.org_id == Organization.id)
-            .outerjoin(CalendarSource, Event.calendar_source_id == CalendarSource.id)
-            .filter(or_(Event.calendar_source_id.is_(None), CalendarSource.active))
-        )
-
-        if start_date or end_date:
-            occurrences = occurrences.filter(EventOccurrence.end_datetime > now)
-        else:
-            occurrences = occurrences.filter(EventOccurrence.start_datetime >= now)
-        if start_date:
-            occurrences = occurrences.filter(or_(~ongoing, local_end > start_date))
-        if end_date:
-            occurrences = occurrences.filter(cast(local_start, Date) <= end_date)
-
-        if term:
-            occurrences = occurrences.filter(event_mentions(term))
-        if event_type:
-            occurrences = occurrences.filter(Event.event_type == event_type)
-        elif not term:
-            occurrences = occurrences.filter(~is_class)
-        if tag_ids:
-            occurrences = occurrences.filter(
-                Event.id.in_(
-                    select(EventTag.event_id).where(EventTag.tag_id.in_(tag_ids))
-                )
-            )
-
-        found = occurrences.subquery()
-        events = db.query(found).filter(found.c.nth == 1)
-        # Merch sales run for months: in a date range they follow what starts in it.
-        order = [found.c.ongoing, found.c.start_datetime, found.c.id]
-        if term:
-            order.insert(0, found.c.is_class)
-        rows = events.order_by(*order).offset((page - 1) * limit).limit(limit).all()
-
-        saved_ids = set()
-        if user:
-            saved_ids = set(
-                db.scalars(
-                    select(UserSavedEvent.event_id).where(
-                        UserSavedEvent.user_id == user.id,
-                        UserSavedEvent.event_id.in_([e.id for e in rows]),
-                    )
-                )
-            )
-
-        return jsonify(
-            {
-                "events": [
-                    {
-                        "id": e.id,
-                        "title": e.title,
-                        "start_datetime": e.start_datetime.isoformat(),
-                        "end_datetime": e.end_datetime.isoformat(),
-                        "is_all_day": e.is_all_day,
-                        "event_timezone": e.event_timezone,
-                        "location": e.location,
-                        "org_id": e.org_id,
-                        "org": e.org,
-                        "org_type": e.org_type,
-                        "category_id": e.category_id,
-                        "event_type": e.event_type,
-                        "source_url": e.source_url,
-                        "dates": e.dates,
-                        "user_saved": e.id in saved_ids,
-                    }
-                    for e in rows
-                ],
-                "total": events.count(),
-            }
-        )
-
-    except Exception:
-        log.exception("get_all_events failed")
-        return jsonify({"error": "Internal server error"}), 500
-
-
 @events_bp.route("/campus", methods=["GET"])
 @public
 def get_campus_events():
@@ -733,7 +566,6 @@ def get_campus_events():
                 EventOccurrence.end_datetime,
                 EventOccurrence.is_all_day,
                 EventOccurrence.location,
-                EventOccurrence.org_id,
                 Event.event_timezone,
                 Organization.name.label("org"),
             )
@@ -741,7 +573,7 @@ def get_campus_events():
             .join(Organization, EventOccurrence.org_id == Organization.id)
             .outerjoin(CalendarSource, Event.calendar_source_id == CalendarSource.id)
             .filter(
-                Organization.type == "CLUB",
+                Organization.type.in_(("CLUB", "GROUP")),
                 or_(Event.calendar_source_id.is_(None), CalendarSource.active),
                 EventOccurrence.end_datetime > now,
                 EventOccurrence.start_datetime >= midnight,
@@ -771,7 +603,6 @@ def get_campus_events():
                         "is_all_day": o.is_all_day,
                         "event_timezone": o.event_timezone,
                         "location": o.location,
-                        "org_id": o.org_id,
                         "org": o.org,
                     }
                     for o in shown
@@ -955,17 +786,6 @@ def get_specific_events(event_id):
             db, event.org_id, event.category_id
         )
 
-        # check if saved
-        if user:
-            saved = (
-                db.query(UserSavedEvent.event_id)
-                .filter_by(user_id=user.id, event_id=event_id)
-                .first()
-            )
-            event_dict["user_saved"] = saved is not None
-        else:
-            event_dict["user_saved"] = False
-
         return jsonify(event_dict)
 
     except Exception:
@@ -1066,6 +886,8 @@ def update_event(event_id):
                 by_month=recurrence_data.get("by_month"),
             )
 
+        # An import leaves alone what a person has edited.
+        event.user_edited = sorted({*(event.user_edited or []), current_user().id})
         event.last_updated_at = datetime.now(timezone.utc)
         db.flush()
         regenerate_event_occurrences_by_event_ids(db, [event_id])
@@ -1081,107 +903,6 @@ def update_event(event_id):
 
     except Exception:
         log.exception("update_event failed")
-        return jsonify({"error": "Internal server error"}), 500
-
-
-@events_bp.route("/user_saved_events", methods=["GET"])
-def get_all_saved_events():
-    db = g.db
-    try:
-        user = current_user()
-
-        # only columns required for calendar view
-        events = (
-            db.query(Event.id, Event.title, Event.start_datetime, Event.end_datetime)
-            .join(UserSavedEvent)
-            .filter(UserSavedEvent.user_id == user.id)
-            .all()
-        )
-
-        return jsonify([e[0] for e in events])
-
-    except Exception:
-        log.exception("get_all_saved_events failed")
-        return jsonify({"error": "Internal server error"}), 500
-
-
-def _saved_occurrences(db, user_id, event_id=None):
-    """Every occurrence of the events a user saved, or of one of them, in the shape /schedule/ uses."""
-    query = (
-        db.query(EventOccurrence)
-        .join(UserSavedEvent, UserSavedEvent.event_id == EventOccurrence.event_id)
-        .filter(UserSavedEvent.user_id == user_id)
-        .options(joinedload(EventOccurrence.org), joinedload(EventOccurrence.event))
-    )
-    if event_id is not None:
-        query = query.filter(EventOccurrence.event_id == event_id)
-    return [
-        {
-            **event_occurrence_to_dict(occurrence),
-            "org": occurrence.org.name,
-        }
-        for occurrence in query
-    ]
-
-
-@events_bp.route("/user_saved_event_occurrences", methods=["GET"])
-def get_all_saved_events_occurrences():
-    db = g.db
-    try:
-        return jsonify(_saved_occurrences(db, current_user().id))
-
-    except Exception:
-        log.exception("get_all_saved_events_occurrences failed")
-        return jsonify({"error": "Internal server error"}), 500
-
-
-@events_bp.route("/user_saved_events", methods=["POST"])
-def user_save_event():
-    db = g.db
-    try:
-        event_id = request.get_json().get("event_id")
-        if not isinstance(event_id, int):
-            return jsonify({"error": "event_id must be an integer"}), 400
-        if not get_event_by_id(db, event_id):
-            return jsonify({"error": "Event not found"}), 404
-
-        user_id = current_user().id
-        db.execute(
-            insert(UserSavedEvent)
-            .values(user_id=user_id, event_id=event_id)
-            .on_conflict_do_nothing()
-        )
-        db.commit()
-        return jsonify(
-            {
-                "message": "Event added to user's saved events.",
-                "occurrences": _saved_occurrences(db, user_id, event_id),
-            }
-        ), 200
-
-    except Exception:
-        log.exception("user_save_event failed")
-        return jsonify({"error": "Internal server error"}), 500
-
-
-@events_bp.route("/user_saved_events/<int:event_id>", methods=["DELETE"])
-def user_unsave_event(event_id):
-    db = g.db
-    try:
-        user_id = current_user().id
-        entry = (
-            db.query(UserSavedEvent)
-            .filter_by(user_id=user_id, event_id=event_id)
-            .first()
-        )
-
-        if entry:
-            db.delete(entry)
-            db.commit()
-        return jsonify({"message": "Event removed from user's saved events."}), 200
-
-    except Exception:
-        log.exception("user_unsave_event failed")
         return jsonify({"error": "Internal server error"}), 500
 
 

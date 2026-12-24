@@ -11,8 +11,8 @@ export default function NotFound() {
         <Link href="/" className={buttonClass()}>
           Home
         </Link>
-        <Link href="/explore" className={buttonClass()}>
-          Explore
+        <Link href="/events" className={buttonClass()}>
+          Events
         </Link>
       </div>
     </div>

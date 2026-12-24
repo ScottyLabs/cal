@@ -1,46 +1,4 @@
-import { EventInput } from "@fullcalendar/core";
 import type { RecurrenceRule } from "./recurrence";
-
-export interface Event {
-  _id: {
-    $oid: string;
-  };
-  resource_type: string;
-  instructor: string | null;
-  course_id: string;
-  course_name: string;
-  start_datetime: string;
-  end_datetime: string;
-  location: string;
-  professor: string | null;
-  resource_source: string;
-}
-
-export interface CourseOption {
-  id: string;
-  type: string;
-  selected: boolean;
-}
-
-export interface Course {
-  id: string;
-  courseId: string;
-  name: string;
-  section: string;
-  options: CourseOption[];
-}
-
-export interface ClubOption {
-  id: string;
-  type: string;
-  selected: boolean;
-}
-
-export interface Club {
-  id: string;
-  name: string;
-  options: ClubOption[];
-}
 
 export interface Org {
   id: number;
@@ -113,6 +71,7 @@ export interface CategoryOrg {
   created_at: Date | null;
 }
 
+/** Everything of a club, for the people who run it. */
 export interface Organization {
   org_id: number;
   name: string;
@@ -120,40 +79,63 @@ export interface Organization {
   events: Record<string, EventOccurrence[]>;
 }
 
-export interface Course extends Organization {
-  type: "COURSE" | "ACADEMIC";
+/** A course or club in a schedule. */
+export interface Course {
+  org_id: number;
+  name: string;
   /** Each semester that has not ended, soonest first. */
   terms: CourseTerm[];
 }
 
-export interface Club extends Organization {
-  type: "CLUB";
-  description?: string | null;
-}
-
-interface ClubDate {
-  start_datetime: string;
-  is_all_day: boolean;
-  event_timezone: string;
+export interface Club {
+  org_id: number;
+  name: string;
 }
 
 export interface ClubListing {
   id: number;
   name: string;
-  topics: string[];
-  next: ClubDate | null;
-  last: ClubDate | null;
+  tags: string[];
+  /** The first sentence of its description, when that is short enough to say what it is. */
+  about: string | null;
+  next: {
+    title: string;
+    start_datetime: string;
+    is_all_day: boolean;
+    event_timezone: string;
+    location: string;
+  } | null;
+}
+
+/** Something a club holds, however often, with the next of its dates or the last one. */
+export interface Series {
+  event_id: number;
+  title: string;
+  start_datetime: string;
+  end_datetime: string;
+  is_all_day: boolean;
+  event_timezone: string;
+  location: string;
+  source_url: string | null;
+  repeats: "weekly" | "other" | null;
+  /** How many dates come after this one. */
+  more_dates: number;
+  /** The days it is on in most weeks. "13:00", or null when the time varies. */
+  usual_days: { day: "SU" | "MO" | "TU" | "WE" | "TH" | "FR" | "SA"; time: string | null }[];
 }
 
 export interface OrgSummary {
   org_id: number;
   name: string;
+  /** "CLUB", "COURSE", or a kind of campus group. */
   type: string | null;
   description: string | null;
-  topics: string[];
-  upcoming: (EventOccurrence & { org: string })[];
+  tags: string[];
+  website: string | null;
+  join_url: string | null;
+  upcoming: Series[];
   // Only filled when nothing is upcoming.
-  past: (EventOccurrence & { org: string })[];
+  past: Series[];
 }
 
 export interface SectionMeeting {
@@ -184,17 +166,12 @@ export interface CourseTerm {
   missing: string[];
 }
 
-/** A section on the course page. `starts`: when each meeting happens, breaks left out. */
-export type ScheduledSection = Omit<ClassSection, "meetings"> & {
-  meetings: (SectionMeeting & { starts: string[] })[];
-};
-
 export interface CourseSummary {
   org_id: number;
   number: string;
   name: string;
   last_offered: string | null;
-  terms: { semester: string; sections: ScheduledSection[] }[];
+  terms: Pick<CourseTerm, "semester" | "sections">[];
 }
 
 export interface CourseOption {
@@ -234,30 +211,8 @@ export interface GCalEvent {
   calendarId: string;
 }
 
-export interface FullCalendarEvent {
-  id: string;
-  title: string;
-  start: string | Date;
-  end: string | Date;
-  allDay?: boolean;
-  classNames?: string[];
-  extendedProps: {
-    calendarId: string;
-    location?: string;
-    description?: string;
-    source_url?: string;
-    event_id?: string;
-  };
-}
-
 /** `expired`: the connection ended without the person disconnecting. */
 export type AuthStatus = { authorized: boolean; expired: boolean };
-
-export interface ClubOrganization {
-  id: number;
-  name: string;
-  description: string;
-}
 
 // Generic type for your jsonify response
 export type CoursesClubsResponse = {

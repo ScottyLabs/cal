@@ -1,10 +1,9 @@
 import logging
-from collections import defaultdict
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, time, timedelta, timezone
 
 from flask import Blueprint, g, jsonify, request
-from sqlalchemy import func, or_, select
-from sqlalchemy.orm import contains_eager, selectinload
+from sqlalchemy import func, or_
+from sqlalchemy.orm import selectinload
 
 from app.models.admin import (
     create_admin,
@@ -25,6 +24,7 @@ from app.models.models import (
     Event,
     EventOccurrence,
     Organization,
+    RecurrenceRule,
 )
 from app.models.organization import (
     create_organization,
@@ -37,25 +37,25 @@ from app.models.schedule_sections import (
     group_sections,
     is_current,
 )
+from app.models.series import group_series
 from app.models.user import (
     create_placeholder_user,
     get_user_by_email,
     get_user_by_id,
 )
 from app.services.ical import delete_events_for_calendar_source
+from app.utils.about import first_sentence
 from app.utils.auth import (
     CMU_EMAIL_DOMAINS,
     ORG_ROLES,
     can_edit_category,
     can_manage_org,
-    current_user,
     forbidden,
     is_org_member,
     is_site_admin,
     public,
-    site_admin_required,
 )
-from app.utils.topics import club_topics
+from app.utils.date import DEFAULT_TZ
 
 log = logging.getLogger(__name__)
 
@@ -195,7 +195,7 @@ def get_organization_data(org_id):
 @orgs_bp.route("/<int:org_id>/summary", methods=["GET"])
 @public
 def get_organization_summary(org_id: int):
-    """What an org is and its next events, or its last ones when none are scheduled"""
+    """What an org is and what is coming up, or what it held last when nothing is"""
     db = g.db
     try:
         org = db.get(Organization, org_id)
@@ -203,30 +203,30 @@ def get_organization_summary(org_id: int):
             return jsonify({"error": "Organization not found"}), 404
 
         now = datetime.now(timezone.utc)
-        occurrences = (
-            db.query(EventOccurrence)
+        rows = (
+            db.query(
+                EventOccurrence.event_id,
+                EventOccurrence.title,
+                EventOccurrence.start_datetime,
+                EventOccurrence.end_datetime,
+                EventOccurrence.is_all_day,
+                EventOccurrence.location,
+                Event.event_timezone,
+                Event.source_url,
+                RecurrenceRule.frequency,
+                RecurrenceRule.interval,
+            )
             .join(EventOccurrence.event)
             .outerjoin(CalendarSource, Event.calendar_source_id == CalendarSource.id)
-            .options(contains_eager(EventOccurrence.event))
+            .outerjoin(RecurrenceRule, RecurrenceRule.event_id == Event.id)
             .filter(
                 EventOccurrence.org_id == org_id,
                 or_(Event.calendar_source_id.is_(None), CalendarSource.active),
+                EventOccurrence.end_datetime >= now - RECENT,
             )
-        )
-        upcoming = (
-            occurrences.filter(EventOccurrence.end_datetime >= now)
             .order_by(EventOccurrence.start_datetime, EventOccurrence.id)
-            .limit(200)
-            .all()
         )
-        past = []
-        if not upcoming:
-            past = (
-                occurrences.filter(EventOccurrence.end_datetime >= now - RECENT)
-                .order_by(EventOccurrence.start_datetime.desc(), EventOccurrence.id)
-                .limit(50)
-                .all()
-            )
+        upcoming, past = group_series(rows, now)
 
         return jsonify(
             {
@@ -234,13 +234,11 @@ def get_organization_summary(org_id: int):
                 "name": org.name,
                 "type": org.type,
                 "description": org.description,
-                "topics": _topics_by_org(db, Event.org_id == org_id).get(org_id, []),
-                "upcoming": [
-                    {**event_occurrence_to_dict(o), "org": org.name} for o in upcoming
-                ],
-                "past": [
-                    {**event_occurrence_to_dict(o), "org": org.name} for o in past
-                ],
+                "tags": org.tags or [],
+                "website": org.website,
+                "join_url": org.join_url,
+                "upcoming": upcoming,
+                "past": [] if upcoming else past,
             }
         )
     except Exception:
@@ -248,73 +246,61 @@ def get_organization_summary(org_id: int):
         return jsonify({"error": "Internal server error"}), 500
 
 
-def _topics_by_org(db, *filters) -> dict[int, list[str]]:
-    descriptions = defaultdict(list)
-    rows = (
-        db.query(Event.org_id, Event.description)
-        .filter(Event.description.is_not(None), *filters)
-        .distinct()
-    )
-    for org_id, description in rows:
-        descriptions[org_id].append(description)
-    return {org_id: club_topics(kinds) for org_id, kinds in descriptions.items()}
-
-
 @orgs_bp.route("/clubs", methods=["GET"])
 @public
 def get_club_directory():
-    """Every club with what it is about and when it meets: first those with something scheduled, soonest first, then the rest by name"""
+    """Every club with what it is and its next event: first those with something scheduled, soonest first, then the rest by name"""
     db = g.db
     try:
         now = datetime.now(timezone.utc)
-        club_ids = select(Organization.id).where(Organization.type == "CLUB")
-        occurrences = (
-            db.query(
+        today = datetime.combine(now.astimezone(DEFAULT_TZ), time(), DEFAULT_TZ)
+        next_events = {
+            row.org_id: {
+                "title": row.title,
+                "start_datetime": row.start_datetime.isoformat(),
+                "is_all_day": row.is_all_day,
+                "event_timezone": row.event_timezone,
+                "location": row.location,
+            }
+            for row in db.query(
                 EventOccurrence.org_id,
+                EventOccurrence.title,
                 EventOccurrence.start_datetime,
                 EventOccurrence.is_all_day,
+                EventOccurrence.location,
                 Event.event_timezone,
             )
             .join(EventOccurrence.event)
+            .join(Organization, EventOccurrence.org_id == Organization.id)
             .outerjoin(CalendarSource, Event.calendar_source_id == CalendarSource.id)
             .filter(
-                EventOccurrence.org_id.in_(club_ids),
+                Organization.type == "CLUB",
                 or_(Event.calendar_source_id.is_(None), CalendarSource.active),
+                # On now counts, but not something that has been going on for weeks.
+                EventOccurrence.start_datetime >= today,
+                EventOccurrence.end_datetime >= now,
             )
-        )
-
-        def first_of_each_club(query, order):
-            ranked = query.add_columns(
-                func.row_number()
-                .over(partition_by=EventOccurrence.org_id, order_by=order)
-                .label("nth")
-            ).subquery()
-            return {
-                row.org_id: {
-                    "start_datetime": row.start_datetime.isoformat(),
-                    "is_all_day": row.is_all_day,
-                    "event_timezone": row.event_timezone,
-                }
-                for row in db.query(ranked).filter(ranked.c.nth == 1)
-            }
-
-        start = EventOccurrence.start_datetime
-        upcoming = first_of_each_club(occurrences.filter(start >= now), start)
-        past = first_of_each_club(
-            occurrences.filter(start < now, start >= now - RECENT), start.desc()
-        )
-        topics = _topics_by_org(db, Event.org_id.in_(club_ids))
+            .order_by(
+                EventOccurrence.org_id,
+                EventOccurrence.start_datetime,
+                EventOccurrence.id,
+            )
+            .distinct(EventOccurrence.org_id)
+        }
         clubs = [
             {
-                "id": org_id,
-                "name": name,
-                "topics": topics.get(org_id, []),
-                "next": upcoming.get(org_id),
-                "last": past.get(org_id),
+                "id": club.id,
+                "name": club.name,
+                "tags": club.tags or [],
+                "about": first_sentence(club.description),
+                "next": next_events.get(club.id),
             }
-            for org_id, name in db.query(Organization.id, Organization.name).filter(
-                Organization.type == "CLUB"
-            )
+            for club in db.query(
+                Organization.id,
+                Organization.name,
+                Organization.tags,
+                Organization.description,
+            ).filter(Organization.type == "CLUB")
         ]
         clubs.sort(
             key=lambda club: (
@@ -353,28 +339,6 @@ def get_course(course_number: str):
             for semester, sections in terms.items()
             if is_current(sections)
         }
-        # When each meeting happens, to preview a section on the calendar.
-        starts = defaultdict(list)
-        for event_id, start in (
-            db.query(EventOccurrence.event_id, EventOccurrence.start_datetime)
-            .filter(
-                EventOccurrence.event_id.in_(
-                    event.id
-                    for sections in current.values()
-                    for section in sections
-                    for event in section.events
-                )
-            )
-            .order_by(EventOccurrence.start_datetime)
-        ):
-            starts[event_id].append(start.isoformat())
-
-        def section_to_dict(section):
-            data = section.to_dict()
-            for meeting, event in zip(data["meetings"], section.events, strict=True):
-                meeting["starts"] = starts[event.id]
-            return data
-
         return jsonify(
             {
                 "org_id": course.org_id,
@@ -384,7 +348,7 @@ def get_course(course_number: str):
                 "terms": [
                     {
                         "semester": semester,
-                        "sections": [section_to_dict(section) for section in sections],
+                        "sections": [section.to_dict() for section in sections],
                     }
                     for semester, sections in current.items()
                 ],
@@ -446,56 +410,6 @@ def get_course_orgs():
         return jsonify({"error": "Internal server error"}), 500
 
 
-@orgs_bp.route("/get_club_orgs", methods=["GET"])
-@public
-def get_club_orgs():
-    db = g.db
-    try:
-        orgs = get_orgs_by_type(db, org_type="CLUB")
-        log.debug("Found %d CLUB organizations", len(orgs))
-
-        if not orgs:
-            # Return empty list instead of 404 for better UX
-            return jsonify([]), 200
-
-        orgs_list = []
-        for org in orgs:
-            orgs_list.append(
-                {
-                    "id": org.id,
-                    "name": org.name,
-                    "description": org.description,
-                }
-            )
-
-        return jsonify(orgs_list), 200
-    except Exception:
-        log.exception("get_club_orgs failed")
-        return jsonify({"error": "Internal server error"}), 500
-
-
-@orgs_bp.route("/create_org", methods=["POST"])
-@site_admin_required
-def create_org_record():
-    db = g.db
-    try:
-        data = request.get_json()
-        org_name = data.get("name")
-        org_description = data.get("description", None)
-        org_type = data.get("type", None)
-        if not org_name:
-            return jsonify({"error": "Missing org_name"}), 400
-
-        org = create_organization(
-            db, name=org_name, description=org_description, type=org_type
-        )
-        db.commit()
-        return jsonify({"status": "created", "org_id": org.id}), 201
-    except Exception:
-        log.exception("create_org_record failed")
-        return jsonify({"error": "Internal server error"}), 500
-
-
 @orgs_bp.route("/create_category", methods=["POST"])
 def create_category_record():
     db = g.db
@@ -544,86 +458,6 @@ def delete_category_record(org_id: int, cat_id: int):
         return jsonify({"status": "category deleted", "category_id": cat_id}), 200
     except Exception:
         log.exception("delete_category_record failed")
-        return jsonify({"error": "Internal server error"}), 500
-
-
-@orgs_bp.route(
-    "/<int:org_id>/calendar-sources/<int:calendar_source_id>/events", methods=["DELETE"]
-)
-def delete_events_and_deactivate_calendar(org_id: int, calendar_source_id: int):
-    """
-    Deletes all events associated with a calendar source
-    and deactivates the calendar source for the given org.
-
-    curl -X DELETE \
-    http://localhost:5001/api/organizations/<org_id>/calendar-sources/<calendar_source_id>/events
-    """
-    db = g.db
-    calendar_source = (
-        db.query(CalendarSource)
-        .filter(
-            CalendarSource.id == calendar_source_id, CalendarSource.org_id == org_id
-        )
-        .one_or_none()
-    )
-    if not calendar_source:
-        return jsonify({"error": "CalendarSource not found"}), 404
-    if not can_edit_category(db, org_id, calendar_source.category_id):
-        return forbidden()
-    try:
-        deleted_event_ids = delete_events_for_calendar_source(
-            db=db,
-            calendar_source_id=calendar_source_id,
-        )
-
-        db.commit()
-
-        return jsonify(
-            {
-                "status": "ok",
-                "org_id": org_id,
-                "calendar_source_id": calendar_source_id,
-                "deleted_events": len(deleted_event_ids),
-                "event_ids": deleted_event_ids,
-            }
-        ), 200
-
-    except ValueError:
-        log.exception("delete_events_and_deactivate_calendar found no source")
-        return jsonify({"error": "Calendar source not found"}), 404
-
-    except Exception:
-        log.exception("delete_events_and_deactivate_calendar failed")
-        return jsonify({"error": "Internal server error"}), 500
-
-
-@orgs_bp.route("/create_admin", methods=["POST"])
-def create_admin_record():
-    db = g.db
-    try:
-        data = request.get_json()
-        user_id = data.get("user_id")
-        if not user_id:
-            return jsonify({"error": "Missing user_id"}), 400
-        org_id = data.get("org_id")
-        if not org_id:
-            return jsonify({"error": "Missing org_id"}), 400
-        if not can_manage_org(db, org_id):
-            return forbidden()
-        role = data.get("role", "admin")
-        if role not in ORG_ROLES:
-            return jsonify({"error": f"role must be one of {list(ORG_ROLES)}"}), 400
-        category_id = data.get("category_id", None)
-
-        admin = create_admin(
-            db, org_id=org_id, user_id=user_id, role=role, category_id=category_id
-        )
-        db.commit()
-        return jsonify(
-            {"status": "admin created", "user": admin.user_id, "org": admin.org_id}
-        ), 200
-    except Exception:
-        log.exception("create_admin_record failed")
         return jsonify({"error": "Internal server error"}), 500
 
 
@@ -889,26 +723,6 @@ def get_admins_in_org():
         return jsonify(admins_list), 200
     except Exception:
         log.exception("get_admins_in_org failed")
-        return jsonify({"error": "Internal server error"}), 500
-
-
-@orgs_bp.route("/get_user_role_in_org", methods=["GET"])
-def get_user_role_in_org():
-    db = g.db
-    try:
-        user = current_user()
-
-        org_id = request.args.get("org_id", type=int)
-        if org_id is None:
-            return _bad_org_id()
-
-        admin = get_admin_by_org_and_user(db, org_id=org_id, user_id=user.id)
-        if not admin:
-            return jsonify({"role": "member"}), 200
-
-        return jsonify({"role": admin.role}), 200
-    except Exception:
-        log.exception("get_user_role_in_org failed")
         return jsonify({"error": "Internal server error"}), 500
 
 

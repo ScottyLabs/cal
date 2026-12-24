@@ -25,24 +25,15 @@ MUTATING_ROUTES = [
     ("DELETE", "/api/events/batch_delete_events_by_params", {"semester": "Spring_26"}),
     ("DELETE", "/api/events/{ev1}", None),
     ("PATCH", "/api/events/{ev1}", {"updated_event": {"title": "pwned"}}),
-    ("POST", "/api/events/user_saved_events", {"event_id": "{ev1}"}),
-    ("DELETE", "/api/events/user_saved_events/{ev1}", {}),
+    # calendar.py
+    ("PUT", "/api/calendar/going", {"changes": []}),
     # google.py
     ("DELETE", "/api/google/unauthorize", None),
-    ("POST", "/api/google/calendars/init", None),
+    ("POST", "/api/google/sync", {}),
     ("POST", "/api/google/calendar/events/bulk", {"calendarIds": []}),
-    ("POST", "/api/google/calendar/events/add", {}),
-    ("DELETE", "/api/google/calendar/events/{ev1}", {}),
     # organizations.py
-    ("POST", "/api/organizations/create_org", {"name": "New Org"}),
     ("POST", "/api/organizations/create_category", {"org_id": "{org1}", "name": "x"}),
     ("DELETE", "/api/organizations/{org1}/categories/{cat1}", None),
-    ("DELETE", "/api/organizations/{org1}/calendar-sources/{cs1}/events", None),
-    (
-        "POST",
-        "/api/organizations/create_admin",
-        {"user_id": "{alice}", "org_id": "{org1}", "role": "admin"},
-    ),
     (
         "PATCH",
         "/api/organizations/update_admin",
@@ -72,8 +63,7 @@ MUTATING_ROUTES = [
 PRIVILEGED_ROUTES = [
     r
     for r in MUTATING_ROUTES
-    if not r[1].startswith(("/api/users/", "/api/google/"))
-    and "user_saved_events" not in r[1]
+    if not r[1].startswith(("/api/users/", "/api/google/", "/api/calendar/"))
 ] + [
     # Reads that expose other people's data or secret feed URLs.
     ("GET", "/api/organizations/get_admins_in_org?org_id={org1}", None),
@@ -150,8 +140,8 @@ def test_self_promotion_is_blocked(client, world, db, bearer):
         client,
         world,
         "POST",
-        "/api/organizations/create_admin",
-        {"user_id": "{alice}", "org_id": "{org1}", "role": "admin"},
+        "/api/organizations/bulk_create_admins",
+        {"user_emails": "alice@andrew.cmu.edu", "organization_name": "Org One"},
         headers=bearer(**ALICE),
     )
     assert resp.status_code == 403
@@ -176,8 +166,8 @@ def test_self_promotion_is_blocked(client, world, db, bearer):
         ("GET", "/api/organizations/{org2}/calendar_sources", None),
         (
             "POST",
-            "/api/organizations/create_admin",
-            {"user_id": "{alice}", "org_id": "{org2}", "role": "admin"},
+            "/api/organizations/bulk_create_admins",
+            {"user_emails": "alice@andrew.cmu.edu", "organization_name": "Org Two"},
         ),
         ("DELETE", "/api/events/batch_delete_events_by_params", {"org_id": "{org2}"}),
         (
@@ -192,7 +182,11 @@ def test_self_promotion_is_blocked(client, world, db, bearer):
             "/api/events/create_event",
             {"org_id": "{org2}", "category_id": "{cat2}"},
         ),
-        ("POST", "/api/organizations/create_org", {"name": "x"}),
+        (
+            "POST",
+            "/api/organizations/bulk_create_admins",
+            {"user_emails": "alice@andrew.cmu.edu", "organization_name": "Brand New"},
+        ),
     ],
 )
 def test_org_admin_cannot_reach_other_orgs(
@@ -244,11 +238,15 @@ def test_org_admin_can_manage_own_org(client, world, db, bearer):
             client,
             world,
             "POST",
-            "/api/organizations/create_admin",
-            {"user_id": "{alice}", "org_id": "{org1}", "role": "manager"},
+            "/api/organizations/bulk_create_admins",
+            {
+                "user_emails": "alice@andrew.cmu.edu",
+                "organization_name": "Org One",
+                "role": "manager",
+            },
             h,
         ).status_code
-        == 200
+        == 201
     )
     assert (
         _call(client, world, "DELETE", "/api/events/{ev1}", None, h).status_code == 200
@@ -336,8 +334,8 @@ def test_site_admin_can_run_global_actions(client, world, db, bearer):
             client,
             world,
             "POST",
-            "/api/organizations/create_org",
-            {"name": "Brand New", "type": "CLUB"},
+            "/api/organizations/bulk_create_admins",
+            {"user_emails": "alice@andrew.cmu.edu", "organization_name": "Brand New"},
             h,
         ).status_code
         == 201
@@ -358,7 +356,12 @@ def test_site_admin_can_run_global_actions(client, world, db, bearer):
 def test_group_claim_must_match_exactly(client, world, bearer):
     h = bearer(**dict(SITE_ADMIN, groups=("/projects/cal", "/projects/cal/admins-x")))
     resp = _call(
-        client, world, "POST", "/api/organizations/create_org", {"name": "x"}, h
+        client,
+        world,
+        "POST",
+        "/api/organizations/bulk_create_admins",
+        {"user_emails": "alice@andrew.cmu.edu", "organization_name": "Brand New"},
+        h,
     )
     assert resp.status_code == 403
 

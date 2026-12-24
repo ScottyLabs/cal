@@ -45,10 +45,16 @@
 
             # the hooks check runs the tests against a migrated copy
             postgres.enable = true;
-            hooksCheck.setup = lib.mkAfter ''
-              export SUPABASE_DB_URL="$DATABASE_URL"
-              (cd api && APP_ENV=development alembic upgrade head)
-            '';
+            hooksCheck.setup = lib.mkMerge [
+              # initdb takes the encoding from here, and the search needs the UTF-8 that production has
+              (lib.mkBefore ''
+                export LC_ALL=C.UTF-8
+              '')
+              (lib.mkAfter ''
+                export SUPABASE_DB_URL="$DATABASE_URL"
+                (cd api && APP_ENV=development alembic upgrade head)
+              '')
+            ];
 
             ricochet = {
               enable = true;

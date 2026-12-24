@@ -547,3 +547,11 @@ def test_change_how_an_event_repeats(client, create, patch, shown):
     assert _dates(shown(event_id)) == ["03-01 10:00"]
     event = client.get(f"/api/events/{event_id}").get_json()
     assert event["recurrence_rule"] is None
+
+
+def test_an_edit_is_marked_for_the_imports(db, make_event, patch):
+    event_id = make_event()
+    for title in ("Review session", "Midterm review"):
+        patch(event_id, {"title": title})
+
+    assert len(db.get(Event, event_id, populate_existing=True).user_edited) == 1

@@ -3,19 +3,13 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useState } from "react";
 import ModalEventForm from "../app/components/ModalEventForm";
 import type { EventType } from "../app/types/EventType";
-import { createEvent, fetchAllTags, updateEvent } from "../app/utils/api/events";
+import { createEvent, fetchAllTags, fetchEvent, updateEvent } from "../app/utils/api/events";
 import type { CategoryOrg } from "../app/utils/types";
 import { ToastProvider } from "../context/ToastContext";
 
-const { openDetails, loadSaved, reloadSchedule } = vi.hoisted(() => ({
-  openDetails: vi.fn(),
-  loadSaved: vi.fn(),
-  reloadSchedule: vi.fn(),
-}));
-vi.mock("../context/EventStateContext", () => ({
-  useEventState: () => ({ openDetails, loadSaved }),
-}));
-vi.mock("../context/UserContext", () => ({ useUser: () => ({ reloadSchedule }) }));
+const { select, refresh } = vi.hoisted(() => ({ select: vi.fn(), refresh: vi.fn() }));
+vi.mock("../context/EventStateContext", () => ({ useEventState: () => ({}) }));
+vi.mock("../context/CalendarContext", () => ({ useCalendar: () => ({ select, refresh }) }));
 vi.mock("../app/utils/api/events");
 
 // jsdom has none, and the tag list measures its input with one.
@@ -131,9 +125,12 @@ describe("Add event", () => {
         start_datetime: "2027-01-14T23:30:00.000Z",
       },
     });
-    expect(reloadSchedule).toHaveBeenCalledOnce();
+    expect(refresh).toHaveBeenCalledOnce();
+    vi.mocked(fetchEvent).mockResolvedValue({ ...event, id: 7 });
     click("View");
-    expect(openDetails).toHaveBeenCalledWith(7);
+    await waitFor(() =>
+      expect(select).toHaveBeenCalledWith(expect.objectContaining({ event_id: 7, title: "GBM" })),
+    );
   });
 
   it("adds an event that goes past midnight", async () => {

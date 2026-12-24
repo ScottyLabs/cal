@@ -4,12 +4,12 @@ import { type FormEvent, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { FiPlus } from "react-icons/fi";
 import { useToast } from "~/context/ToastContext";
-import { useUser } from "~/context/UserContext";
+import { useCalendar } from "~/context/CalendarContext";
 import { useEventState } from "../../context/EventStateContext";
 import type { EventType } from "../types/EventType";
-import { createEvent, updateEvent } from "../utils/api/events";
+import { createEvent, fetchEvent, updateEvent } from "../utils/api/events";
 import { formatTimeRange } from "../utils/dateService";
-import { hasPage } from "../utils/event";
+import { hasPage, toSession } from "../utils/event";
 import {
   DAYS,
   fromRule,
@@ -169,8 +169,8 @@ function check(draft: Draft, first: Draft, isNew: boolean) {
 export default function ModalEventForm(props: Props) {
   const { event, onClose } = props;
   const isNew = !event;
-  const { openDetails, openUploadLink, loadSaved } = useEventState();
-  const { reloadSchedule } = useUser();
+  const { openUploadLink } = useEventState();
+  const { select, refresh } = useCalendar();
   const toast = useToast();
 
   const [first] = useState(() => firstDraft(props));
@@ -259,11 +259,13 @@ export default function ModalEventForm(props: Props) {
     try {
       const id = await save();
       onClose();
-      void reloadSchedule();
-      if (!isNew) void loadSaved();
+      refresh();
       toast({
         message: isNew ? "Event added" : "Event saved",
-        action: { label: "View", onClick: () => openDetails(id) },
+        action: {
+          label: "View",
+          onClick: () => void fetchEvent(id).then((saved) => select(toSession(saved))),
+        },
       });
     } catch (err) {
       console.error("Failed to save the event:", err);

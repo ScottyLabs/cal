@@ -19,7 +19,6 @@ const meeting = {
   is_all_day: false,
   event_timezone: "America/New_York",
   location: "See TartanConnect",
-  org_id: 7,
   org: "Origami Club",
 };
 const answers: Record<string, unknown> = {};
@@ -45,10 +44,10 @@ beforeEach(() => {
 
 it.each([
   ["/", "/"],
-  ["/explore", "/explore"],
-  ["/explore?q=chess&type=club", "/explore?q=chess&type=club"],
+  ["/events", "/events"],
+  ["/clubs/7?from=poster&n=1", "/clubs/7?from=poster&n=1"],
   ["/?login_error=expired", "/"],
-  ["/explore?login_error=expired&q=chess", "/explore?q=chess"],
+  ["/events?login_error=expired&n=1", "/events?n=1"],
 ])("signing in from %s returns to %s", (opened, expected) => {
   open(opened);
   const href = screen.getByRole("link", { name: "Sign in with CMU" }).getAttribute("href")!;
@@ -58,7 +57,7 @@ it.each([
 });
 
 it.each([
-  ["/orgs/7", "Sign in to open Origami Club"],
+  ["/clubs/7", "Sign in to open Origami Club"],
   ["/courses/15-122", "Sign in to open 15-122 Imperative Computation"],
 ])("says that signing in from %s opens it", async (path, line) => {
   open(path);
@@ -77,13 +76,26 @@ it.each([
 
 it("shows an event on its campus day, with its host and without a placeholder location", async () => {
   open("/");
-  const event = await screen.findByRole("link", { name: /Folding night/ });
-  expect(event).toHaveAttribute("href", "/orgs/7");
+  const event = (await screen.findByText("Folding night")).closest("li")!;
   expect(event).toHaveTextContent("Origami Club");
   expect(event).toHaveTextContent("8:00 - 9:00 PM");
   expect(event).not.toHaveTextContent("TartanConnect");
   // 1 AM UTC on Friday is Thursday evening in Pittsburgh.
-  expect(event.closest("div")).toHaveTextContent(/^Thu/);
+  expect(event.closest("div")).toHaveTextContent(/^Thu21/);
+  expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent("Jan 20 - 26");
+});
+
+it("gives the dates of an event that lasts for days, not its hours", async () => {
+  const homecoming = {
+    ...meeting,
+    title: "Homecoming",
+    start_datetime: "2027-01-22T05:05:00+00:00",
+    end_datetime: "2027-01-25T04:55:00+00:00",
+  };
+  answers["/events/campus"] = { start: "2027-01-20", events: [homecoming] };
+  open("/");
+  const event = (await screen.findByText("Homecoming")).closest("li")!;
+  expect(event).toHaveTextContent("Fri, Jan 22 - Sun, Jan 24");
 });
 
 it.each([

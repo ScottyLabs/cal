@@ -2,20 +2,14 @@ import { apiGet, apiPost, apiPatch, apiDelete } from "./api";
 import {
   AdminInOrg,
   ClubListing,
-  ClubOrganization,
   CourseOption,
   CourseSummary,
   Org,
   OrgSummary,
-  Course,
-  Club,
+  Organization,
   CalendarSourceType,
   BulkCreateAdminsResponse,
 } from "../types";
-
-export const getClubOrganizations = async (): Promise<ClubOrganization[]> => {
-  return apiGet<ClubOrganization[]>("/organizations/get_club_orgs");
-};
 
 export const getClubDirectory = () => apiGet<ClubListing[]>("/organizations/clubs");
 
@@ -58,8 +52,8 @@ export const getAdminsInOrg = async (orgId: number): Promise<AdminInOrg[]> => {
 };
 
 // Fetch a single organization's data with categories and events
-export const getOrganizationData = async (orgId: number): Promise<Course | Club> => {
-  return apiGet<Course | Club>(`/organizations/org/${orgId}`);
+export const getOrganizationData = async (orgId: number): Promise<Organization> => {
+  return apiGet<Organization>(`/organizations/org/${orgId}`);
 };
 
 export const getOrgSummary = (orgId: string) =>

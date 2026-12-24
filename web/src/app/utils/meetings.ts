@@ -1,7 +1,10 @@
 import dayjs from "dayjs";
+import { weekday } from "../components/calendar/DayNumber";
+import { formatDay, formatStart } from "./calendarUtils";
 import { formatHours, formatTimeRange } from "./dateService";
+import { addDays, dayKey, fromKey } from "./days";
 import { groupBy } from "./helpers";
-import type { EventOccurrence } from "./types";
+import type { EventOccurrence, Series } from "./types";
 
 export interface Meeting<T> {
   next: T;
@@ -13,6 +16,7 @@ export interface Meeting<T> {
 }
 
 const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+const DAY_CODES = ["SU", "MO", "TU", "WE", "TH", "FR", "SA"];
 const listFormat = new Intl.ListFormat("en-US");
 
 // 1 for weekly, 2 for every other week. Breaks leave longer gaps, so most gaps decide.
@@ -68,5 +72,41 @@ export function groupMeetings<T extends EventOccurrence>(events: T[]): Meeting<T
         ),
       );
     return { next: meeting[0]!, events: meeting, rhythm, dates };
+  });
+}
+
+type Dated = Pick<Series, "start_datetime" | "event_timezone" | "is_all_day">;
+
+/** When it starts for the person looking. An all-day event is on the same day everywhere. */
+export const startsAt = ({ start_datetime, event_timezone, is_all_day }: Dated) =>
+  is_all_day
+    ? fromKey(dayjs(start_datetime).tz(event_timezone).format("YYYY-MM-DD"))
+    : new Date(start_datetime);
+
+/** "Next: Sat, 5 PM", with the date when that is not in the next seven days. "Now" for what began before today. */
+export function nextDate(event: Dated) {
+  const start = startsAt(event);
+  const today = fromKey(dayKey(new Date()));
+  if (start < today) return "Now";
+  let day = formatDay(start);
+  if (start < addDays(today, 1)) day = "Today";
+  else if (start < addDays(today, 2)) day = "Tomorrow";
+  else if (start < addDays(today, 7)) day = weekday(start);
+  return `Next: ${event.is_all_day ? day : `${day}, ${formatStart(start)}`}`;
+}
+
+/** "Most Tuesdays and Thursdays, 7 PM", one for each time, as the clock of the person looking shows it. */
+export function usualTimes({ usual_days, start_datetime, event_timezone }: Series) {
+  const next = dayjs(start_datetime).tz(event_timezone);
+  const slots = usual_days.map(({ day, time }) => {
+    const index = DAY_CODES.indexOf(day);
+    if (!time) return { day: DAYS[index], time };
+    const date = dayjs(next.format("YYYY-MM-DD")).day(index).format("YYYY-MM-DD");
+    const start = dayjs.tz(`${date}T${time}`, event_timezone).toDate();
+    return { day: DAYS[start.getDay()], time: formatStart(start) };
+  });
+  return groupBy(slots, ({ time }) => `${time}`).map((group) => {
+    const days = `Most ${listFormat.format(group.map(({ day }) => `${day}s`))}`;
+    return group[0]!.time ? `${days}, ${group[0]!.time}` : days;
   });
 }

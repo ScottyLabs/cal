@@ -124,7 +124,7 @@ def test_no_cmu_identity_fails_private_routes_but_not_public_ones(client, db, be
     )
     assert _me(client, bearer, **claims).status_code == 403
     # A public route must still work rather than blanking the whole app.
-    assert client.get("/api/events/", headers=bearer(**claims)).status_code == 200
+    assert client.get("/api/events/campus", headers=bearer(**claims)).status_code == 200
     assert db.query(User).count() == 0
 
 

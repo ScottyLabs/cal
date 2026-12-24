@@ -3,27 +3,18 @@ import logging
 
 from flask import Blueprint, current_app, g, jsonify, redirect, request, session
 
-from app.models.event import get_event_by_id
-from app.models.google_event import (
-    delete_google_event_by_local_id,
-    delete_google_events_for_user,
-    get_google_event_by_local_id,
-    save_google_event,
-)
-from app.models.user import update_user_calendar_id
+from app.api.schedule import find_user_schedule
+from app.models.going import schedule_going
+from app.models.models import User
 from app.services.google_service import (
-    add_event,
-    calendar_exists,
-    create_cmucal_calendar,
     create_google_flow,
     credentials_to_dict,
-    delete_event,
     fetch_events_for_calendars,
     fetch_user_credentials,
     google_connection_expired,
-    google_event_body,
     list_user_calendars,
     revoke_user_google_credentials,
+    sync_google_calendar,
 )
 from app.utils.auth import current_user, public
 
@@ -107,38 +98,57 @@ def calendar_status():
     return jsonify({"authorized": authorized, "expired": google_connection_expired()})
 
 
-@google_bp.route("/calendars/init", methods=["POST"])
-def ensure_calendar():
+@google_bp.route("/sync", methods=["POST"])
+def sync():
+    """Makes the CMUCal calendar in Google equal to what the student goes to in one schedule.
+
+    That is the one they last changed something in, so that only looking at another one leaves Google alone: {"schedule_id", "changed"}.
+    """
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify({"error": "Body must be a JSON object"}), 400
+    if not isinstance(data.get("schedule_id"), int | None):
+        return jsonify({"error": "schedule_id must be an integer"}), 400
+    creds = fetch_user_credentials()
+    if not creds:
+        return jsonify({"error": "Unauthorized"}), 401
+
     db = g.db
     try:
-        user = current_user()
-        creds = fetch_user_credentials()
-        if not creds:
-            return jsonify({"error": "Unauthorized"}), 401
-        created = False
-        # Deleted in Google, or another Google account is connected now
-        if user.calendar_id and not calendar_exists(creds, user.calendar_id):
-            update_user_calendar_id(user, None)
-            delete_google_events_for_user(db, user.id)
-        if not user.calendar_id:
-            calendar_id = create_cmucal_calendar(creds)
-            update_user_calendar_id(user, calendar_id)
-            created = True
-            log.info("Created a CMUCal Google calendar for users.id=%s", user.id)
+        # One sync at a time for each student. key_share lets them save changes meanwhile.
+        user = db.get(
+            User,
+            current_user().id,
+            with_for_update={"key_share": True},
+            populate_existing=True,
+        )
+        schedule = find_user_schedule(db, user, data.get("schedule_id"))
+        if not schedule:
+            return jsonify({"error": "Schedule not found"}), 404
+        kept = user.google_schedule_id and find_user_schedule(
+            db, user, user.google_schedule_id
+        )
+        if kept and not data.get("changed"):
+            schedule = kept
+        user.google_schedule_id = schedule.id
+        try:
+            counts = sync_google_calendar(db, creds, user, schedule_going(db, schedule))
+        finally:
             db.commit()
-        return jsonify({"calendar_id": user.calendar_id, "created": created}), 200
-
+        return jsonify(counts)
     except Exception:
-        log.exception("ensure_calendar failed")
+        log.exception("sync failed")
         return jsonify({"error": "Internal server error"}), 500
 
 
 @google_bp.route("/calendars", methods=["GET"])
 def list_calendars():
+    """The student's other calendars, without the one we made."""
     creds = fetch_user_credentials()
     if not creds:
         return jsonify({"error": "Unauthorized"}), 401
-    return jsonify(list_user_calendars(creds))
+    ours = current_user().calendar_id
+    return jsonify([c for c in list_user_calendars(creds) if c["id"] != ours])
 
 
 @google_bp.route("/calendar/events/bulk", methods=["POST"])
@@ -151,73 +161,3 @@ def bulk_events():
     if not creds:
         return jsonify({"error": "Unauthorized"}), 401
     return jsonify(fetch_events_for_calendars(creds, calendar_ids))
-
-
-@google_bp.route("/calendar/events/add", methods=["POST"])
-def add_event_route():
-    db = g.db
-    try:
-        data = request.get_json(silent=True)
-        event_id = data.get("local_event_id") if isinstance(data, dict) else None
-        if not isinstance(event_id, int):
-            return jsonify({"error": "local_event_id must be an integer"}), 400
-        event = get_event_by_id(db, event_id)
-        if not event:
-            return jsonify({"error": "Event not found"}), 404
-
-        creds = fetch_user_credentials()
-        if not creds:
-            return jsonify({"error": "Unauthorized"}), 401
-
-        user = current_user()
-        if not user.calendar_id:
-            return jsonify({"error": "User or calendar not found"}), 400
-
-        synced = get_google_event_by_local_id(db, user.id, str(event.id))
-        if not synced:
-            body = google_event_body(event)
-            synced = save_google_event(
-                db=db,
-                user_id=user.id,
-                local_event_id=str(event.id),
-                google_event_id=add_event(creds, body, user.calendar_id)["id"],
-                title=event.title,
-                start=event.start_datetime.isoformat(),
-                end=event.end_datetime.isoformat(),
-            )
-            db.commit()
-
-        return jsonify({"googleEventId": synced.google_event_id})
-
-    except Exception:
-        log.exception("add_event_route failed")
-        return jsonify({"error": "Internal server error"}), 500
-
-
-@google_bp.route("/calendar/events/<local_event_id>", methods=["DELETE"])
-def delete_event_route(local_event_id):
-    db = g.db
-    try:
-        creds = fetch_user_credentials()
-        if not creds:
-            return jsonify({"error": "Unauthorized"}), 401
-
-        user = current_user()
-        if not user.calendar_id:
-            return jsonify({"error": "User or calendar not found"}), 400
-
-        record = get_google_event_by_local_id(db, user.id, local_event_id)
-        if not record:
-            return jsonify({"error": "No matching event found"}), 404
-
-        calendar_id = user.calendar_id
-
-        delete_event(creds, record.google_event_id, calendar_id)
-        delete_google_event_by_local_id(db, user.id, local_event_id)
-        db.commit()
-
-        return jsonify({"status": "deleted"})
-
-    except Exception:
-        log.exception("delete_event_route failed")
-        return jsonify({"error": "Internal server error"}), 500

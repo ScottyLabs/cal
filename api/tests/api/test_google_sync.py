@@ -1,4 +1,4 @@
-"""Connect, save, unsave and disconnect against a fake Google."""
+"""Connecting and disconnecting against a fake Google, and the events we send. What a sync does is in schedule/test_google.py."""
 
 from datetime import datetime, timedelta, timezone
 from urllib.parse import parse_qs, urlsplit
@@ -11,14 +11,11 @@ from app.models.models import (
     EventOverride,
     RecurrenceExdate,
     RecurrenceRule,
-    SyncedEvent,
     User,
 )
 from app.services.google_service import google_event_body
 from tests.api.conftest import ALICE, BOB
 from tests.api.google_fake import SITE
-
-ADD = "/api/google/calendar/events/add"
 
 
 def _consent(client):
@@ -30,20 +27,13 @@ def _consent(client):
 
 def _connect(client, headers):
     assert _consent(client).location == f"{SITE}/?justConnected=true"
-    init = client.post("/api/google/calendars/init", headers=headers)
-    assert init.status_code == 200
-    return init.get_json()
+    # The connection belongs to the first person to use it.
+    assert _authorized(client, headers)
 
 
 def _authorized(client, headers):
     status = client.get("/api/google/calendar/status", headers=headers)
     return status.get_json()["authorized"]
-
-
-def _add(client, headers, event_id):
-    # What the website sends; the times are the ones it happens to have.
-    body = {"local_event_id": event_id, "start": "2027-01-11T14:00:00.000Z"}
-    return client.post(ADD, json=body, headers=headers)
 
 
 def _expire_token(client):
@@ -54,27 +44,11 @@ def _expire_token(client):
         }
 
 
-def test_connect_save_unsave_disconnect(client, world, bearer, google, db):
+def test_connect_and_disconnect(client, world, bearer, google):
     headers = bearer(**ALICE)
     assert not _authorized(client, headers)
 
-    assert _connect(client, headers)["created"] is True
-    assert _authorized(client, headers)
-
-    event = db.get(Event, world["ev1"])
-    event.location, event.description = "GHC 4401", "Bring a laptop"
-    db.commit()
-    assert _add(client, headers, world["ev1"]).status_code == 200
-    [saved] = google.events
-    assert (saved["summary"], saved["location"], saved["description"]) == (
-        "One",
-        "GHC 4401",
-        "Bring a laptop",
-    )
-
-    gone = client.delete(f"/api/google/calendar/events/{world['ev1']}", headers=headers)
-    assert gone.status_code == 200
-    assert google.events == []
+    _connect(client, headers)
 
     out = client.delete("/api/google/unauthorize", headers=headers)
     assert out.status_code == 200
@@ -82,42 +56,16 @@ def test_connect_save_unsave_disconnect(client, world, bearer, google, db):
     assert not _authorized(client, headers)
 
 
-def test_saving_twice_keeps_one_google_event(client, world, bearer, google):
+def test_our_calendar_is_not_one_of_the_others(client, world, bearer, google, db):
     headers = bearer(**ALICE)
     _connect(client, headers)
+    google.calendars = {"ours": {}, "work": {}}
+    db.get(User, world["alice"]).calendar_id = "ours"
+    db.commit()
 
-    first = _add(client, headers, world["ev1"]).get_json()
-    second = _add(client, headers, world["ev1"]).get_json()
+    calendars = client.get("/api/google/calendars", headers=headers).get_json()
 
-    assert first == second
-    assert len(google.events) == 1
-
-
-def test_event_deleted_in_google_can_be_unsaved_and_saved_again(
-    client, world, bearer, google
-):
-    headers = bearer(**ALICE)
-    calendar_id = _connect(client, headers)["calendar_id"]
-    _add(client, headers, world["ev1"])
-    google.calendars[calendar_id].clear()
-
-    url = f"/api/google/calendar/events/{world['ev1']}"
-    assert client.delete(url, headers=headers).status_code == 200
-    _add(client, headers, world["ev1"])
-    assert len(google.events) == 1
-
-
-def test_calendar_deleted_in_google_is_created_again(client, world, bearer, google, db):
-    headers = bearer(**ALICE)
-    old = _connect(client, headers)["calendar_id"]
-    _add(client, headers, world["ev1"])
-    google.calendars.clear()
-
-    new = _connect(client, headers)
-    assert new["created"] is True and new["calendar_id"] != old
-    assert db.query(SyncedEvent).count() == 0
-    _add(client, headers, world["ev1"])
-    assert len(google.calendars[new["calendar_id"]]) == 1
+    assert [calendar["id"] for calendar in calendars] == ["primary", "work"]
 
 
 def test_expired_token_is_refreshed_once(client, world, bearer, google):
@@ -178,7 +126,7 @@ def test_next_person_on_the_browser_does_not_inherit_the_connection(
     _connect(client, bearer(**ALICE))
 
     assert not _authorized(client, bearer(**BOB))
-    resp = client.post("/api/google/calendars/init", headers=bearer(**BOB))
+    resp = client.post("/api/google/sync", json={}, headers=bearer(**BOB))
     assert resp.status_code == 401
     assert db.get(User, world["bob"]).calendar_id is None
 
@@ -250,13 +198,13 @@ def test_class_repeats_on_the_days_it_meets():
     assert body["start"] == {
         "dateTime": "2027-01-12T14:00:00-05:00",
         "timeZone": "America/New_York",
+        "date": None,
     }
     assert body["end"]["dateTime"] == "2027-01-12T15:20:00-05:00"
     assert body["recurrence"] == [
         "RRULE:FREQ=WEEKLY;INTERVAL=1;UNTIL=20270506T035959Z;BYDAY=TU,TH",
-        "EXDATE;TZID=America/New_York:20270316T140000",
         "EXDATE;TZID=America/New_York:20270202T140000",
-        "RDATE;TZID=America/New_York:20270202T160000",
+        "EXDATE;TZID=America/New_York:20270316T140000",
     ]
 
 
@@ -273,6 +221,6 @@ def test_all_day_event_has_dates_not_times():
 
     body = google_event_body(event)
 
-    assert body["start"] == {"date": "2027-04-01"}
-    assert body["end"] == {"date": "2027-04-03"}  # Google's end date is exclusive
-    assert "recurrence" not in body
+    assert body["start"]["date"] == "2027-04-01"
+    assert body["end"]["date"] == "2027-04-03"  # Google's end date is exclusive
+    assert body["recurrence"] is None

@@ -54,7 +54,7 @@ def titles(body):
     return [event["title"] for event in body["events"]]
 
 
-def test_anyone_gets_only_what_the_page_shows(client, add, club):
+def test_anyone_gets_only_what_the_page_shows(client, add):
     add("Folding night", 1, description="Bring paper", source_url="https://x.test")
 
     response = client.get("/api/events/campus")
@@ -67,10 +67,9 @@ def test_anyone_gets_only_what_the_page_shows(client, add, club):
         "is_all_day",
         "event_timezone",
         "location",
-        "org_id",
         "org",
     }
-    assert (event["org"], event["org_id"]) == ("Origami Club", club.id)
+    assert event["org"] == "Origami Club"
     assert response.headers["Cache-Control"] == "public, max-age=600"
 
 
@@ -92,6 +91,11 @@ def test_no_classes_past_events_or_switched_off_calendars(
     add("Folding night", 2)
 
     assert titles(campus()) == ["Folding night"]
+
+
+def test_campus_groups_hold_events_too(campus, add, org_factory):
+    add("Career fair", 1, org=org_factory(name="Career Center", type="GROUP"))
+    assert titles(campus()) == ["Career fair"]
 
 
 def test_a_quiet_week_gives_way_to_the_next_full_one(campus, add):

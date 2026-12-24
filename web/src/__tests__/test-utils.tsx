@@ -2,7 +2,8 @@
 import { GcalEventsProvider } from "../context/GCalEventsContext";
 import { EventStateProvider } from "../context/EventStateContext";
 import { ToastProvider } from "../context/ToastContext";
-import { UserProvider } from "../context/UserContext";
+import { CalendarProvider } from "../context/CalendarContext";
+import { ScheduleProvider } from "../context/ScheduleContext";
 
 // The providers of src/app/layout.tsx.
 export function Providers({ children }: { children: React.ReactNode }) {
@@ -10,7 +11,9 @@ export function Providers({ children }: { children: React.ReactNode }) {
     <ToastProvider>
       <GcalEventsProvider>
         <EventStateProvider>
-          <UserProvider>{children}</UserProvider>
+          <ScheduleProvider>
+            <CalendarProvider>{children}</CalendarProvider>
+          </ScheduleProvider>
         </EventStateProvider>
       </GcalEventsProvider>
     </ToastProvider>

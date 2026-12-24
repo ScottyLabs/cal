@@ -2,14 +2,14 @@
 
 import { useEffect, useRef } from "react";
 import { useAuth } from "~/context/AuthContext";
-import { useUser } from "~/context/UserContext";
+import { useSchedule } from "~/context/ScheduleContext";
 import { createSchedule, getTerm } from "../utils/api/schedules";
 import { startSetup } from "../utils/setup";
 
 /** Gives a new user a schedule named after the term, and starts their setup. Shows nothing. */
 export default function FirstSchedule() {
   const { user } = useAuth();
-  const { currentScheduleId, loading, failed, setCurrentScheduleId } = useUser();
+  const { currentScheduleId, loading, failed, setCurrentScheduleId } = useSchedule();
   const creating = useRef(false);
   const needed = !loading && !failed && currentScheduleId === null;
 
@@ -24,7 +24,7 @@ export default function FirstSchedule() {
       })
       .catch((error) => {
         console.error("Failed to create the first schedule", error);
-        // The pane then offers to create one by hand.
+        // The schedule menu then offers to create one by hand.
         setCurrentScheduleId(-1);
       });
   }, [needed, user, setCurrentScheduleId]);

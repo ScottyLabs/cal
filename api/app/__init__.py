@@ -61,6 +61,7 @@ def create_app():
 
         from app.api.admin import admin_bp
         from app.api.base import base_bp
+        from app.api.calendar import calendar_bp
         from app.api.events import events_bp
         from app.api.google import google_bp
         from app.api.organizations import orgs_bp
@@ -97,6 +98,7 @@ def create_app():
         app.register_blueprint(google_bp, url_prefix="/api/google")
         app.register_blueprint(events_bp, url_prefix="/api/events")
         app.register_blueprint(schedule_bp, url_prefix="/api/schedule")
+        app.register_blueprint(calendar_bp, url_prefix="/api/calendar")
         app.register_blueprint(admin_bp, url_prefix="/api/admin")
         app.register_blueprint(search_bp, url_prefix="/api/search")
         app.register_blueprint(base_bp)

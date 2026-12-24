@@ -2,7 +2,7 @@
 
 import { type FormEvent, useEffect, useState } from "react";
 import { isAxiosError } from "axios";
-import { useUser } from "~/context/UserContext";
+import { useCalendar } from "~/context/CalendarContext";
 import { fetchImport, previewIcalLink, readIcalLink } from "../utils/api/events";
 import { feedUrl } from "../utils/calendarLink";
 import type { CalendarPreview, CategoryOrg } from "../utils/types";
@@ -38,7 +38,7 @@ export default function ModalEventLink({ categories, selectedCategory, onClose }
   const [link, setLink] = useState("");
   const [step, setStep] = useState<Step>({ name: "link" });
   const [showErrors, setShowErrors] = useState(false);
-  const { reloadSchedule } = useUser();
+  const { refresh } = useCalendar();
 
   const payload = () => ({
     gcal_link: feedUrl(link),
@@ -83,7 +83,7 @@ export default function ModalEventLink({ categories, selectedCategory, onClose }
         .then(({ status, events }) => {
           if (status === "ok") {
             setStep({ name: "done", events });
-            void reloadSchedule();
+            refresh();
           }
           if (status === "error") {
             setStep({ name: "found", found, error: "The import failed. No events were added." });
@@ -93,7 +93,7 @@ export default function ModalEventLink({ categories, selectedCategory, onClose }
         .catch((err) => console.error("Failed to check the import:", err));
     }, 1000);
     return () => clearInterval(timer);
-  }, [step, reloadSchedule]);
+  }, [step, refresh]);
 
   const place = category && `${category.organization_name}, ${category.name}`;
   const enteringLink = step.name === "link" || step.name === "checking";

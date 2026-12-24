@@ -1,104 +1,83 @@
 "use client";
 
 import type { ReactNode } from "react";
-import Link from "next/link";
-import { useEventState } from "~/context/EventStateContext";
-import type { EventType } from "../types/EventType";
-import { formatTimeRange } from "../utils/dateService";
-import { displayTitle, hasPage, hostPath } from "../utils/event";
-import LocationLink from "./LocationLink";
+import { useCalendar } from "~/context/CalendarContext";
+import { formatDay } from "../utils/calendarUtils";
+import { placeOf } from "../utils/event";
+import { endOf, hasHours, keyOf, nameOf, type Session, startOf, titleOf } from "../utils/session";
 import Button from "./ui/Button";
 
-const LINK = "underline decoration-line underline-offset-2 hover:decoration-current";
-
-type EventRowProps = {
-  event: EventType;
-  /** In place of the date and time, such as only the hours under a day heading. */
-  when?: ReactNode;
-  /** One more muted line, such as what it overlaps. */
-  note?: ReactNode;
-  /** Off on the host's own page. */
-  showHost?: boolean;
-  /** Off where the event is on the calendar without being added. */
-  canAdd?: boolean;
-  /** The event while it is pointed at or focused, then null. */
-  onPreview?: (event: EventType | null) => void;
-  /** After its details open. */
-  onOpen?: (event: EventType) => void;
+type Props = {
+  session: Session;
+  /** What tells the rows apart: the time under a day, the day on the page of a host. */
+  label?: string;
+  title?: string;
+  /** Under the title. Its host and place when left out. */
+  children?: ReactNode;
+  /** What the person goes to at that time. */
+  overlap?: Session;
 };
 
-/** An event in a list. Goes in a `<ul className="divide-y divide-line">`. */
-export default function EventRow({
-  event,
-  when,
-  note,
-  showHost = true,
-  canAdd = true,
-  onPreview,
-  onOpen,
-}: EventRowProps) {
-  const { openDetails, toggleAdded, savedEventIds } = useEventState();
-  const added = savedEventIds.has(event.id);
+/** Goes to this date, or not. */
+export function GoButton({ session, name }: { session: Session; name: string }) {
+  const { go } = useCalendar();
+  return (
+    <Button
+      variant={session.going ? "quiet" : "neutral"}
+      size="sm"
+      className="max-md:h-11"
+      aria-pressed={session.going}
+      aria-label={`${session.going ? "Going to" : "Go to"} ${name}, ${formatDay(startOf(session))}`}
+      onClick={() => void go({ session, going: !session.going })}
+    >
+      {session.going ? "Going" : "Go"}
+    </Button>
+  );
+}
+
+/** Of an event that is not over on the day it starts. */
+function lastDayOf(session: Session) {
+  const last = formatDay(new Date(endOf(session).getTime() - 1));
+  return !hasHours(session) && last !== formatDay(startOf(session)) ? last : undefined;
+}
+
+/** One date of an event in a list. Pointing at it shows it on the calendar, and opening it opens its card. */
+export default function EventRow({ session, label, title, children, overlap }: Props) {
+  const { select, point, pointed, selected } = useCalendar();
+  const name = title ?? titleOf(session);
+  const key = keyOf(session);
+  const lastDay = lastDayOf(session);
+  const isOpen = pointed.includes(key) || (selected && keyOf(selected) === key);
 
   return (
     <li
-      className="flex items-start gap-3 py-3"
-      onMouseEnter={() => onPreview?.(event)}
-      onMouseLeave={() => onPreview?.(null)}
-      onFocus={() => onPreview?.(event)}
-      onBlur={() => onPreview?.(null)}
+      className={`-mx-2 flex items-start gap-3 rounded-lg px-2 py-2 ${isOpen ? "bg-fill" : ""}`}
+      onMouseEnter={() => point(session)}
+      onMouseLeave={() => point()}
     >
-      <div className="min-w-0 flex-1 break-words text-[13px] leading-5 text-muted">
-        <button
-          type="button"
-          onClick={(e) => {
-            const anchorRect = e.currentTarget.getBoundingClientRect();
-            openDetails(event.id, event, { x: anchorRect.right, y: anchorRect.top, anchorRect });
-            onOpen?.(event);
-          }}
-          className="mb-0.5 block text-left text-base font-medium leading-snug text-ink underline-offset-2 hover:underline"
-        >
-          {displayTitle(event.title, event.org)}
-        </button>
-        {showHost && event.org && (
-          <p>
-            <Link href={hostPath(event)} className={LINK}>
-              {event.org}
-            </Link>
-          </p>
+      <button
+        type="button"
+        data-keys={key}
+        className="group flex min-w-0 flex-1 items-start gap-3 rounded-md text-left"
+        onClick={(e) => select(session, e.currentTarget.getBoundingClientRect())}
+        onFocus={() => point(session)}
+        onBlur={() => point()}
+      >
+        {label && (
+          <span className="w-[70px] flex-shrink-0 pt-px text-[13px] leading-5 text-muted">
+            {label}
+          </span>
         )}
-        <div>
-          {when ??
-            formatTimeRange(
-              event.start_datetime,
-              event.end_datetime,
-              event.event_timezone,
-              event.is_all_day,
-            )}
-        </div>
-        {event.location && (
-          <p>
-            {event.location === "See TartanConnect" && hasPage(event) ? (
-              <a href={event.source_url} target="_blank" rel="noopener noreferrer" className={LINK}>
-                Place on TartanConnect
-              </a>
-            ) : (
-              <LocationLink location={event.location} />
-            )}
-          </p>
-        )}
-        {note && <p>{note}</p>}
-      </div>
-      {(added || canAdd) && (
-        <Button
-          size="sm"
-          aria-label={`${added ? "Remove" : "Add"} ${event.title}`}
-          className="max-md:h-11"
-          onClick={() => void toggleAdded(event)}
-        >
-          {added ? "Remove" : "Add"}
-        </Button>
-      )}
+        <span className="min-w-0 flex-1 break-words text-[13px] leading-5 text-muted">
+          <span className="block text-sm font-medium leading-5 text-ink group-hover:underline group-hover:underline-offset-2">
+            {name}
+          </span>
+          {children ?? [session.host, placeOf(session)].filter(Boolean).join(", ")}
+          {lastDay && <span className="block">Until {lastDay}</span>}
+          {overlap && <span className="block text-ink">Overlaps {nameOf(overlap)}</span>}
+        </span>
+      </button>
+      {endOf(session) > new Date() && <GoButton session={session} name={name} />}
     </li>
   );
 }
