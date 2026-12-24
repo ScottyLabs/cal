@@ -39,7 +39,7 @@ A first-year in week three has somewhere to be that they did not know about in w
 
 Everything in the app is one of three things:
 
-- **A host**: a class, a club, or a group on campus. It has a page.
+- **A host**: a class, a club, or a group on campus, with a page of its own. A student can be a host too.
 - **An event**: something a host holds at a time and place, once or every week. A lecture, an office hour and a concert are all events.
 - **Your calendar**: one calendar, with your week and what is open to you.
 
@@ -81,6 +81,15 @@ A class is everything around it, not only the section you registered for.
 - Search, and narrow by kind, when you do know what you want.
 - Get from any event to its host. This is how one evening turns into a community.
 
+### Hosting
+
+CMU Cal is where campus events are run, not only listed. It should be the easiest place at CMU to put something on.
+
+- Any CMU student can host an event, as a club or course they run, or under their own name.
+- Place it on the calendar, and see what else is on at that time before you choose it.
+- Every event has a page worth sharing, with a poster, even if the host made none.
+- A host can ask people to sign up. Then the host sees who is coming.
+
 ### Google Calendar
 
 - See your own Google events in the app, so you know what fits.
@@ -99,10 +108,11 @@ One wrong office hour and a student stops believing the rest.
 - Changed and canceled events are shown as changed and canceled.
 - When we do not know something, we say so. We never fill it in with a guess.
 - Anyone can report a mistake in a few seconds.
+- What you go to is private. Other students see only how many are going. A host sees names only when the event asks people to sign up, and people are told that before they do.
 
 ## What it is not
 
-- **Not a social network.** No friends, feeds, chat, or lists of who is going. "Finding your people" means finding the class, club or event where they are.
+- **Not a social network.** No friends, feeds, chat, or public lists of who is going. "Finding your people" means finding the class, club or event where they are.
 - **Not a planner.** No to-do lists, assignments or grades.
 - **Not a set of tricks.** No feature made for one situation, and no feature added because it is clever.
 
