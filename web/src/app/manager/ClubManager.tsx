@@ -49,7 +49,7 @@ async function loadClub(orgId: number): Promise<ClubData> {
 /** One club: what students see of it, and who can change that. `onGone` runs when the person no longer manages it. */
 export default function ClubManager({ org, onGone }: { org: Org; onGone: () => void }) {
   const { dbUser } = useAuth();
-  const { modalView, openUploadLink } = useEventState();
+  const { dialog: globalDialog, openUploadLink } = useEventState();
   const [data, setData] = useState<ClubData>();
   const [failed, setFailed] = useState(false);
   const [dialog, setDialog] = useState<"event" | "delete" | null>(null);
@@ -74,7 +74,7 @@ export default function ClubManager({ org, onGone }: { org: Org; onGone: () => v
   }, [syncing, reload]);
 
   // These dialogs belong to the whole app and do not say when they saved.
-  const changing = modalView === "update" || modalView === "uploadLink";
+  const changing = globalDialog?.view === "update" || globalDialog?.view === "uploadLink";
   const wasChanging = useRef(false);
   useEffect(() => {
     if (wasChanging.current && !changing) void reload();

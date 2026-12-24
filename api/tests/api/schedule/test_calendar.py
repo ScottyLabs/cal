@@ -201,3 +201,15 @@ def test_changes_are_all_or_nothing_and_only_mine(schedule, calendar, go, meetin
 def test_a_bad_range_is_400(client, bearer, alice, days):
     response = client.get("/api/calendar/", query_string=days, headers=bearer(**ALICE))
     assert response.status_code == 400
+
+
+def test_a_course_that_is_not_followed_is_there_when_asked_for(
+    add_course, occurrences, schedule, calendar
+):
+    org = add_course("A", "B")
+    schedule_id = schedule()
+    occurrences()
+
+    assert calendar(schedule_id) == []
+    asked = calendar(schedule_id, course_id=org.id)
+    assert {(s["section"], s["going"]) for s in asked} == {("A", False), ("B", False)}

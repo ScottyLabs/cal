@@ -1,33 +1,32 @@
 "use client";
-import React, { createContext, useContext, useState } from "react";
-import { FullCalendarEvent } from "~/app/utils/types";
+
+import {
+  createContext,
+  useContext,
+  useState,
+  type Dispatch,
+  type ReactNode,
+  type SetStateAction,
+} from "react";
+import type { Session } from "~/app/utils/session";
 
 type GcalEventsContextType = {
-  gcalEvents: FullCalendarEvent[];
-  setGcalEvents: React.Dispatch<React.SetStateAction<FullCalendarEvent[]>>;
+  /** Of the person's own calendars, never of the CMUCal one. */
+  gcalEvents: Session[];
+  setGcalEvents: Dispatch<SetStateAction<Session[]>>;
   isGoogleConnected: boolean;
-  setIsGoogleConnected: React.Dispatch<React.SetStateAction<boolean>>;
-  cmuCalendarId: string | null;
-  setCmuCalendarId: React.Dispatch<React.SetStateAction<string | null>>;
+  setIsGoogleConnected: Dispatch<SetStateAction<boolean>>;
 };
 
 const GcalEventsContext = createContext<GcalEventsContextType | undefined>(undefined);
 
-export const GcalEventsProvider = ({ children }: { children: React.ReactNode }) => {
-  const [gcalEvents, setGcalEvents] = useState<FullCalendarEvent[]>([]);
+export const GcalEventsProvider = ({ children }: { children: ReactNode }) => {
+  const [gcalEvents, setGcalEvents] = useState<Session[]>([]);
   const [isGoogleConnected, setIsGoogleConnected] = useState(false);
-  const [cmuCalendarId, setCmuCalendarId] = useState<string | null>(null);
 
   return (
     <GcalEventsContext.Provider
-      value={{
-        gcalEvents,
-        setGcalEvents,
-        isGoogleConnected,
-        setIsGoogleConnected,
-        cmuCalendarId,
-        setCmuCalendarId,
-      }}
+      value={{ gcalEvents, setGcalEvents, isGoogleConnected, setIsGoogleConnected }}
     >
       {children}
     </GcalEventsContext.Provider>
@@ -39,5 +38,3 @@ export const useGcalEvents = () => {
   if (!context) throw new Error("useGcalEvents must be used within a GcalEventsProvider");
   return context;
 };
-
-export default GcalEventsContext;

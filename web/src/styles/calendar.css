@@ -1,223 +1,230 @@
-/* FullCalendar adds its stylesheet to the page after this one, so rules here start with .fc to outrank it. */
-.fc {
-  --fc-border-color: rgb(var(--line) / 0.75);
-  --fc-page-bg-color: rgb(var(--surface));
-  --fc-today-bg-color: transparent;
-  --fc-now-indicator-color: rgb(var(--ink));
-  --fc-event-text-color: inherit;
-  --fc-more-link-bg-color: rgb(var(--surface));
-  --fc-more-link-text-color: rgb(var(--muted));
-  --fc-small-font-size: 12px;
+/* The hours. */
+.time-grid {
+  --hour: 48px;
+  @apply h-full overflow-y-auto md:pr-3;
 }
 
-/* Grid: hairlines between days and hours, none around the outside or above the day names. */
-.fc .fc-scrollgrid,
-.fc .fc-scrollgrid-section > *,
-.fc .fc-col-header-cell,
-.fc .fc-timegrid-axis,
-.fc .fc-timegrid-slot-label {
-  border: 0;
+.time-grid-head {
+  @apply sticky top-0 z-20 border-b border-line bg-surface;
 }
 
-.fc .fc-scrollgrid-section-body > * {
-  border-top: 1px solid var(--fc-border-color);
+/* The same left edge for the names of the days, the all-day row and the columns. */
+.time-grid-row {
+  @apply flex pl-14;
 }
 
-.fc .fc-timegrid-divider,
-.fc .fc-scrollgrid-section:has(.fc-daygrid-body):not(:has(.fc-daygrid-day-number, .fc-event)) {
-  display: none;
+.time-grid-body {
+  @apply relative;
+  height: calc(24 * var(--hour));
 }
 
-.fc .fc-timegrid .fc-daygrid-day-events {
-  @apply mb-1 min-h-0;
+.hour {
+  height: var(--hour);
+  @apply relative ml-14 border-t border-line/75 first:border-t-0;
 }
 
-.fc .fc-timegrid-slot {
-  height: 48px;
+.hour span {
+  @apply absolute -top-2 right-full pr-2 text-[11px] leading-4 tabular-nums text-muted;
+  white-space: nowrap;
 }
 
-.fc .fc-timegrid-slot-label {
-  vertical-align: top;
+.day-column {
+  container: day / inline-size;
+  @apply relative min-w-0 flex-1 border-l border-line/75;
 }
 
-.fc .fc-timegrid-slot-label-frame {
-  transform: translateY(-50%);
+.now-line {
+  @apply absolute inset-x-0 z-10 border-t-2 border-ink;
 }
 
-.fc tr:first-child > .fc-timegrid-slot-label .fc-timegrid-slot-label-frame {
-  visibility: hidden;
-}
-
-.fc .fc-timegrid-slot-label-cushion {
-  @apply pr-2 text-[11px] tabular-nums text-muted;
-}
-
-.fc a:hover {
-  text-decoration: none;
-}
-
-.fc .fc-timegrid-now-indicator-arrow {
-  display: none;
-}
-
-.fc .fc-timegrid-now-indicator-line::before {
+.now-line::before {
   content: "";
-  @apply absolute -left-1 -top-1 h-[7px] w-[7px] rounded-full bg-ink;
+  @apply absolute -left-1 -top-[5px] h-2 w-2 rounded-full bg-ink;
 }
 
-/* Blocks. For every org color, in light and dark, the text is at least 5.6:1 on its tint, also on hover. */
-.fc .fc-event {
-  @apply rounded-md border-0 bg-transparent shadow-none;
-}
-
-.fc .fc-event .fc-event-main {
-  @apply p-0;
-}
-
-.cal-event {
+/* One thing on the calendar. For every org color, in light and dark, the text is at least 5.6:1 on its background, also on hover. */
+.session {
+  --strip: 20px;
   --tint: color-mix(in srgb, var(--org) 18%, rgb(var(--surface)));
-  @apply h-full overflow-hidden rounded-md pt-0.5 text-xs leading-[15px];
+  @apply overflow-hidden rounded-md text-left text-xs leading-[15px];
+}
+
+.session.is-going {
   background: linear-gradient(90deg, var(--org) 3px, var(--tint) 3px);
   color: color-mix(in srgb, var(--org) 35%, rgb(var(--ink)));
 }
 
-.fc .fc-event:hover .cal-event {
-  --tint: color-mix(in srgb, var(--org) 26%, rgb(var(--surface)));
+.session.is-going:hover,
+.session.is-going[data-pointed] {
+  --tint: color-mix(in srgb, var(--org) 28%, rgb(var(--surface)));
 }
 
-.cal-event > * {
-  @apply truncate pl-2 pr-1;
+.session.is-open {
+  @apply border bg-surface;
+  border-color: color-mix(in srgb, var(--org) 55%, rgb(var(--surface)));
+  color: color-mix(in srgb, var(--org) 25%, rgb(var(--ink)));
 }
 
-.cal-title {
+.session.is-open:hover,
+.session.is-open[data-pointed] {
+  border-color: var(--org);
+  background: color-mix(in srgb, var(--org) 8%, rgb(var(--surface)));
+}
+
+/* On the page of a course or club, the rest of the week steps back. */
+.session.is-beside {
+  opacity: 0.4;
+}
+
+.session[aria-current] {
+  box-shadow: 0 0 0 2px var(--org);
+  @apply z-[6];
+}
+
+.session-title {
+  @apply block truncate;
+}
+
+.is-going .session-title {
   @apply font-medium;
 }
 
-/* Hours: blocks beside each other have a gap, and show as much as fits. */
-.fc .fc-timegrid-event {
-  right: 2px;
+/* Between the hours: as much as fits. --left and --width are shares of the column without its strips. */
+.session-block {
+  --free: calc(100% - var(--rails) * var(--strip));
+  container: block / size;
+  @apply absolute z-[1] flex flex-col;
+  left: calc(var(--free) * var(--left) + 1px);
+  width: calc(var(--free) * var(--width) - 2px);
+  border-block: 1px solid transparent;
+  background-clip: padding-box !important;
 }
 
-.fc-timegrid-event .cal-event {
-  container-type: size;
+.session-block.is-open {
+  border: 0;
+  outline: 1px solid color-mix(in srgb, var(--org) 55%, rgb(var(--surface)));
+  outline-offset: -2px;
 }
 
-@container (max-height: 29px) {
-  .cal-time {
+.session-block.is-open:hover,
+.session-block.is-open[data-pointed] {
+  outline-color: var(--org);
+}
+
+.session-block > span {
+  @apply block truncate pl-2 pr-1;
+}
+
+.session-block > .session-title {
+  overflow-wrap: anywhere;
+  @apply mt-0.5 flex-shrink-0;
+}
+
+.session-time,
+.session-place {
+  @apply opacity-90;
+}
+
+@container block (max-height: 32px) {
+  .session-block .session-time {
     display: none;
   }
 }
 
-@container (max-height: 44px) {
-  .cal-place {
+@container block (max-height: 48px) {
+  .session-block .session-place {
     display: none;
   }
 }
 
-@container (min-height: 60px) {
-  .cal-title {
+@container block (min-height: 60px) {
+  .session-block > .session-title {
     @apply line-clamp-2 whitespace-normal;
   }
 }
 
-@container (max-width: 84px) {
-  .cal-title {
-    @apply line-clamp-3 whitespace-normal;
+@container block (max-width: 84px) {
+  .session-block > .session-title {
+    @apply line-clamp-3 whitespace-normal pl-1.5 pr-0;
   }
 
-  .cal-time {
-    white-space: normal;
-  }
-
-  .cal-place {
+  .session-block .session-time,
+  .session-block .session-place {
     display: none;
   }
 }
 
-@container ((max-width: 84px) and (max-height: 59px)) or (max-width: 60px) {
-  .cal-time {
+@container block (max-width: 84px) and (max-height: 48px) {
+  .session-block > .session-title {
+    @apply line-clamp-2;
+  }
+}
+
+@container block (max-width: 84px) and (max-height: 32px) {
+  .session-block > .session-title {
+    @apply line-clamp-1;
+  }
+}
+
+/* Office hours and tutoring: strips at the right of the day, thin where the days are narrow. */
+.session-strip {
+  @apply absolute z-[2] flex justify-center rounded-md pt-1.5;
+  right: calc(var(--lane) * var(--strip) + 1px);
+  width: calc(var(--strip) - 2px);
+}
+
+.session-strip.is-open {
+  background: color-mix(in srgb, var(--org) 7%, rgb(var(--surface)));
+}
+
+.session-strip .session-title {
+  writing-mode: vertical-rl;
+  @apply text-[11px] leading-[14px];
+}
+
+@container day (max-width: 115px) {
+  .session {
+    --strip: 10px;
+  }
+
+  .session-strip.is-open {
+    background: color-mix(in srgb, var(--org) 28%, rgb(var(--surface)));
+  }
+
+  .session-strip .session-title {
     display: none;
   }
 }
 
-@container (max-width: 60px) {
-  .cal-title {
-    @apply pl-1.5 pr-0;
-  }
+/* A row in a month, or above the hours. */
+.session-line {
+  @apply mt-0.5 flex w-full items-center gap-1.5 px-2 py-0.5 leading-4;
 }
 
-/* Not in the schedule yet: an outline, in the course's color if it is a section of a course that is. */
-.fc .preview-event .cal-event {
-  @apply border border-dashed bg-none text-ink;
-  border-color: var(--org);
+.session-line.is-open {
+  @apply py-px;
 }
 
-/* Month: a dot, the title and the time; a bar for whole days. */
-.fc .fc-daygrid-event {
-  @apply mt-0.5 p-0;
-}
-
-.fc .fc-daygrid-event .cal-event {
-  @apply flex items-center gap-1.5 px-1.5 py-0.5 leading-4;
-}
-
-.fc .fc-daygrid-event .cal-event > * {
-  @apply p-0;
-}
-
-.fc .fc-daygrid-block-event .cal-event {
-  @apply pl-2;
-}
-
-.fc .fc-daygrid-dot-event .cal-event {
-  @apply bg-none text-ink;
-}
-
-.fc .fc-daygrid-dot-event:hover .cal-event {
-  @apply bg-fill;
-}
-
-.fc .fc-daygrid-dot-event .cal-event::before {
-  content: "";
-  @apply h-1.5 w-1.5 flex-shrink-0 rounded-full;
-  background: var(--org);
-}
-
-.fc .fc-daygrid-dot-event .cal-time {
+.session-line .session-time {
   @apply ml-auto flex-shrink-0 text-muted;
 }
 
-.fc .fc-daygrid-day-top {
-  @apply flex-row px-1 pt-1;
-}
-
-.fc .fc-daygrid-day-number {
-  @apply p-0;
-}
-
-.fc .fc-dayGridMonth-view .fc-col-header-cell {
-  @apply text-center md:text-left;
-}
-
-.fc .fc-day-other .fc-daygrid-day-top {
-  opacity: 1;
-}
-
-.fc .fc-day-other .fc-daygrid-day-number > * {
-  @apply text-muted;
-}
-
-.fc .fc-more-link {
-  @apply rounded-md px-1.5 text-xs text-muted;
-}
-
-/* Phones: the whole day is the link, with a dot for each course and club under its number. */
+/* Phones: the text is larger, and a finger needs more room. */
 @media (max-width: 767px) {
-  .fc .fc-daygrid-day-top {
-    @apply static h-11 p-0;
+  .time-grid {
+    --hour: 56px;
   }
 
-  .fc .fc-daygrid-day-number {
-    @apply absolute inset-0 flex flex-col items-center gap-1 pt-1.5;
+  .session {
+    --strip: 30px;
+    @apply text-[13px] leading-[17px];
+  }
+
+  .session-strip .session-title {
+    @apply text-xs leading-[18px];
+  }
+
+  .time-grid-row {
+    @apply pr-2;
   }
 }

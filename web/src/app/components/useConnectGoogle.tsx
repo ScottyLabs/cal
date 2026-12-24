@@ -11,7 +11,7 @@ import {
   listGoogleCalendars,
   unauthorizeGoogle,
 } from "../utils/api/googleCalendar";
-import { formatGCalEvent } from "../utils/calendarUtils";
+import { ownSession } from "../utils/calendarUtils";
 import type { CalendarFields } from "../utils/types";
 import Modal from "./Modal";
 import Button from "./ui/Button";
@@ -54,7 +54,7 @@ export function GoogleAccess() {
 }
 
 export function useConnectGoogle() {
-  const { setGcalEvents, setIsGoogleConnected, setCmuCalendarId } = useGcalEvents();
+  const { setGcalEvents, setIsGoogleConnected } = useGcalEvents();
   const toast = useToast();
   const [connection, setConnection] = useState<Connection>("loading");
   const [calendars, setCalendars] = useState<CalendarFields[]>([]);
@@ -75,7 +75,6 @@ export function useConnectGoogle() {
       }
       // First, because it creates the calendar that added events are copied to.
       const { calendar_id } = await ensureCalendarExists();
-      setCmuCalendarId(calendar_id);
       const others = (await listGoogleCalendars())
         .filter(({ id }) => id !== calendar_id)
         .sort((a, b) => rank(a) - rank(b));
@@ -93,7 +92,7 @@ export function useConnectGoogle() {
       setConnection("failed");
       return "failed";
     }
-  }, [setCmuCalendarId, setIsGoogleConnected]);
+  }, [setIsGoogleConnected]);
 
   useEffect(() => {
     const url = new URL(window.location.href);
@@ -121,7 +120,7 @@ export function useConnectGoogle() {
       if (shownIds.length === 0) return setGcalEvents([]);
       fetchBulkEventsFromCalendars(shownIds)
         .then((events) => {
-          if (current) setGcalEvents(events.map((event) => formatGCalEvent(event, [])));
+          if (current) setGcalEvents(events.map(ownSession));
         })
         .catch(() => {
           if (!current) return;
@@ -150,7 +149,6 @@ export function useConnectGoogle() {
       await unauthorizeGoogle();
       localStorage.removeItem(SHOWN_CALENDARS);
       setIsGoogleConnected(false);
-      setCmuCalendarId(null);
       setGcalEvents([]);
       setConnection("none");
       setNotice("Disconnected. The CMUCal calendar is still in your Google account.");

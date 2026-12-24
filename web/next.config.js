@@ -8,6 +8,17 @@ const config = {
   // Kennel deploys this as a systemd service from a read-only Nix store path.
   // Standalone output traces the exact dependency set into a self-contained server, instead of shipping the whole node_modules tree.
   output: "standalone",
+  // Links from before the calendar had its three lists.
+  redirects: async () => [
+    {
+      source: "/explore",
+      has: [{ type: "query", key: "view", value: "clubs" }],
+      destination: "/clubs",
+      permanent: true,
+    },
+    { source: "/explore", destination: "/events", permanent: true },
+    { source: "/orgs/:id", destination: "/clubs/:id", permanent: true },
+  ],
 };
 
 export default config;

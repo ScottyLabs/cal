@@ -111,7 +111,7 @@ def choose(client, bearer):
 
 @pytest.fixture
 def load(client, bearer):
-    def get(schedule_id):
+    def get(schedule_id, **params):
         response = client.get(
             f"/api/schedule/?schedule_id={schedule_id}", headers=bearer(**ALICE)
         )
@@ -125,7 +125,7 @@ def load(client, bearer):
 def calendar(client, bearer):
     """What the calendar shows in the days around today."""
 
-    def get(schedule_id):
+    def get(schedule_id, **params):
         first = min(NOW, NOW - timedelta(weeks=3)).date()
         response = client.get(
             "/api/calendar/",
@@ -133,6 +133,7 @@ def calendar(client, bearer):
                 "schedule_id": schedule_id,
                 "start": first.isoformat(),
                 "end": (first + timedelta(days=42)).isoformat(),
+                **params,
             },
             headers=bearer(**ALICE),
         )

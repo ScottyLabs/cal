@@ -1,46 +1,4 @@
-import { EventInput } from "@fullcalendar/core";
 import type { RecurrenceRule } from "./recurrence";
-
-export interface Event {
-  _id: {
-    $oid: string;
-  };
-  resource_type: string;
-  instructor: string | null;
-  course_id: string;
-  course_name: string;
-  start_datetime: string;
-  end_datetime: string;
-  location: string;
-  professor: string | null;
-  resource_source: string;
-}
-
-export interface CourseOption {
-  id: string;
-  type: string;
-  selected: boolean;
-}
-
-export interface Course {
-  id: string;
-  courseId: string;
-  name: string;
-  section: string;
-  options: CourseOption[];
-}
-
-export interface ClubOption {
-  id: string;
-  type: string;
-  selected: boolean;
-}
-
-export interface Club {
-  id: string;
-  name: string;
-  options: ClubOption[];
-}
 
 export interface Org {
   id: number;
@@ -113,6 +71,7 @@ export interface CategoryOrg {
   created_at: Date | null;
 }
 
+/** Everything of a club, for the people who run it. */
 export interface Organization {
   org_id: number;
   name: string;
@@ -120,15 +79,17 @@ export interface Organization {
   events: Record<string, EventOccurrence[]>;
 }
 
-export interface Course extends Organization {
-  type: "COURSE" | "ACADEMIC";
+/** A course or club in a schedule. */
+export interface Course {
+  org_id: number;
+  name: string;
   /** Each semester that has not ended, soonest first. */
   terms: CourseTerm[];
 }
 
-export interface Club extends Organization {
-  type: "CLUB";
-  description?: string | null;
+export interface Club {
+  org_id: number;
+  name: string;
 }
 
 interface ClubDate {
@@ -232,22 +193,6 @@ export interface GCalEvent {
   source_url?: string;
   allDay?: boolean;
   calendarId: string;
-}
-
-export interface FullCalendarEvent {
-  id: string;
-  title: string;
-  start: string | Date;
-  end: string | Date;
-  allDay?: boolean;
-  classNames?: string[];
-  extendedProps: {
-    calendarId: string;
-    location?: string;
-    description?: string;
-    source_url?: string;
-    event_id?: string;
-  };
 }
 
 /** `expired`: the connection ended without the person disconnecting. */

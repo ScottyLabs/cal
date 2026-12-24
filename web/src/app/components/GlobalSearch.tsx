@@ -6,10 +6,11 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { FiSearch } from "react-icons/fi";
 
-import { useEventState } from "~/context/EventStateContext";
+import { useCalendar } from "~/context/CalendarContext";
 import type { EventType } from "../types/EventType";
 import { search, type SearchResults } from "../utils/api/search";
 import { formatTimeRange } from "../utils/dateService";
+import { toSession } from "../utils/event";
 import Button from "./ui/Button";
 import { LoadError } from "./ui/States";
 
@@ -48,7 +49,7 @@ function toGroups(term: string, { courses, clubs, events }: SearchResults): Grou
             <span>{when(next)}</span>
           </>
         ),
-        href: `/orgs/${id}`,
+        href: `/clubs/${id}`,
       })),
     },
     {
@@ -71,7 +72,7 @@ function toGroups(term: string, { courses, clubs, events }: SearchResults): Grou
   const all = {
     key: "all",
     title: <span className="font-normal text-muted">See all events for &quot;{term}&quot;</span>,
-    href: `/explore?q=${encodeURIComponent(term)}`,
+    href: `/events?q=${encodeURIComponent(term)}`,
   };
   return [...groups, { options: [all] }];
 }
@@ -87,7 +88,7 @@ function SearchPanel({ onClose }: { onClose: () => void }) {
   const openFirst = useRef(false);
   const list = useRef<HTMLDivElement>(null);
   const router = useRouter();
-  const { openDetails } = useEventState();
+  const { select } = useCalendar();
   const id = useId();
 
   const query = term.trim();
@@ -101,8 +102,10 @@ function SearchPanel({ onClose }: { onClose: () => void }) {
       router.push(option.href);
       return;
     }
-    const anchorRect = document.getElementById(optionId(index))?.getBoundingClientRect();
-    openDetails(option.event.id, option.event, anchorRect && { x: 0, y: 0, anchorRect });
+    select(
+      toSession(option.event),
+      document.getElementById(optionId(index))?.getBoundingClientRect(),
+    );
   };
 
   useEffect(() => {
@@ -258,8 +261,8 @@ const isTyping = (target: EventTarget | null) =>
   target instanceof HTMLElement &&
   (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/u.test(target.tagName));
 
-/** Finds courses, clubs and events from any page. `compact` leaves only a button on desktop, as on phones. */
-export default function GlobalSearch({ compact }: { compact: boolean }) {
+/** Finds courses, clubs and events from any page. */
+export default function GlobalSearch() {
   const [isOpen, setIsOpen] = useState(false);
 
   useEffect(() => {
@@ -279,24 +282,22 @@ export default function GlobalSearch({ compact }: { compact: boolean }) {
       <Button
         variant="quiet"
         aria-label={LABEL}
-        className={`max-md:!h-11 !w-9 max-md:!w-11 !px-0 ${compact ? "" : "lg:hidden"}`}
+        className="!w-9 !px-0 max-md:!h-11 max-md:!w-11 lg:hidden"
         onClick={() => setIsOpen(true)}
       >
         <FiSearch size={18} />
       </Button>
-      {!compact && (
-        <button
-          type="button"
-          onClick={() => setIsOpen(true)}
-          className="flex h-9 w-80 items-center gap-2 rounded-lg bg-fill px-3 text-sm text-muted transition-colors hover:bg-fill-strong hover:text-ink max-lg:hidden"
-        >
-          <FiSearch aria-hidden size={16} />
-          {LABEL}
-          <kbd aria-hidden className="ml-auto font-sans">
-            /
-          </kbd>
-        </button>
-      )}
+      <button
+        type="button"
+        onClick={() => setIsOpen(true)}
+        className="flex h-9 w-80 items-center gap-2 rounded-lg bg-fill px-3 text-sm text-muted transition-colors hover:bg-fill-strong hover:text-ink max-lg:hidden"
+      >
+        <FiSearch aria-hidden size={16} />
+        {LABEL}
+        <kbd aria-hidden className="ml-auto font-sans">
+          /
+        </kbd>
+      </button>
       <Dialog
         open={isOpen}
         onClose={() => setIsOpen(false)}

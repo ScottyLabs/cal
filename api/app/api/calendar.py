@@ -78,7 +78,7 @@ def _repeats(db, rows) -> dict[int, str]:
 
 @calendar_bp.route("/", methods=["GET"])
 def get_calendar():
-    """Everything from `start` up to `end` (YYYY-MM-DD) that is relevant to the student: every section and help session of their courses, and every club and campus event.
+    """Everything from `start` up to `end` (YYYY-MM-DD) that is relevant to the student: every section and help session of their courses, and every club and campus event. `course_id` adds a course they do not follow.
 
     `going` is the answer for this date and `every` the one for the whole event.
     """
@@ -98,6 +98,9 @@ def get_calendar():
             for link in (schedule.schedule_orgs if schedule else [])
             if link.org.type == "COURSE"
         }
+        course = db.get(Organization, request.args.get("course_id", 0, type=int))
+        if course and course.type == "COURSE":
+            courses[course.name.split(" ")[0]] = course.id
 
         first, last = (datetime.combine(day, time(), CAMPUS_TZ) for day in (start, end))
         rows = db.execute(

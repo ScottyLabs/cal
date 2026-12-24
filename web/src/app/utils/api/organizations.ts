@@ -7,8 +7,7 @@ import {
   CourseSummary,
   Org,
   OrgSummary,
-  Course,
-  Club,
+  Organization,
   CalendarSourceType,
   BulkCreateAdminsResponse,
 } from "../types";
@@ -58,8 +57,8 @@ export const getAdminsInOrg = async (orgId: number): Promise<AdminInOrg[]> => {
 };
 
 // Fetch a single organization's data with categories and events
-export const getOrganizationData = async (orgId: number): Promise<Course | Club> => {
-  return apiGet<Course | Club>(`/organizations/org/${orgId}`);
+export const getOrganizationData = async (orgId: number): Promise<Organization> => {
+  return apiGet<Organization>(`/organizations/org/${orgId}`);
 };
 
 export const getOrgSummary = (orgId: string) =>

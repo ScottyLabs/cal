@@ -9,7 +9,7 @@ import {
   useState,
   type KeyboardEvent,
 } from "react";
-import { useUser } from "~/context/UserContext";
+import { useSchedule } from "~/context/ScheduleContext";
 import { getClubOrganizations, getCourseOrgs } from "../utils/api/organizations";
 import { findOrgs, toOption, type OrgOption } from "../utils/orgSearch";
 import OrgName from "./OrgName";
@@ -47,7 +47,7 @@ function loadOptions(kind: Kind) {
 
 /** Finds courses or clubs and adds them to the schedule. Stays open, so that several can be added in a row. */
 export default function OrgSearch({ kind, onClose }: { kind: Kind; onClose: () => void }) {
-  const { courses, clubs, addOrg } = useUser();
+  const { followed: added, follow } = useSchedule();
   const [options, setOptions] = useState<OrgOption[]>();
   const [failed, setFailed] = useState(false);
   const [query, setQuery] = useState("");
@@ -70,7 +70,6 @@ export default function OrgSearch({ kind, onClose }: { kind: Kind; onClose: () =
   useEffect(load, [load]);
 
   const results = useMemo(() => findOrgs(options ?? [], query), [options, query]);
-  const added = new Set([...courses, ...clubs].map((org) => org.org_id));
 
   useEffect(() => {
     box.current?.scrollIntoView({ block: "nearest" });
@@ -81,7 +80,7 @@ export default function OrgSearch({ kind, onClose }: { kind: Kind; onClose: () =
     // Selected, so that typing starts the next search right away.
     input.current?.select();
     setAdding((prev) => [...prev, id]);
-    await addOrg(id);
+    await follow(id);
     setAdding((prev) => prev.filter((other) => other !== id));
     setQuery((now) => (now === query ? "" : now));
   };

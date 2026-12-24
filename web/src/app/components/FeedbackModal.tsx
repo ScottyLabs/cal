@@ -10,7 +10,14 @@ import Field, { inputClass } from "./ui/Field";
 
 const MAX_LENGTH = 2000;
 
-export default function FeedbackModal({ onClose }: { onClose: () => void }) {
+type Props = {
+  title?: string;
+  /** What it is about, in place of the page. */
+  about?: string;
+  onClose: () => void;
+};
+
+export default function FeedbackModal({ title = "Send feedback", about, onClose }: Props) {
   const page = usePathname();
   const [message, setMessage] = useState("");
   const [status, setStatus] = useState<"editing" | "sending" | "sent" | "failed">("editing");
@@ -26,7 +33,7 @@ export default function FeedbackModal({ onClose }: { onClose: () => void }) {
     e.preventDefault();
     setStatus("sending");
     try {
-      await apiPost("/users/feedback", { message, page });
+      await apiPost("/users/feedback", { message, page: about ?? page });
       setStatus("sent");
     } catch (err) {
       console.error("Failed to send feedback:", err);
@@ -36,7 +43,7 @@ export default function FeedbackModal({ onClose }: { onClose: () => void }) {
 
   if (status === "sent") {
     return (
-      <Modal show onClose={onClose} title="Send feedback">
+      <Modal show onClose={onClose} title={title}>
         <p role="status" className="text-sm text-muted">
           Thanks
         </p>
@@ -52,7 +59,7 @@ export default function FeedbackModal({ onClose }: { onClose: () => void }) {
     <Modal
       show
       onClose={onClose}
-      title="Send feedback"
+      title={title}
       footer={
         <>
           <Button onClick={onClose}>Cancel</Button>
