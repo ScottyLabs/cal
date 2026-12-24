@@ -3,7 +3,8 @@
 import { type ReactNode, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { FiChevronLeft } from "react-icons/fi";
+import { PhoneAccount } from "@components/frame/Account";
+import Icon from "@components/ui/Icon";
 import { LoadError, Skeleton } from "@components/ui/States";
 import { useAuth } from "~/context/AuthContext";
 import { useIsMobile } from "../hooks/useIsMobile";
@@ -73,7 +74,7 @@ export default function ManagerPage() {
   const isDetail = isMobile && hasList && orgParam !== null;
 
   return (
-    <Page>
+    <Page isDetail={isDetail}>
       {!isDetail && (
         <Requests
           onApproved={() => {
@@ -82,12 +83,7 @@ export default function ManagerPage() {
           }}
         />
       )}
-      {isDetail && (
-        <Link href="/manager" className="-ml-1 -mt-2 mb-2 flex h-11 items-center gap-1 text-muted">
-          <FiChevronLeft aria-hidden size={16} /> All
-        </Link>
-      )}
-      <div className={hasList ? "md:grid md:grid-cols-[220px_minmax(0,1fr)] md:gap-12" : ""}>
+      <div className={hasList ? "md:grid md:grid-cols-[220px_minmax(0,1fr)] md:gap-11" : ""}>
         {hasList && !isDetail && <ClubList clubs={clubs} selectedId={club?.id} />}
         {(!hasList || !isMobile || isDetail) && (
           <div className="min-w-0 max-w-3xl">
@@ -115,6 +111,23 @@ export default function ManagerPage() {
   );
 }
 
-function Page({ children }: { children: ReactNode }) {
-  return <div className="mx-auto max-w-5xl px-[18px] pb-12 pt-4 md:px-10 md:pt-8">{children}</div>;
+function Page({ isDetail = false, children }: { isDetail?: boolean; children: ReactNode }) {
+  return (
+    <>
+      <header className="sticky top-0 z-10 flex h-[60px] items-center border-b border-line bg-surface px-[22px] max-md:h-14 max-md:pl-[18px] max-md:pr-2">
+        {isDetail ? (
+          <Link
+            href="/manager"
+            className="-ml-1 mr-auto flex h-10 items-center gap-1.5 font-semibold"
+          >
+            <Icon name="left" /> Manage
+          </Link>
+        ) : (
+          <h1 className="title mr-auto max-md:text-[26px]">Manage</h1>
+        )}
+        <PhoneAccount />
+      </header>
+      <div className="px-[22px] pb-10 pt-6 max-md:px-[18px] max-md:pt-5">{children}</div>
+    </>
+  );
 }

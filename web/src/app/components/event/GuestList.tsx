@@ -2,10 +2,10 @@ import { useToast } from "~/context/ToastContext";
 import { useResource } from "../../hooks/useResource";
 import { fetchGuests } from "../../utils/api/events";
 import type { GuestList as Guests } from "../../utils/types";
+import Part from "../host/Part";
 import Button from "../ui/Button";
 import { LoadError } from "../ui/States";
 import { fileName, toCsv, toLines } from "./guests";
-import Section from "./Section";
 import type { EventData } from "./useEvent";
 
 /** Nothing for site admins, who can edit the event but do not see who comes. */
@@ -34,9 +34,9 @@ export default function GuestList({ event: { session, page, isHosting } }: { eve
   const { data, error, retry } = useResource(load, `${session.event_id}/${session.day}`);
   if (error) {
     return (
-      <Section title="Guest list">
+      <Part title="Guest list">
         <LoadError onRetry={retry}>Could not load the guest list.</LoadError>
-      </Section>
+      </Part>
     );
   }
   if (!data) return null;
@@ -59,7 +59,7 @@ export default function GuestList({ event: { session, page, isHosting } }: { eve
   };
 
   return (
-    <Section title="Guest list" note={note}>
+    <Part title="Guest list" note={note}>
       <ul className="border-t border-line">
         {isHosting && (
           <li className="flex h-[38px] items-center justify-between border-b border-line">
@@ -103,6 +103,6 @@ export default function GuestList({ event: { session, page, isHosting } }: { eve
           </Button>
         </div>
       )}
-    </Section>
+    </Part>
   );
 }

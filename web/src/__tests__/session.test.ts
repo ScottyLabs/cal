@@ -107,6 +107,13 @@ describe("the calendar shows", () => {
     expect(shown({ followed: new Set() })).toEqual([mine]);
   });
 
+  test("no sections on another campus than their own", () => {
+    const doha = { ...other, campus: "Doha, Qatar" };
+    const open = { ...view, host: 1, campuses: new Set([mine.campus]) };
+    expect(isVisible(doha, open)).toBe(false);
+    expect(isVisible(other, open)).toBe(true);
+  });
+
   test("everything of the course or club that is open", () => {
     expect(shown({ host: 1 })).toEqual([mine, other, help, followed]);
     expect(shown({ host: 77 })).toEqual([mine, help, followed, stranger]);

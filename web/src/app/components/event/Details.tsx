@@ -2,9 +2,9 @@ import { useState } from "react";
 import { useAuth } from "~/context/AuthContext";
 import { useDraft } from "~/context/DraftContext";
 import { hasPage, plainText } from "../../utils/event";
-import { pathOf } from "../../utils/open";
 import { endOf, titleOf } from "../../utils/session";
-import Link from "next/link";
+import PageLink from "../host/PageLink";
+import Part from "../host/Part";
 import FeedbackModal from "../FeedbackModal";
 import Button from "../ui/Button";
 import About from "./About";
@@ -13,7 +13,6 @@ import { AlsoFrom, MoreDates, OtherTimes } from "./Dates";
 import Facts from "./Facts";
 import GuestList from "./GuestList";
 import { LINK } from "./Host";
-import Section from "./Section";
 import type { EventData } from "./useEvent";
 import { useShare } from "./useShare";
 
@@ -108,25 +107,20 @@ export default function Details({ event, size }: Props) {
       </div>
       {isHosting ? <HostActions event={event} /> : !isOver && <Answer session={session} />}
       {!isPage && !isHelp && (
-        <p className="mt-3">
-          <Link
-            href={pathOf({ kind: "event", id: session.event_id, day: session.day })!}
-            className={LINK}
-          >
-            Open the event page
-          </Link>
-        </p>
+        <PageLink to={{ kind: "event", id: session.event_id, day: session.day }}>
+          Open the event page
+        </PageLink>
       )}
       {about && (
-        <Section title="About">
+        <Part title="About">
           <About text={about} isPage={isPage} />
-        </Section>
+        </Part>
       )}
       {page?.can_edit && page.guest_list && <GuestList event={event} />}
       {isPage && host?.description && (
-        <Section title={host.name}>
+        <Part title={host.name}>
           <About text={inShort(host.description)} isPage />
-        </Section>
+        </Part>
       )}
       {isHelp && sessions && <OtherTimes session={session} sessions={sessions} />}
       {host && <AlsoFrom session={session} host={host} />}

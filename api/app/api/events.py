@@ -650,13 +650,17 @@ def get_campus_events():
         midnight = datetime.combine(today, time(), DEFAULT_TZ)
         occurrences = (
             db.query(
+                Event.id,
                 EventOccurrence.title,
                 EventOccurrence.start_datetime,
                 EventOccurrence.end_datetime,
                 EventOccurrence.is_all_day,
                 EventOccurrence.location,
                 Event.event_timezone,
+                Organization.id.label("org_id"),
                 Organization.name.label("org"),
+                Organization.type.label("org_type"),
+                Organization.logo_url,
             )
             .join(Event, EventOccurrence.event_id == Event.id)
             .join(Organization, EventOccurrence.org_id == Organization.id)
@@ -686,13 +690,17 @@ def get_campus_events():
                 "start": (today + timedelta(weeks=weeks.index(shown))).isoformat(),
                 "events": [
                     {
+                        "id": o.id,
                         "title": o.title,
                         "start_datetime": o.start_datetime.isoformat(),
                         "end_datetime": o.end_datetime.isoformat(),
                         "is_all_day": o.is_all_day,
                         "event_timezone": o.event_timezone,
                         "location": o.location,
+                        "org_id": o.org_id,
                         "org": o.org,
+                        "org_type": o.org_type,
+                        "logo": o.logo_url,
                     }
                     for o in shown
                 ],

@@ -196,7 +196,7 @@ export default function EventsSection({
         <Button
           variant="quiet"
           size="sm"
-          className="-ml-3 mt-2"
+          className="-ml-[11px] mt-2"
           aria-expanded={showPast}
           onClick={() => setShowPast(!showPast)}
         >

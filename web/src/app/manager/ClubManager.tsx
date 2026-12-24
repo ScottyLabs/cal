@@ -81,13 +81,13 @@ export default function ClubManager({ org, onGone }: { org: Org; onGone: () => v
     <div className="flex items-start justify-between gap-4">
       <div className="min-w-0">
         <HostMark id={org.id} name={org.name} size={44} />
-        <h1 className="title mt-2 break-words">
+        <h2 className="title mt-2 break-words">
           {kind === "course" ? org.name.slice(shortName(org.name).length + 1) : org.name}
-        </h1>
+        </h2>
       </div>
       <OpenLink
         to={kind === "course" ? { kind, number: shortName(org.name) } : { kind, id: org.id }}
-        className={buttonClass({ size: "sm" })}
+        className={buttonClass({ variant: "outline", size: "sm" })}
       >
         View page
       </OpenLink>

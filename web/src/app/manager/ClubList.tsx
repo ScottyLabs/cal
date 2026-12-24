@@ -14,7 +14,7 @@ export default function ClubList({ clubs, selectedId }: { clubs: Org[]; selected
   const found = clubs.filter((club) => club.name.toLowerCase().includes(search.toLowerCase()));
 
   return (
-    <nav aria-label="You run" className="md:sticky md:top-8 md:self-start">
+    <nav aria-label="You run" className="md:sticky md:top-[84px] md:self-start">
       <h2 className="text-xs text-faint max-md:text-[13px]">You run</h2>
       {clubs.length >= SEARCH_FROM && (
         <SearchInput

@@ -1,12 +1,12 @@
-import { FiChevronLeft, FiChevronRight } from "react-icons/fi";
 import { formatDay } from "../../utils/calendarUtils";
 import { dayKey } from "../../utils/days";
 import type { Session } from "../../utils/session";
+import Icon from "../ui/Icon";
 import DayNumber, { isToday, weekday } from "./DayNumber";
 import DayShape from "./DayShape";
 import { useSwipe } from "./useSwipe";
 
-const ARROW = "flex w-[26px] items-center justify-center rounded-lg text-faint";
+const ARROW = "flex items-center justify-center rounded-[7px] text-faint";
 
 type Props = {
   days: Date[];
@@ -21,9 +21,12 @@ type Props = {
 export default function WeekStrip({ days, day, sessions, onDay, onWeek }: Props) {
   const swipe = useSwipe(onWeek);
   return (
-    <div className="flex flex-shrink-0 touch-pan-y border-b border-line px-1.5 pb-2" {...swipe}>
+    <div
+      className="grid flex-shrink-0 touch-pan-y grid-cols-[26px_repeat(7,1fr)_26px] border-b border-line px-1.5 pb-2"
+      {...swipe}
+    >
       <button type="button" aria-label="Previous week" className={ARROW} onClick={() => onWeek(-1)}>
-        <FiChevronLeft aria-hidden size={18} />
+        <Icon name="left" size={19} />
       </button>
       {days.map((date) => (
         <button
@@ -31,7 +34,7 @@ export default function WeekStrip({ days, day, sessions, onDay, onWeek }: Props)
           type="button"
           aria-label={formatDay(date)}
           aria-current={dayKey(date) === day ? "date" : undefined}
-          className="flex flex-1 flex-col items-center rounded-lg py-1.5 aria-[current=date]:bg-fill-strong"
+          className="flex flex-col items-center rounded-lg py-1.5 aria-[current=date]:bg-fill-strong"
           onClick={() => onDay(date)}
         >
           <span
@@ -44,7 +47,7 @@ export default function WeekStrip({ days, day, sessions, onDay, onWeek }: Props)
         </button>
       ))}
       <button type="button" aria-label="Next week" className={ARROW} onClick={() => onWeek(1)}>
-        <FiChevronRight aria-hidden size={18} />
+        <Icon name="right" size={19} />
       </button>
     </div>
   );

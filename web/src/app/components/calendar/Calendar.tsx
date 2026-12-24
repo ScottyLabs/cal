@@ -9,12 +9,13 @@ import { useOpen } from "../../hooks/useOpen";
 import { useRemembered } from "../../hooks/useRemembered";
 import { dayName, formatDay, formatMonthDay, periodTitle } from "../../utils/calendarUtils";
 import { addDays, dayKey, daysFrom, fromKey, monthStart, startOfWeek } from "../../utils/days";
-import { endOf, isVisible, startOf } from "../../utils/session";
+import { belongsTo, endOf, isVisible, keyOf, type Session, startOf } from "../../utils/session";
 import { LoadError } from "../ui/States";
-import CalendarBar, { type View } from "./CalendarBar";
+import CalendarBar, { PhoneBar, type View } from "./CalendarBar";
 import DayList from "./DayList";
 import { RowsLoading } from "./DayPanel";
 import MonthGrid from "./MonthGrid";
+import { isOpenHelp } from "./placement";
 import TimeGrid from "./TimeGrid";
 import { useSwipe } from "./useSwipe";
 import WeekStrip from "./WeekStrip";
@@ -62,14 +63,27 @@ export default function Calendar() {
     inView && dayKey(first),
     dayKey(addDays(first, days.length)),
   );
-  const shown = useMemo(
-    () => sessions.filter((session) => isVisible(session, { followed, host, selected })),
-    [sessions, followed, host, selected],
-  );
+  const visible = useMemo(() => {
+    const classes = sessions.filter(({ kind, going }) => kind === "class" && going);
+    const campuses = new Set(classes.map(({ campus }) => campus));
+    const view = { followed, host, campuses, selected };
+    return sessions.filter((session) => isVisible(session, view));
+  }, [sessions, followed, host, selected]);
+  const openKind = open?.kind;
+  const shown = useMemo(() => {
+    // Office hours are on most days. They step aside for free time, for another course, and in a month.
+    const isAside = (session: Session) => {
+      if (!isOpenHelp(session) || (selected && keyOf(selected) === keyOf(session))) return false;
+      if (openKind === "free") return true;
+      if (openKind !== "course" && view !== "month") return false;
+      return belongsTo(session) !== host;
+    };
+    return visible.filter((session) => !isAside(session));
+  }, [visible, host, selected, openKind, view]);
 
   // The strip of a phone shows the week of its day.
   const daysShown = view === "day" && !isPhone ? [day] : days;
-  const isEmpty = !shown.some(
+  const isEmpty = !visible.some(
     (session) => startOf(session) < addDays(daysShown.at(-1)!, 1) && endOf(session) > daysShown[0]!,
   );
   const nextClass = useNextClass(daysShown.at(-1)!);
@@ -103,7 +117,7 @@ export default function Calendar() {
     body = <MonthGrid days={days} month={day.getMonth()} sessions={shown} onDay={openDay} />;
   } else if (isPhoneDay) {
     body = (
-      <div key={inView} className="slides h-full overflow-y-auto px-[18px] pb-10 pt-2">
+      <div key={inView} className="slides h-full overflow-y-auto px-[18px] pb-10 pt-2 no-scrollbar">
         {loading ? <RowsLoading /> : <DayList day={day} sessions={sessions} />}
       </div>
     );
@@ -134,22 +148,21 @@ export default function Calendar() {
     </p>
   );
 
+  const Bar = isPhone ? PhoneBar : CalendarBar;
+  let title = periodTitle(day, addDays(day, 1));
+  if (isPhoneDay) title = [dayName(day, new Date()), formatMonthDay(day)];
+  if (view === "week") title = periodTitle(first, addDays(first, 7));
+
   return (
     <div
       className="flex h-full flex-col overflow-hidden"
       style={{ "--direction": direction } as CSSProperties}
     >
-      <CalendarBar
-        title={
-          isPhoneDay
-            ? [dayName(day, new Date()), formatMonthDay(day)]
-            : view === "week"
-              ? periodTitle(first, addDays(first, 7))
-              : periodTitle(day, addDays(day, 1))
-        }
+      <Bar
+        title={title}
         view={view}
         views={isNarrow ? ["day", "month"] : ["day", "week", "month"]}
-        isPhone={isPhone}
+        isToday={inView === dayKey(new Date())}
         onView={setView}
         onStep={step(view)}
         onToday={() => goTo(new Date())}

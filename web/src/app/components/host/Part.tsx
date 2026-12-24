@@ -7,14 +7,14 @@ type Props = {
   children: ReactNode;
 };
 
-/** One part of an event under its heading. */
-export default function Section({ title, note, children }: Props) {
+/** One part of what is said about a course or club. */
+export default function Part({ title, note, children }: Props) {
   return (
     <section className="mt-[26px]">
-      <h3 className="mb-[9px] flex gap-3 text-[13px] font-[650]">
-        <span className="min-w-0 break-words">{title}</span>
+      <h2 className="mb-[9px] flex gap-3 font-[650]">
+        {title}
         {note && <span className="ml-auto flex-shrink-0 font-normal text-faint">{note}</span>}
-      </h3>
+      </h2>
       {children}
     </section>
   );

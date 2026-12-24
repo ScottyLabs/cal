@@ -1,86 +1,124 @@
-import { FiChevronLeft, FiChevronRight } from "react-icons/fi";
-import Button from "../ui/Button";
+import { useOpen } from "../../hooks/useOpen";
+import { PhoneAccount } from "../frame/Account";
+import GlobalSearch from "../search/GlobalSearch";
+import Icon from "../ui/Icon";
 
-const VIEWS = ["day", "week", "month"] as const;
-export type View = (typeof VIEWS)[number];
+export type View = "day" | "week" | "month";
+const NAMES = { day: "Day", week: "Week", month: "Month" };
+
+const CONTROL =
+  "flex h-8 flex-shrink-0 items-center justify-center rounded-[7px] px-[11px] font-[550] transition-colors hover:bg-fill";
+const SQUARE = `${CONTROL} w-8 !px-0 max-md:h-10 max-md:w-10`;
 
 type Props = {
   /** "January", and "2027" beside it in gray. */
   title: [string, string];
   view: View;
-  /** Which of them there is room for. A phone has a day and a month. */
+  /** Those there is room for. */
   views: View[];
-  isPhone: boolean;
+  isToday: boolean;
   onView: (view: View) => void;
   onStep: (direction: 1 | -1) => void;
   onToday: () => void;
 };
 
-/** What the calendar shows, and the ways to another time. */
-export default function CalendarBar({
-  title: [name, rest],
-  view,
-  views,
-  isPhone,
-  onView,
-  onStep,
-  onToday,
-}: Props) {
-  const arrow = (direction: 1 | -1) => (
-    <Button
-      variant="quiet"
-      size="icon"
-      className="max-md:h-11 max-md:w-11"
-      aria-label={`${direction < 0 ? "Previous" : "Next"} ${view}`}
-      onClick={() => onStep(direction)}
-    >
-      {direction < 0 ? (
-        <FiChevronLeft aria-hidden size={17} />
-      ) : (
-        <FiChevronRight aria-hidden size={17} />
-      )}
-    </Button>
-  );
-
+function Title({ title: [name, rest] }: Pick<Props, "title">) {
   return (
-    <div className="flex h-[60px] flex-shrink-0 items-center gap-1 pl-[22px] pr-4 max-md:h-14 max-md:pl-[18px] max-md:pr-2">
+    <>
+      {name} <span className="font-normal md:ml-[3px] text-faint max-md:text-[19px]">{rest}</span>
+    </>
+  );
+}
+
+function Arrows({ view, onStep }: Pick<Props, "view" | "onStep">) {
+  return (
+    <>
+      <button
+        type="button"
+        aria-label={`Previous ${view}`}
+        className={SQUARE}
+        onClick={() => onStep(-1)}
+      >
+        <Icon name="left" className="max-md:h-[19px] max-md:w-[19px]" />
+      </button>
+      <button
+        type="button"
+        aria-label={`Next ${view}`}
+        className={SQUARE}
+        onClick={() => onStep(1)}
+      >
+        <Icon name="right" className="max-md:h-[19px] max-md:w-[19px]" />
+      </button>
+    </>
+  );
+}
+
+/** What the calendar shows, and the ways to another time. */
+export default function CalendarBar({ title, view, views, onView, onStep, onToday }: Props) {
+  const { show } = useOpen();
+  return (
+    <div className="flex h-[60px] flex-shrink-0 items-center gap-1 pl-[22px] pr-4">
       <h1 aria-live="polite" className="title mr-auto truncate">
-        {name} <span className="font-normal text-faint max-md:text-lg">{rest}</span>
+        <Title title={title} />
       </h1>
-      <Button variant="quiet" size="sm" className="max-md:h-11" onClick={onToday}>
+      <select
+        aria-label="View"
+        value={view}
+        className={`${CONTROL} cursor-pointer appearance-none bg-transparent [field-sizing:content]`}
+        onChange={(e) => onView(e.target.value as View)}
+      >
+        {views.map((option) => (
+          <option key={option} value={option}>
+            {NAMES[option]}
+          </option>
+        ))}
+      </select>
+      <button type="button" className={CONTROL} onClick={onToday}>
         Today
-      </Button>
-      {(!isPhone || view === "month") && (
-        <>
-          {arrow(-1)}
-          {arrow(1)}
-        </>
-      )}
-      {isPhone ? (
-        <Button
-          variant="quiet"
-          size="sm"
-          className="max-md:h-11 aria-pressed:bg-fill-strong aria-pressed:text-ink"
-          aria-pressed={view === "month"}
+      </button>
+      <Arrows view={view} onStep={onStep} />
+      <button
+        type="button"
+        className="ml-2 h-8 flex-shrink-0 rounded-[7px] bg-ink px-[13px] font-semibold text-surface transition-opacity hover:opacity-85"
+        onClick={() => show({ kind: "draft" })}
+      >
+        Host an event
+      </button>
+    </div>
+  );
+}
+
+/** The same on a phone, where the title is the way to the month and back. */
+export function PhoneBar({ title, view, isToday, onView, onStep, onToday }: Props) {
+  const { show } = useOpen();
+  return (
+    <div className="flex h-14 flex-shrink-0 items-center gap-1 pl-[18px] pr-2">
+      <h1 aria-live="polite" className="mr-auto min-w-0">
+        <button
+          type="button"
+          aria-label={`${title.join(" ")}, show ${view === "month" ? "the day" : "the month"}`}
+          className="title block max-w-full truncate text-[26px] leading-[44px]"
           onClick={() => onView(view === "month" ? "day" : "month")}
         >
-          Month
-        </Button>
-      ) : (
-        <div role="group" aria-label="View" className="ml-2 flex rounded-[7px] bg-fill p-0.5">
-          {VIEWS.filter((option) => views.includes(option)).map((option) => (
-            <button
-              key={option}
-              type="button"
-              aria-pressed={option === view}
-              className="h-7 rounded-[5px] px-2.5 font-medium capitalize text-muted hover:text-ink aria-pressed:bg-surface aria-pressed:font-semibold aria-pressed:text-ink dark:aria-pressed:bg-fill-strong"
-              onClick={() => onView(option)}
-            >
-              {option}
-            </button>
-          ))}
-        </div>
+          <Title title={title} />
+        </button>
+      </h1>
+      {!isToday && (
+        <button type="button" className={`${CONTROL} max-md:h-10`} onClick={onToday}>
+          Today
+        </button>
       )}
+      {view === "month" && <Arrows view={view} onStep={onStep} />}
+      <GlobalSearch />
+      <button
+        type="button"
+        aria-label="Host an event"
+        className={SQUARE}
+        onClick={() => show({ kind: "draft" })}
+      >
+        <Icon name="plus" size={19} />
+      </button>
+      <PhoneAccount />
     </div>
   );
 }

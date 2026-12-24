@@ -1,5 +1,15 @@
 import { minutesOn, timeOn } from "../../utils/days";
-import { endOf, hasHours, overlapOf, type Session, startOf } from "../../utils/session";
+import { groupBy } from "../../utils/helpers";
+import {
+  belongsTo,
+  endOf,
+  hasHours,
+  isLecture,
+  overlapOf,
+  sameThing,
+  type Session,
+  startOf,
+} from "../../utils/session";
 
 /** Free time on a day, in minutes from midnight. */
 export type Free = { start: number; end: number };
@@ -31,14 +41,37 @@ export function freeOn(sessions: Session[], day: Date, now: Date): Free[] {
   return free;
 }
 
-/** What the person could go to in their free time, or drop in to for a while. */
-export function fitting(sessions: Session[], day: Date, free: Free) {
+/** Whether it is another section the person could be in, and not of another semester or campus. */
+function isOption(section: Session, sessions: Session[]) {
+  const mine = sessions.filter(
+    (s) => s.kind === "class" && s.going && s.host_id === section.host_id,
+  );
+  return mine.length === 0 || mine.some((session) => sameThing(session, section));
+}
+
+/** What the person could go to in their free time: events that start then, and what they can drop in to for a while or sit in on in the courses they follow. */
+export function fitting(sessions: Session[], day: Date, free: Free, followed: Set<number>) {
   const from = timeOn(day, free.start).getTime();
   const to = timeOn(day, free.end).getTime();
-  return sessions.filter((session) => {
-    if (session.going || session.kind === "class" || !hasHours(session)) return false;
+  const enough = SHORTEST * 60_000;
+  const found = sessions.filter((session) => {
+    if (session.going || !hasHours(session)) return false;
     const [start, end] = [startOf(session).getTime(), endOf(session).getTime()];
-    const shared = Math.min(end, to) - Math.max(start, from);
-    return shared >= Math.min(end - start, SHORTEST * 60_000) && !overlapOf(session, sessions);
+    const isLong = Math.min(end, to) - Math.max(start, from) >= enough;
+    if (session.kind === "event") {
+      if (start < from) return isLong && !overlapOf(session, sessions);
+      return isLong || (start < to && end <= to);
+    }
+    if (!followed.has(belongsTo(session))) return false;
+    if (session.kind === "help") return isLong;
+    return start >= from && end <= to && isOption(session, sessions);
   });
+  // One of the sections at a time is enough.
+  return groupBy(found, (session) =>
+    session.kind === "class"
+      ? [session.host_id, isLecture(session), session.start].join()
+      : `${session.event_id}/${session.start}`,
+  )
+    .map(([first]) => first!)
+    .sort((a, b) => startOf(a).getTime() - startOf(b).getTime());
 }

@@ -45,14 +45,13 @@ export const formatStart = (date: Date) =>
 
 /** "6:30 - 8 PM", like formatHours but fast enough for every block of a week. */
 export const formatBlockHours = (start: Date, end: Date) =>
-  // A range over midnight would have the dates in it.
-  dayKey(start) === dayKey(end)
-    ? timeFormat
-        .formatRange(start, end)
-        .replace(/:00/g, "")
-        .replace(/\s*\u2013\s*/gu, " - ")
-        .replace(/\s/gu, " ")
-    : `${formatStart(start)} - ${formatStart(end)}`;
+  timeFormat
+    .formatRange(start, end)
+    .replace(/:00/g, "")
+    .replace(/\s*\u2013\s*/gu, " - ")
+    .replace(/\s/gu, " ")
+    // Past midnight it names both dates.
+    .replace(/\d+\/\d+\/\d+, /g, "");
 
 /** "48 min", "1 hr 20 min" */
 export const formatLength = (minutes: number) =>

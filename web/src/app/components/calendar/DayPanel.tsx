@@ -11,9 +11,9 @@ import { useWeek } from "./useWeek";
 /** Rows of a list that is on its way. */
 export function RowsLoading() {
   return (
-    <div aria-busy className="space-y-2">
+    <div aria-busy className="space-y-[3px]">
       {[0, 1, 2, 3].map((row) => (
-        <Skeleton key={row} className="ml-[46px] h-11" />
+        <Skeleton key={row} className="ml-[46px] h-[49px] max-md:ml-[50px]" />
       ))}
     </div>
   );
@@ -26,11 +26,14 @@ export default function DayPanel() {
   const now = useNow();
   if (!day) return null;
   const date = fromKey(day);
+  const name = dayName(date, now);
+  const longDay = formatLongDay(date);
 
   return (
-    <section aria-label="Day" className="px-5 pb-7 pt-4">
-      <h2 className="title">{dayName(date, now)}</h2>
-      <p className="mb-3.5 mt-[3px] text-muted">{formatLongDay(date)}</p>
+    <section aria-label="Day" className="no-scrollbar h-full overflow-y-auto px-5 pb-7 pt-[17px]">
+      <h2 className="title">{name}</h2>
+      {/* "February 5" under "Friday" */}
+      <p className="mb-3.5 mt-[3px] text-muted">{longDay.replace(`${name}, `, "")}</p>
       {failed ? (
         <LoadError onRetry={retry}>Could not load this day.</LoadError>
       ) : loading ? (

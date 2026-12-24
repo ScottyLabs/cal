@@ -32,7 +32,7 @@ export default function Welcome() {
           </p>
           <a
             href={signInUrl(returnTo)}
-            className={`${buttonClass({ variant: "primary" })} mt-7 !h-12 self-start !px-6 text-[15px] max-md:self-stretch`}
+            className={`${buttonClass({ variant: "primary", size: "lg" })} mt-7 self-start max-md:self-stretch`}
           >
             Sign in with CMU
           </a>

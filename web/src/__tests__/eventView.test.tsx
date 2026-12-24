@@ -110,7 +110,7 @@ async function openPanel(param = "event-5.2027-02-06") {
       <OpenPanel />
     </Providers>,
   );
-  await screen.findByRole("heading", { level: 2 });
+  await screen.findAllByRole("heading", { level: 2 });
 }
 
 async function openPage(day?: string) {
@@ -368,12 +368,11 @@ describe("the page of an event", () => {
     expect(screen.queryByRole("button", { name: "Go" })).not.toBeInTheDocument();
   });
 
-  it("of an event by someone else names them, without a link", async () => {
+  it("of an event by someone else leads to what else they host", async () => {
     has();
     isAbout({ host: { id: 40, name: "Priya N.", kind: "person", course_number: null } });
     await openPage();
-    expect(screen.getByText("Priya N.")).toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: /Priya/ })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Priya N\./ })).toHaveAttribute("href", "/clubs/40");
     expect(button("Go")).toBeInTheDocument();
   });
 });

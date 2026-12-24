@@ -102,6 +102,8 @@ function show({ width = 1440, host }: { width?: number; host?: number } = {}) {
 const week = () => within(screen.getByRole("main"));
 const panel = () => within(screen.getByRole("complementary"));
 const block = (name: RegExp) => week().findByRole("link", { name });
+const choose = (view: string) =>
+  fireEvent.change(week().getByRole("combobox", { name: "View" }), { target: { value: view } });
 const press = (name: string) => fireEvent.click(week().getByRole("button", { name }));
 /** What the list of a day says, line by line, without the times at its left. */
 const lines = (list: HTMLElement) =>
@@ -111,13 +113,22 @@ const lines = (list: HTMLElement) =>
 
 beforeEach(() => {
   localStorage.clear();
+  window.history.replaceState(null, "", "/");
   memory.clear();
   vi.clearAllMocks();
   vi.useFakeTimers({ toFake: ["Date"], now: at(10) });
   vi.mocked(getSchedule).mockResolvedValue({
     schedule_id: 1,
-    courses: [{ org_id: 1, name: COURSE, terms: [] }],
-    clubs: [{ org_id: 9, name: "Board Game Club" }],
+    courses: [
+      {
+        org_id: 1,
+        name: COURSE,
+        terms: [
+          { semester: "Spring_27", sections: [{ is_lecture: true, first_day: "2027-01-11" }] },
+        ],
+      } as never,
+    ],
+    clubs: [{ org_id: 9, name: "Board Game Club", logo: null }],
   });
   answer(...SESSIONS);
   vi.mocked(saveGoing).mockResolvedValue({} as never);
@@ -126,7 +137,7 @@ beforeEach(() => {
 it("shows what I go to and what is open to me, and opens it beside the week", async () => {
   show();
   const mine = await block(/^15-122 B, Tue, Feb 2, .*, going$/);
-  expect(mine).toHaveTextContent("15-122Section B");
+  expect(mine).toHaveTextContent("15-122Recitation B");
   expect(await block(/^Board Games, .*, not going$/)).toBeInTheDocument();
   expect(week().queryByRole("link", { name: /^15-122 C/ })).not.toBeInTheDocument();
   expect(week().queryByRole("link", { name: /^Pizza/ })).not.toBeInTheDocument();
@@ -141,7 +152,7 @@ it("shows what I go to and what is open to me, and opens it beside the week", as
 
 it("joins office hours that overlap, which opens the course", async () => {
   show();
-  const joined = await block(/^15-122 Office Hours, .*2:00 - 5:00 PM, not going$/);
+  const joined = await block(/^15-122 office hours, .*2 - 5 PM, not going$/);
   expect(joined).toHaveTextContent("15-122 OH");
   fireEvent.click(joined);
   expect(window.location.search).toBe("?open=15-122");
@@ -150,7 +161,7 @@ it("joins office hours that overlap, which opens the course", async () => {
 it("shows every section and all office hours of an open course, and dims the rest", async () => {
   show({ host: 1 });
   expect(await block(/^15-122 D/)).not.toHaveClass("is-dimmed");
-  expect(week().getAllByRole("link", { name: /^15-122 Office Hours/ })).toHaveLength(2);
+  expect(week().getAllByRole("link", { name: /^15-122 office hours/ })).toHaveLength(2);
   expect(await block(/^Board Games/)).toHaveClass("is-dimmed");
 });
 
@@ -160,12 +171,12 @@ it("lists today in order of time, with what is next, free time, and all of campu
   expect(panel().getByText("Tuesday, February 2")).toBeInTheDocument();
   expect(lines(await panel().findByRole("list"))).toEqual([
     "Now, 15-122 B in 1 hr",
-    "Free until 11 AM1 hr",
-    "15-122Section B, until 12 PM",
-    "KCapture the FlagKGB, until 12:30 PMOverlaps 15-122 BGo",
-    "Free for the rest of the day",
-    "15-122Office Hours, until 5 PMCUC",
-    "BBoard GamesBoard Game Club, until 7 PMCUCGo",
+    "Free 10 - 11 AM",
+    "15-122Recitation B, until 12 PM",
+    "KCapture the FlagKGBOverlaps 15-122 BGo",
+    "Free 12 - 11 PM",
+    "15-122Office hours until 5 PMCUC",
+    "BBoard GamesBoard Game ClubCUCGo",
   ]);
 });
 
@@ -176,7 +187,7 @@ it("goes to something from the list, which fills it in and splits the free time"
   go.focus();
   fireEvent.click(go);
   expect(await block(/^Board Games, .*, going$/)).toHaveClass("host-tint");
-  expect(await panel().findByRole("link", { name: "Free until 6 PM6 hr" })).toBeInTheDocument();
+  expect(await panel().findByRole("link", { name: "Free 12 - 6 PM" })).toBeInTheDocument();
   expect(panel().getByRole("button", { name: /^Going to Board Games/ })).toHaveFocus();
   expect(saveGoing).toHaveBeenLastCalledWith(1, [{ event_id: 6, day: "2027-02-02", going: true }]);
 });
@@ -184,8 +195,9 @@ it("goes to something from the list, which fills it in and splits the free time"
 it("leaves signing up for a guest list to the event", async () => {
   answer(session(6, at(18), { guest_list: true }));
   show();
-  expect(await panel().findByRole("link", { name: /Board Games/ })).toBeInTheDocument();
-  expect(panel().queryByRole("button", { name: /Board Games/ })).not.toBeInTheDocument();
+  fireEvent.click(await panel().findByRole("link", { name: /^Sign up for Board Games/ }));
+  expect(window.location.search).toBe("?open=event-6.2027-02-02");
+  expect(saveGoing).not.toHaveBeenCalled();
 });
 
 it("shows where something of the list would be, only while it is pointed at", async () => {
@@ -198,29 +210,43 @@ it("shows where something of the list would be, only while it is pointed at", as
   expect(week().queryByText("Capture the Flag")).not.toBeInTheDocument();
 });
 
-it("lists what fits in free time, first from what I follow", async () => {
+it("lists what fits in free time, and offers to host something", async () => {
   show();
-  fireEvent.click(await block(/^Free 12:00 - 11:00 PM, Tue, Feb 2$/));
+  fireEvent.click(await block(/^Free 12 - 11 PM, Tue, Feb 2$/));
   expect(window.location.search).toBe("?open=free-2027-02-02.720.1380");
-  expect(panel().getByRole("heading", { name: "Free 12:00 - 11:00 PM" })).toBeInTheDocument();
-  const groups = panel()
-    .getAllByRole("region")
-    .map((group) => [group.getAttribute("aria-label"), within(group).getAllByRole("link").length]);
-  expect(groups).toEqual([
-    ["From your clubs", 1],
-    ["From your courses", 1],
+  expect(panel().getByRole("heading", { name: "Free 12 - 11 PM" })).toBeInTheDocument();
+  expect(panel().getByText("Tuesday, February 2, 11 hr")).toBeInTheDocument();
+  expect(lines(panel().getByRole("list"))).toEqual([
+    "15-122Recitation D",
+    "15-122Office hours until 4 PMCUCGo",
+    "15-122Office hours until 5 PMCUCGo",
+    "BBoard GamesBoard Game ClubCUCGo",
   ]);
+  // The week steps back, and what can be dropped in to is only in the list.
   expect(await block(/^Board Games/)).toHaveClass("is-dimmed");
+  expect(week().queryByRole("link", { name: /office hours/ })).not.toBeInTheDocument();
+
+  fireEvent.click(panel().getByRole("button", { name: "Host something then" }));
+  expect(window.location.search).toBe("?open=draft");
 });
 
-it("lists the rest of campus too, and says when nothing fits", async () => {
-  window.history.replaceState(null, "", "/?open=free-2027-02-05.660.840");
+it("says when nothing fits", async () => {
+  window.history.replaceState(null, "", "/?open=free-2027-02-05.900.960");
   show();
-  const others = await panel().findByRole("region", { name: "On campus" });
-  fireEvent.click(within(others).getByRole("link", { name: /Pizza/ }));
-  expect(window.location.search).toBe("?open=event-8.2027-02-05");
-  act(() => window.history.replaceState(null, "", "/?open=free-2027-02-05.900.960"));
-  expect(await panel().findByText("Nothing on campus fits here")).toBeInTheDocument();
+  expect(await panel().findByText("Nothing on campus fits here yet.")).toBeInTheDocument();
+});
+
+it("hides the office hours of other courses while a course is open", async () => {
+  window.history.replaceState(null, "", "/?open=15-122");
+  answer(officeHours(4, at(14), 2), {
+    ...officeHours(5, at(16), 2),
+    course_id: 9,
+    host_id: 9,
+    host: "21-241 Matrices",
+  });
+  show({ host: 1 });
+  expect(await block(/^15-122 office hours/)).toBeInTheDocument();
+  expect(week().queryByRole("link", { name: /^21-241/ })).not.toBeInTheDocument();
 });
 
 it("keeps the free time of a week out of the way of the Tab key, and offers it in the day", async () => {
@@ -229,7 +255,7 @@ it("keeps the free time of a week out of the way of the Tab key, and offers it i
   expect(slots.every((slot) => slot.tabIndex === -1)).toBe(true);
   fireEvent.click(week().getByRole("button", { name: "Fri, Feb 5, 1 event on campus" }));
   expect(panel().getByRole("heading", { name: "Friday" })).toBeInTheDocument();
-  expect(panel().getByRole("link", { name: "Free all day" }).tabIndex).toBe(0);
+  expect(panel().getByRole("link", { name: "Free 8 AM - 11 PM" }).tabIndex).toBe(0);
 });
 
 it("shows the day in place of what is open when its date is clicked", async () => {
@@ -263,7 +289,7 @@ it("has the days of an event without hours above them, and its own Google events
   );
   expect(await week().findAllByRole("link", { name: /^Carnival/ })).toHaveLength(2);
   fireEvent.click(screen.getByRole("button", { name: "Google" }));
-  fireEvent.click(await block(/^Dentist, Tue, Feb 2, 3:00 - 4:00 PM$/));
+  fireEvent.click(await block(/^Dentist, Tue, Feb 2, 3 - 4 PM$/));
   expect(window.location.search).toBe("?open=own-1");
 });
 
@@ -313,7 +339,7 @@ it("shows a month, and opens a day of it", async () => {
   );
   show();
   await block(/^Event 0/);
-  press("month");
+  choose("month");
   expect(week().getByRole("heading")).toHaveTextContent("February 2027");
   fireEvent.click(await week().findByRole("button", { name: "2 more" }));
   expect(week().getByRole("group", { name: "Fri, Feb 5" })).toBeInTheDocument();
@@ -323,10 +349,10 @@ it("shows a month, and opens a day of it", async () => {
 
 it("leaves office hours out of a month", async () => {
   show();
-  await block(/^15-122 Office Hours/);
-  press("month");
+  await block(/^15-122 office hours/);
+  choose("month");
   expect(await block(/^Board Games/)).toBeInTheDocument();
-  expect(week().queryByRole("link", { name: /Office Hours/ })).not.toBeInTheDocument();
+  expect(week().queryByRole("link", { name: /office hours/ })).not.toBeInTheDocument();
 });
 
 it("moves by week and back to today, and names both months", async () => {
@@ -335,7 +361,7 @@ it("moves by week and back to today, and names both months", async () => {
   expect(week().getByRole("heading")).toHaveTextContent("Jan - Feb 2027");
   press("Next week");
   expect(week().getByRole("heading")).toHaveTextContent("February 2027");
-  expect(panel().getByText("Tuesday, February 9")).toBeInTheDocument();
+  expect(panel().getByText("February 9")).toBeInTheDocument();
   press("Today");
   expect(panel().getByRole("heading", { name: "Today" })).toBeInTheDocument();
 });
@@ -344,7 +370,7 @@ it("shows one day where the panel leaves no room for seven", async () => {
   show({ width: 820 });
   expect(await week().findByRole("group", { name: "Tue, Feb 2" })).toBeInTheDocument();
   expect(week().queryByRole("group", { name: "Fri, Feb 5" })).not.toBeInTheDocument();
-  expect(week().queryByRole("button", { name: "week" })).not.toBeInTheDocument();
+  expect(week().queryByRole("option", { name: "Week" })).not.toBeInTheDocument();
 });
 
 it("is a list of one day under its week on phones", async () => {
@@ -352,18 +378,23 @@ it("is a list of one day under its week on phones", async () => {
   expect(week().getByRole("heading")).toHaveTextContent("Today Feb 2");
   const list = await week().findByRole("list");
   expect(lines(list)[0]).toBe("Now, 15-122 B in 1 hr");
-  expect(within(list).getByRole("link", { name: "Free until 11 AM1 hr" })).toBeInTheDocument();
 
   press("Fri, Feb 5");
   expect(week().getByRole("heading")).toHaveTextContent("Friday Feb 5");
-  expect(lines(week().getByRole("list"))).toEqual(["Free all day", "KPizzaKGB, until 1 PMCUCGo"]);
+  expect(lines(week().getByRole("list"))).toEqual(["Free 8 AM - 11 PM", "KPizzaKGBCUCGo"]);
   press("Next week");
   expect(week().getByRole("button", { name: "Fri, Feb 12" })).toHaveAttribute(
     "aria-current",
     "date",
   );
-  press("Month");
+  press("Friday Feb 12, show the month");
   expect(week().getByRole("heading")).toHaveTextContent("February 2027");
+  press("February 2027, show the day");
+  press("Today");
+  expect(week().getByRole("heading")).toHaveTextContent("Today Feb 2");
+  expect(week().queryByRole("button", { name: "Today" })).not.toBeInTheDocument();
+  press("Host an event");
+  expect(window.location.search).toBe("?open=draft");
 });
 
 it("follows a finger: the list by a day, the strip by a week, and neither when it scrolls", async () => {

@@ -15,10 +15,10 @@ import {
 } from "../../utils/session";
 import type { EventPage, OrgSummary, Series } from "../../utils/types";
 import { weekday } from "../calendar/DayNumber";
+import Part from "../host/Part";
 import EventRow from "../EventRow";
 import OpenLink from "../OpenLink";
 import Button from "../ui/Button";
-import Section from "./Section";
 
 const ROWS = "flex flex-col gap-[3px]";
 const SHOWN = 6;
@@ -38,7 +38,7 @@ export function OtherTimes({ session, sessions }: { session: Session; sessions: 
     .sort((a, b) => Date.parse(a.start) - Date.parse(b.start));
   if (times.length === 0) return null;
   return (
-    <Section title="Other times">
+    <Part title="Other times">
       <ul className={ROWS}>
         {times.slice(0, SHOWN).map((other) => (
           <EventRow
@@ -51,7 +51,7 @@ export function OtherTimes({ session, sessions }: { session: Session; sessions: 
           </EventRow>
         ))}
       </ul>
-    </Section>
+    </Part>
   );
 }
 
@@ -90,7 +90,7 @@ export function AlsoFrom({ session, host }: { session: Session; host: OrgSummary
 
   const isThisWeek = (date: Date) => date < addDays(today, 7);
   return (
-    <Section title={`Also from ${host.name}`}>
+    <Part title={`Also from ${host.name}`}>
       <ul className={ROWS}>
         {planned.map((series) => {
           const other =
@@ -109,7 +109,7 @@ export function AlsoFrom({ session, host }: { session: Session; host: OrgSummary
           );
         })}
       </ul>
-    </Section>
+    </Part>
   );
 }
 
@@ -122,7 +122,7 @@ export function MoreDates({ page }: { page: EventPage }) {
   if (dates.length === 0) return null;
   const shown = dates.slice(0, all ? undefined : FIRST);
   return (
-    <Section title="More dates">
+    <Part title="More dates">
       <ul className="flex flex-wrap gap-2">
         {shown.map(({ event_id: id, day, start }) => (
           <li key={start}>
@@ -142,6 +142,6 @@ export function MoreDates({ page }: { page: EventPage }) {
           </li>
         )}
       </ul>
-    </Section>
+    </Part>
   );
 }

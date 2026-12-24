@@ -59,6 +59,9 @@ vi.mock("next/navigation", async () => {
   return {
     useRouter: () => router,
     usePathname: () => useAddress("pathname"),
+    notFound: () => {
+      throw new Error("NEXT_NOT_FOUND");
+    },
     useSearchParams: () => new URLSearchParams(useAddress("search")),
   };
 });

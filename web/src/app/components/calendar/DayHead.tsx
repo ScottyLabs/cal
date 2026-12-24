@@ -25,6 +25,7 @@ export default function DayHead({ day, now, sessions, isShown, onDay }: Props) {
   const hosts = [...new Map(events.map((event) => [event.host_id, event])).values()];
   const isPast = dayKey(day) < dayKey(now);
   const count = `${events.length} ${events.length === 1 ? "event" : "events"} on campus`;
+  const color = isToday(day) ? "font-bold text-now" : isPast ? "text-faint" : "text-muted";
 
   return (
     <button
@@ -34,22 +35,15 @@ export default function DayHead({ day, now, sessions, isShown, onDay }: Props) {
       className="day-head"
       onClick={() => onDay(day)}
     >
-      <span
-        className={`flex items-baseline gap-1.5 text-[12.5px] ${isToday(day) ? "font-bold text-now" : "text-muted"}`}
-      >
-        <DayNumber
-          date={day}
-          className={`text-[22px] leading-[26px] ${isPast ? "font-normal !text-faint" : ""}`}
-        />
+      <span className={`flex items-baseline gap-1.5 text-[12.5px] ${color}`}>
+        <DayNumber date={day} isPast={isPast} className="text-[22px] leading-[26px]" />
         {weekday(day)}
       </span>
-      <span className={`mt-1 flex h-[18px] gap-[3px] ${isPast ? "opacity-40" : ""}`}>
+      <span className={`day-logos ${isPast ? "opacity-40" : ""}`}>
         {hosts.slice(0, LOGOS).map(({ host_id, host, logo }) => (
           <ClubLogo key={host_id} id={host_id} name={host} logo={logo} size={18} />
         ))}
-        {hosts.length > LOGOS && (
-          <span className="text-[11.5px] text-faint">+{hosts.length - LOGOS}</span>
-        )}
+        {hosts.length > LOGOS && <span className="ml-0.5">+{hosts.length - LOGOS}</span>}
       </span>
     </button>
   );

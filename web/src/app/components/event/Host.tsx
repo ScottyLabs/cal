@@ -9,8 +9,8 @@ export const LINK =
 
 type Props = { event: EventData; size: "panel" | "page" };
 
-/** Who holds it. A person has no page. */
-export default function Host({ event: { session, page, isHosting }, size }: Props) {
+/** Who holds it. */
+export default function Host({ event: { session, isHosting }, size }: Props) {
   const isPage = size === "page";
   const style = isPage ? "mb-2.5 gap-[9px] text-[15px] leading-[18px]" : "mt-1.5";
   if (isHosting && !isPage) return null;
@@ -30,9 +30,6 @@ export default function Host({ event: { session, page, isHosting }, size }: Prop
       <span className="min-w-0 break-words">{name}</span>
     </>
   );
-  if (page?.host.kind === "person") {
-    return <p className={`flex items-center font-medium text-muted ${style}`}>{content}</p>;
-  }
   return (
     <OpenLink to={openHost(session)} className={`${LINK} ${style}`}>
       {content}

@@ -25,7 +25,7 @@ export const toOption = (id: number, name: string, description?: string | null):
 });
 
 /** The best matches first: the start of the number or title, the start of words, inside words, then the description. */
-export function findOrgs(options: OrgOption[], query: string): OrgOption[] {
+export function findOrgs(options: OrgOption[], query: string, limit = RESULTS): OrgOption[] {
   const key = toKey(query).trim();
   if (!key) return [];
   const words = key.split(/ +/);
@@ -40,5 +40,5 @@ export function findOrgs(options: OrgOption[], query: string): OrgOption[] {
 
   const ranked: OrgOption[][] = [[], [], [], []];
   for (const option of options) ranked[rank(option)]?.push(option);
-  return ranked.flat().slice(0, RESULTS);
+  return ranked.flat().slice(0, limit);
 }

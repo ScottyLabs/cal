@@ -2,8 +2,8 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { FiCheck } from "react-icons/fi";
 import { useAuth } from "~/context/AuthContext";
+import Icon from "./ui/Icon";
 import type { HostKind, HostStanding } from "../utils/types";
 import ClaimDialog from "./ClaimDialog";
 
@@ -40,7 +40,7 @@ export default function HostStatus({ host, kind }: Props) {
     return (
       <Line>
         <span>
-          <FiCheck aria-hidden size={14} className="mr-1 inline align-[-2px]" />
+          <Icon name="check" className="mr-1 inline align-[-2px]" />
           Run by {people} on CMU Cal
         </span>
       </Line>

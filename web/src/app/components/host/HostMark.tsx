@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useHostColor } from "../../hooks/useOrgColors";
 import { shortName } from "../../utils/api/organizations";
+import { largeLogo } from "../../utils/logo";
 import { hostStyle } from "../../utils/orgColors";
 
 type NumberProps = { id: number; number: string; size: number; className?: string };
@@ -22,23 +23,31 @@ export function CourseNumber({ id, number, size, className = "" }: NumberProps) 
 
 const initial = (name: string) => name.replace(/^(CMU|The|Carnegie Mellon) /, "")[0] ?? "";
 
-type LogoProps = { id: number; name: string; logo?: string | null; size: number };
+type LogoProps = {
+  id: number;
+  name: string;
+  logo?: string | null;
+  size: number;
+  /** Where 100px are not enough. */
+  isLarge?: boolean;
+};
 
 /** A club is its logo. Without one, its first letter on its color. */
-export function ClubLogo({ id, name, logo, size }: LogoProps) {
+export function ClubLogo({ id, name, logo, size, isLarge = false }: LogoProps) {
   const color = useHostColor()(id);
-  const [isBroken, setIsBroken] = useState(false);
+  const [broken, setBroken] = useState<string[]>([]);
   const box = "flex-shrink-0 overflow-hidden rounded-[22%]";
-  if (logo && !isBroken) {
+  const src = logo && [isLarge ? largeLogo(logo) : logo, logo].find((url) => !broken.includes(url));
+  if (src) {
     return (
       <img
-        src={logo}
+        src={src}
         alt=""
         loading="lazy"
         referrerPolicy="no-referrer"
         className={`${box} bg-white object-contain shadow-[0_0_0_1px_rgb(0_0_0/0.08)]`}
         style={{ width: size, height: size }}
-        onError={() => setIsBroken(true)}
+        onError={() => setBroken([...broken, src])}
       />
     );
   }

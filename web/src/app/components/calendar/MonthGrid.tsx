@@ -1,10 +1,9 @@
-import { useCalendar } from "~/context/CalendarContext";
 import { formatDay } from "../../utils/calendarUtils";
 import { dayKey } from "../../utils/days";
-import { belongsTo, keyOf, type Session, startOf } from "../../utils/session";
+import { keyOf, type Session, startOf } from "../../utils/session";
 import DayNumber, { weekday } from "./DayNumber";
 import DayShape from "./DayShape";
-import { isOpenHelp, sessionsOn } from "./placement";
+import { sessionsOn } from "./placement";
 import { SessionLine } from "./SessionBlock";
 
 const FITS = 3;
@@ -23,10 +22,6 @@ type Props = { days: Date[]; month: number; sessions: Session[]; onDay: (day: Da
 
 /** Six weeks. What the person goes to comes first in a day; phones draw its hours in place of names. */
 export default function MonthGrid({ days, month, sessions, onDay }: Props) {
-  const { host } = useCalendar();
-  // Office hours are on most days, so they are only here for the course that is open.
-  const listed = sessions.filter((session) => !isOpenHelp(session) || belongsTo(session) === host);
-
   return (
     <div className="flex h-full flex-col">
       <div className="flex border-b border-line-strong">
@@ -41,7 +36,7 @@ export default function MonthGrid({ days, month, sessions, onDay }: Props) {
       </div>
       <div key={dayKey(days[0]!)} className="slides grid min-h-0 flex-1 grid-cols-7 grid-rows-6">
         {days.map((day) => {
-          const list = sessionsOn(listed, day).sort((a, b) => Number(b.going) - Number(a.going));
+          const list = sessionsOn(sessions, day).sort((a, b) => Number(b.going) - Number(a.going));
           const shown = list.length > FITS + 1 ? list.slice(0, FITS) : list;
           return (
             <div
@@ -56,7 +51,7 @@ export default function MonthGrid({ days, month, sessions, onDay }: Props) {
               >
                 <DayNumber date={day} className="text-base leading-5" />
                 <span className="mt-1 md:hidden">
-                  <DayShape day={day} sessions={listed} />
+                  <DayShape day={day} sessions={sessions} />
                 </span>
               </button>
               <div className="mt-0.5 space-y-0.5 max-md:hidden">

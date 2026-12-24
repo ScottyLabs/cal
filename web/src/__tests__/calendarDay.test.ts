@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import { agendaOf } from "~/app/components/calendar/agenda";
 import { fitting, freeOn } from "~/app/components/calendar/free";
 import { layoutDay } from "~/app/components/calendar/placement";
-import type { Session } from "~/app/utils/session";
+import { keyOf, type Session } from "~/app/utils/session";
 
 const FRIDAY = new Date(2027, 1, 5);
 const MONDAY = new Date(2027, 1, 1);
@@ -50,7 +50,15 @@ describe("the blocks of a day", () => {
   const layout = (sessions: Session[], options: { most?: number; host?: number } = {}) =>
     layoutDay(sessions, FRIDAY, { most: 3, ...options });
 
-  test("are one for sections at the same time, apart from mine, which is twice as wide", () => {
+  test("are as wide as each other when there are two", () => {
+    const { blocks } = layout([section("B", 10, going), section("C", 10)]);
+    expect(blocks.map((b) => [b.left, b.width])).toEqual([
+      [0, 0.5],
+      [0.5, 0.5],
+    ]);
+  });
+
+  test("are one for sections at the same time, apart from mine, which gets the most room", () => {
     const { blocks } = layout([
       section("C", 10),
       section("L", 10),
@@ -131,9 +139,15 @@ describe("office hours", () => {
     expect(spans(1)).toHaveLength(4);
   });
 
-  test("I go to are a block", () => {
-    const { blocks, brackets } = layoutDay([help(13, 15, going)], FRIDAY, { most: 3 });
-    expect([blocks.length, brackets.length]).toEqual([1, 0]);
+  test("I go to are a block, and so are those that are open", () => {
+    const count = (session: Session, selected?: string) => {
+      const { blocks, brackets } = layoutDay([session], FRIDAY, { most: 3, selected });
+      return [blocks.length, brackets.length];
+    };
+    const open = help(13, 15);
+    expect(count(open)).toEqual([0, 1]);
+    expect(count(open, keyOf(open))).toEqual([1, 0]);
+    expect(count(help(13, 15, going))).toEqual([1, 0]);
   });
 
   test("have their name where nothing else is, or nowhere", () => {
@@ -183,16 +197,40 @@ describe("free time", () => {
     expect(free([party])).toEqual([[9, 23]]);
   });
 
-  test("fits what does not overlap my week, and help I can drop in to for half an hour", () => {
-    const mine = session(14, 15, going);
+  const fits = (sessions: Session[]) =>
+    fitting(sessions, FRIDAY, { start: 12 * 60, end: 14 * 60 }, new Set([1]));
+
+  test("fits events that start in it, or are still on without being in the way", () => {
+    const mine = [session(11, 12, going), session(14, 15, going)];
     const whole = session(12, 13);
-    const long = session(11, 14);
-    const clash = session(13, 14.5);
+    const late = session(13, 14.5);
+    const before = session(11.5, 13);
+    const wayBefore = session(8, 11.5);
+    expect(titles(fits([...mine, late, whole, before, wayBefore, session(16, 17)]))).toEqual(
+      titles([whole, late]),
+    );
+    expect(titles(fits([whole, before]))).toEqual(titles([before, whole]));
+  });
+
+  test("fits help to drop in to for half an hour, only of what I follow", () => {
     const dropIn = help(13.5, 18);
     const tooShort = help(13.75, 18);
-    const all = [mine, whole, long, clash, dropIn, tooShort, section("C", 12), session(16, 17)];
-    const found = fitting(all, FRIDAY, { start: 12 * 60, end: 14 * 60 });
-    expect(titles(found)).toEqual(titles([whole, long, dropIn]));
+    expect(fits([dropIn, tooShort, help(12, 14, { course_id: 2 })])).toEqual([dropIn]);
+  });
+
+  test("fits one of the sections at a time, of the kind and campus I could be in", () => {
+    const here = { campus: "Pittsburgh, Pennsylvania" };
+    const mine = section("B", 9, { ...going, ...here });
+    const other = section("C", 12, here);
+    const all = [
+      mine,
+      other,
+      section("L", 12, here),
+      section("D", 13.5, here),
+      section("Lec 1", 12, here),
+      section("W", 13, { campus: "Doha, Qatar" }),
+    ];
+    expect(fits(all)).toEqual([other]);
   });
 });
 
@@ -218,7 +256,7 @@ describe("the list of a day", () => {
     const say = (entries: typeof agenda.coming) =>
       entries.map((entry) =>
         entry.kind === "free"
-          ? `free ${hours(entry.start)}-${hours(entry.end)}${entry.isLast ? " last" : ""}`
+          ? `free ${hours(entry.start)}-${hours(entry.end)}`
           : entry.sessions[0]!.event_id,
       );
     return { ...agenda, underWay: say(agenda.underWay), coming: say(agenda.coming) };
@@ -234,7 +272,7 @@ describe("the list of a day", () => {
       "free 12-15",
       all[6]!.event_id,
       later.event_id,
-      "free 16-23 last",
+      "free 16-23",
     ]);
     expect(today.next).toEqual({ session: mine, minutes: 48 });
   });

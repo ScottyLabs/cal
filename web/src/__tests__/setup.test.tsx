@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import Home from "../app/(calendar)/page";
 import FirstSchedule from "../app/components/FirstSchedule";
+import Frame from "../app/components/frame/Frame";
 import { memory } from "../app/hooks/useRemembered";
 import { api } from "../app/utils/api/api";
 import { createSchedule, getSchedule, getTerm } from "../app/utils/api/schedules";
@@ -9,11 +9,21 @@ import type { ClassSection, ClubListing, Course } from "../app/utils/types";
 import { useCalendar } from "../context/CalendarContext";
 import { Providers } from "./test-utils";
 
+vi.stubGlobal(
+  "ResizeObserver",
+  class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  },
+);
+
 vi.mock("../app/utils/api/schedules", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   getSchedule: vi.fn(),
   getTerm: vi.fn(),
   createSchedule: vi.fn(),
+  listSchedules: () => Promise.resolve([{ id: 5, name: "Spring 2027" }]),
 }));
 
 const TODAY = "2026-12-23";
@@ -31,6 +41,7 @@ const section = (name: string): ClassSection => ({
       days: ["TU"],
       start_datetime: `${FIRST_CLASS}T15:00:00Z`,
       end_datetime: `${FIRST_CLASS}T15:50:00Z`,
+      room: null,
     },
   ],
 });
@@ -82,11 +93,11 @@ const directory = [
 let added: number[];
 
 function InView() {
-  const { day, lens } = useCalendar();
+  const { day, host } = useCalendar();
   return (
     <>
       <output aria-label="Day">{day}</output>
-      <output aria-label="Lens">{JSON.stringify(lens)}</output>
+      <output aria-label="Host">{host}</output>
     </>
   );
 }
@@ -94,13 +105,24 @@ const show = () =>
   render(
     <Providers>
       <FirstSchedule />
-      <Home />
-      <InView />
+      <Frame>
+        <InView />
+      </Frame>
     </Providers>,
   );
 const heading = (name: string) => screen.findByRole("heading", { level: 1, name });
 const press = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
-const inView = (what: "Day" | "Lens") => screen.getByRole("status", { name: what });
+const isOver = () =>
+  waitFor(() =>
+    expect(
+      screen.queryByRole("button", { name: /^(Skip setup|Not now)$/ }),
+    ).not.toBeInTheDocument(),
+  );
+const suggested = () =>
+  screen
+    .getAllByRole("button", { name: /^Follow(ing)? / })
+    .map((button) => button.getAttribute("aria-label")!.replace(/^Follow(ing)? /, ""));
+const inView = (what: "Day" | "Host") => screen.getByRole("status", { name: what });
 
 beforeEach(() => {
   vi.stubEnv("TZ", "America/New_York");
@@ -138,7 +160,7 @@ beforeEach(() => {
         courses: added.flatMap((org) => offered.filter(({ org_id }) => org_id === org)),
         clubs: directory
           .filter((listed) => added.includes(listed.id))
-          .map(({ id: org_id, name }) => ({ org_id, name })),
+          .map(({ id: org_id, name, logo }) => ({ org_id, name, logo })),
         ...(id && { schedule_id: Number(id) }),
       }),
     );
@@ -168,44 +190,37 @@ it("gives a new user one schedule named after the term, and starts the setup", a
 it("never shows for someone who has a schedule, even an empty one", async () => {
   vi.mocked(getSchedule).mockResolvedValue({ courses: [], clubs: [], schedule_id: 5 });
   show();
-  expect(await screen.findByText("Your classes go here.")).toBeInTheDocument();
-  expect(screen.queryByRole("button", { name: "Skip setup" })).not.toBeInTheDocument();
+  await screen.findByRole("button", { name: "Schedule: Spring 2027" });
+  await isOver();
   expect(createSchedule).not.toHaveBeenCalled();
 });
 
 it("makes no schedule when the current one failed to load", async () => {
   vi.mocked(getSchedule).mockRejectedValue(new Error("500"));
   show();
-  await screen.findByText("Could not load your courses.");
+  await waitFor(() => expect(getSchedule).toHaveBeenCalled());
+  await screen.findByRole("button", { name: "Schedules" });
   expect(getTerm).not.toHaveBeenCalled();
 });
 
 it("leaves creating a schedule to the person when it fails", async () => {
-  const create = vi.fn();
-  window.addEventListener("createSchedule", create, { once: true });
   vi.mocked(createSchedule).mockRejectedValue(new Error("500"));
   show();
-  expect(await screen.findByText("Your classes go here.")).toBeInTheDocument();
-  expect(screen.queryByRole("button", { name: "Skip setup" })).not.toBeInTheDocument();
-
-  screen.getByRole("combobox").focus();
-  fireEvent.change(screen.getByRole("combobox"), { target: { value: "15-122" } });
-  fireEvent.click(await screen.findByRole("option", { name: /15-122/ }));
-  expect(create).toHaveBeenCalled();
+  await waitFor(() => expect(createSchedule).toHaveBeenCalled());
+  await isOver();
 });
 
 it("stays away once skipped, even after the last schedule is deleted", async () => {
   const { unmount } = show();
   await heading("Add your courses");
   press("Skip setup");
-  await heading("Courses");
+  await isOver();
   unmount();
 
   localStorage.removeItem("scheduleId");
   show();
   await waitFor(() => expect(createSchedule).toHaveBeenCalledTimes(2));
-  await screen.findByText("Your classes go here.");
-  expect(screen.queryByRole("button", { name: "Skip setup" })).not.toBeInTheDocument();
+  await isOver();
 });
 
 it("goes on where it was after a reload, and ends with Not now", async () => {
@@ -219,18 +234,18 @@ it("goes on where it was after a reload, and ends with Not now", async () => {
   show();
   await heading("Use it with Google Calendar");
   press("Not now");
-  await heading("Courses");
+  await isOver();
 });
 
 it("opens the sections of a course that was just added, and shows them in their first week", async () => {
   await start();
   expect(inView("Day")).toHaveTextContent(TODAY);
   await add("15-122");
-  await waitFor(() => expect(inView("Lens")).toHaveTextContent('{"host":1}'));
+  await waitFor(() => expect(inView("Host")).toHaveTextContent("1"));
   expect(inView("Day")).toHaveTextContent(FIRST_CLASS);
 
   await add("76-101");
-  await waitFor(() => expect(inView("Lens")).toHaveTextContent('{"host":2}'));
+  await waitFor(() => expect(inView("Host")).toHaveTextContent("2"));
   const toggle = (name: string) => screen.getByRole("button", { name });
   expect(toggle("76-101: Choose a section")).toHaveAttribute("aria-expanded", "true");
   expect(toggle("15-122: Choose a section")).toHaveAttribute("aria-expanded", "false");
@@ -238,7 +253,9 @@ it("opens the sections of a course that was just added, and shows them in their 
   press("15-122: Choose a section");
   const row = screen.getByRole("button", { name: "Unfollow 15-122" }).closest("li")!;
   const put = vi.spyOn(api, "put").mockResolvedValue({ data: {} });
-  fireEvent.click(within(row).getByRole("button", { name: /^Section B/ }));
+  // Both meet at the same time, so the map asks which one.
+  fireEvent.click(within(row).getByRole("button", { name: /^Sections A, B/ }));
+  fireEvent.click(within(row).getByRole("button", { name: "Choose: Section B" }));
   await waitFor(() =>
     expect(put).toHaveBeenCalledWith("/schedule/5/courses/1/section", {
       semester: "Spring_27",
@@ -264,16 +281,14 @@ it("suggests clubs with what is next, and keeps their order when one is followed
   await heading("Follow clubs");
   const follow = await screen.findByRole("button", { name: "Follow Origami Club" });
   expect(follow.closest("li")).toHaveTextContent(
-    "Origami ClubWe fold paper.Next: Folding, Wed, Jan 20, 5:00 PM",
+    "Origami ClubWe fold paper.Next Wed, Jan 20, 5:00 PM",
   );
-  const names = () => screen.getAllByRole("listitem").map((row) => row.textContent!.slice(0, 7));
-  const before = names();
+  const before = suggested();
   expect(before).toHaveLength(10);
-  expect(inView("Lens")).toHaveTextContent("clubs");
 
   fireEvent.click(follow);
   expect(await screen.findByRole("button", { name: "Following Origami Club" })).toBeInTheDocument();
-  expect(names()).toEqual(before);
+  expect(suggested()).toEqual(before);
 });
 
 it("finds any club, and keeps it in sight once followed", async () => {
@@ -288,5 +303,19 @@ it("finds any club, and keeps it in sight once followed", async () => {
   expect(screen.getByText("No clubs found.")).toBeInTheDocument();
 
   fireEvent.change(search, { target: { value: "" } });
-  expect(screen.getAllByRole("listitem")[0]).toHaveTextContent("Zebra Chess");
+  expect(suggested()[0]).toBe("Zebra Chess");
+});
+
+it("takes the whole screen of a phone, but not what a link opens", async () => {
+  vi.stubGlobal("innerWidth", 390);
+  const { unmount } = show();
+  await heading("Add your courses");
+  expect(screen.queryByRole("status", { name: "Day" })).not.toBeInTheDocument();
+  unmount();
+
+  window.history.replaceState(null, "", "/clubs");
+  show();
+  expect(screen.getByRole("status", { name: "Day" })).toBeInTheDocument();
+  expect(screen.queryByRole("heading", { name: "Add your courses" })).not.toBeInTheDocument();
+  vi.stubGlobal("innerWidth", 1280);
 });

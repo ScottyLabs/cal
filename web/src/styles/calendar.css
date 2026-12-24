@@ -1,8 +1,3 @@
-/* The hours of a day or a week. */
-.hours {
-  --hour: 48px;
-}
-
 /* The same left edge for the names of the days, the all-day row and the columns. */
 .hours-row {
   @apply flex pl-[54px] pr-2.5;
@@ -12,23 +7,27 @@
   @apply min-h-0 flex-1 overflow-y-auto;
 }
 
-.hours-body {
-  @apply relative;
-  height: calc(24 * var(--hour));
-}
-
 .hour {
-  height: var(--hour);
-  @apply relative ml-[54px] mr-2.5 border-t border-line first:border-t-0;
+  @apply absolute left-[54px] right-2.5 h-px bg-line;
 }
 
 .hour span {
   font-stretch: 88%;
-  @apply absolute -top-1.5 right-full whitespace-nowrap pr-2.5 text-[11px] leading-3 text-faint;
+  @apply absolute right-full -mt-1.5 whitespace-nowrap pr-2.5 text-[11px] leading-3 text-faint;
 }
 
 .day-head {
-  @apply min-w-0 flex-1 overflow-hidden rounded-[7px] px-2 pb-2 pt-0.5 text-left hover:bg-fill focus-visible:ring-inset aria-[current=date]:bg-fill;
+  @apply min-w-0 flex-1 overflow-hidden pb-[9px] pl-2 text-left focus-visible:ring-inset focus-visible:ring-offset-0;
+}
+
+/* Logos there is no room for go to a second line, which is cut off. */
+.day-logos {
+  @apply -ml-[3px] mt-[3px] flex h-6 w-fit flex-wrap content-start items-center gap-[3px] overflow-hidden rounded-md p-[3px] text-[11.5px] text-faint;
+}
+
+.day-head:hover .day-logos,
+.day-head[aria-current] .day-logos {
+  @apply bg-fill-strong;
 }
 
 .day-column {
@@ -42,7 +41,7 @@
 
 .now-line b {
   font-stretch: 88%;
-  @apply absolute -top-2 right-full pr-2.5 text-[11.5px] leading-4 text-now;
+  @apply absolute -top-2 right-full mr-2.5 bg-surface pl-[3px] text-[11.5px] font-bold leading-4 text-now;
 }
 
 .now-line i {
@@ -88,22 +87,25 @@
 }
 
 .is-past.is-dimmed:not([data-pointed]) {
-  opacity: 0.18;
+  opacity: 0.2;
 }
 
-/* Between the hours: as much as fits. */
+/* Between the hours. */
 .session-block {
-  container: block / size;
+  container: block / inline-size;
   @apply absolute z-[1];
 }
 
-.session-block:hover,
+.session-block:hover {
+  @apply z-[7];
+}
+
 .session-block[aria-current] {
-  @apply z-[3];
+  @apply z-[8];
 }
 
 .session-text {
-  @apply flex h-full flex-col overflow-hidden px-[7px] pt-[3px] text-xs leading-[15px];
+  @apply flex h-full flex-col overflow-hidden px-[7px] pb-[3px] pt-[5px] text-xs leading-[15px];
 }
 
 .session-text > * {
@@ -113,114 +115,66 @@
 /* "15-122" is 2.8 times as wide as it is high. */
 .session-number {
   font-size: clamp(9px, (100cqw - 14px) / 2.8, 14.5px);
-  @apply whitespace-nowrap leading-4;
+  @apply truncate leading-4;
 }
 
 .session-title {
   font-stretch: 92%;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: var(--lines, 1);
   overflow-wrap: anywhere;
-  hyphens: auto;
-  @apply line-clamp-1 font-semibold leading-[14.5px];
-}
-
-.session-title.num {
-  font-stretch: 78%;
-  hyphens: none;
-  @apply text-[14.5px] font-bold leading-4;
+  @apply overflow-hidden font-[650] leading-[14.5px];
 }
 
 .session-note,
-.session-room {
-  @apply hidden truncate text-[11.5px] opacity-90;
+.session-short-note {
+  @apply truncate text-[11.5px] opacity-[.82];
 }
 
+.session-short-note,
 .session-logo {
-  @apply hidden h-full items-start justify-center pt-1;
+  @apply hidden;
 }
 
 .session-more .session-text {
   @apply items-center px-0 font-semibold;
 }
 
-@container block (min-height: 33px) {
-  .session-block .session-title {
-    @apply line-clamp-2;
-  }
-
-  .session-block .session-note {
-    @apply block;
-  }
-}
-
-@container block (min-height: 54px) {
-  .session-block .session-room {
-    @apply block;
-  }
-}
-
-@container block (min-height: 70px) {
-  .session-block .session-title {
-    @apply line-clamp-3;
-  }
-}
-
-@container block (min-height: 100px) {
-  .session-block .session-title {
-    @apply line-clamp-5;
-  }
-}
-
-/* Side by side in a week: the name gets the lines of the rest. */
+/* Side by side in a week. */
 @container block (max-width: 72px) {
   .session-text {
-    @apply px-1;
+    @apply pb-0.5 pl-[5px] pr-1;
   }
 
   .session-number {
-    font-size: clamp(9px, (100cqw - 8px) / 2.8, 14.5px);
+    font-size: clamp(9px, (100cqw - 9px) / 2.8, 13px);
   }
 
-  .session-title:not(.num) {
-    font-stretch: 78%;
-    @apply text-[11.5px] leading-[13px];
+  .session-title {
+    font-stretch: 80%;
+    hyphens: auto;
+    -webkit-line-clamp: var(--narrow-lines, 1);
+    @apply text-[11.5px] leading-[13.5px];
   }
 
-  .session-block .session-room {
-    @apply hidden;
-  }
-}
-
-@container block (max-width: 72px) and (min-height: 45px) {
-  .session-block .session-title {
-    @apply line-clamp-3;
-  }
-}
-
-@container block (max-width: 72px) and (min-height: 70px) {
-  .session-block .session-title {
-    @apply line-clamp-5;
-  }
-}
-
-@container block (max-width: 44px) {
-  .session-block .session-note {
+  .session-note {
     @apply hidden;
   }
 
-  /* A club is known by its logo. */
+  .session-short-note {
+    @apply block;
+  }
+}
+
+/* A club is known by its logo. */
+@container block (max-width: 40px) {
   .session-logo {
-    @apply flex;
+    @apply flex h-full items-start justify-center pt-1;
   }
 
   .session-logo + .session-text {
     @apply hidden;
-  }
-}
-
-/* The number breaks after its dash, where there is a second line. */
-@container block (max-width: 44px) and (min-height: 33px) {
-  .session-number {
-    @apply whitespace-normal text-[13px] leading-[14px];
   }
 }
 
@@ -236,7 +190,7 @@
 }
 
 .session-ghost {
-  @apply pointer-events-none left-px right-0.5 z-[5] bg-ink text-surface;
+  @apply pointer-events-none left-px right-0.5 z-[9] bg-ink text-surface;
 }
 
 /* A row in a month, or above the hours. The time is there when the whole name leaves room for it. */
@@ -260,7 +214,7 @@
 .bracket {
   border: 1.5px solid color-mix(in oklab, var(--host) 60%, rgb(var(--surface)));
   border-left: 0;
-  @apply absolute z-[2] my-0.5 w-[5px] transition-opacity duration-150;
+  @apply absolute z-[2] w-[5px] transition-opacity duration-150;
 }
 
 /* More to click on than the line. */
@@ -271,15 +225,13 @@
 
 .bracket:hover,
 .bracket:focus-visible,
-.bracket[data-pointed],
-.bracket[aria-current] {
+.bracket[data-pointed] {
   border-color: var(--host);
   @apply z-[4];
 }
 
-.bracket[aria-current] {
-  border-width: 2.5px;
-  border-left: 0;
+.bracket.is-past {
+  opacity: 0.45;
 }
 
 .bracket-label {
@@ -304,7 +256,7 @@
 }
 
 .free-time span {
-  @apply absolute left-[3px] top-1 hidden max-w-full truncate bg-surface px-1 font-semibold leading-4;
+  @apply absolute left-[3px] top-1 hidden max-w-full truncate bg-surface px-1 font-[650] leading-4 text-ink;
 }
 
 .free-time:hover,
@@ -321,12 +273,12 @@
 
 .free-time.is-chosen {
   box-shadow: inset 0 0 0 1.5px rgb(var(--ink));
-  @apply pointer-events-none z-[4];
+  @apply pointer-events-none z-[4] bg-surface;
 }
 
 /* The free time of a list, which has no hours to be drawn against. */
 .free-row {
-  background: repeating-linear-gradient(135deg, rgb(var(--ink) / 0.07) 0 1px, transparent 1px 6px);
+  background: repeating-linear-gradient(135deg, rgb(var(--ink) / 0.09) 0 1px, transparent 1px 6px);
 }
 
 /* Another day or week comes from the side it is on. */

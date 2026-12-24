@@ -7,7 +7,7 @@ type Toast = { message: string; action?: { label: string; onClick: () => void } 
 
 const ToastContext = createContext<((toast: Toast) => void) | null>(null);
 
-/** One line at the bottom of the screen, for what the screen does not already show: an undo, or a failed change that was reverted. */
+/** One line over the page, for what the screen does not already show: an undo, or a failed change that was reverted. */
 export function useToast() {
   const show = useContext(ToastContext);
   if (!show) throw new Error("useToast must be used within ToastProvider");
@@ -35,10 +35,10 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         createPortal(
           <div
             role="status"
-            className="pointer-events-none fixed inset-x-4 bottom-[72px] z-[60] flex justify-center md:bottom-6"
+            className="pointer-events-none fixed inset-x-2.5 bottom-[26px] z-[60] flex justify-center max-md:bottom-auto max-md:top-2.5"
           >
             {toast && (
-              <div className="toast pointer-events-auto flex items-center gap-[18px] rounded-[7px] bg-ink px-4 py-[11px] font-medium text-surface shadow-float">
+              <div className="toast pointer-events-auto flex items-center gap-[18px] rounded-[7px] bg-[#16171a] px-4 py-[11px] font-medium text-white shadow-float">
                 <span>{toast.message}</span>
                 {toast.action && (
                   <button

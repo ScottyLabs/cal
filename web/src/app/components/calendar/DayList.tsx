@@ -3,17 +3,18 @@ import { useCalendar } from "~/context/CalendarContext";
 import { useSchedule } from "~/context/ScheduleContext";
 import "~/styles/calendar.css";
 import { useNow } from "../../hooks/useNow";
-import { formatLength, formatStart } from "../../utils/calendarUtils";
+import { formatBlockHours, formatLength } from "../../utils/calendarUtils";
 import { dayKey, timeOn } from "../../utils/days";
 import { keyOf, type Session } from "../../utils/session";
 import OpenLink from "../OpenLink";
 import { agendaOf, type Entry } from "./agenda";
 import DayRow, { timeOf } from "./DayRow";
+import type { Free } from "./free";
 import { fullName } from "./names";
 import { useZone } from "./useZone";
 
 export const ROWS =
-  "grid grid-cols-[46px_minmax(0,1fr)] gap-y-[3px] max-md:grid-cols-[52px_minmax(0,1fr)]";
+  "relative grid grid-cols-[46px_minmax(0,1fr)] gap-y-[3px] max-md:grid-cols-[50px_minmax(0,1fr)]";
 
 /** A list that points at the calendar, until it is gone. */
 export function usePointing() {
@@ -21,29 +22,17 @@ export function usePointing() {
   useEffect(() => () => point(), [point]);
 }
 
-type FreeProps = { day: Date; entry: Extract<Entry, { kind: "free" }>; isAllDay: boolean };
-
-function FreeRow({ day, entry: { start, end, isLast }, isAllDay }: FreeProps) {
-  const text = isAllDay
-    ? "Free all day"
-    : isLast
-      ? "Free for the rest of the day"
-      : `Free until ${formatStart(timeOn(day, end))}`;
+/** Free time is what a list leaves open. The keyboard and a screen reader find it here, a mouse in the week. */
+function FreeRow({ day, free: { start, end } }: { day: Date; free: Free }) {
   return (
-    <li className="contents">
-      <span className="pt-[9px] text-xs leading-[18px] text-faint">
-        {!isAllDay && formatStart(timeOn(day, start))}
-      </span>
+    <li className="sr-only focus-within:not-sr-only focus-within:col-span-2">
       <OpenLink
         to={{ kind: "free", day: dayKey(day), start, end }}
-        className="free-row flex min-h-9 items-center rounded-[5px] px-2.5 font-medium hover:bg-fill max-md:min-h-11"
+        className="free-row ml-[46px] flex min-h-9 items-center rounded-[5px] px-2.5 font-semibold max-md:ml-[50px]"
       >
-        <span className="bg-surface px-1.5 -ml-1.5 rounded-[3px]">{text}</span>
-        {!isLast && (
-          <span className="ml-auto rounded-[3px] bg-surface px-1.5 text-xs text-faint">
-            {formatLength(end - start)}
-          </span>
-        )}
+        <span className="-ml-1 bg-surface px-1">
+          Free {formatBlockHours(timeOn(day, start), timeOn(day, end))}
+        </span>
       </OpenLink>
     </li>
   );
@@ -53,35 +42,37 @@ function FreeRow({ day, entry: { start, end, isLast }, isAllDay }: FreeProps) {
 export default function DayList({ day, sessions }: { day: Date; sessions: Session[] }) {
   const { followed } = useSchedule();
   const now = useNow();
-  const zone = useZone(sessions, day);
+  const { isToday, allDay, underWay, coming, next } = agendaOf(sessions, day, { now, followed });
+  const listed = [...underWay, ...coming].flatMap((entry) =>
+    entry.kind === "session" ? entry.sessions : [],
+  );
+  const zone = useZone(listed, day);
   usePointing();
-  const { isToday, isFree, allDay, underWay, coming, next } = agendaOf(sessions, day, {
-    now,
-    followed,
-  });
 
-  const isAllFree = isFree && !isToday;
   const toRow = (entry: Entry, i: number, list: Entry[]) => {
-    if (entry.kind === "free") {
-      return <FreeRow key={`free/${entry.start}`} day={day} entry={entry} isAllDay={isAllFree} />;
-    }
-    const before = list[i - 1];
+    if (entry.kind === "free")
+      return <FreeRow key={`free/${entry.start}`} day={day} free={entry} />;
+    const before = list
+      .slice(0, i)
+      .filter(({ kind }) => kind === "session")
+      .at(-1);
     return (
       <DayRow
         key={keyOf(entry.sessions[0]!)}
         sessions={entry.sessions}
         time={timeOf(entry.sessions[0]!, day)}
-        isSameTime={before?.start === entry.start && !(before.kind === "free" && isAllFree)}
+        isSameTime={before?.start === entry.start}
         overlap={entry.overlap}
       />
     );
   };
 
-  if (allDay.length + underWay.length + coming.length === 0) {
-    return <p className="text-muted">Nothing {isToday ? "more today" : "listed for this day"}</p>;
-  }
+  const isSomething = coming.some(({ kind }) => kind === "session");
   return (
     <>
+      {allDay.length + underWay.length === 0 && !isSomething && (
+        <p className="text-[13.5px] leading-5 text-muted">Nothing listed for this day.</p>
+      )}
       <ul className={ROWS}>
         {allDay.map((session, i) => (
           <DayRow
@@ -92,8 +83,8 @@ export default function DayList({ day, sessions }: { day: Date; sessions: Sessio
           />
         ))}
         {underWay.map(toRow)}
-        {isToday && coming.length > 0 && (
-          <li className="col-span-2 my-1.5 flex items-center gap-2 text-xs font-semibold leading-[14px] text-now after:h-[1.5px] after:flex-1 after:bg-now">
+        {isToday && isSomething && (
+          <li className="col-span-2 my-[5px] flex items-center gap-2 text-xs font-[650] leading-[14px] text-now after:h-[1.5px] after:flex-1 after:bg-now">
             Now
             {next && `, ${fullName([next.session])} in ${formatLength(next.minutes)}`}
           </li>

@@ -144,7 +144,7 @@ it("stays connected and says so when disconnecting fails, then clears the events
   await waitFor(() => expect(screen.getByTestId("events")).not.toBeEmptyDOMElement());
   await openDialog("Google Calendar");
   fireEvent.click(screen.getByRole("button", { name: "Disconnect" }));
-  expect(await screen.findByText("Could not disconnect. Please try again.")).toBeInTheDocument();
+  expect(await screen.findByText("Could not disconnect. Try again.")).toBeInTheDocument();
   expect(screen.getAllByRole("checkbox")).toHaveLength(2);
 
   fireEvent.click(screen.getByRole("button", { name: "Disconnect" }));

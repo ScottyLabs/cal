@@ -5,8 +5,9 @@ import { useOpen } from "../../hooks/useOpen";
 import { formatStart } from "../../utils/calendarUtils";
 import { dayKey, minutesOn, timeOn } from "../../utils/days";
 import { keyOf, type Session } from "../../utils/session";
-import DayColumn, { down } from "./DayColumn";
+import DayColumn from "./DayColumn";
 import DayHead from "./DayHead";
+import { down, HOUR } from "./hours";
 import { allDayOn } from "./placement";
 import { SessionLine } from "./SessionBlock";
 import { useZone } from "./useZone";
@@ -44,8 +45,7 @@ export default function TimeGrid({ days, shown, all, isLoading, onDay }: Props) 
   const passed = minutesOn(days[Math.max(0, today)]!, now);
 
   useLayoutEffect(() => {
-    const hour = scroller.current!.querySelector(".hour")!.getBoundingClientRect().height;
-    scroller.current!.scrollTop = FIRST_HOUR * hour;
+    scroller.current!.scrollTop = FIRST_HOUR * HOUR;
   }, []);
 
   // A row of all-day events pushes the hours down. They stay where they were to the eye.
@@ -65,7 +65,7 @@ export default function TimeGrid({ days, shown, all, isLoading, onDay }: Props) 
   }, [wanted, first]);
 
   return (
-    <div className="hours flex h-full flex-col">
+    <div className="flex h-full flex-col">
       <div ref={head} className="relative flex-shrink-0 border-b border-line-strong">
         {zone && (
           <span
@@ -100,11 +100,10 @@ export default function TimeGrid({ days, shown, all, isLoading, onDay }: Props) 
         )}
       </div>
       <div ref={scroller} className="hours-scroller no-scrollbar">
-        <div className="hours-body">
+        <div className="relative" style={{ height: 24 * HOUR }}>
           <div aria-hidden className="absolute inset-0">
-            <div className="hour" />
             {HOURS.map((hour) => (
-              <div key={hour} className="hour">
+              <div key={hour} className="hour" style={{ top: hour * HOUR }}>
                 {(today < 0 || Math.abs(hour * 60 - passed) > NEAR) && (
                   <span>{formatStart(timeOn(days[0]!, hour * 60))}</span>
                 )}

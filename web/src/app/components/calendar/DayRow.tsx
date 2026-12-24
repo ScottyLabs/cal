@@ -5,25 +5,18 @@ import { addDays } from "../../utils/days";
 import { openOf } from "../../utils/open";
 import { hostStyle } from "../../utils/orgColors";
 import { placeText } from "../../utils/places";
-import { sectionName } from "../../utils/sections";
-import { belongsTo, endOf, hasHours, type Session, startOf, titleOf } from "../../utils/session";
-import { GoButton } from "../EventRow";
+import { belongsTo, endOf, hasHours, type Session, startOf } from "../../utils/session";
+import GoButton from "../GoButton";
 import { ClubLogo, CourseNumber } from "../host/HostMark";
 import OpenLink from "../OpenLink";
 import { courseNumber, fullName, helpName, hoursOf } from "./names";
+import { useSectionName } from "./useSectionName";
 
-/** "Lec 2, until 12:20 PM" */
-function whatAndUntil(sessions: Session[]) {
-  const session = sessions[0]!;
+/** "until 12:20 PM", or the last day of something that has no hours. */
+function untilOf(sessions: Session[]) {
   const { start, end } = hoursOf(sessions);
-  let what = session.host;
-  if (session.kind === "class") what = sectionName(session.section!);
-  if (session.kind === "help") what = helpName(sessions);
-  let until = "";
-  if (hasHours(session)) until = end > start ? `until ${formatStart(end)}` : "";
-  else if (end > addDays(start, 1)) until = `until ${formatDay(new Date(end.getTime() - 1))}`;
-  const text = [what, until].filter(Boolean).join(", ");
-  return text.charAt(0).toUpperCase() + text.slice(1);
+  if (hasHours(sessions[0]!)) return end > start ? `until ${formatStart(end)}` : "";
+  return end > addDays(start, 1) ? `until ${formatDay(new Date(end.getTime() - 1))}` : "";
 }
 
 type Props = {
@@ -40,13 +33,24 @@ type Props = {
 export default function DayRow({ sessions, time, isSameTime, overlap }: Props) {
   const { point } = useCalendar();
   const colorOf = useHostColor();
+  const sectionName = useSectionName();
   const session = sessions[0]!;
   const { kind, going, host_id, host, logo } = session;
   const isCourse = kind === "class" || kind === "help";
-  const room = placeText(session.location);
-  // A guest list needs more words than a row has room for.
-  const needsPage = session.guest_list && !going;
-  const canGo = sessions.length === 1 && (kind === "help" || kind === "event") && !needsPage;
+  const isOneOff = sessions.length === 1 && (kind === "help" || kind === "event");
+  const canGo = isOneOff && endOf(session) > new Date();
+  const name = isCourse ? fullName(sessions) : session.title;
+
+  const until = untilOf(sessions);
+  let about = kind === "class" ? sectionName(session) : host;
+  if (kind === "help") about = helpName(sessions);
+  if (going || !hasHours(session)) about = [about, until].filter(Boolean).join(", ");
+  else if (kind === "help") about = `${about} ${until}`;
+  about = about.charAt(0).toUpperCase() + about.slice(1);
+
+  const places = new Set(sessions.map(({ location }) => placeText(location)));
+  const place = !going && places.size === 1 ? [...places][0] : "";
+  const second = `block ${going ? "opacity-85" : "text-muted"}`;
 
   return (
     <li
@@ -56,11 +60,11 @@ export default function DayRow({ sessions, time, isSameTime, overlap }: Props) {
       onFocus={() => point(...sessions)}
       onBlur={() => point()}
     >
-      <span className="pt-[9px] text-xs leading-[18px] text-faint">
+      <span className="whitespace-nowrap pt-[9px] text-xs leading-[18px] text-faint [font-stretch:90%]">
         <span className={isSameTime ? "sr-only" : ""}>{time}</span>
       </span>
       <div
-        className={`flex min-w-0 items-center gap-2 rounded-[5px] pr-2 ${going ? "host-tint" : "hover:bg-fill"}`}
+        className={`flex min-w-0 items-center gap-[11px] rounded-[5px] ${going ? "host-tint pr-2.5" : "hover:bg-fill"}`}
         style={hostStyle(colorOf(belongsTo(session)))}
       >
         <OpenLink
@@ -76,7 +80,7 @@ export default function DayRow({ sessions, time, isSameTime, overlap }: Props) {
           )}
           <span className="min-w-0 flex-1 break-words text-[12.5px] leading-4 max-md:text-[13.5px] max-md:leading-[17px]">
             {isCourse && going && (
-              <span className="num block text-[15px] leading-[17px] max-md:text-[17px]">
+              <span className="num block text-[15px] leading-[17px] max-md:text-[17px] max-md:leading-[18px]">
                 {courseNumber(session)}
               </span>
             )}
@@ -93,18 +97,19 @@ export default function DayRow({ sessions, time, isSameTime, overlap }: Props) {
                 {session.title}
               </span>
             )}
-            <span className={`block ${going ? "opacity-90" : "text-muted"}`}>
-              {whatAndUntil(sessions)}
-            </span>
+            {about && <span className={second}>{about}</span>}
             {overlap ? (
-              <span className="block text-now">Overlaps {titleOf(overlap)}</span>
+              <span className="block text-now">Overlaps {fullName([overlap])}</span>
             ) : (
-              room && <span className={`block ${going ? "opacity-90" : "text-muted"}`}>{room}</span>
+              place && <span className={`${second} truncate`}>{place}</span>
             )}
           </span>
         </OpenLink>
-        {canGo && endOf(session) > new Date() && (
-          <GoButton session={session} name={kind === "help" ? fullName(sessions) : session.title} />
+        {canGo && (
+          // What the person goes to says so by its color. The keyboard keeps its place, and a way back.
+          <span className={going ? "sr-only focus-within:not-sr-only" : "contents"}>
+            <GoButton session={session} name={name} />
+          </span>
         )}
       </div>
     </li>
