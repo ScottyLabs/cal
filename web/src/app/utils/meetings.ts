@@ -1,8 +1,7 @@
 import dayjs from "dayjs";
-import { weekday } from "../components/calendar/DayNumber";
-import { formatDay, formatStart } from "./calendarUtils";
+import { formatStart } from "./calendarUtils";
 import { formatHours, formatTimeRange } from "./dateService";
-import { addDays, dayKey, fromKey } from "./days";
+import { fromKey } from "./days";
 import { groupBy } from "./helpers";
 import type { EventOccurrence, Series } from "./types";
 
@@ -82,18 +81,6 @@ export const startsAt = ({ start_datetime, event_timezone, is_all_day }: Dated) 
   is_all_day
     ? fromKey(dayjs(start_datetime).tz(event_timezone).format("YYYY-MM-DD"))
     : new Date(start_datetime);
-
-/** "Next: Sat, 5 PM", with the date when that is not in the next seven days. "Now" for what began before today. */
-export function nextDate(event: Dated) {
-  const start = startsAt(event);
-  const today = fromKey(dayKey(new Date()));
-  if (start < today) return "Now";
-  let day = formatDay(start);
-  if (start < addDays(today, 1)) day = "Today";
-  else if (start < addDays(today, 2)) day = "Tomorrow";
-  else if (start < addDays(today, 7)) day = weekday(start);
-  return `Next: ${event.is_all_day ? day : `${day}, ${formatStart(start)}`}`;
-}
 
 /** "Most Tuesdays and Thursdays, 7 PM", one for each time, as the clock of the person looking shows it. */
 export function usualTimes({ usual_days, start_datetime, event_timezone }: Series) {

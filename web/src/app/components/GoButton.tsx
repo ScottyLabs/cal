@@ -19,16 +19,19 @@ type Props = {
 /** Goes to this date, or not. With a guest list, the event says first that the host sees who comes. */
 export default function GoButton({ session, name, insteadOf, isLarge = false }: Props) {
   const { go } = useCalendar();
+  const { going, guest_list } = session;
   const when = formatDay(startOf(session));
   const look = isLarge
-    ? ({ variant: session.going ? "neutral" : "outline" } as const)
-    : ({ variant: session.going ? "quiet" : "go", size: "go" } as const);
-  if (session.guest_list && !session.going) {
+    ? ({ variant: "outline", size: "md" } as const)
+    : ({ variant: going ? "quiet" : "go", size: "go" } as const);
+  const height = isLarge ? "h-9" : "";
+
+  if (guest_list && !going) {
     return (
       <OpenLink
         to={openOf(session)}
         aria-label={`Sign up for ${name}, ${when}`}
-        className={buttonClass(look)}
+        className={`${buttonClass(look)} ${height}`}
       >
         Sign up
       </OpenLink>
@@ -37,16 +40,17 @@ export default function GoButton({ session, name, insteadOf, isLarge = false }: 
   return (
     <Button
       {...look}
-      aria-pressed={session.going}
-      aria-label={`${session.going ? "Going to" : "Go to"} ${name}, ${when}`}
+      className={height}
+      aria-pressed={going}
+      aria-label={`${going ? "Going to" : "Go to"} ${name}, ${when}`}
       onClick={() =>
         void go(...(insteadOf ? [{ session: insteadOf, going: false }] : []), {
           session,
-          going: !session.going,
+          going: !going,
         })
       }
     >
-      {session.going ? "Going" : "Go"}
+      {going ? "Going" : "Go"}
     </Button>
   );
 }

@@ -118,6 +118,6 @@ Colors are Tailwind classes that already know about dark mode, so they need no `
 - `ui/States`: `Empty`, `LoadError`, `Skeleton`.
 - `useToast()`: for what the screen does not already show, such as an undo. Errors in a form go next to the field.
 - `list/*`: the lists of courses, clubs and events. `ListPage` has the title, the search and `Filters`, `ListSection` rows under a heading, and `LongList` columns that grow as one scrolls.
-- `FollowButton`, `EventRow`, `EventCard`: following a course or club, one date of an event in a list, and everything about it.
+- `FollowButton`, `GoButton`, `host/DateRow`: following a course or club, going to one date, and one date in a list of a course or club.
 - `useSessions(start, end)`: what is on in those days. `useCalendar()`: go to something, open it, point at it. `useLens()`: what the calendar shows while a page is open. The rules about one event are in `utils/session.ts`.
 - `useOrgColors()`: the color of each course and club you follow.

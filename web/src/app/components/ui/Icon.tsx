@@ -81,14 +81,14 @@ const SHAPES = {
       <path d="M13.500 9.700A6 6 0 0 1 6.300 2.500a6 6 0 1 0 7.200 7.200Z" />
     </>
   ),
-  more: (
-    <>
-      <path d="M3 8h.01M8 8h.01M13 8h.01" strokeWidth={2.2} />
-    </>
-  ),
   fit: (
     <>
       <path d="M2 4.500h12M2 11.500h12M5 7h6v2H5z" />
+    </>
+  ),
+  more: (
+    <>
+      <path d="M3 8h.01M8 8h.01M13 8h.01" strokeWidth={2.2} />
     </>
   ),
 } satisfies Record<string, ReactNode>;

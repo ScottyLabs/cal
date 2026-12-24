@@ -16,12 +16,12 @@ import {
   startOf,
   titleOf,
 } from "../../utils/session";
-import EventRow from "../EventRow";
 import Place from "../Place";
 import Button from "../ui/Button";
 import Icon, { type IconName } from "../ui/Icon";
 import { Skeleton } from "../ui/States";
 import Part from "./Part";
+import DateRow from "./DateRow";
 import { dayLabel } from "./dayLabel";
 
 const SHOWN = 6;
@@ -145,7 +145,7 @@ export default function ClassMeeting({
         <Part title="Pick another time" note="This week only">
           <ul className="space-y-[3px]">
             {times.map(({ sessions: group, overlap: clash }) => (
-              <EventRow
+              <DateRow
                 key={keyOf(group[0]!)}
                 session={group[0]!}
                 label={dayLabel(startOf(group[0]!))}
@@ -154,7 +154,7 @@ export default function ClassMeeting({
                 insteadOf={going ? session : own}
               >
                 {group.map((other) => sectionName(other.section!)).join(", ")}
-              </EventRow>
+              </DateRow>
             ))}
           </ul>
         </Part>

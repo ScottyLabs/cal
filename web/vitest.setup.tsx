@@ -8,6 +8,11 @@ import { afterEach, vi } from "vitest";
 const { jsdom } = globalThis as { jsdom?: { window: Window } };
 if (jsdom) {
   Object.defineProperty(globalThis, "localStorage", { value: jsdom.window.localStorage });
+  // jsdom has none. Nothing is ever near the end, unless a test says so.
+  globalThis.IntersectionObserver = class {
+    observe() {}
+    disconnect() {}
+  } as unknown as typeof IntersectionObserver;
 }
 
 // Testing Library only unmounts automatically when vitest globals are enabled.

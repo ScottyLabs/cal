@@ -247,7 +247,7 @@ function Week({ orgId, semester, week, size, name, help, canLeave }: WeekProps) 
           {help && <HelpFacts size={size} help={help} />}
         </div>
       </div>
-      {count("Lecture") > 1 && count("Recitation") > 1 && (
+      {isOpen && count("Lecture") > 1 && count("Recitation") > 1 && (
         <p className="mt-3 text-faint">Each recitation belongs to one lecture. SIO shows which.</p>
       )}
       {saved && canLeave && (

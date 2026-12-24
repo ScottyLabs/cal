@@ -272,7 +272,7 @@ a.week-block:hover,
   @apply absolute left-0 right-0.5 flex items-end justify-end overflow-hidden rounded bg-fill px-[7px] py-1 text-right text-[0px] leading-[14px] text-faint;
 }
 
-.week-day.is-past > * {
+.week-day.has-passed > * {
   @apply opacity-50;
 }
 

@@ -5,14 +5,14 @@ const VARIANTS = {
   primary: "bg-ink font-semibold text-surface hover:opacity-85",
   neutral: "bg-fill font-semibold text-ink hover:bg-fill-strong",
   outline: "font-semibold text-ink shadow-[inset_0_0_0_1px_rgb(var(--ink)/0.16)] hover:bg-fill",
-  /** Is on, in the color of its host: see hostStyle. */
-  host: "host-tint font-semibold hover:opacity-85",
   /** Confirms something that cannot be undone. */
   danger: "bg-now font-semibold text-white hover:opacity-90",
   /** In a toolbar. */
   quiet: "font-[550] text-ink hover:bg-fill",
   /** Closes or opens something, next to what matters more. */
   faint: "font-[550] text-faint hover:bg-fill hover:text-ink",
+  /** Is on, in the color of its host: see hostStyle. */
+  host: "host-tint font-[650] hover:opacity-85",
   /** Goes to an event. */
   go: "font-semibold text-ink shadow-[inset_0_0_0_1px_rgb(var(--ink)/0.16)] hover:bg-ink hover:text-surface",
 };

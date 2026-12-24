@@ -2,18 +2,12 @@
 
 import type { ReactNode } from "react";
 import { useCalendar } from "~/context/CalendarContext";
-import { formatDay } from "../utils/calendarUtils";
-import { openOf } from "../utils/open";
-import { placeText } from "../utils/places";
-import { endOf, hasHours, keyOf, nameOf, type Session, startOf, titleOf } from "../utils/session";
-import GoButton from "./GoButton";
-import OpenLink from "./OpenLink";
-
-/** Of an event that is not over on the day it starts. */
-function lastDayOf(session: Session) {
-  const last = formatDay(new Date(endOf(session).getTime() - 1));
-  return !hasHours(session) && last !== formatDay(startOf(session)) ? last : undefined;
-}
+import { openOf } from "../../utils/open";
+import { placeText } from "../../utils/places";
+import { endOf, keyOf, nameOf, type Session, titleOf } from "../../utils/session";
+import { lastDayOf } from "../../events/Row";
+import GoButton from "../GoButton";
+import OpenLink from "../OpenLink";
 
 type Props = {
   session: Session;
@@ -30,7 +24,7 @@ type Props = {
 };
 
 /** One date of an event in a list. Pointing at it shows it on the calendar, and opening it opens its card. */
-export default function EventRow({
+export default function DateRow({
   session,
   label,
   title,

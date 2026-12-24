@@ -112,9 +112,12 @@ function Course({ course, event, day, size }: Omit<Props, "number"> & { course: 
           </>
         )}
       </div>
-      <div className={isPage ? "max-w-[520px]" : ""}>
-        <ComingHelp courseId={org_id} number={number} />
-      </div>
+      {/* What repeats is in the week already. */}
+      {help.length === 0 && (
+        <div className={isPage ? "max-w-[520px]" : ""}>
+          <ComingHelp courseId={org_id} number={number} />
+        </div>
+      )}
       <div className="mt-[26px]">
         <HostStatus host={{ ...course, name: `${number} ${name}` }} kind="course" />
       </div>

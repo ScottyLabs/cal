@@ -11,7 +11,8 @@ import Icon from "./ui/Icon";
 type Props = {
   orgId: number;
   name: string;
-  /** The main action of its page or panel, as wide as its box. */ primary?: boolean;
+  /** The main action of its page or panel, as wide as its box. */
+  primary?: boolean;
 };
 
 /** Follows a course or club, or stops. In a list it is only a word. */

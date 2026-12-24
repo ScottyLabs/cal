@@ -1,16 +1,12 @@
 "use client";
 
-import Link from "next/link";
 import { useResource } from "../hooks/useResource";
 import { fetchCampusWeek } from "../utils/api/events";
 import { daysFrom, fromKey } from "../utils/days";
 import { toSession } from "../utils/event";
 import { groupBy } from "../utils/helpers";
-import { openOf, pathOf } from "../utils/open";
-import { endOf, hasHours, keyOf, type Session, startOf } from "../utils/session";
-import { formatDay, formatStart } from "../utils/calendarUtils";
-import Poster from "./event/Poster";
-import { ClubLogo } from "./host/HostMark";
+import { keyOf } from "../utils/session";
+import EventPoster from "./event/EventPoster";
 import { Skeleton } from "./ui/States";
 
 const period = (start: string) => {
@@ -19,25 +15,6 @@ const period = (start: string) => {
     .formatRange(days[0]!, days.at(-1)!)
     .replace(/\s*\u2013\s*/gu, " - ");
 };
-
-function EventPoster({ session }: { session: Session }) {
-  const { title, host, host_id, logo } = session;
-  const start = startOf(session);
-  const timed = hasHours(session);
-  const name = [title, formatDay(start), ...(timed ? [formatStart(start)] : []), host].join(", ");
-  return (
-    <li>
-      <Link href={pathOf(openOf(session))!} aria-label={name} className="group block rounded-[3px]">
-        <Poster
-          event={{ title, start, end: endOf(session), allDay: !timed }}
-          mark={<ClubLogo id={host_id} name={host} logo={logo} size={26} />}
-          className="transition-transform duration-200 group-hover:-translate-y-[3px]"
-        />
-        <span className="mt-[7px] block truncate text-[12.5px] text-muted">{host}</span>
-      </Link>
-    </li>
-  );
-}
 
 /** A wall of what clubs and campus groups hold this week. Takes no space when there is nothing to show. */
 export default function CampusPosters() {
@@ -56,7 +33,11 @@ export default function CampusPosters() {
       </h2>
       <ul className="grid grid-cols-2 gap-x-3.5 gap-y-4 md:grid-cols-[repeat(auto-fill,minmax(158px,1fr))]">
         {week
-          ? sessions.map((session) => <EventPoster key={keyOf(session)} session={session} />)
+          ? sessions.map((session) => (
+              <li key={keyOf(session)}>
+                <EventPoster session={session} withHost />
+              </li>
+            ))
           : Array.from({ length: 9 }, (_, index) => (
               <li key={index}>
                 <Skeleton className="aspect-[4/5]" />

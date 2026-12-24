@@ -8,7 +8,8 @@ export function courseNumber({ host, title }: Session) {
   return found ? `${found[1]}-${found[2]}` : host;
 }
 
-const isOfficeHours = ({ title }: Session) => /office hours|\bOH\b/i.test(title);
+export const isOfficeHours = ({ title }: Pick<Session, "title">) =>
+  /office hours|\bOH\b/i.test(title);
 
 /** What help is, without its course: "Office hours". */
 export function helpName(sessions: Session[]) {
