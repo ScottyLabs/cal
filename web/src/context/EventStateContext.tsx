@@ -3,11 +3,10 @@ import { createContext, useContext, useEffect, useState } from "react";
 import axios from "axios";
 import { useAuth } from "./AuthContext";
 import { EventType } from "../app/types/EventType";
-import { EventInput } from "@fullcalendar/core";
 import { List } from "lucide-react";
 import { API_BASE_URL } from "~/app/utils/api/api";
 import { useGcalEvents } from "./GCalEventsContext";
-import { CategoryOrg } from "~/app/utils/types";
+import { CategoryOrg, EventOccurrence } from "~/app/utils/types";
 
 export type ModalView = "details" | "update" | "pre_upload" | "upload" | "uploadLink" | null;
 type Tag = { id?: number; name: string };
@@ -26,6 +25,8 @@ export type PopoverPosition = {
   anchorRect: DOMRect;
 } | null;
 
+export type SavedOccurrence = EventOccurrence & { org: string };
+
 type EventStateContextType = {
   selectedEvent: number | null;
   setSelectedEvent: (id: number | null) => void;
@@ -34,9 +35,8 @@ type EventStateContextType = {
   modalData: ModalData;
   setModalData: (data: ModalData) => void;
   savedEventIds: Set<number>;
+  savedOccurrences: SavedOccurrence[];
   toggleAdded: (event: EventType) => Promise<void>;
-  calendarEvents: EventInput[];
-  setCalendarEvents: (events: EventInput[]) => void;
   popoverPosition: PopoverPosition;
   setPopoverPosition: (position: PopoverPosition) => void;
 };
@@ -50,7 +50,8 @@ export const EventStateProvider: React.FC<{ children: React.ReactNode }> = ({ ch
   const [modalView, setModalView] = useState<ModalView>(null);
   const [modalData, setModalData] = useState<ModalData>({});
   const [savedEventIds, setSavedEventIds] = useState(new Set<number>());
-  const [calendarEvents, setCalendarEvents] = useState<EventInput[]>([]);
+  // May still hold events that were just removed: savedEventIds decides.
+  const [savedOccurrences, setSavedOccurrences] = useState<SavedOccurrence[]>([]);
   const [popoverPosition, setPopoverPosition] = useState<PopoverPosition>(null);
 
   // console.log("😮Fetching saved events for user:", user?.id);
@@ -61,10 +62,12 @@ export const EventStateProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     async function fetchSaved() {
       try {
         // console.log("😮Fetching saved events for user:", user?.id);
-        const response = await axios.get<number[]>(`${API_BASE_URL}/events/user_saved_events`, {
-          withCredentials: true,
-        });
-        setSavedEventIds(new Set(response.data));
+        const [ids, occurrences] = await Promise.all([
+          axios.get<number[]>(`${API_BASE_URL}/events/user_saved_events`),
+          axios.get<SavedOccurrence[]>(`${API_BASE_URL}/events/user_saved_event_occurrences`),
+        ]);
+        setSavedEventIds(new Set(ids.data));
+        setSavedOccurrences(occurrences.data);
       } catch (err) {
         console.error("😔Error loading saved events", err);
       }
@@ -81,52 +84,46 @@ export const EventStateProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     if (!event) return;
     const isCurrentlySaved = savedEventIds.has(event.id);
 
-    // 1. Toggle locally - update attribute
-    // event.user_saved = !event.user_saved;
-    // setEvents(updatedEvents);
-    if (isCurrentlySaved) {
-      // Remove the event from the saved IDs Set
+    const setSaved = (saved: boolean) =>
       setSavedEventIds((prevSet) => {
         const newSet = new Set(prevSet);
-        newSet.delete(event.id);
+        if (saved) newSet.add(event.id);
+        else newSet.delete(event.id);
         return newSet;
       });
-    } else {
-      // Add the event to saved Ids Set
-      setSavedEventIds((prevSet) => new Set(prevSet).add(event.id));
-    }
+
+    // 1. Toggle locally
+    setSaved(!isCurrentlySaved);
 
     // 2. Update the User_saved_events table in database
     try {
       if (!isCurrentlySaved) {
         // Add the event to current user's calendar
-        await axios.post(
+        const { data } = await axios.post<{ occurrences: SavedOccurrence[] }>(
           `${API_BASE_URL}/events/user_saved_events`,
-          {
-            event_id: event.id,
-            google_event_id: event.id, // [Q|TODO] is google event id needed in this table
-          },
+          { event_id: event.id },
           {
             withCredentials: true,
           },
         );
+        setSavedOccurrences((prev) => [
+          ...prev.filter((occurrence) => occurrence.event_id !== event.id),
+          ...data.occurrences,
+        ]);
       } else {
         // Remove the event from current user's calendar
         await axios.delete(`${API_BASE_URL}/events/user_saved_events/${event.id}`, {
-          data: {
-            google_event_id: event.id, // [Q|TODO] is google event id needed in this table
-          },
           withCredentials: true,
         });
       }
     } catch (err) {
       console.error("Error saving / unsaving the event to user_saved_events, ", err);
+      setSaved(isCurrentlySaved);
+      alert(`Failed to ${isCurrentlySaved ? "remove" : "save"} event. Please try again.`);
+      return;
     }
 
-    // 3. Update calendar view
-    // fetchCalendarEvents();
-
-    // 4. Sync with Google Calendar (only if connected)
+    // 3. Sync with Google Calendar (only if connected)
     if (isGoogleConnected) {
       try {
         if (!isCurrentlySaved) {
@@ -170,9 +167,8 @@ export const EventStateProvider: React.FC<{ children: React.ReactNode }> = ({ ch
         modalData,
         setModalData,
         savedEventIds,
+        savedOccurrences,
         toggleAdded,
-        calendarEvents,
-        setCalendarEvents,
         popoverPosition,
         setPopoverPosition,
       }}
@@ -231,9 +227,8 @@ export const useEventState = () => {
     modalView: context.modalView,
     modalData: context.modalData,
     savedEventIds: context.savedEventIds,
+    savedOccurrences: context.savedOccurrences,
     toggleAdded: context.toggleAdded,
-    calendarEvents: context.calendarEvents,
-    setCalendarEvents: context.setCalendarEvents,
     popoverPosition: context.popoverPosition,
     openDetails,
     openUpdate,

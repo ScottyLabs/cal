@@ -7,10 +7,6 @@ export const getAdminCategories = () => {
   return apiGet<CategoryOrg[]>("/users/get_admin_categories");
 };
 
-export const getUserID = () => {
-  return apiGet<{ user_id: number }>("/users/get_user_id");
-};
-
 export interface RoleResponse {
   is_manager: boolean;
   is_admin: boolean;
