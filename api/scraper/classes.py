@@ -1,0 +1,253 @@
+"""The classes of a semester, from the public Schedule of Classes."""
+
+import logging
+import re
+from collections import defaultdict
+from datetime import date, datetime, time
+from typing import NamedTuple
+from zoneinfo import ZoneInfo
+
+import bs4
+from sqlalchemy import and_, select
+from sqlalchemy.orm import Session, joinedload
+
+from app.models.models import Admin, AgentRun, Course, Event, Organization
+from app.models.schedule_sections import SOC_SOURCE_URL
+from app.utils.date import DEFAULT_TZ
+from scraper.save import WEEKDAYS, Listing, Weekly, ensure_categories, sync
+from scraper.semester import get_academic_calendar, has_begun, terms_ahead
+from scraper.web import fetch
+
+log = logging.getLogger(__name__)
+
+# The same address every year.
+PAGES = {
+    "Fall": "https://enr-apps.as.cmu.edu/assets/SOC/sched_layout_fall.htm",
+    "Spring": "https://enr-apps.as.cmu.edu/assets/SOC/sched_layout_spring.htm",
+}
+DAYS = dict(zip("MTWRFSU", WEEKDAYS))
+# The others are on Pittsburgh time.
+TIMEZONES = {
+    "Doha, Qatar": ZoneInfo("Asia/Qatar"),
+    "Kigali, Rwanda": ZoneInfo("Africa/Kigali"),
+    "Lisbon, Portugal": ZoneInfo("Europe/Lisbon"),
+    "Los Angeles, California": ZoneInfo("America/Los_Angeles"),
+    "San Jose, California": ZoneInfo("America/Los_Angeles"),
+}
+_SEMESTER = re.compile(r"Semester:\s*(\w+)\s+20(\d\d)")
+
+
+class Section(NamedTuple):
+    """A row of the page. A section that meets at several times has several."""
+
+    semester: str
+    course: str  # "15122"
+    name: str
+    section: str  # "Lec 1", "A"
+    days: str  # "TR"
+    start: time
+    end: time
+    campus: str
+
+
+def read(today: date) -> list[Section]:
+    """The classes of every semester that is not over and has been posted."""
+    sections = []
+    for semester in terms_ahead(today):
+        html = fetch(PAGES[semester.split("_")[0]]).text
+        posted = semester_of(html)
+        if posted == semester:
+            sections += parse(html, semester)
+        elif has_begun(semester, today):
+            raise RuntimeError(f"The page has {posted} and not {semester}")
+        else:
+            log.info("%s is not posted yet", semester)
+    return sections
+
+
+def semester_of(html: str) -> str:
+    match = _SEMESTER.search(html[:4000])
+    if not match:
+        raise RuntimeError("The page does not say of which semester it is")
+    return f"{match[1]}_{match[2]}"
+
+
+def parse(html: str, semester: str) -> list[Section]:
+    # Some rows are not opened.
+    html = re.sub(r"(</TR>)\s*(<TD)", r"\1\n<TR>\2", html, flags=re.IGNORECASE)
+    sections = []
+    # What a row leaves out is as in the row above.
+    title = section = None
+    for table in bs4.BeautifulSoup(html, "html.parser")("table", border="0"):
+        rows = table("tr")
+        if not any(row.find("b", string="Course") for row in rows[:3]):
+            continue
+        course = name = None
+        for row in rows:
+            cells = [cell.text.strip() for cell in row("td")]
+            if len(cells) < 7:
+                continue
+            if cells[0]:
+                course, name = cells[0], cells[1]
+                title = name
+            elif cells[1]:
+                name = f"{title} {cells[1]}"
+            section = cells[3] or section
+            days, start, end = cells[4:7]
+            if not (course and course.isdigit()) or days == "TBA" or not start:
+                continue
+            campus = cells[7] if len(cells) > 7 else "TBA"
+            sections.append(
+                Section(
+                    semester,
+                    course,
+                    name,
+                    section,
+                    days,
+                    parse_time(start),
+                    parse_time(end),
+                    campus,
+                )
+            )
+    if not sections:
+        raise RuntimeError(f"There are no classes on the page of {semester}")
+    return sections
+
+
+def parse_time(text: str) -> time:
+    return datetime.strptime(text, "%I:%M%p").time()
+
+
+def save(db: Session, run: AgentRun, sections: list[Section]) -> None:
+    org_ids = save_courses(db, sections)
+    categories = {
+        name: ensure_categories(db, set(org_ids.values()), name)
+        for name in ("Lectures", "Recitations")
+    }
+    by_semester = defaultdict(list)
+    for section in sections:
+        by_semester[section.semester].append(section)
+    for semester, rows in by_semester.items():
+        sync(
+            db,
+            run,
+            build(rows, org_ids, categories),
+            and_(Event.source_url == SOC_SOURCE_URL, Event.semester == semester),
+            SAME_SECTION,
+            whole=True,
+        )
+
+
+def save_courses(db: Session, sections: list[Section]) -> dict[str, int]:
+    """{course number: org id}. A course with a new title keeps its org, and so its followers."""
+    names, semesters = {}, defaultdict(set)
+    for section in sections:
+        if section.semester not in semesters[section.course]:
+            names[section.course] = section.name
+            semesters[section.course].add(section.semester)
+
+    courses = {
+        course.course_number: course
+        for course in db.scalars(
+            select(Course)
+            .options(joinedload(Course.org))
+            .where(Course.course_number.in_(names))
+        )
+    }
+    orgs = {
+        org.unique_name: org
+        for org in db.scalars(select(Organization).where(Organization.type == "COURSE"))
+    }
+    managed = set(db.scalars(select(Admin.org_id)))
+    for number, name in names.items():
+        unique_name = f"{number[:2]}-{number[2:]} {name}"
+        course = courses.get(number)
+        if not course:
+            org = orgs.get(unique_name) or Organization(name=unique_name)
+            course = courses[number] = Course(course_number=number, org=org)
+            db.add(course)
+        org = course.org
+        if orgs.get(unique_name, org) is org:
+            orgs[unique_name] = org
+            org.unique_name = unique_name
+        org.type = "COURSE"
+        org.tags = ["SOC"]
+        if org.id not in managed:
+            org.description = name
+        course.course_name = name
+        course.semesters = sorted({*(course.semesters or ()), *semesters[number]})
+    db.flush()
+    return {number: courses[number].org_id for number in names}
+
+
+def build(
+    sections: list[Section], org_ids: dict[str, int], categories: dict[str, dict]
+) -> list[Listing]:
+    """An event for each time at which a section meets."""
+    meetings = defaultdict(list)
+    for s in sections:
+        meetings[s.course, s.section, s.semester, s.start, s.end, s.campus].append(s)
+    with_lecture = {(s.course, s.campus) for s in sections if is_lecture(s.section)}
+
+    listings = []
+    for (number, section, semester, start, end, campus), rows in meetings.items():
+        org_id = org_ids[number]
+        # A letter is a recitation only where the course also has a lecture on this campus. Else it is the class itself.
+        recitation = (number, campus) in with_lecture and not is_lecture(section)
+        category = "Recitations" if recitation else "Lectures"
+        calendar = get_academic_calendar(semester, campus)
+        first_day, last_day = calendar.section_dates(section)
+        tz = TIMEZONES.get(campus, DEFAULT_TZ)
+        first = datetime.combine(first_day, start, tzinfo=tz)
+        days = frozenset(DAYS[letter] for row in rows for letter in row.days)
+        listings.append(
+            Listing(
+                {
+                    "org_id": org_id,
+                    "title": f"{number} {section}",
+                    "semester": semester,
+                    "start_datetime": first,
+                    "end_datetime": datetime.combine(first_day, end, tzinfo=tz),
+                    "location": campus,
+                    "is_all_day": False,
+                    "event_timezone": tz.key,
+                    "category_id": categories[category][org_id],
+                    "description": f"{rows[0].name} :: {number} {section}",
+                    "event_type": "ACADEMIC",
+                    "source_url": SOC_SOURCE_URL,
+                },
+                Weekly(
+                    days,
+                    first,
+                    datetime.combine(last_day, time(23, 59, 59), tzinfo=tz),
+                    frozenset(
+                        datetime.combine(day, start, tzinfo=tz)
+                        for day in calendar.days_off(number, start)
+                        if WEEKDAYS[day.weekday()] in days
+                    ),
+                ),
+            )
+        )
+    return listings
+
+
+def is_lecture(section: str) -> bool:
+    return section.upper().startswith("LEC")
+
+
+def _when(event: Event) -> tuple[datetime, datetime]:
+    tz = ZoneInfo(event.event_timezone)
+    return event.start_datetime.astimezone(tz), event.end_datetime.astimezone(tz)
+
+
+def _same_dates(event: Event) -> tuple:
+    return (event.title, *_when(event), event.location)
+
+
+def _same_times(event: Event) -> tuple:
+    start, end = _when(event)
+    return (event.title, start.time(), end.time(), event.location)
+
+
+# A section that moved, or a corrected semester, is still the same section.
+SAME_SECTION = (_same_dates, _same_times, lambda event: event.title)

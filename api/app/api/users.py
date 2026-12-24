@@ -12,7 +12,7 @@ from app.models.schedule_org import create_schedule_org, remove_schedule_org
 from app.models.user import user_to_dict
 from app.utils.auth import current_user, is_site_admin
 from app.utils.date import DEFAULT_TZ
-from scraper.helpers.semester import upcoming_term
+from scraper.semester import upcoming_term
 
 log = logging.getLogger(__name__)
 

@@ -16,7 +16,7 @@ from app.utils.auth import (
     is_site_admin,
     org_admin_record,
 )
-from scraper.transforms.tartanconnect_groups import name_key
+from scraper.tartanconnect_groups import name_key
 
 claims_bp = Blueprint("claims", __name__)
 

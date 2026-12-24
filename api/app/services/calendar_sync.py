@@ -1,4 +1,4 @@
-"""Reads linked club calendars: when a manager asks, and by itself every few hours. TartanConnect is read by itself too."""
+"""Reads linked club calendars: when a manager asks, and by itself every few hours."""
 
 import logging
 import threading
@@ -9,7 +9,6 @@ from sqlalchemy import or_
 
 from app.errors.ical import ICalFetchError
 from app.models.models import CalendarSource
-from app.services.campus_import import import_campus_if_due
 from app.services.db import get_session
 from app.services.ical import import_ical_feed_using_helpers
 
@@ -103,11 +102,10 @@ def sync_due_calendars() -> None:
 
 def _keep_syncing() -> None:
     while True:
-        for sync in (sync_due_calendars, import_campus_if_due):
-            try:
-                sync()
-            except Exception:
-                log.exception("%s failed", sync.__name__)
+        try:
+            sync_due_calendars()
+        except Exception:
+            log.exception("Could not sync the calendars")
         time.sleep(SECONDS_BETWEEN_CHECKS)
 
 

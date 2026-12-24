@@ -28,7 +28,6 @@ Declared in `secretspec.toml` and stored in OpenBao. Kennel's [secrets guide](ht
 
 ## Known gaps
 
-- Supabase (free tier) is still the database. `.forgejo/workflows/keepalive.yml` keeps it from pausing. Moving to kennel Postgres means rewriting the scraper and course agent writers, which use the Supabase REST client.
-- Scraped course events do not skip holidays, and lecture vs recitation is guessed from the section label.
+- Supabase (free tier) is still the database. `.forgejo/workflows/keepalive.yml` keeps it from pausing. Only the course agent still uses the Supabase REST client.
 - Ruff runs a reduced rule set.
 - `nix build .#api` fails on macOS (a darwin nix bug); CI builds on Linux.

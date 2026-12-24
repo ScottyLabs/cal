@@ -28,7 +28,6 @@ from app.utils.auth import TokenVerifier
 from tests.api.google_fake import SITE, FakeGoogle
 
 KID = "test-kid"
-SERVICE_TOKEN = "s" * 48
 
 
 # --- SQLite stand-ins for the Postgres-only DDL ------------------------------
@@ -118,7 +117,6 @@ def verifier(jwks):
 @pytest.fixture
 def auth_app(app, verifier, session_factory, monkeypatch):
     monkeypatch.setitem(app.extensions, "token_verifier", verifier)
-    monkeypatch.setitem(app.extensions, "service_token", SERVICE_TOKEN)
     # open_db() looks get_session up in the app package at request time.
     monkeypatch.setattr("app.get_session", session_factory)
     return app

@@ -6,9 +6,8 @@ a signed-in user with no org role gets 403 on every org-scoped or global one.
 
 import pytest
 
-import app.utils.auth as auth_module
 from app.models.models import Admin, CalendarSource, Category, Event, Organization
-from tests.api.conftest import ALICE, BOB, CAROL, SERVICE_TOKEN, SITE_ADMIN
+from tests.api.conftest import ALICE, BOB, CAROL, SITE_ADMIN
 
 # (method, path, json) with {placeholders} filled from the `world` ids.
 MUTATING_ROUTES = [
@@ -19,8 +18,6 @@ MUTATING_ROUTES = [
         "/api/events/read_gcal_link",
         {"gcal_link": "https://x/y.ics", "org_id": "{org1}", "category_id": "{cat1}"},
     ),
-    ("POST", "/api/events/regenerate_occurrences_by_events", {"event_ids": ["{ev1}"]}),
-    ("DELETE", "/api/events/batch_delete_events_by_params", {"semester": "Spring_26"}),
     ("DELETE", "/api/events/{ev1}", None),
     ("PATCH", "/api/events/{ev1}", {"updated_event": {"title": "pwned"}}),
     # calendar.py
@@ -71,7 +68,6 @@ PRIVILEGED_ROUTES = [
         "/api/organizations/bulk_create_admins",
         {"user_emails": "alice@andrew.cmu.edu", "organization_name": "Brand New"},
     ),
-    ("DELETE", "/api/events/batch_delete_events_by_params", {"org_id": "{org1}"}),
 ]
 
 
@@ -166,12 +162,6 @@ def test_self_promotion_is_blocked(client, world, db, bearer):
             "POST",
             "/api/organizations/bulk_create_admins",
             {"user_emails": "alice@andrew.cmu.edu", "organization_name": "Org Two"},
-        ),
-        ("DELETE", "/api/events/batch_delete_events_by_params", {"org_id": "{org2}"}),
-        (
-            "DELETE",
-            "/api/events/batch_delete_events_by_params",
-            {"semester": "Spring_26"},
         ),
         # An org1 calendar source addressed through org2's path.
         ("DELETE", "/api/organizations/{org2}/calendar_sources/{cs1}", None),
@@ -315,14 +305,13 @@ def test_scoped_admin_limited_to_their_category(client, world, db, bearer):
             {"org_id": "{org1}", "name": "x"},
         ),
         ("DELETE", "/api/organizations/{org1}", None),
-        ("DELETE", "/api/events/batch_delete_events_by_params", {"org_id": "{org1}"}),
     ]:
         resp = _call(client, world, method, path, body, h)
         assert resp.status_code == 403, (path, resp.status_code)
     assert _snapshot(db) == before
 
 
-# --- Site admins and the scraper ------------------------------------------------
+# --- Site admins ------------------------------------------------
 
 
 def test_site_admin_can_run_global_actions(client, world, db, bearer):
@@ -342,8 +331,8 @@ def test_site_admin_can_run_global_actions(client, world, db, bearer):
         client,
         world,
         "DELETE",
-        "/api/events/batch_delete_events_by_params",
-        {"org_id": "{org2}"},
+        "/api/events/{ev2}",
+        None,
         h,
     )
     assert resp.status_code == 200
@@ -362,53 +351,3 @@ def test_group_claim_must_match_exactly(client, world, bearer):
         h,
     )
     assert resp.status_code == 403
-
-
-def test_scraper_token_only_opens_regeneration(client, world, mocker):
-    regen = mocker.patch(
-        "app.api.events.regenerate_event_occurrences_by_event_ids",
-        return_value=([world["ev1"]], []),
-    )
-    service = {"Authorization": f"Bearer {SERVICE_TOKEN}"}
-    resp = _call(
-        client,
-        world,
-        "POST",
-        "/api/events/regenerate_occurrences_by_events",
-        {"event_ids": ["{ev1}"]},
-        service,
-    )
-    assert resp.status_code == 201
-    regen.assert_called_once()
-
-    for method, path, body in MUTATING_ROUTES:
-        if path.endswith("regenerate_occurrences_by_events"):
-            continue
-        resp = _call(client, world, method, path, body, service)
-        assert resp.status_code == 403, (path, resp.status_code)
-
-
-def test_wrong_scraper_token_is_401(client, world):
-    resp = _call(
-        client,
-        world,
-        "POST",
-        "/api/events/regenerate_occurrences_by_events",
-        {"event_ids": [1]},
-        {"Authorization": "Bearer " + "t" * 48},
-    )
-    assert resp.status_code == 401
-
-
-def test_scraper_token_is_compared_in_constant_time(client, world, mocker):
-    compare = mocker.spy(auth_module.hmac, "compare_digest")
-    resp = _call(
-        client,
-        world,
-        "POST",
-        "/api/events/regenerate_occurrences_by_events",
-        {"event_ids": [1]},
-        {"Authorization": "Bearer " + "t" * 48},
-    )
-    assert resp.status_code == 401
-    compare.assert_called_once_with(("t" * 48).encode(), SERVICE_TOKEN.encode())

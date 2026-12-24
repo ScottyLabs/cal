@@ -13,20 +13,13 @@ route a valid token is still honoured so the response can be personalised.
 The first time a Keycloak account is seen it is linked to an existing users
 row by email (users that signed in with Clerk, or were pre-created by
 bulk_create_admins), otherwise a new row is created. See `resolve_user`.
-
-Machine callers (the SOC scraper) cannot log in, so a route may additionally
-accept a shared service token with `@accepts_service_token`. The token is
-SCRAPER_API_TOKEN from OpenBao, sent as `Authorization: Bearer <token>`. It
-identifies no user, and every other route rejects it with 403.
 """
 
 from __future__ import annotations
 
-import hmac
 import logging
 import os
 import re
-from functools import wraps
 from typing import Optional
 
 import jwt
@@ -47,9 +40,6 @@ ANDREW_DOMAIN = "andrew.cmu.edu"
 # The realm username of a CMU login is the Andrew ID (the localpart of the CMU
 # UPN, same as LDAP uid).
 _ANDREW_ID = re.compile(r"^[a-z0-9]+$")
-
-SERVICE_TOKEN_ENV = "SCRAPER_API_TOKEN"
-SERVICE_TOKEN_MIN_LENGTH = 32
 
 
 class AuthError(Exception):
@@ -240,19 +230,6 @@ def public(view):
     return view
 
 
-def accepts_service_token(view):
-    """Also accept SCRAPER_API_TOKEN on this route (g.service is set, g.user is None)."""
-    view._auth_service = True
-    return view
-
-
-def _is_service_token(token: str) -> bool:
-    expected = current_app.extensions.get("service_token")
-    if not expected:
-        return False
-    return hmac.compare_digest(token.encode(), expected.encode())
-
-
 def _bearer_token() -> Optional[str]:
     header = request.headers.get("Authorization")
     if header is None:
@@ -275,7 +252,6 @@ def authenticate_request():
     g.user = None
     g.claims = None
     g.is_site_admin = False
-    g.service = None
 
     # CORS preflights carry no credentials by design.
     if request.method == "OPTIONS":
@@ -292,12 +268,6 @@ def authenticate_request():
             if getattr(view, "_auth_public", False):
                 return None
             raise AuthError("Authentication required")
-
-        if _is_service_token(token):
-            if not getattr(view, "_auth_service", False):
-                raise AuthError("Service token is not accepted here", status=403)
-            g.service = "scraper"
-            return None
 
         verifier: TokenVerifier = current_app.extensions["token_verifier"]
         # An invalid or expired token is still a 401, even on public routes:
@@ -326,13 +296,7 @@ def init_auth(app, verifier: Optional[TokenVerifier] = None, env=None) -> None:
     env = os.environ if env is None else env
     if verifier is None:
         verifier = TokenVerifier.from_env(env)
-    service_token = (env.get(SERVICE_TOKEN_ENV) or "").strip()
-    if service_token and len(service_token) < SERVICE_TOKEN_MIN_LENGTH:
-        raise RuntimeError(
-            f"{SERVICE_TOKEN_ENV} must be at least {SERVICE_TOKEN_MIN_LENGTH} characters"
-        )
     app.extensions["token_verifier"] = verifier
-    app.extensions["service_token"] = service_token or None
     app.before_request(authenticate_request)
 
 
@@ -347,18 +311,6 @@ def forbidden(message: str = "You do not have permission to do that"):
 def is_site_admin() -> bool:
     """Member of PROJECT_ADMIN_GROUP (ScottyLabs cal admins) in Keycloak."""
     return bool(g.get("is_site_admin"))
-
-
-def site_admin_or_service_required(view):
-    """For routes marked @accepts_service_token: site admins or the scraper."""
-
-    @wraps(view)
-    def wrapper(*args, **kwargs):
-        if not (g.get("service") or is_site_admin()):
-            return forbidden("Only CMUCal site admins can do that")
-        return view(*args, **kwargs)
-
-    return wrapper
 
 
 def org_admin_record(db, org_id) -> Optional[Admin]:
