@@ -6,6 +6,7 @@ import { useOpen } from "../../hooks/useOpen";
 import { formatStart } from "../../utils/calendarUtils";
 import { dayKey, minutesOn, timeOn } from "../../utils/days";
 import { keyOf, type Session } from "../../utils/session";
+import { DatesRow } from "./AcademicDates";
 import DayColumn from "./DayColumn";
 import DayHead from "./DayHead";
 import DraftBlock from "./DraftBlock";
@@ -90,6 +91,7 @@ export default function TimeGrid({ days, shown, all, isLoading, onDay }: Props) 
             />
           ))}
         </div>
+        <DatesRow days={days} now={now} onDay={onDay} />
         {allDay.some((list) => list.length > 0) && (
           <div className="hours-row pb-1.5">
             {allDay.map((list, i) => (

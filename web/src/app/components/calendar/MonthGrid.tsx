@@ -1,12 +1,15 @@
+import { useCalendar } from "~/context/CalendarContext";
 import { formatDay } from "../../utils/calendarUtils";
 import { dayKey } from "../../utils/days";
 import { keyOf, type Session, startOf } from "../../utils/session";
+import { DatesInMonth } from "./AcademicDates";
 import DayNumber, { weekday } from "./DayNumber";
 import DayShape from "./DayShape";
 import { sessionsOn } from "./placement";
 import { SessionLine } from "./SessionBlock";
 
-const FITS = 3;
+/** Lines in a day. */
+const FITS = 4;
 
 /** By the day it starts, as dayKey. */
 export function byDay(sessions: Session[]) {
@@ -22,6 +25,7 @@ type Props = { days: Date[]; month: number; sessions: Session[]; onDay: (day: Da
 
 /** Six weeks. What the person goes to comes first in a day; phones draw its hours in place of names. */
 export default function MonthGrid({ days, month, sessions, onDay }: Props) {
+  const { academicDates } = useCalendar();
   return (
     <div className="flex h-full flex-col">
       <div className="flex border-b border-line-strong">
@@ -37,7 +41,9 @@ export default function MonthGrid({ days, month, sessions, onDay }: Props) {
       <div key={dayKey(days[0]!)} className="slides grid min-h-0 flex-1 grid-cols-7 grid-rows-6">
         {days.map((day) => {
           const list = sessionsOn(sessions, day).sort((a, b) => Number(b.going) - Number(a.going));
-          const shown = list.length > FITS + 1 ? list.slice(0, FITS) : list;
+          const dates = academicDates.filter((date) => date.day === dayKey(day));
+          const room = dates.length > 0 ? FITS - 1 : FITS;
+          const shown = list.length > room ? list.slice(0, room - 1) : list;
           return (
             <div
               key={dayKey(day)}
@@ -55,6 +61,7 @@ export default function MonthGrid({ days, month, sessions, onDay }: Props) {
                 </span>
               </button>
               <div className="mt-0.5 space-y-0.5 max-md:hidden">
+                {dates.length > 0 && <DatesInMonth dates={dates} />}
                 {shown.map((session) => (
                   <SessionLine key={keyOf(session)} sessions={[session]} />
                 ))}

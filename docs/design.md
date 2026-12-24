@@ -90,6 +90,7 @@ And so can campus (`/screen`), for a television in a hallway: what is on now and
 
 - **Computer:** sidebar, main sheet, side panel. The sheets touch, with a thin line between them. Opening something fills the side panel, and the calendar stays in view.
 - **Phone:** one day as a list in order of time, with the week above it. Tabs at the bottom. Opening something covers the screen.
+- What the university says about a day, such as a break or a deadline, is plain text under its date. A thin line shows how long a break goes on. It is not an event: no color, no box, nothing to go to.
 - Lists are divided by thin lines. Shadows only on things that float: search, menus, messages.
 - Corners: 4px on blocks and posters (`rounded`), 7px on controls (`rounded-control`), 10px on sheets, menus and dialogs (`rounded-sheet`). "Go" is a pill and a logo is a rounded square. There are no others.
 - On a phone, anything to tap has 40px of room. A word gets it with `tap`.

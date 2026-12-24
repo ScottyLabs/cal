@@ -5,6 +5,7 @@ import DayPanel from "../app/components/calendar/DayPanel";
 import FreePanel from "../app/components/calendar/FreePanel";
 import { useOpen } from "../app/hooks/useOpen";
 import { memory } from "../app/hooks/useRemembered";
+import { fetchAcademicDates } from "../app/utils/api/academicDates";
 import { fetchSessions, saveGoing } from "../app/utils/api/calendar";
 import { getSchedule } from "../app/utils/api/schedules";
 import { dayKey } from "../app/utils/days";
@@ -124,13 +125,18 @@ beforeEach(() => {
         org_id: 1,
         name: COURSE,
         terms: [
-          { semester: "Spring_27", sections: [{ is_lecture: true, first_day: "2027-01-11" }] },
+          {
+            semester: "Spring_27",
+            sections: [{ is_lecture: true, first_day: "2027-01-11" }],
+            chosen: [],
+          },
         ],
       } as never,
     ],
     clubs: [{ org_id: 9, name: "Board Game Club", logo: null }],
   });
   answer(...SESSIONS);
+  vi.mocked(fetchAcademicDates).mockResolvedValue([]);
   vi.mocked(saveGoing).mockResolvedValue({} as never);
 });
 
@@ -353,6 +359,32 @@ it("leaves office hours out of a month", async () => {
   choose("month");
   expect(await block(/^Board Games/)).toBeInTheDocument();
   expect(week().queryByRole("link", { name: /office hours/ })).not.toBeInTheDocument();
+});
+
+it("says what the university says about a day: in the week, the month, and the day itself", async () => {
+  const date = (day: number, name: string, note: string | null = null) => ({
+    day: dayKey(at(0, day)),
+    name,
+    note,
+  });
+  vi.mocked(fetchAcademicDates).mockResolvedValue([
+    date(2, "Add deadline", "The last day to add a course."),
+    date(2, "Mini-3 drop deadline"),
+    ...[3, 4, 5].map((day) => date(day, "Winter Carnival", "No classes.")),
+  ]);
+  show();
+  expect(await panel().findByText("The last day to add a course.")).toBeInTheDocument();
+  // They take no mini.
+  expect(screen.queryByText("Mini-3 drop deadline")).not.toBeInTheDocument();
+  // It is not something to go to.
+  expect(week().queryByRole("link", { name: /Add deadline/ })).not.toBeInTheDocument();
+
+  press("Winter Carnival, Wed, Feb 3, to Fri, Feb 5");
+  expect(panel().getByText("Wednesday, February 3")).toBeInTheDocument();
+  expect(panel().getByText("No classes.")).toBeInTheDocument();
+
+  choose("month");
+  expect(week().getAllByText("Winter Carnival")).toHaveLength(1);
 });
 
 it("moves by week and back to today, and names both months", async () => {
