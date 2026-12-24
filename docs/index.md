@@ -5,3 +5,4 @@ The front door to life at CMU: your classes, clubs and everything happening on c
 - [Getting Started](getting-started.md) - run it on your own machine.
 - [Vision](vision.md) - what the app is for and what it has to do. Read this first.
 - [Design](design.md) - principles and the shared pieces to build screens with.
+- [For clubs](managers.md) - how a club gets its page and adds its events.
