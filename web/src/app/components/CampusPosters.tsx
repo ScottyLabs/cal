@@ -26,7 +26,7 @@ export default function CampusPosters() {
   );
 
   return (
-    <section aria-label="On campus" aria-busy={!week} className="lg:pt-[13vh]">
+    <section aria-label="On campus" aria-busy={!week} className="lg:pb-10 lg:pt-[13vh]">
       <h2 className="mb-3 flex items-baseline gap-[7px]">
         <span className="title">{week && period(week.start)}</span>
         {week && <span className="text-faint">On campus</span>}
