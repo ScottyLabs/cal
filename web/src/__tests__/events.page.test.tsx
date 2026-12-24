@@ -1,12 +1,14 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-import EventsPage from "../app/(calendar)/events/page";
+import EventsPage from "../app/events/page";
 import { memory } from "../app/hooks/useRemembered";
 import { api } from "../app/utils/api/api";
 import type { Session } from "../app/utils/session";
-import { useCalendar } from "../context/CalendarContext";
+import { getSchedule } from "../app/utils/api/schedules";
 import { Providers } from "./test-utils";
+
+vi.mock("../app/utils/api/schedules", () => ({ getSchedule: vi.fn() }));
 
 const HOUR = 3600_000;
 const at = (day: string, time: string) => new Date(`${day}T${time}`);
@@ -61,7 +63,11 @@ beforeEach(() => {
     },
   );
   vi.spyOn(console, "error").mockImplementation(() => undefined);
-  vi.spyOn(api, "put").mockResolvedValue({});
+  vi.mocked(getSchedule).mockResolvedValue({
+    schedule_id: 1,
+    courses: [{ org_id: 1, name: "15-122 Principles of Imperative Computation", terms: [] }],
+    clubs: [{ org_id: 8, name: "ScottyLabs", logo: null }],
+  });
   // Like the API: everything that touches the days asked for.
   vi.spyOn(api, "get").mockImplementation((path, config) => {
     if (path !== "/calendar/") return Promise.resolve({ data: [] });
@@ -78,31 +84,32 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function Calendar() {
-  const { day, selected } = useCalendar();
-  return (
-    <p>
-      Calendar: {day} {selected?.title}
-    </p>
-  );
-}
-
 const open = () =>
   render(
     <Providers>
       <EventsPage />
-      <Calendar />
     </Providers>,
   );
 
-/** The list as text: each heading with the titles under it. */
+/** The list as text: each day with what is in it. A poster is read out as its text says. */
 const list = () =>
   screen.getAllByRole("heading", { level: 2 }).map((heading) => [
-    heading.textContent,
+    heading.getAttribute("aria-label") ?? heading.textContent,
     ...within(heading.parentElement!)
-      .queryAllByRole("button", { pressed: undefined, name: /^(?!Go)/ })
-      .map((row) => row.textContent),
+      .queryAllByRole("link")
+      .map((link) => link.querySelector(":scope > span:last-child")!.textContent),
   ]);
+const row = async (text: RegExp) =>
+  (await screen.findByRole("link", { name: text })).closest("li")!;
+
+const help = (start: Date, more: Partial<Session> = {}) =>
+  session("Office hours", start, 2, {
+    kind: "help",
+    host_id: 1,
+    host: "15-122 Principles of Imperative Computation",
+    course_id: 1,
+    ...more,
+  });
 
 const search = (term: string) =>
   fireEvent.change(screen.getByRole("searchbox", { name: "Search events" }), {
@@ -112,18 +119,23 @@ const search = (term: string) =>
 it("lists what is still to come on campus, day by day from today", async () => {
   campus = [
     session("Breakfast", at("2027-02-02", "08:00")),
-    session("Tartan Tuesday", at("2027-02-02", "12:00"), 5, { location: "See TartanConnect" }),
-    session("Workshop", at("2027-02-03", "18:30"), 1, { host: "SASC", location: "Virtual" }),
+    session("Night shift", at("2027-02-01", "22:00"), 13),
+    session("Tartan Tuesday", at("2027-02-02", "12:00"), 5),
+    session("Workshop", at("2027-02-03", "18:30"), 1, { host: "SASC" }),
     session("15122 A", at("2027-02-03", "09:00"), 1, { kind: "class", section: "A" }),
-    session("Pitch", at("2027-02-06", "17:00"), 1, { location: "DH 1211" }),
+    session("Pitch", at("2027-02-12", "17:00")),
   ];
   open();
 
-  await screen.findByText("Tartan Tuesday");
+  await screen.findByRole("link", { name: /Tartan Tuesday/ });
   expect(list()).toEqual([
-    ["Today", "12 PMTartan TuesdayKGB"],
-    ["Tomorrow", "6:30 PMWorkshopSASC, Virtual"],
-    ["Sat, Feb 6", "5 PMPitchKGB, DH 1211"],
+    [
+      "Today, February 2",
+      "Night shift, Mon, Feb 1, 10 PM - 11 AM, KGB",
+      "Tartan Tuesday, Tue, Feb 2, 12 - 5 PM, KGB",
+    ],
+    ["Tomorrow, February 3", "Workshop, Wed, Feb 3, 6:30 - 7:30 PM, SASC"],
+    ["Friday, February 12", "Pitch, Fri, Feb 12, 5 - 6 PM, KGB"],
   ]);
 });
 
@@ -133,39 +145,124 @@ it("says once what goes on for weeks, and until when", async () => {
     session("Lunch", at("2027-02-02", "12:00")),
     session("Hackathon", at("2027-02-05", "16:00"), 48),
     session("No classes", at("2027-02-08", "00:00"), 24, { all_day: true }),
-    session("Late show", at("2027-03-01", "23:00"), 3),
+    session("Late show", at("2027-03-05", "23:00"), 3),
   ];
   open();
-  await screen.findByText("Lunch");
+  await screen.findByRole("link", { name: /Lunch/ });
   await scrollToEnd();
+  await screen.findByRole("link", { name: /Late show/ });
 
-  await screen.findByText(/more|Late show/);
-  await waitFor(() => expect(list()).toHaveLength(5));
   expect(list()).toEqual([
-    ["Today", "12 PMLunchKGB"],
-    ["Going on now", "Merch saleKGBUntil Wed, Mar 31"],
-    ["Fri, Feb 5", "4 PMHackathonKGBUntil Sun, Feb 7"],
-    ["Mon, Feb 8", "All dayNo classesKGB"],
-    ["Mon, Mar 1", "11 PMLate showKGB"],
+    ["Today, February 2", "Lunch, Tue, Feb 2, 12 - 1 PM, KGB"],
+    ["Going on now", "Merch saleUntil Wed, Mar 31"],
+    ["Friday, February 5", "Hackathon, Fri, Feb 5, KGBUntil Sun, Feb 7"],
+    ["Monday, February 8", "No classes, Mon, Feb 8, KGB"],
+    ["Friday, March 5", "Late show, Fri, Mar 5, 11 PM - 2 AM, KGB"],
   ]);
 });
 
-it("loads further days at the end of the list, without gaps or double rows", async () => {
+it("has a poster for a weekly meeting this week, and then only a line", async () => {
+  campus = [2, 5, 9, 16].map((date) => session("Practice", new Date(2027, 1, date, 19)));
+  campus.push(session("Practice", new Date(2027, 2, 9, 19)));
+  open();
+  await screen.findAllByRole("link", { name: /Practice/ });
+  await scrollToEnd();
+  await screen.findByRole("heading", { name: "Tuesday, March 9" });
+  expect(list().map(([, text]) => text)).toEqual([
+    "Practice, Tue, Feb 2, 7 - 8 PM, KGB",
+    "Practice, Fri, Feb 5, 7 - 8 PM, KGB",
+    "Practice7 - 8 PM",
+    "Practice7 - 8 PM",
+    "Practice7 - 8 PM",
+  ]);
+});
+
+it("has the office hours of the person's courses above the posters, one line for each course", async () => {
+  campus = [
+    help(at("2027-02-02", "12:00")),
+    help(at("2027-02-02", "17:00")),
+    // Of a course that is only open beside the list.
+    help(at("2027-02-02", "18:00"), { course_id: 5, host_id: 5, host: "21-127 Concepts" }),
+    session("Lunch", at("2027-02-02", "11:00")),
+  ];
+  open();
+  await waitFor(() =>
+    expect(list()).toEqual([
+      [
+        "Today, February 2",
+        "15-122Office hours, 12 - 2 PM, 1 more",
+        "Lunch, Tue, Feb 2, 11 AM - 12 PM, KGB",
+      ],
+    ]),
+  );
+  fireEvent.click(screen.getByRole("button", { name: "From your courses" }));
+  await waitFor(() =>
+    expect(list()).toEqual([
+      ["Today, February 2", "15-122Office hours, 12 - 2 PM", "15-122Office hours, 5 - 7 PM"],
+    ]),
+  );
+});
+
+it("narrows to the person's clubs, and to what fits their week", async () => {
+  campus = [
+    session("Class", at("2027-02-03", "12:00"), 1, { kind: "class", host_id: 1, going: true }),
+    session("Talk", at("2027-02-03", "12:30")),
+    session("Build night", at("2027-02-03", "19:00"), 1, { host_id: 8, host: "ScottyLabs" }),
+    session("Party", at("2027-02-03", "20:00")),
+  ];
+  open();
+  await screen.findByRole("link", { name: /Talk/ });
+  const titles = () =>
+    screen.getAllByRole("link").map((link) => /Talk|Build|Party/.exec(link.textContent!)![0]);
+  expect(titles()).toEqual(["Talk", "Build", "Party"]);
+  fireEvent.click(screen.getByRole("button", { name: "From your clubs" }));
+  await waitFor(() => expect(titles()).toEqual(["Build"]));
+  fireEvent.click(screen.getByRole("button", { name: "Fits your week" }));
+  await waitFor(() => expect(titles()).toEqual(["Build", "Party"]));
+});
+
+it("marks what the person goes to, and what overlaps it", async () => {
+  campus = [
+    session("Rehearsal", at("2027-02-03", "12:00"), 1, { host: "Choir", host_id: 9, going: true }),
+    session("Talk", at("2027-02-03", "12:30")),
+    session("Dinner", at("2027-02-03", "18:00")),
+  ];
+  open();
+  expect(await row(/Rehearsal/)).toHaveTextContent("Going, Choir");
+  expect(await row(/Talk/)).toHaveTextContent("KGBOverlaps Choir");
+  expect(await row(/Dinner/)).not.toHaveTextContent(/Going|Overlaps/);
+});
+
+it("opens an event beside the list, and the form of a new one", async () => {
+  campus = [session("Pitch", at("2027-02-20", "17:00"))];
+  open();
+  fireEvent.click(await screen.findByRole("link", { name: /Pitch/ }));
+  expect(window.location.search).toBe(`?open=event-${campus[0]!.event_id}.2027-02-20`);
+  expect(screen.getByRole("link", { name: /Pitch/ })).toBeInTheDocument();
+
+  fireEvent.click(screen.getByRole("button", { name: "Host an event" }));
+  expect(window.location.search).toBe("?open=draft");
+});
+
+it("loads further days at the end of the list, without gaps or doubles", async () => {
   campus = Array.from({ length: 70 }, (_, i) =>
-    session(`Night ${i}`, new Date(2027, 1, 2 + i, 23), 2),
+    session(`Night ${i}.`, new Date(2027, 1, 2 + i, 23), 2),
   );
   open();
-  await screen.findByText("Night 0");
-  expect(screen.queryByText("Night 28")).not.toBeInTheDocument();
+  const night = (i: number) => ({ name: new RegExp(`Night ${i}\\.`) });
+  await screen.findByRole("link", night(0));
+  expect(screen.queryByRole("link", night(28))).not.toBeInTheDocument();
 
   await scrollToEnd();
-  await screen.findByText("Night 28");
+  await screen.findByRole("link", night(28));
   await scrollToEnd();
-  await screen.findByText("Night 69");
+  await screen.findByRole("link", night(69));
 
-  expect(screen.getAllByText(/^Night/).map((title) => title.textContent)).toEqual(
-    campus.map(({ title }) => title),
-  );
+  expect(
+    screen
+      .getAllByRole("link", { name: /Night/ })
+      .map((link) => /Night \d+\./.exec(link.textContent!)![0]),
+  ).toEqual(campus.map(({ title }) => title));
 });
 
 it("ends where it stops looking", async () => {
@@ -175,7 +272,7 @@ it("ends where it stops looking", async () => {
     await scrollToEnd();
   }
   expect(await screen.findByText("Nothing more before Tue, Aug 17.")).toBeInTheDocument();
-  expect(screen.getByText("Carnival")).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: /Carnival/ })).toBeInTheDocument();
 });
 
 it("finds events months away by title, host and place, by the start of words", async () => {
@@ -185,57 +282,21 @@ it("finds events months away by title, host and place, by the start of words", a
     session("Art show", at("2027-04-20", "12:00"), 1, { host: "KGB", location: "DH 1211" }),
   ];
   open();
-  await screen.findByText("Start of term");
+  await screen.findByRole("link", { name: /Start of term/ });
 
   search("art");
-  expect(await screen.findByText("Art show")).toBeInTheDocument();
-  expect(screen.queryByText("Start of term")).not.toBeInTheDocument();
+  expect(await screen.findByRole("link", { name: /Art show/ })).toBeInTheDocument();
+  expect(screen.queryByRole("link", { name: /Start of term/ })).not.toBeInTheDocument();
 
   search("kgb dh show");
-  expect(await screen.findByText("Art show")).toBeInTheDocument();
+  expect(await screen.findByRole("link", { name: /Art show/ })).toBeInTheDocument();
   search("agape mens");
-  expect(await screen.findByText("Agap\u00e9 dinner")).toBeInTheDocument();
+  expect(await screen.findByRole("link", { name: /Agap\u00e9 dinner/ })).toBeInTheDocument();
 
   search("tartanconnect");
   expect(
     await screen.findByText('No events before Tue, Aug 17 match "tartanconnect".'),
   ).toBeInTheDocument();
-});
-
-it("shows what overlaps, and goes", async () => {
-  campus = [
-    session("15122 A", at("2027-02-03", "12:00"), 1, {
-      kind: "class",
-      section: "A",
-      host: "15-122 Imperative",
-      host_id: 1,
-      going: true,
-    }),
-    session("Talk", at("2027-02-03", "12:30")),
-  ];
-  open();
-  const row = (await screen.findByText("Talk")).closest("li")!;
-  expect(row).toHaveTextContent("Overlaps 15-122");
-
-  fireEvent.click(within(row).getByRole("button", { name: "Go to Talk, Wed, Feb 3" }));
-  expect(within(row).getByRole("button", { name: "Going to Talk, Wed, Feb 3" })).toHaveAttribute(
-    "aria-pressed",
-    "true",
-  );
-  expect(row).not.toHaveTextContent("Overlaps");
-  await waitFor(() =>
-    expect(api.put).toHaveBeenCalledWith("/calendar/going", {
-      schedule_id: 1,
-      changes: [{ event_id: campus[1]!.event_id, day: campus[1]!.day, going: true }],
-    }),
-  );
-});
-
-it("takes the calendar to an event that is opened", async () => {
-  campus = [session("Pitch", at("2027-02-20", "17:00"))];
-  open();
-  fireEvent.click(await screen.findByText("Pitch"));
-  expect(screen.getByText("Calendar: 2027-02-20 Pitch")).toBeInTheDocument();
 });
 
 it("offers another try when loading fails", async () => {
@@ -245,5 +306,5 @@ it("offers another try when loading fails", async () => {
   const retry = await screen.findByRole("button", { name: "Try again" });
   failing = false;
   fireEvent.click(retry);
-  expect(await screen.findByText("Pitch")).toBeInTheDocument();
+  expect(await screen.findByRole("link", { name: /Pitch/ })).toBeInTheDocument();
 });

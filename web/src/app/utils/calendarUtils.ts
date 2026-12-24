@@ -34,12 +34,15 @@ export const formatDay = (date: Date) => dayFormat.format(date);
 export const formatStart = (date: Date) =>
   timeFormat.format(date).replace(":00", "").replace(/\s/gu, " ");
 
-/** "6:30 - 7:45 PM", like formatHours but fast enough for every block of a week. */
+/** "6:30 - 8 PM", like formatHours but fast enough for every block of a week. */
 export const formatBlockHours = (start: Date, end: Date) =>
   timeFormat
     .formatRange(start, end)
+    .replace(/:00/g, "")
     .replace(/\s*\u2013\s*/gu, " - ")
-    .replace(/\s/gu, " ");
+    .replace(/\s/gu, " ")
+    // Past midnight it names both dates.
+    .replace(/\d+\/\d+\/\d+, /g, "");
 
 /** "January 2027", or both months for a week that spans two. `end` is not included. */
 export function periodTitle(start: Date, end: Date, month: "long" | "short" = "long") {
