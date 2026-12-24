@@ -76,9 +76,8 @@
 
           pre-commit.settings.hooks = {
             deno-test.enable = lib.mkForce false;
-            # off until their existing backlog is fixed (431 oxlint errors); deno-check also needs .scottylabs excluded first
+            # off until its existing backlog is fixed
             oxlint.enable = lib.mkForce false;
-            deno-check.enable = lib.mkForce false;
             # the dev shell exports the shared dev database as SUPABASE_DB_URL, so point the tests at the local one instead (`pitchfork start postgres-setup`)
             pytest.entry = lib.mkForce (
               lib.getExe (
