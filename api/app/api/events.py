@@ -886,6 +886,8 @@ def update_event(event_id):
                 by_month=recurrence_data.get("by_month"),
             )
 
+        # An import leaves alone what a person has edited.
+        event.user_edited = sorted({*(event.user_edited or []), current_user().id})
         event.last_updated_at = datetime.now(timezone.utc)
         db.flush()
         regenerate_event_occurrences_by_event_ids(db, [event_id])
