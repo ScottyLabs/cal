@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import EventsPage from "../app/events/page";
@@ -80,6 +80,8 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  // Before its observer is gone: a list that is still loading would look for it.
+  cleanup();
   vi.useRealTimers();
   vi.unstubAllGlobals();
 });

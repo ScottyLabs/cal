@@ -188,7 +188,9 @@ function Week({ orgId, semester, week, size, name, help, canLeave }: WeekProps) 
   return (
     <section className={isPage ? "mt-8 first:mt-0" : "mt-[26px] first:mt-0"}>
       {(!isPage || name || !isNow) && (
-        <h2 className={`flex gap-3 font-[650] ${isPage ? "mb-4 text-[15px]" : "mb-[13px]"}`}>
+        <h2
+          className={`flex gap-3 font-[650] ${isPage ? "mb-4 text-[15px]" : "mb-[13px] text-[13px] leading-[18px]"}`}
+        >
           {title}
           {note && <span className="ml-auto flex-shrink-0 font-normal text-faint">{note}</span>}
         </h2>
