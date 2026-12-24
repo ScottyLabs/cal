@@ -9,7 +9,7 @@ import { standInLogin } from "./stand-in-login.ts";
 const OPENBAO = "https://secrets.scottylabs.org";
 const APP_URL = "http://localhost:3000";
 const LOGIN_URL = "http://localhost:8090";
-const root = join(import.meta.dirname, "..");
+const root = join(import.meta.dirname!, "..");
 
 function fail(message: string): never {
   console.error(`\n${message}\n`);
@@ -61,7 +61,7 @@ if (existsSync(envFile)) {
     }
   }
   const secrets = ["secretspec", "run", "-P", "dev", "-p", "openbao", "--"];
-  const self = ["deno", "run", "-A", import.meta.filename, ...Deno.args];
+  const self = ["deno", "run", "-A", import.meta.filename!, ...Deno.args];
   const child = start([...secrets, ...self], root, { CAL_HAS_SECRETS: "1" });
   Deno.exit((await child.status).code);
 }
