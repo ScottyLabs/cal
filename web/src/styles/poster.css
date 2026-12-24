@@ -34,6 +34,11 @@
   line-height: 1.02;
 }
 
+.poster-title.poster-xxl {
+  font-size: 7cqw;
+  line-height: 1.04;
+}
+
 .poster-date {
   bottom: 6cqw;
   left: 6.5cqw;

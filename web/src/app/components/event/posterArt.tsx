@@ -77,14 +77,15 @@ function ClockArt({ event, height, text, shape }: ArtProps) {
 function DateArt({ event, height, shape }: ArtProps) {
   const date = String(event.start.getDate());
   const isWide = date.length > 1;
+  const share = sizeOf(event.title) === "s" ? 1 : 0.8;
   return (
     <text
       x={W + 14}
       y={height * 0.835}
       textAnchor="end"
       fontWeight={800}
-      fontSize={isWide ? 330 : 400}
-      letterSpacing={-18}
+      fontSize={(isWide ? 330 : 400) * share}
+      letterSpacing={-18 * share}
       fill={shape}
       style={{ fontStretch: isWide ? "72%" : "100%" }}
     >

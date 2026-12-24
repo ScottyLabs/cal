@@ -43,8 +43,23 @@ export function posterStyle(event: PosterEvent) {
   return { kind, paper, text, shape };
 }
 
-/** Longer titles are set smaller. */
-export const sizeOf = (title: string) => (title.length > 44 ? "xl" : title.length > 22 ? "l" : "s");
+/** How many lines a title takes, with about so many letters in each. Capitals are wider. */
+function linesOf(title: string, letters: number) {
+  let [lines, used] = [1, 0];
+  for (const word of title.trim().split(/\s+/)) {
+    const length = word.length + 0.3 * word.replace(/[^A-Z]/g, "").length;
+    if (used > 0 && used + 1 + length > letters) [lines, used] = [lines + 1, length];
+    else used += length + Number(used > 0);
+  }
+  return lines;
+}
+
+/** Longer titles are set smaller, so that they end above the picture. */
+export function sizeOf(title: string) {
+  if (linesOf(title, 12) <= 2) return "s";
+  if (linesOf(title, 18) <= 3) return "l";
+  return linesOf(title, 23) <= 4 ? "xl" : "xxl";
+}
 
 export const hoursOf = (date: Date) => date.getHours() + date.getMinutes() / 60;
 

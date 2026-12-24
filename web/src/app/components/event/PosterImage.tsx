@@ -3,7 +3,7 @@ import { type PosterEvent, posterStyle, sizeOf } from "../../utils/poster";
 import { ART } from "./posterArt";
 
 const HEIGHT = 630;
-const SIZES = { s: 132, l: 98, xl: 74 };
+const SIZES = { s: 132, l: 98, xl: 74, xxl: 60 };
 
 type Props = { event: PosterEvent; host: string };
 
