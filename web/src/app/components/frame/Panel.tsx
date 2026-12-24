@@ -47,7 +47,7 @@ export default function Panel({ label, children }: Props) {
       >
         <Icon name="close" />
       </Button>
-      <div className="no-scrollbar h-full overflow-y-auto px-5 pb-7 pt-4 max-md:px-[18px] max-md:pb-10">
+      <div className="relative no-scrollbar h-full overflow-y-auto px-5 pb-7 pt-4 max-md:px-[18px] max-md:pb-10">
         {children}
       </div>
     </section>

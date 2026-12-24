@@ -30,7 +30,10 @@ export default function DayPanel() {
   const longDay = formatLongDay(date);
 
   return (
-    <section aria-label="Day" className="no-scrollbar h-full overflow-y-auto px-5 pb-7 pt-[17px]">
+    <section
+      aria-label="Day"
+      className="relative no-scrollbar h-full overflow-y-auto px-5 pb-7 pt-[17px]"
+    >
       <h2 className="title">{name}</h2>
       {/* "February 5" under "Friday" */}
       <p className="mb-3.5 mt-[3px] text-muted">{longDay.replace(`${name}, `, "")}</p>

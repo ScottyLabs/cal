@@ -206,7 +206,7 @@ export default function Setup({ step }: { step: SetupStep }) {
 
   return (
     <div className="flex h-full flex-col">
-      <div className="no-scrollbar min-h-0 flex-1 overflow-y-auto px-5 pb-5 pt-3.5 max-md:px-[18px]">
+      <div className="relative no-scrollbar min-h-0 flex-1 overflow-y-auto px-5 pb-5 pt-3.5 max-md:px-[18px]">
         <div className="flex h-8 items-center justify-between text-faint max-md:h-11">
           Step {index + 1} of {ORDER.length}
           {step !== "google" && (

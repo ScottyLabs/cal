@@ -88,7 +88,7 @@ export default function Sidebar() {
   };
 
   return (
-    <aside className="no-scrollbar flex min-h-0 flex-col overflow-y-auto pb-1 pl-3.5 pr-3 pt-1.5">
+    <aside className="relative no-scrollbar flex min-h-0 flex-col overflow-y-auto pb-1 pl-3.5 pr-3 pt-1.5">
       <div className="flex h-[38px] flex-shrink-0 items-center">
         <Link href="/" className="flex items-center gap-[9px] rounded-control">
           <img src="/logo.svg" alt="" className="h-[21px] w-[21px]" />

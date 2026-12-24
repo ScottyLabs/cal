@@ -43,6 +43,20 @@ describe("the look", () => {
     expect(uses(/dark:(?=[a-z[])/g)).toEqual([]);
   });
 
+  // Else a hidden label in it escapes, and the page scrolls as well.
+  it("keeps what scrolls in its own box", () => {
+    const loose = files.flatMap(({ path, text }) =>
+      [
+        ...text.matchAll(
+          /["`][^"`\n]*overflow-y-(?:auto|scroll)[^"`\n]*["`]|@apply [^;]*overflow-y-(?:auto|scroll)[^;]*;/g,
+        ),
+      ]
+        .filter(([classes]) => !/(?<![\w-])(relative|absolute|fixed)(?![\w-])/.test(classes))
+        .map(([classes]) => `${path}: ${classes}`),
+    );
+    expect(loose).toEqual([]);
+  });
+
   it("has no gradients, glass or glows", () => {
     // Hatching and the lines of the hours repeat, and nothing in them fades.
     expect(uses(/(?<!repeating-)(linear|radial|conic)-gradient|backdrop-|blur-/g)).toEqual([]);

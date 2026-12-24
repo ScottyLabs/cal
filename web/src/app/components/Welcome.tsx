@@ -20,10 +20,10 @@ export default function Welcome() {
   const returnTo = pathname + (params.size > 0 ? `?${params}` : "");
 
   return (
-    <div className="h-full overflow-y-auto">
+    <div>
       <SignedOutNav />
       <main className="mx-auto max-w-[1480px] px-[18px] pb-10 md:px-5 lg:grid lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-12">
-        <section className="flex flex-col pb-10 pt-8 md:pt-14 lg:sticky lg:top-0 lg:h-[calc(100dvh-54px)] lg:self-start lg:pb-5 lg:pt-[13vh]">
+        <section className="flex flex-col pb-10 pt-8 md:pt-14 lg:h-[calc(100dvh-54px)] lg:pb-5 lg:pt-[13vh]">
           <h1 className="num text-balance text-[clamp(56px,16vw,104px)] leading-[0.9] tracking-tighter lg:text-[clamp(72px,7.6vw,124px)]">
             Everything happening at CMU
           </h1>

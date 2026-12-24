@@ -72,7 +72,7 @@ export default function SlotOptions(props: Props) {
       <p className="font-semibold">
         {dayName(day)} {formatMinutes(start, end)}
       </p>
-      <ul className="no-scrollbar mt-1 max-h-64 overflow-y-auto">
+      <ul className="relative no-scrollbar mt-1 max-h-64 overflow-y-auto">
         {sections.map((section) => {
           const { name, meetings } = section;
           const isYours = chosen.includes(name);
