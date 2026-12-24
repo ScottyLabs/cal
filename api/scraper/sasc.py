@@ -151,15 +151,15 @@ def parse_si_page(html) -> Schedule:
                 log.info("Skipped, not a weekly session: %s %s", course_num, line)
                 continue
             m = _SESSION.fullmatch(line)
-            time_range = parse_time_range(line)
-            if not m or not time_range or parse_time_range(m["location"]):
+            day, time_range = parse_day(line), parse_time_range(line)
+            if not m or not day or not time_range or parse_time_range(m["location"]):
                 unreadable.append(f"{course_num} {line}")
                 continue
             sessions.append(
                 Session(
                     course_num=course_num,
                     description=f"{course_name} ({professors}) with {leaders}",
-                    day=parse_day(line),
+                    day=day,
                     start_time=time_range[0],
                     end_time=time_range[1],
                     location=m["location"],
@@ -191,12 +191,13 @@ def parse_tutoring_page(html) -> Schedule:
         day = parse_day(cells[0])
         # The time has been in the day cell and in the location cell.
         time_range = parse_time_range(" ".join(cells[:2])) or default_time
-        if len(cells) != 3 or not day or not time_range or not all(courses):
+        known = [course for course in courses if course]
+        if len(cells) != 3 or not day or not time_range or known != courses:
             unreadable.append(" ".join(row.get_text(" ").split()))
             continue
 
         location = re.sub(rf"\(?{TIME_RANGE}\)?", "", cells[1], flags=re.IGNORECASE)
-        for course_num, course_name in courses:
+        for course_num, course_name in known:
             sessions.append(
                 Session(
                     course_num=course_num,

@@ -5,7 +5,7 @@ from app.models.models import Admin
 
 
 def create_admin(
-    db, org_id: int, user_id: int, role: str = "admin", category_id: int = None
+    db, org_id: int, user_id: int, role: str = "admin", category_id: int | None = None
 ):
     """
     Create a new admin in the database.

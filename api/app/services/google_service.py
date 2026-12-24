@@ -30,7 +30,7 @@ from app.models.models import Event, EventOccurrence, RecurrenceRule, SyncedEven
 from app.models.recurrence_rule import get_rrule_from_db_rule
 from app.models.schedule_sections import for_other_calendars
 from app.models.user import update_user_calendar_id
-from app.utils.auth import current_user
+from app.utils.auth import me
 from app.utils.date import ensure_aware_datetime
 
 log = logging.getLogger(__name__)
@@ -86,7 +86,7 @@ def fetch_user_credentials():
     if not data:
         return None
     # The cookie outlives a CMUCal sign-out, so tie it to the first person to use it.
-    user_id = current_user().id
+    user_id = me().id
     if data.get("user_id", user_id) != user_id:
         session.pop("credentials")
         return None
@@ -124,9 +124,10 @@ def list_user_calendars(credentials):
 
 def fetch_events_for_calendars(credentials, calendar_ids):
     service = build_calendar_service(credentials)
-    now = datetime.utcnow()  # don't change this, changing will cause error!
-    time_min = (now - timedelta(days=90)).isoformat() + "Z"
-    time_max = (now + timedelta(days=90)).isoformat() + "Z"
+    # Google takes "Z" or an offset, not both.
+    now = datetime.now(timezone.utc)
+    time_min = (now - timedelta(days=90)).isoformat()
+    time_max = (now + timedelta(days=90)).isoformat()
     all_events = []
 
     for cal_id in calendar_ids:
@@ -401,8 +402,10 @@ def _google_changes(
         if row and not row.fingerprint and key not in ends:
             # Its event is deleted, and it may have repeated until any day.
             return False
-        end = ends.get(key) or (row and row.end and ensure_aware_datetime(row.end))
-        return bool(end) and end <= today
+        end = ends.get(key)
+        if not end and row and row.end:
+            end = ensure_aware_datetime(row.end)
+        return end is not None and end <= today
 
     changes = []
     seen = set()
@@ -448,7 +451,7 @@ def _send_changes(service, calendar_id: str, changes: list[Change], record) -> N
 
         batch = service.new_batch_http_request()
         for change in changes:
-            if not change.google_event_id:
+            if change.copy and not change.google_event_id:
                 request = events.insert(calendarId=calendar_id, body=change.copy.body)
             elif change.copy:
                 # Not update(), which would reset the color and reminders the student chose.
@@ -507,7 +510,7 @@ def credentials_to_dict(credentials):
 
 def google_connection_expired():
     """Whether the caller's connection ended without them asking for it."""
-    return session.get("google_expired") == current_user().id
+    return session.get("google_expired") == me().id
 
 
 def revoke_user_google_credentials():

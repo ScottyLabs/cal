@@ -7,7 +7,7 @@ import re
 import socket
 from datetime import date, datetime, time, timedelta, timezone
 from itertools import takewhile
-from typing import NamedTuple
+from typing import Any, NamedTuple
 from urllib.parse import urljoin, urlsplit
 from zoneinfo import ZoneInfo
 
@@ -93,7 +93,7 @@ def fetch(url: str) -> str:
         response = _get_public(re.sub(r"^webcal://", "https://", url.strip()))
         response.raise_for_status()
     except HTTPError as error:
-        if error.response.status_code in (401, 403, 404):
+        if response.status_code in (401, 403, 404):
             raise ICalFetchError(
                 "This calendar is private or the link is wrong. In Google Calendar settings, turn on Make available to public."
             ) from None
@@ -146,6 +146,11 @@ def _text(component, key: str) -> str:
     return str(component.get(key) or "").strip()
 
 
+def _value(component, key: str) -> Any:
+    """A date, a time on a date or a duration."""
+    return component[key].dt
+
+
 def _zone_of(calendar: Calendar) -> ZoneInfo:
     """That of the whole calendar, which times without one are in."""
     names = [calendar.get("X-WR-TIMEZONE")]
@@ -166,12 +171,12 @@ def _at(value: date | datetime, zone: ZoneInfo) -> datetime:
 
 
 def _start_and_end(component: Component, zone: ZoneInfo) -> tuple[datetime, datetime]:
-    first = component["DTSTART"].dt
+    first = _value(component, "DTSTART")
     start = _at(first, zone)
     if "DTEND" in component:
-        end = _at(component["DTEND"].dt, zone)
+        end = _at(_value(component, "DTEND"), zone)
     elif "DURATION" in component:
-        end = start + component["DURATION"].dt
+        end = start + _value(component, "DURATION")
     else:
         end = start if isinstance(first, datetime) else start + timedelta(days=1)
     return start, max(start, end)
@@ -203,7 +208,7 @@ def _read_event(uid: str, components: list[Component], zone: ZoneInfo) -> Entry 
     base = next((c for c in bases if "RRULE" in c), bases[0])
 
     # The clock that the event is on decides when it is after the clocks change.
-    own = getattr(getattr(base["DTSTART"].dt, "tzinfo", None), "key", None)
+    own = getattr(getattr(_value(base, "DTSTART"), "tzinfo", None), "key", None)
     if own and own not in ("UTC", "GMT", "Etc/UTC", "Etc/GMT"):
         zone = ZoneInfo(own)
     start, end = _start_and_end(base, zone)
@@ -213,7 +218,7 @@ def _read_event(uid: str, components: list[Component], zone: ZoneInfo) -> Entry 
         "location": _text(base, "LOCATION"),
         "start_datetime": start,
         "end_datetime": end,
-        "is_all_day": not isinstance(base["DTSTART"].dt, datetime),
+        "is_all_day": not isinstance(_value(base, "DTSTART"), datetime),
         "event_timezone": zone.key,
     }
     changed = [c for c in components if "RECURRENCE-ID" in c]
@@ -227,7 +232,7 @@ def _read_repeats(
     if not rule and not extra:
         return None
     skip = _dates(base, "EXDATE", zone)
-    skip |= {_at(c["RECURRENCE-ID"].dt, zone) for c in changed if _is_cancelled(c)}
+    skip |= {_at(_value(c, "RECURRENCE-ID"), zone) for c in changed if _is_cancelled(c)}
     repeats = Repeats(
         start,
         skip=skip,
@@ -285,7 +290,7 @@ def _read_change(component: Component, zone: ZoneInfo) -> Change:
     start, end = _start_and_end(component, zone)
     # It lists all of its fields, so one that is missing is empty, not the same as the series.
     return Change(
-        _at(component["RECURRENCE-ID"].dt, zone),
+        _at(_value(component, "RECURRENCE-ID"), zone),
         start,
         end,
         _text(component, "SUMMARY") or None,

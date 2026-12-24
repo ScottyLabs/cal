@@ -37,22 +37,19 @@ def save_recurrence_rule(
     rule: RecurrenceRule,
     frequency: FrequencyType,
     interval: int,
-    start_datetime: str,
-    count: int = None,
-    until: str = None,
-    by_month: int = None,
-    by_month_day: int = None,
-    by_day: List[str] = None,
+    start_datetime: datetime,
+    count: int | None = None,
+    until: str | None = None,
+    by_month: int | None = None,
+    by_month_day: int | None = None,
+    by_day: List[str] | None = None,
 ):
     """Writes a pattern to a new or existing rule. Without `count` and `until` it goes on: its dates are stored up to the HORIZON, and extend_occurrences adds the next ones."""
-    start_dt = ensure_aware_datetime(start_datetime)
-    until = ensure_aware_datetime(until) if until else None
-
     rule.frequency = frequency
     rule.interval = interval
-    rule.start_datetime = start_dt
+    rule.start_datetime = ensure_aware_datetime(start_datetime)
     rule.count = count
-    rule.until = until
+    rule.until = ensure_aware_datetime(until) if until else None
     rule.by_month = by_month
     rule.by_month_day = by_month_day
     rule.by_day = by_day

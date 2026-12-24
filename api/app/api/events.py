@@ -1,6 +1,7 @@
 """One event: its page, and what the people who run its host do with it."""
 
 from datetime import datetime, timedelta, timezone
+from typing import Any
 from zoneinfo import ZoneInfo
 
 from flask import Blueprint, abort, g, jsonify
@@ -32,6 +33,7 @@ from app.utils.auth import (
     can_edit_category,
     current_user,
     is_org_member,
+    me,
     public,
     runs_category,
 )
@@ -65,7 +67,7 @@ POSTERS = 32
 # ---- What someone wrote
 
 
-def _checked(data: dict) -> dict:
+def _checked(data: dict) -> dict[str, Any]:
     """The FIELDS in it, ready for the database."""
     fields = {key: value for key, value in data.items() if key in FIELDS}
     for name, value in fields.items():
@@ -128,9 +130,9 @@ def _where(db, data: dict) -> tuple[int, int]:
     """The host and category of a new event. Without a host the person holds it under their own name, without a category it goes into the first one."""
     org_id, category_id = data.get("org_id"), data.get("category_id")
     if org_id is None and category_id is None:
-        org_id = own_host(db, current_user()).id
+        org_id = own_host(db, me()).id
     try:
-        org_id = int(org_id)
+        org_id = int(org_id or "")
         category_id = category_id if category_id is None else int(category_id)
     except (TypeError, ValueError):
         abort(400, "org_id and category_id must be integers")
@@ -139,7 +141,7 @@ def _where(db, data: dict) -> tuple[int, int]:
             abort(403)
         if not db.get(Organization, org_id):
             abort(404, "Organization not found")
-        category_id = default_category_id(db, org_id, current_user())
+        category_id = default_category_id(db, org_id, me())
     _check_category(db, org_id, category_id)
     return org_id, category_id
 
@@ -188,7 +190,8 @@ def create_event():
 
     if missing := [name for name in REQUIRED if data.get(name) is None]:
         abort(400, f"Missing required fields: {', '.join(missing)}")
-    fields = {"is_all_day": False, **_checked(data), "category_id": category_id}
+    fields: dict[str, Any] = {"is_all_day": False, **_checked(data)}
+    fields["category_id"] = category_id
     start = fields["start_datetime"]
     if fields["end_datetime"] < start:
         abort(400, "end_datetime is before start_datetime")
@@ -202,7 +205,7 @@ def create_event():
         semester=infer_semester_from_datetime(start),
         # Courses and departments post academic events.
         event_type="CLUB" if host.type in ("CLUB", "PERSON") else "ACADEMIC",
-        user_edited=[current_user().id],
+        user_edited=[me().id],
     )
     db.add(event)
     db.flush()
@@ -278,7 +281,7 @@ def update_event(event_id: int):
         _save_repeats(db, event, rule or RecurrenceRule(event_id=event_id), repeats)
 
     # An import leaves alone what a person has edited.
-    event.user_edited = sorted({*(event.user_edited or []), current_user().id})
+    event.user_edited = sorted({*(event.user_edited or []), me().id})
     event.last_updated_at = datetime.now(timezone.utc)
     _build_dates(db, event)
     db.commit()

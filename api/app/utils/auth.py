@@ -301,7 +301,13 @@ def init_auth(app, verifier: Optional[TokenVerifier] = None, env=None) -> None:
 
 
 def current_user() -> Optional[User]:
+    """The caller, on a route that anyone may call."""
     return g.get("user")
+
+
+def me() -> User:
+    """The caller, on every other route."""
+    return g.user
 
 
 def forbidden(message: str = "You do not have permission to do that"):

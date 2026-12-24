@@ -49,7 +49,9 @@ def test_a_source_is_read_once_a_day(db, job, hours, times):
 
 
 def test_one_that_fails_does_not_stop_the_others(db, job, mocker, logs):
-    broken = Job("broken", mocker.Mock(side_effect=RuntimeError("changed")), None)
+    broken = Job(
+        "broken", mocker.Mock(side_effect=RuntimeError("changed")), mocker.Mock()
+    )
     mocker.patch.object(jobs, "JOBS", {"broken": broken, "clubs": job})
     jobs.run_due()
     assert "broken failed" in logs.text

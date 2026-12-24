@@ -16,7 +16,7 @@ from app.services.ical import (
     SECRET_LINK_MESSAGE,
     is_secret_google_link,
 )
-from app.utils.auth import can_edit_category, current_user, is_org_member
+from app.utils.auth import can_edit_category, is_org_member, me
 
 calendars_bp = Blueprint("calendars", __name__)
 
@@ -110,7 +110,7 @@ def link_calendar(org_id: int):
             org_id=org_id,
             category_id=category_id,
             default_event_type="CLUB" if org.type == "CLUB" else "ACADEMIC",
-            created_by_user_id=current_user().id,
+            created_by_user_id=me().id,
         )
         db.add(source)
     source.active = True

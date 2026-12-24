@@ -34,5 +34,5 @@ def say_why(error: HTTPException):
     """Every refusal and failure as {"error": "..."}. Flask logs the reason of a failure, and the answer never has it."""
     message = "Internal server error" if error.code == 500 else error.description
     response = jsonify({"error": message})
-    response.status_code = error.code
+    response.status_code = error.code or 500
     return response

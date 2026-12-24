@@ -106,8 +106,8 @@ class Organization(Base):
         return self.person_name or self.unique_name
 
     @name.inplace.setter
-    def _set_name(self, name: str) -> None:
-        self.unique_name = name
+    def _set_name(self, value: str) -> None:
+        self.unique_name = value
 
     @name.inplace.expression
     @classmethod
@@ -667,15 +667,15 @@ class RecurrenceRule(Base):
         DateTime(True), server_default=text("now()")
     )
     event_id: Mapped[int] = mapped_column(BigInteger)
-    frequency: Mapped[str] = mapped_column(
+    frequency: Mapped[FrequencyType] = mapped_column(
         Enum(FrequencyType, name="frequency_type", create_type=False)
     )
     interval: Mapped[int] = mapped_column(BigInteger)
     start_datetime: Mapped[datetime.datetime] = mapped_column(DateTime(timezone=True))
     count: Mapped[Optional[int]] = mapped_column(BigInteger)
-    until: Mapped[Optional[datetime.date]] = mapped_column(DateTime(timezone=True))
-    by_month: Mapped[Optional[list]] = mapped_column(SmallInteger)
-    by_month_day: Mapped[Optional[list]] = mapped_column(SmallInteger)
+    until: Mapped[Optional[datetime.datetime]] = mapped_column(DateTime(timezone=True))
+    by_month: Mapped[Optional[int]] = mapped_column(SmallInteger)
+    by_month_day: Mapped[Optional[int]] = mapped_column(SmallInteger)
     by_day: Mapped[Optional[list]] = mapped_column(ARRAY(Text()))
     last_generated_at: Mapped[Optional[datetime.datetime]] = mapped_column(
         DateTime(timezone=True), nullable=True

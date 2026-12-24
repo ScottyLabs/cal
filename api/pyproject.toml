@@ -94,6 +94,14 @@ ignore = [
 # Package re-exports.
 "**/__init__.py" = ["F401"]
 
+[[tool.ty.overrides]]
+include = ["tests/**"]
+
+[tool.ty.overrides.rules]
+# Fixtures hand out functions with extras on them, tests replace methods, and a missing value fails the test anyway.
+invalid-assignment = "ignore"
+unresolved-attribute = "ignore"
+
 # -----------------------------
 # Package discovery
 # -----------------------------
