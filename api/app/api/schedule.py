@@ -23,6 +23,7 @@ def find_user_schedule(db, user, schedule_id=None):
     schedules = (
         db.query(Schedule)
         .filter(Schedule.user_id == user.id)
+        .order_by(Schedule.id)
         .options(selectinload(Schedule.schedule_orgs).joinedload(ScheduleOrg.org))
     )
     if schedule_id is not None:
