@@ -1,19 +1,22 @@
 "use client";
 
-// Account menu in the navbar: who is signed in, admin dashboard, sign out.
+// Account menu in the navbar.
 import { Menu, MenuButton, MenuItem, MenuItems } from "@headlessui/react";
-import { FiLogOut } from "react-icons/fi";
+import { useCallback, useState } from "react";
+import { FiCalendar, FiLogOut, FiMessageSquare } from "react-icons/fi";
 import { GrUserManager } from "react-icons/gr";
 
 import { useAuth } from "~/context/AuthContext";
+import FeedbackModal from "./FeedbackModal";
 
 type Props = {
   showAdminDashboard: boolean;
   onOpenAdminDashboard: () => void;
+  google?: { label: string; loading: boolean; open: () => void };
 };
 
 const ITEM =
-  "flex w-full items-center gap-3 px-4 py-2 text-left text-sm text-gray-700 data-[focus]:bg-gray-100 dark:text-gray-200 dark:data-[focus]:bg-[#232733]";
+  "flex w-full items-center gap-3 px-4 py-2 text-left text-sm text-gray-700 data-[focus]:bg-gray-100 data-[disabled]:opacity-50 dark:text-gray-200 dark:data-[focus]:bg-[#232733]";
 
 function initials(name?: string, email?: string): string {
   const source = [name?.trim(), email?.split("@")[0]].find(Boolean) ?? "?";
@@ -23,8 +26,10 @@ function initials(name?: string, email?: string): string {
   return letters.toUpperCase();
 }
 
-export default function UserMenu({ showAdminDashboard, onOpenAdminDashboard }: Props) {
+export default function UserMenu({ showAdminDashboard, onOpenAdminDashboard, google }: Props) {
   const { user, signOut } = useAuth();
+  const [feedbackOpen, setFeedbackOpen] = useState(false);
+  const closeFeedback = useCallback(() => setFeedbackOpen(false), []);
 
   if (!user) return null;
 
@@ -50,10 +55,25 @@ export default function UserMenu({ showAdminDashboard, onOpenAdminDashboard }: P
             <GrUserManager /> Open Admin Dashboard
           </MenuItem>
         )}
+        {google && (
+          <MenuItem
+            as="button"
+            type="button"
+            disabled={google.loading}
+            onClick={google.open}
+            className={ITEM}
+          >
+            <FiCalendar /> {google.label}
+          </MenuItem>
+        )}
+        <MenuItem as="button" type="button" onClick={() => setFeedbackOpen(true)} className={ITEM}>
+          <FiMessageSquare /> Send feedback
+        </MenuItem>
         <MenuItem as="button" type="button" onClick={() => void signOut()} className={ITEM}>
           <FiLogOut /> Sign out
         </MenuItem>
       </MenuItems>
+      {feedbackOpen && <FeedbackModal onClose={closeFeedback} />}
     </Menu>
   );
 }
