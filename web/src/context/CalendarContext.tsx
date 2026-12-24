@@ -14,6 +14,7 @@ import { fetchSessions, saveGoing, syncGoogle } from "~/app/utils/api/calendar";
 import { addDays, dayKey, fromKey, startOfWeek } from "~/app/utils/days";
 import { type Change, keyOf, type Session, withChange } from "~/app/utils/session";
 import { useOpen } from "~/app/hooks/useOpen";
+import { useAuth } from "./AuthContext";
 import { useGcalEvents } from "./GCalEventsContext";
 import { useSchedule } from "./ScheduleContext";
 import { useToast } from "./ToastContext";
@@ -60,6 +61,7 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
   const { courses, clubs, followed, currentScheduleId, loading, failed, reloadSchedule } =
     useSchedule();
   const { isGoogleConnected, gcalEvents } = useGcalEvents();
+  const { isSignedIn, signIn } = useAuth();
   const toast = useToast();
   const { open } = useOpen();
   const [ranges, setRanges] = useState<Record<string, Range>>({});
@@ -71,7 +73,7 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
   const saving = useRef(Promise.resolve());
   const synced = useRef<number | null>(null);
   const [saves, setSaves] = useState(0);
-  const ready = !loading && !failed;
+  const ready = isSignedIn && !loading && !failed;
   const hasSchedule = ready && !!currentScheduleId && currentScheduleId > 0;
   // A course that is open but not followed shows its sections too.
   const visited = host !== undefined && !followed.has(host) ? host : undefined;
@@ -127,6 +129,7 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
   }, [isGoogleConnected, hasSchedule, currentScheduleId, courses, clubs, saves, toast]);
 
   const go = async (...steps: Step[]) => {
+    if (!isSignedIn) return signIn();
     // Someone who deleted their last schedule needs a new one first.
     if (ready && !hasSchedule) {
       window.dispatchEvent(new Event("createSchedule"));
@@ -213,8 +216,9 @@ export function useCalendar() {
 
 const NONE: Session[] = [];
 
-/** What is on from `start` up to `end` (YYYY-MM-DD): everything relevant to the person, and their own Google events. Loads it if needed. */
+/** What is on from `start` up to `end` (YYYY-MM-DD): everything relevant to the person, and their own Google events. Loads it if needed. Nothing for someone who is not signed in. */
 export function useSessions(start: string, end: string) {
+  const { isSignedIn } = useAuth();
   const { ranges, load } = useCalendar();
   const { gcalEvents } = useGcalEvents();
   const range = ranges[`${start}/${end}`];
@@ -235,7 +239,7 @@ export function useSessions(start: string, end: string) {
 
   return {
     sessions,
-    loading: !range,
+    loading: isSignedIn && !range,
     failed: !!range?.failed,
     retry: () => void load(start, end),
   };

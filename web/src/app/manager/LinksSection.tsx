@@ -1,4 +1,5 @@
 import { useState } from "react";
+import FormModal from "@components/FormModal";
 import Button from "@components/ui/Button";
 import { MenuItem } from "@components/ui/Menu";
 import { useToast } from "~/context/ToastContext";
@@ -8,7 +9,7 @@ import type { CalendarSourceType } from "../utils/types";
 import type { SectionProps } from "./ClubManager";
 import { failure } from "./failure";
 import { linkName, linkStatus } from "./links";
-import { count, FormModal, Row, Rows, Section } from "./parts";
+import { count, Row, Rows, Section } from "./parts";
 
 export default function LinksSection({
   org,
@@ -24,7 +25,7 @@ export default function LinksSection({
     try {
       await request;
     } catch (err) {
-      toast({ message: failure(err, "The calendar link could not be changed. Try again.") });
+      toast({ message: failure("The calendar link could not be changed. Try again.")(err) });
     }
     await reload();
   };
@@ -35,7 +36,7 @@ export default function LinksSection({
       hint="Events from Google Calendar, Outlook or any .ics address. Read again every few hours."
       action={
         onAdd && (
-          <Button size="sm" className="max-md:h-11" onClick={onAdd}>
+          <Button size="sm" onClick={onAdd}>
             Link calendar
           </Button>
         )
@@ -85,7 +86,7 @@ export default function LinksSection({
                 )
               }
             >
-              <p className="truncate font-medium">{linkName(link.url)}</p>
+              <p className="truncate font-semibold">{linkName(link.url)}</p>
               <p className={failed ? "text-now" : "text-muted"}>{linkStatus(link)}</p>
               {data.categories.length > 1 && (
                 <p className="text-muted">
@@ -101,7 +102,7 @@ export default function LinksSection({
         <FormModal
           title="Turn off this calendar?"
           submit="Turn off"
-          onFail="It could not be turned off. Try again."
+          onFail={failure("It could not be turned off. Try again.")}
           onClose={() => setAsking(undefined)}
           onSubmit={async () => {
             await toggleCalendarSource(org.id, asking.link.id);
@@ -120,7 +121,7 @@ export default function LinksSection({
           title="Remove this calendar?"
           submit="Remove"
           danger
-          onFail="It could not be removed. Try again."
+          onFail={failure("It could not be removed. Try again.")}
           onClose={() => setAsking(undefined)}
           onSubmit={async () => {
             await deleteCalendarSource(org.id, asking.link.id);

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Combobox, ComboboxInput, ComboboxOption, ComboboxOptions } from "@headlessui/react";
-import { FiX } from "react-icons/fi";
+import Icon from "./ui/Icon";
 import { fetchAllTags } from "../utils/api/events";
 import Field, { inputClass } from "./ui/Field";
 
@@ -37,15 +37,15 @@ export default function TagInput({ tags, onChange }: Props) {
           {tags.length > 0 && (
             <ul className="mb-2 flex flex-wrap gap-1.5">
               {tags.map((tag) => (
-                <li key={tag} className="flex items-center rounded-lg bg-fill pl-2.5 text-[13px]">
+                <li key={tag} className="flex items-center rounded-[7px] bg-fill pl-2.5">
                   {tag}
                   <button
                     type="button"
                     aria-label={`Remove ${tag}`}
-                    className="rounded-lg p-2 text-muted hover:text-ink"
+                    className="rounded-[7px] p-2 text-muted hover:text-ink"
                     onClick={() => onChange(tags.filter((other) => other !== tag))}
                   >
-                    <FiX size={14} />
+                    <Icon name="close" size={13} />
                   </button>
                 </li>
               ))}
@@ -67,13 +67,13 @@ export default function TagInput({ tags, onChange }: Props) {
             />
             <ComboboxOptions
               anchor={{ to: "bottom start", gap: 4, padding: 8 }}
-              className="z-50 w-[var(--input-width)] rounded-xl border border-line bg-raised p-1 shadow-float empty:invisible"
+              className="z-50 w-[var(--input-width)] rounded-[10px] bg-raised p-1 shadow-float empty:invisible"
             >
               {options.map((tag) => (
                 <ComboboxOption
                   key={tag}
                   value={tag}
-                  className="cursor-pointer rounded-lg px-3 py-2 text-sm text-ink data-[focus]:bg-fill"
+                  className="cursor-pointer rounded-[7px] px-2.5 py-1.5 max-md:py-3 text-ink data-[focus]:bg-fill"
                 >
                   {known.includes(tag) ? tag : `Add "${tag}"`}
                 </ComboboxOption>

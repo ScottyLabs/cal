@@ -1,14 +1,12 @@
 import "~/styles/globals.css";
 import "~/styles/frame.css";
 import "~/styles/poster.css";
-import localFont from "next/font/local";
 
 import type { Metadata, Viewport } from "next";
 import ThemeProvider from "@components/ThemeProvider";
 import FirstSchedule from "@components/FirstSchedule";
 import Frame from "@components/frame/Frame";
-import SignedOutNav from "@components/SignedOutNav";
-import Welcome from "@components/Welcome";
+import SignedOutFrame from "@components/frame/SignedOutFrame";
 import { AuthProvider, SignedIn, SignedOut } from "~/context/AuthContext";
 import { GcalEventsProvider } from "../context/GCalEventsContext";
 import { EventStateProvider } from "~/context/EventStateContext";
@@ -18,15 +16,8 @@ import { ScheduleProvider } from "~/context/ScheduleContext";
 import ModalRender from "@components/ModalRender";
 import PostHogPageViews from "@components/PostHogPageViews";
 import { getSessionProfile } from "~/server/auth/current";
-
-// next/font/google downloads at build time, which fails in the Nix sandbox on the CI runner (no network). Archivo is vendored as a latin-subset variable woff2 with its weights and widths.
-const archivo = localFont({
-  src: "./fonts/Archivo-Variable.woff2",
-  variable: "--font-archivo",
-  display: "swap",
-  weight: "100 900",
-  declarations: [{ prop: "font-stretch", value: "62% 125%" }],
-});
+import { archivo } from "./fonts/archivo";
+import { pageTitle } from "./utils/pageTitle";
 
 // Signed-in state comes from the session cookie, so nothing here may be prerendered at build time.
 export const dynamic = "force-dynamic";
@@ -35,10 +26,13 @@ const description =
   "Everything happening at Carnegie Mellon, around your week: classes, office hours, clubs and events on one calendar.";
 
 export const metadata: Metadata = {
-  title: { default: "CMU Cal", template: "%s | CMU Cal" },
+  title: pageTitle("CMU Cal"),
   description,
   openGraph: { type: "website", siteName: "CMU Cal", title: "CMU Cal", description },
-  icons: { icon: "/favicon.ico", apple: "/apple-touch-icon.png" },
+  icons: {
+    icon: [{ url: "/favicon.ico", sizes: "48x48" }, "/logo.svg"],
+    apple: "/apple-touch-icon.png",
+  },
 };
 
 // --canvas in globals.css
@@ -73,10 +67,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
                         <Frame>{children}</Frame>
                       </SignedIn>
                       <SignedOut>
-                        <div className="flex h-full flex-col">
-                          <SignedOutNav />
-                          <Welcome />
-                        </div>
+                        <SignedOutFrame>{children}</SignedOutFrame>
                       </SignedOut>
                     </ThemeProvider>
                   </CalendarProvider>

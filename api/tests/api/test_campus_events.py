@@ -54,22 +54,32 @@ def titles(body):
     return [event["title"] for event in body["events"]]
 
 
-def test_anyone_gets_only_what_the_page_shows(client, add):
+def test_anyone_gets_only_what_the_page_shows(client, add, club):
+    club.logo_url = "https://logos.test/origami.png"
     add("Folding night", 1, description="Bring paper", source_url="https://x.test")
 
     response = client.get("/api/events/campus")
 
     [event] = response.get_json()["events"]
     assert set(event) == {
+        "id",
         "title",
         "start_datetime",
         "end_datetime",
         "is_all_day",
         "event_timezone",
         "location",
+        "org_id",
         "org",
+        "org_type",
+        "logo",
     }
-    assert event["org"] == "Origami Club"
+    assert (event["org_id"], event["org"], event["org_type"], event["logo"]) == (
+        club.id,
+        "Origami Club",
+        "CLUB",
+        "https://logos.test/origami.png",
+    )
     assert response.headers["Cache-Control"] == "public, max-age=600"
 
 

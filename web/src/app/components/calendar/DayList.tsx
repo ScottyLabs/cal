@@ -42,9 +42,12 @@ function FreeRow({ day, free: { start, end } }: { day: Date; free: Free }) {
 export default function DayList({ day, sessions }: { day: Date; sessions: Session[] }) {
   const { followed } = useSchedule();
   const now = useNow();
-  const zone = useZone(sessions, day);
-  usePointing();
   const { isToday, allDay, underWay, coming, next } = agendaOf(sessions, day, { now, followed });
+  const listed = [...underWay, ...coming].flatMap((entry) =>
+    entry.kind === "session" ? entry.sessions : [],
+  );
+  const zone = useZone(listed, day);
+  usePointing();
 
   const toRow = (entry: Entry, i: number, list: Entry[]) => {
     if (entry.kind === "free")

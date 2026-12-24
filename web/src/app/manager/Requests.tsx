@@ -38,8 +38,8 @@ export default function Requests({ onApproved }: { onApproved: () => void }) {
 
   if (claims.length === 0 && !failed) return null;
   return (
-    <section className="mx-auto max-w-3xl px-4 pt-5 md:px-6">
-      <h2 className="text-sm font-medium text-muted">Requests</h2>
+    <section className="mb-10 max-w-3xl">
+      <h2 className="mb-2.5 text-[15px] font-semibold tracking-[-0.01em]">Requests</h2>
       {failed && (
         <LoadError onRetry={() => void load()}>The requests could not be loaded.</LoadError>
       )}
@@ -47,9 +47,9 @@ export default function Requests({ onApproved }: { onApproved: () => void }) {
         {claims.map((claim) => {
           const who = claim.name ?? claim.email;
           return (
-            <li key={claim.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-2.5">
-              <div className="min-w-0 flex-[1_1_12rem] break-words text-sm">
-                <p className="font-medium">
+            <li key={claim.id} className="flex flex-wrap items-center gap-x-4 gap-y-2.5 py-3">
+              <div className="min-w-0 flex-[1_1_12rem] break-words">
+                <p className="font-semibold">
                   {claim.host}
                   {claim.org_id === null && (
                     <span className="font-normal text-muted"> (new club)</span>
@@ -61,11 +61,10 @@ export default function Requests({ onApproved }: { onApproved: () => void }) {
                   {claim.email}
                 </p>
               </div>
-              <div className="flex gap-2">
+              <div className="flex gap-2 max-sm:w-full max-sm:[&>*]:flex-1">
                 <Button
                   size="sm"
                   variant="primary"
-                  className="max-md:h-11"
                   aria-label={`Approve ${who} for ${claim.host}`}
                   disabled={deciding !== null}
                   onClick={() => void decide(claim, true)}
@@ -74,7 +73,6 @@ export default function Requests({ onApproved }: { onApproved: () => void }) {
                 </Button>
                 <Button
                   size="sm"
-                  className="max-md:h-11"
                   aria-label={`Decline ${who} for ${claim.host}`}
                   disabled={deciding !== null}
                   onClick={() => void decide(claim, false)}

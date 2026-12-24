@@ -1,12 +1,12 @@
 import { useMemo, useState } from "react";
+import FormModal from "@components/FormModal";
 import Button from "@components/ui/Button";
+import OpenLink from "@components/OpenLink";
 import { SearchInput } from "@components/ui/Field";
 import { MenuItem } from "@components/ui/Menu";
 import { useEventState } from "~/context/EventStateContext";
 import { useToast } from "~/context/ToastContext";
-import { useOpen } from "../hooks/useOpen";
 import { openOf } from "../utils/open";
-import type { EventType } from "../types/EventType";
 import { deleteEvent, fetchEvent, fetchTagsForEvent } from "../utils/api/events";
 import { toSession } from "../utils/event";
 import { formatTimeRange } from "../utils/dateService";
@@ -14,7 +14,7 @@ import type { EventOccurrence } from "../utils/types";
 import type { SectionProps } from "./ClubManager";
 import { eventIds, splitEvents, type ClubEvent } from "./events";
 import { failure } from "./failure";
-import { count, FormModal, Row, Rows, Section } from "./parts";
+import { count, Row, Rows, Section } from "./parts";
 
 const SEARCH_FROM = 10;
 
@@ -37,7 +37,6 @@ export default function EventsSection({
   const [showPast, setShowPast] = useState(false);
   const [removal, setRemoval] = useState<Removal | null>(null);
   const { openUpdate } = useEventState();
-  const { show } = useOpen();
   const toast = useToast();
 
   const { upcoming, past } = useMemo(() => splitEvents(data.events), [data.events]);
@@ -53,7 +52,7 @@ export default function EventsSection({
         ...(await Promise.all([fetchEvent(event.event_id), fetchTagsForEvent(event.event_id)])),
       );
     } catch (err) {
-      toast({ message: failure(err, `${event.title} could not be opened. Try again.`) });
+      toast({ message: failure(`${event.title} could not be opened. Try again.`)(err) });
     }
   };
 
@@ -61,6 +60,14 @@ export default function EventsSection({
     const { next, events, rhythm, dates } = event;
     const latest = events.at(-1)!;
     const ids = eventIds(event);
+    const session = toSession({
+      ...next,
+      id: next.event_id,
+      org_id: String(next.org_id),
+      org: org.name,
+      org_type: org.type,
+      source_url: next.source_url ?? undefined,
+    });
     const category =
       data.categories.length > 1 && data.categories.find((c) => c.id === next.category_id)?.name;
 
@@ -121,24 +128,12 @@ export default function EventsSection({
         menu={events.every((e) => canEdit(e.category_id)) && menu}
       >
         <div className="md:grid md:grid-cols-[minmax(0,1fr)_18rem] md:gap-x-6">
-          <button
-            type="button"
-            className="text-left font-medium hover:underline"
-            onClick={(e) =>
-              show(
-                openOf(
-                  toSession({
-                    ...next,
-                    id: next.event_id,
-                    org: org.name,
-                    org_type: org.type,
-                  } as unknown as EventType),
-                ),
-              )
-            }
+          <OpenLink
+            to={openOf(session)}
+            className="font-semibold underline-offset-2 hover:underline max-md:py-1"
           >
             {next.title}
-          </button>
+          </OpenLink>
           <div className="text-muted md:col-start-2 md:row-span-3 md:row-start-1">
             {isPast ? (
               <p>
@@ -173,7 +168,7 @@ export default function EventsSection({
       action={
         actions &&
         upcoming.length > 0 && (
-          <Button variant="primary" size="sm" className="max-md:h-11" onClick={actions.add}>
+          <Button variant="primary" size="sm" onClick={actions.add}>
             Add event
           </Button>
         )
@@ -183,13 +178,13 @@ export default function EventsSection({
         <SearchInput
           label="Search events"
           placeholder="Search events"
-          className="mb-1"
+          className="mb-3"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
         />
       )}
       {upcoming.length === 0 && (
-        <div className="py-2 text-sm">
+        <div className="py-2">
           <p className="text-muted">
             {past.length > 0
               ? "Nothing is coming up. Add what is next, or link the calendar you already keep."
@@ -207,13 +202,13 @@ export default function EventsSection({
       )}
       <Rows>{shown.map((event) => row(event, false))}</Rows>
       {term && shown.length + shownPast.length === 0 && (
-        <p className="py-2 text-sm text-muted">No event matches.</p>
+        <p className="py-2 text-muted">No event matches.</p>
       )}
       {past.length > 0 && !term && (
         <Button
           variant="quiet"
           size="sm"
-          className="-ml-3 mt-2 max-md:h-11"
+          className="-ml-[11px] mt-2"
           aria-expanded={showPast}
           onClick={() => setShowPast(!showPast)}
         >
@@ -227,7 +222,7 @@ export default function EventsSection({
           title={`Remove ${removal.event.next.title}?`}
           submit="Remove"
           danger
-          onFail="It could not be removed. Try again."
+          onFail={failure("It could not be removed. Try again.")}
           onClose={() => setRemoval(null)}
           onSubmit={async () => {
             try {

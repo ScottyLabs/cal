@@ -1,5 +1,6 @@
 import { useOpen } from "../../hooks/useOpen";
-import GlobalSearch from "../GlobalSearch";
+import { PhoneAccount } from "../frame/Account";
+import GlobalSearch from "../search/GlobalSearch";
 import Icon from "../ui/Icon";
 
 export type View = "day" | "week" | "month";
@@ -24,7 +25,7 @@ type Props = {
 function Title({ title: [name, rest] }: Pick<Props, "title">) {
   return (
     <>
-      {name} <span className="ml-px font-normal text-faint max-md:text-[19px]">{rest}</span>
+      {name} <span className="font-normal md:ml-[3px] text-faint max-md:text-[19px]">{rest}</span>
     </>
   );
 }
@@ -108,9 +109,7 @@ export function PhoneBar({ title, view, isToday, onView, onStep, onToday }: Prop
         </button>
       )}
       {view === "month" && <Arrows view={view} onStep={onStep} />}
-      <div className="w-10 flex-shrink-0">
-        <GlobalSearch />
-      </div>
+      <GlobalSearch />
       <button
         type="button"
         aria-label="Host an event"
@@ -119,6 +118,7 @@ export function PhoneBar({ title, view, isToday, onView, onStep, onToday }: Prop
       >
         <Icon name="plus" size={19} />
       </button>
+      <PhoneAccount />
     </div>
   );
 }

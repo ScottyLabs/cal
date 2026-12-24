@@ -1,13 +1,11 @@
 "use client";
 
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { FiChevronDown, FiX } from "react-icons/fi";
 import { useAuth } from "~/context/AuthContext";
 import { useCalendar, useOpenHost } from "~/context/CalendarContext";
 import { useGcalEvents } from "~/context/GCalEventsContext";
 import { useSchedule } from "~/context/ScheduleContext";
 import { useClubs } from "../hooks/useClubs";
-import { useHostColor } from "../hooks/useOrgColors";
 import { useShowClasses } from "../hooks/useShowClasses";
 import { shortName } from "../utils/api/organizations";
 import { formatTimeRange } from "../utils/dateService";
@@ -17,12 +15,14 @@ import { setSetupStep, type SetupStep } from "../utils/setup";
 import type { ClubListing, Course } from "../utils/types";
 import CourseSearch from "./CourseSearch";
 import FollowButton from "./FollowButton";
-import OrgName from "./OrgName";
+import { ClubLogo, CourseNumber } from "./host/HostMark";
 import SectionPicker from "./SectionPicker";
 import Button from "./ui/Button";
 import { SearchInput } from "./ui/Field";
+import Icon from "./ui/Icon";
 import { Empty, LoadError, Skeleton } from "./ui/States";
-import { connectGoogle, GoogleAccess } from "./useConnectGoogle";
+import GoogleAccess from "./GoogleAccess";
+import { connectGoogle } from "./useConnectGoogle";
 
 const CLUBS_SHOWN = 10;
 const ORDER: SetupStep[] = ["courses", "clubs", "google"];
@@ -42,66 +42,61 @@ type CourseRowProps = { course: Course; isOpen: boolean; onToggle: () => void };
 /** A course that was added, with its sections to choose from when open. */
 function CourseRow({ course, isOpen, onToggle }: CourseRowProps) {
   const { unfollow } = useSchedule();
-  const color = useHostColor()(course.org_id);
   const id = useId();
+  const number = shortName(course.name);
 
   return (
-    <li className="py-2">
-      <div className="flex items-start gap-3">
-        <span
-          aria-hidden
-          className="mt-1.5 h-2.5 w-2.5 flex-shrink-0 rounded-full"
-          style={{ background: color }}
-        />
-        <p className="min-w-0 flex-1 break-words text-[15px] leading-snug">
-          <OrgName name={course.name} />
-        </p>
+    <li className="border-t border-line py-2.5">
+      <div className="flex items-start gap-2">
+        <div className="min-w-0 flex-1">
+          <CourseNumber id={course.org_id} number={number} size={18} className="block" />
+          <p className="truncate text-faint">{course.name.slice(number.length + 1)}</p>
+        </div>
         <Button
-          variant="quiet"
+          variant="faint"
           size="icon"
-          className="-mr-2 -mt-1.5 max-md:h-11 max-md:w-11"
-          aria-label={`Unfollow ${shortName(course.name)}`}
+          className="-mr-2 -mt-1"
+          aria-label={`Unfollow ${number}`}
           onClick={() => void unfollow(course.org_id)}
         >
-          <FiX size={16} />
+          <Icon name="close" />
         </Button>
       </div>
-      <div className="pl-[22px]">
-        {hasChoice(course.terms) ? (
-          <Button
-            variant={isUndecided(course) ? "neutral" : "quiet"}
-            size="sm"
-            className={`mt-1 max-md:h-11 ${isUndecided(course) ? "" : "-ml-3"}`}
-            aria-expanded={isOpen}
-            aria-controls={id}
-            aria-label={`${shortName(course.name)}: ${choiceOf(course)}`}
-            onClick={onToggle}
-          >
-            {choiceOf(course)}
-            <FiChevronDown aria-hidden size={16} className={isOpen ? "rotate-180" : ""} />
-          </Button>
-        ) : (
-          <p className="text-[13px] text-muted">{choiceOf(course)}</p>
-        )}
-      </div>
-      <div id={id} className={isOpen ? "pb-3 pt-3" : ""}>
+      {hasChoice(course.terms) ? (
+        <Button
+          variant={isUndecided(course) ? "outline" : "quiet"}
+          size="sm"
+          className={`mt-1.5 ${isUndecided(course) ? "" : "-ml-[11px]"}`}
+          aria-expanded={isOpen}
+          aria-controls={id}
+          aria-label={`${number}: ${choiceOf(course)}`}
+          onClick={onToggle}
+        >
+          {choiceOf(course)}
+          <Icon name="right" size={14} className={isOpen ? "-rotate-90" : "rotate-90"} />
+        </Button>
+      ) : (
+        <p className="mt-1 text-muted">{choiceOf(course)}</p>
+      )}
+      <div id={id} className={isOpen ? "pb-2 pt-3" : ""}>
         {isOpen && <SectionPicker orgId={course.org_id} terms={course.terms} />}
       </div>
     </li>
   );
 }
 
-function ClubRow({ club: { id, name, about, next } }: { club: ClubListing }) {
+function ClubRow({ club: { id, name, logo, about, next } }: { club: ClubListing }) {
   return (
-    <li className="flex items-start gap-3 py-2.5">
-      <div className="min-w-0 flex-1 break-words text-[13px] leading-5 text-muted">
-        <p className="text-[15px] font-medium leading-snug text-ink">{name}</p>
-        {about && <p className="line-clamp-2 text-ink">{about}</p>}
-        <p>
-          {next
-            ? `Next: ${next.title}, ${formatTimeRange(next.start_datetime, next.start_datetime, next.event_timezone, next.is_all_day)}`
-            : "Nothing scheduled"}
-        </p>
+    <li className="flex items-start gap-3 border-t border-line py-3">
+      <ClubLogo id={id} name={name} logo={logo} size={32} />
+      <div className="min-w-0 flex-1 break-words">
+        <p className="font-semibold">{name}</p>
+        {about && <p className="line-clamp-2 text-muted">{about}</p>}
+        {next && (
+          <p className="text-faint">
+            {`Next ${formatTimeRange(next.start_datetime, next.start_datetime, next.event_timezone, next.is_all_day)}`}
+          </p>
+        )}
       </div>
       <FollowButton orgId={id} name={name} />
     </li>
@@ -206,49 +201,55 @@ export default function Setup({ step }: { step: SetupStep }) {
       </>
     ),
     clubs: <ClubsStep />,
-    google: isGoogleConnected ? <p className="text-sm">Connected.</p> : <GoogleAccess />,
+    google: isGoogleConnected ? <p>Connected.</p> : <GoogleAccess />,
   };
 
   return (
     <div className="flex h-full flex-col">
-      <div className="min-h-0 flex-1 overflow-y-auto px-4 py-5 md:px-6">
-        <div className="flex h-8 items-center justify-between text-[13px] text-muted">
-          Step {index + 1} of {ORDER.length}
+      <div className="no-scrollbar min-h-0 flex-1 overflow-y-auto px-5 pb-5 pt-3.5 max-md:px-[18px]">
+        <div className="flex h-8 items-center justify-between text-faint max-md:h-11">
+          {index + 1} of {ORDER.length}
           {step !== "google" && (
-            <Button variant="quiet" size="sm" className="-mr-3" onClick={() => go("done")}>
+            <Button variant="faint" size="sm" className="-mr-[11px]" onClick={() => go("done")}>
               Skip setup
             </Button>
           )}
         </div>
-        <h1 ref={heading} tabIndex={-1} className="mt-1 text-xl font-medium outline-none">
+        <h1 ref={heading} tabIndex={-1} className="title mt-1 outline-none">
           {TITLES[step]}
         </h1>
-        <p className="mb-4 mt-1 text-sm text-muted">{HINTS[step]}</p>
-        {steps[step]}
+        {HINTS[step] && <p className="mt-1 text-muted">{HINTS[step]}</p>}
+        <div className="mt-4">{steps[step]}</div>
       </div>
-      <div className="flex flex-shrink-0 justify-end gap-2 border-t border-line px-4 py-3 md:px-6">
+      <div className="flex flex-shrink-0 gap-2 px-5 pb-[max(12px,env(safe-area-inset-bottom))] pt-3 max-md:px-[18px]">
         {index > 0 && (
-          <Button className="mr-auto max-md:h-11" onClick={() => go(ORDER[index - 1]!)}>
+          <Button variant="outline" size="lg" onClick={() => go(ORDER[index - 1]!)}>
             Back
           </Button>
         )}
         {step === "google" ? (
           <>
             <Button
-              variant={isGoogleConnected ? "primary" : "neutral"}
-              className="max-md:h-11"
+              variant={isGoogleConnected ? "primary" : "outline"}
+              size="lg"
+              className="flex-1"
               onClick={() => go("done")}
             >
               {isGoogleConnected ? "Done" : "Not now"}
             </Button>
             {!isGoogleConnected && (
-              <Button variant="primary" className="max-md:h-11" onClick={connectGoogle}>
+              <Button variant="primary" size="lg" className="flex-1" onClick={connectGoogle}>
                 Connect
               </Button>
             )}
           </>
         ) : (
-          <Button variant="primary" className="max-md:h-11" onClick={() => go(ORDER[index + 1]!)}>
+          <Button
+            variant="primary"
+            size="lg"
+            className="flex-1"
+            onClick={() => go(ORDER[index + 1]!)}
+          >
             Next
           </Button>
         )}

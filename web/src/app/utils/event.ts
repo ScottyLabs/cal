@@ -22,7 +22,7 @@ export type ListedEvent = Pick<
   | "org"
   | "org_type"
   | "source_url"
->;
+> & { /** Of the club that holds it. */ logo?: string | null };
 
 /** An event of a search or a list, until the calendar has loaded its week and knows more. */
 export function toSession(event: ListedEvent): Session {
@@ -41,6 +41,7 @@ export function toSession(event: ListedEvent): Session {
     location: event.location,
     host_id: hostId,
     host: event.org ?? "",
+    logo: event.logo,
     kind: section ? "class" : isCourse ? "help" : "event",
     repeats: null,
     going: false,

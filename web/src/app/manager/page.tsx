@@ -1,10 +1,10 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { FiChevronLeft } from "react-icons/fi";
-import TwoColumnLayout from "@components/TwoColumnLayout";
+import { PhoneAccount } from "@components/frame/Account";
+import Icon from "@components/ui/Icon";
 import { LoadError, Skeleton } from "@components/ui/States";
 import { useAuth } from "~/context/AuthContext";
 import { useIsMobile } from "../hooks/useIsMobile";
@@ -38,7 +38,7 @@ export default function ManagerPage() {
         orgs.filter((org) => managed.has(org.id)).sort((a, b) => a.name.localeCompare(b.name)),
       );
     } catch (error) {
-      console.error("Failed to load the clubs you manage:", error);
+      console.error("Failed to load what the person runs:", error);
       setFailed(true);
     }
   }, [router]);
@@ -49,79 +49,85 @@ export default function ManagerPage() {
 
   if (failed) {
     return (
-      <div className="px-4 py-5 md:px-6">
-        <LoadError onRetry={() => void load()}>Your clubs could not be loaded.</LoadError>
-      </div>
+      <Page>
+        <LoadError onRetry={() => void load()}>What you run could not be loaded.</LoadError>
+      </Page>
     );
   }
   if (!clubs) {
     return (
-      <div className="mx-auto max-w-3xl px-4 py-5 md:px-6">
-        <Skeleton className="mb-6 h-7 w-56" />
+      <Page>
+        <Skeleton className="h-7 w-56" />
         <ClubSkeleton />
-      </div>
+      </Page>
     );
   }
 
-  const requests = (
-    <Requests
-      onApproved={() => {
-        setApprovals(approvals + 1);
-        void load();
-      }}
-    />
-  );
   const isOnly = clubs.length === 1;
   const club = orgParam
     ? clubs.find((org) => org.id === Number(orgParam))
     : isOnly || !isMobile
       ? clubs[0]
       : undefined;
+  const hasList = clubs.length > 0 && !(isOnly && club);
+  // A phone has the list first, then one of them.
+  const isDetail = isMobile && hasList && orgParam !== null;
 
-  const content = club ? (
-    <ClubManager
-      // Someone approved is one of its people now.
-      key={`${club.id} ${approvals}`}
-      org={club}
-      onGone={() => {
-        if (clubs.length > 1) setClubs(clubs.filter((other) => other !== club));
-        router.replace(clubs.length > 1 ? "/manager" : "/");
-      }}
-    />
-  ) : (
-    <p className="px-4 py-5 text-sm text-muted md:px-6">
-      {clubs.length > 0
-        ? "You do not manage this club. Ask one of its admins to add you."
-        : "You do not manage any clubs."}
-    </p>
-  );
-
-  if (clubs.length === 0 || (isOnly && club)) {
-    return (
-      <div className="md:h-full md:overflow-y-auto">
-        {requests}
-        {/* Not a scroller of its own below the requests. */}
-        <div>{content}</div>
+  return (
+    <Page isDetail={isDetail}>
+      {!isDetail && (
+        <Requests
+          onApproved={() => {
+            setApprovals(approvals + 1);
+            void load();
+          }}
+        />
+      )}
+      <div className={hasList ? "md:grid md:grid-cols-[220px_minmax(0,1fr)] md:gap-11" : ""}>
+        {hasList && !isDetail && <ClubList clubs={clubs} selectedId={club?.id} />}
+        {(!hasList || !isMobile || isDetail) && (
+          <div className="min-w-0 max-w-3xl">
+            {club ? (
+              <ClubManager
+                // Someone approved is one of its people now.
+                key={`${club.id} ${approvals}`}
+                org={club}
+                onGone={() => {
+                  if (clubs.length > 1) setClubs(clubs.filter((other) => other !== club));
+                  router.replace(clubs.length > 1 ? "/manager" : "/");
+                }}
+              />
+            ) : (
+              <p className="text-muted">
+                {clubs.length > 0
+                  ? "You do not run this one. Ask one of its admins to add you."
+                  : "You do not run a club or course."}
+              </p>
+            )}
+          </div>
+        )}
       </div>
-    );
-  }
-  const list = (
-    <>
-      {requests}
-      <ClubList clubs={clubs} selectedId={club?.id} />
-    </>
+    </Page>
   );
-  if (!isMobile) return <TwoColumnLayout leftContent={list} rightContent={content} />;
-  if (!orgParam) return list;
+}
+
+function Page({ isDetail = false, children }: { isDetail?: boolean; children: ReactNode }) {
   return (
     <>
-      <Link
-        href="/manager"
-        className="flex min-h-11 items-center gap-1 px-3 pt-2 text-sm text-muted"
-      >
-        <FiChevronLeft size={16} /> All clubs
-      </Link>
-      {content}
+      <header className="sticky top-0 z-10 flex h-[60px] items-center border-b border-line bg-surface px-[22px] max-md:h-14 max-md:pl-[18px] max-md:pr-2">
+        {isDetail ? (
+          <Link
+            href="/manager"
+            className="-ml-1 mr-auto flex h-10 items-center gap-1.5 font-semibold"
+          >
+            <Icon name="left" /> Manage
+          </Link>
+        ) : (
+          <h1 className="title mr-auto max-md:text-[26px]">Manage</h1>
+        )}
+        <PhoneAccount />
+      </header>
+      <div className="px-[22px] pb-10 pt-6 max-md:px-[18px] max-md:pt-5">{children}</div>
     </>
   );
 }

@@ -1,0 +1,71 @@
+import type { Club, Course } from "../../utils/types";
+import type { SearchResults } from "../../utils/api/search";
+import { shortName } from "../../utils/api/organizations";
+import { formatDay, formatStart } from "../../utils/calendarUtils";
+import { addDays, dayKey } from "../../utils/days";
+import { type ListedEvent, toSession } from "../../utils/event";
+import { type Open, openOf } from "../../utils/open";
+import { endOf, hasHours, type Session, startOf } from "../../utils/session";
+import { weekday } from "../calendar/DayNumber";
+
+/** One line of the search. */
+export type Option = {
+  to: Open;
+  /** Whose number or logo it starts with. */
+  host: { id: number; name: string; logo?: string | null };
+  title: string;
+  /** At the end of the line: what it is, or when. */
+  note: string;
+};
+
+/** "Sun 11:30 AM" in the coming days, then "Jan 28, 6:30 PM". What has been going on for days says until when. */
+function whenOf(session: Session) {
+  const start = startOf(session);
+  const monthDay = (date: Date) => formatDay(date).replace(/^\w+, /u, "");
+  const isSoon = start.getTime() < addDays(new Date(), 6).getTime();
+  if (hasHours(session)) {
+    return `${isSoon ? weekday(start) : `${monthDay(start)},`} ${formatStart(start)}`;
+  }
+  // It ends at midnight after its last day.
+  const last = new Date(endOf(session).getTime() - 1);
+  if (start < new Date() && dayKey(last) !== dayKey(start)) return `Until ${monthDay(last)}`;
+  return isSoon ? weekday(start) : monthDay(start);
+}
+
+const courseOption = (id: number, name: string): Option => {
+  const number = shortName(name);
+  return {
+    to: { kind: "course", number },
+    host: { id, name },
+    title: name.slice(number.length + 1),
+    note: "Course",
+  };
+};
+
+const clubOption = (id: number, name: string, logo: string | null): Option => ({
+  to: { kind: "club", id },
+  host: { id, name, logo },
+  title: name,
+  note: "Club",
+});
+
+function eventOption(event: ListedEvent): Option {
+  const session = toSession(event);
+  return {
+    to: openOf(session),
+    host: { id: session.host_id, name: session.host, logo: session.logo },
+    title: session.title,
+    note: whenOf(session),
+  };
+}
+
+export const ownOptions = (courses: Course[], clubs: Club[]): Option[] => [
+  ...courses.map(({ org_id, name }) => courseOption(org_id, name)),
+  ...clubs.map(({ org_id, name, logo }) => clubOption(org_id, name, logo)),
+];
+
+export const foundOptions = ({ courses, clubs, events }: SearchResults): Option[] => [
+  ...courses.map(({ id, number, name }) => courseOption(id, `${number} ${name}`)),
+  ...events.map(eventOption),
+  ...clubs.map(({ id, name, logo }) => clubOption(id, name, logo)),
+];

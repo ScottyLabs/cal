@@ -1,5 +1,5 @@
 import { FiCheck } from "react-icons/fi";
-import { GoButton } from "@components/EventRow";
+import GoButton from "@components/GoButton";
 import Place from "@components/Place";
 import Button from "@components/ui/Button";
 import { useCalendar } from "~/context/CalendarContext";

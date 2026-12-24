@@ -222,6 +222,19 @@ def test_choosing_keeps_the_courses_in_the_order_they_were_added(
     ]
 
 
+def test_a_club_comes_with_its_logo(client, bearer, org_factory, schedule):
+    club = org_factory(name="Origami Club", type="CLUB")
+    club.logo_url = "https://logo.test"
+    schedule_id = schedule(club)
+
+    response = client.get(
+        f"/api/schedule/?schedule_id={schedule_id}", headers=bearer(**ALICE)
+    )
+    assert response.get_json()["clubs"] == [
+        {"org_id": club.id, "name": "Origami Club", "logo": "https://logo.test"}
+    ]
+
+
 def test_bad_choices_change_nothing(db, add_course, schedule, choose, load):
     org = add_course("A", "B")
     schedule_id = schedule(org)
