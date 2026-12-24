@@ -100,7 +100,10 @@ def calendar_status():
 
 @google_bp.route("/sync", methods=["POST"])
 def sync():
-    """Makes the CMUCal calendar in Google equal to what the student goes to in {"schedule_id"}, by default the first schedule."""
+    """Makes the CMUCal calendar in Google equal to what the student goes to in one schedule.
+
+    That is the one they last changed something in, so that only looking at another one leaves Google alone: {"schedule_id", "changed"}.
+    """
     data = request.get_json(silent=True)
     if not isinstance(data, dict):
         return jsonify({"error": "Body must be a JSON object"}), 400
@@ -122,6 +125,12 @@ def sync():
         schedule = find_user_schedule(db, user, data.get("schedule_id"))
         if not schedule:
             return jsonify({"error": "Schedule not found"}), 404
+        kept = user.google_schedule_id and find_user_schedule(
+            db, user, user.google_schedule_id
+        )
+        if kept and not data.get("changed"):
+            schedule = kept
+        user.google_schedule_id = schedule.id
         try:
             counts = sync_google_calendar(db, creds, user, schedule_going(db, schedule))
         finally:

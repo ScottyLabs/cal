@@ -8,6 +8,7 @@ from sqlalchemy import or_, select, tuple_
 
 from app.api.schedule import CAMPUS_TZ, find_user_schedule
 from app.models.going import (
+    HAS_RULE,
     day_of,
     go_every_time,
     go_on_day,
@@ -64,7 +65,7 @@ def _repeats(db, rows) -> dict[int, str]:
     for org_id, title, start, timezone in db.execute(
         select(
             Event.org_id, Event.title, Event.start_datetime, Event.event_timezone
-        ).where(tuple_(Event.org_id, Event.title).in_(set(titles.values())))
+        ).where(tuple_(Event.org_id, Event.title).in_(set(titles.values())), ~HAS_RULE)
     ):
         dates[org_id, title].add(day_of(start, timezone))
     for event_id, title in titles.items():

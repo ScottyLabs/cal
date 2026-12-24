@@ -1,5 +1,11 @@
 import { coursePath, shortName } from "./api/organizations";
+import dayjs from "dayjs";
+import timezone from "dayjs/plugin/timezone";
+import utc from "dayjs/plugin/utc";
 import { groupBy } from "./helpers";
+
+dayjs.extend(utc);
+dayjs.extend(timezone);
 
 /** One event on one date, as the calendar API returns it. */
 export type Session = {
@@ -31,6 +37,19 @@ export type Session = {
 export type Lens = "courses" | "clubs" | "events" | { host: number };
 
 const DAY = 24 * 3600_000;
+
+/** An all-day event is on the same day everywhere, so it gets the midnights of the person looking. */
+export function onSameDay(session: Session): Session {
+  if (!session.all_day) return session;
+  const local = (date: string) =>
+    new Date(dayjs(date).tz(session.timezone).format("YYYY-MM-DDTHH:mm:ss")).toISOString();
+  return {
+    ...session,
+    start: local(session.start),
+    end: local(session.end),
+    timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+  };
+}
 
 export const keyOf = (session: Session) => `${session.event_id}/${session.start}`;
 
@@ -144,7 +163,8 @@ const isSameSeries = (a: Session, b: Session) =>
 /** The sessions as they will be once the API has made the change to `target`. */
 export function withChange(sessions: Session[], target: Session, { day, going }: Change) {
   return sessions.map((session) => {
-    if (day && target.repeats) {
+    // What was found by a search does not say whether it repeats.
+    if (day && (target.repeats || session.repeats)) {
       return session.event_id === target.event_id && session.day === day
         ? { ...session, going }
         : session;

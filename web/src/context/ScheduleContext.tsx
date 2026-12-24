@@ -193,6 +193,8 @@ export const ScheduleProvider = ({ children }: { children: ReactNode }) => {
     };
     toast({ message: `Unfollowed ${name}`, action: { label: "Undo", onClick: () => void undo() } });
     await removal;
+    // The calendar can have been loaded while the course or club was still in the schedule.
+    await load();
   };
 
   return (

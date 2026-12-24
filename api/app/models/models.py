@@ -248,6 +248,8 @@ class User(Base):
     fname: Mapped[Optional[str]] = mapped_column(Text)
     lname: Mapped[Optional[str]] = mapped_column(Text)
     calendar_id: Mapped[Optional[str]] = mapped_column(Text)
+    # The schedule that Google Calendar has. It can be deleted since.
+    google_schedule_id: Mapped[Optional[int]] = mapped_column(BigInteger)
 
     admins: Mapped[List["Admin"]] = relationship("Admin", back_populates="user")
     schedules: Mapped[List["Schedule"]] = relationship(

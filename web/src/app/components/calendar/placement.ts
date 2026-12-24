@@ -1,4 +1,5 @@
-import { hasHours, isLecture, type Session } from "../../utils/session";
+import { dayKey } from "../../utils/days";
+import { hasHours, isLecture, type Session, startOf } from "../../utils/session";
 import { groupBy } from "../../utils/helpers";
 
 /** Something in one column of the week. Minutes count from midnight. */
@@ -114,6 +115,12 @@ export function layoutDay(sessions: Session[], day: Date): { blocks: Block[]; ra
   });
   return { blocks: blocks.sort((a, b) => a.start - b.start), rails };
 }
+
+/** What a month lists under a day: what goes on all day, then what starts then. */
+export const sessionsOn = (sessions: Session[], day: Date) => [
+  ...allDayOn(sessions, day),
+  ...sessions.filter((s) => hasHours(s) && dayKey(startOf(s)) === dayKey(day)),
+];
 
 /** What has no hours, for the row above them. A sale that runs for weeks is only there for those who go. */
 export function allDayOn(sessions: Session[], day: Date) {

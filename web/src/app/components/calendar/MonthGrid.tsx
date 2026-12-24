@@ -1,9 +1,9 @@
-import { useMemo } from "react";
 import { useSessionColor } from "../../hooks/useOrgColors";
 import { formatDay } from "../../utils/calendarUtils";
 import { dayKey } from "../../utils/days";
 import { keyOf, type Session, startOf } from "../../utils/session";
 import DayNumber, { weekday } from "./DayNumber";
+import { sessionsOn } from "./placement";
 import SessionBlock from "./SessionBlock";
 
 const FITS = 3;
@@ -35,8 +35,6 @@ type Props = { days: Date[]; month: number; sessions: Session[]; onDay: (day: Da
 
 /** Six weeks. What the person goes to comes first in a day; phones have dots in place of names. */
 export default function MonthGrid({ days, month, sessions, onDay }: Props) {
-  const lists = useMemo(() => byDay(sessions), [sessions]);
-
   return (
     <div className="flex h-full flex-col">
       <div className="flex">
@@ -51,9 +49,7 @@ export default function MonthGrid({ days, month, sessions, onDay }: Props) {
       </div>
       <div className="grid min-h-0 flex-1 grid-cols-7 grid-rows-6 md:border-l md:border-line/75">
         {days.map((day) => {
-          const list = [...(lists.get(dayKey(day)) ?? [])].sort(
-            (a, b) => Number(b.going) - Number(a.going),
-          );
+          const list = sessionsOn(sessions, day).sort((a, b) => Number(b.going) - Number(a.going));
           const shown = list.length > FITS + 1 ? list.slice(0, FITS) : list;
           return (
             <div

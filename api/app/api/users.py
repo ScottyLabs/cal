@@ -5,6 +5,7 @@ from flask import Blueprint, g, jsonify, request
 
 from app.models.admin import get_categories_for_admin_user, get_role
 from app.models.category import join_org_and_to_dict
+from app.models.going import forget_class_dates
 from app.models.models import Feedback, Schedule
 from app.models.schedule import create_schedule, delete_schedule
 from app.models.schedule_org import create_schedule_org, remove_schedule_org
@@ -139,10 +140,12 @@ def remove_org_from_schedule():
         org_id = data.get("org_id")
         if not schedule_id or not org_id:
             return jsonify({"error": "Missing schedule_id or org_id"}), 400
-        if _owned_schedule(db, schedule_id) is None:
+        schedule = _owned_schedule(db, schedule_id)
+        if schedule is None:
             return jsonify({"error": "Schedule not found"}), 404
 
         success = remove_schedule_org(db, schedule_id=schedule_id, org_id=org_id)
+        forget_class_dates(db, schedule.user_id, org_id)
         db.commit()
         if success:
             return jsonify(

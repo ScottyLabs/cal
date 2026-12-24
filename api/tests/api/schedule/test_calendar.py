@@ -2,7 +2,7 @@ from datetime import timedelta
 
 import pytest
 
-from app.models.models import GoingDate
+from app.models.models import Event, EventOccurrence, GoingDate, UserSavedEvent
 
 from ..conftest import ALICE, BOB
 from .conftest import NOW
@@ -230,3 +230,111 @@ def test_a_course_that_is_not_followed_is_there_when_asked_for(
     assert calendar(schedule_id) == []
     asked = calendar(schedule_id, course_id=org.id)
     assert {(s["section"], s["going"]) for s in asked} == {("A", False), ("B", False)}
+
+
+@pytest.fixture
+def posted(db, org_factory, event_factory, occurrence_factory):
+    """A meeting that a club posts date by date, today and in a week."""
+    club = org_factory(name="KGB", type="CLUB")
+
+    def post(week):
+        start = NOW + timedelta(weeks=week)
+        event = event_factory(org=club, title="Meeting", start_datetime=start)
+        occurrence_factory(event.id, start)
+        return event
+
+    events = [post(0), post(1)]
+    db.commit()
+    return events
+
+
+def test_an_answer_stays_when_the_event_moves_to_another_day(
+    schedule, calendar, go, posted, db
+):
+    schedule_id = schedule()
+    event = posted[0]
+    go(schedule_id, (event.id, DAY, True))
+
+    event.start_datetime += timedelta(days=1)
+    db.query(EventOccurrence).filter_by(event_id=event.id).update(
+        {"start_datetime": event.start_datetime, "end_datetime": event.start_datetime}
+    )
+    db.commit()
+
+    assert [s["going"] for s in calendar(schedule_id)] == [True, False]
+    tomorrow = (NOW + timedelta(days=1)).date().isoformat()
+    go(schedule_id, (event.id, tomorrow, False))
+    assert [s["going"] for s in calendar(schedule_id)] == [False, False]
+    assert db.query(GoingDate).count() == 0
+
+
+def test_every_time_leaves_out_a_series_of_the_same_name(
+    schedule,
+    calendar,
+    go,
+    posted,
+    db,
+    recurrence_rule_factory,
+    event_factory,
+    occurrence_factory,
+):
+    schedule_id = schedule()
+    series = event_factory(
+        org=posted[0].org, title="Meeting", start_datetime=NOW, location="Online"
+    )
+    recurrence_rule_factory(event_id=series.id)
+    occurrence_factory(series.id, NOW)
+    db.commit()
+
+    def going():
+        return {s["event_id"] for s in calendar(schedule_id) if s["going"]}
+
+    go(schedule_id, (posted[0].id, None, True))
+    assert going() == {event.id for event in posted}
+    go(schedule_id, (series.id, None, True), (series.id, None, False))
+    assert going() == {event.id for event in posted}
+
+
+def test_the_last_date_of_a_meeting_can_be_left(schedule, calendar, go, posted, db):
+    schedule_id = schedule()
+    go(schedule_id, (posted[0].id, None, True))
+    db.delete(posted[1])
+    db.commit()
+
+    assert go(schedule_id, (posted[0].id, DAY, False)).status_code == 204
+    assert [s["going"] for s in calendar(schedule_id)] == [False]
+
+
+def test_a_class_saved_by_an_early_version_is_not_gone_to(
+    add_course, occurrences, schedule, alice, choose, calendar, db
+):
+    org = add_course("A", "B")
+    schedule_id = schedule(org)
+    occurrences()
+    old = db.query(Event).filter_by(title="15122 A").one()
+    db.add(UserSavedEvent(user_id=alice.id, event_id=old.id))
+    db.commit()
+
+    choose(schedule_id, org, "B")
+
+    going = {s["section"]: s["going"] for s in calendar(schedule_id)}
+    assert going == {"A": False, "B": True}
+
+
+def test_unfollowing_a_course_forgets_a_class_moved_for_one_week(
+    add_course, occurrences, schedule, choose, calendar, go, client, bearer, db
+):
+    org = add_course("A", "B")
+    schedule_id = schedule(org)
+    occurrences()
+    choose(schedule_id, org, "A")
+    b = next(s for s in calendar(schedule_id) if s["section"] == "B")
+    go(schedule_id, (b["event_id"], b["day"], True))
+
+    client.post(
+        "/api/users/remove_org_from_schedule",
+        json={"schedule_id": schedule_id, "org_id": org.id},
+        headers=bearer(**ALICE),
+    )
+
+    assert calendar(schedule_id) == []

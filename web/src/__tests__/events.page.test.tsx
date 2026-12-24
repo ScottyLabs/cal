@@ -221,8 +221,8 @@ it("shows what overlaps, and goes", async () => {
   expect(row).not.toHaveTextContent("Overlaps");
   await waitFor(() =>
     expect(api.put).toHaveBeenCalledWith("/calendar/going", {
-      schedule_id: null,
-      changes: [{ event_id: campus[1]!.event_id, going: true }],
+      schedule_id: 1,
+      changes: [{ event_id: campus[1]!.event_id, day: campus[1]!.day, going: true }],
     }),
   );
 });

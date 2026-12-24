@@ -63,11 +63,15 @@ def upgrade() -> None:
 
     op.add_column("organizations", sa.Column("website", sa.Text(), nullable=True))
     op.add_column("organizations", sa.Column("join_url", sa.Text(), nullable=True))
+    op.add_column(
+        "users", sa.Column("google_schedule_id", sa.BigInteger(), nullable=True)
+    )
     op.add_column("synced_events", sa.Column("fingerprint", sa.Text(), nullable=True))
 
 
 def downgrade() -> None:
     op.drop_column("synced_events", "fingerprint")
+    op.drop_column("users", "google_schedule_id")
     op.drop_column("organizations", "join_url")
     op.drop_column("organizations", "website")
     op.drop_table("going_titles")

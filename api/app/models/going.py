@@ -4,14 +4,16 @@ from dataclasses import dataclass
 from datetime import date, datetime
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import and_, delete, inspect, select
-from sqlalchemy.orm import Session, joinedload
+from sqlalchemy import and_, delete, exists, or_, select
+from sqlalchemy.orm import Session, contains_eager
 
 from app.models.models import (
+    CalendarSource,
     Event,
     EventOccurrence,
     GoingDate,
     GoingTitle,
+    RecurrenceRule,
     Schedule,
     ScheduleOrg,
     UserSavedEvent,
@@ -37,8 +39,8 @@ class Going:
     series: set[int]
     # Those of them that are one date of a meeting gone to every time.
     by_title: set[int]
-    # Single dates that differ from that: (event id, day) -> going.
-    dates: dict[tuple[int, date], bool]
+    # Single dates that differ from that: (event id, day) -> going. The day is None for an event with one date, which can move to another day.
+    dates: dict[tuple[int, date | None], bool]
 
     @property
     def event_ids(self) -> set[int]:
@@ -47,18 +49,32 @@ class Going:
         }
 
     def on(self, event_id: int, day: date) -> bool:
-        return self.dates.get((event_id, day), event_id in self.series)
+        for key in ((event_id, day), (event_id, None)):
+            if key in self.dates:
+                return self.dates[key]
+        return event_id in self.series
 
     def skipped_days(self, event_id: int) -> set[date]:
         return {
-            day for (id_, day), on in self.dates.items() if id_ == event_id and not on
+            day
+            for (id_, day), on in self.dates.items()
+            if id_ == event_id and day and not on
         }
+
+
+HAS_RULE = exists().where(RecurrenceRule.event_id == Event.id)
 
 
 def load_going(db: Session, user_id: int, section_events: set[int]) -> Going:
     """`section_events`: those of the chosen class sections, from schedule_sections."""
+    # The app once saved classes like this too. Now the chosen sections say which ones are gone to.
     added = db.scalars(
-        select(UserSavedEvent.event_id).where(UserSavedEvent.user_id == user_id)
+        select(UserSavedEvent.event_id)
+        .join(Event, Event.id == UserSavedEvent.event_id)
+        .where(
+            UserSavedEvent.user_id == user_id,
+            Event.source_url.is_distinct_from(SOC_SOURCE_URL),
+        )
     )
     by_title = set(
         db.scalars(
@@ -69,21 +85,28 @@ def load_going(db: Session, user_id: int, section_events: set[int]) -> Going:
                     GoingTitle.org_id == Event.org_id, GoingTitle.title == Event.title
                 ),
             )
-            .where(GoingTitle.user_id == user_id)
+            .where(GoingTitle.user_id == user_id, ~HAS_RULE)
         )
     )
-    dates = db.scalars(select(GoingDate).where(GoingDate.user_id == user_id))
+    dates = db.execute(
+        select(GoingDate.event_id, GoingDate.day, GoingDate.going, HAS_RULE)
+        .join(Event, Event.id == GoingDate.event_id)
+        .where(GoingDate.user_id == user_id)
+    )
     return Going(
         section_events | set(added) | by_title,
         by_title,
-        {(d.event_id, d.day): d.going for d in dates},
+        {
+            (event_id, day if repeats else None): going
+            for event_id, day, going, repeats in dates
+        },
     )
 
 
 def same_title(event: Event):
     """Selects the ids of the events that are dates of the same meeting, this one included."""
     return select(Event.id).where(
-        Event.org_id == event.org_id, Event.title == event.title
+        Event.org_id == event.org_id, Event.title == event.title, ~HAS_RULE
     )
 
 
@@ -101,8 +124,13 @@ def schedule_going(db: Session, schedule: Schedule) -> Going:
 def going_occurrences(db: Session, going: Going) -> list[EventOccurrence]:
     occurrences = (
         db.query(EventOccurrence)
-        .filter(EventOccurrence.event_id.in_(going.event_ids))
-        .options(joinedload(EventOccurrence.event))
+        .join(EventOccurrence.event)
+        .outerjoin(CalendarSource, Event.calendar_source_id == CalendarSource.id)
+        .filter(
+            EventOccurrence.event_id.in_(going.event_ids),
+            or_(Event.calendar_source_id.is_(None), CalendarSource.active),
+        )
+        .options(contains_eager(EventOccurrence.event))
         .order_by(EventOccurrence.start_datetime, EventOccurrence.id)
     )
     return [
@@ -122,28 +150,24 @@ def go_every_time(db: Session, schedule: Schedule, event: Event, going: bool) ->
         )
         return
 
-    forget_dates = delete(GoingDate).where(GoingDate.user_id == schedule.user_id)
-    if repeats_by_title(db, event):
-        dates = same_title(event)
-        db.execute(forget_dates.where(GoingDate.event_id.in_(dates)))
+    user_id = schedule.user_id
+    ids = [event.id] if event.recurrence_rules else same_title(event)
+    for row in (GoingDate, UserSavedEvent):
+        db.execute(delete(row).where(row.user_id == user_id, row.event_id.in_(ids)))
+    if not event.recurrence_rules:
         db.execute(
-            delete(UserSavedEvent).where(
-                UserSavedEvent.user_id == schedule.user_id,
-                UserSavedEvent.event_id.in_(dates),
+            delete(GoingTitle).where(
+                GoingTitle.user_id == user_id,
+                GoingTitle.org_id == event.org_id,
+                GoingTitle.title == event.title,
             )
         )
-        row = GoingTitle(
-            user_id=schedule.user_id, org_id=event.org_id, title=event.title
-        )
+    if not going:
+        return
+    if repeats_by_title(db, event):
+        db.add(GoingTitle(user_id=user_id, org_id=event.org_id, title=event.title))
     else:
-        db.execute(forget_dates.where(GoingDate.event_id == event.id))
-        row = UserSavedEvent(user_id=schedule.user_id, event_id=event.id)
-
-    existing = db.get(type(row), inspect(row).mapper.primary_key_from_instance(row))
-    if going and not existing:
-        db.add(row)
-    elif existing and not going:
-        db.delete(existing)
+        db.add(UserSavedEvent(user_id=user_id, event_id=event.id))
 
 
 def go_on_day(
@@ -152,7 +176,13 @@ def go_on_day(
     is_class = event.source_url == SOC_SOURCE_URL
     sections = schedule_sections(db, schedule)[0] if is_class else set()
     usually = event.id in load_going(db, schedule.user_id, sections).series
-    change = db.get(GoingDate, (schedule.user_id, event.id, day))
+    of_event = select(GoingDate).where(
+        GoingDate.user_id == schedule.user_id, GoingDate.event_id == event.id
+    )
+    # What was said about an event with one date stays true when it moves.
+    change = db.scalar(
+        of_event.where(GoingDate.day == day) if event.recurrence_rules else of_event
+    )
     if going == usually:
         if change:
             db.delete(change)
@@ -162,6 +192,18 @@ def go_on_day(
         db.add(
             GoingDate(user_id=schedule.user_id, event_id=event.id, day=day, going=going)
         )
+
+
+def forget_class_dates(db: Session, user_id: int, org_id: int) -> None:
+    """A class moved for one week was moved from a section that is no longer the one."""
+    in_course = select(Event.id).where(
+        Event.org_id == org_id, Event.source_url == SOC_SOURCE_URL
+    )
+    db.execute(
+        delete(GoingDate).where(
+            GoingDate.user_id == user_id, GoingDate.event_id.in_(in_course)
+        )
+    )
 
 
 def choose_section(
@@ -179,13 +221,5 @@ def choose_section(
         [] if name is None else pick_section(sections, picked.get(semester, []), name)
     )
     link.sections = {**picked, semester: picks}
-    # A date moved to another section was moved from the section chosen before.
-    in_course = select(Event.id).where(
-        Event.org_id == org_id, Event.source_url == SOC_SOURCE_URL
-    )
-    db.execute(
-        delete(GoingDate).where(
-            GoingDate.user_id == schedule.user_id, GoingDate.event_id.in_(in_course)
-        )
-    )
+    forget_class_dates(db, schedule.user_id, org_id)
     return picks

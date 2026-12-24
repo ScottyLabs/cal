@@ -17,6 +17,7 @@ from app.models.models import (
     GoingTitle,
     Organization,
     RecurrenceExdate,
+    Schedule,
     SyncedEvent,
     User,
     UserSavedEvent,
@@ -49,11 +50,12 @@ def sync(client, google, bearer, db):
     """Syncs and answers (added, updated, removed)."""
     connect(client)
 
-    def post(schedule_id=None, status=200):
+    def post(schedule_id=None, status=200, changed=False):
         db.commit()
         response = client.post(
             "/api/google/sync",
-            json={"schedule_id": schedule_id} if schedule_id else {},
+            json={"changed": changed}
+            | ({"schedule_id": schedule_id} if schedule_id else {}),
             headers=bearer(**ALICE),
         )
         assert response.status_code == status, response.get_json()
@@ -407,6 +409,93 @@ def test_rows_from_before_fingerprints_are_brought_up_to_date(
     assert [(e["id"], e["summary"]) for e in google.events] == [("one", "Meeting")]
     assert db.query(SyncedEvent).one().fingerprint
     assert sync() == (0, 0, 0)
+
+
+@pytest.fixture
+def early_copy(alice, google, db):
+    """A copy in Google that an early version made."""
+    alice.calendar_id = "calendar"
+    google.calendars["calendar"] = {}
+
+    def add(event):
+        copy = {"id": "old", "summary": "My own title", "start": {}, "end": {}}
+        google.calendars["calendar"]["old"] = copy
+        db.add(
+            SyncedEvent(
+                user_id=alice.id,
+                local_event_id=str(event.id),
+                google_event_id="old",
+                title=event.title,
+                start=event.start_datetime.isoformat(),
+                end=event.end_datetime.isoformat(),
+            )
+        )
+        db.commit()
+
+    return add
+
+
+def test_what_the_student_wrote_on_an_early_copy_stays_until_the_event_changes(
+    schedule, meeting, go, sync, google, early_copy
+):
+    schedule()
+    event = meeting(week(-1))
+    go(event)
+    early_copy(event)
+
+    assert sync() == (0, 0, 0)
+    assert google.events[0]["summary"] == "My own title"
+
+    event.location = "DH 2210"
+    assert sync() == (0, 1, 0)
+    assert google.events[0]["location"] == "DH 2210"
+
+
+def test_an_early_copy_of_a_deleted_event_is_removed(
+    schedule, meeting, sync, google, early_copy, db
+):
+    schedule()
+    event = meeting(week(-3))
+    early_copy(event)
+    db.query(Event).filter_by(id=event.id).delete()
+
+    assert sync() == (0, 0, 1)
+    assert google.events == []
+
+
+def test_google_has_the_schedule_that_was_changed_last(
+    add_course, build, schedule, choose, sync, google, db
+):
+    org = add_course("A", "B")
+    for event in db.query(Event).all():
+        build(event)
+    fall, spring = schedule(org), schedule(org)
+    choose(fall, org, "A")
+    choose(spring, org, "B")
+
+    assert sync(fall) == (1, 0, 0)
+    # Only looked at.
+    assert sync(spring) == (0, 0, 0)
+    assert sync(spring, changed=True) == (1, 0, 1)
+    assert sync(fall) == (0, 0, 0)
+
+    db.query(Schedule).filter_by(id=spring).delete()
+    assert sync(fall) == (1, 0, 1)
+
+
+def test_a_calendar_that_is_switched_off_leaves_google(
+    schedule, event_factory, occurrence_factory, calendar_source_factory, go, sync, db
+):
+    schedule()
+    source = calendar_source_factory()
+    event = event_factory(title="Talk", start_datetime=START)
+    event.calendar_source_id = source.id
+    occurrence_factory(event.id, START)
+    go(event)
+    assert sync() == (1, 0, 0)
+
+    source.active = False
+    assert sync() == (0, 0, 1)
 
 
 def test_a_batch_that_google_does_in_part_is_finished(

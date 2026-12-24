@@ -60,3 +60,17 @@ it("brings a course back with its sections when unfollowing is undone", async ()
     ]),
   );
 });
+
+it("loads the schedule again once a course is really gone", async () => {
+  let finish = () => {};
+  vi.mocked(removeOrgFromSchedule).mockReturnValue(new Promise((resolve) => (finish = resolve)));
+  render(
+    <Providers>
+      <Courses />
+    </Providers>,
+  );
+  fireEvent.click(await screen.findByRole("button", { name: "Unfollow 15-122 Principles" }));
+  const before = vi.mocked(getSchedule).mock.calls.length;
+  finish();
+  await waitFor(() => expect(getSchedule).toHaveBeenCalledTimes(before + 1));
+});

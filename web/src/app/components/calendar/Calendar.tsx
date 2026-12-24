@@ -12,7 +12,8 @@ import { isVisible } from "../../utils/session";
 import Button from "../ui/Button";
 import { LoadError } from "../ui/States";
 import DayNumber, { isToday, weekday } from "./DayNumber";
-import MonthGrid, { byDay, Dots } from "./MonthGrid";
+import MonthGrid, { Dots } from "./MonthGrid";
+import { sessionsOn } from "./placement";
 import TimeGrid from "./TimeGrid";
 
 const VIEWS = ["day", "week", "month"] as const;
@@ -85,7 +86,7 @@ export default function Calendar() {
       ),
     [sessions, lens, followed, hidden, showHelp, selected],
   );
-  const going = useMemo(() => byDay(visible.filter((session) => session.going)), [visible]);
+  const going = useMemo(() => visible.filter((session) => session.going), [visible]);
 
   const shownDays = view === "day" ? [day] : days;
   const isEmpty = useMemo(() => {
@@ -194,7 +195,7 @@ export default function Calendar() {
               >
                 {weekday(date)}
                 <DayNumber date={date} selected={isShown} className="h-8 min-w-8 text-base" />
-                <Dots sessions={going.get(dayKey(date))} />
+                <Dots sessions={sessionsOn(going, date)} />
               </button>
             );
           })}

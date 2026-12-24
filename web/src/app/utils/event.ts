@@ -1,6 +1,6 @@
 import type { EventType } from "../types/EventType";
 import { isPlace } from "../components/LocationLink";
-import type { Session } from "./session";
+import { onSameDay, type Session } from "./session";
 
 export const isFromCatalog = (event: Pick<EventType, "source_url">) =>
   !!event.source_url?.includes("/SOCServlet/");
@@ -30,7 +30,7 @@ export function toSession(event: ListedEvent): Session {
   const section = isFromCatalog(event) ? event.title.replace(/^\d+ /, "") : undefined;
   const timezone = event.event_timezone ?? "America/New_York";
   const hostId = Number(event.org_id);
-  return {
+  return onSameDay({
     event_id: event.id,
     day: new Date(event.start_datetime).toLocaleDateString("en-CA", { timeZone: timezone }),
     title: event.title,
@@ -47,7 +47,7 @@ export function toSession(event: ListedEvent): Session {
     every: false,
     section,
     ...(isCourse && !section && { course_id: hostId }),
-  };
+  });
 }
 
 /** Google Calendar feeds send HTML descriptions; the rest are plain text. */

@@ -2,8 +2,11 @@ import { describe, expect, test } from "vitest";
 import { layoutDay } from "~/app/components/calendar/placement";
 import {
   isVisible,
+  onSameDay,
   otherTimes,
   overlapOf,
+  startOf,
+  endOf,
   type Session,
   type Visibility,
   withChange,
@@ -189,4 +192,16 @@ describe("a day", () => {
     expect(layoutDay(all, FRIDAY).blocks).toMatchObject([{ start: 22 * 60, end: 24 * 60 }]);
     expect(layoutDay(all, new Date(2027, 1, 6)).blocks).toMatchObject([{ start: 0, end: 120 }]);
   });
+});
+
+test("an all-day event is on its own days wherever the person is", () => {
+  const event = onSameDay(
+    session(9, 0, 1, {
+      all_day: true,
+      start: "2027-02-10T05:00:00+00:00",
+      end: "2027-02-12T05:00:00+00:00",
+    }),
+  );
+  expect(startOf(event)).toEqual(new Date(2027, 1, 10));
+  expect(endOf(event)).toEqual(new Date(2027, 1, 12));
 });

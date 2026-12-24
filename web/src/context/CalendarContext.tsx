@@ -60,7 +60,7 @@ const HIDE_HELP = "hideHelp";
 const SYNC_AFTER = 1500;
 
 const toChange = ({ session, going, every }: Step): Change =>
-  every || !session.repeats
+  every
     ? { event_id: session.event_id, going }
     : { event_id: session.event_id, day: session.day, going };
 
@@ -82,8 +82,10 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
   // The last request for each range. A change empties it, so that an answer from before it is thrown away.
   const requests = useRef<Record<string, object>>({});
   const saving = useRef(Promise.resolve());
+  const opened = useRef<number | null>(null);
   const [saves, setSaves] = useState(0);
   const ready = !loading && !failed;
+  const hasSchedule = ready && !!currentScheduleId && currentScheduleId > 0;
   // The page of a course that is not followed shows its sections too.
   const visited = typeof lens === "object" && !followed.has(lens.host) ? lens.host : undefined;
 
@@ -126,17 +128,25 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
   );
 
   useEffect(() => {
-    if (!isGoogleConnected || !ready || !currentScheduleId) return;
+    if (!isGoogleConnected || !hasSchedule) return;
+    // The first time is for a schedule that was opened, the others for a change in it.
+    const changed = opened.current === currentScheduleId;
+    opened.current = currentScheduleId;
     const timer = setTimeout(() => {
-      syncGoogle(currentScheduleId).catch((error) => {
+      syncGoogle(currentScheduleId, changed).catch((error) => {
         console.error("Failed to sync with Google", error);
         toast({ message: "Could not update Google Calendar" });
       });
     }, SYNC_AFTER);
     return () => clearTimeout(timer);
-  }, [isGoogleConnected, ready, currentScheduleId, courses, clubs, saves, toast]);
+  }, [isGoogleConnected, hasSchedule, currentScheduleId, courses, clubs, saves, toast]);
 
   const go = async (...steps: Step[]) => {
+    // Someone who deleted their last schedule needs a new one first.
+    if (ready && !hasSchedule) {
+      window.dispatchEvent(new Event("createSchedule"));
+      return;
+    }
     requests.current = {};
     setRanges((prev) =>
       Object.fromEntries(

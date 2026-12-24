@@ -368,6 +368,14 @@ def sync_google_calendar(db, credentials, user, going: Going) -> dict[str, int]:
     return counts
 
 
+def is_as_saved(row: SyncedEvent, copy: GoogleCopy) -> bool:
+    """Whether the event still has the title and time it had when an early version saved it."""
+    return (
+        row.title == copy.body["summary"]
+        and ensure_aware_datetime(row.start) == copy.start
+    )
+
+
 def _google_changes(
     db,
     user_id: int,
@@ -392,6 +400,9 @@ def _google_changes(
     ends = last_ends(db, [r.local_event_id for r in rows if not r.fingerprint])
 
     def has_ended(key: str, row: SyncedEvent | None) -> bool:
+        if row and not row.fingerprint and key not in ends:
+            # Its event is deleted, and it may have repeated until any day.
+            return False
         end = ends.get(key) or (row and row.end and ensure_aware_datetime(row.end))
         return bool(end) and end <= today
 
@@ -407,7 +418,11 @@ def _google_changes(
         elif google_event_id not in in_google:
             deleted_by_student.add(key)
         elif copy.end > today and not (row and row.fingerprint == copy.fingerprint):
-            changes.append(Change(key, google_event_id, copy, row))
+            if row and not row.fingerprint and is_as_saved(row, copy):
+                # The student may have edited it in Google since, which a patch would undo.
+                row.fingerprint = copy.fingerprint
+            else:
+                changes.append(Change(key, google_event_id, copy, row))
 
     changes += [
         Change(key, None, copy, None)

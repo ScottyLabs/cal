@@ -254,3 +254,39 @@ it("names the month of the day it shows, not of its week", async () => {
   fireEvent.click(await screen.findByRole("button", { name: "day" }));
   expect(screen.getByRole("heading")).toHaveTextContent("February 2027");
 });
+
+it("sends the day with a change to one date, also when it is not known to repeat", async () => {
+  sessions = [session(5, at(18), { repeats: null })];
+  show();
+  fireEvent.click(await block(/^Board Games/));
+  fireEvent.click(await screen.findByRole("button", { name: "Go" }));
+  await waitFor(() =>
+    expect(saveGoing).toHaveBeenLastCalledWith(1, [
+      { event_id: 5, day: "2027-02-05", going: true },
+    ]),
+  );
+});
+
+it("shows an event of several days on each of them in a month", async () => {
+  sessions = [
+    session(30, new Date(2027, 1, 9), {
+      title: "Carnival",
+      all_day: true,
+      end: new Date(2027, 1, 12).toISOString(),
+    }),
+  ];
+  show();
+  fireEvent.click(await screen.findByRole("button", { name: "month" }));
+  expect(await screen.findAllByRole("button", { name: /^Carnival/ })).toHaveLength(3);
+});
+
+it("asks for a schedule before going somewhere without one", async () => {
+  vi.mocked(getSchedule).mockResolvedValue({ courses: [], clubs: [] } as never);
+  const create = vi.fn();
+  window.addEventListener("createSchedule", create, { once: true });
+  show(1440, "events");
+  fireEvent.click(await block(/^Board Games/));
+  fireEvent.click(await screen.findByRole("button", { name: "Go" }));
+  expect(create).toHaveBeenCalledOnce();
+  expect(saveGoing).not.toHaveBeenCalled();
+});
