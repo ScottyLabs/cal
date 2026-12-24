@@ -1,4 +1,5 @@
 import { useState } from "react";
+import FormModal from "@components/FormModal";
 import Button from "@components/ui/Button";
 import Field, { inputClass } from "@components/ui/Field";
 import { MenuItem } from "@components/ui/Menu";
@@ -6,12 +7,12 @@ import { useAuth } from "~/context/AuthContext";
 import { bulkCreateAdmins, deleteAdmin, updateAdmin } from "../utils/api/organizations";
 import type { AdminInOrg, Category, Org } from "../utils/types";
 import type { SectionProps } from "./ClubManager";
-import { LAST_ADMIN } from "./failure";
-import { FormModal, list, Rejected, Row, Rows, Section } from "./parts";
+import { failure, LAST_ADMIN, Rejected } from "./failure";
+import { list, Row, Rows, Section } from "./parts";
 
 const ROLES = {
   manager: "Manager: events and calendar links",
-  admin: "Admin: everything, including people and deleting the club",
+  admin: "Admin: everything, including people",
 };
 
 /** What a person can do, in words. A role limited to one category covers only its events. */
@@ -45,10 +46,10 @@ export default function PeopleSection({
   return (
     <Section
       title="People"
-      hint="Who can change this club on CMU Cal."
+      hint="Who can change this on CMU Cal."
       action={
         canManage && (
-          <Button size="sm" className="max-md:h-11" onClick={() => setAdding(true)}>
+          <Button size="sm" onClick={() => setAdding(true)}>
             Add people
           </Button>
         )
@@ -72,7 +73,7 @@ export default function PeopleSection({
                 )
               }
             >
-              <p className="font-medium">
+              <p className="font-semibold">
                 {person.andrew_id}
                 {isMe && <span className="font-normal text-muted"> (you)</span>}
               </p>
@@ -104,11 +105,11 @@ export default function PeopleSection({
           submit={isSelf ? "Leave" : "Remove"}
           danger
           disabled={isLastAdmin(removing)}
-          onFail={
+          onFail={failure(
             isSelf
               ? "You could not be removed. Try again."
-              : "They could not be removed. Try again."
-          }
+              : "They could not be removed. Try again.",
+          )}
           onClose={() => setRemoving(null)}
           onSubmit={async () => {
             await deleteAdmin(removing.user_id, org.id);
@@ -120,8 +121,8 @@ export default function PeopleSection({
             {isLastAdmin(removing)
               ? LAST_ADMIN
               : isSelf
-                ? "You can no longer change this club. An admin can add you again. Events you added stay."
-                : `${removing.andrew_id} can no longer change this club. Events they added stay.`}
+                ? "You can no longer change it. An admin can add you again. Events you added stay."
+                : `${removing.andrew_id} can no longer change it. Events they added stay.`}
           </p>
         </FormModal>
       )}
@@ -176,7 +177,7 @@ function AddPeople({ org, categories, reload, onClose }: DialogProps & { org: Or
       title="Add people"
       submit="Add"
       disabled={!text.trim()}
-      onFail="Nobody was added. Try again."
+      onFail={failure("Nobody was added. Try again.")}
       onSubmit={add}
       onClose={onClose}
     >
@@ -196,11 +197,11 @@ function AddPeople({ org, categories, reload, onClose }: DialogProps & { org: Or
         )}
       </Field>
       <RoleField value={role} onChange={setRole} />
-      <p className="text-[13px] text-muted">
+      <p className="text-muted">
         {categories.length === 1
           ? `They start with ${categories[0]!.name} only.`
           : "They start with one category only."}{" "}
-        Change their role after adding them to give them the whole club.
+        Change their role after adding them to give them all of it.
       </p>
     </FormModal>
   );
@@ -235,7 +236,7 @@ function ChangeRole({ person, categories, reload, onClose }: DialogProps & { per
     <FormModal
       title={`Role of ${person.andrew_id}`}
       submit="Save"
-      onFail="The role could not be changed. Try again."
+      onFail={failure("The role could not be changed. Try again.")}
       onClose={onClose}
       onSubmit={async () => {
         await updateAdmin(person.user_id, person.org_id, role, categoryId);
@@ -258,7 +259,7 @@ function ChangeRole({ person, categories, reload, onClose }: DialogProps & { per
             value={categoryId ?? ""}
             onChange={(e) => setCategoryId(e.target.value ? Number(e.target.value) : null)}
           >
-            <option value="">The whole club</option>
+            <option value="">Everything</option>
             {categories.map((category) => (
               <option key={category.id} value={category.id}>
                 Only {category.name}

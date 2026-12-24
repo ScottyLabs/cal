@@ -1,17 +1,19 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import Link from "next/link";
+import HostMark from "@components/host/HostMark";
 import ModalEventForm from "@components/ModalEventForm";
+import OpenLink from "@components/OpenLink";
+import FormModal from "@components/FormModal";
 import Button, { buttonClass } from "@components/ui/Button";
 import Field, { inputClass } from "@components/ui/Field";
 import { LoadError, Skeleton } from "@components/ui/States";
 import { useAuth } from "~/context/AuthContext";
 import { useEventState } from "~/context/EventStateContext";
 import {
-  coursePath,
   deleteOrganization,
   getAdminsInOrg,
   getCalendarSources,
   getOrganizationData,
+  shortName,
 } from "../utils/api/organizations";
 import type { AdminInOrg, CalendarSourceType, Org, Organization } from "../utils/types";
 import CategoriesSection from "./CategoriesSection";
@@ -19,7 +21,8 @@ import { countEvents } from "./events";
 import EventsSection from "./EventsSection";
 import { isSyncing } from "./links";
 import LinksSection from "./LinksSection";
-import { count, FormModal, list } from "./parts";
+import { failure } from "./failure";
+import { count, kindOf, list } from "./parts";
 import PeopleSection from "./PeopleSection";
 
 const SYNC_POLL_MS = 5000;
@@ -46,7 +49,7 @@ async function loadClub(orgId: number): Promise<ClubData> {
   return { events, categories, people, links: calendar_sources };
 }
 
-/** One club: what students see of it, and who can change that. `onGone` runs when the person no longer manages it. */
+/** One club or course: what students see of it, and who can change that. `onGone` runs when the person no longer manages it. */
 export default function ClubManager({ org, onGone }: { org: Org; onGone: () => void }) {
   const { dbUser } = useAuth();
   const { dialog: globalDialog, openUploadLink } = useEventState();
@@ -81,29 +84,35 @@ export default function ClubManager({ org, onGone }: { org: Org; onGone: () => v
     wasChanging.current = changing;
   }, [changing, reload]);
 
+  const kind = kindOf(org);
   const header = (
-    <div className="flex items-start justify-between gap-4 pb-5">
-      <h1 className="min-w-0 break-words pt-1 text-xl max-md:pt-2 font-medium">{org.name}</h1>
-      <Link
-        href={org.type === "COURSE" ? coursePath(org.name) : `/clubs/${org.id}`}
-        className={`${buttonClass({ size: "sm" })} max-md:h-11`}
+    <div className="flex items-start justify-between gap-4">
+      <div className="min-w-0">
+        <HostMark id={org.id} name={org.name} size={44} />
+        <h1 className="title mt-2 break-words">
+          {kind === "course" ? org.name.slice(shortName(org.name).length + 1) : org.name}
+        </h1>
+      </div>
+      <OpenLink
+        to={kind === "course" ? { kind, number: shortName(org.name) } : { kind, id: org.id }}
+        className={buttonClass({ size: "sm" })}
       >
         View page
-      </Link>
+      </OpenLink>
     </div>
   );
   const loadError = (
     <LoadError onRetry={() => void reload()}>
-      {data ? "The latest changes could not be loaded." : "This club could not be loaded."}
+      {data ? "The latest changes could not be loaded." : `This ${kind} could not be loaded.`}
     </LoadError>
   );
 
   if (!data || !dbUser) {
     return (
-      <Frame>
+      <>
         {header}
         {failed ? loadError : <ClubSkeleton />}
-      </Frame>
+      </>
     );
   }
 
@@ -123,7 +132,7 @@ export default function ClubManager({ org, onGone }: { org: Org; onGone: () => v
   }));
   const linkCalendar = () => openUploadLink(uploadCategories[0]!);
   return (
-    <Frame>
+    <>
       {header}
       {failed && loadError}
       <EventsSection
@@ -134,11 +143,9 @@ export default function ClubManager({ org, onGone }: { org: Org; onGone: () => v
       <PeopleSection {...sectionProps} canManage={canManage} onLeft={onGone} />
       {canManage && <CategoriesSection {...sectionProps} />}
       {canManage && (
-        <div className="mt-16 border-t border-line pt-5">
-          <Button className="max-md:h-11" onClick={() => setDialog("delete")}>
-            Delete club
-          </Button>
-        </div>
+        <Button className="mt-12" onClick={() => setDialog("delete")}>
+          Delete {kind}
+        </Button>
       )}
 
       {dialog === "event" && (
@@ -163,15 +170,7 @@ export default function ClubManager({ org, onGone }: { org: Org; onGone: () => v
           onClose={() => setDialog(null)}
         />
       )}
-    </Frame>
-  );
-}
-
-function Frame({ children }: { children: React.ReactNode }) {
-  return (
-    <div className="md:h-full md:overflow-y-auto">
-      <div className="mx-auto max-w-3xl px-4 py-5 md:px-6">{children}</div>
-    </div>
+    </>
   );
 }
 
@@ -179,8 +178,8 @@ export function ClubSkeleton() {
   return (
     <div aria-label="Loading" role="status">
       {[4, 2, 3].map((rows, section) => (
-        <div key={section} className="border-t border-line py-5">
-          <Skeleton className="my-2.5 h-4 w-20" />
+        <div key={section} className="mt-9">
+          <Skeleton className="mb-3 h-4 w-20" />
           {Array.from({ length: rows }, (_, row) => (
             <div key={row} className="space-y-2 py-3">
               <Skeleton className="h-4 w-48" />
@@ -208,10 +207,10 @@ function DeleteClub({
   return (
     <FormModal
       title={`Delete ${org.name}?`}
-      submit="Delete club"
+      submit={`Delete ${kindOf(org)}`}
       danger
       disabled={typed.trim() !== org.name}
-      onFail="The club could not be deleted. Try again."
+      onFail={failure("It could not be deleted. Try again.")}
       onClose={onClose}
       onSubmit={async () => {
         await deleteOrganization(org.id);
