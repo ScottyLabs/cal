@@ -1,5 +1,4 @@
 import EventRow from "@components/EventRow";
-import { isPlace } from "@components/LocationLink";
 import { ListSection } from "@components/Pane";
 import { weekday } from "@components/calendar/DayNumber";
 import { LoadError, Skeleton } from "@components/ui/States";
@@ -10,6 +9,7 @@ import { addDays, dayKey, fromKey } from "../../utils/days";
 import { startsAt } from "../../utils/meetings";
 import { endOf, hasHours, overlapOf, type Session, startOf } from "../../utils/session";
 import type { OrgSummary, Series } from "../../utils/types";
+import { placeText } from "../../utils/places";
 import SeriesRow from "./SeriesRow";
 
 // The most that useSessions loads at once.
@@ -83,7 +83,7 @@ function Span({ upcoming }: { upcoming: Series[] }) {
         label={starts < today() ? "Now" : monthDay(starts)}
         overlap={overlap}
       >
-        {[hoursOf(session), session.location].filter((part) => part && isPlace(part)).join(", ")}
+        {[hoursOf(session), placeText(session.location)].filter(Boolean).join(", ")}
       </EventRow>
     );
   });

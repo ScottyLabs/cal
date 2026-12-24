@@ -28,9 +28,13 @@ export type Session = {
   /** On this date, and on every date. */
   going: boolean;
   every: boolean;
+  /** Going is signing up, and the host sees who goes. */
+  guest_list?: boolean;
   /** Of a class: "Lec 1" or "A". */
   section?: string;
   semester?: string;
+  /** "Pittsburgh, Pennsylvania". The location of a class is its room, if that is known. */
+  campus?: string;
   /** The course a help session is for. */
   course_id?: number;
 };
@@ -74,7 +78,7 @@ export function sameThing(a: Session, b: Session) {
   if (a.kind === "help") return a.course_id === b.course_id;
   if (a.host_id !== b.host_id) return false;
   if (a.kind === "event") return a.title === b.title;
-  return a.semester === b.semester && a.location === b.location && isLecture(a) === isLecture(b);
+  return a.semester === b.semester && a.campus === b.campus && isLecture(a) === isLecture(b);
 }
 
 const overlap = (a: Session, b: Session) =>
@@ -136,8 +140,8 @@ export function isVisible(session: Session, { followed, host, selected }: Visibi
   return session.kind !== "class" && followed.has(owner);
 }
 
-/** A change to what the person goes to. Without a day it is about every date. */
-export type Change = { event_id: number; day?: string; going: boolean };
+/** A change to what the person goes to. Without a day it is about every date. `guest_list`: they were told that the host will see their name, without which the API refuses to sign them up. */
+export type Change = { event_id: number; day?: string; going: boolean; guest_list?: boolean };
 
 const isSameSeries = (a: Session, b: Session) =>
   a.event_id === b.event_id || (a.kind === "event" && !!a.repeats && sameThing(a, b));

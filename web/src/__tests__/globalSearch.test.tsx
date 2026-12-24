@@ -135,9 +135,12 @@ it("ignores an answer to an older term, and keeps the last results until the nex
   expect(screen.getByText("Chess Club")).toBeInTheDocument();
   type(box, "robot");
   await asked("robot");
-  answers.robot!({ ...nothing, clubs: [{ id: 9, name: "Robotics Club", next_event: null }] });
+  answers.robot!({
+    ...nothing,
+    clubs: [{ id: 9, name: "Robotics Club", logo: null, next_event: null }],
+  });
   await screen.findByText("Robotics Club");
-  answers.ro!({ ...nothing, clubs: [{ id: 10, name: "Rowing", next_event: null }] });
+  answers.ro!({ ...nothing, clubs: [{ id: 10, name: "Rowing", logo: null, next_event: null }] });
   await new Promise((resolve) => setTimeout(resolve));
 
   expect(screen.getByText("Robotics Club")).toBeInTheDocument();

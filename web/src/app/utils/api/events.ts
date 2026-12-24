@@ -7,12 +7,23 @@ import {
   CreateEventResponse,
   CalendarImport,
   CalendarPreview,
+  ClassPage,
+  EventPage,
+  GuestList,
 } from "../types";
 import { EventType } from "../../types/EventType";
 import type { ListedEvent } from "../event";
 import type { RecurrenceRule } from "../recurrence";
 
 export const fetchEvent = (eventId: number) => apiGet<EventType>(`/events/${eventId}`);
+
+/** About its next date, or the one on `day` (YYYY-MM-DD). A 404 when the event or that date is gone. */
+export const fetchEventPage = (eventId: number, day?: string) =>
+  apiGet<EventPage | ClassPage>(`/events/${eventId}/page`, { params: { day } });
+
+/** Who signed up, for the people who run the host. */
+export const fetchGuests = (eventId: number, day?: string) =>
+  apiGet<GuestList>(`/events/${eventId}/guests`, { params: { day } });
 
 /** Seven days from `start` (YYYY-MM-DD). */
 export type CampusWeek = { start: string; events: ListedEvent[] };

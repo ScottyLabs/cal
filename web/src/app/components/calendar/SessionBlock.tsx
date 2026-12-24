@@ -14,7 +14,7 @@ import {
   startOf,
   titleOf,
 } from "../../utils/session";
-import { isPlace } from "../LocationLink";
+import Place from "../Place";
 
 type Props = {
   /** Sections at the same time are one block. */
@@ -75,9 +75,9 @@ export default function SessionBlock({ sessions, shape, style }: Props) {
         <>
           <span className="session-title">{title}</span>
           <span className="session-time">{second}</span>
-          {session.location && isPlace(session.location) && (
-            <span className="session-place">{session.location}</span>
-          )}
+          <span className="session-place">
+            <Place location={session.location} compact />
+          </span>
         </>
       )}
     </button>

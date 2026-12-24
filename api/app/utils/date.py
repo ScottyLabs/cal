@@ -36,6 +36,14 @@ def parse_user_datetime(date_str: str, time_str: str, tz_str: str = "UTC") -> da
     return aware_dt.isoformat()
 
 
+def parse_day(value) -> date | None:
+    """The date in "2027-01-31", or None for anything else."""
+    try:
+        return date.fromisoformat(value)
+    except (TypeError, ValueError):
+        return None
+
+
 def decoded_dt_with_tz(component, key: str, default_tz: ZoneInfo = DEFAULT_TZ):
     prop = component.get(key)
     if not prop:

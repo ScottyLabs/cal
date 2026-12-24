@@ -43,6 +43,7 @@ const summary: CourseSummary = {
   claimed: false,
   last_offered: null,
   terms: [{ semester: "Spring_27", sections }],
+  help: [],
 };
 const course: Course = {
   org_id: 3,

@@ -11,9 +11,10 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
 
+from sqlalchemy import func, select
 from sqlalchemy.orm import selectinload
 
-from app.models.models import Event, Schedule
+from app.models.models import Event, RecurrenceRule, Schedule
 
 # Every class section from the Schedule of Classes carries this source_url, and nothing else does.
 SOC_SOURCE_URL = "https://enr-apps.as.cmu.edu/open/SOC/SOCServlet/completeSchedule"
@@ -45,7 +46,7 @@ class Section:
             )
         )
 
-    def to_dict(self) -> dict:
+    def to_dict(self, with_rooms: bool) -> dict:
         tz = ZoneInfo(self.events[0].event_timezone)
         starts_at = min(event.start_datetime for event in self.events)
         return {
@@ -67,6 +68,7 @@ class Section:
                     ),
                     "start_datetime": event.start_datetime.isoformat(),
                     "end_datetime": event.end_datetime.isoformat(),
+                    "room": event.room if with_rooms else None,
                 }
                 for event in self.events
             ],
@@ -110,6 +112,21 @@ def group_sections(events: list[Event]) -> Terms:
 def is_current(sections: list[Section]) -> bool:
     now = datetime.now(timezone.utc)
     return any(section.ends_at >= now for section in sections)
+
+
+def current_semester(db) -> str | None:
+    """The semester that is on, or else the next one."""
+    ends_at = func.greatest(Event.end_datetime, RecurrenceRule.until)
+    return db.scalar(
+        select(Event.semester)
+        .outerjoin(Event.recurrence_rules)
+        .where(
+            Event.source_url == SOC_SOURCE_URL, ends_at >= datetime.now(timezone.utc)
+        )
+        .group_by(Event.semester)
+        .order_by(func.min(Event.start_datetime))
+        .limit(1)
+    )
 
 
 @dataclass
@@ -200,7 +217,7 @@ def schedule_sections(db, schedule: Schedule) -> tuple[set[int], dict[int, list]
         terms_by_org[link.org_id] = [
             {
                 "semester": semester,
-                "sections": [section.to_dict() for section in sections],
+                "sections": [section.to_dict(with_rooms=True) for section in sections],
                 "chosen": [section.name for section in choices[semester].chosen],
                 "needs": choices[semester].needs,
                 "missing": choices[semester].missing,

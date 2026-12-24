@@ -17,6 +17,7 @@ let id = 0;
 const club = (name: string, more: Partial<ClubListing> = {}): ClubListing => ({
   id: ++id,
   name,
+  logo: null,
   tags: [],
   about: null,
   managed: false,
@@ -32,6 +33,7 @@ const games = club("Board Game Club", {
     is_all_day: false,
     event_timezone: "America/New_York",
     location: "CUC",
+    repeats: "weekly",
   },
 });
 const polo = club("Men's Water Polo", { tags: ["Club Sports/Recreation"] });

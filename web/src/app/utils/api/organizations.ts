@@ -2,6 +2,7 @@ import { apiGet, apiPost, apiPatch, apiDelete } from "./api";
 import {
   AdminInOrg,
   ClubListing,
+  CourseDirectory,
   CourseOption,
   CourseSummary,
   Org,
@@ -61,6 +62,43 @@ export const getOrgSummary = (orgId: string) =>
 
 export const getCourse = (courseNumber: string) =>
   apiGet<CourseSummary>(`/organizations/courses/${encodeURIComponent(courseNumber)}`);
+
+/** The directory as it is sent: short, because it has thousands of sections. */
+type PackedDirectory = {
+  semester: string | null;
+  campuses: string[];
+  courses: [
+    org_id: number,
+    number: string,
+    name: string,
+    sections: [
+      campus: number,
+      isLecture: 0 | 1,
+      meetings: [days: string, start: number, end: number][],
+    ][],
+  ][];
+};
+
+export const getCourseDirectory = async (): Promise<CourseDirectory> => {
+  const { semester, campuses, courses } = await apiGet<PackedDirectory>("/organizations/courses");
+  return {
+    semester,
+    courses: courses.map(([org_id, number, name, sections]) => ({
+      org_id,
+      number,
+      name,
+      sections: sections.map(([campus, isLecture, meetings]) => ({
+        campus: campuses[campus]!,
+        is_lecture: isLecture === 1,
+        meetings: meetings.map(([days, start, end]) => ({
+          days: Array.from(days, Number),
+          start,
+          end,
+        })),
+      })),
+    })),
+  };
+};
 
 // COURSE orgs are named "15-122 Principles of Imperative Computation".
 export const coursePath = (orgName: string) => `/courses/${orgName.split(" ")[0]}`;

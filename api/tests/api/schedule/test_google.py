@@ -590,11 +590,15 @@ class TestTwoAtOnce:
 
 
 @pytest.mark.parametrize(
-    ("location", "shown"),
-    [("Pittsburgh, Pennsylvania", None), ("BH A51", "BH A51")],
+    ("location", "room", "shown"),
+    [
+        ("Pittsburgh, Pennsylvania", None, None),
+        ("Pittsburgh, Pennsylvania", "CFA ACH", "CFA ACH"),
+        ("BH A51", None, "BH A51"),
+    ],
 )
-def test_the_campus_is_not_the_room_of_a_class(event_factory, location, shown):
+def test_the_campus_is_not_the_room_of_a_class(event_factory, location, room, shown):
     section = event_factory(
-        title="15122 A", location=location, source_url=SOC_SOURCE_URL
+        title="15122 A", location=location, room=room, source_url=SOC_SOURCE_URL
     )
     assert google_event_body(section)["location"] == shown

@@ -7,28 +7,32 @@ from collections import Counter, defaultdict
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
-from app.models.recurrence_rule import how_it_repeats
+from app.models.going import day_of
 from app.models.schedule_sections import DAYS
 
 # Fewer dates than this are not a habit.
 MIN_DATES = 4
 
 
-def group_series(rows, now: datetime) -> tuple[list[dict], list[dict]]:
-    """What is still to come, each with its next date and soonest first, and what is over, each with its last date and latest first. `rows`: the dates of one host in order."""
-    by_title = defaultdict(list)
+def group_series(
+    rows, repeats: dict[int, str], now: datetime
+) -> tuple[list[dict], list[dict]]:
+    """What is still to come, each with its next date and soonest first, and what is over, each with its last date and latest first. `rows`: the dates of one host in order, `repeats`: from how_events_repeat."""
+    series = defaultdict(list)
     for row in rows:
-        by_title[row.title.strip().casefold()].append(row)
+        # People sign up for one event with a guest list, not for others with its title.
+        key = row.event_id if row.guest_list else row.title.strip().casefold()
+        series[key].append(row)
 
     upcoming, past = [], []
-    for dates in by_title.values():
+    for dates in series.values():
         coming = [row for row in dates if row.end_datetime >= now]
         if coming:
             upcoming.append(
-                _to_dict(coming[0], len(coming) - 1, usual_days(dates, now))
+                _to_dict(coming[0], repeats, len(coming) - 1, usual_days(dates, now))
             )
         else:
-            past.append(_to_dict(dates[-1], 0, []))
+            past.append(_to_dict(dates[-1], repeats, 0, []))
     upcoming.sort(key=lambda series: series["start_datetime"])
     past.sort(key=lambda series: series["start_datetime"], reverse=True)
     return upcoming, past
@@ -56,9 +60,36 @@ def usual_days(rows, now: datetime) -> list[dict]:
     return usual
 
 
-def _to_dict(row, more_dates: int, days: list[dict]) -> dict:
+def weekly_hours(rows, now: datetime) -> list[dict]:
+    """The hours held in a normal week, in order of day and time. `rows`: dates in order."""
+    by_slot = defaultdict(list)
+    for row in rows:
+        start, end = (
+            at.astimezone(ZoneInfo(row.event_timezone)).strftime("%H:%M")
+            for at in (row.start_datetime, row.end_datetime)
+        )
+        slot = (row.title, start, end, row.event_timezone, row.location)
+        by_slot[slot].append(row)
+
+    hours = [
+        {
+            "title": title,
+            "days": days,
+            "start": start,
+            "end": end,
+            "timezone": timezone,
+            "location": location,
+        }
+        for (title, start, end, timezone, location), dates in by_slot.items()
+        if (days := [usual["day"] for usual in usual_days(dates, now)])
+    ]
+    return sorted(hours, key=lambda h: (DAYS.index(h["days"][0]), h["start"]))
+
+
+def _to_dict(row, repeats: dict[int, str], more_dates: int, days: list[dict]) -> dict:
     return {
         "event_id": row.event_id,
+        "day": day_of(row.start_datetime, row.event_timezone).isoformat(),
         "title": row.title,
         "start_datetime": row.start_datetime.isoformat(),
         "end_datetime": row.end_datetime.isoformat(),
@@ -66,7 +97,7 @@ def _to_dict(row, more_dates: int, days: list[dict]) -> dict:
         "event_timezone": row.event_timezone,
         "location": row.location,
         "source_url": row.source_url,
-        "repeats": how_it_repeats(row.frequency, row.interval),
+        "repeats": repeats.get(row.event_id),
         "more_dates": more_dates,
         "usual_days": days,
     }

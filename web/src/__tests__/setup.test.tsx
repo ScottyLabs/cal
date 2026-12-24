@@ -56,6 +56,7 @@ const offered = [
 const club = (id: number, name: string, rest: Partial<ClubListing> = {}): ClubListing => ({
   id,
   name,
+  logo: null,
   tags: [],
   about: null,
   managed: false,
@@ -71,6 +72,7 @@ const directory = [
       is_all_day: false,
       event_timezone: "America/New_York",
       location: "DH 1211",
+      repeats: "weekly",
     },
   }),
   ...Array.from({ length: 12 }, (_, i) => club(101 + i, `Club ${i}`)),
