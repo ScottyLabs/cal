@@ -118,6 +118,14 @@ const search = (term: string) =>
     target: { value: term },
   });
 
+it("says how to fill the events of clubs for someone who follows none", async () => {
+  vi.mocked(getSchedule).mockResolvedValue({ schedule_id: 1, courses: [], clubs: [] });
+  open();
+  fireEvent.click(await screen.findByRole("button", { name: "Your clubs" }));
+  expect(await screen.findByText("Follow clubs to see their events here.")).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "Find clubs" })).toHaveAttribute("href", "/clubs");
+});
+
 it("lists what is still to come on campus, day by day from today", async () => {
   campus = [
     session("Breakfast", at("2027-02-02", "08:00")),

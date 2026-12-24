@@ -39,12 +39,14 @@ export default function DayHead({ day, now, sessions, isShown, onDay }: Props) {
         <DayNumber date={day} isPast={isPast} className="text-24 leading-[26px]" />
         {weekday(day)}
       </span>
-      <span className={`day-logos ${isPast ? "opacity-40" : ""}`}>
-        {hosts.slice(0, LOGOS).map(({ host_id, host, logo }) => (
-          <ClubLogo key={host_id} id={host_id} name={host} logo={logo} size={18} />
-        ))}
-        {hosts.length > LOGOS && <span className="ml-0.5">+{hosts.length - LOGOS}</span>}
-      </span>
+      {hosts.length > 0 && (
+        <span className={`day-logos ${isPast ? "opacity-40" : ""}`}>
+          {hosts.slice(0, LOGOS).map(({ host_id, host, logo }) => (
+            <ClubLogo key={host_id} id={host_id} name={host} logo={logo} size={18} />
+          ))}
+          {hosts.length > LOGOS && <span className="ml-0.5">+{hosts.length - LOGOS}</span>}
+        </span>
+      )}
     </button>
   );
 }

@@ -4,7 +4,7 @@ import { type CSSProperties, type ReactNode, useMemo, useState } from "react";
 import { useCalendar, useSessions } from "~/context/CalendarContext";
 import { useSchedule } from "~/context/ScheduleContext";
 import "~/styles/calendar.css";
-import { useIsMobile } from "../../hooks/useIsMobile";
+import { useHasPanel, useIsMobile } from "../../hooks/useIsMobile";
 import { useOpen } from "../../hooks/useOpen";
 import { useRemembered } from "../../hooks/useRemembered";
 import { dayName, formatDay, formatMonthDay, periodTitle } from "../../utils/calendarUtils";
@@ -20,9 +20,6 @@ import { isOpenHelp } from "./placement";
 import TimeGrid from "./TimeGrid";
 import { useSwipe } from "./useSwipe";
 import WeekStrip from "./WeekStrip";
-
-/** Below this the panel leaves no room for seven days to be read. */
-const ROOM_FOR_WEEK = 1000;
 
 /** The first day of class after `day`, for a week with nothing in it. */
 function useNextClass(day: Date): Date | undefined {
@@ -51,9 +48,11 @@ export default function Calendar() {
   const { followed } = useSchedule();
   const { open, close } = useOpen();
   const isPhone = useIsMobile();
-  const isNarrow = useIsMobile(ROOM_FOR_WEEK);
+  const hasPanel = useHasPanel();
   const [chosen, setView] = useRemembered<View>("calendar.view", "week");
-  const view = isNarrow && chosen === "week" ? "day" : chosen;
+  const view = isPhone && chosen === "week" ? "day" : chosen;
+  // Without a panel to say what is on, the day itself does.
+  const isList = view === "day" && !hasPanel;
   const direction = useDirection(inView);
 
   const day = useMemo(() => fromKey(inView || dayKey(new Date())), [inView]);
@@ -82,8 +81,8 @@ export default function Calendar() {
     return visible.filter((session) => !isAside(session));
   }, [visible, host, selected, openKind, view]);
 
-  // The strip of a phone shows the week of its day.
-  const daysShown = view === "day" && !isPhone ? [day] : days;
+  // The strip above a list shows the week of its day.
+  const daysShown = view === "day" && !isList ? [day] : days;
   const isEmpty = !visible.some(
     (session) => startOf(session) < addDays(daysShown.at(-1)!, 1) && endOf(session) > daysShown[0]!,
   );
@@ -93,7 +92,6 @@ export default function Calendar() {
     if (by === "month") goTo(new Date(day.getFullYear(), day.getMonth() + way, 1));
     else goTo(addDays(day, way * (by === "week" ? 7 : 1)));
   };
-  const isPhoneDay = isPhone && view === "day";
   const swipe = useSwipe(step(view));
   const openDay = (date: Date) => {
     goTo(date);
@@ -101,6 +99,7 @@ export default function Calendar() {
   };
   /** Beside the calendar, in place of what is open. */
   const showDay = (date: Date) => {
+    if (!hasPanel) return openDay(date);
     goTo(date);
     if (open) close();
   };
@@ -116,14 +115,16 @@ export default function Calendar() {
     );
   } else if (view === "month") {
     body = <MonthGrid days={days} month={day.getMonth()} sessions={shown} onDay={openDay} />;
-  } else if (isPhoneDay) {
+  } else if (isList) {
     body = (
       <div
         key={inView}
         className="relative slides h-full overflow-y-auto px-[18px] pb-10 pt-2 no-scrollbar"
       >
-        <DatesOfDay day={inView} />
-        {loading ? <RowsLoading /> : <DayList day={day} sessions={sessions} />}
+        <div className="mx-auto max-w-[640px]">
+          <DatesOfDay day={inView} />
+          {loading ? <RowsLoading /> : <DayList day={day} sessions={sessions} />}
+        </div>
       </div>
     );
   } else {
@@ -140,7 +141,7 @@ export default function Calendar() {
 
   const nothing = isEmpty && !loading && !failed && (
     <p className="mx-auto w-fit rounded-control bg-surface px-3 py-2 text-muted">
-      No events this {isPhoneDay ? "week" : view}
+      No events this {isList ? "week" : view}
       {nextClass && (
         <button
           type="button"
@@ -155,8 +156,7 @@ export default function Calendar() {
 
   const Bar = isPhone ? PhoneBar : CalendarBar;
   let title = periodTitle(day, addDays(day, 1));
-  if (isNarrow && view === "day") title = [formatMonthDay(day), String(day.getFullYear())];
-  if (isPhoneDay) title = [dayName(day, new Date()), formatMonthDay(day)];
+  if (isList) title = [dayName(day, new Date()), formatMonthDay(day)];
   if (view === "week") title = periodTitle(first, addDays(first, 7));
 
   return (
@@ -167,13 +167,13 @@ export default function Calendar() {
       <Bar
         title={title}
         view={view}
-        views={isNarrow ? ["day", "month"] : ["day", "week", "month"]}
+        views={["day", "week", "month"]}
         isToday={inView === dayKey(new Date())}
         onView={setView}
         onStep={step(view)}
         onToday={() => goTo(new Date())}
       />
-      {isPhoneDay && (
+      {isList && (
         <WeekStrip
           days={days}
           day={inView}
@@ -182,11 +182,14 @@ export default function Calendar() {
           onWeek={step("week")}
         />
       )}
-      {isPhoneDay && nothing}
+      {isList && nothing}
       <div className="relative min-h-0 flex-1 touch-pan-y" {...swipe}>
         {body}
-        {!isPhoneDay && nothing && (
-          <div className="pointer-events-none absolute inset-x-0 top-1/3 z-10 [&>*]:pointer-events-auto">
+        {!isList && nothing && (
+          // Between the numbers of the days in a month.
+          <div
+            className={`pointer-events-none absolute inset-x-0 z-10 ${view === "month" ? "top-[43%]" : "top-1/3"} [&>*]:pointer-events-auto`}
+          >
             {nothing}
           </div>
         )}

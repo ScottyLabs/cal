@@ -47,7 +47,7 @@ export default function Frame({ children }: { children: ReactNode }) {
           <Sidebar />
           <main className="sheet">{children}</main>
           {!isWide && (
-            <div className="sheet">
+            <div className={`sheet ${open || step ? "panel-open" : "panel-idle"}`}>
               <OpenPanel />
             </div>
           )}

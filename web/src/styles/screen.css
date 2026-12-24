@@ -202,7 +202,9 @@
   }
 
   /* Whoever has a phone in hand is there already. */
-  .screen-list footer svg {
+  /* Nobody scans their own phone. */
+  .screen-list footer svg,
+  .screen-list footer p span {
     @apply hidden;
   }
 

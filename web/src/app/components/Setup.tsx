@@ -21,6 +21,7 @@ import Button from "./ui/Button";
 import { SearchInput } from "./ui/Field";
 import Icon from "./ui/Icon";
 import { Empty, LoadError, Skeleton } from "./ui/States";
+import { useSubscribe } from "./frame/Account";
 import GoogleAccess from "./GoogleAccess";
 import { connectGoogle } from "./useConnectGoogle";
 
@@ -155,6 +156,9 @@ export default function Setup({ step }: { step: SetupStep }) {
   const heading = useRef<HTMLHeadingElement>(null);
   const seen = useRef(new Set<number>());
   const [openId, setOpenId] = useState<number>();
+  const [isWarned, setIsWarned] = useState(false);
+  const subscribe = useSubscribe();
+  const undecided = step === "courses" ? courses.filter(isUndecided) : [];
   const open = step === "courses" && courses.find((course) => course.org_id === openId);
   const index = ORDER.indexOf(step);
   useOpenHost(open ? open.org_id : undefined);
@@ -183,6 +187,14 @@ export default function Setup({ step }: { step: SetupStep }) {
   }, [step]);
 
   const go = (next: SetupStep | "done") => setSetupStep(user!.sub, next);
+  // Without a section none of its classes are on the calendar, which is easy to miss.
+  const isWarning = isWarned && undecided.length > 0;
+  const goOn = () => {
+    if (undecided.length > 0 && !isWarned) {
+      setIsWarned(true);
+      setOpenId(undecided[0]!.org_id);
+    } else go(ORDER[index + 1]!);
+  };
 
   const steps: Record<SetupStep, ReactNode> = {
     courses: (
@@ -202,7 +214,23 @@ export default function Setup({ step }: { step: SetupStep }) {
       </>
     ),
     clubs: <ClubsStep />,
-    google: isGoogleConnected ? <p>Google Calendar is connected.</p> : <GoogleAccess />,
+    google: isGoogleConnected ? (
+      <p>Google Calendar is connected.</p>
+    ) : (
+      <>
+        <GoogleAccess />
+        <p className="mt-6 border-t border-line pt-4 text-muted">
+          Using Apple Calendar or Outlook?{" "}
+          <button
+            type="button"
+            className="tap relative rounded text-ink underline underline-offset-2"
+            onClick={subscribe}
+          >
+            Add your schedule
+          </button>
+        </p>
+      </>
+    ),
   };
 
   return (
@@ -222,6 +250,11 @@ export default function Setup({ step }: { step: SetupStep }) {
         {HINTS[step] && <p className="mt-1 text-muted">{HINTS[step]}</p>}
         <div className="mt-4">{steps[step]}</div>
       </div>
+      {isWarning && (
+        <p role="status" className="flex-shrink-0 border-t border-line px-5 pt-3 max-md:px-[18px]">
+          {`Choose a section for ${undecided.map(({ name }) => shortName(name)).join(", ")} to see its classes.`}
+        </p>
+      )}
       <div className="flex flex-shrink-0 gap-2 px-5 pb-[max(12px,env(safe-area-inset-bottom))] pt-3 max-md:px-[18px]">
         {index > 0 && (
           <Button variant="outline" size="lg" onClick={() => go(ORDER[index - 1]!)}>
@@ -245,13 +278,8 @@ export default function Setup({ step }: { step: SetupStep }) {
             )}
           </>
         ) : (
-          <Button
-            variant="primary"
-            size="lg"
-            className="flex-1"
-            onClick={() => go(ORDER[index + 1]!)}
-          >
-            Next
+          <Button variant="primary" size="lg" className="flex-1" onClick={goOn}>
+            {isWarning ? "Continue anyway" : "Next"}
           </Button>
         )}
       </div>

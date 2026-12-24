@@ -1,9 +1,13 @@
 "use client";
 
 import { useDeferredValue } from "react";
+import Link from "next/link";
+import { useSchedule } from "~/context/ScheduleContext";
 import Filters from "@components/list/Filters";
 import ListPage from "@components/list/ListPage";
-import Button from "@components/ui/Button";
+import ListSection from "@components/list/ListSection";
+import Button, { buttonClass } from "@components/ui/Button";
+import { Empty } from "@components/ui/States";
 import { useOpen } from "../hooks/useOpen";
 import { useRemembered } from "../hooks/useRemembered";
 import { type Filter, FILTERS } from "./days";
@@ -14,8 +18,12 @@ export default function EventsPage() {
   const { show } = useOpen();
   const [term, setTerm] = useRemembered("events.term", "");
   const [filter, setFilter] = useRemembered<Filter>("events.filter", "");
+  const { courses, clubs, loading, failed } = useSchedule();
   // Typing stays fast while the list follows.
   const shown = { term: useDeferredValue(term), filter: useDeferredValue(filter) };
+  const none = { courses: courses.length === 0, clubs: clubs.length === 0 };
+  const isEmpty =
+    !loading && !failed && shown.filter in none && none[shown.filter as keyof typeof none];
 
   return (
     <ListPage
@@ -37,7 +45,21 @@ export default function EventsPage() {
       }
       view={`events/${shown.filter}/${shown.term.trim()}`}
     >
-      <EventDays {...shown} />
+      {isEmpty ? (
+        <ListSection>
+          <Empty
+            action={
+              <Link href={`/${shown.filter}`} className={buttonClass({ variant: "primary" })}>
+                {`Find ${shown.filter}`}
+              </Link>
+            }
+          >
+            {`Follow ${shown.filter} to see their events here.`}
+          </Empty>
+        </ListSection>
+      ) : (
+        <EventDays {...shown} />
+      )}
     </ListPage>
   );
 }

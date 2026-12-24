@@ -398,11 +398,14 @@ it("moves by week and back to today, and names both months", async () => {
   expect(panel().getByRole("heading", { name: "Today" })).toBeInTheDocument();
 });
 
-it("shows one day where the panel leaves no room for seven", async () => {
+it("has a week on a tablet, where a day is a list because no panel says what is on", async () => {
   show({ width: 820 });
-  expect(await week().findByRole("group", { name: "Tue, Feb 2" })).toBeInTheDocument();
-  expect(week().queryByRole("group", { name: "Fri, Feb 5" })).not.toBeInTheDocument();
-  expect(week().queryByRole("option", { name: "Week" })).not.toBeInTheDocument();
+  expect(await week().findByRole("group", { name: "Fri, Feb 5" })).toBeInTheDocument();
+  fireEvent.click(week().getByRole("button", { name: /^Fri, Feb 5/ }));
+  expect(week().getByRole("heading")).toHaveTextContent("Friday Feb 5");
+  expect(lines(await week().findByRole("list"))).toContain("KPizzaKGBCUCGo");
+  choose("week");
+  expect(await week().findByRole("group", { name: "Fri, Feb 5" })).toBeInTheDocument();
 });
 
 it("is a list of one day under its week on phones", async () => {

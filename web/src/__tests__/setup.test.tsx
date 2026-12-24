@@ -259,6 +259,27 @@ it("opens the sections of a course that was just added, and shows them in their 
   );
 });
 
+it("points out a course without a section once, and lets people go on", async () => {
+  await start();
+  await add("15-122");
+  await waitFor(() => expect(inView("Host")).toHaveTextContent("1"));
+  press("Next");
+  expect(screen.getByText("Choose a section for 15-122 to see its classes.")).toBeInTheDocument();
+  await heading("Add your courses");
+  press("Continue anyway");
+  await heading("Find your clubs");
+});
+
+it("offers other calendar apps besides Google", async () => {
+  vi.spyOn(api, "post").mockResolvedValue({ data: { token: "abc" } });
+  await start();
+  press("Next");
+  press("Next");
+  await heading("Connect Google Calendar");
+  press("Add your schedule");
+  expect(await screen.findByRole("link", { name: "Apple Calendar" })).toBeInTheDocument();
+});
+
 it("asks nothing about a course with one section, and lets go of a wrong one", async () => {
   await start();
   await add("99-101");

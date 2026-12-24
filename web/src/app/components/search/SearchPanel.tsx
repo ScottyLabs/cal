@@ -160,7 +160,7 @@ export default function SearchPanel({ onClose }: { onClose: () => void }) {
                 {title}
                 {to.kind === "event" && <span className="sr-only">, {host.name}</span>}
               </span>
-              <span className="ml-auto flex-shrink-0 text-faint">{note}</span>
+              <span className="ml-auto flex-shrink-0 text-muted">{note}</span>
             </OpenLink>
           ))}
         </div>

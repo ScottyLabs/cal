@@ -36,17 +36,23 @@ type LogoProps = {
 export function ClubLogo({ id, name, logo, size, isLarge = false }: LogoProps) {
   const color = useHostColor()(id);
   const [broken, setBroken] = useState<string[]>([]);
+  // Many come from TartanConnect, which can take a while.
+  const [isLoaded, setIsLoaded] = useState(false);
   const box = "flex-shrink-0 overflow-hidden rounded-logo";
   const src = logo && [isLarge ? largeLogo(logo) : logo, logo].find((url) => !broken.includes(url));
   if (src) {
     return (
       <img
+        ref={(img) => {
+          if (img?.complete && img.naturalWidth > 0) setIsLoaded(true);
+        }}
         src={src}
         alt=""
         loading="lazy"
         referrerPolicy="no-referrer"
-        className={`${box} bg-white object-contain shadow-[0_0_0_1px_rgb(0_0_0/0.08)]`}
+        className={`${box} object-contain ${isLoaded ? "bg-white shadow-[0_0_0_1px_rgb(0_0_0/0.08)]" : "bg-fill-strong"}`}
         style={{ width: size, height: size }}
+        onLoad={() => setIsLoaded(true)}
         onError={() => setBroken([...broken, src])}
       />
     );
