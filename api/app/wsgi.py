@@ -11,6 +11,7 @@ from gunicorn.app.base import BaseApplication
 
 from app import create_app
 from app.services.calendar_sync import start_syncing
+from app.services.scraping import start_scraping
 
 
 class StandaloneApplication(BaseApplication):
@@ -41,7 +42,7 @@ def main():
         "accesslog": "-",
         "errorlog": "-",
         # In the workers, because threads of this process do not survive the fork.
-        "post_worker_init": lambda worker: start_syncing(),
+        "post_worker_init": lambda worker: (start_syncing(), start_scraping()),
     }
 
     StandaloneApplication(create_app(), options).run()

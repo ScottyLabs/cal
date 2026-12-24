@@ -72,7 +72,7 @@
           };
 
           # scraper fixtures are saved copies of real (malformed) pages
-          treefmt.settings.global.excludes = [ "api/tests/scraper_monitors/fixtures/*" ];
+          treefmt.settings.global.excludes = [ "api/tests/scraper/fixtures/*" ];
 
           pre-commit.settings.hooks = {
             deno-test.enable = lib.mkForce false;

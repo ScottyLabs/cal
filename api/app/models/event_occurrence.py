@@ -1,11 +1,11 @@
 import logging
 from collections import defaultdict
-from copy import deepcopy
 from datetime import datetime, timedelta, timezone
+from itertools import takewhile
 from typing import Dict, List, Optional, Tuple
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import insert
+from sqlalchemy import insert, or_
 
 from app.models.enums import RecurrenceType
 from app.models.models import (
@@ -27,6 +27,9 @@ from app.utils.date import (
 )
 
 log = logging.getLogger(__name__)
+
+# How far ahead the dates of a repeating event are stored.
+HORIZON = timedelta(days=180)
 
 TRACE_EVENT_ID = None  # Set to an event ID to enable tracing
 
@@ -245,28 +248,12 @@ def _build_occurrence_rows(
         duration = timedelta(0)
 
     # Calculate time bounds
-    six_months_later = now_utc + timedelta(days=180)
+    six_months_later = now_utc + HORIZON
 
-    # Safe copy of rule "view" for expansion window
-    temp_rule = deepcopy(rule)
-    if not temp_rule.count:
-        if not temp_rule.until:
-            temp_rule.until = six_months_later
-        else:
-            temp_rule.until = min(_ensure_aware(temp_rule.until), six_months_later)
-
-    trace(
-        event,
-        "rule.start =",
-        rule.start_datetime,
-        "rule.until =",
-        rule.until,
-        "temp.until =",
-        temp_rule.until,
-    )
-
-    # Build an rrule iterator from temp_rule
-    rrule_iter = list(get_rrule_from_db_rule(temp_rule, event_tz))
+    rrule_iter = get_rrule_from_db_rule(rule, event_tz)
+    if not rule.count:
+        rrule_iter = takewhile(lambda day: day <= six_months_later, rrule_iter)
+    rrule_iter = list(rrule_iter)
     trace(event, "RRULE count =", len(rrule_iter))
 
     exdates = {_ensure_aware(x.exdate) for x in exdate_rows}
@@ -523,3 +510,24 @@ def regenerate_event_occurrences_by_event_ids(
         total_time,
     )
     return regenerated, skipped
+
+
+def extend_occurrences(db) -> None:
+    """Add the dates that have come within the HORIZON to events that repeat for longer than that."""
+    now = datetime.now(timezone.utc)
+    rules = (
+        db.query(RecurrenceRule)
+        .filter(
+            RecurrenceRule.count.is_(None),
+            or_(
+                RecurrenceRule.until.is_(None),
+                RecurrenceRule.until > RecurrenceRule.last_generated_at + HORIZON,
+            ),
+            RecurrenceRule.last_generated_at < now - timedelta(days=7),
+        )
+        .all()
+    )
+    for rule in rules:
+        rule.last_generated_at = None
+    db.flush()
+    regenerate_event_occurrences_by_event_ids(db, [rule.event_id for rule in rules])

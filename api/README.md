@@ -22,16 +22,6 @@ secretspec run -P dev -p openbao -- uv run alembic revision --autogenerate -m "<
 
 Apply it with `deno task migrate`. To undo the latest one, ask the tech lead, then run the command above with `alembic downgrade -1`.
 
-## Course data
+## Scraped data
 
-- See the scraper README's instructions on `export_soc`. `.forgejo/workflows/scrape.yml` runs it in production.
-
-## Scraped Info
-
-(ignore this unless told otherwise) IF need to scrape data from handshake, tartanconnect
-
-1. `cd scraper`
-1. Run these commands:
-   - `python exporters/handshake_export_to_excel.py`
-   - `python exporters/tartanconnect_export_to_excel.py`
-1. Then you can see an excel sheet exported to the base folder
+Classes, clubs and campus events are read every day, see the [scraper](scraper/README.md).

@@ -65,7 +65,7 @@ from app.utils.auth import (
     public,
 )
 from app.utils.date import DEFAULT_TZ, parse_day
-from scraper.monitors.career_club.tartanconnect import BASE_URL as TARTANCONNECT_URL
+from scraper.tartanconnect_groups import BASE_URL as TARTANCONNECT_URL
 
 log = logging.getLogger(__name__)
 

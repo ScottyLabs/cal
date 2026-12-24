@@ -51,16 +51,12 @@ from app.services.ical import (
     preview_ical_feed,
 )
 from app.utils.auth import (
-    accepts_service_token,
     can_edit_category,
-    can_manage_org,
     current_user,
     forbidden,
     is_org_member,
-    is_site_admin,
     public,
     runs_category,
-    site_admin_or_service_required,
 )
 from app.utils.date import (
     DEFAULT_TZ,
@@ -493,35 +489,6 @@ def get_import(source_id):
     )
 
 
-@events_bp.route("/regenerate_occurrences_by_events", methods=["POST"])
-@accepts_service_token
-@site_admin_or_service_required
-def regenerate_occurrences_by_events():
-    db = g.db
-    try:
-        data = request.get_json()
-        event_ids = data.get("event_ids")
-
-        if not event_ids:
-            return jsonify({"error": "Missing event_ids"}), 400
-
-        regenerated, skipped = regenerate_event_occurrences_by_event_ids(db, event_ids)
-
-        db.commit()
-
-        return jsonify(
-            {
-                "status": "ok",
-                "regenerated_events": regenerated,
-                "skipped_events": skipped,
-            }
-        ), 201
-
-    except Exception:
-        log.exception("regenerate_occurrences_by_events failed")
-        return jsonify({"error": "Internal server error"}), 500
-
-
 @events_bp.route("/campus", methods=["GET"])
 @public
 def get_campus_events():
@@ -650,117 +617,6 @@ def get_next_events():
     )
     response.headers["Cache-Control"] = "public, max-age=60"
     return response
-
-
-@events_bp.route("/batch_delete_events_by_params", methods=["DELETE"])
-def batch_delete_events_by_params():
-    """
-    Deletes Events AND all dependent rows:
-    - EventOccurrence
-    - RecurrenceRule (+ overrides, rdates, exdates)
-    - EventTag
-    - UserSavedEvent
-
-    Parameters can include semester, org_id, category_id, event_type, source_url.
-    Note that SOC events are identified by source_url: 'https://enr-apps.as.cmu.edu/open/SOC/SOCServlet/completeSchedule'
-    """
-    db = g.db
-    try:
-        data = request.get_json()
-
-        semester = data.get("semester")
-        org_id = data.get("org_id")
-        category_id = data.get("category_id")
-        event_type = data.get("event_type")
-        source_url = data.get("source_url")
-
-        if not any([semester, org_id, category_id, event_type, source_url]):
-            return jsonify({"error": "At least one filter must be provided"}), 400
-
-        # Without an org the filter can span every org (e.g. a whole semester or every SOC event), so only site admins may run it. With one, the query below is confined to that org.
-        if not is_site_admin():
-            if not org_id:
-                return forbidden("Only CMUCal site admins can delete across orgs")
-            if category_id:
-                if not can_edit_category(db, org_id, category_id):
-                    return forbidden()
-            elif not can_manage_org(db, org_id):
-                return forbidden()
-
-        # --------------------------------------------------
-        # 1. Build event ID subquery
-        # --------------------------------------------------
-        event_ids = select(Event.id)
-
-        if semester:
-            event_ids = event_ids.where(Event.semester == semester)
-        if org_id:
-            event_ids = event_ids.where(Event.org_id == org_id)
-        if category_id:
-            event_ids = event_ids.where(Event.category_id == category_id)
-        if event_type:
-            event_ids = event_ids.where(Event.event_type == event_type)
-        if source_url:
-            event_ids = event_ids.where(Event.source_url == source_url)
-
-        # Materialize once (for counts + reuse)
-        event_id_list = db.execute(event_ids).scalars().all()
-        if not event_id_list:
-            return jsonify({"status": "no events matched"}), 200
-
-        event_id_subq = select(Event.id).where(Event.id.in_(event_id_list))
-
-        # --------------------------------------------------
-        # 2. Delete Event-level children
-        # --------------------------------------------------
-        log.info("Deleting dependent rows for %d events", len(event_id_list))
-        db.execute(
-            delete(EventOccurrence).where(EventOccurrence.event_id.in_(event_id_subq))
-        )
-        db.execute(delete(EventTag).where(EventTag.event_id.in_(event_id_subq)))
-        db.execute(
-            delete(UserSavedEvent).where(UserSavedEvent.event_id.in_(event_id_subq))
-        )
-        # --------------------------------------------------
-        # 3. Handle recurrence hierarchy
-        # --------------------------------------------------
-        rrule_ids = select(RecurrenceRule.id).where(
-            RecurrenceRule.event_id.in_(event_id_subq)
-        )
-        db.execute(
-            delete(RecurrenceExdate).where(RecurrenceExdate.rrule_id.in_(rrule_ids))
-        )
-
-        db.execute(
-            delete(RecurrenceRdate).where(RecurrenceRdate.rrule_id.in_(rrule_ids))
-        )
-
-        db.execute(delete(EventOverride).where(EventOverride.rrule_id.in_(rrule_ids)))
-
-        db.execute(
-            delete(RecurrenceOverride).where(RecurrenceOverride.rrule_id.in_(rrule_ids))
-        )
-
-        db.execute(delete(RecurrenceRule).where(RecurrenceRule.id.in_(rrule_ids)))
-
-        # --------------------------------------------------
-        # 4. Delete events
-        # --------------------------------------------------
-        db.execute(delete(Event).where(Event.id.in_(event_id_subq)))
-
-        db.commit()
-
-        return jsonify(
-            {
-                "status": "ok",
-                "deleted_events": len(event_id_list),
-                "event_ids": event_id_list,
-            }
-        ), 200
-
-    except Exception:
-        log.exception("batch_delete_events_by_params failed")
-        return jsonify({"error": "Internal server error"}), 500
 
 
 @events_bp.route("/<int:event_id>", methods=["DELETE"])
