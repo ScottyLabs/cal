@@ -1,10 +1,9 @@
 """What someone follows: the courses, with their sections, and the clubs."""
 
-from datetime import datetime, timedelta, timezone
+import secrets
+from datetime import datetime
 
 from flask import Blueprint, abort, g, jsonify, request
-from icalendar import Calendar
-from icalendar import Event as ICalEvent
 from sqlalchemy.dialects.postgresql import insert
 
 from app.api.organizations import find_org
@@ -12,8 +11,6 @@ from app.api.request import body
 from app.models.going import (
     choose_section,
     forget_class_dates,
-    going_occurrences,
-    schedule_going,
 )
 from app.models.models import Schedule, ScheduleOrg
 from app.models.schedule import find_schedule
@@ -156,45 +153,21 @@ def choose(schedule_id: int, org_id: int):
     return jsonify({"semester": semester, "picked": picked})
 
 
-@schedules_bp.get("/schedules/<int:schedule_id>/export")
-def export_schedule(schedule_id: int):
-    """What the student goes to, as an .ics file"""
+@schedules_bp.post("/schedules/<int:schedule_id>/feed")
+def share_feed(schedule_id: int):
+    """The secret in the address of its feed, made the first time"""
     db = g.db
     schedule = _find(db, schedule_id)
-    calendar = Calendar()
-    # RFC 5545 asks for both. Outlook rejects files without them.
-    calendar.add("prodid", "-//ScottyLabs//CMUCal//EN")
-    calendar.add("version", "2.0")
-    calendar.add("x-wr-calname", schedule.name or "CMUCal")
-    for date in going_occurrences(db, schedule_going(db, schedule)):
-        calendar.add_component(_to_ical(date))
-    return (
-        calendar.to_ical(),
-        200,
-        {
-            "Content-Type": "text/calendar",
-            "Content-Disposition": 'attachment; filename="cmucal.ics"',
-        },
-    )
+    if not schedule.feed_token:
+        schedule.feed_token = secrets.token_urlsafe(24)
+        db.commit()
+    return jsonify({"token": schedule.feed_token})
 
 
-def _to_ical(date) -> ICalEvent:
-    event = ICalEvent()
-    # Unique everywhere, not just in our table.
-    event.add("uid", f"{date.id}@cal.scottylabs.org")
-    event.add("dtstamp", datetime.now(timezone.utc))
-    if date.is_all_day:
-        # On the clock of the campus, or the day can be another one. The end is the day after the last one.
-        start = date.start_datetime.astimezone(DEFAULT_TZ).date()
-        end = date.end_datetime.astimezone(DEFAULT_TZ).date()
-        event.add("dtstart", start)
-        event.add("dtend", max(end, start + timedelta(days=1)))
-    else:
-        event.add("dtstart", date.start_datetime)
-        event.add("dtend", date.end_datetime)
-    event.add("summary", date.title or "Untitled event")
-    if place := date.event.room or date.location:
-        event.add("location", place)
-    if date.description:
-        event.add("description", date.description)
-    return event
+@schedules_bp.delete("/schedules/<int:schedule_id>/feed")
+def stop_feed(schedule_id: int):
+    """Calendars that have the address stop getting the schedule."""
+    db = g.db
+    _find(db, schedule_id).feed_token = None
+    db.commit()
+    return "", 204

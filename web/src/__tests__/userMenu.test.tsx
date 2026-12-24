@@ -7,16 +7,6 @@ import UserMenu from "../app/components/UserMenu";
 import { api } from "../app/utils/api/api";
 import { ToastProvider } from "../context/ToastContext";
 
-// jsdom has none, and the menu measures its button with one.
-vi.stubGlobal(
-  "ResizeObserver",
-  class {
-    observe() {}
-    unobserve() {}
-    disconnect() {}
-  },
-);
-
 // jsdom has none either, and next-themes asks it for the system theme.
 vi.stubGlobal("matchMedia", () => ({
   matches: false,

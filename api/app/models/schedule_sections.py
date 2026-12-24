@@ -6,6 +6,7 @@ therefore one pick, and the lecture a second one only where its campus has
 several.
 """
 
+import re
 from collections import defaultdict
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
@@ -88,6 +89,19 @@ def class_events(db, org_ids) -> list[Event]:
         .order_by(Event.start_datetime, Event.id)
         .all()
     )
+
+
+def for_other_calendars(event: Event, shown) -> tuple[str, str | None, str | None]:
+    """The title, place and description where nothing else says that it is a class. `shown` has them: the event, or one date of it."""
+    place = event.room or shown.location
+    if event.source_url != SOC_SOURCE_URL:
+        return shown.title, place, shown.description
+    # "Pittsburgh, Pennsylvania" is only the campus. A room has a number.
+    if not event.room and not re.search(r"\d", place):
+        place = None
+    # "Principles of Imperative Computation :: 15122 Lec 2"
+    name = (shown.description or "").partition(" :: ")[0]
+    return f"{shown.title[:2]}-{shown.title[2:]}", place, name or None
 
 
 def section_of(title: str) -> str:

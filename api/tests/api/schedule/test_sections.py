@@ -3,7 +3,6 @@
 from datetime import timedelta
 
 import pytest
-from icalendar import Calendar
 from sqlalchemy import event as sa_event
 
 from app.models.models import Event, ScheduleOrg
@@ -171,22 +170,6 @@ def test_a_semester_that_ended_is_not_offered_but_keeps_its_choice(
 
     assert [term["semester"] for term in course["terms"]] == ["Spring_27"]
     assert going(schedule_id) == ["B"]
-
-
-def test_the_export_follows_the_choice(
-    client, bearer, add_course, occurrences, schedule, choose
-):
-    org = add_course("Lec", "A", "B")
-    occurrences()
-    schedule_id = schedule(org)
-    choose(schedule_id, org, "B")
-
-    response = client.get(
-        f"/api/schedules/{schedule_id}/export", headers=bearer(**ALICE)
-    )
-
-    events = Calendar.from_ical(response.data).walk("VEVENT")
-    assert sorted(str(event["summary"]) for event in events) == ["15122 B", "15122 Lec"]
 
 
 def test_choosing_adds_the_course_and_only_to_this_schedule(

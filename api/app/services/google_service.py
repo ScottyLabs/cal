@@ -2,7 +2,6 @@
 import hashlib
 import json
 import logging
-import re
 from collections import defaultdict
 from dataclasses import dataclass
 from datetime import datetime, time, timedelta, timezone
@@ -29,7 +28,7 @@ from app.models.google_event import (
 )
 from app.models.models import Event, EventOccurrence, RecurrenceRule, SyncedEvent
 from app.models.recurrence_rule import get_rrule_from_db_rule
-from app.models.schedule_sections import SOC_SOURCE_URL
+from app.models.schedule_sections import for_other_calendars
 from app.models.user import update_user_calendar_id
 from app.utils.auth import current_user
 from app.utils.date import ensure_aware_datetime
@@ -214,16 +213,11 @@ def _event_body(event, shown, start, end):
     """`shown` has the title, place and description: the event, or one occurrence of it."""
     tz = ZoneInfo(event.event_timezone)
     start, end = start.astimezone(tz), end.astimezone(tz)
-    title, location = shown.title, event.room or shown.location
-    if event.source_url == SOC_SOURCE_URL:
-        title = f"{title[:2]}-{title[2:]}"
-        # "Pittsburgh, Pennsylvania" is only the campus. A room has a number.
-        if not event.room and not re.search(r"\d", location):
-            location = None
+    title, location, description = for_other_calendars(event, shown)
     body = {
         "summary": title,
         "location": location,
-        "description": shown.description,
+        "description": description,
         "recurrence": None,
     }
     # Google merges an update into what it has, so what does not apply has to be null.

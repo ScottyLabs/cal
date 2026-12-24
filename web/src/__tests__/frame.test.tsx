@@ -6,15 +6,6 @@ import Frame from "../app/components/frame/Frame";
 import { api } from "../app/utils/api/api";
 import { Providers } from "./test-utils";
 
-vi.stubGlobal(
-  "ResizeObserver",
-  class {
-    observe() {}
-    unobserve() {}
-    disconnect() {}
-  },
-);
-
 beforeEach(() => {
   vi.stubGlobal("innerWidth", 390);
   vi.spyOn(console, "error").mockImplementation(() => undefined);
