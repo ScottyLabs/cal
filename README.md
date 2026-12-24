@@ -2,7 +2,7 @@
 
 A unified web calendar for all CMU academic events, live at [cmucal.com](https://cmucal.com). Deployed with [kennel](https://docs.kennel.scottylabs.org).
 
-- `api/`: Flask API, scrapers, and course agent (the `api` service).
+- `api/`: Flask API and scraper (the `api` service).
 - `web/`: Next.js 16 frontend (the `web` service).
 - `docs/`: contributor docs.
 
@@ -28,6 +28,6 @@ Declared in `secretspec.toml` and stored in OpenBao. Kennel's [secrets guide](ht
 
 ## Known gaps
 
-- Supabase (free tier) is still the database. `.forgejo/workflows/keepalive.yml` keeps it from pausing. Only the course agent still uses the Supabase REST client.
+- Supabase (free tier) is still the database. `.forgejo/workflows/keepalive.yml` keeps it from pausing.
 - Ruff runs a reduced rule set.
 - `nix build .#api` fails on macOS (a darwin nix bug); CI builds on Linux.

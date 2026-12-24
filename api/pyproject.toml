@@ -22,7 +22,6 @@ dependencies = [
   "SQLAlchemy>=2.0",
   "alembic",
   "psycopg2-binary",
-  "supabase",
 
   # Auth and settings
   "PyJWT",
@@ -41,11 +40,6 @@ dependencies = [
   "google-api-python-client",
   "google-auth",
   "google-auth-oauthlib",
-
-  # Course agent
-  "langchain",
-  "langchain-openai",
-  "langgraph",
 ]
 
 # -----------------------------

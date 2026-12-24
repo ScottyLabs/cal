@@ -8,7 +8,6 @@ from sqlalchemy import (
     Date,
     DateTime,
     Enum,
-    Float,
     ForeignKeyConstraint,
     Identity,
     Index,
@@ -49,9 +48,6 @@ class AgentRun(Base):
         DateTime(True), server_default=text("now()")
     )
 
-    course_websites: Mapped[list["CourseWebsite"]] = relationship(
-        "CourseWebsite", back_populates="agent_run"
-    )
     events: Mapped[list["Event"]] = relationship("Event", back_populates="agent_run")
 
 
@@ -153,61 +149,6 @@ class Course(Base):
     )
 
     org: Mapped["Organization"] = relationship("Organization", back_populates="courses")
-    websites: Mapped[list["CourseWebsite"]] = relationship(
-        "CourseWebsite", back_populates="course", cascade="all, delete-orphan"
-    )
-
-
-class CourseWebsite(Base):
-    __tablename__ = "course_websites"
-    __table_args__ = (
-        UniqueConstraint(
-            "course_id",
-            "url",
-            name="course_websites_course_url_key",
-        ),
-        ForeignKeyConstraint(
-            ["course_id"],
-            ["courses.id"],
-            ondelete="CASCADE",
-            name="course_websites_course_id_fkey",
-        ),
-        ForeignKeyConstraint(
-            ["agent_run_id"],
-            ["agent_runs.id"],
-            ondelete="CASCADE",
-            name="course_websites_agent_run_id_fkey",
-        ),
-    )
-
-    id: Mapped[int] = mapped_column(
-        BigInteger,
-        Identity(
-            start=1,
-            increment=1,
-            minvalue=1,
-            maxvalue=9223372036854775807,
-            cycle=False,
-            cache=1,
-        ),
-        primary_key=True,
-    )
-    course_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
-    agent_run_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
-    url: Mapped[str] = mapped_column(Text, nullable=False)
-    source: Mapped[Optional[str]] = mapped_column(Text)
-    relevance_score: Mapped[Optional[float]] = mapped_column(Float)
-    is_verified: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
-    verification_notes: Mapped[Optional[str]] = mapped_column(Text)
-    agent_debug: Mapped[Optional[dict]] = mapped_column(JSONB)
-    created_at: Mapped[datetime.datetime] = mapped_column(
-        DateTime(True), server_default=text("now()")
-    )
-
-    course: Mapped["Course"] = relationship("Course", back_populates="websites")
-    agent_run: Mapped["AgentRun"] = relationship(
-        "AgentRun", back_populates="course_websites"
-    )
 
 
 class Tag(Base):
@@ -624,12 +565,6 @@ class Event(Base):
     guest_list: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
     # Which of the POSTERS the host picked. Without one it follows from the title.
     poster: Mapped[Optional[int]] = mapped_column(SmallInteger)
-    occurrences_valid_through: Mapped[Optional[datetime.datetime]] = mapped_column(
-        DateTime(True)
-    )
-    last_occurrence_build_at: Mapped[Optional[datetime.datetime]] = mapped_column(
-        DateTime(True)
-    )
 
     calendar_source: Mapped[Optional["CalendarSource"]] = relationship(
         "CalendarSource", back_populates="events"
