@@ -37,6 +37,11 @@
     --number-light: 62%;
   }
 
+  /* On a computer the window stays still when a list in it ends. A phone keeps pulling to refresh. */
+  html {
+    @apply md:overscroll-y-none;
+  }
+
   body {
     @apply bg-canvas text-13 leading-[18px] text-ink max-md:text-14 max-md:leading-5;
     font-variant-numeric: tabular-nums;

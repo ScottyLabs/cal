@@ -31,7 +31,7 @@ export default function Modal({ show, onClose, title, children, footer }: ModalP
           >
             <Icon name="close" />
           </Button>
-          <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-5 pt-2.5">{children}</div>
+          <div className="relative min-h-0 flex-1 overflow-y-auto px-5 pb-5 pt-2.5">{children}</div>
           {footer && (
             <div className="flex flex-shrink-0 justify-end gap-2 px-5 pb-5 pt-1">{footer}</div>
           )}

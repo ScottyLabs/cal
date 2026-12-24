@@ -131,7 +131,7 @@ export default function SearchPanel({ onClose }: { onClose: () => void }) {
           id={`${id}-list`}
           role="listbox"
           aria-label={found ? "Results" : "Your courses and clubs"}
-          className="max-h-[min(560px,76vh)] overflow-y-auto p-1.5 empty:hidden"
+          className="relative max-h-[min(560px,76vh)] overflow-y-auto p-1.5 empty:hidden"
         >
           {options.map(({ to, host, title, note }, index) => (
             <OpenLink

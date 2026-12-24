@@ -25,7 +25,7 @@ export default function ClubList({ clubs, selectedId }: { clubs: Org[]; selected
           onChange={(e) => setSearch(e.target.value)}
         />
       )}
-      <ul className="no-scrollbar -mx-2 mt-1.5 md:max-h-[calc(100dvh-160px)] md:overflow-y-auto">
+      <ul className="relative no-scrollbar -mx-2 mt-1.5 md:max-h-[calc(100dvh-160px)] md:overflow-y-auto">
         {found.map((club) => (
           <li key={club.id}>
             <Link

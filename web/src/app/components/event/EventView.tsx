@@ -93,7 +93,7 @@ function PageView({ event }: { event: EventData }) {
   return (
     <article className="h-full md:grid md:grid-cols-[minmax(0,46%)_minmax(0,1fr)]">
       <Poster event={posterOf(session)} mark={markOf(event)} tall />
-      <div className="no-scrollbar px-11 pb-[50px] max-md:px-[18px] max-md:pb-10 md:overflow-y-auto">
+      <div className="relative no-scrollbar px-11 pb-[50px] max-md:px-[18px] max-md:pb-10 md:overflow-y-auto">
         <PageBar event={event} />
         <div className="max-w-[460px]">
           <Host event={event} size="page" />

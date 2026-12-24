@@ -92,7 +92,7 @@ export default function WeekPage() {
   };
 
   return (
-    <div className="flex h-full flex-col px-10 max-md:block max-md:overflow-y-auto max-md:px-[18px]">
+    <div className="relative flex h-full flex-col px-10 max-md:block max-md:overflow-y-auto max-md:px-[18px]">
       <div className="-mx-3 flex h-[60px] flex-shrink-0 items-center max-md:h-14">
         <Link
           href="/"

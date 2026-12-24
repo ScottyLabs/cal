@@ -29,7 +29,7 @@ export default function ListPage(props: Props) {
   const { title, detail, back, search, action, filters, view, children } = props;
   const scroll = useRememberedScroll(`scroll.${view}`);
   return (
-    <div {...scroll} className="no-scrollbar h-full overflow-y-auto">
+    <div {...scroll} className="relative no-scrollbar h-full overflow-y-auto">
       <header className="sticky top-0 z-10 border-b border-line bg-surface">
         <div
           className={`flex min-h-[60px] items-center gap-1 pl-[22px] pr-4 max-md:min-h-14 max-md:pl-[18px] max-md:pr-2 ${back ? "max-md:flex-wrap max-md:pb-2.5 max-md:pt-3" : ""}`}

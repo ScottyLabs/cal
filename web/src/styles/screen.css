@@ -147,7 +147,7 @@
   .screen {
     font-size: 3.4vw;
     grid-template-columns: minmax(0, 1fr);
-    @apply block overflow-y-auto;
+    @apply relative block overflow-y-auto;
   }
 
   .screen-campus {

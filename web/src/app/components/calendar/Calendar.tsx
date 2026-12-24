@@ -117,7 +117,10 @@ export default function Calendar() {
     body = <MonthGrid days={days} month={day.getMonth()} sessions={shown} onDay={openDay} />;
   } else if (isPhoneDay) {
     body = (
-      <div key={inView} className="slides h-full overflow-y-auto px-[18px] pb-10 pt-2 no-scrollbar">
+      <div
+        key={inView}
+        className="relative slides h-full overflow-y-auto px-[18px] pb-10 pt-2 no-scrollbar"
+      >
         {loading ? <RowsLoading /> : <DayList day={day} sessions={sessions} />}
       </div>
     );
