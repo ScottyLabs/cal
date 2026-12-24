@@ -61,7 +61,7 @@ export default function DayRow({ sessions, time, isSameTime, overlap }: Props) {
       onFocus={() => point(...sessions)}
       onBlur={() => point()}
     >
-      <span className="pt-[9px] text-xs leading-[18px] text-faint [font-stretch:90%]">
+      <span className="whitespace-nowrap pt-[9px] text-xs leading-[18px] text-faint [font-stretch:90%]">
         <span className={isSameTime ? "sr-only" : ""}>{time}</span>
       </span>
       <div
