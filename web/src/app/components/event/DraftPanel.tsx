@@ -17,6 +17,7 @@ import FormModal from "../FormModal";
 import Button from "../ui/Button";
 import Icon from "../ui/Icon";
 import { MAIN } from "./Answer";
+import DraftFollowers from "./DraftFollowers";
 import DraftHosts, { HostName } from "./DraftHosts";
 import DraftOptions from "./DraftOptions";
 import DraftWhen from "./DraftWhen";
@@ -81,7 +82,7 @@ function DeleteEvent({ event }: { event: EventType }) {
 type FormProps = { draft: Draft; first: Draft; event?: EventType };
 
 function DraftForm({ draft, first, event }: FormProps) {
-  const { change, done } = useDraft();
+  const { change, done, block, freeTimes } = useDraft();
   const { refresh, goTo } = useCalendar();
   const { clubs } = useSchedule();
   const router = useRouter();
@@ -183,6 +184,9 @@ function DraftForm({ draft, first, event }: FormProps) {
 
       <div className="mt-4 grid gap-[11px]">
         <DraftWhen draft={draft} eventId={event?.id} error={shown.when} onChange={change} />
+        {freeTimes && block && (
+          <DraftFollowers times={freeTimes} start={block.start} end={block.end} />
+        )}
         <label className="grid grid-cols-[22px_minmax(0,1fr)] items-start">
           <Icon name="pin" className="mt-px text-faint" />
           <span>

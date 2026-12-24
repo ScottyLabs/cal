@@ -1,13 +1,15 @@
 import { useMemo } from "react";
 import { useCalendar } from "~/context/CalendarContext";
+import { useDraft } from "~/context/DraftContext";
 import { useOpen } from "../../hooks/useOpen";
 import { formatBlockHours, formatDay } from "../../utils/calendarUtils";
-import { dayKey, timeOn } from "../../utils/days";
+import { dayKey, minutesOn, timeOn } from "../../utils/days";
 import { keyOf, type Session } from "../../utils/session";
 import OpenLink from "../OpenLink";
 import { type Free, freeOn } from "./free";
 import { down } from "./hours";
-import { layoutDay } from "./placement";
+import { isOpenHelp, layoutDay } from "./placement";
+import Shading from "./Shading";
 import SessionBlock, { Ghost, HelpBracket } from "./SessionBlock";
 
 const between = ({ start, end }: Free) => ({ top: down(start), height: down(end - start) });
@@ -15,6 +17,7 @@ const between = ({ start, end }: Free) => ({ top: down(start), height: down(end 
 /** From one bracket to the next, and between them and the blocks. */
 const LANE = 6;
 const GAP = 3;
+const HALF_HOUR = 30;
 
 function FreeTime({ day, free }: { day: Date; free: Free }) {
   const hours = formatBlockHours(timeOn(day, free.start), timeOn(day, free.end));
@@ -48,14 +51,18 @@ type Props = {
 /** The hours of one day. */
 export default function DayColumn({ day, now, shown, all, isLoading, most, onDay }: Props) {
   const { open } = useOpen();
+  const { block, freeTimes, place } = useDraft();
   const { host, pointed, selected } = useCalendar();
   const key = dayKey(day);
   const selectedKey = selected && keyOf(selected);
-  const { blocks, brackets } = useMemo(
-    () => layoutDay(shown, day, { most, host, selected: selectedKey }),
-    [shown, key, most, host, selectedKey],
-  );
-  const free = isLoading ? [] : freeOn(all, day, now);
+  const hasShading = !!freeTimes;
+  const { blocks, brackets } = useMemo(() => {
+    // Office hours step aside for the shading.
+    const drawn = hasShading ? shown.filter((session) => !isOpenHelp(session)) : shown;
+    return layoutDay(drawn, day, { most, host, selected: selectedKey });
+  }, [shown, key, most, host, selectedKey, hasShading]);
+  const isWriting = open?.kind === "draft" && !!block && !block.allDay;
+  const free = isLoading || isWriting ? [] : freeOn(all, day, now);
   const chosen = open?.kind === "free" && open.day === key ? open : undefined;
   const ghosts = all.filter(
     (session) => pointed.includes(keyOf(session)) && !shown.includes(session),
@@ -63,6 +70,20 @@ export default function DayColumn({ day, now, shown, all, isLoading, most, onDay
 
   return (
     <div role="group" aria-label={formatDay(day)} className="day-column">
+      {freeTimes && <Shading times={freeTimes} day={day} />}
+      {isWriting && (
+        // A click moves the event being written there. The keyboard has the fields of its form.
+        <div
+          aria-hidden
+          className="absolute inset-0 cursor-cell"
+          onClick={(e) => {
+            const from = e.clientY - e.currentTarget.getBoundingClientRect().top;
+            const start = Math.floor(from / down(HALF_HOUR)) * HALF_HOUR;
+            const length = minutesOn(block.start, block.end) - minutesOn(block.start, block.start);
+            place({ start: timeOn(day, start), end: timeOn(day, start + length) });
+          }}
+        />
+      )}
       {free.map((slot) => (
         <FreeTime key={slot.start} day={day} free={slot} />
       ))}

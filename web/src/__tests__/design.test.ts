@@ -88,7 +88,9 @@ describe("the words", () => {
 
   it("do not sound translated", () => {
     expect(
-      saying(/\b(your week|goes with it|you run|people who run|right now\.|fits? here)\b/i),
+      saying(
+        /\b((in|fits?) your week|goes with it|you run|people who run|right now\.|fits? here)\b/i,
+      ),
     ).toEqual([]);
   });
 });

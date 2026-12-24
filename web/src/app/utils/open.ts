@@ -69,9 +69,9 @@ export function pathOf(open: Open): string | undefined {
 export const isHostOrEventPath = (pathname: string) =>
   /^\/(courses|clubs|events)\/[^/]+/.test(pathname);
 
-/** Whether a page takes all the room, with no panel beside it: those, and managing. */
+/** Whether a page takes all the room, with no panel beside it: those, managing, and the poster of a week. */
 export const isWidePath = (pathname: string) =>
-  isHostOrEventPath(pathname) || pathname.startsWith("/manager");
+  isHostOrEventPath(pathname) || /^\/(manager|week)\b/.test(pathname);
 
 /** A class opens its course, with that meeting. */
 export function openOf(session: Session): Open {

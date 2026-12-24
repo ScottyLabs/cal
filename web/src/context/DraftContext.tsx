@@ -12,9 +12,11 @@ import {
 } from "react";
 import Modal from "~/app/components/Modal";
 import Button from "~/app/components/ui/Button";
+import { useFreeTimes } from "~/app/hooks/useFreeTimes";
 import { useOpen } from "~/app/hooks/useOpen";
 import type { EventType } from "~/app/types/EventType";
 import { fetchEvent } from "~/app/utils/api/events";
+import type { FreeTimes } from "~/app/utils/api/organizations";
 import {
   type Draft,
   draftOf,
@@ -31,7 +33,7 @@ import { whenBetween } from "~/app/utils/when";
 import { moveDays } from "~/app/utils/recurrence";
 import { useToast } from "./ToastContext";
 
-type Writing = {
+export type Writing = {
   draft: Draft;
   /** As it was when it was opened. */
   first: Draft;
@@ -45,6 +47,8 @@ type DraftContextType = {
   writing?: Writing;
   /** Where the event being written would be on the calendar, once it has a time. */
   block?: PosterEvent;
+  /** When the followers of its host are free that week. */
+  freeTimes?: FreeTimes;
   /** Opens a new event, hosted by the person, or in this category of a club or course. */
   start: (category?: CategoryOrg) => void;
   /** Puts the event being written at this time, or opens a new one there. */
@@ -189,9 +193,10 @@ export function DraftProvider({ children }: { children: ReactNode }) {
     () => (isOpen && writing && isTimed(writing.draft) ? posterOf(writing.draft) : undefined),
     [isOpen, writing],
   );
+  const freeTimes = useFreeTimes(isOpen ? writing : undefined);
   const value = useMemo(
-    () => ({ writing, block, start, place, edit, change, suggestHost, done }),
-    [writing, block, start, place, edit, change, suggestHost, done],
+    () => ({ writing, block, freeTimes, start, place, edit, change, suggestHost, done }),
+    [writing, block, freeTimes, start, place, edit, change, suggestHost, done],
   );
 
   return (

@@ -7,6 +7,7 @@ import OpenLink from "../app/components/OpenLink";
 import type { EventType } from "../app/types/EventType";
 import { fetchSessions } from "../app/utils/api/calendar";
 import { createEvent, deleteEvent, fetchEvent, updateEvent } from "../app/utils/api/events";
+import { getFreeTimes } from "../app/utils/api/organizations";
 import { getAdminCategories } from "../app/utils/api/users";
 import type { Session } from "../app/utils/session";
 import type { CategoryOrg } from "../app/utils/types";
@@ -18,6 +19,10 @@ vi.hoisted(() => (process.env.TZ = "America/New_York"));
 vi.mock("../app/utils/api/calendar");
 vi.mock("../app/utils/api/events");
 vi.mock("../app/utils/api/users");
+vi.mock("../app/utils/api/organizations", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  getFreeTimes: vi.fn(),
+}));
 
 const meetings = {
   id: 5,
@@ -79,6 +84,7 @@ function Page() {
 const field = (name: string) => screen.getByLabelText<HTMLInputElement>(name);
 const type = (name: string, value: string) => fireEvent.change(field(name), { target: { value } });
 const click = (name: string | RegExp) => fireEvent.click(screen.getByRole("button", { name }));
+const button = (name: RegExp) => screen.getAllByRole("button", { name });
 const toggle = (name: string | RegExp) => fireEvent.click(screen.getByRole("switch", { name }));
 const created = () => vi.mocked(createEvent).mock.calls[0]![0];
 const updated = () => vi.mocked(updateEvent).mock.calls[0]![1];
@@ -117,6 +123,7 @@ beforeEach(() => {
   vi.mocked(getAdminCategories).mockResolvedValue([]);
   vi.mocked(createEvent).mockResolvedValue({ status: "event created", event_id: 7 });
   vi.mocked(updateEvent).mockResolvedValue(gbm);
+  vi.mocked(getFreeTimes).mockResolvedValue(undefined);
 });
 
 afterEach(() => {
@@ -390,5 +397,41 @@ describe("an event that is there", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Delete" }));
     await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/"));
     expect(deleteEvent).toHaveBeenCalledWith(1);
+    // The form around the dialog does not save what is gone.
+    expect(updateEvent).not.toHaveBeenCalled();
+  });
+});
+
+describe("when followers are free", () => {
+  const everyoneBut = (busy: number) => ({
+    host: 2,
+    start: "2027-01-10",
+    followers: 50,
+    busy: Array.from({ length: 7 }, () => Array<number>(96).fill(busy)),
+    free: Array.from({ length: 7 }, () => Array<number>(96).fill(50 - busy)),
+  });
+
+  it("is said to someone who hosts for a club, with better times to choose", async () => {
+    vi.mocked(getFreeTimes).mockResolvedValue(everyoneBut(12));
+    await open("Host for Social");
+    expect(await screen.findByText("38 of 50 followers are free")).toBeInTheDocument();
+    expect(getFreeTimes).toHaveBeenCalledWith(2, "2027-01-10", 60);
+    expect(button(/, 6 PM, 38 free$/)).toHaveLength(3);
+
+    click("Thu, Jan 14, 6 PM, 38 free");
+    expect(screen.getByTestId("block")).toHaveTextContent("Thu Jan 14 2027 18:00");
+    expect(screen.getByRole("button", { name: "Thu, Jan 14, 6 PM, 38 free" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+  });
+
+  it("is not asked for my own event, and not shown when it cannot be said", async () => {
+    await open("Drag Thursday");
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 250)));
+    expect(getFreeTimes).not.toHaveBeenCalled();
+    click("Host for Social");
+    await waitFor(() => expect(getFreeTimes).toHaveBeenCalled());
+    expect(screen.queryByText(/followers/)).not.toBeInTheDocument();
   });
 });

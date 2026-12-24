@@ -14,6 +14,23 @@ import {
 
 export const getClubDirectory = () => apiGet<ClubListing[]>("/organizations/clubs");
 
+/** In quarters of an hour, for seven days from `start` (YYYY-MM-DD): how many followers are busy then, and how many are free for all of an event that starts then. */
+export type FreeTimes = {
+  host: number;
+  start: string;
+  followers: number;
+  busy: number[][];
+  free: number[][];
+};
+
+/** Nothing with too few followers to say it without saying who. */
+export const getFreeTimes = async (orgId: number, start: string, minutes: number) => {
+  const times = await apiGet<Pick<FreeTimes, "followers" | "busy" | "free"> | null>(
+    `/organizations/${orgId}/free-times?start=${start}&minutes=${minutes}`,
+  );
+  return times ? { ...times, host: orgId, start } : undefined;
+};
+
 /** How many courses and clubs there are to look through. */
 export const getCounts = () => apiGet<{ courses: number; clubs: number }>("/organizations/counts");
 

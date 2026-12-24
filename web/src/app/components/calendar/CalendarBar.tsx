@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { useOpen } from "../../hooks/useOpen";
 import { PhoneAccount } from "../frame/Account";
 import GlobalSearch from "../search/GlobalSearch";
@@ -63,6 +64,11 @@ export default function CalendarBar(props: Props) {
       <h1 aria-live="polite" className="title mr-auto truncate">
         <Title title={title} />
       </h1>
+      {view === "week" && (
+        <Link href="/week" className={`${CONTROL} if-roomy`}>
+          Share week
+        </Link>
+      )}
       <select
         aria-label="View"
         value={view}

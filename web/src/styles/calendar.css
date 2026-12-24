@@ -201,6 +201,23 @@
   }
 }
 
+/* How many followers are busy, from the left of a day. What the person goes to steps aside for it. */
+.shading {
+  @apply pointer-events-none absolute inset-0 h-full w-full;
+}
+
+.shading path {
+  fill: color-mix(in oklab, var(--host) 26%, rgb(var(--surface)));
+}
+
+.has-shading .session-note {
+  @apply hidden;
+}
+
+.has-shading .session-block {
+  @apply bg-transparent text-faint shadow-outline;
+}
+
 /* The event being written. */
 .draft-block {
   container: block / inline-size;

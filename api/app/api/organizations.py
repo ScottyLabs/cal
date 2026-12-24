@@ -19,6 +19,7 @@ from app.models.category import (
     get_or_create_categories,
 )
 from app.models.claim import host_standing, managed_org_ids
+from app.models.free_times import free_times
 from app.models.going import how_events_repeat
 from app.models.models import (
     Admin,
@@ -60,9 +61,10 @@ from app.utils.auth import (
     forbidden,
     is_org_member,
     is_site_admin,
+    org_admin_record,
     public,
 )
-from app.utils.date import DEFAULT_TZ
+from app.utils.date import DEFAULT_TZ, parse_day
 from scraper.monitors.career_club.tartanconnect import BASE_URL as TARTANCONNECT_URL
 
 log = logging.getLogger(__name__)
@@ -531,6 +533,19 @@ def get_course(course_number: str):
     except Exception:
         log.exception("get_course failed")
         return jsonify({"error": "Internal server error"}), 500
+
+
+@orgs_bp.route("/<int:org_id>/free-times", methods=["GET"])
+def get_free_times(org_id: int):
+    """When the followers of a host are free in the seven days from `start`, for something of `minutes`. Only for those who run it, and null with too few followers."""
+    start = parse_day(request.args.get("start"))
+    minutes = request.args.get("minutes", type=int)
+    if not start or not minutes or not 0 < minutes <= 24 * 60:
+        return jsonify({"error": "start must be a date, minutes 1 to 1440"}), 400
+    admin = org_admin_record(g.db, org_id)
+    if admin is None or admin.role not in ORG_ROLES:
+        return forbidden()
+    return jsonify(free_times(g.db, org_id, start, minutes))
 
 
 @orgs_bp.route("/get_all_orgs", methods=["GET"])

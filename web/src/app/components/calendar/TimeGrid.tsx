@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { useCalendar } from "~/context/CalendarContext";
+import { useDraft } from "~/context/DraftContext";
 import { useNow } from "../../hooks/useNow";
 import { useOpen } from "../../hooks/useOpen";
 import { formatStart } from "../../utils/calendarUtils";
@@ -38,6 +39,7 @@ export default function TimeGrid({ days, shown, all, isLoading, onDay }: Props) 
   const found = useRef("");
   const { selected } = useCalendar();
   const { open } = useOpen();
+  const { freeTimes } = useDraft();
   const now = useNow();
   const zone = useZone(shown, days[0]!);
   const first = dayKey(days[0]!);
@@ -100,7 +102,10 @@ export default function TimeGrid({ days, shown, all, isLoading, onDay }: Props) 
           </div>
         )}
       </div>
-      <div ref={scroller} className="hours-scroller no-scrollbar">
+      <div
+        ref={scroller}
+        className={`hours-scroller no-scrollbar ${freeTimes ? "has-shading" : ""}`}
+      >
         <div className="relative" style={{ height: 24 * HOUR }}>
           <div aria-hidden className="absolute inset-0">
             {HOURS.map((hour) => (
