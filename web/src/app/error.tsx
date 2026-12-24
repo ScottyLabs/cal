@@ -13,11 +13,11 @@ export default function ErrorPage({ error, reset }: Props) {
   return (
     <div role="alert" className="px-4 py-6 md:px-6">
       <h1 className="text-xl font-medium">This page stopped working</h1>
-      <p className="mt-1 text-sm text-muted">Your schedule and saved events are safe.</p>
+      <p className="mt-1 text-sm text-muted">Nothing you saved is lost.</p>
       <div className="mt-4 flex gap-2">
         <Button onClick={reset}>Try again</Button>
         <Link href="/" className={buttonClass()}>
-          Home
+          Calendar
         </Link>
       </div>
     </div>

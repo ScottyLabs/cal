@@ -2,10 +2,11 @@ import type { Session } from "./session";
 import type { GCalEvent } from "./types";
 
 /** An event of the person's own Google Calendar. Google gives all-day events a date without a time. */
-export function ownSession(event: GCalEvent): Session {
+export function ownSession(event: GCalEvent, index: number): Session {
   const iso = (value: string) => new Date(event.allDay ? `${value}T00:00` : value).toISOString();
   return {
-    event_id: 0,
+    // Below zero, so that it never meets the id of one of ours.
+    event_id: -1 - index,
     day: event.start.slice(0, 10),
     title: event.title || "Untitled event",
     start: iso(event.start),

@@ -12,7 +12,8 @@ import {
 import { useAuth } from "~/context/AuthContext";
 import { useToast } from "~/context/ToastContext";
 import { Course, Club } from "~/app/utils/types";
-import { getSchedule } from "~/app/utils/api/schedules";
+import { chooseSection, getSchedule } from "~/app/utils/api/schedules";
+import { assignOrgColors } from "~/app/utils/orgColors";
 import { addOrgToSchedule, removeOrgFromSchedule, shortName } from "~/app/utils/api/organizations";
 
 /** What `currentScheduleId` is after the last schedule was deleted. */
@@ -31,6 +32,8 @@ type ScheduleContextType = Orgs & {
   reloadSchedule: () => Promise<void>;
   /** The ids of the courses and clubs that are followed. */
   followed: Set<number>;
+  /** The color of each of them, by id. */
+  colors: Map<number, string>;
   /** Those the calendar leaves out for now. */
   hidden: Set<number>;
   setHidden: (orgId: number, hidden: boolean) => void;
@@ -121,6 +124,8 @@ export const ScheduleProvider = ({ children }: { children: ReactNode }) => {
     [courses, clubs],
   );
 
+  const colors = useMemo(() => assignOrgColors([...followed]), [followed]);
+
   const setHidden = useCallback((orgId: number, isHidden: boolean) => {
     setHiddenIds((prev) => {
       const next = new Set(prev);
@@ -167,6 +172,11 @@ export const ScheduleProvider = ({ children }: { children: ReactNode }) => {
       await removal;
       try {
         await addOrgToSchedule(scheduleId, orgId);
+        for (const { semester, chosen, needs } of "terms" in org ? org.terms : []) {
+          // Nothing chosen and nothing to choose is a semester it is not taken in.
+          const sections = chosen.length === 0 && !needs ? [null] : chosen;
+          for (const section of sections) await chooseSection(scheduleId, orgId, semester, section);
+        }
       } catch {
         takeOut();
         toast({ message: `Could not follow ${name} again` });
@@ -190,6 +200,7 @@ export const ScheduleProvider = ({ children }: { children: ReactNode }) => {
         failed,
         reloadSchedule,
         followed,
+        colors,
         hidden,
         setHidden,
         follow,

@@ -33,6 +33,7 @@ const SHOWN = 5;
 
 /** What the calendar API leaves out: what it is about, and where that comes from. */
 const loadDetails = async (id: string) => {
+  if (!id) return undefined;
   const [event, tags] = await Promise.all([fetchEvent(Number(id)), fetchTagsForEvent(Number(id))]);
   return { event, tags };
 };
@@ -180,7 +181,7 @@ export default function EventCard({ session, onClose }: { session: Session; onCl
         {overlap && <p className="text-ink">Overlaps {titleOf(overlap)}</p>}
       </div>
       {about && <p className="max-h-36 overflow-y-auto whitespace-pre-line break-words">{about}</p>}
-      {error && !isOwn && <LoadError onRetry={retry}>Could not load all details.</LoadError>}
+      {error && <LoadError onRetry={retry}>Could not load all details.</LoadError>}
       {!isOwn && !isPast && <Going session={session} />}
       {!isOwn && !isPast && <OtherTimes session={session} sessions={sessions} />}
       {event && (
