@@ -49,7 +49,9 @@ export const formatBlockHours = (start: Date, end: Date) =>
     .formatRange(start, end)
     .replace(/:00/g, "")
     .replace(/\s*\u2013\s*/gu, " - ")
-    .replace(/\s/gu, " ");
+    .replace(/\s/gu, " ")
+    // Past midnight it names both dates.
+    .replace(/\d+\/\d+\/\d+, /g, "");
 
 /** "48 min", "1 hr 20 min" */
 export const formatLength = (minutes: number) =>

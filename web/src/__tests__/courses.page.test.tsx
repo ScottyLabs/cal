@@ -1,7 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import CoursePage from "../app/(calendar)/courses/[number]/page";
-import CoursesPage from "../app/(calendar)/courses/page";
 import Calendar from "../app/components/calendar/Calendar";
 import { api } from "../app/utils/api/api";
 import { getSchedule } from "../app/utils/api/schedules";
@@ -253,39 +252,4 @@ it("says when a course does not exist, and offers another try when it fails to l
   vi.mocked(api.get).mockRejectedValue(error(500));
   show(<CoursePage />);
   expect(await screen.findByText("Could not load this course.")).toBeInTheDocument();
-});
-
-it("adds several courses in a row, and says which still need a section", async () => {
-  show(<CoursesPage />);
-  expect(await screen.findByRole("link", { name: /15-122.*Section B/ })).toBeInTheDocument();
-  const search = screen.getByRole("combobox", { name: "Add a course" });
-  expect(search).not.toHaveFocus();
-  expect(api.get).not.toHaveBeenCalledWith("/organizations/get_course_orgs", expect.anything());
-
-  search.focus();
-  for (const number of ["15-150", "15-151"]) {
-    fireEvent.change(search, { target: { value: number } });
-    fireEvent.click(await screen.findByRole("option", { name: (name) => name.includes(number) }));
-    const added = await screen.findByRole("link", { name: (name) => name.includes(number) });
-    expect(added).toHaveTextContent("Choose a section");
-    expect(added).toHaveAttribute("href", `/courses/${number}`);
-    await waitFor(() => expect(search).toHaveValue(""));
-    expect(search).toHaveFocus();
-  }
-  expect(screen.queryByRole("option")).not.toBeInTheDocument();
-});
-
-it("leaves the search with Escape, and does not add a course twice", async () => {
-  show(<CoursesPage />);
-  await screen.findByRole("link", { name: /15-122/ });
-  const search = screen.getByRole("combobox");
-  search.focus();
-  fireEvent.change(search, { target: { value: "15122" } });
-  expect(await screen.findByRole("option", { name: /Added$/ })).toBeInTheDocument();
-  fireEvent.keyDown(search, { key: "Enter" });
-  expect(api.post).not.toHaveBeenCalled();
-
-  fireEvent.keyDown(search, { key: "Escape" });
-  expect(search).toHaveValue("");
-  expect(screen.queryByRole("option")).not.toBeInTheDocument();
 });

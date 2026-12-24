@@ -1,35 +1,26 @@
 import type { ClubListing } from "../utils/types";
 
 /** What people look for, and the TartanConnect categories that are it. */
-const KINDS: Record<string, string[]> = {
+const KINDS = {
+  Social: ["Social"],
+  Tech: ["Technology"],
+  Performing: ["Performance/Artistic"],
   Sports: ["Club Sports/Recreation", "Martial Arts"],
-  "Arts and media": [
-    "Performance/Artistic",
-    "Music-focused",
-    "Dance-focused",
-    "Media/Publications",
-  ],
-  Games: ["Gaming"],
-  "Tech and making": ["Technology", "Maker Activities"],
-  "Academics and careers": ["Professional/Academic", "Professional", "Honor Society"],
-  "Culture and identity": [
-    "International/Multicultural Advancement",
-    "Diversity",
-    "Affinity-based",
-    "Gender-focused",
-    "LGBTQIAA+",
-  ],
-  Faith: ["Religious/Spiritual"],
-  "Volunteering and causes": [
-    "Civic Engagement",
-    "Philanthropy",
-    "Political/Advocacy",
-    "Sustainability",
-  ],
-  "Fraternities and sororities": ["Greek-lettered"],
-  "Graduate students": ["Grad-focused"],
+  Music: ["Music-focused"],
+  Dance: ["Dance-focused"],
+  Cultures: ["International/Multicultural Advancement"],
+  Making: ["Maker Activities"],
+  Service: ["Civic Engagement"],
 };
-export const KIND_NAMES = Object.keys(KINDS);
+type KindName = keyof typeof KINDS;
+/** Empty for every kind. */
+export type Kind = KindName | "";
+
+const NAMES = Object.keys(KINDS) as KindName[];
+export const KIND_OPTIONS = {
+  "": "All",
+  ...Object.fromEntries(NAMES.map((name) => [name, name])),
+} as Record<Kind, string>;
 
 // Case, accents and punctuation do not matter: "mens" finds "Men's".
 const wordsOf = (text: string) =>
@@ -45,7 +36,7 @@ const toKey = (words: string[]) => words.map((word) => ` ${word}`).join("");
 
 export type SearchableClub = {
   club: ClubListing;
-  kinds: string[];
+  kinds: Kind[];
   nameKey: string;
   /** The name from each of its words on, without spaces: "boardgame" and "acappella" are in it. */
   joinedKey: string;
@@ -54,7 +45,7 @@ export type SearchableClub = {
 };
 
 export function toSearchable(club: ClubListing): SearchableClub {
-  const kinds = KIND_NAMES.filter((kind) => KINDS[kind]!.some((tag) => club.tags.includes(tag)));
+  const kinds = NAMES.filter((kind) => KINDS[kind].some((tag) => club.tags.includes(tag)));
   const name = wordsOf(club.name);
   return {
     club,
@@ -67,7 +58,7 @@ export function toSearchable(club: ClubListing): SearchableClub {
 }
 
 /** The clubs of a kind that have every word of `term`: in their name first, then in their tags, then in what they say about themselves. */
-export function findClubs(clubs: SearchableClub[], term: string, kind: string) {
+export function findClubs(clubs: SearchableClub[], term: string, kind: Kind) {
   const words = wordsOf(term);
   const rank = ({ nameKey, joinedKey, tagKey, aboutKey }: SearchableClub) => {
     const places = [
