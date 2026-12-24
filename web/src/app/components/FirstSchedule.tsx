@@ -24,7 +24,7 @@ export default function FirstSchedule() {
       })
       .catch((error) => {
         console.error("Failed to create the first schedule", error);
-        // The pane then offers to create one by hand.
+        // The schedule menu then offers to create one by hand.
         setCurrentScheduleId(-1);
       });
   }, [needed, user, setCurrentScheduleId]);

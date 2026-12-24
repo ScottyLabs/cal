@@ -189,6 +189,20 @@ def test_another_section_for_one_week_or_for_good(
     assert go(schedule_id, (event["B"], None, False)).status_code == 400
 
 
+def test_the_course_page_ends_a_change_for_one_week_too(
+    add_course, occurrences, schedule, choose, calendar, going, go
+):
+    org = add_course("Lec", "A", "B", "C")
+    occurrences()
+    schedule_id = schedule(org)
+    choose(schedule_id, org, "A")
+    event = {s["section"]: s["event_id"] for s in calendar(schedule_id)}
+    go(schedule_id, (event["A"], DAY, False), (event["B"], DAY, True))
+
+    choose(schedule_id, org, "C")
+    assert going(schedule_id) == ["C", "Lec"]
+
+
 def test_changes_are_all_or_nothing_and_only_mine(schedule, calendar, go, meeting):
     schedule_id = schedule()
 
