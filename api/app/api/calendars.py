@@ -13,7 +13,6 @@ from app.models.models import CalendarSource, Category, Event
 from app.services.calendar_sync import import_calendar, next_sync
 from app.services.ical import (
     SECRET_LINK_MESSAGE,
-    delete_events_for_calendar_source,
     is_secret_google_link,
     preview_ical_feed,
 )
@@ -155,7 +154,7 @@ def unlink_calendar(org_id: int, source_id: int):
     """With its events"""
     db = g.db
     _find(db, org_id, source_id)
-    delete_events_for_calendar_source(db=db, calendar_source_id=source_id)
+    db.query(Event).filter_by(calendar_source_id=source_id).delete()
     db.query(CalendarSource).filter_by(id=source_id).delete()
     db.commit()
     return "", 204

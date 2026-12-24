@@ -56,7 +56,6 @@ def save_recurrence_rule(
     rule.by_month = by_month
     rule.by_month_day = by_month_day
     rule.by_day = by_day
-    rule.orig_until = until
 
     db.add(rule)
     db.flush()
@@ -256,6 +255,4 @@ def move_recurrence(db, rule: RecurrenceRule, before: dict, event) -> None:
     # Without this a later start time would drop the last date.
     if rule.until:
         rule.until = moved(rule.until)
-    if rule.orig_until:
-        rule.orig_until = moved(rule.orig_until)
     db.flush()

@@ -82,6 +82,10 @@ def test_access_cannot_be_limited_to_another_orgs_category(client, world, bearer
     assert _access(db, world, "carol") == ("admin", world["cat1"])
 
 
+def _sources(db, world):
+    return db.query(CalendarSource).filter_by(org_id=world["org1"]).count()
+
+
 def _source(client, world, bearer):
     resp = client.get(
         f"/api/organizations/{world['org1']}/calendars", headers=bearer(**BOB)
@@ -179,6 +183,18 @@ def test_one_broken_calendar_does_not_stop_the_others(world, db, sync, monkeypat
     sync(200, run_sync=sync_due_calendars)
 
     assert sorted(tried) == [world["cs1"], world["cs2"]]
+
+
+def test_unlinking_a_calendar_removes_its_events(client, world, bearer, db, sync):
+    before = db.query(Event).count()
+    sync(200, ICS.format(events=VEVENT.format(uid="gbm")))
+    assert db.query(Event).count() == before + 1
+
+    path = f"/api/organizations/{world['org1']}/calendars/{world['cs1']}"
+    assert client.delete(path, headers=bearer(**BOB)).status_code == 204
+
+    assert db.query(Event).count() == before
+    assert _sources(db, world) == 0
 
 
 def test_removing_a_category_removes_its_events_links_and_people(

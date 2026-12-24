@@ -571,6 +571,7 @@ def test_an_event_of_a_calendar_that_was_switched_off_has_no_page(
     db.commit()
     assert api("GET", f"/events/{event_id}/page").status_code == 200
 
-    api("PATCH", f"/organizations/{world['org1']}/calendar_sources/{world['cs1']}", BOB)
+    calendar = f"/organizations/{world['org1']}/calendars/{world['cs1']}"
+    assert api("PATCH", calendar, BOB, active=False).status_code == 200
 
     assert api("GET", f"/events/{event_id}/page").status_code == 404

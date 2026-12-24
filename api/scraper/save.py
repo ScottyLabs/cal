@@ -241,7 +241,7 @@ def _repeat(db: Session, event: Event, weekly: Weekly) -> None:
         db.expire(rule, ["recurrence_exdates"])
     rule.by_day = [day for day in WEEKDAYS if day in weekly.days]
     rule.start_datetime = weekly.start
-    rule.until = rule.orig_until = weekly.until
+    rule.until = weekly.until
     rule.last_generated_at = None
     db.add_all(RecurrenceExdate(rrule=rule, exdate=day) for day in sorted(weekly.skip))
 

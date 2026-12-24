@@ -9,18 +9,14 @@ from zoneinfo import ZoneInfo
 import requests
 from icalendar import Calendar
 from requests.exceptions import HTTPError, RequestException, Timeout
-from sqlalchemy import delete, select
-from sqlalchemy.orm import Session
 
 from app.errors.ical import ICalFetchError
-from app.models.calendar_source import deactivate_calendar_source
 from app.models.event import save_event
 from app.models.event_occurrence import (
     populate_event_occurrences,
     save_event_occurrence,
 )
 from app.models.models import (
-    CalendarSource,
     Event,
     EventOccurrence,
     EventOverride,
@@ -739,75 +735,4 @@ def _pick_base_component(bases: List):
 
 from app.models.models import (
     Event,
-    EventTag,
-    RecurrenceOverride,
-    UserSavedEvent,
 )
-
-
-def delete_events_for_calendar_source(
-    db: Session,
-    calendar_source_id: int,
-) -> list[int]:
-    """
-    Delete all events associated with a CalendarSource, including
-    all dependent rows, and deactivate the CalendarSource.
-
-    Returns:
-        List of deleted event IDs.
-    """
-
-    # Lock and fetch calendar source
-    calendar_source = (
-        db.query(CalendarSource)
-        .filter(CalendarSource.id == calendar_source_id)
-        .with_for_update()
-        .one_or_none()
-    )
-
-    if not calendar_source:
-        raise ValueError("CalendarSource not found")
-
-    # Collect event IDs once
-    event_id_list = (
-        db.query(Event.id).filter(Event.calendar_source_id == calendar_source_id).all()
-    )
-    event_id_list = [eid for (eid,) in event_id_list]
-
-    if not event_id_list:
-        # Still deactivate calendar source
-        calendar_source.active = False
-        calendar_source.updated_at = datetime.now(timezone.utc)
-        db.flush()
-        return []
-
-    event_id_subq = select(Event.id).where(Event.id.in_(event_id_list))
-
-    # Delete Event-level children
-    db.execute(
-        delete(EventOccurrence).where(EventOccurrence.event_id.in_(event_id_subq))
-    )
-    db.execute(delete(EventTag).where(EventTag.event_id.in_(event_id_subq)))
-    db.execute(delete(UserSavedEvent).where(UserSavedEvent.event_id.in_(event_id_subq)))
-
-    # Handle recurrence hierarchy
-    rrule_ids = select(RecurrenceRule.id).where(
-        RecurrenceRule.event_id.in_(event_id_subq)
-    )
-
-    db.execute(delete(RecurrenceExdate).where(RecurrenceExdate.rrule_id.in_(rrule_ids)))
-    db.execute(delete(RecurrenceRdate).where(RecurrenceRdate.rrule_id.in_(rrule_ids)))
-    db.execute(delete(EventOverride).where(EventOverride.rrule_id.in_(rrule_ids)))
-    db.execute(
-        delete(RecurrenceOverride).where(RecurrenceOverride.rrule_id.in_(rrule_ids))
-    )
-    db.execute(delete(RecurrenceRule).where(RecurrenceRule.id.in_(rrule_ids)))
-
-    # Delete events
-    db.execute(delete(Event).where(Event.id.in_(event_id_subq)))
-
-    # Deactivate calendar source
-    deactivate_calendar_source(db, calendar_source_id)
-
-    db.flush()
-    return event_id_list
