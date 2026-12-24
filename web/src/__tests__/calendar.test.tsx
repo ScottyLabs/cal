@@ -247,3 +247,10 @@ it("shows one day and moves by week on phones", async () => {
     "date",
   );
 });
+
+it("names the month of the day it shows, not of its week", async () => {
+  show();
+  expect(screen.getByRole("heading")).toHaveTextContent("Jan - Feb 2027");
+  fireEvent.click(await screen.findByRole("button", { name: "day" }));
+  expect(screen.getByRole("heading")).toHaveTextContent("February 2027");
+});

@@ -156,7 +156,7 @@ export default function Calendar() {
           className="ml-1 flex-1 truncate text-base font-medium md:ml-2 md:text-lg"
         >
           {dayInView &&
-            (inMonth || isMobile
+            (view !== "week"
               ? periodTitle(day, addDays(day, 1), isMobile ? "short" : "long")
               : periodTitle(first, addDays(first, 7)))}
         </h2>
