@@ -43,7 +43,7 @@ export const viewport: Viewport = {
 };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  // The API links or creates the users row itself on the first authenticated call (AuthProvider asks for /users/me), so nothing is sent from here.
+  // The API links or creates the users row itself on the first authenticated call (AuthProvider asks for /me), so nothing is sent from here.
   const profile = await getSessionProfile();
 
   return (

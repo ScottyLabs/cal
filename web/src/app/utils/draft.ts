@@ -175,26 +175,21 @@ const ruleOf = ({ repeat, when, timeZone }: Draft) =>
 
 export function toCreate(draft: Draft): Parameters<typeof createEvent>[0] {
   const { category, guestList } = draft;
-  const fields = fieldsOf(draft);
   const rule = ruleOf(draft);
   return {
-    ...fields,
+    ...fieldsOf(draft),
     ...(category && { org_id: category.org_id, category_id: category.id }),
     guest_list: guestList,
-    ...(rule
-      ? {
-          recurrence: "RECURRING",
-          recurrence_data: { ...rule, start_datetime: fields.start_datetime },
-        }
-      : { recurrence: "ONETIME" }),
+    ...(rule && { repeats: rule }),
   };
 }
 
 export function toUpdate(draft: Draft, first: Draft): Parameters<typeof updateEvent>[1] {
   const rescheduled = JSON.stringify(draft.when) !== JSON.stringify(first.when);
   return {
-    updated_event: { ...fieldsOf(draft), guest_list: draft.guestList },
+    ...fieldsOf(draft),
+    guest_list: draft.guestList,
     ...(draft.repeat &&
-      (draft.repeat !== first.repeat || rescheduled) && { updated_recurrence: ruleOf(draft) }),
+      (draft.repeat !== first.repeat || rescheduled) && { repeats: ruleOf(draft) }),
   };
 }

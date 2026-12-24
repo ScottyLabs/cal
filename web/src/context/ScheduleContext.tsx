@@ -42,11 +42,9 @@ export const ScheduleContext = createContext<ScheduleContextType | null>(null);
 
 const NO_ORGS: Orgs = { courses: [], clubs: [] };
 
-async function fetchSchedule(chosenId: number | null) {
+function fetchSchedule(chosenId: number | null) {
   const id = chosenId ?? Number(localStorage.getItem("scheduleId"));
-  const schedule = await getSchedule(id || undefined);
-  // The remembered schedule can be deleted elsewhere; then the first one opens.
-  return id && !schedule.schedule_id ? getSchedule() : schedule;
+  return getSchedule(id || undefined);
 }
 
 export const ScheduleProvider = ({ children }: { children: ReactNode }) => {

@@ -105,7 +105,7 @@ it("keeps the message after a failure, then says that it is sent and closes", as
   fireEvent.click(send);
   expect(await screen.findByText("Thanks for the feedback")).toBeInTheDocument();
   expect(post).toHaveBeenLastCalledWith(
-    "/users/feedback",
+    "/feedback",
     { message: "Room is wrong", page: "/" },
     undefined,
   );

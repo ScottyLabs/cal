@@ -167,8 +167,8 @@ describe("CoursesPage", () => {
       clubs: [],
     });
     vi.spyOn(api, "get").mockImplementation((path) => {
-      if (path === "/organizations/courses") return answer();
-      return Promise.resolve({ data: path === "/calendar/" ? sessions : [] });
+      if (path === "/courses") return answer();
+      return Promise.resolve({ data: path === "/calendar" ? sessions : [] });
     });
   });
   afterEach(() => {
@@ -255,18 +255,14 @@ describe("CoursesPage", () => {
   });
 
   it("follows from the row, without opening it", async () => {
-    const post = vi.spyOn(api, "post").mockResolvedValue({ data: {} });
+    const put = vi.spyOn(api, "put").mockResolvedValue({ data: {} });
     window.history.replaceState(null, "", "/courses?department=15");
     open();
     const row = (await screen.findByRole("link", { name: /15-150/ })).closest("li")!;
     const button = within(row).getByRole("button", { name: "Follow 15-150" });
     await waitFor(() => expect(button).toBeEnabled());
     fireEvent.click(button);
-    await waitFor(() =>
-      expect(post.mock.calls.map(([path, body]) => [path, body])).toEqual([
-        ["/users/add_org_to_schedule", { schedule_id: 1, org_id: 4 }],
-      ]),
-    );
+    await waitFor(() => expect(put.mock.calls).toEqual([["/schedules/1/organizations/4"]]));
     expect(window.location.search).toBe("?department=15");
   });
 

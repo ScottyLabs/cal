@@ -35,7 +35,6 @@ const page: EventPage = {
   title: "Board Games",
   description: "Bring a friend. Rules at https://games.test/rules.",
   host: { id: 9, name: "Board Game Club", kind: "club", course_number: null },
-  tags: [],
   source_url: null,
   all_day: false,
   timezone: "America/New_York",

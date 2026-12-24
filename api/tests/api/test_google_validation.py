@@ -39,7 +39,7 @@ def test_sync_of_an_unknown_schedule_is_404(client, connected, google, bearer):
     assert google.requests == []
 
 
-@pytest.mark.parametrize("body", [None, "null", "{}", '{"calendarIds": "x"}'])
+@pytest.mark.parametrize("body", ["{}", '{"calendarIds": "x"}'])
 def test_bulk_without_calendar_ids_is_400(client, connected, google, bearer, body):
     resp = client.post(
         BULK, data=body, content_type="application/json", headers=bearer(**ALICE)

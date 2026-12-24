@@ -117,6 +117,8 @@ def verifier(jwks):
 @pytest.fixture
 def auth_app(app, verifier, session_factory, monkeypatch):
     monkeypatch.setitem(app.extensions, "token_verifier", verifier)
+    # As in production, a failure is an answer.
+    monkeypatch.setitem(app.config, "PROPAGATE_EXCEPTIONS", False)
     # open_db() looks get_session up in the app package at request time.
     monkeypatch.setattr("app.get_session", session_factory)
     return app

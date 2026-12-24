@@ -1,11 +1,13 @@
-# routes requests and coordinates services/models
+"""The connection to Google Calendar."""
+
 import logging
 
-from flask import Blueprint, current_app, g, jsonify, redirect, request, session
+from flask import Blueprint, abort, current_app, g, jsonify, redirect, request, session
 
-from app.api.schedule import find_user_schedule
+from app.api.request import body
 from app.models.going import schedule_going
 from app.models.models import User
+from app.models.schedule import find_schedule
 from app.services.google_service import (
     create_google_flow,
     credentials_to_dict,
@@ -36,7 +38,7 @@ def _safe_redirect(url):
 
 # /authorize and /oauth/callback are top-level browser navigations (to and from
 # Google), which cannot carry a bearer token. They touch only the Flask session cookie holding Google credentials, never a CMUCal user.
-@google_bp.route("/authorize")
+@google_bp.get("/google/authorize")
 @public
 def authorize():
     session.pop("credentials", None)
@@ -55,17 +57,17 @@ def authorize():
     return redirect(authorization_url)
 
 
-@google_bp.route("/unauthorize", methods=["DELETE", "OPTIONS"])
+@google_bp.delete("/google/unauthorize")
 def unauthorize_google():
     try:
         revoke_user_google_credentials()
         return jsonify({"message": "Google account unauthorized"}), 200
     except Exception:
         log.exception("unauthorize_google failed")
-        return jsonify({"error": "Could not disconnect Google"}), 502
+        abort(502, "Could not disconnect Google")
 
 
-@google_bp.route("/oauth/callback")
+@google_bp.get("/google/oauth/callback")
 @public
 def oauth2callback():
     state = session.pop("state", None)
@@ -92,72 +94,63 @@ def oauth2callback():
     return redirect(redirect_url)
 
 
-@google_bp.route("/calendar/status")
+@google_bp.get("/google/calendar/status")
 def calendar_status():
     authorized = fetch_user_credentials() is not None
     return jsonify({"authorized": authorized, "expired": google_connection_expired()})
 
 
-@google_bp.route("/sync", methods=["POST"])
+@google_bp.post("/google/sync")
 def sync():
     """Makes the CMUCal calendar in Google equal to what the student goes to in one schedule.
 
     That is the one they last changed something in, so that only looking at another one leaves Google alone: {"schedule_id", "changed"}.
     """
-    data = request.get_json(silent=True)
-    if not isinstance(data, dict):
-        return jsonify({"error": "Body must be a JSON object"}), 400
+    data = body()
     if not isinstance(data.get("schedule_id"), int | None):
-        return jsonify({"error": "schedule_id must be an integer"}), 400
+        abort(400, "schedule_id must be an integer")
     creds = fetch_user_credentials()
     if not creds:
-        return jsonify({"error": "Unauthorized"}), 401
+        abort(401, "Unauthorized")
 
     db = g.db
+    # One sync at a time for each student. key_share lets them save changes meanwhile.
+    user = db.get(
+        User,
+        current_user().id,
+        with_for_update={"key_share": True},
+        populate_existing=True,
+    )
+    schedule = find_schedule(db, user, data.get("schedule_id"))
+    if not schedule:
+        abort(404, "Schedule not found")
+    kept = user.google_schedule_id and find_schedule(db, user, user.google_schedule_id)
+    if kept and not data.get("changed"):
+        schedule = kept
+    user.google_schedule_id = schedule.id
     try:
-        # One sync at a time for each student. key_share lets them save changes meanwhile.
-        user = db.get(
-            User,
-            current_user().id,
-            with_for_update={"key_share": True},
-            populate_existing=True,
-        )
-        schedule = find_user_schedule(db, user, data.get("schedule_id"))
-        if not schedule:
-            return jsonify({"error": "Schedule not found"}), 404
-        kept = user.google_schedule_id and find_user_schedule(
-            db, user, user.google_schedule_id
-        )
-        if kept and not data.get("changed"):
-            schedule = kept
-        user.google_schedule_id = schedule.id
-        try:
-            counts = sync_google_calendar(db, creds, user, schedule_going(db, schedule))
-        finally:
-            db.commit()
-        return jsonify(counts)
-    except Exception:
-        log.exception("sync failed")
-        return jsonify({"error": "Internal server error"}), 500
+        counts = sync_google_calendar(db, creds, user, schedule_going(db, schedule))
+    finally:
+        db.commit()
+    return jsonify(counts)
 
 
-@google_bp.route("/calendars", methods=["GET"])
+@google_bp.get("/google/calendars")
 def list_calendars():
     """The student's other calendars, without the one we made."""
     creds = fetch_user_credentials()
     if not creds:
-        return jsonify({"error": "Unauthorized"}), 401
+        abort(401, "Unauthorized")
     ours = current_user().calendar_id
     return jsonify([c for c in list_user_calendars(creds) if c["id"] != ours])
 
 
-@google_bp.route("/calendar/events/bulk", methods=["POST"])
+@google_bp.post("/google/calendar/events/bulk")
 def bulk_events():
-    data = request.get_json(silent=True)
-    calendar_ids = data.get("calendarIds") if isinstance(data, dict) else None
+    calendar_ids = body().get("calendarIds")
     if not isinstance(calendar_ids, list):
-        return jsonify({"error": "calendarIds must be a list"}), 400
+        abort(400, "calendarIds must be a list")
     creds = fetch_user_credentials()
     if not creds:
-        return jsonify({"error": "Unauthorized"}), 401
+        abort(401, "Unauthorized")
     return jsonify(fetch_events_for_calendars(creds, calendar_ids))

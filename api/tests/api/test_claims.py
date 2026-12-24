@@ -24,7 +24,7 @@ def session_factory(engine):
 def ask(client, world, bearer):
     def post(user=ALICE, **body):
         body = {"note": "president", **body}
-        return client.post("/api/claims/", json=body, headers=bearer(**user))
+        return client.post("/api/claims", json=body, headers=bearer(**user))
 
     return post
 
@@ -44,7 +44,7 @@ def decide(client, bearer):
 @pytest.fixture
 def pending(client, bearer):
     def get(user):
-        return client.get("/api/claims/", headers=bearer(**user)).get_json()
+        return client.get("/api/claims", headers=bearer(**user)).get_json()
 
     return get
 
@@ -223,15 +223,15 @@ def test_what_cannot_be_claimed(ask, db, body, status):
 
 
 def test_claims_need_an_account(client, world):
-    assert client.get("/api/claims/").status_code == 401
-    assert client.post("/api/claims/", json={}).status_code == 401
+    assert client.get("/api/claims").status_code == 401
+    assert client.post("/api/claims", json={}).status_code == 401
 
 
 def test_a_host_is_managed_once_someone_with_all_of_it_signed_in(
     client, summary, world, db
 ):
     def managed():
-        clubs = client.get("/api/organizations/clubs").get_json()
+        clubs = client.get("/api/clubs").get_json()
         listed = {club["id"]: club["managed"] for club in clubs}
         page = summary(world["org1"])
         assert (page["yours"], page["claimed"]) == (False, False)

@@ -224,7 +224,7 @@ def test_changes_are_all_or_nothing_and_only_mine(schedule, calendar, go, meetin
     "days", [{}, {"start": DAY}, {"start": DAY, "end": DAY}, {"start": "x", "end": DAY}]
 )
 def test_a_bad_range_is_400(client, bearer, alice, days):
-    response = client.get("/api/calendar/", query_string=days, headers=bearer(**ALICE))
+    response = client.get("/api/calendar", query_string=days, headers=bearer(**ALICE))
     assert response.status_code == 400
 
 
@@ -339,10 +339,7 @@ def test_unfollowing_a_course_forgets_a_class_moved_for_one_week(
     b = next(s for s in calendar(schedule_id) if s["section"] == "B")
     go(schedule_id, (b["event_id"], b["day"], True))
 
-    client.post(
-        "/api/users/remove_org_from_schedule",
-        json={"schedule_id": schedule_id, "org_id": org.id},
-        headers=bearer(**ALICE),
-    )
+    path = f"/api/schedules/{schedule_id}/organizations/{org.id}"
+    assert client.delete(path, headers=bearer(**ALICE)).status_code == 204
 
     assert calendar(schedule_id) == []

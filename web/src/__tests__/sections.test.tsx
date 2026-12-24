@@ -109,8 +109,8 @@ it("chooses at once where there is nothing to say first", async () => {
 
   await waitFor(() => expect(put).toHaveBeenCalledTimes(2));
   expect(put.mock.calls).toEqual([
-    ["/schedule/7/courses/3/section", { semester: "Spring_27", section: "Lec 2" }],
-    ["/schedule/7/courses/3/section", { semester: "Spring_27", section: "K" }],
+    ["/schedules/7/organizations/3/section", { semester: "Spring_27", section: "Lec 2" }],
+    ["/schedules/7/organizations/3/section", { semester: "Spring_27", section: "K" }],
   ]);
   expect(screen.getByText("GHC 4401")).toBeInTheDocument();
   expect(screen.queryByText("Not selected")).not.toBeInTheDocument();

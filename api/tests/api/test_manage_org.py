@@ -35,18 +35,16 @@ def session_factory(engine):
     connection.close()
 
 
+def _person(world, user):
+    return f"/api/organizations/{world['org1']}/people/{world[user]}"
+
+
 def _update(client, world, bearer, user, **change):
-    body = {"user_id": world[user], "org_id": world["org1"], **change}
-    return client.patch(
-        "/api/organizations/update_admin", json=body, headers=bearer(**BOB)
-    )
+    return client.patch(_person(world, user), json=change, headers=bearer(**BOB))
 
 
 def _remove(client, world, bearer, user):
-    body = {"user_id": world[user], "org_id": world["org1"]}
-    return client.delete(
-        "/api/organizations/delete_admin", json=body, headers=bearer(**BOB)
-    )
+    return client.delete(_person(world, user), headers=bearer(**BOB))
 
 
 def _access(db, world, user):
@@ -70,7 +68,7 @@ def test_an_admin_can_leave_once_someone_else_has_the_whole_org(
     assert widened.status_code == 200
     assert _access(db, world, "carol") == ("admin", None)
 
-    assert _remove(client, world, bearer, "bob").status_code == 200
+    assert _remove(client, world, bearer, "bob").status_code == 204
 
 
 def test_changing_only_the_role_keeps_the_category(client, world, bearer, db):
@@ -86,9 +84,9 @@ def test_access_cannot_be_limited_to_another_orgs_category(client, world, bearer
 
 def _source(client, world, bearer):
     resp = client.get(
-        f"/api/organizations/{world['org1']}/calendar_sources", headers=bearer(**BOB)
+        f"/api/organizations/{world['org1']}/calendars", headers=bearer(**BOB)
     )
-    [source] = resp.get_json()["calendar_sources"]
+    [source] = resp.get_json()
     return source
 
 
@@ -187,7 +185,7 @@ def test_removing_a_category_removes_its_events_links_and_people(
     client, world, bearer, db
 ):
     path = f"/api/organizations/{world['org1']}/categories/{world['cat1']}"
-    assert client.delete(path, headers=bearer(**BOB)).status_code == 200
+    assert client.delete(path, headers=bearer(**BOB)).status_code == 204
 
     assert [e.id for e in db.query(Event).filter_by(org_id=world["org1"])] == [
         world["ev1b"]

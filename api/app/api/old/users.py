@@ -16,7 +16,7 @@ from scraper.semester import upcoming_term
 
 log = logging.getLogger(__name__)
 
-users_bp = Blueprint("users", __name__)
+users_bp = Blueprint("old_users", __name__)
 
 MAX_FEEDBACK_LENGTH = 2000
 

@@ -8,7 +8,7 @@ import type { EventType } from "../app/types/EventType";
 import { fetchSessions } from "../app/utils/api/calendar";
 import { createEvent, deleteEvent, fetchEvent, updateEvent } from "../app/utils/api/events";
 import { getFreeTimes } from "../app/utils/api/organizations";
-import { getAdminCategories } from "../app/utils/api/users";
+import { getMyCategories } from "../app/utils/api/users";
 import type { Session } from "../app/utils/session";
 import type { CategoryOrg } from "../app/utils/types";
 import { useDraft } from "../context/DraftContext";
@@ -120,8 +120,8 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"], now: new Date(2027, 0, 12, 10) });
   vi.spyOn(console, "error").mockImplementation(() => undefined);
   vi.mocked(fetchSessions).mockResolvedValue([]);
-  vi.mocked(getAdminCategories).mockResolvedValue([]);
-  vi.mocked(createEvent).mockResolvedValue({ status: "event created", event_id: 7 });
+  vi.mocked(getMyCategories).mockResolvedValue([]);
+  vi.mocked(createEvent).mockResolvedValue({ event_id: 7 });
   vi.mocked(updateEvent).mockResolvedValue(gbm);
   vi.mocked(getFreeTimes).mockResolvedValue(undefined);
 });
@@ -150,7 +150,6 @@ describe("a new event", () => {
       is_all_day: false,
       event_timezone: "America/New_York",
       guest_list: false,
-      recurrence: "ONETIME",
     });
   });
 
@@ -164,7 +163,7 @@ describe("a new event", () => {
   });
 
   it("is for a club I run, every week, with a guest list", async () => {
-    vi.mocked(getAdminCategories).mockResolvedValue([meetings, social]);
+    vi.mocked(getMyCategories).mockResolvedValue([meetings, social]);
     await open("Drag Thursday");
     fireEvent.click(await screen.findByRole("button", { name: "ScottyLabs" }));
     type("Category", "6");
@@ -179,17 +178,12 @@ describe("a new event", () => {
       org_id: "2",
       category_id: 6,
       guest_list: true,
-      recurrence: "RECURRING",
-      recurrence_data: {
-        frequency: "WEEKLY",
-        by_day: ["TH"],
-        start_datetime: "2027-01-14T23:00:00.000Z",
-      },
+      repeats: { frequency: "WEEKLY", by_day: ["TH"] },
     });
   });
 
   it("has the host it was started for", async () => {
-    vi.mocked(getAdminCategories).mockResolvedValue([meetings, social]);
+    vi.mocked(getMyCategories).mockResolvedValue([meetings, social]);
     await open("Host for Social");
     expect(await screen.findByLabelText("Category")).toHaveDisplayValue("Social");
     expect(screen.getByRole("button", { name: "You" })).toHaveAttribute("aria-pressed", "false");
@@ -197,7 +191,7 @@ describe("a new event", () => {
 
   it("starts with the one club that the person runs, and keeps another choice", async () => {
     const course = { ...meetings, id: 7, org_id: "3", organization_name: "15-122 Imperative" };
-    vi.mocked(getAdminCategories).mockResolvedValue([meetings, course]);
+    vi.mocked(getMyCategories).mockResolvedValue([meetings, course]);
     await open("Host");
     const club = await screen.findByRole("button", { name: /ScottyLabs$/ });
     expect(club).toHaveAttribute("aria-pressed", "true");
@@ -209,7 +203,7 @@ describe("a new event", () => {
 
   it("does not guess between two clubs", async () => {
     const other = { ...meetings, id: 7, org_id: "3", organization_name: "Origami Club" };
-    vi.mocked(getAdminCategories).mockResolvedValue([meetings, other]);
+    vi.mocked(getMyCategories).mockResolvedValue([meetings, other]);
     await open("Host");
     await screen.findByRole("button", { name: /Origami Club$/ });
     expect(screen.getByRole("button", { name: "You" })).toHaveAttribute("aria-pressed", "true");
@@ -339,16 +333,14 @@ describe("an event that is there", () => {
     click("Save");
     await waitFor(() => expect(router.push).toHaveBeenCalledWith("/events/1"));
     expect(updated()).toEqual({
-      updated_event: {
-        title: "Hackathon",
-        description: "",
-        location: "DH 1212",
-        start_datetime: "2027-01-14T23:00:00.000Z",
-        end_datetime: "2027-01-16T00:00:00.000Z",
-        is_all_day: false,
-        event_timezone: "America/New_York",
-        guest_list: false,
-      },
+      title: "Hackathon",
+      description: "",
+      location: "DH 1212",
+      start_datetime: "2027-01-14T23:00:00.000Z",
+      end_datetime: "2027-01-16T00:00:00.000Z",
+      is_all_day: false,
+      event_timezone: "America/New_York",
+      guest_list: false,
     });
   });
 
@@ -360,7 +352,7 @@ describe("an event that is there", () => {
     expect(screen.getByText("Every Friday until Apr 30")).toBeInTheDocument();
     click("Save");
     await waitFor(() => expect(updateEvent).toHaveBeenCalled());
-    expect(updated().updated_recurrence).toEqual({ ...weekly, by_day: ["FR"] });
+    expect(updated().repeats).toEqual({ ...weekly, by_day: ["FR"] });
   });
 
   it("stops repeating", async () => {
@@ -369,7 +361,7 @@ describe("an event that is there", () => {
     expect(screen.getByText("Only the first date will be kept.")).toBeInTheDocument();
     click("Save");
     await waitFor(() => expect(updateEvent).toHaveBeenCalled());
-    expect(updated().updated_recurrence).toBeNull();
+    expect(updated().repeats).toBeNull();
   });
 
   it("leaves alone a repeat it cannot show", async () => {
@@ -379,7 +371,7 @@ describe("an event that is there", () => {
     type("Start time", "19:00");
     click("Save");
     await waitFor(() => expect(updateEvent).toHaveBeenCalled());
-    expect(updated()).not.toHaveProperty("updated_recurrence");
+    expect(updated()).not.toHaveProperty("repeats");
   });
 
   it("does not get a guest list once people go", async () => {
@@ -391,7 +383,7 @@ describe("an event that is there", () => {
   });
 
   it("is deleted once I say so", async () => {
-    vi.mocked(deleteEvent).mockResolvedValue({ status: "deleted", deleted_event_id: 1 });
+    vi.mocked(deleteEvent).mockResolvedValue(undefined);
     await edit();
     click("Delete event");
     fireEvent.click(await screen.findByRole("button", { name: "Delete" }));

@@ -14,7 +14,7 @@ from app.utils.auth import current_user
 
 log = logging.getLogger(__name__)
 
-schedule_bp = Blueprint("schedule_bp", __name__)
+schedule_bp = Blueprint("old_schedule", __name__)
 
 CAMPUS_TZ = ZoneInfo("America/New_York")
 

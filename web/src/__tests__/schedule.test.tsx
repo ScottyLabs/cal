@@ -26,8 +26,8 @@ const term = (semester: string, chosen: string[]) => ({ semester, chosen, needs:
 beforeEach(() => {
   vi.clearAllMocks();
   localStorage.clear();
-  vi.mocked(addOrgToSchedule).mockResolvedValue();
-  vi.mocked(removeOrgFromSchedule).mockResolvedValue();
+  vi.mocked(addOrgToSchedule).mockResolvedValue({} as never);
+  vi.mocked(removeOrgFromSchedule).mockResolvedValue(undefined);
   vi.mocked(getSchedule).mockResolvedValue({
     schedule_id: 1,
     clubs: [],
@@ -62,7 +62,7 @@ it("brings a course back with its sections when unfollowing is undone", async ()
 });
 
 it("loads the schedule again once a course is really gone", async () => {
-  let finish = () => {};
+  let finish: (value?: unknown) => void = () => {};
   vi.mocked(removeOrgFromSchedule).mockReturnValue(new Promise((resolve) => (finish = resolve)));
   render(
     <Providers>

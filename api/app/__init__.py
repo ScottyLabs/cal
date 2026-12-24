@@ -3,6 +3,7 @@ import logging
 import os
 
 from flask import Flask, g
+from werkzeug.exceptions import HTTPException
 from werkzeug.middleware.proxy_fix import ProxyFix
 
 from app.env import load_env
@@ -25,6 +26,7 @@ def create_app():
     init_sentry(ENV)
 
     app = Flask(__name__)
+    app.url_map.strict_slashes = False
 
     if ENV == "production":
         app.config.from_object(ProductionConfig)
@@ -34,7 +36,7 @@ def create_app():
         app.config.from_object(DevelopmentConfig)
     app.wsgi_app = ProxyFix(
         app.wsgi_app, x_proto=1, x_host=1
-    )  # tell Flask to trust Railway's proxy headers
+    )  # Kennel's Caddy is in front of it
 
     init_db()
 
@@ -61,13 +63,18 @@ def create_app():
 
         from app.api.base import base_bp
         from app.api.calendar import calendar_bp
+        from app.api.calendars import calendars_bp
+        from app.api.campus import campus_bp
         from app.api.claims import claims_bp
         from app.api.events import events_bp
         from app.api.google import google_bp
+        from app.api.me import me_bp
+        from app.api.old import events, organizations, schedule, users
         from app.api.organizations import orgs_bp
-        from app.api.schedule import schedule_bp
+        from app.api.people import people_bp
+        from app.api.request import say_why
+        from app.api.schedules import schedules_bp
         from app.api.search import search_bp
-        from app.api.users import users_bp
 
         origins = [
             o.strip()
@@ -92,15 +99,26 @@ def create_app():
             supports_credentials=True,
         )
 
-        # Register blueprints (modular routing)
-        app.register_blueprint(users_bp, url_prefix="/api/users")
-        app.register_blueprint(orgs_bp, url_prefix="/api/organizations")
-        app.register_blueprint(google_bp, url_prefix="/api/google")
-        app.register_blueprint(events_bp, url_prefix="/api/events")
-        app.register_blueprint(schedule_bp, url_prefix="/api/schedule")
-        app.register_blueprint(calendar_bp, url_prefix="/api/calendar")
-        app.register_blueprint(claims_bp, url_prefix="/api/claims")
-        app.register_blueprint(search_bp, url_prefix="/api/search")
+        app.register_error_handler(HTTPException, say_why)
         app.register_blueprint(base_bp)
+        for blueprint in (
+            calendar_bp,
+            calendars_bp,
+            campus_bp,
+            claims_bp,
+            events_bp,
+            google_bp,
+            me_bp,
+            orgs_bp,
+            people_bp,
+            schedules_bp,
+            search_bp,
+        ):
+            app.register_blueprint(blueprint, url_prefix="/api")
+        # For pages that were open before the web app was updated.
+        app.register_blueprint(users.users_bp, url_prefix="/api/users")
+        app.register_blueprint(organizations.orgs_bp, url_prefix="/api/organizations")
+        app.register_blueprint(events.events_bp, url_prefix="/api/events")
+        app.register_blueprint(schedule.schedule_bp, url_prefix="/api/schedule")
 
     return app

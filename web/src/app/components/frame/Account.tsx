@@ -7,7 +7,7 @@ import { useDraft } from "~/context/DraftContext";
 import { useIsMobile } from "../../hooks/useIsMobile";
 import { useResource } from "../../hooks/useResource";
 import { getClaims } from "../../utils/api/claims";
-import { getUserRole } from "../../utils/api/users";
+import { getMyOrganizations } from "../../utils/api/organizations";
 import { MenuItems } from "../ui/Menu";
 import { useConnectGoogle } from "../useConnectGoogle";
 import { type Schedules, useSchedules } from "../useSchedules";
@@ -39,11 +39,11 @@ export function AccountProvider({ children }: { children: ReactNode }) {
   const requests = claims?.length ?? 0;
 
   useEffect(() => {
-    getUserRole()
-      .then(({ is_manager, is_admin }) => setRunsSome(is_manager || is_admin))
+    getMyOrganizations()
+      .then((orgs) => setRunsSome(orgs.length > 0))
       .catch((error) => {
-        console.error("Failed to load role:", error);
-        // Managing loads the role again, and says so if that fails.
+        console.error("Failed to load what the person runs:", error);
+        // Managing loads it again, and says so if that fails.
         setRunsSome(true);
       });
   }, []);

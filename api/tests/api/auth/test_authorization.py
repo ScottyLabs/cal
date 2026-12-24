@@ -9,17 +9,14 @@ import pytest
 from app.models.models import Admin, CalendarSource, Category, Event, Organization
 from tests.api.conftest import ALICE, BOB, CAROL, SITE_ADMIN
 
+LINK = {"url": "https://x/y.ics", "category_id": "{cat1}"}
+
 # (method, path, json) with {placeholders} filled from the `world` ids.
 MUTATING_ROUTES = [
     # events.py
-    ("POST", "/api/events/create_event", {"org_id": "{org1}", "category_id": "{cat1}"}),
-    (
-        "POST",
-        "/api/events/read_gcal_link",
-        {"gcal_link": "https://x/y.ics", "org_id": "{org1}", "category_id": "{cat1}"},
-    ),
+    ("POST", "/api/events", {"org_id": "{org1}", "category_id": "{cat1}"}),
     ("DELETE", "/api/events/{ev1}", None),
-    ("PATCH", "/api/events/{ev1}", {"updated_event": {"title": "pwned"}}),
+    ("PATCH", "/api/events/{ev1}", {"title": "pwned"}),
     # calendar.py
     ("PUT", "/api/calendar/going", {"changes": []}),
     # google.py
@@ -27,53 +24,44 @@ MUTATING_ROUTES = [
     ("POST", "/api/google/sync", {}),
     ("POST", "/api/google/calendar/events/bulk", {"calendarIds": []}),
     # organizations.py
-    ("POST", "/api/organizations/create_category", {"org_id": "{org1}", "name": "x"}),
+    ("POST", "/api/organizations/{org1}/categories", {"name": "x"}),
     ("DELETE", "/api/organizations/{org1}/categories/{cat1}", None),
-    (
-        "PATCH",
-        "/api/organizations/update_admin",
-        {"user_id": "{carol}", "org_id": "{org1}", "role": "manager"},
-    ),
-    (
-        "DELETE",
-        "/api/organizations/delete_admin",
-        {"user_id": "{bob}", "org_id": "{org1}"},
-    ),
-    (
-        "POST",
-        "/api/organizations/bulk_create_admins",
-        {"user_emails": "alice@andrew.cmu.edu", "organization_name": "Org One"},
-    ),
-    ("PATCH", "/api/organizations/{org1}/calendar_sources/{cs1}", {}),
-    ("DELETE", "/api/organizations/{org1}/calendar_sources/{cs1}", None),
     ("DELETE", "/api/organizations/{org1}", None),
-    # users.py
-    ("POST", "/api/users/create_schedule", {"name": "x"}),
-    ("DELETE", "/api/users/delete_schedule", {"schedule_id": 1}),
-    ("POST", "/api/users/add_org_to_schedule", {"schedule_id": 1, "org_id": 1}),
-    ("POST", "/api/users/remove_org_from_schedule", {"schedule_id": 1, "org_id": 1}),
+    # people.py
+    ("POST", "/api/organizations/{org1}/people", {"emails": [ALICE["email"]]}),
+    ("PATCH", "/api/organizations/{org1}/people/{carol}", {"role": "manager"}),
+    ("DELETE", "/api/organizations/{org1}/people/{bob}", None),
+    # calendars.py
+    ("POST", "/api/organizations/{org1}/calendars", LINK),
+    ("POST", "/api/organizations/{org1}/calendars/preview", LINK),
+    ("PATCH", "/api/organizations/{org1}/calendars/{cs1}", {"active": False}),
+    ("DELETE", "/api/organizations/{org1}/calendars/{cs1}", None),
+    # schedules.py and me.py
+    ("POST", "/api/schedules", {"name": "x"}),
+    ("PATCH", "/api/schedules/1", {"name": "x"}),
+    ("DELETE", "/api/schedules/1", None),
+    ("PUT", "/api/schedules/1/organizations/1", None),
+    ("DELETE", "/api/schedules/1/organizations/1", None),
+    ("PUT", "/api/schedules/1/organizations/1/section", {"section": None}),
+    ("POST", "/api/feedback", {"message": "x", "page": "/"}),
 ]
 
-# Routes that need an org role or site admin, i.e. everything above except the caller's own schedules, saved events and Google calendar.
+# Routes that need an org role or site admin, i.e. everything above about events and orgs.
 PRIVILEGED_ROUTES = [
-    r
-    for r in MUTATING_ROUTES
-    if not r[1].startswith(("/api/users/", "/api/google/", "/api/calendar/"))
+    r for r in MUTATING_ROUTES if r[1].startswith(("/api/events", "/api/organizations"))
 ] + [
     # Reads that expose other people's data or secret feed URLs.
-    ("GET", "/api/organizations/get_admins_in_org?org_id={org1}", None),
-    ("GET", "/api/organizations/{org1}/calendar_sources", None),
-    (
-        "POST",
-        "/api/organizations/bulk_create_admins",
-        {"user_emails": "alice@andrew.cmu.edu", "organization_name": "Brand New"},
-    ),
+    ("GET", "/api/organizations/{org1}/people", None),
+    ("GET", "/api/organizations/{org1}/calendars", None),
+    ("GET", "/api/organizations/{org1}/calendars/{cs1}", None),
 ]
 
 
 def _fill(value, world):
     if isinstance(value, str):
-        return value.format(**world)
+        # "{org1}" alone is the number itself.
+        whole = value[1:-1]
+        return world[whole] if whole in world else value.format(**world)
     if isinstance(value, list):
         return [_fill(v, world) for v in value]
     if isinstance(value, dict):
@@ -128,20 +116,6 @@ def test_user_without_a_role_gets_403(client, world, db, bearer, method, path, b
     assert _snapshot(db) == before
 
 
-def test_self_promotion_is_blocked(client, world, db, bearer):
-    before = _snapshot(db)
-    resp = _call(
-        client,
-        world,
-        "POST",
-        "/api/organizations/bulk_create_admins",
-        {"user_emails": "alice@andrew.cmu.edu", "organization_name": "Org One"},
-        headers=bearer(**ALICE),
-    )
-    assert resp.status_code == 403
-    assert _snapshot(db) == before
-
-
 # --- Org admins act on their own org only -------------------------------------
 
 
@@ -149,32 +123,15 @@ def test_self_promotion_is_blocked(client, world, db, bearer):
     "method, path, body",
     [
         ("DELETE", "/api/events/{ev2}", None),
-        ("PATCH", "/api/events/{ev2}", {"updated_event": {"title": "x"}}),
-        (
-            "POST",
-            "/api/organizations/create_category",
-            {"org_id": "{org2}", "name": "x"},
-        ),
+        ("PATCH", "/api/events/{ev2}", {"title": "x"}),
+        ("POST", "/api/organizations/{org2}/categories", {"name": "x"}),
         ("DELETE", "/api/organizations/{org2}", None),
-        ("PATCH", "/api/organizations/{org2}/calendar_sources/{cs2}", {}),
-        ("GET", "/api/organizations/{org2}/calendar_sources", None),
-        (
-            "POST",
-            "/api/organizations/bulk_create_admins",
-            {"user_emails": "alice@andrew.cmu.edu", "organization_name": "Org Two"},
-        ),
-        # An org1 calendar source addressed through org2's path.
-        ("DELETE", "/api/organizations/{org2}/calendar_sources/{cs1}", None),
-        (
-            "POST",
-            "/api/events/create_event",
-            {"org_id": "{org2}", "category_id": "{cat2}"},
-        ),
-        (
-            "POST",
-            "/api/organizations/bulk_create_admins",
-            {"user_emails": "alice@andrew.cmu.edu", "organization_name": "Brand New"},
-        ),
+        ("PATCH", "/api/organizations/{org2}/calendars/{cs2}", {"active": False}),
+        ("GET", "/api/organizations/{org2}/calendars", None),
+        ("POST", "/api/organizations/{org2}/people", {"emails": [ALICE["email"]]}),
+        # An org1 calendar addressed through org2's path.
+        ("DELETE", "/api/organizations/{org2}/calendars/{cs1}", None),
+        ("POST", "/api/events", {"org_id": "{org2}", "category_id": "{cat2}"}),
     ],
 )
 def test_org_admin_cannot_reach_other_orgs(
@@ -188,59 +145,23 @@ def test_org_admin_cannot_reach_other_orgs(
 
 def test_org_admin_can_manage_own_org(client, world, db, bearer):
     h = bearer(**BOB)
-    assert (
-        _call(
-            client,
-            world,
-            "PATCH",
-            "/api/events/{ev1}",
-            {"updated_event": {"title": "Renamed"}},
-            h,
-        ).status_code
-        == 200
-    )
-    assert (
-        _call(
-            client,
-            world,
-            "PATCH",
-            "/api/organizations/{org1}/calendar_sources/{cs1}",
-            {},
-            h,
-        ).status_code
-        == 200
-    )
-    assert (
-        _call(
-            client,
-            world,
-            "GET",
-            "/api/organizations/get_admins_in_org?org_id={org1}",
-            None,
-            h,
-        ).status_code
-        == 200
-    )
-    assert (
-        _call(
-            client,
-            world,
+    for method, path, body, status in (
+        ("PATCH", "/api/events/{ev1}", {"title": "Renamed"}, 200),
+        ("PATCH", "/api/organizations/{org1}/calendars/{cs1}", {"active": False}, 200),
+        ("GET", "/api/organizations/{org1}/people", None, 200),
+        (
             "POST",
-            "/api/organizations/bulk_create_admins",
-            {
-                "user_emails": "alice@andrew.cmu.edu",
-                "organization_name": "Org One",
-                "role": "manager",
-            },
-            h,
-        ).status_code
-        == 201
-    )
-    assert (
-        _call(client, world, "DELETE", "/api/events/{ev1}", None, h).status_code == 200
-    )
+            "/api/organizations/{org1}/people",
+            {"emails": [ALICE["email"]], "role": "manager"},
+            201,
+        ),
+        ("DELETE", "/api/events/{ev1}", None, 204),
+    ):
+        response = _call(client, world, method, path, body, h)
+        assert response.status_code == status, (path, response.get_json())
     db.expire_all()
     assert db.get(Event, world["ev1"]) is None
+    assert db.get(CalendarSource, world["cs1"]).active is False
     assert db.query(Admin).filter_by(user_id=world["alice"], org_id=world["org1"]).one()
 
 
@@ -250,7 +171,7 @@ def test_patch_cannot_move_an_event_to_another_org(client, world, db, bearer):
         world,
         "PATCH",
         "/api/events/{ev1}",
-        {"updated_event": {"org_id": "{org2}", "title": "t"}},
+        {"org_id": "{org2}", "title": "t"},
         bearer(**BOB),
     )
     assert resp.status_code == 200
@@ -262,7 +183,7 @@ def test_patch_cannot_move_an_event_to_another_org(client, world, db, bearer):
         world,
         "PATCH",
         "/api/events/{ev1}",
-        {"updated_event": {"category_id": "{cat2}"}},
+        {"category_id": "{cat2}"},
         bearer(**BOB),
     )
     assert resp.status_code == 400
@@ -278,32 +199,23 @@ def test_scoped_admin_limited_to_their_category(client, world, db, bearer):
         world,
         "PATCH",
         "/api/events/{ev1}",
-        {"updated_event": {"title": "ok"}},
+        {"title": "ok"},
         h,
     )
     assert ok.status_code == 200
 
     before = _snapshot(db)
     for method, path, body in [
-        ("PATCH", "/api/events/{ev1b}", {"updated_event": {"title": "x"}}),
+        ("PATCH", "/api/events/{ev1b}", {"title": "x"}),
         ("DELETE", "/api/events/{ev1b}", None),
-        ("PATCH", "/api/events/{ev1}", {"updated_event": {"category_id": "{cat1b}"}}),
+        ("PATCH", "/api/events/{ev1}", {"category_id": "{cat1b}"}),
         # Org-wide actions, including widening her own scope.
         (
             "PATCH",
-            "/api/organizations/update_admin",
-            {
-                "user_id": "{carol}",
-                "org_id": "{org1}",
-                "category_id": None,
-                "role": "manager",
-            },
+            "/api/organizations/{org1}/people/{carol}",
+            {"category_id": None, "role": "manager"},
         ),
-        (
-            "POST",
-            "/api/organizations/create_category",
-            {"org_id": "{org1}", "name": "x"},
-        ),
+        ("POST", "/api/organizations/{org1}/categories", {"name": "x"}),
         ("DELETE", "/api/organizations/{org1}", None),
     ]:
         resp = _call(client, world, method, path, body, h)
@@ -314,40 +226,18 @@ def test_scoped_admin_limited_to_their_category(client, world, db, bearer):
 # --- Site admins ------------------------------------------------
 
 
-def test_site_admin_can_run_global_actions(client, world, db, bearer):
+def test_site_admin_can_change_any_org(client, world, db, bearer):
     h = bearer(**SITE_ADMIN)
-    assert (
-        _call(
-            client,
-            world,
-            "POST",
-            "/api/organizations/bulk_create_admins",
-            {"user_emails": "alice@andrew.cmu.edu", "organization_name": "Brand New"},
-            h,
-        ).status_code
-        == 201
-    )
-    resp = _call(
-        client,
-        world,
-        "DELETE",
-        "/api/events/{ev2}",
-        None,
-        h,
-    )
-    assert resp.status_code == 200
+    for method, path, body, status in (
+        ("POST", "/api/organizations/{org2}/people", {"emails": [ALICE["email"]]}, 201),
+        ("DELETE", "/api/events/{ev2}", None, 204),
+    ):
+        assert _call(client, world, method, path, body, h).status_code == status
     db.expire_all()
     assert db.get(Event, world["ev2"]) is None
 
 
 def test_group_claim_must_match_exactly(client, world, bearer):
     h = bearer(**dict(SITE_ADMIN, groups=("/projects/cal", "/projects/cal/admins-x")))
-    resp = _call(
-        client,
-        world,
-        "POST",
-        "/api/organizations/bulk_create_admins",
-        {"user_emails": "alice@andrew.cmu.edu", "organization_name": "Brand New"},
-        h,
-    )
+    resp = _call(client, world, "DELETE", "/api/events/{ev2}", None, h)
     assert resp.status_code == 403

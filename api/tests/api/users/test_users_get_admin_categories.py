@@ -5,7 +5,7 @@ from tests.api.conftest import ALICE, BOB, CAROL
 
 
 def categories(client, headers):
-    resp = client.get("/api/users/get_admin_categories", headers=headers)
+    resp = client.get("/api/me/categories", headers=headers)
     assert resp.status_code == 200
     return {c["id"] for c in resp.get_json()}
 

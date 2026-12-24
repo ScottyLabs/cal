@@ -3,7 +3,7 @@
 import { type FormEvent, useEffect, useState } from "react";
 import { isAxiosError } from "axios";
 import { useCalendar } from "~/context/CalendarContext";
-import { fetchImport, previewIcalLink, readIcalLink } from "../utils/api/events";
+import { getImport, linkCalendar, previewCalendar } from "../utils/api/linkedCalendars";
 import { feedUrl } from "../utils/calendarLink";
 import type { CalendarPreview, CategoryOrg } from "../utils/types";
 import HostFields, { defaultCategory } from "./HostFields";
@@ -40,11 +40,7 @@ export default function ModalEventLink({ categories, selectedCategory, onClose }
   const [showErrors, setShowErrors] = useState(false);
   const { refresh } = useCalendar();
 
-  const payload = () => ({
-    gcal_link: feedUrl(link),
-    org_id: category!.org_id,
-    category_id: category!.id,
-  });
+  const calendar = () => ({ url: feedUrl(link), category_id: category!.id });
 
   const look = async (e: FormEvent) => {
     e.preventDefault();
@@ -52,7 +48,7 @@ export default function ModalEventLink({ categories, selectedCategory, onClose }
     if (!category || !link.trim()) return;
     setStep({ name: "checking" });
     try {
-      const { data: found } = await previewIcalLink(payload());
+      const { data: found } = await previewCalendar(Number(category.org_id), calendar());
       setStep(
         found.events
           ? { name: "found", found }
@@ -67,8 +63,8 @@ export default function ModalEventLink({ categories, selectedCategory, onClose }
   const start = async (found: CalendarPreview) => {
     setStep({ name: "importing", found });
     try {
-      const { data } = await readIcalLink(payload());
-      setStep({ name: "importing", found, sourceId: data.calendar_source_id });
+      const { id } = await linkCalendar(Number(category!.org_id), calendar());
+      setStep({ name: "importing", found, sourceId: id });
     } catch (err) {
       console.error("Failed to start the import:", err);
       setStep({ name: "found", found, error: "Couldn't import events. Try again." });
@@ -79,7 +75,7 @@ export default function ModalEventLink({ categories, selectedCategory, onClose }
     if (step.name !== "importing" || !step.sourceId) return;
     const { found, sourceId } = step;
     const timer = setInterval(() => {
-      fetchImport(sourceId)
+      getImport(Number(category!.org_id), sourceId)
         .then(({ status, events }) => {
           if (status === "ok") {
             setStep({ name: "done", events });
@@ -93,7 +89,7 @@ export default function ModalEventLink({ categories, selectedCategory, onClose }
         .catch((err) => console.error("Failed to check the import:", err));
     }, 1000);
     return () => clearInterval(timer);
-  }, [step, refresh]);
+  }, [step, category, refresh]);
 
   const place = category && `${category.organization_name}, ${category.name}`;
   const enteringLink = step.name === "link" || step.name === "checking";

@@ -27,7 +27,7 @@ function open(org: OrgSummary | Error, { size = "panel", held }: Options = {}) {
     if (path.endsWith("/summary")) {
       return org instanceof Error ? Promise.reject(org) : Promise.resolve({ data: org });
     }
-    if (path !== "/calendar/" || org instanceof Error) return Promise.resolve({ data: [] });
+    if (path !== "/calendar" || org instanceof Error) return Promise.resolve({ data: [] });
     const { start, end } = config!.params as { start: string; end: string };
     const sessions = held ?? org.upcoming.map((event) => sessionOf(event));
     return Promise.resolve({ data: sessions.filter(({ day }) => day >= start && day < end) });

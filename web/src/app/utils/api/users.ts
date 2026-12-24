@@ -1,19 +1,5 @@
 import { apiGet } from "./api";
 import { CategoryOrg } from "../types";
 
-// The API identifies the caller from the bearer token alone, so none of these take a user id.
-
-export const getAdminCategories = () => {
-  return apiGet<CategoryOrg[]>("/users/get_admin_categories");
-};
-
-export interface RoleResponse {
-  is_manager: boolean;
-  is_admin: boolean;
-  is_site_admin: boolean;
-  roles: { role: string; org_id: number }[];
-}
-
-export const getUserRole = (): Promise<RoleResponse> => {
-  return apiGet<RoleResponse>("/users/get_role");
-};
+/** Where the person can put an event, besides under their own name. */
+export const getMyCategories = () => apiGet<CategoryOrg[]>("/me/categories");

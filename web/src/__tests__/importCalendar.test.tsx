@@ -2,12 +2,12 @@ import { beforeEach, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { AxiosError, type AxiosResponse } from "axios";
 import ModalEventLink from "../app/components/ModalEventLink";
-import { fetchImport, previewIcalLink, readIcalLink } from "../app/utils/api/events";
+import { getImport, linkCalendar, previewCalendar } from "../app/utils/api/linkedCalendars";
 import type { CategoryOrg } from "../app/utils/types";
 import { Providers } from "./test-utils";
 
 vi.mock("../app/utils/api/calendar");
-vi.mock("../app/utils/api/events");
+vi.mock("../app/utils/api/linkedCalendars");
 
 const category = {
   id: 5,
@@ -33,31 +33,29 @@ beforeEach(() => {
 });
 
 it("shows what a calendar holds, imports it, and says how many events came in", async () => {
-  vi.mocked(previewIcalLink).mockResolvedValue({
+  vi.mocked(previewCalendar).mockResolvedValue({
     status: 200,
     data: { name: "Origami", events: 12, too_old: 2, titles: ["GBM", "Paper fair"] },
   });
-  vi.mocked(readIcalLink).mockResolvedValue({
-    status: 201,
-    data: { message: "", calendar_source_id: 3 },
-  });
-  vi.mocked(fetchImport)
+  vi.mocked(linkCalendar).mockResolvedValue({ id: 3 });
+  vi.mocked(getImport)
     .mockResolvedValueOnce({ status: "syncing", events: 0 })
     .mockResolvedValue({ status: "ok", events: 12 });
   findEvents(LINK);
 
   expect(await screen.findByText("12 events: GBM, Paper fair...")).toBeInTheDocument();
   expect(screen.getByText("2 events older than a year will be skipped.")).toBeInTheDocument();
-  expect(readIcalLink).not.toHaveBeenCalled();
+  expect(linkCalendar).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole("button", { name: "Import 12 events" }));
 
   expect(await screen.findByText(/^12 events added to/, {}, { timeout: 4000 })).toBeInTheDocument();
-  expect(readIcalLink).toHaveBeenCalledWith({ gcal_link: LINK, org_id: "2", category_id: 5 });
+  expect(linkCalendar).toHaveBeenCalledWith(2, { url: LINK, category_id: 5 });
+  expect(getImport).toHaveBeenCalledWith(2, 3);
 });
 
 it("says why a calendar cannot be read, and keeps the link", async () => {
   const response = { status: 400, data: { error: "That calendar is private." } } as AxiosResponse;
-  vi.mocked(previewIcalLink).mockRejectedValue(
+  vi.mocked(previewCalendar).mockRejectedValue(
     new AxiosError("400", undefined, undefined, undefined, response),
   );
   findEvents(LINK);

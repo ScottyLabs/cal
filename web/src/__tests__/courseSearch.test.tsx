@@ -8,9 +8,9 @@ import { Providers } from "./test-utils";
 vi.mock("../app/utils/api/schedules", () => ({ getSchedule: vi.fn() }));
 
 const catalog = [
-  { id: "3", label: "15-122 Principles of Imperative Computation" },
-  { id: "4", label: "15-150 Principles of Functional Programming" },
-  { id: "5", label: "15-151 Mathematical Foundations" },
+  { id: 3, name: "15-122 Principles of Imperative Computation" },
+  { id: 4, name: "15-150 Principles of Functional Programming" },
+  { id: 5, name: "15-151 Mathematical Foundations" },
 ];
 
 let followed: number[];
@@ -20,20 +20,20 @@ beforeEach(() => {
     Promise.resolve({
       schedule_id: 7,
       courses: catalog
-        .filter(({ id }) => followed.includes(Number(id)))
-        .map(({ id, label }) => ({ org_id: Number(id), name: label, terms: [] })),
+        .filter(({ id }) => followed.includes(id))
+        .map(({ id, name }) => ({ org_id: id, name, terms: [] })),
       clubs: [],
     }),
   );
   vi.spyOn(api, "get")
     .mockReset()
     .mockImplementation((path) =>
-      Promise.resolve({ data: path === "/organizations/get_course_orgs" ? catalog : [] }),
+      Promise.resolve({ data: path === "/courses/names" ? catalog : [] }),
     );
-  vi.spyOn(api, "post")
+  vi.spyOn(api, "put")
     .mockReset()
-    .mockImplementation((_, body) => {
-      followed = [...followed, (body as { org_id: number }).org_id];
+    .mockImplementation((path) => {
+      followed = [...followed, Number(path.split("/").pop())];
       return Promise.resolve({ data: {} });
     });
 });
@@ -49,7 +49,7 @@ const open = () => {
 
 it("adds several courses in a row", async () => {
   const search = open();
-  expect(api.get).not.toHaveBeenCalledWith("/organizations/get_course_orgs", expect.anything());
+  expect(api.get).not.toHaveBeenCalledWith("/courses/names", expect.anything());
 
   search.focus();
   for (const [number, id] of [
@@ -60,10 +60,7 @@ it("adds several courses in a row", async () => {
     fireEvent.click(await screen.findByRole("option", { name: (name) => name.includes(number) }));
     await waitFor(() => expect(search).toHaveValue(""));
     expect(search).toHaveFocus();
-    expect(vi.mocked(api.post).mock.lastCall!.slice(0, 2)).toEqual([
-      "/users/add_org_to_schedule",
-      { schedule_id: 7, org_id: id },
-    ]);
+    expect(vi.mocked(api.put).mock.lastCall).toEqual([`/schedules/7/organizations/${id}`]);
   }
   expect(screen.queryByRole("option")).not.toBeInTheDocument();
 });
@@ -74,7 +71,7 @@ it("leaves the search with Escape, and does not add a course twice", async () =>
   fireEvent.change(search, { target: { value: "15122" } });
   expect(await screen.findByRole("option", { name: /Added$/ })).toBeInTheDocument();
   fireEvent.keyDown(search, { key: "Enter" });
-  expect(api.post).not.toHaveBeenCalled();
+  expect(api.put).not.toHaveBeenCalled();
 
   fireEvent.keyDown(search, { key: "Escape" });
   expect(search).toHaveValue("");

@@ -46,7 +46,7 @@ beforeEach(() => {
     clubs: [{ org_id: 2, name: "Origami Club", logo: null }],
   });
   vi.spyOn(api, "get").mockImplementation((path, config) => {
-    if (path !== "/search/") return Promise.resolve({ data: [] });
+    if (path !== "/search") return Promise.resolve({ data: [] });
     return new Promise((resolve, reject) => {
       const { term } = config?.params as { term: string };
       answers[term] = (result) =>

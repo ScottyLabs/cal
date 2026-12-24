@@ -89,10 +89,10 @@ beforeEach(() => {
   vi.spyOn(api, "get")
     .mockReset()
     .mockImplementation((path) => {
-      if (path === "/organizations/courses/15-122") {
+      if (path === "/courses/15-122") {
         return page instanceof Error ? Promise.reject(page) : Promise.resolve({ data: page });
       }
-      if (path === "/calendar/") return Promise.resolve({ data: sessions });
+      if (path === "/calendar") return Promise.resolve({ data: sessions });
       return Promise.reject(new Error(path));
     });
 });
@@ -230,7 +230,7 @@ it("says what a class overlaps, and offers it as the section where there is none
   expect(await screen.findByText("Overlaps 21-241 A")).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Set as my section" }));
   await waitFor(() =>
-    expect(put).toHaveBeenCalledWith("/schedule/7/courses/3/section", {
+    expect(put).toHaveBeenCalledWith("/schedules/7/organizations/3/section", {
       semester: "Spring_27",
       section: "Lec 1",
     }),
@@ -286,9 +286,7 @@ it("shows a page to someone who is not signed in, with only the public request",
   auth.isSignedIn = false;
   show({ size: "page" });
   await title();
-  expect(vi.mocked(api.get).mock.calls.map(([path]) => path)).toEqual([
-    "/organizations/courses/15-122",
-  ]);
+  expect(vi.mocked(api.get).mock.calls.map(([path]) => path)).toEqual(["/courses/15-122"]);
   expect(getSchedule).not.toHaveBeenCalled();
   expect(screen.queryByRole("link", { name: "Show on calendar" })).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Follow 15-122" }));
