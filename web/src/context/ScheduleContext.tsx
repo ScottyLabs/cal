@@ -13,6 +13,7 @@ import { useAuth } from "~/context/AuthContext";
 import { useToast } from "~/context/ToastContext";
 import { Course, Club } from "~/app/utils/types";
 import { chooseSection, getSchedule } from "~/app/utils/api/schedules";
+import { FollowedColors } from "~/app/hooks/useHostColor";
 import { assignOrgColors, savedColors, saveColors } from "~/app/utils/orgColors";
 import { addOrgToSchedule, removeOrgFromSchedule, shortName } from "~/app/utils/api/organizations";
 
@@ -31,8 +32,6 @@ type ScheduleContextType = Orgs & {
   reloadSchedule: () => Promise<void>;
   /** The ids of the courses and clubs that are followed. */
   followed: Set<number>;
-  /** The color of each of them, by id. */
-  colors: Map<number, string>;
   /** Both save the change, and undo it and say so when that fails. */
   follow: (orgId: number) => Promise<void>;
   unfollow: (orgId: number) => Promise<void>;
@@ -194,12 +193,11 @@ export const ScheduleProvider = ({ children }: { children: ReactNode }) => {
         failed,
         reloadSchedule,
         followed,
-        colors,
         follow,
         unfollow,
       }}
     >
-      {children}
+      <FollowedColors.Provider value={colors}>{children}</FollowedColors.Provider>
     </ScheduleContext.Provider>
   );
 };

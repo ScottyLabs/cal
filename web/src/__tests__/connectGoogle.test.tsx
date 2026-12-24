@@ -11,7 +11,7 @@ import {
 import type { CalendarFields } from "../app/utils/types";
 import { useGcalEvents } from "../context/GCalEventsContext";
 import { ToastProvider } from "../context/ToastContext";
-import { Providers } from "./test-utils";
+import Providers from "../app/components/frame/Providers";
 
 vi.mock("../app/utils/api/googleCalendar", () => ({
   checkGoogleAuthStatus: vi.fn(),

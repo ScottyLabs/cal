@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useSchedule } from "~/context/ScheduleContext";
-import { useHostColor } from "../hooks/useOrgColors";
+import { useHostColor } from "../hooks/useHostColor";
 import { shortName } from "../utils/api/organizations";
 import { hostStyle } from "../utils/orgColors";
 import Button from "./ui/Button";

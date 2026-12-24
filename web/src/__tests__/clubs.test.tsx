@@ -6,7 +6,7 @@ import { memory } from "../app/hooks/useRemembered";
 import { api } from "../app/utils/api/api";
 import { getSchedule } from "../app/utils/api/schedules";
 import type { ClubListing } from "../app/utils/types";
-import { Providers } from "./test-utils";
+import Providers from "../app/components/frame/Providers";
 
 // The formats of calendarUtils keep the timezone they were made in.
 vi.hoisted(() => vi.stubEnv("TZ", "America/New_York"));

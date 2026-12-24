@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { useHostColor } from "../../hooks/useOrgColors";
+import { useHostColor } from "../../hooks/useHostColor";
 import { shortName } from "../../utils/api/organizations";
 import { largeLogo } from "../../utils/logo";
 import { hostStyle } from "../../utils/orgColors";

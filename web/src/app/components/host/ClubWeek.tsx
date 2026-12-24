@@ -1,4 +1,4 @@
-import { useHostColor } from "../../hooks/useOrgColors";
+import { useHostColor } from "../../hooks/useHostColor";
 import { formatBlockHours, formatDay } from "../../utils/calendarUtils";
 import { busyIn, dayName, WEEKDAYS } from "../../utils/courseWeek";
 import { addDays, dayKey } from "../../utils/days";

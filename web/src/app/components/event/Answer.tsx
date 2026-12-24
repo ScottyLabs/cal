@@ -1,5 +1,5 @@
 import { useCalendar } from "~/context/CalendarContext";
-import { useHostColor } from "../../hooks/useOrgColors";
+import { useHostColor } from "../../hooks/useHostColor";
 import { shortName } from "../../utils/api/organizations";
 import { hostStyle } from "../../utils/orgColors";
 import { belongsTo, type Session } from "../../utils/session";

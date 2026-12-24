@@ -8,7 +8,7 @@ import { useAuth } from "../context/AuthContext";
 import { useCalendar } from "../context/CalendarContext";
 import { useSchedule } from "../context/ScheduleContext";
 import { meets, section, term } from "./hosts";
-import { Providers } from "./test-utils";
+import Providers from "../app/components/frame/Providers";
 
 vi.hoisted(() => vi.stubEnv("TZ", "America/New_York"));
 vi.mock("../app/utils/api/schedules", async (importOriginal) => ({

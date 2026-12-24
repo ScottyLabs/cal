@@ -4,7 +4,7 @@ import { beforeEach, expect, it, vi } from "vitest";
 import { Account, AccountProvider } from "../app/components/frame/Account";
 import { api, API_BASE_URL } from "../app/utils/api/api";
 import { useSchedule } from "../context/ScheduleContext";
-import { Providers } from "./test-utils";
+import Providers from "../app/components/frame/Providers";
 
 vi.unmock("~/app/utils/api/schedules");
 

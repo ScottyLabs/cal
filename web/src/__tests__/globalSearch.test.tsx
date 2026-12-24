@@ -6,7 +6,7 @@ import GlobalSearch from "../app/components/search/GlobalSearch";
 import { api } from "../app/utils/api/api";
 import * as schedules from "../app/utils/api/schedules";
 import type { SearchResults } from "../app/utils/api/search";
-import { Providers } from "./test-utils";
+import Providers from "../app/components/frame/Providers";
 
 // The formats of dates are made when their module loads.
 vi.hoisted(() => vi.stubEnv("TZ", "America/New_York"));

@@ -7,7 +7,7 @@ import { api } from "../app/utils/api/api";
 import { getSchedule } from "../app/utils/api/schedules";
 import type { Session } from "../app/utils/session";
 import type { ClassSection, Course, ListedCourse } from "../app/utils/types";
-import { Providers } from "./test-utils";
+import Providers from "../app/components/frame/Providers";
 
 // Before the imports, which make their date formats once.
 vi.hoisted(() => vi.stubEnv("TZ", "America/New_York"));

@@ -1,6 +1,6 @@
 import FollowButton from "@components/FollowButton";
 import OpenLink from "@components/OpenLink";
-import { useHostColor } from "../hooks/useOrgColors";
+import { useHostColor } from "../hooks/useHostColor";
 import type { Course, ListedCourse } from "../utils/types";
 import CourseWeek from "./CourseWeek";
 import { countText, weekOfFollowed, weekOfListed } from "./week";

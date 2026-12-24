@@ -1,7 +1,7 @@
 import { type CSSProperties, useState } from "react";
 import { useCalendar } from "~/context/CalendarContext";
 import { useOpen } from "../../hooks/useOpen";
-import { useHostColor } from "../../hooks/useOrgColors";
+import { useHostColor } from "../../hooks/useHostColor";
 import { formatBlockHours, formatDay, formatStart } from "../../utils/calendarUtils";
 import { addDays } from "../../utils/days";
 import { openOf } from "../../utils/open";

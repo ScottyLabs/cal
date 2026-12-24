@@ -1,5 +1,5 @@
 import type { CSSProperties, MouseEvent } from "react";
-import { useHostColor } from "../../hooks/useOrgColors";
+import { useHostColor } from "../../hooks/useHostColor";
 import {
   type Busy,
   type CourseWeek,

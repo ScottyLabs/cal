@@ -7,7 +7,7 @@ import { api } from "../app/utils/api/api";
 import { createSchedule, getSchedule, getTerm } from "../app/utils/api/schedules";
 import type { ClassSection, ClubListing, Course } from "../app/utils/types";
 import { useCalendar } from "../context/CalendarContext";
-import { Providers } from "./test-utils";
+import Providers from "../app/components/frame/Providers";
 
 vi.mock("../app/utils/api/schedules", async (importOriginal) => ({
   ...(await importOriginal<object>()),

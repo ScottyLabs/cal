@@ -6,7 +6,7 @@ import { getClaims } from "../app/utils/api/claims";
 import { getMyOrganizations } from "../app/utils/api/organizations";
 import type { Org } from "../app/utils/types";
 import { useAuth } from "../context/AuthContext";
-import { Providers } from "./test-utils";
+import Providers from "../app/components/frame/Providers";
 
 vi.mock("../app/utils/api/organizations", async (importOriginal) => ({
   ...(await importOriginal<object>()),
