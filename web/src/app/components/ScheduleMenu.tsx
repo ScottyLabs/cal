@@ -83,7 +83,7 @@ function ActionPanel({ action, scheduleName, onSubmit, onClose }: ActionPanelPro
         <>
           <p className="break-words text-sm font-medium">Delete {scheduleName}?</p>
           <p className="mt-1 text-sm text-muted">
-            Its courses and clubs go with it. Events you added stay.
+            Its courses and clubs go with it. Events you go to stay.
           </p>
           {error && (
             <p role="alert" className="mt-2 text-[13px] text-danger-text">

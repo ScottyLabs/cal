@@ -1,31 +1,58 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { useSchedule } from "~/context/ScheduleContext";
 import { useToast } from "~/context/ToastContext";
 import { chooseSection } from "../utils/api/schedules";
+import { isLecture } from "../utils/sections";
 
-/** Saves the section of a course in a schedule, then calls `onChange`. A section of null means the course is not taken that semester. */
-export function useChooseSection(
-  scheduleId: number,
-  orgId: number,
-  onChange: () => void | Promise<void>,
-) {
+type Pick = { semester: string; section: string | null };
+
+/** Chooses the sections of a course, each for its whole semester. A section of null means the course is not taken then. */
+export function useChooseSection(orgId: number) {
+  const { courses, currentScheduleId, loading, failed, reloadSchedule } = useSchedule();
   const toast = useToast();
-  const [saving, setSaving] = useState(false);
+  const [unsaved, setUnsaved] = useState<Pick[]>([]);
+  // One after the other: a lecture and a recitation are often chosen within a second.
+  const saving = useRef(Promise.resolve());
 
-  const choose = async (semester: string, section: string | null) => {
-    setSaving(true);
-    try {
-      await chooseSection(scheduleId, orgId, semester, section);
-      await onChange();
-    } catch (error) {
-      console.error("Failed to save the section", error);
-      toast({
-        message: "Could not save your section",
-        action: { label: "Try again", onClick: () => void choose(semester, section) },
-      });
-    } finally {
-      setSaving(false);
+  const choose = (semester: string, section: string | null) => {
+    if (loading || failed) return;
+    // Someone who deleted their last schedule needs a new one first.
+    if (!currentScheduleId || currentScheduleId < 0) {
+      window.dispatchEvent(new Event("createSchedule"));
+      return;
     }
+    const pick = { semester, section };
+    setUnsaved((prev) => [...prev, pick]);
+    saving.current = saving.current.then(async () => {
+      try {
+        await chooseSection(currentScheduleId, orgId, semester, section);
+        await reloadSchedule();
+      } catch (error) {
+        console.error("Failed to save the section", error);
+        toast({
+          message: "Could not save your section",
+          action: { label: "Try again", onClick: () => choose(semester, section) },
+        });
+      }
+      setUnsaved((prev) => prev.filter((other) => other !== pick));
+    });
   };
 
-  return { choose, saving };
+  /** The sections chosen in a semester, with what is still being saved. */
+  const chosenIn = (semester: string) => {
+    const saved = courses
+      .find((course) => course.org_id === orgId)
+      ?.terms.find((term) => term.semester === semester)?.chosen;
+    return unsaved
+      .filter((pick) => pick.semester === semester)
+      .reduce<string[]>(
+        (chosen, { section }) =>
+          section === null
+            ? []
+            : [...chosen.filter((name) => isLecture(name) !== isLecture(section)), section],
+        saved ?? [],
+      );
+  };
+
+  return { choose, chosenIn };
 }

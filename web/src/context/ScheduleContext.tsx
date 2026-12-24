@@ -132,7 +132,12 @@ export const ScheduleProvider = ({ children }: { children: ReactNode }) => {
   }, []);
 
   const follow = async (orgId: number) => {
-    if (!schedule?.id) return;
+    if (loading || failed) return;
+    // Someone who deleted their last schedule needs a new one first.
+    if (!schedule?.id) {
+      window.dispatchEvent(new Event("createSchedule"));
+      return;
+    }
     try {
       await addOrgToSchedule(schedule.id, orgId);
     } catch {

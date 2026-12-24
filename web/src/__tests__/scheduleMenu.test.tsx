@@ -3,7 +3,7 @@ import { beforeEach, expect, it, vi } from "vitest";
 
 import ScheduleMenu from "../app/components/ScheduleMenu";
 import { api } from "../app/utils/api/api";
-import { useUser } from "../context/UserContext";
+import { useSchedule } from "../context/ScheduleContext";
 import { Providers } from "./test-utils";
 
 vi.unmock("~/app/utils/api/schedules");
@@ -42,7 +42,7 @@ beforeEach(() => {
 });
 
 function Current() {
-  const { currentScheduleId, setCurrentScheduleId } = useUser();
+  const { currentScheduleId, setCurrentScheduleId } = useSchedule();
   return (
     <>
       <output>{currentScheduleId}</output>

@@ -166,17 +166,12 @@ export interface CourseTerm {
   missing: string[];
 }
 
-/** A section on the course page. `starts`: when each meeting happens, breaks left out. */
-export type ScheduledSection = Omit<ClassSection, "meetings"> & {
-  meetings: (SectionMeeting & { starts: string[] })[];
-};
-
 export interface CourseSummary {
   org_id: number;
   number: string;
   name: string;
   last_offered: string | null;
-  terms: { semester: string; sections: ScheduledSection[] }[];
+  terms: Pick<CourseTerm, "semester" | "sections">[];
 }
 
 export interface CourseOption {
@@ -218,12 +213,6 @@ export interface GCalEvent {
 
 /** `expired`: the connection ended without the person disconnecting. */
 export type AuthStatus = { authorized: boolean; expired: boolean };
-
-export interface ClubOrganization {
-  id: number;
-  name: string;
-  description: string;
-}
 
 // Generic type for your jsonify response
 export type CoursesClubsResponse = {

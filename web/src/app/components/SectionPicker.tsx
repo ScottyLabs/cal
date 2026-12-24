@@ -1,129 +1,183 @@
-import type { ReactNode } from "react";
-import { FiCheck, FiChevronDown } from "react-icons/fi";
-import { Listbox, ListboxButton, ListboxOption, ListboxOptions } from "@headlessui/react";
+"use client";
+
+import { type CSSProperties, useMemo } from "react";
+import { useCalendar } from "~/context/CalendarContext";
+import { useSchedule } from "~/context/ScheduleContext";
 import { useChooseSection } from "../hooks/useChooseSection";
-import {
-  byCampus,
-  formatMeeting,
-  sectionDates,
-  sectionName,
-  semesterName,
-} from "../utils/sections";
-import type { ClassSection, Course, CourseTerm } from "../utils/types";
-import { buttonClass } from "./ui/Button";
+import { useOrgColors } from "../hooks/useOrgColors";
+import { useShowClasses } from "../hooks/useShowClasses";
+import { addDays, fromKey, startOfWeek } from "../utils/days";
+import { NO_ORG_COLOR } from "../utils/orgColors";
+import { sectionName, semesterName, timetablesOf } from "../utils/sections";
+import { startOf } from "../utils/session";
+import type { ClassSection, CourseTerm } from "../utils/types";
 
-const NOT_TAKING = "";
+type Term = Pick<CourseTerm, "semester" | "sections">;
 
-const choicesOf = (sections: ClassSection[]) =>
-  byCampus(sections).flatMap((campus) => campus.choosable.map(({ name }) => name));
+const PILL =
+  "inline-flex h-8 min-w-9 items-center justify-center rounded-lg border px-2.5 text-[13px] font-medium max-md:h-11 max-md:min-w-11";
+const CHOSEN =
+  "border-[color:var(--org)] bg-[color:color-mix(in_srgb,var(--org)_18%,rgb(var(--surface)))]";
 
-function pickerLabel({ sections, chosen, needs }: CourseTerm) {
-  const choices = choicesOf(sections);
-  const picked = chosen.filter((name) => choices.includes(name)).map(sectionName);
-  if (needs) return [...picked, `${picked.length ? "choose" : "Choose"} ${needs}`].join(", ");
-  return picked.join(", ") || "Not taking";
+/** Every section of a course by the days and times it meets. Choosing one is for the whole semester. */
+export default function SectionPicker({ orgId, terms }: { orgId: number; terms: Term[] }) {
+  const { choose, chosenIn } = useChooseSection(orgId);
+  const color = useOrgColors().get(orgId) ?? NO_ORG_COLOR;
+
+  return (
+    <div style={{ "--org": color } as CSSProperties}>
+      {terms.map(({ semester, sections }) => (
+        <TermSections
+          key={semester}
+          orgId={orgId}
+          semester={semester}
+          sections={sections}
+          chosen={chosenIn(semester)}
+          onChoose={(name) => choose(semester, name)}
+          canLeave={terms.length > 1}
+        />
+      ))}
+    </div>
+  );
 }
 
-type SectionPickerProps = {
-  scheduleId: number;
-  course: Pick<Course, "org_id" | "name" | "terms">;
-  /** Called once the choice is saved, to load the schedule again. */
-  onChange: () => void | Promise<void>;
+type TermSectionsProps = Term & {
+  orgId: number;
+  chosen: string[];
+  onChoose: (name: string | null) => void;
+  /** With several semesters, a course can be taken in one and not in the other. */
+  canLeave: boolean;
 };
 
-/** Chooses the section of a course in each semester it is offered. Renders nothing when there is no choice to make. */
-export default function SectionPicker({ scheduleId, course, onChange }: SectionPickerProps) {
-  const { choose, saving } = useChooseSection(scheduleId, course.org_id, onChange);
-  const severalTerms = course.terms.length > 1;
+function TermSections({
+  orgId,
+  semester,
+  sections,
+  chosen,
+  onChoose,
+  canLeave,
+}: TermSectionsProps) {
+  const { courses } = useSchedule();
+  const { day, ranges, point } = useCalendar();
+  const show = useShowClasses();
+  const saved = courses
+    .find((course) => course.org_id === orgId)
+    ?.terms.find((term) => term.semester === semester);
+  // Pointing at a section draws all of this again.
+  const timetables = useMemo(
+    () =>
+      timetablesOf(
+        sections,
+        courses.filter((course) => course.org_id !== orgId),
+      ),
+    [sections, courses, orgId],
+  );
 
-  return course.terms.map((term) => {
-    const { semester, sections, chosen, needs, missing } = term;
-    const taking = chosen.length > 0 || needs !== null;
-    if (!severalTerms && !needs && taking && choicesOf(sections).length === 1) return null;
+  /** Highlights its first class in the week the calendar shows. */
+  const pointAt = (name: string) => {
+    const week = startOfWeek(fromKey(day));
+    const session = Object.values(ranges)
+      .flatMap((range) => range.sessions ?? [])
+      .find(
+        (other) =>
+          other.host_id === orgId &&
+          other.semester === semester &&
+          other.section === name &&
+          startOf(other) >= week &&
+          startOf(other) < addDays(week, 7),
+      );
+    point(session ?? null);
+  };
 
-    const selected = taking ? chosen : [NOT_TAKING];
-    const campuses = byCampus(sections);
-    const label = pickerLabel(term);
+  const pick = (section: ClassSection) => {
+    if (chosen.includes(section.name)) return;
+    onChoose(section.name);
+    show([section]);
+  };
 
-    return (
-      <div key={semester} className="w-full min-w-0">
-        {missing.map((name) => (
-          <p key={name} className="text-[13px] text-muted">
-            {sectionName(name)} is no longer offered
-          </p>
-        ))}
-        {/* A lecture and a section can both be chosen, so the value is a list of names. */}
-        <Listbox
-          value={selected.join()}
-          by={(a: string, b: string) => a.split(",").some((name) => b.split(",").includes(name))}
-          disabled={saving}
-          onChange={(name) => {
-            if (!selected.includes(name)) void choose(semester, name || null);
-          }}
-        >
-          <ListboxButton
-            aria-label={`${course.name.split(" ")[0]}, ${semesterName(semester)}: ${label}`}
-            className={`${buttonClass({ variant: needs ? "neutral" : "quiet", size: "sm" })} max-w-full max-md:h-11 ${needs ? "" : "-ml-3"}`}
-          >
-            <span className="truncate">
-              {severalTerms && `${semesterName(semester)}: `}
-              {label}
-            </span>
-            <FiChevronDown aria-hidden size={16} className="flex-shrink-0" />
-          </ListboxButton>
-          <ListboxOptions
-            anchor={{ to: "bottom start", gap: 6, padding: 8 }}
-            className="z-50 w-72 rounded-xl border border-line bg-raised p-1 shadow-float outline-none focus-visible:ring-0 focus-visible:ring-offset-0 [--anchor-max-height:22rem]"
-          >
-            <p className="px-3 pb-1 pt-2 text-[13px] font-medium text-muted">
-              {semesterName(semester)}
-            </p>
-            {campuses.map((campus) => (
-              <div key={campus.name} role="group" aria-label={campus.name}>
-                {campuses.length > 1 && (
-                  <p className="px-3 pb-1 pt-2 text-[13px] text-muted">{campus.name}</p>
-                )}
-                {campus.choosable.map((section) => (
-                  <Option key={section.name} name={section.name}>
-                    <span className="w-10 flex-shrink-0">{section.name}</span>
-                    <span className="min-w-0 flex-1 text-[13px] text-muted">
-                      {section.meetings.map((meeting) => (
-                        <span key={meeting.start_datetime} className="block">
-                          {formatMeeting(meeting, section.event_timezone)}
+  return (
+    <section className="mt-5 first:mt-0">
+      <h2 className="text-sm font-medium text-muted">{semesterName(semester)}</h2>
+      {saved?.missing.map((name) => (
+        <p key={name} className="mt-1 text-[13px] text-muted">
+          {sectionName(name)} is no longer offered
+        </p>
+      ))}
+      {timetables.map(({ title, isChoice, isOfOneLecture, days }) => (
+        <div key={title}>
+          <h3 className="mt-3 text-sm font-medium">{title}</h3>
+          {days.map(({ name: dayNames, times }) => (
+            <div key={dayNames}>
+              <p className="pb-0.5 pt-2 text-[13px] text-muted">{dayNames}</p>
+              <ul>
+                {times.map(({ hours, notes, label, sections: options }) => (
+                  <li
+                    key={options[0]!.name}
+                    className="grid grid-cols-[8.5rem_minmax(0,1fr)] items-center gap-2 py-1 text-[13px]"
+                  >
+                    <div>
+                      {hours}
+                      {notes.map((note) => (
+                        <span key={note} className="block text-muted">
+                          {note}
                         </span>
                       ))}
-                      {sectionDates(section, sections)}
-                    </span>
-                  </Option>
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {options.map((section) => {
+                        const { name } = section;
+                        const isChosen = chosen.includes(name);
+                        // A lecture that comes with every recitation is nothing to choose.
+                        if (!isChoice) {
+                          return (
+                            <span
+                              key={name}
+                              className={`${PILL} ${isChosen ? CHOSEN : "border-transparent"}`}
+                            >
+                              {name}
+                            </span>
+                          );
+                        }
+                        return (
+                          <button
+                            key={name}
+                            type="button"
+                            aria-pressed={isChosen}
+                            aria-label={`${sectionName(name)}, ${label}`}
+                            className={`${PILL} transition-colors ${isChosen ? CHOSEN : "border-line hover:bg-fill"}`}
+                            onClick={() => pick(section)}
+                            onMouseEnter={() => pointAt(name)}
+                            onMouseLeave={() => point(null)}
+                            onFocus={() => pointAt(name)}
+                            onBlur={() => point(null)}
+                          >
+                            {name}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </li>
                 ))}
-              </div>
-            ))}
-            {(severalTerms || !taking) && (
-              <div className="mt-1 border-t border-line pt-1">
-                <Option name={NOT_TAKING}>
-                  <span className="flex-1">Not taking</span>
-                </Option>
-              </div>
-            )}
-          </ListboxOptions>
-        </Listbox>
-      </div>
-    );
-  });
-}
-
-function Option({ name, children }: { name: string; children: ReactNode }) {
-  return (
-    <ListboxOption
-      value={name}
-      className="group flex cursor-pointer items-baseline gap-2 rounded-lg px-3 py-2 text-sm data-[focus]:bg-fill max-md:min-h-11"
-    >
-      {children}
-      <FiCheck
-        aria-hidden
-        size={16}
-        className="invisible flex-shrink-0 self-center group-data-[selected]:visible"
-      />
-    </ListboxOption>
+              </ul>
+            </div>
+          ))}
+          {isOfOneLecture && (
+            <p className="mt-2 text-[13px] text-muted">
+              Each recitation belongs to one lecture. SIO shows which.
+            </p>
+          )}
+        </div>
+      ))}
+      {saved && canLeave && (
+        <button
+          type="button"
+          aria-pressed={chosen.length === 0 && !saved.needs}
+          className={`${PILL} mt-3 border-line transition-colors hover:bg-fill aria-pressed:bg-fill-strong`}
+          onClick={() => onChoose(null)}
+        >
+          Not taking
+        </button>
+      )}
+    </section>
   );
 }

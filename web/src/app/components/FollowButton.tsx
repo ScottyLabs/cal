@@ -9,13 +9,11 @@ type Props = { orgId: number; name: string; /** The main action of the page. */ 
 
 /** Follows a course or club, or stops. */
 export default function FollowButton({ orgId, name, primary = false }: Props) {
-  const { followed, currentScheduleId, loading, failed, follow, unfollow } = useSchedule();
+  const { followed, loading, failed, follow, unfollow } = useSchedule();
   const [saving, setSaving] = useState(false);
   const isFollowed = followed.has(orgId);
 
   const toggle = async () => {
-    // Someone who deleted their last schedule needs a new one first.
-    if (!currentScheduleId) return window.dispatchEvent(new Event("createSchedule"));
     setSaving(true);
     await (isFollowed ? unfollow(orgId) : follow(orgId));
     setSaving(false);
