@@ -125,12 +125,16 @@ export default function EventsSection({
             type="button"
             className="text-left font-medium hover:underline"
             onClick={(e) =>
-              show(openOf(toSession({
-                  ...next,
-                  id: next.event_id,
-                  org: org.name,
-                  org_type: org.type,
-                } as unknown as EventType)))
+              show(
+                openOf(
+                  toSession({
+                    ...next,
+                    id: next.event_id,
+                    org: org.name,
+                    org_type: org.type,
+                  } as unknown as EventType),
+                ),
+              )
             }
           >
             {next.title}

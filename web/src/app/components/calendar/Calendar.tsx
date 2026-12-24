@@ -74,9 +74,7 @@ export default function Calendar() {
   );
 
   const visible = useMemo(
-    () =>
-      sessions.filter((session) =>
-isVisible(session, { followed, host, selected })),
+    () => sessions.filter((session) => isVisible(session, { followed, host, selected })),
     [sessions, followed, host, selected],
   );
   const going = useMemo(() => visible.filter((session) => session.going), [visible]);

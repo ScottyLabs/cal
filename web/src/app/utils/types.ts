@@ -93,6 +93,7 @@ export interface Course {
 export interface Club {
   org_id: number;
   name: string;
+  logo: string | null;
 }
 
 export interface ClubListing {

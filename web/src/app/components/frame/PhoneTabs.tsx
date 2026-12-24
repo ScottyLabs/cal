@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import Icon from "../ui/Icon";
 import { PLACES, placeOf } from "./places";
 
 export default function PhoneTabs() {
@@ -11,14 +12,14 @@ export default function PhoneTabs() {
       aria-label="Main"
       className="flex flex-shrink-0 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] md:hidden"
     >
-      {PLACES.map(({ href, label, Icon }) => (
+      {PLACES.map(({ href, label, icon }) => (
         <Link
           key={href}
           href={href}
           aria-current={placeOf(pathname) === href ? "page" : undefined}
-          className="flex h-[58px] flex-1 flex-col items-center justify-center gap-1 text-[11px] font-medium leading-3 text-faint focus-visible:ring-inset aria-[current=page]:text-ink"
+          className="flex h-[58px] flex-1 flex-col items-center justify-center gap-1 text-[11px] font-[550] leading-3 text-faint focus-visible:ring-inset aria-[current=page]:text-ink"
         >
-          <Icon aria-hidden size={20} strokeWidth={placeOf(pathname) === href ? 2.25 : 1.75} />
+          <Icon name={icon} size={20} strokeWidth={placeOf(pathname) === href ? 2 : 1.5} />
           {label}
         </Link>
       ))}

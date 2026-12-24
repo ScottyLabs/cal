@@ -12,12 +12,7 @@ import {
 } from "react";
 import { fetchSessions, saveGoing, syncGoogle } from "~/app/utils/api/calendar";
 import { addDays, dayKey, fromKey, startOfWeek } from "~/app/utils/days";
-import {
-  type Change,
-  keyOf,
-  type Session,
-  withChange,
-} from "~/app/utils/session";
+import { type Change, keyOf, type Session, withChange } from "~/app/utils/session";
 import { useOpen } from "~/app/hooks/useOpen";
 import { useGcalEvents } from "./GCalEventsContext";
 import { useSchedule } from "./ScheduleContext";
@@ -176,7 +171,9 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
     if (wanted === undefined || open?.kind === "club") return undefined;
     if (open?.kind === "own") return gcalEvents.find(({ event_id }) => event_id === wanted);
     for (const { sessions } of Object.values(ranges)) {
-      const found = sessions?.find((s) => s.event_id === wanted && (!wantedDay || s.day === wantedDay));
+      const found = sessions?.find(
+        (s) => s.event_id === wanted && (!wantedDay || s.day === wantedDay),
+      );
       if (found) return found;
     }
     return undefined;

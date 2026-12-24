@@ -351,6 +351,29 @@ def get_club_directory():
         return jsonify({"error": "Internal server error"}), 500
 
 
+@orgs_bp.route("/counts", methods=["GET"])
+@public
+def get_counts():
+    """How many courses and clubs there are to look through"""
+    db = g.db
+    try:
+        courses = (
+            db.query(func.count(Event.org_id.distinct()))
+            .filter(
+                Event.source_url == SOC_SOURCE_URL,
+                Event.semester == current_semester(db),
+            )
+            .scalar()
+        )
+        clubs = db.query(Organization).filter(Organization.type == "CLUB").count()
+        response = jsonify({"courses": courses, "clubs": clubs})
+        response.headers["Cache-Control"] = "public, max-age=600"
+        return response
+    except Exception:
+        log.exception("get_counts failed")
+        return jsonify({"error": "Internal server error"}), 500
+
+
 def _week_of(meeting) -> tuple[str, int, int]:
     """("135", 600, 650) is Monday, Wednesday and Friday from 10:00 to 10:50 on the clock of its campus."""
     tz = ZoneInfo(meeting.event_timezone)
