@@ -20,6 +20,8 @@ FALL, SPRING, SUMMER = 1, 2, 3
 # Before the JSON of every answer, so that other sites cannot run it as a script.
 PREFIX = ")]}'"
 NO_ROOM = {"", "TBA", "TBD", "DNM"}
+# Rooms that Stellic has a code for and nobody else.
+NAMED_ROOMS = {"CUC MCCNMY": "McConomy Auditorium, CUC"}
 
 
 class StellicError(RuntimeError):
@@ -27,6 +29,7 @@ class StellicError(RuntimeError):
 
 
 class Meeting(NamedTuple):
+    # "A", or "1" for the first lecture.
     section: str
     # As in a recurrence rule: {"TU", "TH"}.
     days: frozenset[str]
@@ -200,4 +203,5 @@ def room_of(timing: dict) -> str | None:
     parts = [(timing.get(name) or "").strip() for name in ("building", "room")]
     if any(part.upper() in NO_ROOM for part in parts):
         return None
-    return " ".join(parts)
+    room = " ".join(parts)
+    return NAMED_ROOMS.get(room, room)

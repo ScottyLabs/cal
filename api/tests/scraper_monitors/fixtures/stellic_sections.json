@@ -15,7 +15,7 @@
           "sections": [
             {
               "id": 1,
-              "name": "Lec 1",
+              "name": "1",
               "start_date": "2027-01-12",
               "campus": 1,
               "instructors": [{ "id": 7, "first_name": "Iliano", "last_name": [] }],

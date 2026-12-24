@@ -11,6 +11,7 @@ go on with --from.
 
 import argparse
 import os
+import re
 import sys
 from collections import Counter
 from zoneinfo import ZoneInfo
@@ -38,7 +39,8 @@ def find_room(event: Event, meetings: list[Meeting]) -> tuple[str | None, str | 
     """The room of a class, or why it has none."""
     tz = ZoneInfo(event.event_timezone)
     name_and_times = (
-        section_of(event.title),
+        # "Lec 2" is "2" there, and the only lecture "1".
+        re.sub(r"^Lec ?", "", section_of(event.title)) or "1",
         event.start_datetime.astimezone(tz).time(),
         event.end_datetime.astimezone(tz).time(),
     )

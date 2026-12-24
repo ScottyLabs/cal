@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 from app.models.models import Event
 from app.models.schedule_sections import SOC_SOURCE_URL
 from scraper.monitors.academic import class_rooms
+from scraper.monitors.academic.class_rooms import room_of
 from scraper.scripts import export_class_rooms
 
 FIXTURES = pathlib.Path(__file__).parent / "fixtures"
@@ -161,6 +162,17 @@ def test_only_an_exact_match_gets_a_room(db, add_class, export, capsys):
     assert "1 without: Stellic has no room yet" in summary
 
 
+def test_the_only_lecture_is_the_first_section(db, add_class, export):
+    add_class("15122 Lec", ["TU", "TH"], "09:30", "10:50")
+    export()
+    assert rooms(db) == {("15122 Lec", 9): "GHC 4401"}
+
+
+def test_a_room_with_a_name_is_not_a_code():
+    assert room_of({"building": "CUC", "room": "MCCNMY"}) == "McConomy Auditorium, CUC"
+    assert room_of({"building": "PH", "room": "A18B"}) == "PH A18B"
+
+
 @pytest.mark.parametrize(
     ("days", "start", "end"),
     [
@@ -218,7 +230,7 @@ def test_the_first_check_is_one_course_and_writes_nothing(
     assert asked(stellic) == ["login", "15-122"]
     assert set(rooms(db).values()) == {None}
     out = capsys.readouterr().out
-    assert "   Lec 1, TU TH 09:30-10:50: GHC 4401" in out
+    assert "   1, TU TH 09:30-10:50: GHC 4401" in out
     assert "   15122 A, FR 09:00-09:50: WEH 5310" in out
 
 
