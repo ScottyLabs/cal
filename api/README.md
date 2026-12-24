@@ -28,12 +28,10 @@ Apply it with `deno task migrate`. To undo the latest one, ask the tech lead, th
 
 ## Scraped Info
 
-(ignore this unless told otherwise) IF need to scrape data from handshake, tartanconnect, si, peer tutoring
+(ignore this unless told otherwise) IF need to scrape data from handshake, tartanconnect
 
 1. `cd scraper`
 1. Run these commands:
    - `python exporters/handshake_export_to_excel.py`
    - `python exporters/tartanconnect_export_to_excel.py`
-   - `python exporters/si_export_to_excel.py`
-   - `python exporters/peer_tutoring_export_to_excel.py`
 1. Then you can see an excel sheet exported to the base folder
