@@ -1,15 +1,31 @@
 import type { EventType } from "../types/EventType";
-import { shortName } from "./api/organizations";
+import { isPlace } from "../components/LocationLink";
 import type { Session } from "./session";
 
-export const isFromCatalog = (event: EventType) => !!event.source_url?.includes("/SOCServlet/");
+export const isFromCatalog = (event: Pick<EventType, "source_url">) =>
+  !!event.source_url?.includes("/SOCServlet/");
 
 // Feeds and the course catalog are where an event was imported from, not a page about it.
 export const hasPage = (event: EventType) =>
   /^https?:\/\/(?!.*(\.ics\b|\/SOCServlet\/))/i.test(event.source_url ?? "");
 
+export type ListedEvent = Pick<
+  EventType,
+  | "id"
+  | "title"
+  | "start_datetime"
+  | "end_datetime"
+  | "is_all_day"
+  | "event_timezone"
+  | "location"
+  | "org_id"
+  | "org"
+  | "org_type"
+  | "source_url"
+>;
+
 /** An event of a search or a list, until the calendar has loaded its week and knows more. */
-export function toSession(event: EventType): Session {
+export function toSession(event: ListedEvent): Session {
   const isCourse = event.org_type === "COURSE";
   const section = isFromCatalog(event) ? event.title.replace(/^\d+ /, "") : undefined;
   const timezone = event.event_timezone ?? "America/New_York";
@@ -34,12 +50,6 @@ export function toSession(event: EventType): Session {
   };
 }
 
-/** The catalog titles a section "15122 A", and everything else writes 15-122. */
-export const displayTitle = (event: EventType) =>
-  isFromCatalog(event) && event.org
-    ? event.title.replace(/^\d+/, shortName(event.org))
-    : event.title;
-
 /** Google Calendar feeds send HTML descriptions; the rest are plain text. */
 export function plainText(description: string) {
   // TartanConnect cuts this label off.
@@ -47,4 +57,24 @@ export function plainText(description: string) {
   if (!/<(html|p|br|div|span|a|b|ul)\b/i.test(description)) return description.trim();
   const html = description.replace(/<br\s*\/?>|<\/(p|div|li)>/gi, "\n");
   return new DOMParser().parseFromString(html, "text/html").body.textContent?.trim() ?? "";
+}
+
+const ONLINE = /^(virtual|online|remote|zoom)\b/i;
+
+/** Its place or that it is online, and nothing where an import only has a placeholder. */
+export const placeOf = ({ location }: Session) =>
+  isPlace(location) || ONLINE.test(location) ? location : "";
+
+const wordsOf = (text: string) =>
+  text
+    .normalize("NFD")
+    .replace(/[\p{M}'\u2019]/gu, "")
+    .toLowerCase()
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter(Boolean);
+
+/** Whether every word of `term` starts a word of the title, host or place. Case, accents and apostrophes do not matter. */
+export function matches(session: Session, term: string) {
+  const words = wordsOf(`${session.title} ${session.host} ${placeOf(session)}`);
+  return wordsOf(term).every((wanted) => words.some((word) => word.startsWith(wanted)));
 }

@@ -3,14 +3,14 @@
 import type { ReactNode } from "react";
 import { useCalendar } from "~/context/CalendarContext";
 import { formatDay } from "../utils/calendarUtils";
-import { endOf, keyOf, nameOf, type Session, startOf, titleOf } from "../utils/session";
-import { isPlace } from "./LocationLink";
+import { placeOf } from "../utils/event";
+import { endOf, hasHours, keyOf, nameOf, type Session, startOf, titleOf } from "../utils/session";
 import Button from "./ui/Button";
 
 type Props = {
   session: Session;
   /** What tells the rows apart: the time under a day, the day on the page of a host. */
-  label: string;
+  label?: string;
   title?: string;
   /** Under the title. Its host and place when left out. */
   children?: ReactNode;
@@ -18,11 +18,18 @@ type Props = {
   overlap?: Session;
 };
 
+/** Of an event that is not over on the day it starts. */
+function lastDayOf(session: Session) {
+  const last = formatDay(new Date(endOf(session).getTime() - 1));
+  return !hasHours(session) && last !== formatDay(startOf(session)) ? last : undefined;
+}
+
 /** One date of an event in a list. Pointing at it shows it on the calendar, and opening it opens its card. */
 export default function EventRow({ session, label, title, children, overlap }: Props) {
   const { select, point, pointed, selected, go } = useCalendar();
   const name = title ?? titleOf(session);
   const key = keyOf(session);
+  const lastDay = lastDayOf(session);
   const isOpen = pointed === key || (selected && keyOf(selected) === key);
 
   return (
@@ -39,15 +46,17 @@ export default function EventRow({ session, label, title, children, overlap }: P
         onFocus={() => point(session)}
         onBlur={() => point(null)}
       >
-        <span className="w-[70px] flex-shrink-0 pt-px text-[13px] leading-5 text-muted">
-          {label}
-        </span>
+        {label && (
+          <span className="w-[70px] flex-shrink-0 pt-px text-[13px] leading-5 text-muted">
+            {label}
+          </span>
+        )}
         <span className="min-w-0 flex-1 break-words text-[13px] leading-5 text-muted">
           <span className="block text-sm font-medium leading-5 text-ink group-hover:underline group-hover:underline-offset-2">
             {name}
           </span>
-          {children ??
-            [session.host, session.location].filter((part) => part && isPlace(part)).join(", ")}
+          {children ?? [session.host, placeOf(session)].filter(Boolean).join(", ")}
+          {lastDay && <span className="block">Until {lastDay}</span>}
           {overlap && <span className="block text-ink">Overlaps {nameOf(overlap)}</span>}
         </span>
       </button>
