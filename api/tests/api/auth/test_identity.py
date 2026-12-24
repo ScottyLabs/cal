@@ -4,7 +4,6 @@ Headers, query parameters and JSON fields that name a user (the Clerk-era
 `Clerk-User-Id`, `user_id` and `clerk_id`) play no part in who the caller is.
 """
 
-
 import pytest
 
 from app.models.models import Schedule, UserSavedEvent
