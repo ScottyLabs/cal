@@ -350,7 +350,7 @@ describe("the page of an event", () => {
       window.innerWidth = 390;
       window.dispatchEvent(new Event("resize"));
     });
-    click("Share");
+    fireEvent.click(await screen.findByRole("button", { name: "Share" }));
     expect(share).toHaveBeenCalledWith({ title: "Board Games", url });
     vi.unstubAllGlobals();
   });
