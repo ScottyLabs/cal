@@ -1,3 +1,4 @@
+import { addDays, dayKey } from "./days";
 import type { Session } from "./session";
 import type { GCalEvent } from "./types";
 
@@ -30,6 +31,14 @@ const timeFormat = new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "
 /** "Tue, Jan 19" */
 export const formatDay = (date: Date) => dayFormat.format(date);
 
+/** "Tuesday, January 19" */
+export const formatLongDay = (date: Date) =>
+  date.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });
+
+/** "Jan 19" */
+export const formatMonthDay = (date: Date) =>
+  date.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+
 /** "9 AM" or "6:30 PM" */
 export const formatStart = (date: Date) =>
   timeFormat.format(date).replace(":00", "").replace(/\s/gu, " ");
@@ -44,13 +53,29 @@ export const formatBlockHours = (start: Date, end: Date) =>
     // Past midnight it names both dates.
     .replace(/\d+\/\d+\/\d+, /g, "");
 
-/** "January 2027", or both months for a week that spans two. `end` is not included. */
-export function periodTitle(start: Date, end: Date, month: "long" | "short" = "long") {
-  const last = new Date(end.getTime() - 1);
-  const format = (date: Date, options: Intl.DateTimeFormatOptions) =>
-    date.toLocaleDateString("en-US", options);
-  if (start.getMonth() === last.getMonth()) return format(start, { month, year: "numeric" });
-  const sameYear = start.getFullYear() === last.getFullYear();
-  const from = format(start, { month: "short", ...(!sameYear && { year: "numeric" }) });
-  return `${from} - ${format(last, { month: "short", year: "numeric" })}`;
+/** "48 min", "1 hr 20 min" */
+export const formatLength = (minutes: number) =>
+  [
+    minutes >= 60 ? `${Math.floor(minutes / 60)} hr` : "",
+    minutes % 60 || minutes < 60 ? `${minutes % 60} min` : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
+
+/** "Today", "Tomorrow", or "Thursday". */
+export function dayName(date: Date, now: Date) {
+  if (dayKey(date) === dayKey(now)) return "Today";
+  if (dayKey(date) === dayKey(addDays(now, 1))) return "Tomorrow";
+  return date.toLocaleDateString("en-US", { weekday: "long" });
+}
+
+/** ["January", "2027"], and both months for a week that spans two. `end` is not included. */
+export function periodTitle(start: Date, end: Date): [string, string] {
+  const last = addDays(end, -1);
+  const year = String(last.getFullYear());
+  const month = (date: Date, style: "long" | "short") =>
+    date.toLocaleDateString("en-US", { month: style });
+  if (start.getMonth() === last.getMonth()) return [month(start, "long"), year];
+  const first = `${month(start, "short")}${start.getFullYear() < last.getFullYear() ? ` ${start.getFullYear()}` : ""}`;
+  return [`${first} - ${month(last, "short")}`, year];
 }
