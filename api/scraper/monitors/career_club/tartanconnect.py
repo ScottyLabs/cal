@@ -14,6 +14,7 @@ BASE_URL = "https://tartanconnect.cmu.edu"
 EVENTS_URL = f"{BASE_URL}/mobile_ws/v17/mobile_events_list"
 GROUPS_URL = f"{BASE_URL}/club_signup?view=all"
 PAGE_SIZE = 100
+NO_LOGO = "/images/listing-default.png"
 # "Private Location (sign in to display)" / "(register to display)": the address is only on TartanConnect.
 PRIVATE_LOCATION = "See TartanConnect"
 
@@ -181,6 +182,7 @@ def parse_groups(html: str) -> list[dict]:
         # "Tepper Graduate Organizations - Social, Educational"
         label = " ".join(item.select_one("p.grey-element").text.split())
         kind, _, categories = label.partition(" - ")
+        logo = item.select_one(".media-left img")["src"]
         if mission.strong:  # the word "Mission"
             mission.strong.decompose()
         groups[group_id] = {
@@ -190,5 +192,6 @@ def parse_groups(html: str) -> list[dict]:
             "categories": [c.strip() for c in categories.split(",") if c.strip()],
             "mission": mission.decode_contents(),
             "website": item.select_one("a[aria-label=Website]")["href"].strip(),
+            "logo": None if logo == NO_LOGO else BASE_URL + logo,
         }
     return list(groups.values())

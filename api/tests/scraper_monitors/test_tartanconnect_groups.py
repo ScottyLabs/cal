@@ -39,6 +39,7 @@ def test_a_group_becomes_an_org(orgs):
         "tags": ["Gaming"],
         "website": "http://www.andrew.cmu.edu/user/gc00/",
         "join_url": "https://tartanconnect.cmu.edu/club_signup?club_id=68038",
+        "logo_url": "https://tartanconnect.cmu.edu/upload/tepper/2022/s2_image_upload_4121136_Logojpg_729152246.jpeg",
     }
     assert description.startswith("CMU Board Game Club -- We play games. We provide")
     assert "directly above Entropy. We begin at 1:00 pm." in description
@@ -68,6 +69,10 @@ def test_the_kind_of_group_is_a_tag(orgs):
     assert tags["Delta Gamma"] == ["Greek-lettered"]
     assert tags["Tepper Wine Club"] == ["Social", "Grad-focused"]
     assert tags["Cine Crepes et Copains French Club"] == []
+
+
+def test_the_picture_of_a_group_without_a_logo_is_not_one(orgs):
+    assert orgs[INTERFAITH]["logo_url"] is None
 
 
 def test_officers_are_not_kept(groups, orgs):
@@ -155,6 +160,7 @@ def group(id, name):
         "categories": [],
         "mission": "We meet.",
         "website": "https://example.edu/",
+        "logo": None,
     }
 
 
@@ -217,6 +223,7 @@ def test_a_new_mission_replaces_the_old_one_unless_the_club_has_an_admin(
     db, org_factory, user_factory, admin_factory, groups
 ):
     theirs = org_factory(name="CMU Board Game Club", type="CLUB", description="Ours")
+    theirs.logo_url = "https://tartanconnect.cmu.edu/upload/old.png"
     admin_factory(user=user_factory(), org=theirs)
     other = org_factory(name="Tepper Wine Club", type="CLUB", description="Old")
 
@@ -225,4 +232,5 @@ def test_a_new_mission_replaces_the_old_one_unless_the_club_has_an_admin(
 
     assert theirs.description == "Ours"
     assert theirs.tags == ["Gaming"]
+    assert theirs.logo_url.endswith("_Logojpg_729152246.jpeg")
     assert other.description.startswith("The Tepper Wine Club exists")

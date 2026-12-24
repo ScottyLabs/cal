@@ -1,10 +1,11 @@
 """What someone goes to: every date of their class sections and of the events they added, except the single dates they changed."""
 
+from collections import defaultdict
 from dataclasses import dataclass
 from datetime import date, datetime
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import and_, delete, exists, or_, select
+from sqlalchemy import and_, delete, exists, or_, select, tuple_
 from sqlalchemy.orm import Session, contains_eager
 
 from app.models.models import (
@@ -18,6 +19,7 @@ from app.models.models import (
     ScheduleOrg,
     UserSavedEvent,
 )
+from app.models.recurrence_rule import how_it_repeats
 from app.models.schedule_org import create_schedule_org
 from app.models.schedule_sections import (
     SOC_SOURCE_URL,
@@ -115,6 +117,32 @@ def repeats_by_title(db: Session, event: Event) -> bool:
         return False
     another = same_title(event).where(Event.id != event.id).limit(1)
     return db.scalar(another) is not None
+
+
+def how_events_repeat(db: Session, rows) -> dict[int, str]:
+    """ "weekly" or "other" for the events that happen more than once, by themselves or as several events with one title. `rows`: dates of events, with the rule of each."""
+    repeats = {}
+    titles = {}
+    for row in rows:
+        if row.frequency:
+            repeats[row.event_id] = how_it_repeats(row.frequency, row.interval)
+        else:
+            titles[row.event_id] = (row.org_id, row.title)
+
+    dates = defaultdict(set)
+    for org_id, title, start, timezone in db.execute(
+        select(
+            Event.org_id, Event.title, Event.start_datetime, Event.event_timezone
+        ).where(tuple_(Event.org_id, Event.title).in_(set(titles.values())), ~HAS_RULE)
+    ):
+        dates[org_id, title].add(day_of(start, timezone))
+    for event_id, title in titles.items():
+        days = dates[title]
+        if len(days) > 1:
+            first = min(days)
+            weekly = all((day - first).days % 7 == 0 for day in days)
+            repeats[event_id] = "weekly" if weekly else "other"
+    return repeats
 
 
 def schedule_going(db: Session, schedule: Schedule) -> Going:

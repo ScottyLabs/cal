@@ -16,7 +16,7 @@
 
 TartanConnect has two imports, each with `--dry-run`. Run them in this order:
 
-- `scraper.scripts.export_tartanconnect_groups` reads the public group list and makes every group a club or a campus group, with its mission, categories and links. It needs `SUPABASE_DB_URL`. The list is one page of 3 MB: save it and pass `--page FILE` to try things out. It prints the orgs it found no group for, and skips a group whose name another org has. When a club got a new name before it was ever matched, add its old name to `RENAMED` in `scraper/transforms/tartanconnect_groups.py`.
+- `scraper.scripts.export_tartanconnect_groups` reads the public group list and makes every group a club or a campus group, with its mission, categories, links and logo. The logo is a link to the image on TartanConnect, not a copy. It needs `SUPABASE_DB_URL`. The list is one page of 3 MB: save it and pass `--page FILE` to try things out. It prints the orgs it found no group for, and skips a group whose name another org has. When a club got a new name before it was ever matched, add its old name to `RENAMED` in `scraper/transforms/tartanconnect_groups.py`.
 
 - `scraper.scripts.export_tartanconnect` reads the events and files each one under the group that hosts it. It needs `SUPABASE_DB_URL` too. An event is known by its link, so one that changes keeps its row, and with it who goes there. Future events that are no longer listed are deleted. An event with `user_edited` or a recurrence rule is a manager's and is not updated.
 

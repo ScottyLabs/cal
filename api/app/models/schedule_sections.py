@@ -11,9 +11,10 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
 
+from sqlalchemy import func, select
 from sqlalchemy.orm import selectinload
 
-from app.models.models import Event, Schedule
+from app.models.models import Event, RecurrenceRule, Schedule
 
 # Every class section from the Schedule of Classes carries this source_url, and nothing else does.
 SOC_SOURCE_URL = "https://enr-apps.as.cmu.edu/open/SOC/SOCServlet/completeSchedule"
@@ -110,6 +111,21 @@ def group_sections(events: list[Event]) -> Terms:
 def is_current(sections: list[Section]) -> bool:
     now = datetime.now(timezone.utc)
     return any(section.ends_at >= now for section in sections)
+
+
+def current_semester(db) -> str | None:
+    """The semester that is on, or else the next one."""
+    ends_at = func.greatest(Event.end_datetime, RecurrenceRule.until)
+    return db.scalar(
+        select(Event.semester)
+        .outerjoin(Event.recurrence_rules)
+        .where(
+            Event.source_url == SOC_SOURCE_URL, ends_at >= datetime.now(timezone.utc)
+        )
+        .group_by(Event.semester)
+        .order_by(func.min(Event.start_datetime))
+        .limit(1)
+    )
 
 
 @dataclass

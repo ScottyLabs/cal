@@ -28,6 +28,7 @@ let id = 0;
 
 const series = (title: string, start: string, more: Partial<Series> = {}): Series => ({
   event_id: ++id,
+  day: start.slice(0, 10),
   title,
   start_datetime: start,
   end_datetime: new Date(Date.parse(start) + 3600_000).toISOString(),
@@ -56,6 +57,7 @@ const club: OrgSummary = {
   source: "TartanConnect",
   yours: false,
   claimed: false,
+  logo: null,
   upcoming: [],
   past: [],
 };
