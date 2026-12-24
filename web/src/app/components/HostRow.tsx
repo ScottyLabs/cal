@@ -40,7 +40,7 @@ export default function HostRow({ orgId, name, href, children }: Props) {
           <span className="block break-words group-hover:underline group-hover:underline-offset-2">
             <OrgName name={name} />
           </span>
-          <span className="mt-0.5 block text-[13px] text-muted">{children}</span>
+          {children && <span className="mt-0.5 block text-[13px] text-muted">{children}</span>}
         </span>
         <FiChevronRight aria-hidden size={16} className="mt-0.5 flex-shrink-0 text-muted" />
       </Link>

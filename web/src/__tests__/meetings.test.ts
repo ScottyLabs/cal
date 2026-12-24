@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { groupMeetings } from "../app/utils/meetings";
-import type { EventOccurrence } from "../app/utils/types";
+import type { EventOccurrence, Series } from "../app/utils/types";
 
 let id = 0;
 const meeting = (title: string, start: string, hours = 1, location = "DH 1211") =>
@@ -74,6 +74,79 @@ describe("groupMeetings", () => {
         dates: ["Tue, Jan 19, 12:00 - 1:00 PM", "Tue, Jan 26, 12:00 - 1:00 PM"],
       },
       { id: events[2]!.id, rhythm: [], dates: ["Wed, Jan 27, 12:00 - 1:00 PM"] },
+    ]);
+  });
+});
+
+/** The module as it is for someone in `timezone`: its formats keep the one they were made in. */
+const seenFrom = (timezone: string) => {
+  vi.stubEnv("TZ", timezone);
+  vi.resetModules();
+  return import("../app/utils/meetings");
+};
+
+describe("nextDate", () => {
+  beforeEach(() => vi.useFakeTimers({ now: new Date("2026-12-23T17:00:00Z"), toFake: ["Date"] }));
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllEnvs();
+  });
+  const at = (start_datetime: string, is_all_day = false) => ({
+    start_datetime,
+    is_all_day,
+    event_timezone: "America/New_York",
+  });
+
+  it.each([
+    ["2026-12-23T14:00:00Z", "Next: Today, 9 AM"],
+    ["2026-12-24T23:30:00Z", "Next: Tomorrow, 6:30 PM"],
+    ["2026-12-29T22:00:00Z", "Next: Tue, 5 PM"],
+    ["2026-12-30T22:00:00Z", "Next: Wed, Dec 30, 5 PM"],
+    ["2026-09-04T13:00:00Z", "Now"],
+  ])("reads %s as %s", async (start, text) => {
+    const { nextDate } = await seenFrom("America/New_York");
+    expect(nextDate(at(start))).toBe(text);
+  });
+
+  it("keeps the day of an all-day event for someone in another timezone", async () => {
+    const { nextDate } = await seenFrom("America/Los_Angeles");
+    expect(nextDate(at("2026-12-26T05:00:00Z", true))).toBe("Next: Sat");
+    expect(nextDate(at("2026-12-26T18:00:00Z"))).toBe("Next: Sat, 10 AM");
+  });
+});
+
+describe("usualTimes", () => {
+  afterEach(() => vi.unstubAllEnvs());
+  const practice = {
+    start_datetime: "2027-01-20T00:00:00Z",
+    event_timezone: "America/New_York",
+    usual_days: [
+      { day: "SU", time: "17:30" },
+      { day: "TU", time: "19:00" },
+      { day: "TH", time: "19:00" },
+    ],
+  } as Series;
+
+  it("joins the days with the same time", async () => {
+    const { usualTimes } = await seenFrom("America/New_York");
+    expect(usualTimes(practice)).toEqual([
+      "Most Sundays, 5:30 PM",
+      "Most Tuesdays and Thursdays, 7 PM",
+    ]);
+  });
+
+  it("leaves out a time that varies", async () => {
+    const { usualTimes } = await seenFrom("America/New_York");
+    expect(usualTimes({ ...practice, usual_days: [{ day: "SA", time: null }] })).toEqual([
+      "Most Saturdays",
+    ]);
+  });
+
+  it("follows the clock of someone in another timezone", async () => {
+    const { usualTimes } = await seenFrom("Asia/Qatar");
+    expect(usualTimes(practice)).toEqual([
+      "Most Mondays, 1:30 AM",
+      "Most Wednesdays and Fridays, 3 AM",
     ]);
   });
 });

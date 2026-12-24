@@ -85,7 +85,7 @@ export default function ClubManager({ org, onGone }: { org: Org; onGone: () => v
     <div className="flex items-start justify-between gap-4 pb-5">
       <h1 className="min-w-0 break-words pt-1 text-xl max-md:pt-2 font-medium">{org.name}</h1>
       <Link
-        href={org.type === "COURSE" ? coursePath(org.name) : `/orgs/${org.id}`}
+        href={org.type === "COURSE" ? coursePath(org.name) : `/clubs/${org.id}`}
         className={`${buttonClass({ size: "sm" })} max-md:h-11`}
       >
         View page
