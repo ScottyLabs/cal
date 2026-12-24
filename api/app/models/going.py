@@ -49,6 +49,11 @@ class Going:
     def on(self, event_id: int, day: date) -> bool:
         return self.dates.get((event_id, day), event_id in self.series)
 
+    def skipped_days(self, event_id: int) -> set[date]:
+        return {
+            day for (id_, day), on in self.dates.items() if id_ == event_id and not on
+        }
+
 
 def load_going(db: Session, user_id: int, section_events: set[int]) -> Going:
     """`section_events`: those of the chosen class sections, from schedule_sections."""
