@@ -11,7 +11,7 @@ const THEMES = ["system", "light", "dark"];
 
 type Props = {
   canManage: boolean;
-  onUpload: () => void;
+  onHost: () => void;
   google: { label: string; loading: boolean; open: () => void };
 };
 
@@ -23,7 +23,7 @@ function initials(name?: string, email?: string): string {
   return letters.toUpperCase();
 }
 
-export default function UserMenu({ canManage, onUpload, google }: Props) {
+export default function UserMenu({ canManage, onHost, google }: Props) {
   const { user, signOut } = useAuth();
   const { theme, setTheme } = useTheme();
   const [feedbackOpen, setFeedbackOpen] = useState(false);
@@ -48,7 +48,7 @@ export default function UserMenu({ canManage, onUpload, google }: Props) {
           </div>
           <MenuDivider />
           {!google.loading && <MenuItem onClick={google.open}>{google.label}</MenuItem>}
-          <MenuItem onClick={onUpload}>Upload events</MenuItem>
+          <MenuItem onClick={onHost}>Host an event</MenuItem>
           {canManage && <MenuItem href="/manager">Manage clubs and courses</MenuItem>}
           <MenuItem onClick={() => setFeedbackOpen(true)}>Send feedback</MenuItem>
           <MenuDivider />

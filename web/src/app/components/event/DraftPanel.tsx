@@ -1,6 +1,231 @@
 "use client";
 
-/** A new event, with its poster changing as it is written. */
+import { type FormEvent, useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
+import { useRouter } from "next/navigation";
+import { isAxiosError } from "axios";
+import { useCalendar } from "~/context/CalendarContext";
+import { useDraft } from "~/context/DraftContext";
+import { useSchedule } from "~/context/ScheduleContext";
+import type { EventType } from "../../types/EventType";
+import { createEvent, deleteEvent, updateEvent } from "../../utils/api/events";
+import { fromKey } from "../../utils/days";
+import { check, type Draft, isTimed, posterOf, toCreate, toUpdate } from "../../utils/draft";
+import { pathOf } from "../../utils/open";
+import FormModal from "../FormModal";
+import Button from "../ui/Button";
+import Icon from "../ui/Icon";
+import { MAIN } from "./Answer";
+import DraftHosts, { HostName } from "./DraftHosts";
+import DraftOptions from "./DraftOptions";
+import DraftWhen from "./DraftWhen";
+import { LINK } from "./Host";
+import Poster from "./Poster";
+import PosterMark from "./PosterMark";
+
+const statusOf = (error: unknown) => (isAxiosError(error) ? error.response?.status : undefined);
+
+/** The API says no to these for a reason that the person can do something about. */
+const REASONS: Record<number, string> = {
+  409: "People go to this already, and were not told of a guest list. Turn it off to save.",
+  429: "You can add 10 events of your own a day. Try again tomorrow.",
+};
+
+type Host = { id: number; name: string };
+
+/** A person who hosts has no mark. */
+function hostOf(draft: Draft, event?: EventType): Host | undefined {
+  if (draft.category) {
+    return { id: Number(draft.category.org_id), name: draft.category.organization_name };
+  }
+  if (event?.org && event.org_type !== "PERSON") {
+    return { id: Number(event.org_id), name: event.org };
+  }
+}
+
+function DeleteEvent({ event }: { event: EventType }) {
+  const [isAsking, setIsAsking] = useState(false);
+  const { done } = useDraft();
+  const { refresh } = useCalendar();
+  const router = useRouter();
+  return (
+    <p className="mt-4">
+      <button type="button" className={`${LINK} max-md:h-9`} onClick={() => setIsAsking(true)}>
+        Delete event
+      </button>
+      {isAsking && (
+        <FormModal
+          title={`Delete ${event.title}?`}
+          submit="Delete"
+          danger
+          onFail={() => "Could not delete it. Try again."}
+          onClose={() => setIsAsking(false)}
+          onSubmit={async () => {
+            await deleteEvent(event.id);
+            done();
+            refresh();
+            router.replace("/");
+          }}
+        >
+          <p>
+            {event.recurrence_rule && "All of its dates are deleted, past ones too. "}
+            It disappears from the week of everyone who goes. This cannot be undone.
+          </p>
+        </FormModal>
+      )}
+    </p>
+  );
+}
+
+type FormProps = { draft: Draft; first: Draft; event?: EventType };
+
+function DraftForm({ draft, first, event }: FormProps) {
+  const { change, done } = useDraft();
+  const { refresh, goTo } = useCalendar();
+  const { clubs } = useSchedule();
+  const router = useRouter();
+  const form = useRef<HTMLFormElement>(null);
+  const [showErrors, setShowErrors] = useState(false);
+  const [status, setStatus] = useState<"writing" | "saving" | { problem: string }>("writing");
+
+  const isNew = !event;
+  const host = hostOf(draft, event);
+  const errors = check(draft, first, isNew);
+  const shown: Partial<typeof errors> = showErrors ? errors : {};
+  const { startDate } = draft.when;
+
+  // The calendar beside it shows that day.
+  useEffect(() => {
+    if (startDate) goTo(fromKey(startDate));
+  }, [startDate, goTo]);
+
+  const save = async (e: FormEvent) => {
+    e.preventDefault();
+    if (Object.values(errors).some(Boolean)) {
+      flushSync(() => setShowErrors(true));
+      form.current?.querySelector<HTMLElement>("[aria-invalid]")?.focus();
+      return;
+    }
+    setStatus("saving");
+    try {
+      const id = event?.id ?? (await createEvent(toCreate(draft))).event_id;
+      if (event) await updateEvent(id, toUpdate(draft, first));
+      done();
+      refresh();
+      const repeats = draft.repeat?.choice !== "none";
+      router.push(pathOf({ kind: "event", id, day: repeats ? startDate : undefined })!);
+    } catch (error) {
+      console.error("Failed to save the event", error);
+      const reason = REASONS[statusOf(error) ?? 0];
+      const again = `Could not ${isNew ? "publish" : "save"} it. Try again.`;
+      setStatus({ problem: reason ?? again });
+    }
+  };
+
+  // Until it has a time, its poster keeps the one that it began with.
+  const poster = posterOf(isTimed(draft) ? draft : { ...first, title: draft.title });
+
+  return (
+    <form ref={form} noValidate className="pt-1" onSubmit={(e) => void save(e)}>
+      <div className="w-[190px] max-md:w-[150px]">
+        <Poster
+          event={poster}
+          mark={
+            host && (
+              <PosterMark {...host} logo={clubs.find((club) => club.org_id === host.id)?.logo} />
+            )
+          }
+        />
+      </div>
+      <input
+        aria-label="Event name"
+        aria-invalid={shown.title ? true : undefined}
+        aria-describedby={shown.title && "draft-title"}
+        placeholder="Event name"
+        autoFocus={isNew}
+        autoComplete="off"
+        className="mb-0.5 mt-4 w-full rounded bg-transparent text-2xl font-bold leading-[30px] tracking-[-0.022em] [font-stretch:88%] placeholder:text-faint"
+        value={draft.title}
+        onChange={(e) => change({ title: e.target.value })}
+      />
+      {shown.title && (
+        <p id="draft-title" className="text-now">
+          {shown.title}
+        </p>
+      )}
+      {isNew ? (
+        <DraftHosts value={draft.category} onChange={(category) => change({ category })} />
+      ) : (
+        host && (
+          <p className="flex h-[30px] items-center gap-[7px] pt-1.5 font-[650]">
+            <HostName {...host} />
+          </p>
+        )
+      )}
+      {event?.recurrence_rule && (
+        <p className="mt-2 text-muted">What you change here changes on all of its dates.</p>
+      )}
+      {event?.calendar_source_id && (
+        <p className="mt-2 text-muted">
+          It comes from a linked calendar, which can undo your changes.
+        </p>
+      )}
+
+      <div className="mt-4 grid gap-[11px]">
+        <DraftWhen draft={draft} eventId={event?.id} error={shown.when} onChange={change} />
+        <label className="grid grid-cols-[22px_minmax(0,1fr)] items-start">
+          <Icon name="pin" className="mt-px text-faint" />
+          <span>
+            <input
+              aria-label="Place"
+              aria-invalid={shown.location ? true : undefined}
+              aria-describedby={shown.location && "draft-place"}
+              placeholder="Add a place"
+              autoComplete="off"
+              className="w-full rounded bg-transparent font-semibold placeholder:text-faint max-md:text-base max-md:leading-[18px]"
+              value={draft.location}
+              onChange={(e) => change({ location: e.target.value })}
+            />
+            {shown.location && (
+              <span id="draft-place" className="block text-now">
+                {shown.location}
+              </span>
+            )}
+          </span>
+        </label>
+      </div>
+
+      <DraftOptions
+        draft={draft}
+        first={first}
+        errors={shown}
+        hostName={host?.name}
+        onChange={change}
+      />
+      <div className="mt-1.5 flex">
+        <Button
+          variant="primary"
+          size="lg"
+          type="submit"
+          className={MAIN}
+          disabled={status === "saving"}
+        >
+          {isNew ? "Publish" : "Save"}
+        </Button>
+      </div>
+      {typeof status === "object" && (
+        <p role="alert" className="mt-2 text-now">
+          {status.problem}
+        </p>
+      )}
+      {event && <DeleteEvent event={event} />}
+    </form>
+  );
+}
+
+/** An event being written: its poster as it will be, and beside it its place in the week. */
 export default function DraftPanel() {
-  return <h2 className="title">New event</h2>;
+  const { writing } = useDraft();
+  if (!writing) return null;
+  return <DraftForm key={writing.event?.id ?? "new"} {...writing} />;
 }

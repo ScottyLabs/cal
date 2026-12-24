@@ -44,7 +44,7 @@ from app.models.recurrence_rule import (
     save_recurrence_rule,
 )
 from app.models.schedule_sections import SOC_SOURCE_URL
-from app.models.tag import get_all_tags, get_tag_by_name, save_tag
+from app.models.tag import get_tag_by_name, save_tag
 from app.models.user import name_of
 from app.services.calendar_sync import import_calendar, next_sync
 from app.services.ical import (
@@ -632,34 +632,6 @@ def regenerate_occurrences_by_events():
 
     except Exception:
         log.exception("regenerate_occurrences_by_events failed")
-        return jsonify({"error": "Internal server error"}), 500
-
-
-@events_bp.route("/tags", methods=["GET"])
-@public
-def get_tags():
-    db = g.db
-    try:
-        tags = get_all_tags(db)
-        return jsonify([{"name": tag.name, "id": tag.id} for tag in tags]), 200
-    except Exception:
-        log.exception("get_tags failed")
-        return jsonify({"error": "Internal server error"}), 500
-
-
-@events_bp.route("/<int:event_id>/tags", methods=["GET"])
-@public
-def get_event_tags(event_id):
-    db = g.db
-    try:
-        tags = get_tags_by_event(db, event_id)
-
-        tag_names = [{"id": t.id, "name": t.name} for t in tags]
-
-        return tag_names
-
-    except Exception:
-        log.exception("get_event_tags failed")
         return jsonify({"error": "Internal server error"}), 500
 
 

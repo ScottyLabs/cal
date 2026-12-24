@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useAuth } from "~/context/AuthContext";
-import { useEventState } from "~/context/EventStateContext";
+import { useDraft } from "~/context/DraftContext";
 import { getUserRole } from "../../utils/api/users";
 import ScheduleMenu from "../ScheduleMenu";
 import type { useConnectGoogle } from "../useConnectGoogle";
@@ -11,7 +11,7 @@ import UserMenu from "../UserMenu";
 /** The person's schedules and settings. */
 export default function Account({ google }: { google: ReturnType<typeof useConnectGoogle> }) {
   const { dbUser } = useAuth();
-  const { openPreUpload } = useEventState();
+  const { start } = useDraft();
   const [canManage, setCanManage] = useState(false);
 
   useEffect(() => {
@@ -29,7 +29,7 @@ export default function Account({ google }: { google: ReturnType<typeof useConne
       <ScheduleMenu />
       <UserMenu
         canManage={canManage || dbUser?.is_site_admin === true}
-        onUpload={openPreUpload}
+        onHost={() => start()}
         google={google}
       />
     </>

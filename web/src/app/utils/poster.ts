@@ -34,6 +34,9 @@ export function posterStyle({ title, allDay }: PosterEvent) {
   return { kind, paper, text, shape };
 }
 
+/** Longer titles are set smaller. */
+export const sizeOf = (title: string) => (title.length > 44 ? "xl" : title.length > 22 ? "l" : "s");
+
 export const hoursOf = (date: Date) => date.getHours() + date.getMinutes() / 60;
 
 /** The part of a clock face between two hours, at most all of it. */

@@ -18,7 +18,8 @@ export default function Panel({ label, children }: Props) {
   // The keyboard goes where the eye goes, and back when it closes.
   useEffect(() => {
     const opener = document.activeElement as HTMLElement | null;
-    panel.current?.focus({ preventScroll: true });
+    // Something to write in has it already.
+    if (!panel.current?.contains(opener)) panel.current?.focus({ preventScroll: true });
     return () => {
       if (opener?.isConnected) opener.focus({ preventScroll: true });
     };

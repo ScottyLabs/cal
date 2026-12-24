@@ -6,7 +6,7 @@ export const isFromCatalog = (event: Pick<EventType, "source_url">) =>
   !!event.source_url?.includes("/SOCServlet/");
 
 // Feeds and the course catalog are where an event was imported from, not a page about it.
-export const hasPage = (event: EventType) =>
+export const hasPage = (event: { source_url?: string | null }) =>
   /^https?:\/\/(?!.*(\.ics\b|\/SOCServlet\/))/i.test(event.source_url ?? "");
 
 export type ListedEvent = Pick<

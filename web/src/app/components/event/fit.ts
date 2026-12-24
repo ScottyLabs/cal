@@ -1,6 +1,14 @@
 import { formatStart } from "../../utils/calendarUtils";
 import { dayKey } from "../../utils/days";
-import { endOf, hasHours, keyOf, sameThing, type Session, startOf, titleOf } from "../../utils/session";
+import {
+  endOf,
+  hasHours,
+  keyOf,
+  sameThing,
+  type Session,
+  startOf,
+  titleOf,
+} from "../../utils/session";
 
 /** What is this close before or after is worth knowing. */
 const NEAR = 95 * 60_000;

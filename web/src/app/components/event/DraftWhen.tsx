@@ -1,0 +1,170 @@
+import { useId, useState } from "react";
+import { useSessions } from "~/context/CalendarContext";
+import { useIsMobile } from "../../hooks/useIsMobile";
+import { formatBlockHours, formatLongDay, formatStart } from "../../utils/calendarUtils";
+import { zoneName } from "../../utils/dateService";
+import { addDays, dayKey, fromKey, startOfWeek } from "../../utils/days";
+import { type Draft, isTimed, timesOf, zoneCity } from "../../utils/draft";
+import { moveDays } from "../../utils/recurrence";
+import { endOf, hasHours, startOf } from "../../utils/session";
+import { moveEndDate, moveEndTime, moveStart, setAllDay, type When } from "../../utils/when";
+import Icon from "../ui/Icon";
+import { LINK } from "./Host";
+
+const DAY = 24 * 60;
+
+const INPUT =
+  "min-w-0 rounded-md bg-fill px-2 py-[7px] text-sm aria-[invalid=true]:shadow-[inset_0_0_0_1px_rgb(var(--now))] max-md:min-h-9 max-md:text-base max-md:leading-5";
+
+/** "Thursday, February 4, 6 - 7:30 PM", as the clocks there show it. */
+function textOf(draft: Draft) {
+  const { startDate, startTime, endDate, endTime, allDay, minutes } = draft.when;
+  if (!isTimed(draft)) return "When is it?";
+  const day = formatLongDay(fromKey(startDate));
+  if (allDay) return startDate === endDate ? day : `${day} - ${formatLongDay(fromKey(endDate))}`;
+  const [start, end] = [new Date(`${startDate}T${startTime}`), new Date(`${endDate}T${endTime}`)];
+  if (minutes < DAY) return `${day}, ${formatBlockHours(start, end)}`;
+  return `${day}, ${formatStart(start)} - ${formatLongDay(end)}, ${formatStart(end)}`;
+}
+
+/** What else is on campus then. */
+function Others({ draft, eventId }: { draft: Draft; eventId?: number }) {
+  const week = startOfWeek(fromKey(draft.when.startDate));
+  const { sessions, loading, failed } = useSessions(dayKey(week), dayKey(addDays(week, 7)));
+  if (loading || failed || draft.when.allDay) return null;
+  const { start, end } = timesOf(draft);
+  const same = sessions.filter(
+    (session) =>
+      session.kind === "event" &&
+      session.event_id !== eventId &&
+      hasHours(session) &&
+      startOf(session) < end &&
+      endOf(session) > start,
+  );
+  return (
+    <span className="block text-muted">
+      {same.length === 0
+        ? "Nothing else on campus then"
+        : `Same time as ${same[0]!.title}${same.length > 1 ? ` and ${same.length - 1} more` : ""}`}
+    </span>
+  );
+}
+
+type Props = {
+  draft: Draft;
+  eventId?: number;
+  error?: string;
+  onChange: (change: Partial<Draft>) => void;
+};
+
+/** When it is, in words. They open the fields, which a phone always shows. */
+export default function DraftWhen({ draft, eventId, error, onChange }: Props) {
+  const isMobile = useIsMobile();
+  const id = useId();
+  const { when, timeZone, repeat } = draft;
+  const [isOpened, setIsOpened] = useState(false);
+  const [endsLater, setEndsLater] = useState(when.endDateChosen);
+  const isOpen = isMobile || isOpened || !!error;
+  const isElsewhere =
+    isTimed(draft) && zoneName(timesOf(draft).start, timeZone) !== zoneName(timesOf(draft).start);
+
+  const move = (next: When) =>
+    onChange({ when: next, repeat: repeat && moveDays(repeat, when.startDate, next.startDate) });
+  const field = {
+    "aria-invalid": error ? true : undefined,
+    "aria-describedby": error ? id : undefined,
+  } as const;
+  const text = textOf(draft);
+
+  return (
+    <div className="grid grid-cols-[22px_minmax(0,1fr)] items-start">
+      <Icon name="clock" className="mt-px text-faint" />
+      <div className="min-w-0">
+        {isMobile ? (
+          <b className="block font-semibold">{text}</b>
+        ) : (
+          <button
+            type="button"
+            aria-expanded={isOpen}
+            className="block rounded text-left font-semibold underline-offset-[3px] hover:underline"
+            onClick={() => setIsOpened(!isOpened)}
+          >
+            {text}
+          </button>
+        )}
+        {isOpen && (
+          <>
+            <div className="mb-2 mt-1.5 flex gap-2 max-md:[&>*]:flex-1">
+              <input
+                {...field}
+                type="date"
+                aria-label="Day"
+                className={INPUT}
+                value={when.startDate}
+                onChange={(e) => move(moveStart(when, { startDate: e.target.value }))}
+              />
+              {!when.allDay && (
+                <>
+                  <input
+                    {...field}
+                    type="time"
+                    aria-label="Starts"
+                    className={INPUT}
+                    value={when.startTime}
+                    onChange={(e) => move(moveStart(when, { startTime: e.target.value }))}
+                  />
+                  <input
+                    {...field}
+                    type="time"
+                    aria-label="Ends"
+                    className={INPUT}
+                    value={when.endTime}
+                    onChange={(e) => onChange({ when: moveEndTime(when, e.target.value) })}
+                  />
+                </>
+              )}
+            </div>
+            {endsLater && (
+              <label className="mb-2 flex items-center gap-2 text-muted">
+                Last day
+                <input
+                  {...field}
+                  type="date"
+                  className={`${INPUT} text-ink`}
+                  min={when.startDate}
+                  value={when.endDate}
+                  onChange={(e) => onChange({ when: moveEndDate(when, e.target.value) })}
+                />
+              </label>
+            )}
+            <p className="mb-1.5 flex gap-4">
+              <button
+                type="button"
+                className={`${LINK} max-md:h-9`}
+                onClick={() => onChange({ when: setAllDay(when, !when.allDay) })}
+              >
+                {when.allDay ? "Set the hours" : "All day"}
+              </button>
+              {!endsLater && (
+                <button
+                  type="button"
+                  className={`${LINK} max-md:h-9`}
+                  onClick={() => setEndsLater(true)}
+                >
+                  Ends another day
+                </button>
+              )}
+            </p>
+          </>
+        )}
+        {error && (
+          <p id={id} className="text-now">
+            {error}
+          </p>
+        )}
+        {isElsewhere && <p className="text-muted">On the clocks in {zoneCity(timeZone)}</p>}
+        {isTimed(draft) && <Others draft={draft} eventId={eventId} />}
+      </div>
+    </div>
+  );
+}

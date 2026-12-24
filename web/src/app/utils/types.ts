@@ -34,11 +34,9 @@ export interface EventPayloadType {
   is_all_day: boolean;
   event_timezone: string;
   location: string;
-  source_url: string;
   /** Without a host, the person holds it under their own name. Without a category, it goes into the first one of the host. */
   org_id?: string;
   category_id?: number;
-  event_tags: string[];
   /** Going is signing up, and the people who run the host see who goes. */
   guest_list?: boolean;
   recurrence: "RECURRING" | "ONETIME";
@@ -278,11 +276,6 @@ export type CoursesClubsResponse = {
   clubs: Club[];
   schedule_id?: number;
 };
-
-export interface TagType {
-  id: number;
-  name: string;
-}
 
 export type ReadIcalLinkResponse = { message: string; calendar_source_id: number };
 

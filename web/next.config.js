@@ -8,6 +8,7 @@ const config = {
   // Kennel deploys this as a systemd service from a read-only Nix store path.
   // Standalone output traces the exact dependency set into a self-contained server, instead of shipping the whole node_modules tree.
   output: "standalone",
+  outputFileTracingIncludes: { "/events/\\[id\\]/poster": ["./src/app/fonts/Archivo-Poster.ttf"] },
   // Links from before the calendar had its three lists.
   redirects: async () => [
     {

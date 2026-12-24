@@ -4,10 +4,9 @@ import Button from "@components/ui/Button";
 import OpenLink from "@components/OpenLink";
 import { SearchInput } from "@components/ui/Field";
 import { MenuItem } from "@components/ui/Menu";
-import { useEventState } from "~/context/EventStateContext";
-import { useToast } from "~/context/ToastContext";
+import { useDraft } from "~/context/DraftContext";
 import { openOf } from "../utils/open";
-import { deleteEvent, fetchEvent, fetchTagsForEvent } from "../utils/api/events";
+import { deleteEvent } from "../utils/api/events";
 import { toSession } from "../utils/event";
 import { formatTimeRange } from "../utils/dateService";
 import type { EventOccurrence } from "../utils/types";
@@ -36,8 +35,7 @@ export default function EventsSection({
   const [search, setSearch] = useState("");
   const [showPast, setShowPast] = useState(false);
   const [removal, setRemoval] = useState<Removal | null>(null);
-  const { openUpdate } = useEventState();
-  const toast = useToast();
+  const { edit } = useDraft();
 
   const { upcoming, past } = useMemo(() => splitEvents(data.events), [data.events]);
   const term = search.trim().toLowerCase();
@@ -45,16 +43,6 @@ export default function EventsSection({
     `${next.title} ${next.location ?? ""}`.toLowerCase().includes(term);
   const shown = upcoming.filter(matches);
   const shownPast = past.filter(matches);
-
-  const edit = async (event: EventOccurrence) => {
-    try {
-      openUpdate(
-        ...(await Promise.all([fetchEvent(event.event_id), fetchTagsForEvent(event.event_id)])),
-      );
-    } catch (err) {
-      toast({ message: failure(`${event.title} could not be opened. Try again.`)(err) });
-    }
-  };
 
   const row = (event: ClubEvent, isPast: boolean) => {
     const { next, events, rhythm, dates } = event;
@@ -74,7 +62,7 @@ export default function EventsSection({
     const menu =
       ids.length === 1 ? (
         <>
-          <MenuItem onClick={() => void edit(next)}>Edit</MenuItem>
+          <MenuItem onClick={() => void edit(next.event_id)}>Edit</MenuItem>
           <MenuItem
             danger
             onClick={() =>
@@ -95,7 +83,7 @@ export default function EventsSection({
         <>
           {!isPast && (
             <>
-              <MenuItem onClick={() => void edit(next)}>Edit {day(next)}</MenuItem>
+              <MenuItem onClick={() => void edit(next.event_id)}>Edit {day(next)}</MenuItem>
               <MenuItem
                 danger
                 onClick={() =>

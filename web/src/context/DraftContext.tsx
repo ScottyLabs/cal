@@ -84,8 +84,7 @@ export function DraftProvider({ children }: { children: ReactNode }) {
         if (!isOpen || !prev) return asNew(newDraft(times));
         const { draft } = prev;
         const when = whenBetween(times.start, times.end, draft.timeZone);
-        const repeat =
-          draft.repeat && moveDays(draft.repeat, draft.when.startDate, when.startDate);
+        const repeat = draft.repeat && moveDays(draft.repeat, draft.when.startDate, when.startDate);
         return { ...prev, draft: { ...draft, when, repeat } };
       });
       show({ kind: "draft" });
@@ -98,8 +97,10 @@ export function DraftProvider({ children }: { children: ReactNode }) {
       try {
         const event = await fetchEvent(eventId);
         const draft = draftOf(event);
-        setWriting({ draft, first: draft, event });
-        show({ kind: "draft" });
+        leave(() => {
+          setWriting({ draft, first: draft, event });
+          show({ kind: "draft" });
+        });
       } catch (error) {
         console.error("Failed to load the event", eventId, error);
         toast({ message: "Could not open the event. Try again." });

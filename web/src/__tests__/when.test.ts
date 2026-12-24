@@ -8,6 +8,7 @@ import {
   setAllDay,
   toInstants,
   type When,
+  whenBetween,
   whenOf,
 } from "../app/utils/when";
 
@@ -49,6 +50,18 @@ describe("When", () => {
   it("keeps an end date that was chosen", () => {
     const hackathon = moveEndDate(evening, "2027-01-15");
     expect(end(moveEndTime(hackathon, "21:30"))).toBe("2027-01-15 21:30");
+  });
+
+  it("takes what was drawn on the week as it is there, whatever the clock here says", () => {
+    const [from, to] = [new Date("2027-01-15T03:30:00Z"), new Date("2027-01-15T05:15:00Z")];
+    expect(whenBetween(from, to, NY)).toMatchObject({
+      startDate: "2027-01-14",
+      startTime: "22:30",
+      endDate: "2027-01-15",
+      endTime: "00:15",
+      minutes: 105,
+      endDateChosen: false,
+    });
   });
 
   it("sends all-day events as whole days in the event's timezone, and reads them back", () => {

@@ -36,7 +36,7 @@ const google = { label: "Connect Google Calendar", loading: false, open: vi.fn()
 function openMenu(canManage: boolean) {
   render(
     <ThemeProvider attribute="class" defaultTheme="system">
-      <UserMenu canManage={canManage} onUpload={vi.fn()} google={google} />
+      <UserMenu canManage={canManage} onHost={vi.fn()} google={google} />
     </ThemeProvider>,
   );
   fireEvent.click(screen.getByRole("button", { name: "Account" }));

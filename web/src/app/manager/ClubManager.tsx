@@ -1,13 +1,13 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import HostMark from "@components/host/HostMark";
-import ModalEventForm from "@components/ModalEventForm";
+import ModalEventLink from "@components/ModalEventLink";
 import OpenLink from "@components/OpenLink";
 import FormModal from "@components/FormModal";
 import Button, { buttonClass } from "@components/ui/Button";
 import Field, { inputClass } from "@components/ui/Field";
 import { LoadError, Skeleton } from "@components/ui/States";
 import { useAuth } from "~/context/AuthContext";
-import { useEventState } from "~/context/EventStateContext";
+import { useDraft } from "~/context/DraftContext";
 import {
   deleteOrganization,
   getAdminsInOrg,
@@ -52,10 +52,10 @@ async function loadClub(orgId: number): Promise<ClubData> {
 /** One club or course: what students see of it, and who can change that. `onGone` runs when the person no longer manages it. */
 export default function ClubManager({ org, onGone }: { org: Org; onGone: () => void }) {
   const { dbUser } = useAuth();
-  const { dialog: globalDialog, openUploadLink } = useEventState();
+  const { start } = useDraft();
   const [data, setData] = useState<ClubData>();
   const [failed, setFailed] = useState(false);
-  const [dialog, setDialog] = useState<"event" | "delete" | null>(null);
+  const [dialog, setDialog] = useState<"link" | "delete" | null>(null);
 
   const reload = useCallback(async () => {
     try {
@@ -75,14 +75,6 @@ export default function ClubManager({ org, onGone }: { org: Org; onGone: () => v
     const timer = setInterval(() => void reload(), SYNC_POLL_MS);
     return () => clearInterval(timer);
   }, [syncing, reload]);
-
-  // These dialogs belong to the whole app and do not say when they saved.
-  const changing = globalDialog?.view === "update" || globalDialog?.view === "uploadLink";
-  const wasChanging = useRef(false);
-  useEffect(() => {
-    if (wasChanging.current && !changing) void reload();
-    wasChanging.current = changing;
-  }, [changing, reload]);
 
   const kind = kindOf(org);
   const header = (
@@ -130,14 +122,14 @@ export default function ClubManager({ org, onGone }: { org: Org; onGone: () => v
     organization_name: org.name,
     created_at: null,
   }));
-  const linkCalendar = () => openUploadLink(uploadCategories[0]!);
+  const linkCalendar = () => setDialog("link");
   return (
     <>
       {header}
       {failed && loadError}
       <EventsSection
         {...sectionProps}
-        actions={canAdd ? { add: () => setDialog("event"), link: linkCalendar } : null}
+        actions={canAdd ? { add: () => start(uploadCategories[0]), link: linkCalendar } : null}
       />
       <LinksSection {...sectionProps} onAdd={canAdd ? linkCalendar : null} />
       <PeopleSection {...sectionProps} canManage={canManage} onLeft={onGone} />
@@ -148,8 +140,8 @@ export default function ClubManager({ org, onGone }: { org: Org; onGone: () => v
         </Button>
       )}
 
-      {dialog === "event" && (
-        <ModalEventForm
+      {dialog === "link" && (
+        <ModalEventLink
           onClose={() => {
             setDialog(null);
             void reload();
