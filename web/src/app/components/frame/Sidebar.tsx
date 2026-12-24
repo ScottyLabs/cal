@@ -33,7 +33,7 @@ function Next({ session, now }: { session?: Session; now: Date }) {
   if (wait <= 0) return <span className={`${NEXT} font-semibold text-now`}>Now</span>;
   if (wait < HOUR) {
     const minutes = Math.ceil(wait / 60_000);
-    return <span className={`${NEXT} font-semibold text-now`}>{minutes} min</span>;
+    return <span className={`${NEXT} font-semibold text-now`}>{`${minutes} min`}</span>;
   }
   const isToday = dayKey(start) === dayKey(now);
   return (
@@ -58,12 +58,12 @@ function useNextOfHosts(now: Date) {
 
 function SectionTitle({ title, href, add }: { title: string; href: string; add: string }) {
   return (
-    <div className="mb-1.5 mt-[22px] flex items-center text-xs text-faint">
+    <div className="mb-1.5 mt-[22px] flex h-5 items-center text-[12px] text-faint">
       <h2>{title}</h2>
       <Link
         href={href}
         aria-label={add}
-        className="-my-1.5 -mr-1.5 ml-auto rounded-[7px] p-1.5 hover:text-ink"
+        className="-m-1.5 ml-auto rounded-[7px] p-1.5 hover:text-ink"
       >
         <Icon name="plus" />
       </Link>
@@ -72,7 +72,7 @@ function SectionTitle({ title, href, add }: { title: string; href: string; add: 
 }
 
 const ROW =
-  "-mx-1.5 flex items-center gap-[11px] rounded-[7px] p-1.5 hover:bg-fill aria-[current=true]:bg-fill-strong";
+  "-mx-1.5 flex items-center gap-[13px] rounded-[7px] p-1.5 hover:bg-fill aria-[current=true]:bg-fill-strong";
 
 /** Where to go, and the courses and clubs the person follows with what is next in each. */
 export default function Sidebar() {
@@ -88,7 +88,7 @@ export default function Sidebar() {
   };
 
   return (
-    <aside className="no-scrollbar flex min-h-0 flex-col overflow-y-auto px-3.5 pb-1 pt-1.5">
+    <aside className="no-scrollbar flex min-h-0 flex-col overflow-y-auto pb-1 pl-3.5 pr-3 pt-1.5">
       <div className="flex h-[38px] flex-shrink-0 items-center">
         <Link href="/" className="flex items-center gap-[9px] rounded-[7px]">
           <img src="/logo.svg" alt="" className="h-[21px] w-[21px]" />
@@ -111,7 +111,7 @@ export default function Sidebar() {
           >
             <Icon name={icon} strokeWidth={placeOf(pathname) === href ? 2 : 1.5} />
             {label}
-            <span className="ml-auto text-xs font-normal text-faint">
+            <span className="ml-auto text-[12px] font-normal text-faint">
               {countOf[href]?.toLocaleString()}
             </span>
           </Link>

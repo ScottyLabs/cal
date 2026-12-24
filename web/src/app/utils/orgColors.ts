@@ -19,21 +19,26 @@ export const NO_HOST_COLOR = "#5b5d66";
 /** The color of a course or club that is not followed. */
 export const colorOfHost = (id: number) => (id > 0 ? PALETTE[id % PALETTE.length]! : NO_HOST_COLOR);
 
-/** Their colors, all different for the first eight. Each depends on its host, so most keep theirs when another is removed. */
-export function assignOrgColors(orgIds: number[]): Map<number, string> {
-  const colors = new Map<number, string>();
-  let free: string[] = [];
-  for (const id of orgIds) {
-    if (free.length === 0) free = [...PALETTE];
-    const wanted = id % PALETTE.length;
-    const color = PALETTE.map((_, step) => PALETTE[(wanted + step) % PALETTE.length]!).find((c) =>
-      free.includes(c),
-    )!;
-    free = free.filter((c) => c !== color);
-    colors.set(id, color);
-  }
-  return colors;
+type Colors = Map<number, string>;
+
+/** Their colors, all different for the first eight. Each keeps the one it had before, and the others get the first that are free. */
+export function assignOrgColors(orgIds: number[], before: Colors = new Map()): Colors {
+  const taken = orgIds.flatMap((id) => before.get(id) ?? []);
+  const free = PALETTE.filter((color) => !taken.includes(color));
+  let added = 0;
+  return new Map(
+    orgIds.map((id) => [id, before.get(id) ?? free[added++] ?? PALETTE[added % PALETTE.length]!]),
+  );
 }
+
+const COLORS = "colors";
+
+/** The colors that this browser gave out before. */
+export const savedColors = () =>
+  new Map(JSON.parse(localStorage.getItem(COLORS) ?? "[]") as [number, string][]);
+
+export const saveColors = (colors: Colors) =>
+  localStorage.setItem(COLORS, JSON.stringify([...colors]));
 
 /** Sets the color for `host-tint`, `host-full` and `host-number` of globals.css. */
 export const hostStyle = (color: string) =>
