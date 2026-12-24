@@ -1,17 +1,16 @@
 import logging
 import re
-from collections import defaultdict
 from datetime import date, datetime, time
 
 from flask import Blueprint, g, jsonify, request
-from sqlalchemy import or_, select, tuple_
+from sqlalchemy import or_, select
 
 from app.api.schedule import CAMPUS_TZ, find_user_schedule
 from app.models.going import (
-    HAS_RULE,
     day_of,
     go_every_time,
     go_on_day,
+    how_events_repeat,
     load_going,
     repeats_by_title,
 )
@@ -22,7 +21,6 @@ from app.models.models import (
     Organization,
     RecurrenceRule,
 )
-from app.models.recurrence_rule import how_it_repeats
 from app.models.schedule_sections import (
     SOC_SOURCE_URL,
     schedule_sections,
@@ -49,32 +47,6 @@ def _day(value) -> date | None:
         return date.fromisoformat(value)
     except (TypeError, ValueError):
         return None
-
-
-def _repeats(db, rows) -> dict[int, str]:
-    """ "weekly" or "other" for the events that happen more than once, by themselves or as several events with one title."""
-    repeats = {}
-    titles = {}
-    for row in rows:
-        if row.frequency:
-            repeats[row.event_id] = how_it_repeats(row.frequency, row.interval)
-        else:
-            titles[row.event_id] = (row.org_id, row.title)
-
-    dates = defaultdict(set)
-    for org_id, title, start, timezone in db.execute(
-        select(
-            Event.org_id, Event.title, Event.start_datetime, Event.event_timezone
-        ).where(tuple_(Event.org_id, Event.title).in_(set(titles.values())), ~HAS_RULE)
-    ):
-        dates[org_id, title].add(day_of(start, timezone))
-    for event_id, title in titles.items():
-        days = dates[title]
-        if len(days) > 1:
-            first = min(days)
-            weekly = all((day - first).days % 7 == 0 for day in days)
-            repeats[event_id] = "weekly" if weekly else "other"
-    return repeats
 
 
 @calendar_bp.route("/", methods=["GET"])
@@ -118,6 +90,7 @@ def get_calendar():
                 Event.semester,
                 Organization.name.label("host"),
                 Organization.type.label("host_type"),
+                Organization.logo_url,
                 RecurrenceRule.frequency,
                 RecurrenceRule.interval,
             )
@@ -141,7 +114,7 @@ def get_calendar():
             )
             .order_by(EventOccurrence.start_datetime, EventOccurrence.id)
         ).all()
-        repeats = _repeats(db, rows)
+        repeats = how_events_repeat(db, rows)
 
         sessions = []
         for row in rows:
@@ -181,6 +154,8 @@ def get_calendar():
                     continue
                 session["kind"] = "help"
                 session["course_id"] = course_id
+            else:
+                session["logo"] = row.logo_url
             sessions.append(session)
         return jsonify(sessions)
     except Exception:

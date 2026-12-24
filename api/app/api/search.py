@@ -113,7 +113,7 @@ def find_clubs(db, patterns: list[str]):
     name = plain(Organization.name)
     tags = func.array_to_string(Organization.tags, " ")
     clubs = (
-        db.query(Organization.id, Organization.name)
+        db.query(Organization.id, Organization.name, Organization.logo_url)
         .filter(
             Organization.type.is_distinct_from("COURSE"),
             mentions(
@@ -246,6 +246,7 @@ def search():
                     {
                         "id": club.id,
                         "name": club.name,
+                        "logo": club.logo_url,
                         "next_event": times(event) if event else None,
                     }
                     for club, event in find_clubs(db, patterns)
