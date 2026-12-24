@@ -1,6 +1,14 @@
 import { addDays, dayKey, minutesOn } from "../../utils/days";
 import { groupBy } from "../../utils/helpers";
-import { belongsTo, endOf, hasHours, isLecture, type Session, startOf } from "../../utils/session";
+import {
+  belongsTo,
+  endOf,
+  hasHours,
+  isLecture,
+  keyOf,
+  type Session,
+  startOf,
+} from "../../utils/session";
 
 /** Something in one column of the week. Minutes count from midnight. */
 export type Item = {
@@ -29,13 +37,13 @@ const MIDNIGHT = 24 * 60;
 const SHORTEST = 30;
 /** The height of the name of a bracket. */
 const LABEL = 18;
-/** What the person goes to is wider than what is only open to them. */
+/** From three things side by side, what the person goes to is wider than what is only open to them. */
 const GOING_WEIGHT = 2;
 
 const meet = (a: Item, b: Item) => a.start < b.end && b.start < a.end;
 const isGoing = ({ sessions }: Item) => sessions[0]!.going;
 
-/** Drawn as a bracket, until the person goes. */
+/** Something to drop in to, which the person does not go to. */
 export const isOpenHelp = ({ kind, going }: Session) => kind === "help" && !going;
 
 /** What has hours in this day, also when it began the day before. */
@@ -116,7 +124,7 @@ function placeRun(run: Item[], most: number, host?: number): Omit<Block, "lanes"
     lanes.push(rest.map((items) => (items[1] ? { ...joined(items), isMore: true } : items[0]!)));
   }
 
-  const weights = lanes.map((lane) => (lane.some(isGoing) ? GOING_WEIGHT : 1));
+  const weights = lanes.map((lane) => (lanes.length > 2 && lane.some(isGoing) ? GOING_WEIGHT : 1));
   const total = weights.reduce((sum, weight) => sum + weight, 0);
   const share = (from: number, to: number) =>
     weights.slice(from, to).reduce((sum, weight) => sum + weight, 0) / total;
@@ -155,19 +163,22 @@ type Options = {
   most: number;
   /** The course or club that is open. */
   host?: number;
+  /** The key of what is open. Help is a block then, like anything else. */
+  selected?: string;
 };
 
 /** Where everything with hours goes in the column of `day`, which starts at midnight. */
-export function layoutDay(sessions: Session[], day: Date, { most, host }: Options) {
+export function layoutDay(sessions: Session[], day: Date, { most, host, selected }: Options) {
   const today = during(sessions, day);
+  const isBracket = (session: Session) => isOpenHelp(session) && keyOf(session) !== selected;
 
-  const inOrder = foldHelp(today.filter(isOpenHelp), day, host).sort((a, b) => a.start - b.start);
+  const inOrder = foldHelp(today.filter(isBracket), day, host).sort((a, b) => a.start - b.start);
   const brackets = inLanes(inOrder)
     .flatMap((items, lane) => items.map((item): Bracket => ({ ...item, lane })))
     .sort((a, b) => a.start - b.start);
 
   const items = groupBy(
-    today.filter((session) => !isOpenHelp(session)),
+    today.filter((session) => !isBracket(session)),
     foldKey,
   ).map((same) => toItem(same, day));
   const blocks = runsOf(items).flatMap((run) => {

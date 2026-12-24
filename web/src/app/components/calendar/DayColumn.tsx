@@ -6,21 +6,20 @@ import { dayKey, timeOn } from "../../utils/days";
 import { keyOf, type Session } from "../../utils/session";
 import OpenLink from "../OpenLink";
 import { type Free, freeOn } from "./free";
+import { down } from "./hours";
 import { layoutDay } from "./placement";
 import SessionBlock, { Ghost, HelpBracket } from "./SessionBlock";
 
-/** From the top of the grid, whose hours have the height --hour. */
-export const down = (minutes: number) => `calc(${minutes / 60} * var(--hour))`;
-
 const between = ({ start, end }: Free) => ({ top: down(start), height: down(end - start) });
 
-/** The step between two brackets, as in calendar.css. */
+/** From one bracket to the next, and between them and the blocks. */
 const LANE = 6;
+const GAP = 3;
 
 function FreeTime({ day, free }: { day: Date; free: Free }) {
   const hours = formatBlockHours(timeOn(day, free.start), timeOn(day, free.end));
   return (
-    // Not in the way of the Tab key: the day beside the calendar lists the same.
+    // Not in the way of the Tab key: the day beside the calendar has the same.
     <OpenLink
       to={{ kind: "free", day: dayKey(day), ...free }}
       tabIndex={-1}
@@ -28,7 +27,7 @@ function FreeTime({ day, free }: { day: Date; free: Free }) {
       style={between(free)}
       aria-label={`Free ${hours}, ${formatDay(day)}`}
     >
-      <span>Free {hours}</span>
+      <span>Free {hours.replace(/ [AP]M/g, "")}</span>
     </OpenLink>
   );
 }
@@ -49,19 +48,18 @@ type Props = {
 /** The hours of one day. */
 export default function DayColumn({ day, now, shown, all, isLoading, most, onDay }: Props) {
   const { open } = useOpen();
-  const { host, pointed } = useCalendar();
+  const { host, pointed, selected } = useCalendar();
   const key = dayKey(day);
+  const selectedKey = selected && keyOf(selected);
   const { blocks, brackets } = useMemo(
-    () => layoutDay(shown, day, { most, host }),
-    [shown, key, most, host],
+    () => layoutDay(shown, day, { most, host, selected: selectedKey }),
+    [shown, key, most, host, selectedKey],
   );
   const free = isLoading ? [] : freeOn(all, day, now);
   const chosen = open?.kind === "free" && open.day === key ? open : undefined;
-  const ghosts = layoutDay(
-    all.filter((session) => pointed.includes(keyOf(session)) && !shown.includes(session)),
-    day,
-    { most },
-  ).blocks;
+  const ghosts = all.filter(
+    (session) => pointed.includes(keyOf(session)) && !shown.includes(session),
+  );
 
   return (
     <div role="group" aria-label={formatDay(day)} className="day-column">
@@ -70,42 +68,56 @@ export default function DayColumn({ day, now, shown, all, isLoading, most, onDay
       ))}
       {chosen && (
         <div aria-hidden className="free-time is-chosen" style={between(chosen)}>
-          <span>Free {formatBlockHours(timeOn(day, chosen.start), timeOn(day, chosen.end))}</span>
+          <span>
+            Free{" "}
+            {formatBlockHours(timeOn(day, chosen.start), timeOn(day, chosen.end)).replace(
+              / [AP]M/g,
+              "",
+            )}
+          </span>
         </div>
       )}
-      {blocks.map(({ sessions, left, width, lanes, isMore, ...time }) => {
+      {blocks.map(({ sessions, start, end, left, width, lanes, isMore }) => {
+        const room = `(100% - ${lanes ? lanes * LANE + GAP : 0}px)`;
         const place = {
-          top: `calc(${down(time.start)} + 1px)`,
-          height: `calc(${down(time.end - time.start)} - 2px)`,
-          left: `calc((100% - ${lanes * LANE}px) * ${left} + 1px)`,
-          width: `calc((100% - ${lanes * LANE}px) * ${width} - 3px)`,
+          top: down(start) + 1,
+          left: `calc(${room} * ${left} + 1px)`,
+          width: `calc(${room} * ${width} - 3px)`,
         };
+        const height = down(end - start) - 2;
         return isMore ? (
           <button
             key={`more/${keyOf(sessions[0]!)}`}
             type="button"
             aria-label={`${sessions.length} more, ${formatDay(day)}`}
             className="session session-block session-more is-open"
-            style={place}
+            style={{ ...place, height }}
             onClick={() => onDay(day)}
           >
             <span className="session-text">+{sessions.length}</span>
           </button>
         ) : (
-          <SessionBlock key={keyOf(sessions[0]!)} sessions={sessions} style={place} />
+          <SessionBlock
+            key={keyOf(sessions[0]!)}
+            sessions={sessions}
+            style={place}
+            height={height}
+          />
         );
       })}
-      {brackets.map(({ sessions, lane, label, ...time }) => (
+      {brackets.map(({ sessions, lane, label, start, end }) => (
         <HelpBracket
           key={keyOf(sessions[0]!)}
           sessions={sessions}
-          style={{ ...between(time), right: lane * LANE + 1 }}
+          style={{ top: down(start) + 2, height: down(end - start) - 4, right: lane * LANE + 2 }}
           label={label && { top: down(label.at), right: label.clears * LANE + 1 }}
         />
       ))}
-      {ghosts.map(({ sessions, ...time }) => (
-        <Ghost key={keyOf(sessions[0]!)} session={sessions[0]!} style={between(time)} />
-      ))}
+      {layoutDay(ghosts, day, { most, selected: ghosts[0] && keyOf(ghosts[0]) }).blocks.map(
+        ({ sessions, ...time }) => (
+          <Ghost key={keyOf(sessions[0]!)} session={sessions[0]!} style={between(time)} />
+        ),
+      )}
     </div>
   );
 }

@@ -1,11 +1,11 @@
 import { dayKey, minutesOn } from "../../utils/days";
-import { belongsTo, endOf, hasHours, overlapOf, type Session, startOf } from "../../utils/session";
+import { belongsTo, endOf, overlapOf, type Session, startOf } from "../../utils/session";
 import { type Free, freeOn } from "./free";
 import { allDayOn, during, foldHelp, isOpenHelp, type Item } from "./placement";
 
 export type Entry =
   | (Item & { kind: "session"; /** What the person goes to at that time. */ overlap?: Session })
-  | (Free & { kind: "free"; /** Nothing they go to comes after it. */ isLast: boolean });
+  | (Free & { kind: "free" });
 
 type Options = { now: Date; followed: Set<number> };
 
@@ -35,11 +35,7 @@ export function agendaOf(sessions: Session[], day: Date, { now, followed }: Opti
         overlap: session.going ? undefined : overlapOf(session, sessions),
       })),
     ...foldHelp(there.filter(isOpenHelp), day).map((item): Entry => ({ kind: "session", ...item })),
-    ...freeOn(sessions, day, now).map((free): Entry => ({
-      kind: "free",
-      ...free,
-      isLast: !going.some((session) => minutesOn(day, startOf(session)) >= free.end),
-    })),
+    ...freeOn(sessions, day, now).map((free): Entry => ({ kind: "free", ...free })),
   ].sort((a, b) => a.start - b.start || rank(a) - rank(b));
 
   const isUnderWay = (entry: Entry) => isToday && entry.kind === "session" && entry.start <= passed;
@@ -58,6 +54,5 @@ export function agendaOf(sessions: Session[], day: Date, { now, followed }: Opti
       session: next,
       minutes: Math.ceil((startOf(next).getTime() - now.getTime()) / 60_000),
     },
-    isFree: !sessions.some((s) => s.going && hasHours(s) && during([s], day).length > 0),
   };
 }

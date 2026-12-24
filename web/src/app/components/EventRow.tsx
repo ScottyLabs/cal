@@ -7,7 +7,6 @@ import { useOpen } from "../hooks/useOpen";
 import { openOf } from "../utils/open";
 import { placeText } from "../utils/places";
 import { endOf, hasHours, keyOf, nameOf, type Session, startOf, titleOf } from "../utils/session";
-import Button from "./ui/Button";
 
 type Props = {
   session: Session;
@@ -20,20 +19,24 @@ type Props = {
   overlap?: Session;
 };
 
+/** Of a button that goes to something. */
+export const GO =
+  "inline-flex h-[29px] flex-shrink-0 items-center rounded-full px-[13px] text-[12.5px] font-semibold shadow-[inset_0_0_0_1px_rgb(var(--ink)/0.17)] transition hover:bg-ink hover:text-surface max-md:h-9 max-md:px-[17px] max-md:text-sm";
+const GOING = "flex-shrink-0 px-1 text-[12.5px] font-semibold max-md:h-9 max-md:text-sm";
+
 /** Goes to this date, or not. */
 export function GoButton({ session, name }: { session: Session; name: string }) {
   const { go } = useCalendar();
   return (
-    <Button
-      variant={session.going ? "quiet" : "neutral"}
-      size="sm"
-      className="max-md:h-11"
+    <button
+      type="button"
+      className={session.going ? GOING : GO}
       aria-pressed={session.going}
       aria-label={`${session.going ? "Going to" : "Go to"} ${name}, ${formatDay(startOf(session))}`}
       onClick={() => void go({ session, going: !session.going })}
     >
       {session.going ? "Going" : "Go"}
-    </Button>
+    </button>
   );
 }
 

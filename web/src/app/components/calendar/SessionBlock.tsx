@@ -10,7 +10,8 @@ import { placeText } from "../../utils/places";
 import { belongsTo, hasHours, keyOf, type Session } from "../../utils/session";
 import { ClubLogo } from "../host/HostMark";
 import OpenLink from "../OpenLink";
-import { courseNumber, fullName, hoursOf, labelOf, shortHelp } from "./names";
+import { courseNumber, fullName, helpName, hoursOf, shortHelp } from "./names";
+import { useSectionName } from "./useSectionName";
 
 type Props = {
   /** Sections at the same time are one, and so are office hours that overlap. */
@@ -38,8 +39,10 @@ function useDrawn(sessions: Session[]) {
   return {
     session,
     start,
-    isSelected,
-    className: `${isDimmed ? "is-dimmed" : ""} ${isPast ? "is-past" : ""}`,
+    end,
+    look: isSelected ? "host-full" : session.going ? "host-tint" : "is-open",
+    dimmed: isDimmed ? "is-dimmed" : "",
+    past: isPast ? "is-past" : "",
     color: hostStyle(colorOf(belongsTo(session))),
     link: {
       to: isSeveralHelp
@@ -53,38 +56,52 @@ function useDrawn(sessions: Session[]) {
   };
 }
 
-/** Between the hours: filled when the person goes, outlined when it is open to them, in full color when it is open. */
-export default function SessionBlock({ sessions, style }: Props) {
-  const { session, isSelected, className, color, link } = useDrawn(sessions);
-  const { name, isNumber, note } = labelOf(sessions);
-  const room = placeText(session.location);
+/** Between the hours: filled when the person goes, outlined when it is open to them, in full color when it is open. `height` is in pixels. */
+export default function SessionBlock({ sessions, style, height }: Props & { height: number }) {
+  const { session, start, end, look, dimmed, past, color, link } = useDrawn(sessions);
+  const sectionName = useSectionName();
+  const { kind, going } = session;
   // Only what was outlined here before fills in, not what the person already went to.
-  const [wasOpen] = useState(!session.going);
-  const look = isSelected ? "host-full" : session.going ? "host-tint" : "is-open";
+  const [wasOpen] = useState(!going);
+
+  let name = session.title;
+  let note = "";
+  // Beside another block there is only room for "Lec 2".
+  let shortNote = "";
+  if (kind === "help") {
+    name = courseNumber(session);
+    note = helpName(sessions);
+  } else if (kind === "class" && going) {
+    name = courseNumber(session);
+    note = sectionName(session);
+    shortNote = session.section!;
+  } else if (kind === "class") {
+    name = sessions.map(({ section }) => section).join(", ");
+    note = formatBlockHours(start, end);
+  } else if (height > 40) {
+    note = placeText(session.location);
+  }
+  const isCourse = kind === "class" || kind === "help";
+  const lines = {
+    "--lines": Math.max(1, Math.floor((height - 20) / 15)),
+    "--narrow-lines": Math.max(1, Math.floor((height - 4) / 15)),
+  } as CSSProperties;
 
   return (
     <OpenLink
       {...link}
-      className={`session session-block ${look} ${wasOpen && session.going ? "fills" : ""} ${className}`}
-      style={{ ...color, ...style }}
+      className={`session session-block ${look} ${wasOpen && going ? "fills" : ""} ${dimmed} ${past}`}
+      style={{ ...color, ...lines, ...style, height }}
     >
-      {session.kind === "event" && (
+      {kind === "event" && (
         <span className="session-logo">
           <ClubLogo id={session.host_id} name={session.host} logo={session.logo} size={20} />
         </span>
       )}
       <span className="session-text">
-        <strong
-          className={
-            isNumber
-              ? "num session-number"
-              : `session-title ${session.kind === "class" ? "num" : ""}`
-          }
-        >
-          {name}
-        </strong>
-        {note && <span className="session-note">{note}</span>}
-        {room && <span className="session-room">{room}</span>}
+        <strong className={isCourse ? "num session-number" : "session-title"}>{name}</strong>
+        {height > 30 && note && <span className="session-note">{note}</span>}
+        {height > 30 && shortNote && <span className="session-short-note">{shortNote}</span>}
       </span>
     </OpenLink>
   );
@@ -92,10 +109,9 @@ export default function SessionBlock({ sessions, style }: Props) {
 
 /** A row in a month, or above the hours. */
 export function SessionLine({ sessions }: Props) {
-  const { session, start, isSelected, className, color, link } = useDrawn(sessions);
-  const look = isSelected ? "host-full" : session.going ? "host-tint" : "is-open";
+  const { session, start, look, dimmed, past, color, link } = useDrawn(sessions);
   return (
-    <OpenLink {...link} className={`session session-line ${look} ${className}`} style={color}>
+    <OpenLink {...link} className={`session session-line ${look} ${dimmed} ${past}`} style={color}>
       <strong className="session-title">
         {session.kind === "help" || session.kind === "class" ? (
           <>
@@ -111,15 +127,15 @@ export function SessionLine({ sessions }: Props) {
 }
 
 type BracketProps = Props & {
-  /** From the top of the bracket, and how far to its left. Left out where there is no room for it. */
-  label?: { top: string; right: number };
+  /** In pixels from the top of the bracket and from its right. Left out where there is no room for it. */
+  label?: { top: number; right: number };
 };
 
 /** Help to drop in to at any point, at the side of the day. */
 export function HelpBracket({ sessions, style, label }: BracketProps) {
-  const { session, className, color, link } = useDrawn(sessions);
+  const { session, past, color, link } = useDrawn(sessions);
   return (
-    <OpenLink {...link} className={`bracket ${className}`} style={{ ...color, ...style }}>
+    <OpenLink {...link} className={`bracket ${past}`} style={{ ...color, ...style }}>
       {label && (
         <span className="bracket-label" style={label}>
           <b>{courseNumber(session)}</b> <span>{shortHelp(sessions)}</span>
