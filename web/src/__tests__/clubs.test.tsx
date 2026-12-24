@@ -19,6 +19,7 @@ const club = (name: string, more: Partial<ClubListing> = {}): ClubListing => ({
   name,
   tags: [],
   about: null,
+  managed: false,
   next: null,
   ...more,
 });

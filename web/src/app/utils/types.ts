@@ -98,6 +98,8 @@ export interface ClubListing {
   tags: string[];
   /** The first sentence of its description, when that is short enough to say what it is. */
   about: string | null;
+  /** The club runs its own page here. */
+  managed: boolean;
   next: {
     title: string;
     start_datetime: string;
@@ -124,7 +126,20 @@ export interface Series {
   usual_days: { day: "SU" | "MO" | "TU" | "WE" | "TH" | "FR" | "SA"; time: string | null }[];
 }
 
-export interface OrgSummary {
+export type HostKind = "club" | "course" | "group";
+
+/** Who keeps the page of a host right, and what the signed-in person has to do with it. */
+export interface HostStanding {
+  /** Its own people run it here. */
+  managed: boolean;
+  /** Where its information comes from, when that is known: "TartanConnect". */
+  source: string | null;
+  yours: boolean;
+  /** The person asked to run it, and nobody has decided yet. */
+  claimed: boolean;
+}
+
+export interface OrgSummary extends HostStanding {
   org_id: number;
   name: string;
   /** "CLUB", "COURSE", or a kind of campus group. */
@@ -166,7 +181,7 @@ export interface CourseTerm {
   missing: string[];
 }
 
-export interface CourseSummary {
+export interface CourseSummary extends HostStanding {
   org_id: number;
   number: string;
   name: string;

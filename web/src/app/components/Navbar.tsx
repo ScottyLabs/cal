@@ -14,7 +14,7 @@ import { useConnectGoogle } from "./useConnectGoogle";
 import UserMenu from "./UserMenu";
 
 export default function Navbar() {
-  const { isSignedIn } = useAuth();
+  const { isSignedIn, dbUser } = useAuth();
   const { openPreUpload } = useEventState();
   const { isGoogleConnected } = useGcalEvents();
   const google = useConnectGoogle();
@@ -58,7 +58,11 @@ export default function Navbar() {
               Upload
             </Button>
           )}
-          <UserMenu canManage={canManage} onUpload={openPreUpload} google={google} />
+          <UserMenu
+            canManage={canManage || dbUser?.is_site_admin === true}
+            onUpload={openPreUpload}
+            google={google}
+          />
         </div>
       </nav>
       {google.modals}
