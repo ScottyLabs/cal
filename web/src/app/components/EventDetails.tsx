@@ -8,6 +8,7 @@ import { useEventState } from "../../context/EventStateContext";
 import { EventType } from "../types/EventType";
 import { fetchEvent, fetchTagsForEvent } from "../utils/api/events";
 import { formatTimeRange } from "../utils/dateService";
+import { hasPage } from "../utils/event";
 import { TagType } from "../utils/types";
 import LocationLink from "./LocationLink";
 
@@ -47,8 +48,6 @@ export default function EventDetails({ onClose }: { onClose: () => void }) {
   // What was clicked wins: one occurrence of a series has its own time, the full event has the first.
   const event = { ...full, ...modalData.savedEventDetails } as EventType;
   const loading = status === "loading";
-  // Feeds and the course catalog are where an event was imported from, not a page about it.
-  const page = /^https?:\/\/(?!.*(\.ics\b|\/SOCServlet\/))/i.test(event.source_url ?? "");
 
   return (
     <div className="flex flex-col gap-3 text-sm max-md:min-h-56">
@@ -99,7 +98,7 @@ export default function EventDetails({ onClose }: { onClose: () => void }) {
       )}
       {selectedEvent && (
         <div className={`flex gap-2 max-md:mt-auto ${loading ? "invisible" : ""}`}>
-          {page && (
+          {hasPage(event) && (
             <a
               href={event.source_url}
               target="_blank"

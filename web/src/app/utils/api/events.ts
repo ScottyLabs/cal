@@ -15,8 +15,9 @@ export const fetchEvent = (eventId: number) => apiGet<EventType>(`/events/${even
 export type EventFilters = {
   term: string;
   tags: string; // comma-separated ids
-  date: string; // YYYY-MM-DD
-  event_type: string | null;
+  start_date: string; // YYYY-MM-DD
+  end_date: string;
+  event_type: string;
   page: number;
 };
 

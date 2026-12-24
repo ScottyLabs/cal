@@ -4,7 +4,7 @@ from datetime import date, datetime, timezone
 from zoneinfo import ZoneInfo
 
 from flask import Blueprint, g, jsonify, request
-from sqlalchemy import Date, and_, cast, delete, false, func, or_, select
+from sqlalchemy import Date, cast, delete, false, func, or_, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import joinedload
 
@@ -541,22 +541,24 @@ def get_all_events():
     """
     One page of events, soonest first, as {"events": [...], "total": n}.
 
-    start_datetime and end_datetime are those of one occurrence: the next one from now, or the one on `date` (YYYY-MM-DD, in the event's timezone).
-    Without a `date`, same-titled events of an org are one row, because TartanConnect posts a weekly meeting as a separate event per week.
+    start_datetime and end_datetime are those of one occurrence: the next one, or the first that is not over between `start_date` and `end_date` (YYYY-MM-DD, inclusive, in the event's timezone).
+    Unless the dates are a single day, same-titled events of an org are one row, because TartanConnect posts a weekly meeting as a separate event per week.
     Class sections outnumber everything else, so they need a `term`, where they come last, or an `event_type`.
     """
     term = request.args.get("term", "").strip()
     event_type = request.args.get("event_type")
     tags = request.args.get("tags")
-    day = request.args.get("date")
+    start_date = request.args.get("start_date")
+    end_date = request.args.get("end_date")
     try:
         tag_ids = [int(tag) for tag in tags.split(",")] if tags else []
     except ValueError:
         return jsonify({"error": "tags must be comma-separated integers"}), 400
     try:
-        day = date.fromisoformat(day) if day else None
+        start_date = date.fromisoformat(start_date) if start_date else None
+        end_date = date.fromisoformat(end_date) if end_date else None
     except ValueError:
-        return jsonify({"error": "date must be YYYY-MM-DD"}), 400
+        return jsonify({"error": "start_date and end_date must be YYYY-MM-DD"}), 400
     try:
         page = int(request.args.get("page", 1))
         limit = int(request.args.get("limit", 20))
@@ -568,13 +570,16 @@ def get_all_events():
     db = g.db
     try:
         user = current_user()
+        now = datetime.now(timezone.utc)
         local_start = func.timezone(
             Event.event_timezone, EventOccurrence.start_datetime
         )
+        local_end = func.timezone(Event.event_timezone, EventOccurrence.end_datetime)
+        ongoing = cast(local_start, Date) < start_date if start_date else false()
         is_class = Event.source_url.is_not_distinct_from(SOC_SOURCE_URL)
         repeats_of = (
             [EventOccurrence.event_id]
-            if day
+            if start_date and start_date == end_date
             else [EventOccurrence.org_id, EventOccurrence.title]
         )
         occurrences = (
@@ -590,9 +595,10 @@ def get_all_events():
                 Event.event_type,
                 Event.org_id,
                 Organization.name.label("org"),
+                Organization.type.label("org_type"),
                 Event.category_id,
                 is_class.label("is_class"),
-                (cast(local_start, Date) < day if day else false()).label("ongoing"),
+                ongoing.label("ongoing"),
                 func.row_number()
                 .over(
                     partition_by=repeats_of,
@@ -604,20 +610,14 @@ def get_all_events():
             .join(Organization, Event.org_id == Organization.id)
         )
 
-        if day:
-            local_end = func.timezone(
-                Event.event_timezone, EventOccurrence.end_datetime
-            )
-            occurrences = occurrences.filter(
-                or_(
-                    cast(local_start, Date) == day,
-                    and_(cast(local_start, Date) < day, local_end > day),
-                )
-            )
+        if start_date or end_date:
+            occurrences = occurrences.filter(EventOccurrence.end_datetime > now)
         else:
-            occurrences = occurrences.filter(
-                EventOccurrence.start_datetime >= datetime.now(timezone.utc)
-            )
+            occurrences = occurrences.filter(EventOccurrence.start_datetime >= now)
+        if start_date:
+            occurrences = occurrences.filter(or_(~ongoing, local_end > start_date))
+        if end_date:
+            occurrences = occurrences.filter(cast(local_start, Date) <= end_date)
 
         if term:
             occurrences = occurrences.filter(
@@ -644,7 +644,7 @@ def get_all_events():
 
         found = occurrences.subquery()
         events = db.query(found).filter(found.c.nth == 1)
-        # Merch sales run for months: on a given day they follow what starts that day.
+        # Merch sales run for months: in a date range they follow what starts in it.
         order = [found.c.ongoing, found.c.start_datetime, found.c.id]
         if term:
             order.insert(0, found.c.is_class)
@@ -674,6 +674,7 @@ def get_all_events():
                         "location": e.location,
                         "org_id": e.org_id,
                         "org": e.org,
+                        "org_type": e.org_type,
                         "category_id": e.category_id,
                         "event_type": e.event_type,
                         "source_url": e.source_url,
