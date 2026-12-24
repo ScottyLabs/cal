@@ -6,23 +6,6 @@ import timezone from "dayjs/plugin/timezone";
 dayjs.extend(utc);
 dayjs.extend(timezone);
 
-/** Days are Pittsburgh's, wherever the viewer is. */
-const CAMPUS_TZ = "America/New_York";
-
-const campusDay = (date?: string) => dayjs(date).tz(CAMPUS_TZ).format("YYYY-MM-DD");
-
-/** Today's date in Pittsburgh. */
-export const campusToday = () => dayjs(campusDay());
-
-/** "Today", "Tomorrow" or "Thu, Jan 28". */
-export function dayHeading(date: string): string {
-  const day = campusDay(date);
-  const today = campusToday();
-  if (day === today.format("YYYY-MM-DD")) return "Today";
-  if (day === today.add(1, "day").format("YYYY-MM-DD")) return "Tomorrow";
-  return dayjs(day).format("ddd, MMM D");
-}
-
 const zoneName = (date: Date, timeZone?: string) =>
   new Intl.DateTimeFormat("en-US", { timeZone, timeZoneName: "short" })
     .formatToParts(date)
