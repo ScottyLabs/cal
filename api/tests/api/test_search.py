@@ -82,7 +82,7 @@ def test_the_last_digits_find_the_biggest_course_first(search, add_course, add_e
     add_course("12201", "Geology")
     add_course("09122", "Molecular Tools")
     big = add_course("15122", "Principles of Imperative Computation")
-    add_event("Lecture 1", NOW, org_id=big.id)
+    add_event("Lecture 1", NOW, org=big)
 
     found = [course["number"] for course in search("122")["courses"]]
     assert found == ["15-122", "09-122", "12-201"]

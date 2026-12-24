@@ -1,9 +1,10 @@
 import Link from "next/link";
 import { formatDay, formatStart } from "../../utils/calendarUtils";
 import { openOf, pathOf } from "../../utils/open";
-import { endOf, hasHours, type Session, startOf } from "../../utils/session";
+import { hasHours, type Session, startOf } from "../../utils/session";
 import { ClubLogo } from "../host/HostMark";
 import Poster from "./Poster";
+import { posterOf } from "./times";
 
 type Props = {
   session: Session;
@@ -24,7 +25,7 @@ export default function EventPoster({ session, withHost = false }: Props) {
   return (
     <Link href={pathOf(openOf(session))!} aria-label={name} className="group block rounded-[3px]">
       <Poster
-        event={{ title, start, end: endOf(session), allDay: !timed }}
+        event={posterOf(session)}
         mark={<ClubLogo id={host_id} name={host} logo={logo} size={26} />}
         className="transition-transform duration-200 group-hover:-translate-y-[3px]"
       />

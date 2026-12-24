@@ -30,6 +30,8 @@ export type Session = {
   every: boolean;
   /** Going is signing up, and the host sees who goes. */
   guest_list?: boolean;
+  /** See PosterEvent. */
+  poster?: number | null;
   /** Of a class: "Lec 1" or "A". */
   section?: string;
   semester?: string;

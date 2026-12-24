@@ -178,6 +178,25 @@
   }
 }
 
+/* The event being written. */
+.draft-block {
+  container: block / inline-size;
+  @apply pointer-events-auto absolute cursor-grab touch-none select-none overflow-hidden rounded bg-ink text-surface;
+}
+
+.draft-block.is-held {
+  @apply cursor-grabbing;
+}
+
+.draft-edge {
+  @apply absolute inset-x-0 bottom-0 h-[11px] cursor-ns-resize;
+}
+
+.draft-edge::after {
+  content: "";
+  @apply absolute bottom-1 left-[7px] h-0.5 w-4 bg-current opacity-60;
+}
+
 /* Going to something fills it in. */
 .fills {
   animation: fills 0.5s cubic-bezier(0.2, 0.8, 0.2, 1);

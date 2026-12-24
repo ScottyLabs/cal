@@ -1,6 +1,5 @@
 import { apiGet, apiPost, apiPostWithStatus, apiPatch, apiDelete } from "./api";
 import {
-  TagType,
   EventPayloadType,
   GCalLinkPayloadType,
   ReadIcalLinkResponse,
@@ -31,10 +30,6 @@ export type CampusWeek = { start: string; events: ListedEvent[] };
 /** What clubs are doing, for people who are not signed in. */
 export const fetchCampusWeek = () => apiGet<CampusWeek>("/events/campus");
 
-export const fetchTagsForEvent = (eventId: number) => apiGet<TagType[]>(`/events/${eventId}/tags`);
-
-export const fetchAllTags = () => apiGet<TagType[]>(`/events/tags`);
-
 export const createEvent = (payload: EventPayloadType) =>
   apiPost<CreateEventResponse>("/events/create_event", payload);
 
@@ -52,7 +47,6 @@ export const updateEvent = async (
   eventId: number,
   payload: {
     updated_event: Partial<EventType>;
-    updated_tags?: { name: string }[];
     /** Null makes it a one-time event; left out, the event repeats as before. */
     updated_recurrence?: RecurrenceRule | null;
   },

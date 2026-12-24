@@ -87,6 +87,7 @@ def get_calendar():
                 Event.semester,
                 Event.room,
                 Event.guest_list,
+                Event.poster,
                 Organization.name.label("host"),
                 Organization.type.label("host_type"),
                 Organization.logo_url,
@@ -135,6 +136,7 @@ def get_calendar():
                 ),
                 "every": row.event_id in going.series,
                 "guest_list": row.guest_list,
+                "poster": row.poster,
             }
             if session["repeats"] and not row.frequency:
                 session["every"] = row.event_id in going.by_title

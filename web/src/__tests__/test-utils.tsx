@@ -1,6 +1,6 @@
 // src/__tests__/test-utils.tsx
 import { GcalEventsProvider } from "../context/GCalEventsContext";
-import { EventStateProvider } from "../context/EventStateContext";
+import { DraftProvider } from "../context/DraftContext";
 import { ToastProvider } from "../context/ToastContext";
 import { CalendarProvider } from "../context/CalendarContext";
 import { ScheduleProvider } from "../context/ScheduleContext";
@@ -10,11 +10,11 @@ export function Providers({ children }: { children: React.ReactNode }) {
   return (
     <ToastProvider>
       <GcalEventsProvider>
-        <EventStateProvider>
-          <ScheduleProvider>
-            <CalendarProvider>{children}</CalendarProvider>
-          </ScheduleProvider>
-        </EventStateProvider>
+        <ScheduleProvider>
+          <CalendarProvider>
+            <DraftProvider>{children}</DraftProvider>
+          </CalendarProvider>
+        </ScheduleProvider>
       </GcalEventsProvider>
     </ToastProvider>
   );

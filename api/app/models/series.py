@@ -97,6 +97,7 @@ def _to_dict(row, repeats: dict[int, str], more_dates: int, days: list[dict]) ->
         "event_timezone": row.event_timezone,
         "location": row.location,
         "source_url": row.source_url,
+        "poster": row.poster,
         "repeats": repeats.get(row.event_id),
         "more_dates": more_dates,
         "usual_days": days,

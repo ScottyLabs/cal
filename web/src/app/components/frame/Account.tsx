@@ -3,7 +3,7 @@
 import { createContext, type ReactNode, useContext, useEffect, useState } from "react";
 import { Menu, MenuButton } from "@headlessui/react";
 import { useAuth } from "~/context/AuthContext";
-import { useEventState } from "~/context/EventStateContext";
+import { useDraft } from "~/context/DraftContext";
 import { useIsMobile } from "../../hooks/useIsMobile";
 import { getUserRole } from "../../utils/api/users";
 import { MenuItems } from "../ui/Menu";
@@ -50,7 +50,7 @@ export function AccountProvider({ children }: { children: ReactNode }) {
 /** At the bottom of the sidebar. */
 export function Account() {
   const account = useContext(AccountContext);
-  const { openPreUpload } = useEventState();
+  const { start } = useDraft();
   if (!account) return null;
   const { schedules, google, canManage } = account;
   return (
@@ -69,7 +69,7 @@ export function Account() {
         </Menu>
       )}
       <span className="ml-auto flex">
-        <UserMenu canManage={canManage} onUpload={openPreUpload} google={google} />
+        <UserMenu canManage={canManage} onHost={() => start()} google={google} />
       </span>
     </div>
   );
@@ -78,14 +78,14 @@ export function Account() {
 /** For the end of the title row of a page. Shows nothing beside a sidebar, which has the same. */
 export function PhoneAccount() {
   const account = useContext(AccountContext);
-  const { openPreUpload } = useEventState();
+  const { start } = useDraft();
   const isMobile = useIsMobile();
   if (!account || !isMobile) return null;
   const { schedules, google, canManage } = account;
   return (
     <UserMenu
       canManage={canManage}
-      onUpload={openPreUpload}
+      onHost={() => start()}
       google={google}
       schedules={schedules.items}
     />

@@ -86,6 +86,7 @@ export const series = (title: string, start: string, more: Partial<Series> = {})
   event_timezone: "America/New_York",
   location: "DH 1211",
   source_url: null,
+  poster: null,
   repeats: null,
   more_dates: 0,
   usual_days: [],

@@ -53,6 +53,20 @@ export function thisEvening(timeZone: string): When {
   };
 }
 
+/** From one moment to another, as the clocks there show them. */
+export function whenBetween(from: Date, to: Date, timeZone: string): When {
+  const [start, end] = [dayjs(from).tz(timeZone), dayjs(to).tz(timeZone)];
+  return withLength({
+    allDay: false,
+    startDate: start.format("YYYY-MM-DD"),
+    startTime: start.format("HH:mm"),
+    endDate: end.format("YYYY-MM-DD"),
+    endTime: end.format("HH:mm"),
+    minutes: 60,
+    endDateChosen: end.diff(start, "minute") >= DAY,
+  });
+}
+
 export function whenOf(event: EventType, timeZone: string): When {
   const start = dayjs(event.start_datetime).tz(timeZone);
   let end = dayjs(event.end_datetime).tz(timeZone);

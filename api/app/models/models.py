@@ -622,6 +622,8 @@ class Event(Base):
     )
     # Going is signing up: the people who run the host see who goes.
     guest_list: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
+    # Which of the POSTERS the host picked. Without one it follows from the title.
+    poster: Mapped[Optional[int]] = mapped_column(SmallInteger)
     occurrences_valid_through: Mapped[Optional[datetime.datetime]] = mapped_column(
         DateTime(True)
     )

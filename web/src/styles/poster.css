@@ -6,8 +6,7 @@
 }
 
 .poster-tall {
-  aspect-ratio: auto;
-  @apply h-full rounded-none;
+  @apply rounded-none md:aspect-auto md:h-full;
 }
 
 .poster svg {
@@ -41,7 +40,7 @@
   font-size: 6.2cqw;
   line-height: 1.16;
   font-stretch: 90%;
-  @apply absolute font-semibold;
+  @apply absolute font-[650];
 }
 
 .poster-mark {
@@ -49,6 +48,30 @@
   bottom: 5cqw;
   font-size: 11cqw;
   @apply absolute leading-none;
+}
+
+/* A logo comes with a size for where there is only one. Here it is a share of the poster too. */
+.poster-mark > :is(img, .host-full) {
+  width: var(--logo, 15cqw) !important;
+  height: var(--logo, 15cqw) !important;
+  font-size: 7cqw !important;
+  @apply mb-[1cqw];
+}
+
+.poster-tall {
+  --logo: 12cqw;
+}
+
+.poster-tall .poster-s {
+  font-size: 14cqw;
+}
+
+.poster-tall .poster-l {
+  font-size: 10.5cqw;
+}
+
+.poster-tall .poster-xl {
+  font-size: 8.5cqw;
 }
 
 .poster-tall .poster-date {

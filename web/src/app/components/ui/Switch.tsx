@@ -1,4 +1,6 @@
-type Props = { label: string; checked: boolean; onChange: (checked: boolean) => void };
+import type { ReactNode } from "react";
+
+type Props = { label: ReactNode; checked: boolean; onChange: (checked: boolean) => void };
 
 /** A setting that takes effect at once. */
 export default function Switch({ label, checked, onChange }: Props) {

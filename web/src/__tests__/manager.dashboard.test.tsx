@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { useEventState } from "../context/EventStateContext";
 import ClubManager from "../app/manager/ClubManager";
-import { deleteEvent, fetchAllTags, readIcalLink } from "../app/utils/api/events";
+import { useDraft } from "../context/DraftContext";
+import { deleteEvent, readIcalLink } from "../app/utils/api/events";
 import {
   bulkCreateAdmins,
   deleteAdmin,
@@ -68,7 +68,9 @@ const ME = person(1, "me", "admin", null);
 const JDOE = person(4, "jdoe", "manager", 5);
 
 const onGone = vi.fn();
-const AppDialog = () => <output data-testid="dialog">{useEventState().dialog?.view}</output>;
+const DraftHost = () => (
+  <output data-testid="host">{useDraft().writing?.draft.category?.name}</output>
+);
 
 async function open({
   events = [event("GBM", "2099-01-14T23:00:00Z")],
@@ -87,7 +89,7 @@ async function open({
   render(
     <Providers>
       <ClubManager org={org} onGone={onGone} />
-      <AppDialog />
+      <DraftHost />
     </Providers>,
   );
   await screen.findByRole("heading", { name: "People" });
@@ -113,7 +115,6 @@ beforeEach(() => {
     },
   );
   vi.spyOn(console, "error").mockImplementation(() => undefined);
-  vi.mocked(fetchAllTags).mockResolvedValue([]);
 });
 
 afterEach(() => {
@@ -178,8 +179,13 @@ describe("events", () => {
     await open({ events: [] });
     const events = section("Events");
     fireEvent.click(events.getByRole("button", { name: "Link calendar" }));
-    expect(screen.getByTestId("dialog")).toHaveTextContent("uploadLink");
-    expect(events.getByRole("button", { name: "Add event" })).toBeInTheDocument();
+    const dialog = within(await screen.findByRole("dialog", { name: "Import calendar" }));
+    fireEvent.click(dialog.getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+
+    fireEvent.click(events.getByRole("button", { name: "Add event" }));
+    expect(window.location.search).toBe("?open=draft");
+    expect(screen.getByTestId("host")).toHaveTextContent("Meetings");
   });
 
   it("lets someone with one category change only its events", async () => {

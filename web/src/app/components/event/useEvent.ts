@@ -1,0 +1,97 @@
+import { useRef } from "react";
+import { useCalendar, useSessions } from "~/context/CalendarContext";
+import { useAuth } from "~/context/AuthContext";
+import { useResource } from "../../hooks/useResource";
+import { fetchEventPage } from "../../utils/api/events";
+import { getOrgSummary } from "../../utils/api/organizations";
+import { addDays, dayKey, fromKey, startOfWeek } from "../../utils/days";
+import { onSameDay, type Session } from "../../utils/session";
+import type { EventPage, OrgSummary } from "../../utils/types";
+
+const isMissing = (error: Error) => error.message.startsWith("404");
+
+/** An event that moved to another day is shown there. */
+const loadPage = async (key: string) => {
+  const [id, day] = key.split("/");
+  try {
+    return await fetchEventPage(Number(id), day || undefined);
+  } catch (error) {
+    if (day && isMissing(error as Error)) return fetchEventPage(Number(id));
+    throw error;
+  }
+};
+
+const loadHost = async (id: string) => (id ? getOrgSummary(id) : undefined);
+
+/** For someone who is not signed in, or an event that the calendar does not have. */
+const sessionOf = (page: EventPage): Session =>
+  onSameDay({
+    ...page.date,
+    title: page.title,
+    all_day: page.all_day,
+    timezone: page.timezone,
+    host_id: page.host.id,
+    host: page.host.name,
+    kind: page.host.kind === "course" ? "help" : "event",
+    repeats: page.repeats,
+    going: page.you?.going ?? false,
+    every: page.you?.every ?? false,
+    guest_list: page.guest_list,
+    poster: page.poster,
+    ...(page.host.kind === "course" && { course_id: page.host.id }),
+  });
+
+export type EventData = {
+  /** With the latest answer of the person. */
+  session: Session;
+  /** What else is on that week, once that is known. */
+  sessions?: Session[];
+  page?: EventPage;
+  /** Of a club or campus group. */
+  host?: OrgSummary;
+  /** The person holds it under their own name. */
+  isHosting: boolean;
+};
+
+/** One date of an event: at once from the calendar when it is there, and then with what only its page has. */
+export function useEvent(id: number, day?: string) {
+  const { isSignedIn, dbUser } = useAuth();
+  const { selected } = useCalendar();
+  const { data, error, retry } = useResource(loadPage, `${id}/${day ?? ""}`);
+  const page = data && "id" in data ? data : undefined;
+  const shownDay = page?.date.day ?? day;
+  const week = shownDay && startOfWeek(fromKey(shownDay));
+  const { sessions, loading, failed } = useSessions(
+    week ? dayKey(week) : "",
+    week ? dayKey(addDays(week, 7)) : "",
+  );
+
+  const isShown = (session?: Session) => session?.event_id === id && session.day === shownDay;
+  const found = sessions.find(isShown) ?? (isShown(selected) ? selected : undefined);
+  // The calendar forgets some events that the person no longer goes to.
+  const last = useRef<Session>(undefined);
+  if (found) last.current = found;
+  const known = found ?? (isShown(last.current) ? last.current : undefined);
+  const session = known ?? (page && sessionOf(page));
+
+  const kind = page?.host.kind;
+  const { data: host } = useResource(
+    loadHost,
+    kind === "club" || kind === "group" ? String(page!.host.id) : "",
+  );
+
+  const event: EventData | undefined = session && {
+    session: { ...session, logo: session.logo ?? host?.logo },
+    sessions: isSignedIn && !loading && !failed ? sessions : undefined,
+    page,
+    host,
+    // Site admins can edit everything.
+    isHosting: kind === "person" && !!page?.can_edit && !dbUser?.is_site_admin,
+  };
+  return {
+    event,
+    classOf: data && "class_of" in data ? data.class_of : undefined,
+    error,
+    retry,
+  };
+}

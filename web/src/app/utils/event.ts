@@ -6,7 +6,7 @@ export const isFromCatalog = (event: Pick<EventType, "source_url">) =>
   !!event.source_url?.includes("/SOCServlet/");
 
 // Feeds and the course catalog are where an event was imported from, not a page about it.
-export const hasPage = (event: EventType) =>
+export const hasPage = (event: { source_url?: string | null }) =>
   /^https?:\/\/(?!.*(\.ics\b|\/SOCServlet\/))/i.test(event.source_url ?? "");
 
 export type ListedEvent = Pick<
@@ -22,6 +22,7 @@ export type ListedEvent = Pick<
   | "org"
   | "org_type"
   | "source_url"
+  | "poster"
 > & { /** Of the club that holds it. */ logo?: string | null };
 
 /** An event of a search or a list, until the calendar has loaded its week and knows more. */
@@ -42,6 +43,7 @@ export function toSession(event: ListedEvent): Session {
     host_id: hostId,
     host: event.org ?? "",
     logo: event.logo,
+    poster: event.poster,
     kind: section ? "class" : isCourse ? "help" : "event",
     repeats: null,
     going: false,

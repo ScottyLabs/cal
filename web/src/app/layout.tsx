@@ -9,11 +9,10 @@ import Frame from "@components/frame/Frame";
 import SignedOutFrame from "@components/frame/SignedOutFrame";
 import { AuthProvider, SignedIn, SignedOut } from "~/context/AuthContext";
 import { GcalEventsProvider } from "../context/GCalEventsContext";
-import { EventStateProvider } from "~/context/EventStateContext";
+import { DraftProvider } from "~/context/DraftContext";
 import { ToastProvider } from "~/context/ToastContext";
 import { CalendarProvider } from "~/context/CalendarContext";
 import { ScheduleProvider } from "~/context/ScheduleContext";
-import ModalRender from "@components/ModalRender";
 import PostHogPageViews from "@components/PostHogPageViews";
 import { getSessionProfile } from "~/server/auth/current";
 import { archivo } from "./fonts/archivo";
@@ -57,22 +56,21 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           />
           <ToastProvider>
             <GcalEventsProvider>
-              <EventStateProvider>
-                <ScheduleProvider>
-                  <CalendarProvider>
-                    <ThemeProvider>
+              <ScheduleProvider>
+                <CalendarProvider>
+                  <ThemeProvider>
+                    <DraftProvider>
                       <SignedIn>
                         <FirstSchedule />
-                        <ModalRender />
                         <Frame>{children}</Frame>
                       </SignedIn>
                       <SignedOut>
                         <SignedOutFrame>{children}</SignedOutFrame>
                       </SignedOut>
-                    </ThemeProvider>
-                  </CalendarProvider>
-                </ScheduleProvider>
-              </EventStateProvider>
+                    </DraftProvider>
+                  </ThemeProvider>
+                </CalendarProvider>
+              </ScheduleProvider>
             </GcalEventsProvider>
           </ToastProvider>
         </body>

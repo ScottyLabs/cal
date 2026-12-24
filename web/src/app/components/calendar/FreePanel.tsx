@@ -1,7 +1,7 @@
 "use client";
 
+import { useDraft } from "~/context/DraftContext";
 import { useSchedule } from "~/context/ScheduleContext";
-import { useOpen } from "../../hooks/useOpen";
 import { formatBlockHours, formatLength, formatLongDay } from "../../utils/calendarUtils";
 import { fromKey, timeOn } from "../../utils/days";
 import { keyOf, overlapOf } from "../../utils/session";
@@ -15,7 +15,7 @@ import { useWeek } from "./useWeek";
 /** What is on while the person is free, in order of time. */
 export default function FreePanel({ day, start, end }: Free & { day: string }) {
   const { followed } = useSchedule();
-  const { show } = useOpen();
+  const { place } = useDraft();
   const { sessions, loading, failed, retry } = useWeek(day);
   usePointing();
   const date = fromKey(day);
@@ -51,7 +51,7 @@ export default function FreePanel({ day, start, end }: Free & { day: string }) {
       <button
         type="button"
         className="mt-[18px] h-[42px] w-full rounded-[7px] font-semibold shadow-[inset_0_0_0_1px_rgb(var(--ink)/0.17)] hover:bg-fill max-md:h-12 max-md:text-[15px]"
-        onClick={() => show({ kind: "draft" })}
+        onClick={() => place({ start: timeOn(date, start), end: timeOn(date, end) })}
       >
         Host something then
       </button>

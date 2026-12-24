@@ -2,6 +2,7 @@
 
 import { useCallback, useMemo } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { leave } from "../utils/leaving";
 import { fromParam, isWidePath, type Open, pathOf, toParam } from "../utils/open";
 import { travel } from "../utils/travel";
 
@@ -29,15 +30,19 @@ export function useOpen() {
 
   const show = useCallback(
     (next: Open) => {
-      const path = pathOf(next);
-      if (isWidePath(window.location.pathname)) {
-        if (path) router.push(path);
-        else router.push(`/?${PARAM}=${toParam(next)}`);
-        return;
-      }
-      const wanted = toParam(next);
-      if (new URL(window.location.href).searchParams.get(PARAM) === wanted) return;
-      travel(() => window.history.pushState({ depth: depth() + 1 }, "", urlWith(wanted)));
+      const go = () => {
+        const path = pathOf(next);
+        if (isWidePath(window.location.pathname)) {
+          if (path) router.push(path);
+          else router.push(`/?${PARAM}=${toParam(next)}`);
+          return;
+        }
+        const wanted = toParam(next);
+        if (new URL(window.location.href).searchParams.get(PARAM) === wanted) return;
+        travel(() => window.history.pushState({ depth: depth() + 1 }, "", urlWith(wanted)));
+      };
+      if (next.kind === "draft") go();
+      else leave(go);
     },
     [router],
   );
@@ -48,10 +53,14 @@ export function useOpen() {
   }, []);
 
   /** Back to before anything was open, or without it when the address was opened like this. */
-  const close = useCallback(() => {
-    if (depth() > 0) window.history.go(-depth());
-    else window.history.replaceState(null, "", urlWith(null));
-  }, []);
+  const close = useCallback(
+    () =>
+      leave(() => {
+        if (depth() > 0) window.history.go(-depth());
+        else window.history.replaceState(null, "", urlWith(null));
+      }),
+    [],
+  );
 
   return { open, isWide: isWidePath(pathname), show, replace, close };
 }

@@ -6,16 +6,13 @@ import requests
 from tests.api.conftest import BOB, SITE_ADMIN
 
 
-@pytest.mark.parametrize("path", ["/api/events/abc", "/api/events/abc/tags"])
-def test_non_numeric_event_id_is_404(client, world, bearer, mocker, path):
+def test_non_numeric_event_id_is_404(client, world, bearer, mocker):
     lookup = mocker.patch("app.api.events.get_event_by_id")
-    tags = mocker.patch("app.api.events.get_tags_by_event")
 
-    resp = client.get(path, headers=bearer(**BOB))
+    resp = client.get("/api/events/abc", headers=bearer(**BOB))
 
     assert resp.status_code == 404
     lookup.assert_not_called()
-    tags.assert_not_called()
 
 
 def test_500_body_hides_exception_text(client, world, bearer, mocker):

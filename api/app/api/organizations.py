@@ -225,6 +225,7 @@ def get_organization_summary(org_id: int):
                 Event.event_timezone,
                 Event.source_url,
                 Event.guest_list,
+                Event.poster,
                 RecurrenceRule.frequency,
                 RecurrenceRule.interval,
             )

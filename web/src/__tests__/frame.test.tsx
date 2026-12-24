@@ -41,7 +41,7 @@ it("gives a page on a phone everything the bottom of the sidebar has", async () 
   expect(await menu()).toEqual([
     "New schedule",
     "Connect Google Calendar",
-    "Upload events",
+    "Host an event",
     "Send feedback",
     "system",
     "light",
@@ -60,7 +60,7 @@ it("has the schedules and the theme in the sidebar of a wide screen, once", asyn
   expect(screen.getByRole("button", { name: "Light or dark" })).toBeInTheDocument();
   expect(await menu()).toEqual([
     "Connect Google Calendar",
-    "Upload events",
+    "Host an event",
     "Send feedback",
     "Sign out",
   ]);

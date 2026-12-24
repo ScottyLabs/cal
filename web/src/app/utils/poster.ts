@@ -4,6 +4,8 @@ export type PosterEvent = {
   start: Date;
   end: Date;
   allDay: boolean;
+  /** The one that the host picked, below POSTERS. Without one it follows from the title. */
+  poster?: number | null;
 };
 
 export const POSTER_WIDTH = 400;
@@ -25,14 +27,24 @@ const INKS = [
 const hash = (text: string) =>
   [...text].reduce((sum, letter) => (sum * 31 + letter.charCodeAt(0)) >>> 0, 7);
 
+const POSTERS = KINDS.length * INKS.length;
+
 /** The same title always gets the same poster, so that a weekly event is known by it. */
-export function posterStyle({ title, allDay }: PosterEvent) {
-  const seed = hash(title);
+const seedOf = ({ title, poster }: PosterEvent) => poster ?? hash(title) % POSTERS;
+
+/** Each time another picture in other inks, until all were shown. */
+export const anotherPoster = (event: PosterEvent) => (seedOf(event) + 5) % POSTERS;
+
+export function posterStyle(event: PosterEvent) {
+  const seed = seedOf(event);
   // An event without hours has nothing to show on a clock or in the sky.
-  const kind: Kind = allDay ? "date" : KINDS[seed % KINDS.length]!;
+  const kind: Kind = event.allDay ? "date" : KINDS[seed % KINDS.length]!;
   const [paper, text, shape] = INKS[(seed >>> 2) % INKS.length]!;
   return { kind, paper, text, shape };
 }
+
+/** Longer titles are set smaller. */
+export const sizeOf = (title: string) => (title.length > 44 ? "xl" : title.length > 22 ? "l" : "s");
 
 export const hoursOf = (date: Date) => date.getHours() + date.getMinutes() / 60;
 

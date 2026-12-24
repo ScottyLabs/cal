@@ -215,6 +215,8 @@ def test_a_person_cannot_import_a_calendar(api, hosted, db, path):
         {"source_url": "javascript:alert(1)"},
         {"source_url": SOC_SOURCE_URL},
         {"guest_list": "yes"},
+        {"poster": 32},
+        {"poster": "red"},
         {"event_timezone": "Mars/Base"},
         {"event_tags": ["x"] * 11},
         {
@@ -241,6 +243,10 @@ def test_only_the_host_edits_and_deletes(api, hosted, edit, page):
 
     assert edit(event_id, title="Chess", guest_list=True).status_code == 200
     assert (page(event_id)["title"], page(event_id)["guest_list"]) == ("Chess", True)
+    assert edit(event_id, poster=7).status_code == 200
+    assert page(event_id)["poster"] == 7
+    assert edit(event_id, poster=None).status_code == 200
+    assert page(event_id)["poster"] is None
     assert edit(event_id, source_url="javascript:alert(1)").status_code == 400
     assert api("DELETE", f"/events/{event_id}", BOB).status_code == 200
     assert api("GET", f"/events/{event_id}/page").status_code == 404
@@ -412,6 +418,7 @@ def test_anyone_can_read_a_page_and_it_says_only_this(hosted, page, world):
         "date": day,
         "next_dates": [day],
         "guest_list": False,
+        "poster": None,
         "going": None,
         "first_time": None,
         "you": None,

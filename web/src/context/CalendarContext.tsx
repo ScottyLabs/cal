@@ -13,6 +13,7 @@ import {
 import { fetchSessions, saveGoing, syncGoogle } from "~/app/utils/api/calendar";
 import { addDays, dayKey, fromKey, startOfWeek } from "~/app/utils/days";
 import { type Change, keyOf, type Session, withChange } from "~/app/utils/session";
+import { openOf } from "~/app/utils/open";
 import { useOpen } from "~/app/hooks/useOpen";
 import { useAuth } from "./AuthContext";
 import { useGcalEvents } from "./GCalEventsContext";
@@ -21,7 +22,13 @@ import { useToast } from "./ToastContext";
 
 type Range = { sessions?: Session[]; failed?: boolean };
 /** A session to change, and how. Leave out `every` to change this date only. */
-export type Step = { session: Session; going: boolean; every?: boolean };
+export type Step = {
+  session: Session;
+  going: boolean;
+  every?: boolean;
+  /** The person was told that the host will see their name. Without it, going to an event with a guest list opens it. */
+  guest_list?: true;
+};
 
 type CalendarContextType = {
   ranges: Record<string, Range>;
@@ -49,10 +56,12 @@ const CalendarContext = createContext<CalendarContextType | null>(null);
 
 const SYNC_AFTER = 1500;
 
-const toChange = ({ session, going, every }: Step): Change =>
-  every
-    ? { event_id: session.event_id, going }
-    : { event_id: session.event_id, day: session.day, going };
+const toChange = ({ session, going, every, guest_list }: Step): Change => ({
+  event_id: session.event_id,
+  going,
+  ...(!every && { day: session.day }),
+  ...(guest_list && { guest_list }),
+});
 
 const apply = (sessions: Session[], steps: Step[]) =>
   steps.reduce((all, step) => withChange(all, step.session, toChange(step)), sessions);
@@ -63,7 +72,7 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
   const { isGoogleConnected, gcalEvents } = useGcalEvents();
   const { isSignedIn, signIn } = useAuth();
   const toast = useToast();
-  const { open } = useOpen();
+  const { open, show } = useOpen();
   const [ranges, setRanges] = useState<Record<string, Range>>({});
   const [day, setDay] = useState("");
   const [host, setHost] = useState<number>();
@@ -130,6 +139,10 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
 
   const go = async (...steps: Step[]) => {
     if (!isSignedIn) return signIn();
+    const signUp = steps.find(
+      ({ session, going, guest_list }) => going && session.guest_list && !guest_list,
+    );
+    if (signUp) return show(openOf(signUp.session));
     // Someone who deleted their last schedule needs a new one first.
     if (ready && !hasSchedule) {
       window.dispatchEvent(new Event("createSchedule"));

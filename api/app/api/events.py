@@ -44,7 +44,7 @@ from app.models.recurrence_rule import (
     save_recurrence_rule,
 )
 from app.models.schedule_sections import SOC_SOURCE_URL
-from app.models.tag import get_all_tags, get_tag_by_name, save_tag
+from app.models.tag import get_tag_by_name, save_tag
 from app.models.user import name_of
 from app.services.calendar_sync import import_calendar, next_sync
 from app.services.ical import (
@@ -90,6 +90,7 @@ EDITABLE_EVENT_FIELDS = {
     "event_type",
     "category_id",
     "guest_list",
+    "poster",
 }
 
 MAX_LENGTHS = {
@@ -105,6 +106,8 @@ MAX_TAG_LENGTH = 50
 MAX_TIMES = 200
 MAX_AGE = timedelta(days=5 * 365)
 OWN_EVENTS_PER_DAY = 10
+# As many as the web app can draw: utils/poster.ts.
+POSTERS = 32
 
 CAMPUS_WEEKS_AHEAD = 6
 FULL_WEEK = 10
@@ -171,6 +174,9 @@ def _fields_error(fields: dict) -> str | None:
     for name in ("is_all_day", "guest_list"):
         if not isinstance(fields.get(name, False), bool):
             return f"{name} must be true or false"
+    poster = fields.get("poster")
+    if poster is not None and (type(poster) is not int or not 0 <= poster < POSTERS):
+        return f"poster must be a number below {POSTERS}"
     link = fields.get("source_url")
     # That of the catalog would make it a class section.
     if link and (not re.match(r"https?://", link, re.I) or link == SOC_SOURCE_URL):
@@ -296,6 +302,7 @@ def create_event_record():
             user_edited=user_edited,
             event_timezone=event_timezone,
             guest_list=guest_list,
+            poster=data.get("poster"),
         )
 
         if not event:
@@ -635,34 +642,6 @@ def regenerate_occurrences_by_events():
         return jsonify({"error": "Internal server error"}), 500
 
 
-@events_bp.route("/tags", methods=["GET"])
-@public
-def get_tags():
-    db = g.db
-    try:
-        tags = get_all_tags(db)
-        return jsonify([{"name": tag.name, "id": tag.id} for tag in tags]), 200
-    except Exception:
-        log.exception("get_tags failed")
-        return jsonify({"error": "Internal server error"}), 500
-
-
-@events_bp.route("/<int:event_id>/tags", methods=["GET"])
-@public
-def get_event_tags(event_id):
-    db = g.db
-    try:
-        tags = get_tags_by_event(db, event_id)
-
-        tag_names = [{"id": t.id, "name": t.name} for t in tags]
-
-        return tag_names
-
-    except Exception:
-        log.exception("get_event_tags failed")
-        return jsonify({"error": "Internal server error"}), 500
-
-
 @events_bp.route("/campus", methods=["GET"])
 @public
 def get_campus_events():
@@ -685,6 +664,7 @@ def get_campus_events():
                 EventOccurrence.is_all_day,
                 EventOccurrence.location,
                 Event.event_timezone,
+                Event.poster,
                 Organization.id.label("org_id"),
                 Organization.name.label("org"),
                 Organization.type.label("org_type"),
@@ -729,6 +709,7 @@ def get_campus_events():
                         "org": o.org,
                         "org_type": o.org_type,
                         "logo": o.logo_url,
+                        "poster": o.poster,
                     }
                     for o in shown
                 ],

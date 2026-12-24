@@ -34,13 +34,13 @@ export interface EventPayloadType {
   is_all_day: boolean;
   event_timezone: string;
   location: string;
-  source_url: string;
   /** Without a host, the person holds it under their own name. Without a category, it goes into the first one of the host. */
   org_id?: string;
   category_id?: number;
-  event_tags: string[];
   /** Going is signing up, and the people who run the host see who goes. */
   guest_list?: boolean;
+  /** See PosterEvent. */
+  poster?: number | null;
   recurrence: "RECURRING" | "ONETIME";
   recurrence_data?: RecurrenceRule & { start_datetime: string };
 }
@@ -129,6 +129,8 @@ export interface Series {
   event_timezone: string;
   location: string;
   source_url: string | null;
+  /** See PosterEvent. */
+  poster: number | null;
   repeats: "weekly" | "other" | null;
   /** How many dates come after this one. */
   more_dates: number;
@@ -281,11 +283,6 @@ export type CoursesClubsResponse = {
   schedule_id?: number;
 };
 
-export interface TagType {
-  id: number;
-  name: string;
-}
-
 export type ReadIcalLinkResponse = { message: string; calendar_source_id: number };
 
 /** What an import from a calendar link would add. */
@@ -325,6 +322,8 @@ export interface EventPage {
   next_dates: EventDate[];
   /** Going is signing up, and the people who run the host see the name and email. Say so before they do. */
   guest_list: boolean;
+  /** See PosterEvent. */
+  poster: number | null;
   /** How many go, and how many of them to this host for the first time. Null when it is too few to say, except for who can edit. */
   going: number | null;
   first_time: number | null;

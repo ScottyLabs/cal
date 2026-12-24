@@ -1,0 +1,371 @@
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { AxiosError, type AxiosResponse } from "axios";
+import { useRouter } from "next/navigation";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import OpenPanel from "../app/components/frame/OpenPanel";
+import OpenLink from "../app/components/OpenLink";
+import type { EventType } from "../app/types/EventType";
+import { fetchSessions } from "../app/utils/api/calendar";
+import { createEvent, deleteEvent, fetchEvent, updateEvent } from "../app/utils/api/events";
+import { getAdminCategories } from "../app/utils/api/users";
+import type { Session } from "../app/utils/session";
+import type { CategoryOrg } from "../app/utils/types";
+import { useDraft } from "../context/DraftContext";
+import { Providers } from "./test-utils";
+
+// Formats of times are made once, when their file is loaded.
+vi.hoisted(() => (process.env.TZ = "America/New_York"));
+vi.mock("../app/utils/api/calendar");
+vi.mock("../app/utils/api/events");
+vi.mock("../app/utils/api/users");
+
+const meetings = {
+  id: 5,
+  name: "Meetings",
+  org_id: "2",
+  organization_name: "ScottyLabs",
+} as CategoryOrg;
+const social = { ...meetings, id: 6, name: "Social" };
+
+// 6 to 7 PM in Pittsburgh.
+const gbm: EventType = {
+  id: 1,
+  title: "GBM",
+  start_datetime: "2027-01-14T23:00:00.000Z",
+  end_datetime: "2027-01-15T00:00:00.000Z",
+  is_all_day: false,
+  event_timezone: "America/New_York",
+  location: "DH 1212",
+  org_id: "2",
+  org: "ScottyLabs",
+  org_type: "CLUB",
+  category_id: "5",
+  recurrence_rule: null,
+};
+const weekly = {
+  frequency: "WEEKLY",
+  interval: 1,
+  count: null,
+  until: "2027-05-01T03:59:59.000Z",
+  by_day: ["TH"],
+  by_month: null,
+  by_month_day: null,
+} as const;
+const onThursdays = { ...weekly, by_day: ["TH"] };
+
+const at = (day: number, hour: number) => new Date(2027, 0, day, 0, hour * 60);
+
+/** What the calendar and the menus do. */
+function Page() {
+  const { start, place, edit, block } = useDraft();
+  return (
+    <>
+      <button onClick={() => start()}>Host</button>
+      <button onClick={() => start(social)}>Host for Social</button>
+      <button onClick={() => place({ start: at(14, 18), end: at(14, 19.5) })}>Drag Thursday</button>
+      <button onClick={() => place({ start: at(15, 20), end: at(15, 21) })}>Drag Friday</button>
+      <button onClick={() => void edit(1)}>Edit GBM</button>
+      <OpenLink to={{ kind: "club", id: 9 }}>Another club</OpenLink>
+      <output data-testid="block">
+        {block && `${block.title || "New event"} ${block.start.toString().slice(0, 21)}`}
+      </output>
+      <aside>
+        <OpenPanel />
+      </aside>
+    </>
+  );
+}
+
+const field = (name: string) => screen.getByLabelText<HTMLInputElement>(name);
+const type = (name: string, value: string) => fireEvent.change(field(name), { target: { value } });
+const click = (name: string | RegExp) => fireEvent.click(screen.getByRole("button", { name }));
+const toggle = (name: string | RegExp) => fireEvent.click(screen.getByRole("switch", { name }));
+const created = () => vi.mocked(createEvent).mock.calls[0]![0];
+const updated = () => vi.mocked(updateEvent).mock.calls[0]![1];
+// One router for every test.
+const router = { push: vi.fn(), replace: vi.fn() };
+function Router() {
+  Object.assign(useRouter(), router);
+  return null;
+}
+
+async function open(button: string) {
+  render(
+    <Providers>
+      <Router />
+      <Page />
+    </Providers>,
+  );
+  await act(async () => click(button));
+}
+
+async function edit(changes: Partial<EventType> = {}) {
+  vi.mocked(fetchEvent).mockResolvedValue({ ...gbm, ...changes } as EventType);
+  await open("Edit GBM");
+  await screen.findByRole("button", { name: "Save" });
+}
+
+const refuse = (status: number) =>
+  new AxiosError(String(status), undefined, undefined, undefined, { status } as AxiosResponse);
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  window.innerWidth = 1440;
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date(2027, 0, 12, 10) });
+  vi.spyOn(console, "error").mockImplementation(() => undefined);
+  vi.mocked(fetchSessions).mockResolvedValue([]);
+  vi.mocked(getAdminCategories).mockResolvedValue([]);
+  vi.mocked(createEvent).mockResolvedValue({ status: "event created", event_id: 7 });
+  vi.mocked(updateEvent).mockResolvedValue(gbm);
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+describe("a new event", () => {
+  it("starts where it was drawn on the week, and is published under my own name", async () => {
+    await open("Drag Thursday");
+    expect(field("Event name")).toHaveFocus();
+    expect(screen.getByTestId("block")).toHaveTextContent("New event Thu Jan 14 2027 18:00");
+    type("Event name", "Dumpling night");
+    expect(screen.getByTestId("block")).toHaveTextContent("Dumpling night");
+    type("Place", "Morewood kitchen");
+    click("Publish");
+
+    await waitFor(() => expect(router.push).toHaveBeenCalledWith("/events/7"));
+    expect(created()).toEqual({
+      title: "Dumpling night",
+      description: "",
+      location: "Morewood kitchen",
+      start_datetime: "2027-01-14T23:00:00.000Z",
+      end_datetime: "2027-01-15T00:30:00.000Z",
+      is_all_day: false,
+      event_timezone: "America/New_York",
+      guest_list: false,
+      recurrence: "ONETIME",
+    });
+  });
+
+  it("moves when another time is drawn, and keeps what is written", async () => {
+    await open("Drag Thursday");
+    type("Event name", "Dumpling night");
+    await act(async () => click("Drag Friday"));
+    expect(field("Event name")).toHaveValue("Dumpling night");
+    expect(screen.getByTestId("block")).toHaveTextContent("Dumpling night Fri Jan 15 2027 20:00");
+    expect(screen.getByRole("button", { name: "Friday, January 15, 8 - 9 PM" })).toBeVisible();
+  });
+
+  it("is for a club I run, every week, with a guest list", async () => {
+    vi.mocked(getAdminCategories).mockResolvedValue([meetings, social]);
+    await open("Drag Thursday");
+    fireEvent.click(await screen.findByRole("button", { name: "ScottyLabs" }));
+    type("Category", "6");
+    type("Event name", "GBM");
+    toggle("Every week");
+    toggle(/^Guest list/);
+    expect(screen.getByText(/Only the people who run ScottyLabs see it/)).toBeInTheDocument();
+    click("Publish");
+
+    await waitFor(() => expect(router.push).toHaveBeenCalledWith("/events/7?day=2027-01-14"));
+    expect(created()).toMatchObject({
+      org_id: "2",
+      category_id: 6,
+      guest_list: true,
+      recurrence: "RECURRING",
+      recurrence_data: {
+        frequency: "WEEKLY",
+        by_day: ["TH"],
+        start_datetime: "2027-01-14T23:00:00.000Z",
+      },
+    });
+  });
+
+  it("has the host it was started for", async () => {
+    vi.mocked(getAdminCategories).mockResolvedValue([meetings, social]);
+    await open("Host for Social");
+    expect(await screen.findByLabelText("Category")).toHaveDisplayValue("Social");
+    expect(screen.getByRole("button", { name: "You" })).toHaveAttribute("aria-pressed", "false");
+  });
+
+  it("goes past midnight", async () => {
+    await open("Drag Thursday");
+    type("Event name", "Movie night");
+    click("Thursday, January 14, 6 - 7:30 PM");
+    type("Starts", "22:00");
+    type("Ends", "01:00");
+    expect(screen.getByText("Thursday, January 14, 10 PM - 1 AM")).toBeInTheDocument();
+    click("Publish");
+    await waitFor(() => expect(createEvent).toHaveBeenCalled());
+    expect(created()).toMatchObject({
+      start_datetime: "2027-01-15T03:00:00.000Z",
+      end_datetime: "2027-01-15T06:00:00.000Z",
+    });
+  });
+
+  it("says what is wrong next to each field, until it is put right", async () => {
+    await open("Drag Thursday");
+    click("Thursday, January 14, 6 - 7:30 PM");
+    type("Ends", "17:00");
+    type("Place", "x".repeat(201));
+    click("Publish");
+
+    expect(createEvent).not.toHaveBeenCalled();
+    expect(field("Event name")).toHaveFocus();
+    expect(field("Event name")).toHaveAccessibleDescription("Give it a name.");
+    expect(field("Ends")).toHaveAccessibleDescription("The end is before the start.");
+    expect(field("Place")).toHaveAccessibleDescription("201 of at most 200 characters.");
+    type("Event name", "GBM");
+    expect(screen.queryByText("Give it a name.")).not.toBeInTheDocument();
+  });
+
+  it("does not let a custom repeat leave out its own first date", async () => {
+    await open("Drag Thursday");
+    type("Event name", "GBM");
+    toggle("Every week");
+    click("Change");
+    type("Repeats", "custom");
+    click("Tuesday");
+    click("Thursday");
+    click("Publish");
+    expect(screen.getByRole("alert")).toHaveTextContent("The first date is a Thursday");
+    expect(createEvent).not.toHaveBeenCalled();
+  });
+
+  it("says what is on campus at that time", async () => {
+    const polo: Session = {
+      event_id: 3,
+      day: "2027-01-14",
+      title: "Water Polo",
+      start: at(14, 19).toISOString(),
+      end: at(14, 20).toISOString(),
+      all_day: false,
+      timezone: "America/New_York",
+      location: "",
+      host_id: 4,
+      host: "Water Polo Club",
+      kind: "event",
+      repeats: null,
+      going: false,
+      every: false,
+    };
+    vi.mocked(fetchSessions).mockResolvedValue([polo]);
+    await open("Drag Thursday");
+    expect(await screen.findByText("Same time as Water Polo")).toBeInTheDocument();
+    await act(async () => click("Drag Friday"));
+    expect(screen.getByText("Nothing else on campus then")).toBeInTheDocument();
+  });
+
+  it.each([
+    [500, "Could not publish it. Try again."],
+    [429, "You can add 10 events of your own a day. Try again tomorrow."],
+  ])("keeps what was written when the API answers %i", async (status, message) => {
+    vi.mocked(createEvent).mockRejectedValue(refuse(status));
+    await open("Drag Thursday");
+    type("Event name", "GBM");
+    click("Publish");
+    expect(await screen.findByRole("alert")).toHaveTextContent(message);
+    expect(field("Event name")).toHaveValue("GBM");
+    expect(screen.getByRole("button", { name: "Publish" })).toBeEnabled();
+  });
+});
+
+describe("leaving", () => {
+  const opened = () => new URLSearchParams(window.location.search).get("open");
+
+  it("closes at once when nothing was written", async () => {
+    await open("Host");
+    click("Close");
+    await waitFor(() => expect(opened()).toBeNull());
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ["it is closed", () => click("Close"), null],
+    ["something else is opened", () => fireEvent.click(screen.getByText("Another club")), "club-9"],
+    ["the browser goes back", () => act(() => window.history.back()), null],
+  ])("asks before what was written is lost when %s", async (_, go, then) => {
+    await open("Host");
+    type("Event name", "GBM");
+    go();
+    fireEvent.click(await screen.findByRole("button", { name: "Keep editing" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    await waitFor(() => expect(opened()).toBe("draft"));
+    expect(field("Event name")).toHaveValue("GBM");
+
+    go();
+    fireEvent.click(await screen.findByRole("button", { name: "Discard" }));
+    await waitFor(() => expect(opened()).toBe(then));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    await act(async () => click("Host"));
+    expect(field("Event name")).toHaveValue("");
+  });
+});
+
+describe("an event that is there", () => {
+  it("changes only what was changed", async () => {
+    await edit({ end_datetime: "2027-01-16T00:00:00.000Z" });
+    type("Event name", "Hackathon");
+    click("Save");
+    await waitFor(() => expect(router.push).toHaveBeenCalledWith("/events/1"));
+    expect(updated()).toEqual({
+      updated_event: {
+        title: "Hackathon",
+        description: "",
+        location: "DH 1212",
+        start_datetime: "2027-01-14T23:00:00.000Z",
+        end_datetime: "2027-01-16T00:00:00.000Z",
+        is_all_day: false,
+        event_timezone: "America/New_York",
+        guest_list: false,
+      },
+    });
+  });
+
+  it("says that a change is for every date, and moves the days it is on", async () => {
+    await edit({ recurrence_rule: onThursdays });
+    expect(screen.getByText(/on all of its dates/)).toBeInTheDocument();
+    click(/^Thursday, January 14/);
+    type("Day", "2027-01-15");
+    expect(screen.getByText("Every Friday until Apr 30")).toBeInTheDocument();
+    click("Save");
+    await waitFor(() => expect(updateEvent).toHaveBeenCalled());
+    expect(updated().updated_recurrence).toEqual({ ...weekly, by_day: ["FR"] });
+  });
+
+  it("stops repeating", async () => {
+    await edit({ recurrence_rule: onThursdays });
+    toggle("Every week");
+    expect(screen.getByText("Only the first date stays.")).toBeInTheDocument();
+    click("Save");
+    await waitFor(() => expect(updateEvent).toHaveBeenCalled());
+    expect(updated().updated_recurrence).toBeNull();
+  });
+
+  it("leaves alone a repeat it cannot show", async () => {
+    await edit({ recurrence_rule: { ...weekly, frequency: "MONTHLY", by_day: ["1TH", "3TH"] } });
+    expect(screen.queryByRole("switch", { name: /every|repeats/i })).not.toBeInTheDocument();
+    click(/^Thursday, January 14/);
+    type("Starts", "19:00");
+    click("Save");
+    await waitFor(() => expect(updateEvent).toHaveBeenCalled());
+    expect(updated()).not.toHaveProperty("updated_recurrence");
+  });
+
+  it("does not get a guest list once people go", async () => {
+    vi.mocked(updateEvent).mockRejectedValue(refuse(409));
+    await edit();
+    toggle(/^Guest list/);
+    click("Save");
+    expect(await screen.findByRole("alert")).toHaveTextContent(/People go to this already/);
+  });
+
+  it("is deleted once I say so", async () => {
+    vi.mocked(deleteEvent).mockResolvedValue({ status: "deleted", deleted_event_id: 1 });
+    await edit();
+    click("Delete event");
+    fireEvent.click(await screen.findByRole("button", { name: "Delete" }));
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/"));
+    expect(deleteEvent).toHaveBeenCalledWith(1);
+  });
+});

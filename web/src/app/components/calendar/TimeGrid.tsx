@@ -7,6 +7,7 @@ import { dayKey, minutesOn, timeOn } from "../../utils/days";
 import { keyOf, type Session } from "../../utils/session";
 import DayColumn from "./DayColumn";
 import DayHead from "./DayHead";
+import DraftBlock from "./DraftBlock";
 import { down, HOUR } from "./hours";
 import { allDayOn } from "./placement";
 import { SessionLine } from "./SessionBlock";
@@ -124,6 +125,7 @@ export default function TimeGrid({ days, shown, all, isLoading, onDay }: Props) 
               />
             ))}
           </div>
+          <DraftBlock days={days} />
           {today >= 0 && (
             <div aria-hidden className="now-line" style={{ top: down(passed) }}>
               <b>{formatStart(now).replace(/ .M/, "")}</b>

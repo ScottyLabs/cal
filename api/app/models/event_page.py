@@ -120,6 +120,7 @@ def event_page(
             :NEXT_DATES
         ],
         "guest_list": event.guest_list,
+        "poster": event.poster,
         "going": count(len(people)),
         "first_time": count(newcomers),
         "you": you,

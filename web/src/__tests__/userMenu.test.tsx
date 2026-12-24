@@ -39,7 +39,7 @@ function openMenu(canManage: boolean, schedules?: ReactNode) {
   render(
     <ThemeProvider attribute="class" defaultTheme="system">
       <ToastProvider>
-        <UserMenu canManage={canManage} onUpload={vi.fn()} google={google} schedules={schedules} />
+        <UserMenu canManage={canManage} onHost={vi.fn()} google={google} schedules={schedules} />
       </ToastProvider>
     </ThemeProvider>,
   );

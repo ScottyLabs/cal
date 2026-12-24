@@ -37,13 +37,13 @@ function ThemeChoice() {
 
 type Props = {
   canManage: boolean;
-  onUpload: () => void;
+  onHost: () => void;
   google: { label: string; loading: boolean; open: () => void };
   /** On a phone, which has no sidebar: the items of the schedules. The theme is then here too. */
   schedules?: ReactNode;
 };
 
-export default function UserMenu({ canManage, onUpload, google, schedules }: Props) {
+export default function UserMenu({ canManage, onHost, google, schedules }: Props) {
   const { user, signOut } = useAuth();
   const [feedbackOpen, setFeedbackOpen] = useState(false);
 
@@ -77,7 +77,7 @@ export default function UserMenu({ canManage, onUpload, google, schedules }: Pro
             </>
           )}
           {!google.loading && <MenuItem onClick={google.open}>{google.label}</MenuItem>}
-          <MenuItem onClick={onUpload}>Upload events</MenuItem>
+          <MenuItem onClick={onHost}>Host an event</MenuItem>
           {canManage && <MenuItem href="/manager">Manage clubs and courses</MenuItem>}
           <MenuItem onClick={() => setFeedbackOpen(true)}>Send feedback</MenuItem>
           <MenuDivider />
