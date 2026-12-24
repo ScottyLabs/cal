@@ -11,10 +11,9 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import or_
 from sqlalchemy.orm import selectinload
 
-from app.models.models import CalendarSource, Event, Schedule
+from app.models.models import Event, Schedule
 
 # Every class section from the Schedule of Classes carries this source_url, and nothing else does.
 SOC_SOURCE_URL = "https://enr-apps.as.cmu.edu/open/SOC/SOCServlet/completeSchedule"
@@ -78,28 +77,27 @@ class Section:
 Terms = dict[str, list[Section]]
 
 
-def active_events(db, org_ids) -> list[Event]:
-    """Every event of these orgs, except those of calendars that are switched off."""
+def class_events(db, org_ids) -> list[Event]:
+    """Every class meeting of these courses, in every section."""
     return (
         db.query(Event)
-        .outerjoin(CalendarSource, Event.calendar_source_id == CalendarSource.id)
-        .filter(
-            Event.org_id.in_(org_ids),
-            or_(Event.calendar_source_id.is_(None), CalendarSource.active),
-        )
+        .filter(Event.org_id.in_(org_ids), Event.source_url == SOC_SOURCE_URL)
         .options(selectinload(Event.recurrence_rules))
         .order_by(Event.start_datetime, Event.id)
         .all()
     )
 
 
+def section_of(title: str) -> str:
+    """ "15122 Lec 1" is "Lec 1"."""
+    return title.split(" ", 1)[1]
+
+
 def group_sections(events: list[Event]) -> Terms:
-    """The sections of one course by semester, soonest first."""
+    """The sections of one course by semester, soonest first. `events`: from class_events."""
     terms: dict[str, dict[str, Section]] = defaultdict(dict)
     for event in events:
-        if event.source_url != SOC_SOURCE_URL:
-            continue
-        name = event.title.split(" ", 1)[1]
+        name = section_of(event.title)
         terms[event.semester].setdefault(name, Section(name)).events.append(event)
     return {
         semester: sorted(
@@ -180,29 +178,25 @@ def pick_section(sections: list[Section], picked: list[str], name: str) -> list[
     return sorted([*kept, name], key=lambda name: not Section(name).is_lecture)
 
 
-def schedule_events(db, schedule: Schedule) -> tuple[dict[int, list[Event]], dict]:
-    """The events a schedule shows and, for courses, the sections to choose from; both by org id."""
+def schedule_sections(db, schedule: Schedule) -> tuple[set[int], dict[int, list]]:
+    """The events of the sections chosen in a schedule, and the sections to choose from by org id."""
     by_org: dict[int, list[Event]] = {
         link.org_id: [] for link in schedule.schedule_orgs
     }
-    for event in active_events(db, by_org):
+    for event in class_events(db, by_org):
         by_org[event.org_id].append(event)
 
+    chosen_ids = set()
     terms_by_org = {}
     for link in schedule.schedule_orgs:
         terms = group_sections(by_org[link.org_id])
         choices = resolve_choices(terms, link.sections)
-        shown = {
+        chosen_ids.update(
             event.id
             for choice in choices.values()
             for section in choice.chosen
             for event in section.events
-        }
-        by_org[link.org_id] = [
-            event
-            for event in by_org[link.org_id]
-            if event.source_url != SOC_SOURCE_URL or event.id in shown
-        ]
+        )
         terms_by_org[link.org_id] = [
             {
                 "semester": semester,
@@ -214,4 +208,4 @@ def schedule_events(db, schedule: Schedule) -> tuple[dict[int, list[Event]], dic
             for semester, sections in terms.items()
             if is_current(sections)
         ]
-    return by_org, terms_by_org
+    return chosen_ids, terms_by_org

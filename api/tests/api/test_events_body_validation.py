@@ -11,7 +11,7 @@ from tests.api.conftest import BOB
         ("POST", "/api/events/create_event"),
         ("POST", "/api/events/read_gcal_link"),
         ("PATCH", "/api/events/{ev1}"),
-        ("POST", "/api/events/user_saved_events"),
+        ("PUT", "/api/calendar/going"),
     ],
 )
 def test_body_must_be_a_json_object(client, world, bearer, method, path, data):

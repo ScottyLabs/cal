@@ -5,6 +5,7 @@ from sqlalchemy import (
     ARRAY,
     BigInteger,
     Boolean,
+    Date,
     DateTime,
     Enum,
     Float,
@@ -75,9 +76,13 @@ class Organization(Base):
     created_at: Mapped[datetime.datetime] = mapped_column(
         DateTime(True), server_default=text("now()")
     )
+    # What kind of club it is, as TartanConnect names it.
     tags: Mapped[Optional[list]] = mapped_column(ARRAY(Text()))
     description: Mapped[Optional[str]] = mapped_column(Text)
     type: Mapped[Optional[str]] = mapped_column(Text)
+    website: Mapped[Optional[str]] = mapped_column(Text)
+    # Where someone new joins or gets in touch.
+    join_url: Mapped[Optional[str]] = mapped_column(Text)
 
     admins: Mapped[List["Admin"]] = relationship("Admin", back_populates="org")
     courses: Mapped[List["Course"]] = relationship("Course", back_populates="org")
@@ -495,6 +500,8 @@ class SyncedEvent(Base):
     )
     local_event_id: Mapped[str] = mapped_column(Text)
     google_event_id: Mapped[str] = mapped_column(Text)
+    # Of the copy Google has, to see when ours has changed.
+    fingerprint: Mapped[Optional[str]] = mapped_column(Text)
     start: Mapped[str] = mapped_column(Text)
     synced_at: Mapped[datetime.datetime] = mapped_column(
         DateTime(True), server_default=text("now()")
@@ -1030,6 +1037,34 @@ class UserSavedEvent(Base):
         "Schedule", back_populates="user_saved_events"
     )
     user: Mapped["User"] = relationship("User", back_populates="user_saved_events")
+
+
+class GoingDate(Base):
+    """One date of an event that someone goes to although they do not go every time, or skips although they do."""
+
+    __tablename__ = "going_dates"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["user_id"],
+            ["users.id"],
+            ondelete="CASCADE",
+            name="going_dates_user_id_fkey",
+        ),
+        ForeignKeyConstraint(
+            ["event_id"],
+            ["events.id"],
+            ondelete="CASCADE",
+            name="going_dates_event_id_fkey",
+        ),
+        PrimaryKeyConstraint("user_id", "event_id", "day", name="going_dates_pkey"),
+        Index("going_dates_event_id_idx", "event_id"),
+    )
+
+    user_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    event_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    # In the timezone of the event, so that a meeting that moves by an hour keeps its answer.
+    day: Mapped[datetime.date] = mapped_column(Date, primary_key=True)
+    going: Mapped[bool] = mapped_column(Boolean)
 
 
 class Feedback(Base):

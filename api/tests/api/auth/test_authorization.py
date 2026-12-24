@@ -25,8 +25,8 @@ MUTATING_ROUTES = [
     ("DELETE", "/api/events/batch_delete_events_by_params", {"semester": "Spring_26"}),
     ("DELETE", "/api/events/{ev1}", None),
     ("PATCH", "/api/events/{ev1}", {"updated_event": {"title": "pwned"}}),
-    ("POST", "/api/events/user_saved_events", {"event_id": "{ev1}"}),
-    ("DELETE", "/api/events/user_saved_events/{ev1}", {}),
+    # calendar.py
+    ("PUT", "/api/calendar/going", {"changes": []}),
     # google.py
     ("DELETE", "/api/google/unauthorize", None),
     ("POST", "/api/google/calendars/init", None),
@@ -72,8 +72,7 @@ MUTATING_ROUTES = [
 PRIVILEGED_ROUTES = [
     r
     for r in MUTATING_ROUTES
-    if not r[1].startswith(("/api/users/", "/api/google/"))
-    and "user_saved_events" not in r[1]
+    if not r[1].startswith(("/api/users/", "/api/google/", "/api/calendar/"))
 ] + [
     # Reads that expose other people's data or secret feed URLs.
     ("GET", "/api/organizations/get_admins_in_org?org_id={org1}", None),

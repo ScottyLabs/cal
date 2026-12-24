@@ -1,134 +1,15 @@
-"""Which class sections a schedule shows. Runs on Postgres, unlike most of tests/api."""
+"""Which class sections a schedule shows."""
 
-from datetime import datetime, timedelta, timezone
+from datetime import timedelta
 
 import pytest
 from icalendar import Calendar
 from sqlalchemy import event as sa_event
-from sqlalchemy.orm import sessionmaker
 
-from app.models.models import Category, Event, Schedule, ScheduleOrg
-from app.models.schedule_sections import SOC_SOURCE_URL
+from app.models.models import Event, ScheduleOrg
 
-from .conftest import ALICE, BOB
-
-NOW = datetime.now(timezone.utc).replace(hour=15, minute=0, second=0, microsecond=0)
-PITTSBURGH = "Pittsburgh, Pennsylvania"
-DOHA = "Doha, Qatar"
-
-
-@pytest.fixture
-def session_factory(engine):
-    with engine.connect() as connection:
-        transaction = connection.begin()
-        yield sessionmaker(
-            bind=connection,
-            autoflush=False,
-            expire_on_commit=False,
-            join_transaction_mode="create_savepoint",
-        )
-        transaction.rollback()
-
-
-@pytest.fixture
-def add_course(
-    db, org_factory, category_factory, event_factory, recurrence_rule_factory
-):
-    """A course with these sections: a name, or the arguments of add_section. They meet weekly from today."""
-
-    def add_section(org, name, location=PITTSBURGH, semester="Spring_27", weeks=10):
-        category = db.query(Category).filter_by(org_id=org.id).first()
-        start = min(NOW, NOW + timedelta(weeks=weeks - 1))
-        event = event_factory(
-            org=org,
-            category=category,
-            title=f"15122 {name}",
-            location=location,
-            semester=semester,
-            start_datetime=start,
-            source_url=SOC_SOURCE_URL,
-        )
-        recurrence_rule_factory(
-            event_id=event.id, by_day=["TU"], until=NOW + timedelta(weeks=weeks)
-        )
-        return event
-
-    def add(*sections, name="15-122 Principles"):
-        org = org_factory(name=name, type="COURSE")
-        category_factory(org_id=org.id, name="Lectures")
-        for section in sections:
-            add_section(org, *([section] if isinstance(section, str) else section))
-        db.commit()
-        return org
-
-    add.section = add_section
-    return add
-
-
-@pytest.fixture
-def occurrences(db, occurrence_factory):
-    """One occurrence of every event."""
-
-    def create():
-        for event in db.query(Event).all():
-            occurrence_factory(event.id, event.start_datetime)
-        db.commit()
-
-    return create
-
-
-@pytest.fixture
-def alice(db, user_factory):
-    user = user_factory(email=ALICE["email"], oidc_sub=ALICE["sub"])
-    user_factory(email=BOB["email"], oidc_sub=BOB["sub"])
-    db.commit()
-    return user
-
-
-@pytest.fixture
-def schedule(db, alice):
-    def create(*orgs):
-        schedule = Schedule(user_id=alice.id, name="Spring")
-        db.add(schedule)
-        db.flush()
-        for org in orgs:
-            db.add(ScheduleOrg(schedule_id=schedule.id, org_id=org.id))
-        db.commit()
-        return schedule.id
-
-    return create
-
-
-@pytest.fixture
-def choose(client, bearer):
-    def put(schedule_id, org, section, semester="Spring_27", user=ALICE):
-        return client.put(
-            f"/api/schedule/{schedule_id}/courses/{org.id}/section",
-            json={"semester": semester, "section": section},
-            headers=bearer(**user),
-        )
-
-    return put
-
-
-@pytest.fixture
-def load(client, bearer):
-    def get(schedule_id):
-        response = client.get(
-            f"/api/schedule/?schedule_id={schedule_id}", headers=bearer(**ALICE)
-        )
-        assert response.status_code == 200
-        return response.get_json()["courses"][0]
-
-    return get
-
-
-def shown(course):
-    return sorted(
-        event["title"].removeprefix("15122 ")
-        for events in course["events"].values()
-        for event in events
-    )
+from ..conftest import ALICE, BOB
+from .conftest import DOHA, NOW, PITTSBURGH
 
 
 def state(course, semester="Spring_27"):
@@ -151,7 +32,7 @@ def state(course, semester="Spring_27"):
     ],
 )
 def test_before_a_choice_only_what_is_certain_is_shown(
-    add_course, occurrences, schedule, load, sections, chosen, needs
+    add_course, occurrences, schedule, load, sections, chosen, needs, going
 ):
     schedule_id = schedule(add_course(*sections))
     occurrences()
@@ -159,15 +40,13 @@ def test_before_a_choice_only_what_is_certain_is_shown(
     course = load(schedule_id)
 
     assert state(course) == (chosen, needs, [])
-    assert shown(course) == sorted(chosen)
+    assert going(schedule_id) == sorted(chosen)
 
 
-def test_a_choice_shows_its_lecture_and_section_and_the_other_events(
-    db, add_course, event_factory, occurrences, schedule, choose, load
+def test_a_choice_shows_its_lecture_and_section(
+    db, add_course, event_factory, occurrences, schedule, choose, load, going
 ):
     org = add_course("Lec 1", "Lec 2", "A", "B", ("Lec 3", DOHA), ("W", DOHA))
-    category = db.query(Category).filter_by(org_id=org.id).one()
-    event_factory(org=org, category=category, title="Office hours", start_datetime=NOW)
     occurrences()
     schedule_id = schedule(org)
 
@@ -177,14 +56,14 @@ def test_a_choice_shows_its_lecture_and_section_and_the_other_events(
     choose(schedule_id, org, "Lec 2")
     course = load(schedule_id)
     assert state(course) == (["Lec 2", "B"], None, [])
-    assert shown(course) == ["B", "Lec 2", "Office hours"]
+    assert going(schedule_id) == ["B", "Lec 2"]
 
     choose(schedule_id, org, "A")
     assert state(load(schedule_id)) == (["Lec 2", "A"], None, [])
 
     # Doha has one lecture, so it comes with the section.
     choose(schedule_id, org, "W")
-    assert shown(load(schedule_id)) == ["Lec 3", "Office hours", "W"]
+    assert going(schedule_id) == ["Lec 3", "W"]
 
 
 def test_sections_are_listed_with_their_times(add_course, schedule, load):
@@ -216,7 +95,7 @@ def test_sections_are_listed_with_their_times(add_course, schedule, load):
 
 
 def test_the_choice_survives_a_new_import(
-    db, add_course, occurrences, schedule, choose, load
+    db, add_course, occurrences, schedule, choose, load, going
 ):
     org = add_course("Lec", "A", "B")
     schedule_id = schedule(org)
@@ -228,11 +107,11 @@ def test_the_choice_survives_a_new_import(
     db.commit()
     occurrences()
 
-    assert shown(load(schedule_id)) == ["B", "Lec"]
+    assert going(schedule_id) == ["B", "Lec"]
 
 
 def test_a_section_that_is_gone_is_named_and_nothing_takes_its_place(
-    db, add_course, occurrences, schedule, choose, load
+    db, add_course, occurrences, schedule, choose, load, going
 ):
     org = add_course("Lec", "A", "B")
     schedule_id = schedule(org)
@@ -243,13 +122,15 @@ def test_a_section_that_is_gone_is_named_and_nothing_takes_its_place(
 
     course = load(schedule_id)
     assert state(course) == (["Lec"], "section", ["B"])
-    assert shown(course) == ["Lec"]
+    assert going(schedule_id) == ["Lec"]
 
     choose(schedule_id, org, "A")
     assert state(load(schedule_id)) == (["Lec", "A"], None, [])
 
 
-def test_a_choice_is_for_one_semester(add_course, occurrences, schedule, choose, load):
+def test_a_choice_is_for_one_semester(
+    add_course, occurrences, schedule, choose, load, going
+):
     org = add_course(
         "A", "B", ("A", PITTSBURGH, "Fall_27"), ("B", PITTSBURGH, "Fall_27")
     )
@@ -262,7 +143,7 @@ def test_a_choice_is_for_one_semester(add_course, occurrences, schedule, choose,
     course = load(schedule_id)
     assert state(course) == (["A"], None, [])
     assert state(course, "Fall_27") == ([], None, [])
-    assert len(shown(course)) == 1
+    assert len(going(schedule_id)) == 1
 
     choose(schedule_id, org, "B", "Fall_27")
     course = load(schedule_id)
@@ -270,11 +151,11 @@ def test_a_choice_is_for_one_semester(add_course, occurrences, schedule, choose,
     assert state(course, "Fall_27") == (["B"], None, [])
 
     choose(schedule_id, org, None)
-    assert shown(load(schedule_id)) == ["B"]
+    assert going(schedule_id) == ["B"]
 
 
 def test_a_semester_that_ended_is_not_offered_but_keeps_its_choice(
-    db, add_course, occurrences, schedule, load
+    db, add_course, occurrences, schedule, load, going
 ):
     org = add_course(
         ("A", PITTSBURGH, "Fall_26", -2), ("B", PITTSBURGH, "Fall_26", -2), "A", "B"
@@ -288,7 +169,7 @@ def test_a_semester_that_ended_is_not_offered_but_keeps_its_choice(
     course = load(schedule_id)
 
     assert [term["semester"] for term in course["terms"]] == ["Spring_27"]
-    assert shown(course) == ["B"]
+    assert going(schedule_id) == ["B"]
 
 
 def test_the_export_follows_the_choice(

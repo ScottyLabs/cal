@@ -5,10 +5,8 @@ from zoneinfo import ZoneInfo
 
 from flask import Blueprint, g, jsonify, request
 from sqlalchemy import Date, cast, delete, false, func, or_, select
-from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import joinedload
 
-from app.api.schedule import event_occurrence_to_dict
 from app.errors.ical import ICalFetchError
 from app.models.calendar_source import create_calendar_source
 from app.models.category import category_to_dict, get_category_by_id
@@ -1081,107 +1079,6 @@ def update_event(event_id):
 
     except Exception:
         log.exception("update_event failed")
-        return jsonify({"error": "Internal server error"}), 500
-
-
-@events_bp.route("/user_saved_events", methods=["GET"])
-def get_all_saved_events():
-    db = g.db
-    try:
-        user = current_user()
-
-        # only columns required for calendar view
-        events = (
-            db.query(Event.id, Event.title, Event.start_datetime, Event.end_datetime)
-            .join(UserSavedEvent)
-            .filter(UserSavedEvent.user_id == user.id)
-            .all()
-        )
-
-        return jsonify([e[0] for e in events])
-
-    except Exception:
-        log.exception("get_all_saved_events failed")
-        return jsonify({"error": "Internal server error"}), 500
-
-
-def _saved_occurrences(db, user_id, event_id=None):
-    """Every occurrence of the events a user saved, or of one of them, in the shape /schedule/ uses."""
-    query = (
-        db.query(EventOccurrence)
-        .join(UserSavedEvent, UserSavedEvent.event_id == EventOccurrence.event_id)
-        .filter(UserSavedEvent.user_id == user_id)
-        .options(joinedload(EventOccurrence.org), joinedload(EventOccurrence.event))
-    )
-    if event_id is not None:
-        query = query.filter(EventOccurrence.event_id == event_id)
-    return [
-        {
-            **event_occurrence_to_dict(occurrence),
-            "org": occurrence.org.name,
-        }
-        for occurrence in query
-    ]
-
-
-@events_bp.route("/user_saved_event_occurrences", methods=["GET"])
-def get_all_saved_events_occurrences():
-    db = g.db
-    try:
-        return jsonify(_saved_occurrences(db, current_user().id))
-
-    except Exception:
-        log.exception("get_all_saved_events_occurrences failed")
-        return jsonify({"error": "Internal server error"}), 500
-
-
-@events_bp.route("/user_saved_events", methods=["POST"])
-def user_save_event():
-    db = g.db
-    try:
-        event_id = request.get_json().get("event_id")
-        if not isinstance(event_id, int):
-            return jsonify({"error": "event_id must be an integer"}), 400
-        if not get_event_by_id(db, event_id):
-            return jsonify({"error": "Event not found"}), 404
-
-        user_id = current_user().id
-        db.execute(
-            insert(UserSavedEvent)
-            .values(user_id=user_id, event_id=event_id)
-            .on_conflict_do_nothing()
-        )
-        db.commit()
-        return jsonify(
-            {
-                "message": "Event added to user's saved events.",
-                "occurrences": _saved_occurrences(db, user_id, event_id),
-            }
-        ), 200
-
-    except Exception:
-        log.exception("user_save_event failed")
-        return jsonify({"error": "Internal server error"}), 500
-
-
-@events_bp.route("/user_saved_events/<int:event_id>", methods=["DELETE"])
-def user_unsave_event(event_id):
-    db = g.db
-    try:
-        user_id = current_user().id
-        entry = (
-            db.query(UserSavedEvent)
-            .filter_by(user_id=user_id, event_id=event_id)
-            .first()
-        )
-
-        if entry:
-            db.delete(entry)
-            db.commit()
-        return jsonify({"message": "Event removed from user's saved events."}), 200
-
-    except Exception:
-        log.exception("user_unsave_event failed")
         return jsonify({"error": "Internal server error"}), 500
 
 

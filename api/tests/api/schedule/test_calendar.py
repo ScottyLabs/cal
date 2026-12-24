@@ -1,0 +1,169 @@
+from datetime import timedelta
+
+import pytest
+
+from app.models.models import GoingDate
+
+from ..conftest import ALICE, BOB
+from .conftest import NOW
+
+DAY = NOW.date().isoformat()
+NEXT_WEEK = (NOW + timedelta(weeks=1)).date().isoformat()
+
+
+@pytest.fixture
+def go(client, bearer):
+    """Applies (event id, day, going) changes."""
+
+    def put(schedule_id, *changes, user=ALICE):
+        body = {
+            "schedule_id": schedule_id,
+            "changes": [
+                {"event_id": event_id, "day": day, "going": going}
+                for event_id, day, going in changes
+            ],
+        }
+        return client.put("/api/calendar/going", json=body, headers=bearer(**user))
+
+    return put
+
+
+@pytest.fixture
+def meeting(
+    db, org_factory, event_factory, recurrence_rule_factory, occurrence_factory
+):
+    """A club that meets today and in a week."""
+    club = org_factory(name="KGB", type="CLUB")
+    event = event_factory(org=club, title="Meeting", start_datetime=NOW)
+    recurrence_rule_factory(event_id=event.id)
+    for week in range(2):
+        occurrence_factory(event.id, NOW + timedelta(weeks=week))
+    db.commit()
+    return event.id
+
+
+def test_every_section_and_club_is_there_and_only_the_chosen_one_is_gone_to(
+    add_course, occurrences, schedule, choose, calendar, meeting
+):
+    org = add_course("Lec", "A", "B")
+    add_course("Z", name="15-150 Not followed")
+    schedule_id = schedule(org)
+    occurrences()
+    choose(schedule_id, org, "B")
+
+    sessions = calendar(schedule_id)
+
+    classes = {s["section"]: s["going"] for s in sessions if s["kind"] == "class"}
+    assert classes == {"Lec": True, "A": False, "B": True}
+    club = next(s for s in sessions if s["kind"] == "event")
+    assert (
+        club.items()
+        >= {
+            "event_id": meeting,
+            "day": DAY,
+            "host": "KGB",
+            "repeats": "weekly",
+            "going": False,
+            "every": False,
+        }.items()
+    )
+
+
+def test_help_is_for_a_course(
+    db, add_course, org_factory, event_factory, occurrence_factory, schedule, calendar
+):
+    course = add_course("A")
+    center = org_factory(name="SASC", type="DEPARTMENT")
+    titles = {
+        "Office hours": course,
+        "15-122 Supplemental Instruction": center,
+        "15-150 Supplemental Instruction": center,
+        "How to study": center,
+    }
+    for title, org in titles.items():
+        occurrence_factory(event_factory(org=org, title=title).id, NOW)
+    db.commit()
+
+    sessions = calendar(schedule(course))
+
+    assert {(s["title"], s["kind"], s.get("course_id")) for s in sessions} == {
+        ("Office hours", "help", course.id),
+        ("15-122 Supplemental Instruction", "help", course.id),
+        ("How to study", "event", None),
+    }
+
+
+def test_a_date_can_differ_from_the_series(schedule, calendar, go, meeting, db):
+    schedule_id = schedule()
+
+    def answers():
+        return [(s["day"], s["going"], s["every"]) for s in calendar(schedule_id)]
+
+    assert go(schedule_id, (meeting, NEXT_WEEK, True)).status_code == 204
+    assert answers() == [(DAY, False, False), (NEXT_WEEK, True, False)]
+
+    go(schedule_id, (meeting, None, True))
+    assert answers() == [(DAY, True, True), (NEXT_WEEK, True, True)]
+
+    go(schedule_id, (meeting, DAY, False))
+    assert answers() == [(DAY, False, True), (NEXT_WEEK, True, True)]
+
+    go(schedule_id, (meeting, DAY, True))
+    assert db.query(GoingDate).count() == 0
+
+    # Only this one from now on, not every week.
+    go(schedule_id, (meeting, None, False), (meeting, DAY, True))
+    assert answers() == [(DAY, True, False), (NEXT_WEEK, False, False)]
+
+
+def test_an_event_that_happens_once_has_one_answer(
+    db, event_factory, occurrence_factory, schedule, calendar, go
+):
+    event = event_factory(title="Gala", start_datetime=NOW)
+    occurrence_factory(event.id, NOW)
+    db.commit()
+    schedule_id = schedule()
+
+    go(schedule_id, (event.id, DAY, True))
+    [gala] = calendar(schedule_id)
+    assert (gala["going"], gala["every"], gala["repeats"]) == (True, True, None)
+
+    go(schedule_id, (event.id, DAY, False))
+    assert not calendar(schedule_id)[0]["going"]
+
+
+def test_another_section_for_one_week_or_for_good(
+    add_course, occurrences, schedule, choose, calendar, going, go
+):
+    org = add_course("Lec", "A", "B")
+    occurrences()
+    schedule_id = schedule(org)
+    choose(schedule_id, org, "A")
+    event = {s["section"]: s["event_id"] for s in calendar(schedule_id)}
+
+    go(schedule_id, (event["A"], DAY, False), (event["B"], DAY, True))
+    assert going(schedule_id) == ["B", "Lec"]
+    assert [s["section"] for s in calendar(schedule_id) if s["every"]] == ["Lec", "A"]
+
+    go(schedule_id, (event["B"], None, True))
+    assert going(schedule_id) == ["B", "Lec"]
+    assert [s["section"] for s in calendar(schedule_id) if s["every"]] == ["Lec", "B"]
+
+    assert go(schedule_id, (event["B"], None, False)).status_code == 400
+
+
+def test_changes_are_all_or_nothing_and_only_mine(schedule, calendar, go, meeting):
+    schedule_id = schedule()
+
+    assert go(schedule_id, (meeting, None, True), (0, None, True)).status_code == 404
+    assert go(schedule_id, (meeting, None, True), user=BOB).status_code == 404
+    assert go(schedule_id, (meeting, "soon", True)).status_code == 400
+    assert not any(s["going"] for s in calendar(schedule_id))
+
+
+@pytest.mark.parametrize(
+    "days", [{}, {"start": DAY}, {"start": DAY, "end": DAY}, {"start": "x", "end": DAY}]
+)
+def test_a_bad_range_is_400(client, bearer, alice, days):
+    response = client.get("/api/calendar/", query_string=days, headers=bearer(**ALICE))
+    assert response.status_code == 400

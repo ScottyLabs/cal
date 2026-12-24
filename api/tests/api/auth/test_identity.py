@@ -37,8 +37,8 @@ def test_clerk_user_id_header_grants_nothing(client, world, method, path):
 @pytest.mark.parametrize(
     "path",
     [
-        "/api/events/user_saved_events?user_id={bob}",
-        "/api/events/user_saved_event_occurrences?user_id={bob}",
+        "/api/calendar/?start=2026-01-01&end=2026-01-08&user_id={bob}",
+        "/api/schedule/?user_id={bob}",
         "/api/users/schedules?user_id={bob}",
     ],
 )
@@ -68,32 +68,26 @@ def test_me_returns_the_token_owner(client, world, bearer):
     assert "clerk_id" not in body
 
 
-def test_query_user_id_is_ignored(client, world, bearer, db):
-    db.add(
-        UserSavedEvent(
-            user_id=world["bob"], event_id=world["ev1"], google_event_id="g1"
-        )
-    )
+def test_someone_elses_id_is_ignored_when_reading(client, world, bearer, db):
+    db.add(Schedule(user_id=world["bob"], name="Bob's"))
     db.commit()
-
-    # Alice asks for Bob's saved events by id and gets her own (none).
-    resp = client.get(
-        f"/api/events/user_saved_events?user_id={world['bob']}", headers=bearer(**ALICE)
-    )
-    assert resp.status_code == 200
-    assert resp.get_json() == []
-
-    resp = client.get("/api/events/user_saved_events", headers=bearer(**BOB))
-    assert resp.get_json() == [world["ev1"]]
+    path = f"/api/schedule/?user_id={world['bob']}"
+    assert "schedule_id" not in client.get(path, headers=bearer(**ALICE)).get_json()
+    assert "schedule_id" in client.get(path, headers=bearer(**BOB)).get_json()
 
 
-def test_body_user_id_is_ignored_when_saving(client, world, bearer, db):
-    resp = client.post(
-        "/api/events/user_saved_events",
-        json={"user_id": world["bob"], "event_id": world["ev1"], "google_event_id": 1},
+def test_someone_elses_id_is_ignored_when_going(client, world, bearer, db):
+    db.add_all(Schedule(user_id=world[who], name="Mine") for who in ("alice", "bob"))
+    db.commit()
+    resp = client.put(
+        "/api/calendar/going",
+        json={
+            "user_id": world["bob"],
+            "changes": [{"event_id": world["ev1"], "going": True}],
+        },
         headers=bearer(**ALICE),
     )
-    assert resp.status_code == 200
+    assert resp.status_code == 204
     rows = db.query(UserSavedEvent).all()
     assert [(r.user_id, r.event_id) for r in rows] == [(world["alice"], world["ev1"])]
 
