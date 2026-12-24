@@ -110,8 +110,7 @@ def get_schedule_download():
 
         for schedule_org in schedule.schedule_orgs:
             org = schedule_org.org
-            # Same org types the schedule view shows
-            if not org or org.type not in ("COURSE", "ACADEMIC", "CLUB"):
+            if not org:
                 continue
 
             categories = db.query(Category).filter(Category.org_id == org.id).all()
@@ -183,7 +182,7 @@ def get_schedule_route():
             # Get all categories for this org
             categories = db.query(Category).filter(Category.org_id == org.id).all()
 
-            # Check if org is a course or club
+            # Everything that is not a course is listed with the clubs
             if org.type == "COURSE" or org.type == "ACADEMIC":
                 courses[org.id] = {
                     "org_id": org.id,
@@ -203,7 +202,7 @@ def get_schedule_route():
                         event_occurrence_to_dict(o) for o in occurrences
                     ]
 
-            elif org.type == "CLUB":
+            else:
                 clubs[org.id] = {
                     "org_id": org.id,
                     "name": org.name,

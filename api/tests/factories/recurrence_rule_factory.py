@@ -19,6 +19,7 @@ def recurrence_rule_factory(db):
             ),
             count=kwargs.pop("count", None),
             until=kwargs.pop("until", None),
+            by_day=kwargs.pop("by_day", None),
         )
         db.add(rule)
         db.flush()

@@ -22,6 +22,7 @@ const full = {
   event_timezone: "America/New_York",
   description: "<p>Bring a <b>laptop</b></p>",
   org: "ScottyLabs",
+  org_id: "4",
   user_is_admin: true,
 };
 
@@ -60,7 +61,10 @@ describe.each([
 
   it("loads the host, description and Edit, and keeps the clicked occurrence's time", async () => {
     open(anchored);
-    expect(await screen.findByText("Hosted by ScottyLabs")).toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: "ScottyLabs" })).toHaveAttribute(
+      "href",
+      "/orgs/4",
+    );
     expect(screen.getByText("Bring a laptop")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Edit" })).toBeInTheDocument();
     expect(screen.getByText(/^Mon, Feb 8, 5:00 - 6:00 PM/)).toBeInTheDocument();
@@ -69,13 +73,13 @@ describe.each([
   it("hides Edit from people who cannot edit", async () => {
     serve({ ...full, user_is_admin: false });
     open(anchored);
-    await screen.findByText("Hosted by ScottyLabs");
+    await screen.findByRole("link", { name: "ScottyLabs" });
     expect(screen.queryByRole("button", { name: "Edit" })).not.toBeInTheDocument();
   });
 
   it("closes on Escape and returns focus", async () => {
     const opener = open(anchored);
-    await screen.findByText("Hosted by ScottyLabs");
+    await screen.findByRole("link", { name: "ScottyLabs" });
     fireEvent.keyDown(document.activeElement!, { key: "Escape" });
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     await vi.waitFor(() => expect(opener).toHaveFocus());
