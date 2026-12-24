@@ -65,9 +65,13 @@ Text has a contrast of at least 4.5 to 1. Color is never the only sign of anythi
 - **A club is its logo.** Without one, its first letter on its color.
 - **A course drawn large is its week**: every section, Monday to Friday, yours solid and the rest light. Use it on the course pages, never as a small icon.
 
+Every course and club has a home, and it is the same page for both: the name as large as it goes, everything it holds in one week, and your own week in gray behind it. That page answers "can I be part of this?" at a glance, so it says what fits: "11 of 14 fit your week".
+
 ## Posters
 
 An event without a picture gets a poster made from its own day and time, in one of eight pairs of flat ink. There are four kinds: the week with its hours marked, a clock showing when and how long, the date, and the sky at that hour. The title is at the top, the date and time at the bottom, the host in the corner. A picture from the host replaces it.
+
+Your own week can be a poster too, to save and share. It has the same flat ink, and names can be turned off.
 
 ## Layout
 
@@ -75,7 +79,7 @@ An event without a picture gets a poster made from its own day and time, in one 
 - **Phone:** one day as a list in order of time, with the week above it. Tabs at the bottom. Opening something covers the screen.
 - Lists are divided by thin lines. Shadows only on things that float: search, menus, messages.
 - Corners: 4px on blocks, 7px on controls, 10px on sheets.
-- Motion is 0.15 to 0.5 seconds and shows where something went. Respect reduced motion.
+- Things travel. A poster moves from the wall to its page, and the small week of a course grows into the large one. Nothing moves only to look alive. 0.15 to 0.5 seconds, and none of it with reduced motion.
 
 ## Never
 
