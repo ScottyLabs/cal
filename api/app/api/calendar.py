@@ -1,12 +1,19 @@
 import logging
 import re
+from collections import defaultdict
 from datetime import date, datetime, time
 
 from flask import Blueprint, g, jsonify, request
-from sqlalchemy import or_, select
+from sqlalchemy import or_, select, tuple_
 
 from app.api.schedule import CAMPUS_TZ, find_user_schedule
-from app.models.going import day_of, go_every_time, go_on_day, load_going
+from app.models.going import (
+    day_of,
+    go_every_time,
+    go_on_day,
+    load_going,
+    repeats_by_title,
+)
 from app.models.models import (
     CalendarSource,
     Event,
@@ -25,8 +32,8 @@ log = logging.getLogger(__name__)
 
 calendar_bp = Blueprint("calendar_bp", __name__)
 
-# A month view shows six weeks.
-MAX_DAYS = 42
+# Six weeks of a month, and a day on both sides for people in other timezones.
+MAX_DAYS = 44
 
 COURSE_NUMBER = re.compile(r"\b(\d\d)-?(\d{3})\b")
 
@@ -40,6 +47,33 @@ def _day(value) -> date | None:
         return date.fromisoformat(value)
     except (TypeError, ValueError):
         return None
+
+
+def _repeats(db, rows) -> dict[int, str]:
+    """ "weekly" or "other" for the events that happen more than once, by themselves or as several events with one title."""
+    repeats = {}
+    titles = {}
+    for row in rows:
+        if row.frequency:
+            weekly = row.frequency.value == "WEEKLY" and (row.interval or 1) == 1
+            repeats[row.event_id] = "weekly" if weekly else "other"
+        else:
+            titles[row.event_id] = (row.org_id, row.title)
+
+    dates = defaultdict(set)
+    for org_id, title, start, timezone in db.execute(
+        select(
+            Event.org_id, Event.title, Event.start_datetime, Event.event_timezone
+        ).where(tuple_(Event.org_id, Event.title).in_(set(titles.values())))
+    ):
+        dates[org_id, title].add(day_of(start, timezone))
+    for event_id, title in titles.items():
+        days = dates[title]
+        if len(days) > 1:
+            first = min(days)
+            weekly = all((day - first).days % 7 == 0 for day in days)
+            repeats[event_id] = "weekly" if weekly else "other"
+    return repeats
 
 
 @calendar_bp.route("/", methods=["GET"])
@@ -102,7 +136,8 @@ def get_calendar():
                 ),
             )
             .order_by(EventOccurrence.start_datetime, EventOccurrence.id)
-        )
+        ).all()
+        repeats = _repeats(db, rows)
 
         sessions = []
         for row in rows:
@@ -118,15 +153,14 @@ def get_calendar():
                 "host_id": row.org_id,
                 "host": row.host,
                 "kind": "event",
-                "repeats": None,
+                "repeats": repeats.get(row.event_id),
                 "going": going.on(
                     row.event_id, day_of(row.start_datetime, row.event_timezone)
                 ),
                 "every": row.event_id in going.series,
             }
-            if row.frequency:
-                weekly = row.frequency.value == "WEEKLY" and (row.interval or 1) == 1
-                session["repeats"] = "weekly" if weekly else "other"
+            if session["repeats"] and not row.frequency:
+                session["every"] = row.event_id in going.by_title
             if row.source_url == SOC_SOURCE_URL:
                 session["kind"] = "class"
                 session["section"] = section_of(row.title)
@@ -180,7 +214,7 @@ def put_going():
             if not event:
                 return jsonify({"error": "Event not found"}), 404
             day = _day(change.get("day"))
-            if day and event.recurrence_rules:
+            if day and (event.recurrence_rules or repeats_by_title(db, event)):
                 go_on_day(db, schedule, event, day, change["going"])
             else:
                 try:

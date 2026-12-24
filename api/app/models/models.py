@@ -1067,6 +1067,31 @@ class GoingDate(Base):
     going: Mapped[bool] = mapped_column(Boolean)
 
 
+class GoingTitle(Base):
+    """A meeting someone goes to every time, whose host posts each date as an event of its own with the same title."""
+
+    __tablename__ = "going_titles"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["user_id"],
+            ["users.id"],
+            ondelete="CASCADE",
+            name="going_titles_user_id_fkey",
+        ),
+        ForeignKeyConstraint(
+            ["org_id"],
+            ["organizations.id"],
+            ondelete="CASCADE",
+            name="going_titles_org_id_fkey",
+        ),
+        PrimaryKeyConstraint("user_id", "org_id", "title", name="going_titles_pkey"),
+    )
+
+    user_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    org_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    title: Mapped[str] = mapped_column(Text, primary_key=True)
+
+
 class Feedback(Base):
     __tablename__ = "feedback"
     __table_args__ = (

@@ -132,6 +132,40 @@ def test_an_event_that_happens_once_has_one_answer(
     assert not calendar(schedule_id)[0]["going"]
 
 
+def test_a_meeting_posted_date_by_date_can_be_gone_to_every_week(
+    db, org_factory, event_factory, occurrence_factory, schedule, calendar, go
+):
+    club = org_factory(name="Board Game Club", type="CLUB")
+
+    def post(week):
+        start = NOW + timedelta(weeks=week)
+        event = event_factory(org=club, title="Board Games", start_datetime=start)
+        occurrence_factory(event.id, start)
+        db.commit()
+        return event.id
+
+    def answers():
+        return [(s["repeats"], s["going"], s["every"]) for s in calendar(schedule_id)]
+
+    schedule_id = schedule()
+    first = post(0)
+    go(schedule_id, (first, DAY, True))
+    assert answers() == [(None, True, True)]
+
+    post(1)
+    assert answers() == [("weekly", True, False), ("weekly", False, False)]
+
+    go(schedule_id, (first, None, True))
+    post(2)
+    assert answers() == [("weekly", True, True)] * 3
+
+    go(schedule_id, (first, DAY, False))
+    assert [going for _, going, _ in answers()] == [False, True, True]
+
+    go(schedule_id, (first, None, False))
+    assert answers() == [("weekly", False, False)] * 3
+
+
 def test_another_section_for_one_week_or_for_good(
     add_course, occurrences, schedule, choose, calendar, going, go
 ):
