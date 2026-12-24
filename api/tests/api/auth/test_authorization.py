@@ -29,10 +29,8 @@ MUTATING_ROUTES = [
     ("PUT", "/api/calendar/going", {"changes": []}),
     # google.py
     ("DELETE", "/api/google/unauthorize", None),
-    ("POST", "/api/google/calendars/init", None),
+    ("POST", "/api/google/sync", {}),
     ("POST", "/api/google/calendar/events/bulk", {"calendarIds": []}),
-    ("POST", "/api/google/calendar/events/add", {}),
-    ("DELETE", "/api/google/calendar/events/{ev1}", {}),
     # organizations.py
     ("POST", "/api/organizations/create_org", {"name": "New Org"}),
     ("POST", "/api/organizations/create_category", {"org_id": "{org1}", "name": "x"}),

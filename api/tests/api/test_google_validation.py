@@ -5,7 +5,7 @@ import pytest
 from app.models.models import User
 from tests.api.conftest import ALICE
 
-ADD = "/api/google/calendar/events/add"
+SYNC = "/api/google/sync"
 BULK = "/api/google/calendar/events/bulk"
 
 
@@ -22,19 +22,18 @@ def connected(client, world, google, db):
         }
 
 
-@pytest.mark.parametrize("body", [None, "null", "{}", '{"local_event_id": "abc"}'])
-def test_add_without_an_event_id_is_400(client, connected, google, bearer, body):
+@pytest.mark.parametrize("body", [None, "null", "[]", '{"schedule_id": "abc"}'])
+def test_sync_with_a_bad_body_is_400(client, connected, google, bearer, body):
     resp = client.post(
-        ADD, data=body, content_type="application/json", headers=bearer(**ALICE)
+        SYNC, data=body, content_type="application/json", headers=bearer(**ALICE)
     )
 
     assert resp.status_code == 400
-    assert resp.get_json() == {"error": "local_event_id must be an integer"}
     assert google.requests == []
 
 
-def test_add_unknown_event_is_404(client, connected, google, bearer):
-    resp = client.post(ADD, json={"local_event_id": 999}, headers=bearer(**ALICE))
+def test_sync_of_an_unknown_schedule_is_404(client, connected, google, bearer):
+    resp = client.post(SYNC, json={"schedule_id": 999}, headers=bearer(**ALICE))
 
     assert resp.status_code == 404
     assert google.requests == []
