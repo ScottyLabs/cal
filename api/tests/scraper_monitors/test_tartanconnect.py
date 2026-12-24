@@ -87,7 +87,7 @@ def test_build_events_dedupes_identical_listings():
     resources = parse_events(load_rows())
     names = host_names(resources)
     org_ids = {group_id: n for n, group_id in enumerate(names)}
-    events = build_events(resources, org_ids, {n: 100 + n for n in org_ids.values()}, 7)
+    events = build_events(resources, org_ids, {n: 100 + n for n in org_ids.values()})
 
     # 1937717 and 1937748 are the same Origami Club meeting posted twice.
     assert len(events) == len(resources) - 1
@@ -103,7 +103,6 @@ def test_build_events_dedupes_identical_listings():
     assert event["event_type"] == "CLUB"
     assert event["semester"] == "Fall_26"
     assert event["event_timezone"] == "America/New_York"
-    assert event["agent_run_id"] == 7
     assert event["description"] == "Entertainment, Will be recorded, Competition, Music"
 
 

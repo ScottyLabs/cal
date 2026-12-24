@@ -111,6 +111,18 @@ def test_match_by_group_then_name_then_old_name():
     assert match_orgs(names, orgs) == {"1": 10, "2": 11, SPIRIT: 12}
 
 
+def test_the_same_name_wins_over_another_spelling():
+    names = {"1": "Board Game Club", "2": "BOARD-GAME CLUB"}
+    orgs = [
+        (10, "board game club", None),
+        (11, "Board Game Club", None),
+        (12, "Board-Game Club", group_url("2")),
+    ]
+    for order in (orgs, orgs[::-1]):
+        assert match_orgs(names, order) == {"1": 11, "2": 12}
+    assert match_orgs({"1": "Board Game Club"}, orgs[::2]) == {"1": 10}
+
+
 @pytest.fixture
 def stored(db):
     def get(name):
@@ -133,6 +145,61 @@ def test_import_keeps_the_orgs_that_exist(db, org_factory, groups, stored):
     assert office.type == "GROUP"
     assert test_org.name == "Test org"
     assert stored("CMU Board Game Club").tags == ["Gaming"]
+
+
+def group(id, name):
+    return {
+        "id": id,
+        "name": name,
+        "kind": "Student Governance",
+        "categories": [],
+        "mission": "We meet.",
+        "website": "https://example.edu/",
+    }
+
+
+def test_clubs_that_differ_in_punctuation_stay_apart(db, org_factory):
+    clubs = [
+        org_factory(name=name, type="CLUB")
+        for name in ("Board Game Club", "Board-Game Club")
+    ]
+
+    import_groups(db, [group("1", "Board Game Club")])
+
+    assert [club.name for club in clubs] == ["Board Game Club", "Board-Game Club"]
+    assert [club.join_url for club in clubs] == [group_url("1"), None]
+
+
+def test_a_group_whose_name_is_taken_is_skipped(db, org_factory, stored, capsys):
+    sasc = org_factory(name="SASC", type="DEPARTMENT")
+    renamed = org_factory(name="Old Name", type="CLUB")
+    renamed.join_url = group_url("2")
+    org_factory(name="15-122 Principles", type="COURSE")
+
+    import_groups(
+        db, [group("1", "SASC"), group("2", "15-122 Principles"), group("3", "Rowing")]
+    )
+
+    assert (sasc.type, sasc.description) == ("DEPARTMENT", None)
+    assert (renamed.name, renamed.description) == ("Old Name", None)
+    assert stored("Rowing").description == "We meet."
+    out = capsys.readouterr().out
+    assert "skipped, another org has this name: SASC" in out
+    assert "skipped, another org has this name: 15-122 Principles" in out
+    assert "3 groups: 1 new, 0 updated, 0 unchanged, 2 skipped" in out
+
+
+def test_a_club_takes_the_name_that_another_one_gives_up(db, org_factory):
+    first, second = (
+        org_factory(name="A", type="CLUB"),
+        org_factory(name="B", type="CLUB"),
+    )
+    first.join_url, second.join_url = group_url("1"), group_url("2")
+    db.flush()
+
+    import_groups(db, [group("1", "B"), group("2", "C")])
+
+    assert (first.name, second.name) == ("B", "C")
 
 
 def test_importing_again_changes_nothing(db, groups, capsys):

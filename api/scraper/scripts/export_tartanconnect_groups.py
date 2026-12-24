@@ -5,8 +5,8 @@
 
 Groups that students run become clubs, the others campus groups. An org that
 exists is updated in place, so its followers and events stay. An org with an
-admin belongs to its managers: only what they left empty is filled in. Nothing
-is ever deleted.
+admin belongs to its managers: only what they left empty is filled in. A group
+whose name another org has is skipped. Nothing is ever deleted.
 
 Runs in one transaction on SUPABASE_DB_URL. TARTANCONNECT_DRY_RUN=true is the
 same as --dry-run, which prints the changes and rolls them back.
@@ -38,7 +38,9 @@ def import_groups(db: Session, groups: list[dict]) -> None:
 
     stored = {
         org.id: org
-        for org in db.query(Organization).filter(Organization.type.in_(HOST_TYPES))
+        for org in db.query(Organization)
+        .filter(Organization.type.in_(HOST_TYPES))
+        .order_by(Organization.id)
     }
     managed = {org_id for (org_id,) in db.query(Admin.org_id).distinct()}
     matched = match_orgs(
@@ -46,31 +48,52 @@ def import_groups(db: Session, groups: list[dict]) -> None:
         [(org.id, org.name, org.join_url) for org in stored.values()],
     )
 
-    updated = 0
+    changes = {}
     for group_id, fields in group_orgs.items():
-        if group_id not in matched:
-            db.add(Organization(**fields))
-            print(f"new {fields['type']}: {fields['name']}")
-            continue
-        org = stored[matched[group_id]]
-        old_name = org.name
-        changed = []
-        for field, value in fields.items():
-            current = getattr(org, field)
-            theirs = org.id in managed and field != "type" and current
-            if value and value != current and not theirs:
-                setattr(org, field, value)
-                changed.append(field)
-        if changed:
-            updated += 1
-            print(f"updated {old_name}: {', '.join(changed)}")
+        org = stored.get(matched.get(group_id))
+        changes[group_id] = {
+            field: value
+            for field, value in fields.items()
+            if org is None
+            or (
+                value
+                and value != getattr(org, field)
+                and not (org.id in managed and field != "type" and getattr(org, field))
+            )
+        }
+
+    taken = {name for (name,) in db.query(Organization.name)}
+    new = updated = 0
+    todo = list(group_orgs)
+    # A name can be free only after another org gives it up, so go on until none is.
+    while ready := [g for g in todo if changes[g].get("name") not in taken]:
+        for group_id in ready:
+            todo.remove(group_id)
+            changed = changes[group_id]
+            org = stored.get(matched.get(group_id))
+            if org is None:
+                db.add(Organization(**changed))
+                new += 1
+                print(f"new {changed['type']}: {changed['name']}")
+            elif changed:
+                updated += 1
+                print(f"updated {org.name}: {', '.join(changed)}")
+                if "name" in changed:
+                    taken.remove(org.name)
+                for field, value in changed.items():
+                    setattr(org, field, value)
+            if "name" in changed:
+                taken.add(changed["name"])
+                db.flush()
     db.flush()
 
+    for group_id in todo:
+        print(f"skipped, another org has this name: {group_orgs[group_id]['name']}")
     for org_id in stored.keys() - set(matched.values()):
         print(f"not on TartanConnect, left as it is: {stored[org_id].name}")
     print(
-        f"{len(group_orgs)} groups: {len(group_orgs) - len(matched)} new, "
-        f"{updated} updated, {len(matched) - updated} unchanged"
+        f"{len(group_orgs)} groups: {new} new, {updated} updated, "
+        f"{len(group_orgs) - new - updated - len(todo)} unchanged, {len(todo)} skipped"
     )
 
 

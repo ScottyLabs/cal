@@ -90,21 +90,26 @@ def build_org(group: dict, name: str) -> dict:
 
 
 def match_orgs(names: dict[str, str], orgs: list[tuple]) -> dict[str, int]:
-    """{group id: org id} for the groups that have an org.
+    """{group id: org id} for the groups that have an org, each a different one.
 
-    `names` is {group id: name} and `orgs` has (id, name, join_url) of each. An org that was imported before has the group's id in its join_url. The others came from events and match by name, in any spelling.
+    `names` is {group id: name} and `orgs` has (id, name, join_url) of each. An org that was imported before has the group's id in its join_url. The others came from events and match by name: the same one first, then any spelling of it.
     """
-    by_url = {url: org_id for org_id, _, url in orgs}
-    by_name = {name_key(name): org_id for org_id, name, _ in orgs}
     matched = {}
-    for find in (
-        lambda group_id: by_url.get(group_url(group_id)),
-        lambda group_id: by_name.get(name_key(names[group_id])),
-        lambda group_id: by_name.get(name_key(RENAMED.get(group_id, ""))),
+    for group_key, org_key in (
+        (group_url, lambda name, url: url),
+        (names.get, lambda name, url: name),
+        (lambda group_id: name_key(names[group_id]), lambda name, url: name_key(name)),
+        (
+            lambda group_id: group_id in RENAMED and name_key(RENAMED[group_id]),
+            lambda name, url: name_key(name),
+        ),
     ):
         taken = set(matched.values())
-        for group_id in names.keys() - matched.keys():
-            org_id = find(group_id)
-            if org_id and org_id not in taken:
-                matched[group_id] = org_id
+        free = {}
+        for org_id, name, url in orgs:
+            if org_id not in taken:
+                free.setdefault(org_key(name, url), org_id)
+        for group_id in names:
+            if group_id not in matched and group_key(group_id) in free:
+                matched[group_id] = free.pop(group_key(group_id))
     return matched
