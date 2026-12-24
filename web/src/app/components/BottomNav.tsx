@@ -2,59 +2,32 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { FaRegUser } from "react-icons/fa";
-import { FiSearch } from "react-icons/fi";
+import { FiCompass, FiHome } from "react-icons/fi";
+
+const TABS = [
+  { href: "/", label: "Home", Icon: FiHome },
+  { href: "/explore", label: "Explore", Icon: FiCompass },
+];
 
 export default function BottomNav() {
   const pathname = usePathname();
 
   return (
-    <nav className="bg-white dark:bg-gray-800 border-t border-gray-300 dark:border-gray-600 shadow-lg md:hidden">
-      <div className="flex items-center justify-around h-16">
-        {/* Home Button */}
-        <Link href="/" className="flex-1" aria-label="Home">
-          <div className="flex flex-col items-center justify-center h-full">
-            <div
-              className={`flex items-center justify-center w-12 h-12 rounded-lg transition-colors ${
-                pathname === "/"
-                  ? "bg-gray-200 dark:bg-gray-700"
-                  : "hover:bg-gray-100 dark:hover:bg-gray-700"
-              }`}
-            >
-              <FaRegUser
-                className={`${
-                  pathname === "/"
-                    ? "text-gray-800 dark:text-gray-100"
-                    : "text-gray-600 dark:text-gray-300"
-                }`}
-                size={22}
-              />
-            </div>
-          </div>
+    <nav
+      aria-label="Pages"
+      className="flex flex-shrink-0 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] md:hidden"
+    >
+      {TABS.map(({ href, label, Icon }) => (
+        <Link
+          key={href}
+          href={href}
+          aria-current={pathname === href ? "page" : undefined}
+          className="flex h-14 flex-1 flex-col items-center justify-center gap-1 text-xs text-muted focus-visible:ring-inset aria-[current=page]:font-medium aria-[current=page]:text-ink"
+        >
+          <Icon aria-hidden size={20} />
+          {label}
         </Link>
-
-        {/* Explore Button */}
-        <Link href="/explore" className="flex-1" aria-label="Explore">
-          <div className="flex flex-col items-center justify-center h-full">
-            <div
-              className={`flex items-center justify-center w-12 h-12 rounded-lg transition-colors ${
-                pathname === "/explore"
-                  ? "bg-gray-200 dark:bg-gray-700"
-                  : "hover:bg-gray-100 dark:hover:bg-gray-700"
-              }`}
-            >
-              <FiSearch
-                className={`${
-                  pathname === "/explore"
-                    ? "text-gray-800 dark:text-gray-100"
-                    : "text-gray-600 dark:text-gray-300"
-                }`}
-                size={22}
-              />
-            </div>
-          </div>
-        </Link>
-      </div>
+      ))}
     </nav>
   );
 }

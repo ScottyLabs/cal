@@ -85,6 +85,7 @@ def test_a_series_posted_as_separate_events_is_one_row_until_a_day_is_picked(
 
     assert [e["id"] for e in listing()["events"]] == [first, other]
     assert listing()["total"] == 2
+    assert [e["dates"] for e in listing()["events"]] == [2, 1]
     assert [e["id"] for e in listing(term="board")["events"]] == [first]
     today = NOW.astimezone(ZoneInfo("America/New_York")).date()
     both = listing(start_date=today, end_date=today + 2 * WEEK)["events"]
@@ -220,3 +221,15 @@ def test_empty_parameters_mean_no_filter(listing, add_event):
         listing(term="", tags="", start_date="", end_date="", event_type="")["total"]
         == 1
     )
+
+
+def test_events_of_a_calendar_that_is_turned_off_are_hidden(
+    db, add_event, listing, calendar_source_factory
+):
+    source = calendar_source_factory()
+    add_event("Linked", NOW + DAY, calendar_source_id=source.id)
+    assert titles(listing()) == ["Linked"]
+
+    source.active = False
+    db.commit()
+    assert titles(listing()) == []

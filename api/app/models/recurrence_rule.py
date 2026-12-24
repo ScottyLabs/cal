@@ -84,6 +84,19 @@ def save_recurrence_rule(
     return rule
 
 
+def recurrence_rule_to_dict(rule: RecurrenceRule) -> dict:
+    """`until` is the last date there are occurrences for, which may be earlier than what was asked for (see save_recurrence_rule)."""
+    return {
+        "frequency": FrequencyType(rule.frequency).value,
+        "interval": rule.interval,
+        "count": rule.count,
+        "until": rule.until.isoformat() if rule.until else None,
+        "by_day": rule.by_day,
+        "by_month": rule.by_month,
+        "by_month_day": rule.by_month_day,
+    }
+
+
 def add_recurrence_rule(db, event_id: int, **pattern):
     return save_recurrence_rule(db, RecurrenceRule(event_id=event_id), **pattern)
 

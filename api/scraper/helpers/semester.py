@@ -146,6 +146,15 @@ def get_academic_calendar(
     return campuses.get(location, campuses[PITTSBURGH])
 
 
+def upcoming_term(today: date) -> str:
+    """The term to plan for, like "Spring 2027": the one in session, or the next between terms."""
+    for label, campuses in CALENDARS.items():
+        if today <= campuses[PITTSBURGH].last_day:
+            return label.replace("_", " 20")
+    # Next year's dates are not in CALENDARS yet.
+    return f"{'Spring' if today.month < 5 else 'Fall'} {today.year}"
+
+
 def get_soc_layout(semester_label: str) -> str:
     m = _LABEL_RE.match(semester_label or "")
     if not m:

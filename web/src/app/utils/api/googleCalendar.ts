@@ -1,5 +1,5 @@
 import { apiGet, apiPost, apiDelete } from "./api";
-import { AuthStatus, GCalEvent } from "../types";
+import { AuthStatus, CalendarFields, GCalEvent } from "../types";
 
 export const checkGoogleAuthStatus = () => apiGet<AuthStatus>("/google/calendar/status");
 
@@ -11,6 +11,8 @@ export interface EnsureCalendarResponse {
 export type EnsureCalendarRequest = null;
 export const ensureCalendarExists = () =>
   apiPost<EnsureCalendarResponse, EnsureCalendarRequest>("/google/calendars/init", null);
+
+export const listGoogleCalendars = () => apiGet<CalendarFields[]>("/google/calendars");
 
 export const unauthorizeGoogle = () => apiDelete("/google/unauthorize");
 

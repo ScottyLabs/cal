@@ -1,11 +1,11 @@
 "use client";
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import axios from "axios";
 import { useAuth } from "./AuthContext";
 import { EventType } from "../app/types/EventType";
-import { List } from "lucide-react";
 import { API_BASE_URL } from "~/app/utils/api/api";
 import { useGcalEvents } from "./GCalEventsContext";
+import { useToast } from "./ToastContext";
 import { CategoryOrg, EventOccurrence } from "~/app/utils/types";
 
 export type ModalView = "details" | "update" | "pre_upload" | "upload" | "uploadLink" | null;
@@ -16,7 +16,6 @@ type ModalData = {
   eventInfo?: EventType;
   selectedTags?: Tag[];
   selectedCategory?: CategoryOrg;
-  eventType?: string;
 };
 
 export type PopoverPosition = {
@@ -36,7 +35,10 @@ type EventStateContextType = {
   setModalData: (data: ModalData) => void;
   savedEventIds: Set<number>;
   savedOccurrences: SavedOccurrence[];
+  savedStatus: "loading" | "loaded" | "failed";
+  loadSaved: () => Promise<void>;
   toggleAdded: (event: EventType) => Promise<void>;
+  setAdded: (event: EventType, added: boolean) => Promise<void>;
   popoverPosition: PopoverPosition;
   setPopoverPosition: (position: PopoverPosition) => void;
 };
@@ -45,7 +47,8 @@ export const EventStateContext = createContext<EventStateContextType | null>(nul
 
 export const EventStateProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { isSignedIn } = useAuth();
-  const { isGoogleConnected, cmuCalendarId } = useGcalEvents();
+  const { isGoogleConnected } = useGcalEvents();
+  const toast = useToast();
   const [selectedEvent, setSelectedEvent] = useState<number | null>(null);
   const [modalView, setModalView] = useState<ModalView>(null);
   const [modalData, setModalData] = useState<ModalData>({});
@@ -53,109 +56,97 @@ export const EventStateProvider: React.FC<{ children: React.ReactNode }> = ({ ch
   // May still hold events that were just removed: savedEventIds decides.
   const [savedOccurrences, setSavedOccurrences] = useState<SavedOccurrence[]>([]);
   const [popoverPosition, setPopoverPosition] = useState<PopoverPosition>(null);
+  const [savedStatus, setSavedStatus] = useState<"loading" | "loaded" | "failed">("loading");
+  // The last request for each event, so that an undo reaches the server after what it undoes.
+  const requests = useRef(new Map<number, Promise<void>>());
 
-  // console.log("😮Fetching saved events for user:", user?.id);
-
-  // fetch saved events IDs on login
-  useEffect(() => {
-    if (!isSignedIn) return;
-    async function fetchSaved() {
-      try {
-        // console.log("😮Fetching saved events for user:", user?.id);
-        const [ids, occurrences] = await Promise.all([
-          axios.get<number[]>(`${API_BASE_URL}/events/user_saved_events`),
-          axios.get<SavedOccurrence[]>(`${API_BASE_URL}/events/user_saved_event_occurrences`),
-        ]);
-        setSavedEventIds(new Set(ids.data));
-        setSavedOccurrences(occurrences.data);
-      } catch (err) {
-        console.error("😔Error loading saved events", err);
-      }
-    }
-    void fetchSaved();
-  }, [isSignedIn]);
-
-  // TODO: define toggleAdded (move it here)
-  const toggleAdded = async (event: EventType) => {
-    // const updatedEvents = [...events];
-    // const index = updatedEvents.findIndex((e) => e.id === thisId);
-    // const event = updatedEvents[index];
-
-    if (!event) return;
-    const isCurrentlySaved = savedEventIds.has(event.id);
-
-    const setSaved = (saved: boolean) =>
-      setSavedEventIds((prevSet) => {
-        const newSet = new Set(prevSet);
-        if (saved) newSet.add(event.id);
-        else newSet.delete(event.id);
-        return newSet;
-      });
-
-    // 1. Toggle locally
-    setSaved(!isCurrentlySaved);
-
-    // 2. Update the User_saved_events table in database
+  const loadSaved = useCallback(async () => {
+    setSavedStatus("loading");
     try {
-      if (!isCurrentlySaved) {
-        // Add the event to current user's calendar
+      const [ids, occurrences] = await Promise.all([
+        axios.get<number[]>(`${API_BASE_URL}/events/user_saved_events`),
+        axios.get<SavedOccurrence[]>(`${API_BASE_URL}/events/user_saved_event_occurrences`),
+      ]);
+      setSavedEventIds(new Set(ids.data));
+      setSavedOccurrences(occurrences.data);
+      setSavedStatus("loaded");
+    } catch (err) {
+      console.error("Error loading saved events", err);
+      setSavedStatus("failed");
+    }
+  }, []);
+
+  useEffect(() => {
+    if (isSignedIn) void loadSaved();
+  }, [isSignedIn, loadSaved]);
+
+  const showAdded = (eventId: number, added: boolean) =>
+    setSavedEventIds((prev) => {
+      const next = new Set(prev);
+      if (added) next.add(eventId);
+      else next.delete(eventId);
+      return next;
+    });
+
+  const save = async (event: EventType, added: boolean) => {
+    try {
+      if (added) {
         const { data } = await axios.post<{ occurrences: SavedOccurrence[] }>(
           `${API_BASE_URL}/events/user_saved_events`,
           { event_id: event.id },
-          {
-            withCredentials: true,
-          },
+          { withCredentials: true },
         );
         setSavedOccurrences((prev) => [
           ...prev.filter((occurrence) => occurrence.event_id !== event.id),
           ...data.occurrences,
         ]);
       } else {
-        // Remove the event from current user's calendar
         await axios.delete(`${API_BASE_URL}/events/user_saved_events/${event.id}`, {
           withCredentials: true,
         });
       }
     } catch (err) {
-      console.error("Error saving / unsaving the event to user_saved_events, ", err);
-      setSaved(isCurrentlySaved);
-      alert(`Failed to ${isCurrentlySaved ? "remove" : "save"} event. Please try again.`);
+      console.error("Error adding or removing the event", err);
+      showAdded(event.id, !added);
+      toast({ message: `Could not ${added ? "add" : "remove"} ${event.title}` });
       return;
     }
 
-    // 3. Sync with Google Calendar (only if connected)
-    if (isGoogleConnected) {
-      try {
-        if (!isCurrentlySaved) {
-          // Add to Google Calendar via backend
-          await axios.post(
-            `${API_BASE_URL}/google/calendar/events/add`,
-            {
-              local_event_id: event.id,
-              title: event.title,
-              start: event.start_datetime,
-              end: event.end_datetime,
-              location: event.location,
-              description: event.description,
-            },
-            {
-              withCredentials: true,
-            },
-          );
-        } else {
-          // Remove from Google Calendar via backend
-          await axios.delete(`${API_BASE_URL}/google/calendar/events/${event.id}`, {
-            withCredentials: true,
-          });
-        }
-      } catch (err) {
-        console.error("Error syncing with Google Calendar:", err);
-        // Optionally show user-friendly error
-        const action = isCurrentlySaved ? "remove from" : "add to";
-        console.warn(`Failed to ${action} Google Calendar. Event saved locally only.`);
+    if (!isGoogleConnected) return;
+    try {
+      if (added) {
+        await axios.post(
+          `${API_BASE_URL}/google/calendar/events/add`,
+          {
+            local_event_id: event.id,
+            title: event.title,
+            start: event.start_datetime,
+            end: event.end_datetime,
+            location: event.location,
+            description: event.description,
+          },
+          { withCredentials: true },
+        );
+      } else {
+        await axios.delete(`${API_BASE_URL}/google/calendar/events/${event.id}`, {
+          withCredentials: true,
+        });
       }
+    } catch (err) {
+      console.error("Error syncing with Google Calendar:", err);
+      toast({ message: "Could not update Google Calendar" });
     }
   };
+
+  const setAdded = (event: EventType, added: boolean) => {
+    showAdded(event.id, added);
+    const earlier = requests.current.get(event.id) ?? Promise.resolve();
+    const request = earlier.then(() => save(event, added));
+    requests.current.set(event.id, request);
+    return request;
+  };
+
+  const toggleAdded = (event: EventType) => setAdded(event, !savedEventIds.has(event.id));
 
   return (
     <EventStateContext.Provider
@@ -168,7 +159,10 @@ export const EventStateProvider: React.FC<{ children: React.ReactNode }> = ({ ch
         setModalData,
         savedEventIds,
         savedOccurrences,
+        savedStatus,
+        loadSaved,
         toggleAdded,
+        setAdded,
         popoverPosition,
         setPopoverPosition,
       }}
@@ -202,17 +196,18 @@ export const useEventState = () => {
   };
   const openPreUpload = () => {
     context.setSelectedEvent(null);
+    context.setModalData({});
     context.setModalView("pre_upload");
   };
-  const openUploadLink = (selectedCategory: CategoryOrg) => {
+  const openUploadLink = (selectedCategory?: CategoryOrg) => {
     // context.setSelectedEvent(null); // no need since always routed from pre-upload
     context.setModalData({ selectedCategory: selectedCategory });
     // need to add modalData
     context.setModalView("uploadLink");
   };
-  const openUpload = (selectedCategory: CategoryOrg, eventType: string) => {
+  const openUpload = (selectedCategory: CategoryOrg) => {
     // context.setSelectedEvent(null); // no need since always routed from pre-upload
-    context.setModalData({ selectedCategory: selectedCategory, eventType: eventType });
+    context.setModalData({ selectedCategory: selectedCategory });
     context.setModalView("upload");
   };
 
@@ -228,7 +223,10 @@ export const useEventState = () => {
     modalData: context.modalData,
     savedEventIds: context.savedEventIds,
     savedOccurrences: context.savedOccurrences,
+    savedStatus: context.savedStatus,
+    loadSaved: context.loadSaved,
     toggleAdded: context.toggleAdded,
+    setAdded: context.setAdded,
     popoverPosition: context.popoverPosition,
     openDetails,
     openUpdate,

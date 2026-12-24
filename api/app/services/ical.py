@@ -1,12 +1,16 @@
 import hashlib
+import ipaddress
 import os
+import re
+import socket
 from datetime import date, datetime, timedelta, timezone
 from typing import Dict, List, Optional
+from urllib.parse import urljoin, urlsplit
 from zoneinfo import ZoneInfo
 
 import requests
 from icalendar import Calendar
-from requests.exceptions import ConnectionError, HTTPError, Timeout
+from requests.exceptions import HTTPError, RequestException, Timeout
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
@@ -36,6 +40,14 @@ from app.utils.date import (
 )
 
 LOOKAHEAD_DAYS = 180  # window for generating occurrences
+MAX_REDIRECTS = 5
+NO_LOCATION = "no location recorded"
+
+SECRET_LINK_MESSAGE = "That is the calendar's secret address, and anyone who has it can read the calendar. Make the calendar public and use its public address."
+
+
+def _text(component, key: str) -> str:
+    return str(component.get(key) or "").strip()
 
 
 def normalize_ics_datetime(dt, calendar_tz: ZoneInfo):
@@ -90,6 +102,58 @@ def get_calendar_timezone(cal: Calendar) -> Optional[ZoneInfo]:
     return None
 
 
+def is_secret_google_link(url: str) -> bool:
+    return bool(re.search(r"calendar\.google\.com/.*/private-", url))
+
+
+def _parse_ical(ical_text: str) -> Calendar:
+    try:
+        return Calendar.from_ical(ical_text)
+    except Exception:
+        raise ICalFetchError(
+            "ICAL_PARSE_ERROR", "That link does not lead to a calendar."
+        )
+
+
+def _group_by_uid(cal: Calendar) -> Dict[str, List]:
+    by_uid: Dict[str, List] = {}
+    for comp in cal.walk("VEVENT"):
+        uid = str(comp.get("UID") or "").strip()
+        if uid:
+            by_uid.setdefault(uid, []).append(comp)
+    return by_uid
+
+
+def _is_too_old(start: datetime) -> bool:
+    return start < datetime.now(timezone.utc) - timedelta(days=365)
+
+
+def preview_ical_feed(url: str) -> dict:
+    """What importing the feed would add: events, those left out as too old, and a few titles, latest first."""
+    cal = _parse_ical(_fetch_ics_text(url))
+    calendar_tz = get_calendar_timezone(cal) or ZoneInfo("UTC")
+    events = []
+    too_old = 0
+    for components in _group_by_uid(cal).values():
+        bases = [c for c in components if not c.get("RECURRENCE-ID")]
+        if not bases:
+            continue
+        base = _pick_base_component(bases)
+        start = normalize_ics_datetime(decoded_dt_with_tz(base, "DTSTART"), calendar_tz)
+        if _is_too_old(start):
+            too_old += 1
+        else:
+            events.append((start, _text(base, "SUMMARY")))
+    events.sort(key=lambda event: event[0], reverse=True)
+    titles = list(dict.fromkeys(title for _, title in events if title))
+    return {
+        "name": str(cal.get("X-WR-CALNAME") or "").strip(),
+        "events": len(events),
+        "too_old": too_old,
+        "titles": titles[:3],
+    }
+
+
 def import_ical_feed_using_helpers(
     db_session,
     ical_text_or_url: str,
@@ -113,13 +177,9 @@ def import_ical_feed_using_helpers(
     ical_text = _fetch_ics_text(ical_text_or_url)
 
     try:
-        cal = Calendar.from_ical(ical_text)
-    except Exception:
-        return {
-            "success": False,
-            "error": "ICAL_PARSE_ERROR",
-            "message": "The calendar data could not be parsed as a valid iCal file.",
-        }
+        cal = _parse_ical(ical_text)
+    except ICalFetchError as e:
+        return {"success": False, "error": e.code, "message": e.message}
 
     calendar_tz = (
         get_calendar_timezone(cal) or ZoneInfo("UTC")  # last-resort fallback
@@ -128,15 +188,7 @@ def import_ical_feed_using_helpers(
     event_ids = []
 
     # 2) Group VEVENTs by UID
-    by_uid: Dict[str, List] = {}
-    for comp in cal.walk():
-        if comp.name != "VEVENT":
-            continue
-        uid = str(comp.get("UID") or "").strip()
-        if not uid:
-            continue
-        by_uid.setdefault(uid, []).append(comp)
-
+    by_uid = _group_by_uid(cal)
     incoming_uids = set(by_uid.keys())
 
     now = datetime.now(timezone.utc)
@@ -172,9 +224,10 @@ def import_ical_feed_using_helpers(
         }
         missing = list(existing_uids - incoming_uids)
         if missing:
-            db_session.query(Event).filter(Event.ical_uid.in_(missing)).delete(
-                synchronize_session=False
-            )
+            db_session.query(Event).filter(
+                Event.calendar_source_id == calendar_source_id,
+                Event.ical_uid.in_(missing),
+            ).delete(synchronize_session=False)
 
     return {
         "success": True,
@@ -310,9 +363,7 @@ def _process_uid_group_with_helpers(
 
     event_semester = semester or infer_semester_from_datetime(dtstart)
 
-    min_dt = now - timedelta(days=365)
-    if dtstart < min_dt:
-        # skip events older than 1 year
+    if _is_too_old(dtstart):
         return None
 
     # Base fields
@@ -327,9 +378,9 @@ def _process_uid_group_with_helpers(
     start_iso = _to_iso_for_helper(dtstart, is_all_day)
     end_iso = _to_iso_for_helper(dtend, is_all_day) if dtend else start_iso
 
-    title = str(base.get("SUMMARY") or "").strip()
-    description = str(base.get("DESCRIPTION") or "").strip()
-    location = str(base.get("LOCATION") or "no location recorded").strip()
+    title = _text(base, "SUMMARY")
+    description = _text(base, "DESCRIPTION")
+    location = _text(base, "LOCATION") or NO_LOCATION
 
     seq = int(base.get("SEQUENCE", 0) or 0)
     lm = base.get("LAST-MODIFIED")
@@ -386,7 +437,7 @@ def _process_uid_group_with_helpers(
         if changed:
             event_row.title = title
             event_row.description = description or ""
-            event_row.location = location or "no location recorded"
+            event_row.location = location
             event_row.start_datetime = _ensure_aware(dtstart)
             event_row.end_datetime = (
                 _ensure_aware(dtend) if dtend else _ensure_aware(dtstart)
@@ -605,9 +656,10 @@ def _process_uid_group_with_helpers(
                     recurrence_date=rid_dt_utc,
                     new_start=decoded_dt_with_tz(oc, "DTSTART"),
                     new_end=decoded_dt_with_tz(oc, "DTEND"),
-                    new_title=str(oc.get("SUMMARY") or None),
-                    new_description=str(oc.get("DESCRIPTION") or None),
-                    new_location=str(oc.get("LOCATION") or None),
+                    # A changed date lists all of its fields, so one that is missing is empty, not the same as the series.
+                    new_title=_text(oc, "SUMMARY") or None,
+                    new_description=_text(oc, "DESCRIPTION"),
+                    new_location=_text(oc, "LOCATION") or NO_LOCATION,
                 )
             )
         db_session.flush()
@@ -680,6 +732,28 @@ def _has_occurrence(db_session, event_id: int, start_dt, end_dt) -> bool:
     return db_session.query(q.exists()).scalar()
 
 
+def _is_internal(host: str | None) -> bool:
+    """Whether a host leads into our own network, which a pasted link must not reach."""
+    try:
+        addresses = socket.getaddrinfo(host, None)
+    except OSError:
+        return False  # The request will fail and say so.
+    return any(
+        not ipaddress.ip_address(address[4][0]).is_global for address in addresses
+    )
+
+
+def _get_public(url: str) -> requests.Response:
+    for _ in range(MAX_REDIRECTS):
+        if _is_internal(urlsplit(url).hostname):
+            break
+        response = requests.get(url, timeout=30, allow_redirects=False)
+        if not response.is_redirect:
+            return response
+        url = urljoin(url, response.headers["Location"])
+    raise RequestException("The link leads to an internal address or nowhere.")
+
+
 def _fetch_ics_text(ical_text_or_url: str) -> str:
     s = ical_text_or_url.strip()
     # Raw ICS text
@@ -689,42 +763,34 @@ def _fetch_ics_text(ical_text_or_url: str) -> str:
         if s.startswith("webcal://"):
             s = "https://" + s[len("webcal://") :]
         try:
-            r = requests.get(s, timeout=30)
+            r = _get_public(s)
             r.raise_for_status()
             content_type = (r.headers.get("Content-Type") or "").lower()
             if "text/html" in content_type:
                 raise ICalFetchError(
                     "ICAL_NOT_ICS",
-                    "The provided URL does not point to a valid iCal feed.",
+                    "That link opens a web page, not a calendar.",
                 )
             return r.text
         except HTTPError as e:
-            status = e.response.status_code if e.response else None
-            url_lower = s.lower()
-            if status in (401, 403):
+            if e.response.status_code in (401, 403, 404):
                 raise ICalFetchError(
-                    "ICAL_PERMISSION_DENIED",
-                    "Access to this calendar is denied. "
-                    "It may be private or require authentication.",
-                )
-            if status == 404:
-                raise ICalFetchError(
-                    "ICAL_NOT_FOUND",
-                    "The iCal URL was not found. Please check the link.",
+                    "ICAL_NOT_PUBLIC",
+                    "That calendar is private, or the link is wrong. In Google Calendar, open its settings and turn on Make available to public.",
                 )
             raise ICalFetchError(
                 "ICAL_HTTP_ERROR",
-                "Failed to fetch the iCal feed. Please verify the calendar has public access.",
+                "The calendar's website is not answering. Try again in a few minutes.",
             )
         except Timeout:
             raise ICalFetchError(
                 "ICAL_TIMEOUT",
-                "The iCal feed took too long to respond.",
+                "The calendar's website took too long to answer. Try again in a few minutes.",
             )
-        except ConnectionError:
+        except RequestException:
             raise ICalFetchError(
                 "ICAL_CONNECTION_ERROR",
-                "Unable to connect to the iCal feed.",
+                "Nothing answers at that link. Check it for typos.",
             )
     # Fallback: treat as raw text
     return s

@@ -26,17 +26,31 @@ const full = {
   user_is_admin: true,
 };
 
-function Opener({ anchored }: { anchored: boolean }) {
+function Opener({ anchored, id }: { anchored: boolean; id: number }) {
   const { openDetails } = useEventState();
   const anchorRect = new DOMRect(100, 100, 50, 20);
   const position = anchored ? { x: 0, y: 0, anchorRect } : undefined;
-  return <button onClick={() => openDetails(7, clicked, position)}>Learn more</button>;
+  return <button onClick={() => openDetails(id, { ...clicked, id }, position)}>Learn more</button>;
 }
 
-function open(anchored: boolean) {
+vi.mock("../app/utils/api/schedules", () => ({
+  getSchedule: vi.fn().mockResolvedValue({
+    clubs: [],
+    courses: [
+      {
+        org_id: 9,
+        type: "COURSE",
+        categories: [{ id: 5, name: "Lectures" }],
+        events: { Lectures: [{ id: 70, event_id: 7, org_id: 9, category_id: 5 }] },
+      },
+    ],
+  }),
+}));
+
+function open(anchored: boolean, id = 7) {
   render(
     <Providers>
-      <Opener anchored={anchored} />
+      <Opener anchored={anchored} id={id} />
       <ModalRender />
     </Providers>,
   );
@@ -49,7 +63,7 @@ function open(anchored: boolean) {
 function serve(event: object) {
   vi.spyOn(axios, "get").mockResolvedValue({ data: [] });
   vi.spyOn(api, "get").mockImplementation((path) =>
-    Promise.resolve({ data: path === "/events/7" ? event : [] }),
+    Promise.resolve({ data: /^\/events\/\d+$/.test(path) ? event : [] }),
   );
 }
 
@@ -84,4 +98,34 @@ describe.each([
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     await vi.waitFor(() => expect(opener).toHaveFocus());
   });
+});
+
+it("offers to add a section of a scheduled course that is not in the schedule", async () => {
+  serve({ ...full, id: 8, org_id: 9, category_id: 5 });
+  open(true, 8);
+  await screen.findByRole("button", { name: "Edit" });
+  expect(screen.getByRole("button", { name: "Add" })).toBeInTheDocument();
+});
+
+it("does not offer to add an event of the schedule, and links a class to its course", async () => {
+  localStorage.clear();
+  serve({ ...full, org: "15-122 Imperative", org_type: "COURSE", org_id: 9, category_id: 5 });
+  open(true);
+  expect(await screen.findByRole("button", { name: "Edit" })).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "15-122 Imperative" })).toHaveAttribute(
+    "href",
+    "/courses/15-122",
+  );
+  await vi.waitFor(() =>
+    expect(screen.queryByRole("button", { name: "Add" })).not.toBeInTheDocument(),
+  );
+});
+
+it("loads the details again after a failure", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => undefined);
+  serve(full);
+  vi.spyOn(api, "get").mockRejectedValueOnce(new Error("500"));
+  open(true);
+  fireEvent.click(await screen.findByRole("button", { name: "Try again" }));
+  expect(await screen.findByRole("button", { name: "Edit" })).toBeInTheDocument();
 });

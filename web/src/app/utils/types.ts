@@ -1,5 +1,5 @@
 import { EventInput } from "@fullcalendar/core";
-import dayjs, { Dayjs } from "dayjs";
+import type { RecurrenceRule } from "./recurrence";
 
 export interface Event {
   _id: {
@@ -57,86 +57,32 @@ export interface AdminInOrg {
   org_id: number;
   org_name: string;
   role: string;
-  category_id?: number;
-}
-
-export interface ToggleItemProps {
-  checked: boolean;
-  onChange: () => void;
-  label: string;
-}
-
-export interface AccordionProps {
-  title: string;
-  subtitle?: string;
-  color?: string;
-  children: React.ReactNode;
-  badge?: string;
+  category_id: number | null;
 }
 
 export interface GCalLinkPayloadType {
   gcal_link: string;
   org_id: string;
   category_id: string | number;
-  event_type: string;
-  course_num?: string;
-  course_name?: string;
-  instructors?: string[];
+  /** Follows from the org when left out. */
+  event_type?: string;
 }
 
 export interface EventPayloadType {
   title: string;
-  description?: string;
-  start_datetime?: string | null;
-  end_datetime?: string | null;
-  is_all_day?: boolean;
+  description: string;
+  start_datetime: string;
+  end_datetime: string;
+  is_all_day: boolean;
   event_timezone: string;
   location: string;
-  source_url?: string;
-  event_type: string;
+  source_url: string;
   category_id: number;
   org_id: string;
-  event_tags?: string[];
-  course_num?: string;
-  course_name?: string;
-  instructors?: string[];
-  host?: string;
-  link?: string;
-  registration_required?: boolean;
-  recurrence?: string; // "RECURRING" or "ONETIME" or "EXCEPTION"
-  recurrence_data?: RecurrenceOutput["dbRecurrence"] | null; // Only if recurrence is "RECURRING"
+  event_tags: string[];
+  recurrence: "RECURRING" | "ONETIME";
+  recurrence_data?: RecurrenceRule & { start_datetime: string };
 }
-
-export interface RecurrenceInput {
-  frequency: "DAILY" | "WEEKLY" | "MONTHLY" | "YEARLY";
-  interval: number;
-  selectedDays: number[]; // For weekly recurrence: [0 (Sun) - 6 (Sat)]
-  ends: "never" | "on" | "after";
-  endDate: Dayjs | null;
-  occurrences: number;
-  startDatetime: Dayjs;
-  eventId: number;
-  nthWeek?: number | null; // For monthly recurrence: 1-5 or -1 for last week
-}
-
-export interface RecurrenceOutput {
-  dbRecurrence: {
-    frequency: string;
-    interval: number;
-    count: number | null;
-    until: string | null;
-    event_id: number;
-    by_day: string[] | null;
-    by_month: number | null;
-    by_month_day: number | null;
-    start_datetime: string;
-  };
-  summary: string;
-}
-
-export type RRuleFrequency = "DAILY" | "WEEKLY" | "MONTHLY" | "YEARLY";
-
-export type DBRecurrenceEnds = "never" | "on" | "after";
 
 export interface EventOccurrence {
   id: number;
@@ -176,6 +122,8 @@ export interface Organization {
 
 export interface Course extends Organization {
   type: "COURSE" | "ACADEMIC";
+  /** Each semester that has not ended, soonest first. */
+  terms: CourseTerm[];
 }
 
 export interface Club extends Organization {
@@ -183,33 +131,70 @@ export interface Club extends Organization {
   description?: string | null;
 }
 
+interface ClubDate {
+  start_datetime: string;
+  is_all_day: boolean;
+  event_timezone: string;
+}
+
+export interface ClubListing {
+  id: number;
+  name: string;
+  topics: string[];
+  next: ClubDate | null;
+  last: ClubDate | null;
+}
+
 export interface OrgSummary {
   org_id: number;
   name: string;
   type: string | null;
   description: string | null;
+  topics: string[];
   upcoming: (EventOccurrence & { org: string })[];
   // Only filled when nothing is upcoming.
   past: (EventOccurrence & { org: string })[];
 }
 
-export interface CourseSection {
-  id: number;
-  name: string;
-  semester: string;
-  days: string[];
+export interface SectionMeeting {
+  days: ("SU" | "MO" | "TU" | "WE" | "TH" | "FR" | "SA")[];
   start_datetime: string;
   end_datetime: string;
-  event_timezone: string;
-  location: string;
 }
+
+export interface ClassSection {
+  /** "Lec 1", "A" or "B3". */
+  name: string;
+  is_lecture: boolean;
+  location: string;
+  event_timezone: string;
+  first_day: string;
+  last_day: string;
+  meetings: SectionMeeting[];
+}
+
+export interface CourseTerm {
+  /** "Spring_27" */
+  semester: string;
+  sections: ClassSection[];
+  /** The sections the schedule shows. Empty, with nothing in `needs`, when the course is not taken. */
+  chosen: string[];
+  needs: "section" | "lecture" | null;
+  /** Sections chosen before that are no longer offered. */
+  missing: string[];
+}
+
+/** A section on the course page. `starts`: when each meeting happens, breaks left out. */
+export type ScheduledSection = Omit<ClassSection, "meetings"> & {
+  meetings: (SectionMeeting & { starts: string[] })[];
+};
 
 export interface CourseSummary {
   org_id: number;
   number: string;
   name: string;
   last_offered: string | null;
-  sections: CourseSection[];
+  terms: { semester: string; sections: ScheduledSection[] }[];
 }
 
 export interface CourseOption {
@@ -265,7 +250,8 @@ export interface FullCalendarEvent {
   };
 }
 
-export type AuthStatus = { authorized: boolean };
+/** `expired`: the connection ended without the person disconnecting. */
+export type AuthStatus = { authorized: boolean; expired: boolean };
 
 export interface ClubOrganization {
   id: number;
@@ -287,6 +273,11 @@ export interface TagType {
 
 export type ReadIcalLinkResponse = { message: string; calendar_source_id: number };
 
+/** What an import from a calendar link would add. */
+export type CalendarPreview = { name: string; events: number; too_old: number; titles: string[] };
+
+export type CalendarImport = { status: string; events: number };
+
 export type CreateEventResponse = { status: string; event_id: number };
 
 export interface BulkCreateAdminsResponse {
@@ -300,6 +291,7 @@ export interface BulkCreateAdminsResponse {
     org_id: number;
     category_id: number | null;
   }[];
+  existing_admins: string[];
   errors: string[];
 }
 
@@ -311,7 +303,9 @@ export interface CalendarSourceType {
   notes: string | null;
   default_event_type: string | null;
   created_by_user_id: number | null;
+  event_count: number;
   last_sync_status: string | null;
+  last_error: string | null;
   last_fetched_at: string | null;
   created_at: string | null;
   updated_at: string | null;

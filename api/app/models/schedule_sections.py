@@ -1,0 +1,217 @@
+"""The class sections of a course, and which of them a schedule shows.
+
+The Schedule of Classes lists lectures ("Lec 1") and lettered or numbered
+sections ("A", "B3") but not which lecture a section belongs to. A section is
+therefore one pick, and the lecture a second one only where its campus has
+several.
+"""
+
+from collections import defaultdict
+from dataclasses import dataclass, field
+from datetime import datetime, timezone
+from zoneinfo import ZoneInfo
+
+from sqlalchemy import or_
+from sqlalchemy.orm import selectinload
+
+from app.models.models import CalendarSource, Event, Schedule
+
+# Every class section from the Schedule of Classes carries this source_url, and nothing else does.
+SOC_SOURCE_URL = "https://enr-apps.as.cmu.edu/open/SOC/SOCServlet/completeSchedule"
+
+DAYS = ("SU", "MO", "TU", "WE", "TH", "FR", "SA")
+
+
+@dataclass
+class Section:
+    name: str
+    events: list[Event] = field(default_factory=list)
+
+    @property
+    def is_lecture(self) -> bool:
+        return self.name.startswith("Lec")
+
+    @property
+    def location(self) -> str:
+        return self.events[0].location
+
+    @property
+    def ends_at(self) -> datetime:
+        return max(
+            end
+            for event in self.events
+            for end in (
+                event.end_datetime,
+                *(rule.until for rule in event.recurrence_rules if rule.until),
+            )
+        )
+
+    def to_dict(self) -> dict:
+        tz = ZoneInfo(self.events[0].event_timezone)
+        starts_at = min(event.start_datetime for event in self.events)
+        return {
+            "name": self.name,
+            "is_lecture": self.is_lecture,
+            "location": self.location,
+            "event_timezone": tz.key,
+            "first_day": starts_at.astimezone(tz).date().isoformat(),
+            "last_day": self.ends_at.astimezone(tz).date().isoformat(),
+            "meetings": [
+                {
+                    "days": sorted(
+                        {
+                            day
+                            for rule in event.recurrence_rules
+                            for day in rule.by_day or []
+                        },
+                        key=DAYS.index,
+                    ),
+                    "start_datetime": event.start_datetime.isoformat(),
+                    "end_datetime": event.end_datetime.isoformat(),
+                }
+                for event in self.events
+            ],
+        }
+
+
+# {semester: its sections}
+Terms = dict[str, list[Section]]
+
+
+def active_events(db, org_ids) -> list[Event]:
+    """Every event of these orgs, except those of calendars that are switched off."""
+    return (
+        db.query(Event)
+        .outerjoin(CalendarSource, Event.calendar_source_id == CalendarSource.id)
+        .filter(
+            Event.org_id.in_(org_ids),
+            or_(Event.calendar_source_id.is_(None), CalendarSource.active),
+        )
+        .options(selectinload(Event.recurrence_rules))
+        .order_by(Event.start_datetime, Event.id)
+        .all()
+    )
+
+
+def group_sections(events: list[Event]) -> Terms:
+    """The sections of one course by semester, soonest first."""
+    terms: dict[str, dict[str, Section]] = defaultdict(dict)
+    for event in events:
+        if event.source_url != SOC_SOURCE_URL:
+            continue
+        name = event.title.split(" ", 1)[1]
+        terms[event.semester].setdefault(name, Section(name)).events.append(event)
+    return {
+        semester: sorted(
+            sections.values(), key=lambda s: (not s.is_lecture, len(s.name), s.name)
+        )
+        for semester, sections in terms.items()
+    }
+
+
+def is_current(sections: list[Section]) -> bool:
+    now = datetime.now(timezone.utc)
+    return any(section.ends_at >= now for section in sections)
+
+
+@dataclass
+class Choice:
+    chosen: list[Section]
+    # What is still to pick: "section", "lecture" or None.
+    needs: str | None = None
+    # Picked before, but no longer offered.
+    missing: list[str] = field(default_factory=list)
+
+
+def resolve_choice(sections: list[Section], picked: list[str] | None) -> Choice:
+    """What to show of one semester. Where there is only one option it needs no pick."""
+    if picked == []:
+        return Choice([])
+    picks = [section for section in sections if section.name in (picked or [])]
+    missing = [
+        name for name in picked or [] if name not in {pick.name for pick in picks}
+    ]
+
+    campuses = {section.location for section in picks or sections}
+    if len(campuses) > 1:
+        return Choice([], "section", missing)
+
+    chosen = []
+    needs = None
+    for kind, is_lecture in (("lecture", True), ("section", False)):
+        options = [
+            section
+            for section in sections
+            if section.location in campuses and section.is_lecture == is_lecture
+        ]
+        pick = next((option for option in options if option in picks), None)
+        gone = any(Section(name).is_lecture == is_lecture for name in missing)
+        if not pick and len(options) == 1 and not gone:
+            pick = options[0]
+        if pick:
+            chosen.append(pick)
+        elif options:
+            needs = kind
+    return Choice(chosen, needs, missing)
+
+
+def resolve_choices(
+    terms: Terms, picked: dict[str, list[str]] | None
+) -> dict[str, Choice]:
+    """The choice in each semester. A course picked in one semester is not taken in the others."""
+    picked = picked or {}
+    fallback = [] if any(picked.values()) else None
+    return {
+        semester: resolve_choice(sections, picked.get(semester, fallback))
+        for semester, sections in terms.items()
+    }
+
+
+def pick_section(sections: list[Section], picked: list[str], name: str) -> list[str]:
+    """`picked` with this section in place of the one of its kind."""
+    section = next(section for section in sections if section.name == name)
+    kept = [
+        other.name
+        for other in sections
+        if other.name in picked
+        and other.location == section.location
+        and other.is_lecture != section.is_lecture
+    ]
+    return sorted([*kept, name], key=lambda name: not Section(name).is_lecture)
+
+
+def schedule_events(db, schedule: Schedule) -> tuple[dict[int, list[Event]], dict]:
+    """The events a schedule shows and, for courses, the sections to choose from; both by org id."""
+    by_org: dict[int, list[Event]] = {
+        link.org_id: [] for link in schedule.schedule_orgs
+    }
+    for event in active_events(db, by_org):
+        by_org[event.org_id].append(event)
+
+    terms_by_org = {}
+    for link in schedule.schedule_orgs:
+        terms = group_sections(by_org[link.org_id])
+        choices = resolve_choices(terms, link.sections)
+        shown = {
+            event.id
+            for choice in choices.values()
+            for section in choice.chosen
+            for event in section.events
+        }
+        by_org[link.org_id] = [
+            event
+            for event in by_org[link.org_id]
+            if event.source_url != SOC_SOURCE_URL or event.id in shown
+        ]
+        terms_by_org[link.org_id] = [
+            {
+                "semester": semester,
+                "sections": [section.to_dict() for section in sections],
+                "chosen": [section.name for section in choices[semester].chosen],
+                "needs": choices[semester].needs,
+                "missing": choices[semester].missing,
+            }
+            for semester, sections in terms.items()
+            if is_current(sections)
+        ]
+    return by_org, terms_by_org

@@ -1,22 +1,20 @@
 "use client";
 
-// Account menu in the navbar.
-import { Menu, MenuButton, MenuItem, MenuItems } from "@headlessui/react";
 import { useCallback, useState } from "react";
-import { FiCalendar, FiLogOut, FiMessageSquare } from "react-icons/fi";
-import { GrUserManager } from "react-icons/gr";
+import { Menu, MenuButton, MenuItem as HeadlessItem } from "@headlessui/react";
+import { useTheme } from "next-themes";
 
 import { useAuth } from "~/context/AuthContext";
 import FeedbackModal from "./FeedbackModal";
+import { MenuItem, MenuItems } from "./ui/Menu";
+
+const THEMES = ["system", "light", "dark"];
 
 type Props = {
-  showAdminDashboard: boolean;
-  onOpenAdminDashboard: () => void;
-  google?: { label: string; loading: boolean; open: () => void };
+  canManage: boolean;
+  onUpload: () => void;
+  google: { label: string; loading: boolean; open: () => void };
 };
-
-const ITEM =
-  "flex w-full items-center gap-3 px-4 py-2 text-left text-sm text-gray-700 data-[focus]:bg-gray-100 data-[disabled]:opacity-50 dark:text-gray-200 dark:data-[focus]:bg-[#232733]";
 
 function initials(name?: string, email?: string): string {
   const source = [name?.trim(), email?.split("@")[0]].find(Boolean) ?? "?";
@@ -26,52 +24,56 @@ function initials(name?: string, email?: string): string {
   return letters.toUpperCase();
 }
 
-export default function UserMenu({ showAdminDashboard, onOpenAdminDashboard, google }: Props) {
+export default function UserMenu({ canManage, onUpload, google }: Props) {
   const { user, signOut } = useAuth();
+  const { theme, setTheme } = useTheme();
   const [feedbackOpen, setFeedbackOpen] = useState(false);
   const closeFeedback = useCallback(() => setFeedbackOpen(false), []);
 
   if (!user) return null;
 
   return (
-    <Menu as="div" className="relative">
+    <Menu>
       <MenuButton
-        aria-label="Account menu"
-        className="flex h-8 w-8 items-center justify-center rounded-full bg-[#C41230] text-xs font-semibold text-white"
+        aria-label="Account"
+        className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full md:h-8 md:w-8"
       >
-        {initials(user.name, user.email)}
+        <span className="flex h-8 w-8 items-center justify-center rounded-full bg-fill-strong text-xs font-medium text-ink">
+          {initials(user.name, user.email)}
+        </span>
       </MenuButton>
-      <MenuItems
-        modal={false}
-        className="absolute right-0 z-50 mt-2 w-64 rounded-lg border border-gray-200 bg-white py-2 shadow-lg focus:outline-none dark:border-[#262A32] dark:bg-[#1C1F26]"
-      >
-        <div className="px-4 pb-2 text-sm">
-          {user.name && <p className="font-medium text-gray-900 dark:text-gray-100">{user.name}</p>}
-          {user.email && <p className="truncate text-gray-500 dark:text-gray-400">{user.email}</p>}
+      <MenuItems>
+        <div className="w-64">
+          <div className="break-words px-3 py-2 text-sm">
+            {user.name && <p className="font-medium">{user.name}</p>}
+            <p className="text-muted">{user.email?.replace(/@andrew\.cmu\.edu$/u, "")}</p>
+          </div>
+          <div className="my-1 border-t border-line" />
+          {!google.loading && <MenuItem onClick={google.open}>{google.label}</MenuItem>}
+          <MenuItem onClick={onUpload}>Upload events</MenuItem>
+          {canManage && <MenuItem href="/manager">Manage clubs</MenuItem>}
+          <MenuItem onClick={() => setFeedbackOpen(true)}>Send feedback</MenuItem>
+          <div className="my-1 border-t border-line" />
+          <div role="group" aria-label="Theme" className="flex items-center gap-1 px-3 py-1">
+            <span aria-hidden className="mr-auto text-sm">
+              Theme
+            </span>
+            {THEMES.map((option) => (
+              <HeadlessItem key={option}>
+                <button
+                  type="button"
+                  aria-current={theme === option}
+                  onClick={() => setTheme(option)}
+                  className="h-8 rounded-lg px-2 text-[13px] capitalize text-muted aria-[current=true]:bg-fill-strong aria-[current=true]:text-ink data-[focus]:bg-fill data-[focus]:text-ink max-md:h-11"
+                >
+                  {option}
+                </button>
+              </HeadlessItem>
+            ))}
+          </div>
+          <div className="my-1 border-t border-line" />
+          <MenuItem onClick={() => void signOut()}>Sign out</MenuItem>
         </div>
-        <div className="border-t border-gray-100 dark:border-[#262A32]" />
-        {showAdminDashboard && (
-          <MenuItem as="button" type="button" onClick={onOpenAdminDashboard} className={ITEM}>
-            <GrUserManager /> Open Admin Dashboard
-          </MenuItem>
-        )}
-        {google && (
-          <MenuItem
-            as="button"
-            type="button"
-            disabled={google.loading}
-            onClick={google.open}
-            className={ITEM}
-          >
-            <FiCalendar /> {google.label}
-          </MenuItem>
-        )}
-        <MenuItem as="button" type="button" onClick={() => setFeedbackOpen(true)} className={ITEM}>
-          <FiMessageSquare /> Send feedback
-        </MenuItem>
-        <MenuItem as="button" type="button" onClick={() => void signOut()} className={ITEM}>
-          <FiLogOut /> Sign out
-        </MenuItem>
       </MenuItems>
       {feedbackOpen && <FeedbackModal onClose={closeFeedback} />}
     </Menu>

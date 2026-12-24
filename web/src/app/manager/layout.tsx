@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "Manager | CMUCal",
+  title: "Manager",
 };
 
 export default function ManagerLayout({ children }: { children: React.ReactNode }) {

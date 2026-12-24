@@ -5,10 +5,7 @@ import { useIsMobile } from "../hooks/useIsMobile";
 import EventDetails from "./EventDetails";
 import Modal from "./Modal";
 import ModalEventForm from "./ModalEventForm";
-import ModalEventUpdate from "./ModalEventUpdate";
 import EventPopover from "./EventPopover";
-
-import ModalEventLink from "./ModalEventLink";
 import ModalUploadOne from "./ModalUploadOne";
 
 export default function ModalRender() {
@@ -31,27 +28,17 @@ export default function ModalRender() {
           </Modal>
         ))}
       {modalView === "update" && modalData.eventInfo && modalData.selectedTags && (
-        <ModalEventUpdate
-          show={true}
-          onClose={closeModal}
-          oldEventInfo={modalData.eventInfo}
-          savedEventTags={modalData.selectedTags}
-        />
-      )}
-      {modalView === "pre_upload" && <ModalUploadOne show={true} onClose={closeModal} />}
-      {modalView === "uploadLink" && modalData.selectedCategory && (
-        <ModalEventLink
-          show={true}
-          onClose={closeModal}
-          selectedCategory={modalData.selectedCategory}
-        />
-      )}
-      {modalView === "upload" && modalData.selectedCategory && (
         <ModalEventForm
-          show={true}
+          event={modalData.eventInfo}
+          tags={modalData.selectedTags}
           onClose={closeModal}
+        />
+      )}
+      {(modalView === "pre_upload" || modalView === "upload" || modalView === "uploadLink") && (
+        <ModalUploadOne
+          fromLink={modalView === "uploadLink"}
           selectedCategory={modalData.selectedCategory}
-          eventType={modalData.eventType}
+          onClose={closeModal}
         />
       )}
     </>

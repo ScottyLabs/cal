@@ -459,7 +459,10 @@ class Schedule(Base):
 
     user: Mapped["User"] = relationship("User", back_populates="schedules")
     schedule_orgs: Mapped[List["ScheduleOrg"]] = relationship(
-        "ScheduleOrg", back_populates="schedule", cascade="all, delete-orphan"
+        "ScheduleOrg",
+        back_populates="schedule",
+        cascade="all, delete-orphan",
+        order_by="(ScheduleOrg.created_at, ScheduleOrg.org_id)",
     )
     user_saved_events: Mapped[List["UserSavedEvent"]] = relationship(
         "UserSavedEvent", back_populates="schedule", cascade="all, delete-orphan"
@@ -643,6 +646,8 @@ class ScheduleOrg(Base):
     created_at: Mapped[datetime.datetime] = mapped_column(
         DateTime(True), server_default=text("now()")
     )
+    # The class sections picked by semester: {"Spring_27": ["Lec 1", "A"]}. An empty list means not taken. Names, because the weekly import can replace the events.
+    sections: Mapped[Optional[dict]] = mapped_column(JSONB)
 
     org: Mapped["Organization"] = relationship(
         "Organization", back_populates="schedule_orgs"

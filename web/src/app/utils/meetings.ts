@@ -5,6 +5,7 @@ import type { EventOccurrence } from "./types";
 
 export interface Meeting<T> {
   next: T;
+  events: T[];
   /** "Tuesdays and Thursdays", "7:00 - 9:00 PM"; an all-day event has no hours. */
   rhythm: { days: string; hours?: string }[];
   /** The times that follow no rhythm. */
@@ -66,6 +67,6 @@ export function groupMeetings<T extends EventOccurrence>(events: T[]): Meeting<T
           event.is_all_day,
         ),
       );
-    return { next: meeting[0]!, rhythm, dates };
+    return { next: meeting[0]!, events: meeting, rhythm, dates };
   });
 }

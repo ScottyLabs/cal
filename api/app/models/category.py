@@ -75,11 +75,8 @@ def delete_category(db, category_id: int):
     Returns:
         True if the category was deleted, False if it was not found.
     """
-    category = db.query(Category).filter(Category.id == category_id).first()
-    if category:
-        db.delete(category)
-        return True
-    return False
+    # The database cascades to its events, calendar sources and admins; the session would try to null their keys instead.
+    return db.query(Category).filter(Category.id == category_id).delete() > 0
 
 
 def get_joined_category_org(db, category_id: int):

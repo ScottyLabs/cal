@@ -1,936 +1,532 @@
 "use client";
-import { useRef, useState, useEffect, useMemo } from "react";
+
+import { type FormEvent, useRef, useState } from "react";
+import { flushSync } from "react-dom";
+import { FiPlus } from "react-icons/fi";
+import { useToast } from "~/context/ToastContext";
+import { useUser } from "~/context/UserContext";
+import { useEventState } from "../../context/EventStateContext";
+import type { EventType } from "../types/EventType";
+import { createEvent, updateEvent } from "../utils/api/events";
+import { formatTimeRange } from "../utils/dateService";
+import { hasPage } from "../utils/event";
 import {
-  TextField,
-  Autocomplete,
-  Chip,
-  FormControlLabel,
-  Checkbox,
-  MenuItem,
-  Select,
-  FormControl,
-  InputLabel,
-  Typography,
-  Box,
-  Button,
-  FormLabel,
-  Radio,
-  RadioGroup,
-  SelectChangeEvent,
-} from "@mui/material";
-import { DatePicker, TimePicker, LocalizationProvider } from "@mui/x-date-pickers";
-import { AdapterDayjs } from "@mui/x-date-pickers/AdapterDayjs";
-
-import dayjs, { Dayjs } from "dayjs";
-import utc from "dayjs/plugin/utc";
-import timezonePlugin from "dayjs/plugin/timezone";
-
-dayjs.extend(utc);
-dayjs.extend(timezonePlugin);
-
-import axios from "axios";
-import { useAuth } from "~/context/AuthContext";
-import CustomRecurrenceModal from "./CustomRecurrenceModal";
-import { set } from "lodash";
-import { start } from "repl";
-import { RecurrenceInput, EventPayloadType, CourseOption, CategoryOrg } from "../utils/types";
-import { createEvent, fetchAllTags } from "../utils/api/events";
-import { getCourseOrgs } from "../utils/api/organizations";
+  DAYS,
+  fromRule,
+  lastPossibleDay,
+  moveDays,
+  noRepeat,
+  type Repeat,
+  toRule,
+  untilOf,
+} from "../utils/recurrence";
+import type { CategoryOrg } from "../utils/types";
 import {
-  formatRecurrence,
-  toDBRecurrenceEnds,
-  toEventTimes,
-  toRRuleFrequency,
-  getNthDayOfWeekInMonth,
-  isLastWeekdayInMonth,
-} from "../utils/dateService";
-import { el } from "node_modules/@fullcalendar/core/internal-common";
+  endsBeforeStart,
+  isComplete,
+  moveEndDate,
+  moveEndTime,
+  moveStart,
+  thisEvening,
+  setAllDay,
+  toInstants,
+  type When,
+  whenOf,
+} from "../utils/when";
+import HostFields, { defaultCategory } from "./HostFields";
 import Modal from "./Modal";
+import RepeatFields from "./RepeatFields";
+import TagInput from "./TagInput";
+import Button from "./ui/Button";
+import Field, { inputClass } from "./ui/Field";
 
-interface ModalProps {
-  show: boolean;
-  onClose: () => void;
-  selectedCategory: CategoryOrg;
-  categories?: CategoryOrg[]; // offers a choice, starting from selectedCategory
-  eventType?: string; // Optional prop for event type
+type Props = { onClose: () => void } & (
+  | {
+      /** Where this person may post. */
+      categories: CategoryOrg[];
+      selectedCategory?: CategoryOrg;
+      event?: undefined;
+      tags?: undefined;
+    }
+  | {
+      /** Edits this event, as `fetchEvent` returns it. */
+      event: EventType;
+      tags: { name: string }[];
+      categories?: undefined;
+      selectedCategory?: undefined;
+    }
+);
+
+type Draft = {
+  title: string;
+  category?: CategoryOrg;
+  when: When;
+  timeZone: string;
+  /** Null when the event repeats in a way that this form has no controls for. */
+  repeat: Repeat | null;
+  location: string;
+  description: string;
+  link: string;
+  tags: string[];
+};
+
+const CAMPUS_ZONES = new Map([
+  ["America/New_York", "Pittsburgh"],
+  ["Asia/Qatar", "Doha"],
+  ["Africa/Kigali", "Kigali"],
+]);
+
+// Someone who plans a Pittsburgh meeting from home over break still means Pittsburgh time.
+function campusZone() {
+  const here = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  return CAMPUS_ZONES.has(here) ? here : "America/New_York";
 }
 
-type Tag = { id?: number; name: string };
-
-const eventTypesDict = { Academic: "ACADEMIC", Career: "CAREER", Club: "CLUB" };
-type EventTypeLabel = keyof typeof eventTypesDict;
-type EventTypeValue = (typeof eventTypesDict)[EventTypeLabel];
-
-const weekdays = ["S", "M", "T", "W", "T", "F", "S"];
-
-export default function ModalEventForm({
-  show,
-  onClose,
-  selectedCategory: initialCategory,
-  categories = [],
-  eventType,
-}: ModalProps) {
-  const [selectedCategory, setSelectedCategory] = useState(initialCategory);
-  const containerRef = useRef<HTMLDivElement>(null);
-  const { isSignedIn } = useAuth();
-
-  const [selectedEventType, setSelectedEventType] = useState<string>(eventType ?? "");
-  const [eventTypeError, setEventTypeError] = useState(false);
-
-  const [title, setTitle] = useState("");
-  const [titleError, setTitleError] = useState(false);
-  const [location, setLocation] = useState("");
-  const [locationError, setLocationError] = useState(false);
-  const [sourceURL, setSourceURL] = useState("");
-  const [sourceURLError, setSourceURLError] = useState(false);
-  const [description, setDescription] = useState("");
-
-  const [selectedTags, setSelectedTags] = useState<Tag[]>([]);
-  const [predefinedTags, setPredefinedTags] = useState<Tag[]>([]);
-
-  const [date, setDate] = useState<Dayjs | null>(null);
-  const [startTime, setStartTime] = useState<Dayjs | null>(null);
-  const [endTime, setEndTime] = useState<Dayjs | null>(null);
-  const [allDay, setAllDay] = useState(false);
-  const [repeat, setRepeat] = useState("none");
-
-  // recurrence settings
-  const [showCustomRecurrence, setShowCustomRecurrence] = useState(false);
-  const [customRecurrenceSummary, setCustomRecurrenceSummary] = useState<string | null>(null);
-
-  // by default timezone is set to the user's current local time zone as detected by the browser.
-  const [timezone, setTimezone] = useState(Intl.DateTimeFormat().resolvedOptions().timeZone);
-  const timezones = Intl.supportedValuesOf?.("timeZone") || [
-    "America/New_York",
-    "America/Chicago",
-    "America/Denver",
-    "America/Los_Angeles",
-    "UTC",
-    "Europe/London",
-    "Asia/Tokyo",
-    "Asia/Qatar",
-  ];
-
-  const [interval, setInterval] = useState(1);
-  const [frequency, setFrequency] = useState("WEEKLY"); // default to weekly
-  const [selectedDays, setSelectedDays] = useState<number[]>([1, 2, 3, 4, 5]); // M-F
-  const [nthWeek, setNthWeek] = useState<number | null>(null);
-  const [ends, setEnds] = useState("never");
-  const [endDate, setEndDate] = useState<Dayjs | null>(null);
-  const [occurrences, setOccurrences] = useState<number>(13);
-
-  const recurrenceOptions = useMemo(() => {
-    if (!date) return [];
-
-    const nth = getNthDayOfWeekInMonth(date);
-    const nthSuffix = ["th", "st", "nd", "rd"][
-      nth % 10 > 3 || (nth >= 11 && nth <= 13) ? 0 : nth % 10
-    ];
-
-    return [
-      { value: "none", label: "Does not repeat" },
-      { value: "daily", label: "Daily" },
-      { value: "weekly", label: `Weekly on ${date.format("dddd")}` },
-      {
-        value: "monthly_nth",
-        label: `Monthly on the ${nth}${nthSuffix} ${date.format("dddd")}`,
-      },
-      {
-        value: "monthly_last",
-        label: `Monthly on the last ${date.format("dddd")}`,
-        hidden: !isLastWeekdayInMonth(date),
-      },
-      {
-        value: "yearly",
-        label: `Annually on ${date.format("MMMM D")}`,
-      },
-      { value: "weekdays", label: "Every weekday (Monday to Friday)" },
-      {
-        value: "custom",
-        label: customRecurrenceSummary ? `Custom: ${customRecurrenceSummary}` : "Custom...",
-      },
-    ];
-  }, [date, customRecurrenceSummary]);
-
-  // Career
-  const [requireRegistration, setRequireRegistration] = useState(false);
-  const [host, setHost] = useState("");
-
-  // Academic
-  const [course, setCourse] = useState("none");
-  const [courseNum, setCourseNum] = useState("none");
-  const [courseName, setCourseName] = useState("none");
-
-  const [courseError, setCourseError] = useState(false);
-  const [courses, setCourses] = useState<CourseOption[]>([]);
-  // const courses = [
-  //   "15-112 Fundamentals of Programming",
-  //   "15-213 Intro to Computer Systems",
-  //   "15-251 Great Theoretical Ideas",
-  //   "15-281 Artificial Intelligence",
-  //   "15-410 Operating Systems",
-  // ];
-  const [instructors, setInstructors] = useState<string[]>([]);
-  const [instructorStr, setInstructorStr] = useState("");
-
-  const toggleDay = (index: number) => {
-    setSelectedDays((prev) =>
-      prev.includes(index) ? prev.filter((d) => d !== index) : [...prev, index],
-    );
+function firstDraft({ event, tags, categories, selectedCategory }: Props): Draft {
+  if (!event) {
+    const timeZone = campusZone();
+    const when = thisEvening(timeZone);
+    return {
+      title: "",
+      category: selectedCategory ?? defaultCategory(categories),
+      when,
+      timeZone,
+      repeat: noRepeat(when.startDate),
+      location: "",
+      description: "",
+      link: "",
+      tags: [],
+    };
+  }
+  const timeZone = event.event_timezone ?? "America/New_York";
+  const when = whenOf(event, timeZone);
+  return {
+    title: event.title,
+    when,
+    timeZone,
+    repeat: event.recurrence_rule
+      ? fromRule(event.recurrence_rule, when.startDate, timeZone)
+      : noRepeat(when.startDate),
+    location: event.location,
+    description: event.description ?? "",
+    link: hasPage(event) ? event.source_url! : "",
+    tags: tags.map((tag) => tag.name.toLowerCase()),
   };
+}
 
-  const [dateError, setDateError] = useState(false);
-  const [startError, setStartError] = useState(false);
-  const [endError, setEndError] = useState("");
+const withScheme = (link: string) =>
+  !link || /^https?:\/\//i.test(link) ? link : `https://${link}`;
 
-  const reset = () => {
-    setSelectedEventType("");
-    setTitle("");
-    setLocation("");
-    setSourceURL("");
-    setDescription("");
-    setDate(null);
-    setStartTime(null);
-    setEndTime(null);
-    setAllDay(false);
-    setRepeat("none");
-    setInterval(1);
-    setFrequency("week");
-    // the rest of the recurrence settings
-    setRequireRegistration(false);
-    setHost("");
-    setCourse(selectedCategory.organization_name);
-    setCourseNum("");
-    setCourseName("");
-    setInstructors([]);
-    setInstructorStr("");
-    setSelectedTags([]);
-  };
-
-  const validate = () => {
-    const isEventTypeInvalid = !selectedEventType;
-    const isCourseInvalid = selectedEventType === "Academic" && course === "none";
-    const isTitleInvalid = !title.trim();
-    const isDateInvalid = !date;
-    const isStartInvalid = !allDay && !startTime;
-    const newEndError = allDay
-      ? ""
-      : !endTime
-        ? "End time is required"
-        : startTime && endTime.format("HH:mm") < startTime.format("HH:mm")
-          ? "End time is before the start"
-          : "";
-    const isLocationInvalid = !location.trim();
-
-    setEventTypeError(isEventTypeInvalid);
-    setCourseError(isCourseInvalid);
-    setTitleError(isTitleInvalid);
-    setDateError(isDateInvalid);
-    setStartError(isStartInvalid);
-    setEndError(newEndError);
-    setLocationError(isLocationInvalid);
-
-    return !(
-      isEventTypeInvalid ||
-      isCourseInvalid ||
-      isTitleInvalid ||
-      isDateInvalid ||
-      isStartInvalid ||
-      newEndError ||
-      isLocationInvalid
-    );
-  };
-
-  const handleSubmit = async () => {
-    if (!validate() || !date) return;
-    if (!isSignedIn) {
-      alert("Please sign in first.");
-      return;
+function repeatError(repeat: Repeat, startDate: string): string | undefined {
+  if (repeat.choice === "none") return;
+  if (startDate > lastPossibleDay()) return "Only events in the next 6 months can repeat.";
+  if (repeat.choice === "custom") {
+    const { interval, frequency, days } = repeat.custom;
+    const firstDay = new Date(startDate).getUTCDay();
+    if (!Number.isInteger(interval) || interval < 1) return "Say how often it repeats.";
+    if (frequency === "WEEKLY" && !days.includes(firstDay)) {
+      return `The first date is a ${DAYS[firstDay]}. Pick that day too, or change the date.`;
     }
+    if (repeat.ends === "after") {
+      return repeat.count >= 1 && repeat.count <= 200 ? undefined : "Choose 1 to 200 times.";
+    }
+  }
+  const until = untilOf(repeat, startDate);
+  if (!until) return "Choose a last date.";
+  if (until > lastPossibleDay()) return "Choose a last date in the next 6 months.";
+  if (until < startDate) return "The last date is before the first.";
+}
 
-    try {
-      const times = toEventTimes(date, startTime, endTime, allDay, timezone);
-      const payload: EventPayloadType = {
-        title: title,
-        description: description,
-        start_datetime: times.start.toISOString(),
-        end_datetime: times.end.toISOString(),
-        is_all_day: allDay,
-        event_timezone: timezone,
-        location: location,
-        source_url: sourceURL,
-        event_type:
-          selectedEventType in eventTypesDict
-            ? eventTypesDict[selectedEventType as keyof typeof eventTypesDict]
-            : "",
-        category_id: selectedCategory.id,
-        org_id: selectedCategory.org_id,
-        event_tags: selectedTags.map((tag) => tag.name),
+function check(draft: Draft, first: Draft, isNew: boolean) {
+  const { title, category, when, repeat, location, link } = draft;
+  const started = when.startDate && (when.allDay || when.startTime);
+  const moved = when.startDate !== first.when.startDate;
+  return {
+    title: title.trim() ? undefined : "Give it a title.",
+    host: category || !isNew ? undefined : "Choose who hosts it.",
+    start: started ? undefined : "Choose when it starts.",
+    end: !started
+      ? undefined
+      : !isComplete(when)
+        ? "Choose when it ends."
+        : endsBeforeStart(when)
+          ? "The end is before the start."
+          : undefined,
+    // A series that was fine until now is only checked again when it changes.
+    repeat:
+      started && repeat && (isNew || moved || repeat !== first.repeat)
+        ? repeatError(repeat, when.startDate)
+        : undefined,
+    location: location.trim() ? undefined : "Say where, or that it is online or to be announced.",
+    link:
+      !link.trim() || /^https?:\/\/[^\s/]+\.[^\s]+$/i.test(withScheme(link.trim()))
+        ? undefined
+        : "That is not a web address.",
+  };
+}
+
+/** Adds an event, or edits one. */
+export default function ModalEventForm(props: Props) {
+  const { event, onClose } = props;
+  const isNew = !event;
+  const { openDetails, openUploadLink, loadSaved } = useEventState();
+  const { reloadSchedule } = useUser();
+  const toast = useToast();
+
+  const [first] = useState(() => firstDraft(props));
+  const [draft, setDraft] = useState(first);
+  const [showErrors, setShowErrors] = useState(false);
+  const [status, setStatus] = useState<"editing" | "saving" | "failed">("editing");
+  // What to do once the person agrees to lose what they typed.
+  const [leaving, setLeaving] = useState<{ go: () => void } | null>(null);
+  const [details, setDetails] = useState<"closed" | "open" | "opened">(
+    first.description || first.link || first.tags.length > 0 ? "open" : "closed",
+  );
+  const form = useRef<HTMLFormElement>(null);
+
+  const set = (change: Partial<Draft>) => setDraft((prev) => ({ ...prev, ...change }));
+  const { when, timeZone, repeat } = draft;
+  const errors = check(draft, first, isNew);
+  const shown: Partial<typeof errors> = showErrors ? errors : {};
+  const whenIsValid = !errors.start && !errors.end;
+
+  const setStart = (change: { startDate?: string; startTime?: string }) =>
+    setDraft((prev) => {
+      const next = moveStart(prev.when, change);
+      return {
+        ...prev,
+        when: next,
+        repeat: prev.repeat && moveDays(prev.repeat, prev.when.startDate, next.startDate),
       };
+    });
 
-      if (selectedEventType === "Academic") {
-        payload.course_num = courseNum;
-        payload.course_name = courseName;
-        payload.instructors = instructors;
-      } else if (selectedEventType === "Career") {
-        payload.host = host;
-        payload.link = sourceURL;
-        payload.registration_required = requireRegistration;
-      } else if (selectedEventType === "Club") {
-        // Add any specific fields for Club events if needed
-      }
-
-      // add the recurrence settings
-      if (repeat !== "none") {
-        payload.recurrence = "RECURRING";
-
-        let recurrenceInput: RecurrenceInput;
-
-        if (repeat === "custom") {
-          // Use current state values
-          recurrenceInput = {
-            frequency: toRRuleFrequency(frequency),
-            interval,
-            selectedDays,
-            ends: toDBRecurrenceEnds(ends),
-            endDate: endDate ? dayjs(endDate).endOf("day").utc() : null,
-            occurrences,
-            startDatetime: payload.start_datetime ? dayjs(payload.start_datetime) : dayjs(),
-            eventId: -1,
-            nthWeek,
-          };
-        } else {
-          // Use computed local values for predefined repeat patterns
-          if (!date) throw new Error("Date is not defined");
-
-          let localFrequency: RecurrenceInput["frequency"] = "DAILY";
-          let localSelectedDays: number[] = [];
-          let localNthWeek: number | null = null;
-          const localInterval = 1;
-
-          if (repeat === "daily") {
-            localFrequency = "DAILY";
-            localSelectedDays = [0, 1, 2, 3, 4, 5, 6];
-          } else if (repeat === "weekly") {
-            localFrequency = "WEEKLY";
-            localSelectedDays = [date.day()];
-          } else if (repeat === "monthly_nth") {
-            localFrequency = "MONTHLY";
-            localSelectedDays = [date.day()];
-            localNthWeek = getNthDayOfWeekInMonth(date);
-          } else if (repeat === "monthly_last") {
-            localFrequency = "MONTHLY";
-            localSelectedDays = [date.day()];
-            localNthWeek = -1;
-          } else if (repeat === "yearly") {
-            localFrequency = "YEARLY";
-          } else if (repeat === "weekdays") {
-            localFrequency = "WEEKLY";
-            localSelectedDays = [1, 2, 3, 4, 5];
-          }
-
-          recurrenceInput = {
-            frequency: localFrequency,
-            interval: localInterval,
-            selectedDays: localSelectedDays,
-            ends: "never",
-            endDate: null,
-            occurrences: 0,
-            startDatetime: payload.start_datetime ? dayjs(payload.start_datetime) : dayjs(),
-            eventId: -1,
-            nthWeek: localNthWeek,
-          };
-        }
-
-        const { dbRecurrence, summary } = formatRecurrence(recurrenceInput);
-
-        payload.recurrence_data = dbRecurrence;
-        setCustomRecurrenceSummary(summary);
-
-        // call endpoint to create a recurring event
-      } else {
-        payload.recurrence = "ONETIME";
-        // call endpoint to create a one-time event
-      }
-
-      const res = await createEvent(payload);
-
-      if (res.status === 201) {
-        alert("Event created successfully!");
-        onClose(); // [ok] only close modal if backend call succeeds
-      } else {
-        alert("Something went wrong while submitting.");
-      }
-    } catch (err) {
-      console.error("Submission error:", err);
-      alert("Failed to submit. Please try again.");
-    }
+  const leave = (go: () => void) => {
+    if (status === "saving") return;
+    if (JSON.stringify(draft) === JSON.stringify(first)) go();
+    else setLeaving({ go });
   };
 
-  useEffect(() => {
-    const fetchTags = async () => {
-      try {
-        const tags = await fetchAllTags(); // e.g. [{ id: "1", name: "computer science" }, ...]
-        setPredefinedTags(
-          tags.map((tag) => ({
-            id: tag.id,
-            name: tag.name.toLowerCase(),
-          })),
-        );
-      } catch (err) {
-        console.error("Failed to fetch tags", err);
-      }
+  const save = async () => {
+    const instants = toInstants(when, timeZone);
+    const fields = {
+      title: draft.title.trim(),
+      ...instants,
+      is_all_day: when.allDay,
+      event_timezone: timeZone,
+      location: draft.location.trim(),
+      description: draft.description.trim(),
     };
+    const link = withScheme(draft.link.trim());
+    const rule =
+      repeat && repeat.choice !== "none" ? toRule(repeat, when.startDate, timeZone) : null;
 
-    const fetchCourses = async () => {
-      try {
-        const data: CourseOption[] = await getCourseOrgs();
-
-        // Sort by course number, which is a string in the format "15-112"
-        data.sort((a, b) => {
-          return a.number.localeCompare(b.number);
-        }); // Sorts in ascending order
-
-        setCourses(data);
-      } catch (err) {
-        console.error("Failed to fetch courses:", err);
-      }
-    };
-
-    void fetchTags();
-
-    if (selectedEventType === "Academic") {
-      void fetchCourses();
-      const firstWord = selectedCategory.organization_name.split(" ")[0];
-      const potentialCourseNum = firstWord == null || firstWord === "" ? "none" : firstWord;
-      const match = /\d\d-\d\d\d/.exec(potentialCourseNum);
-
-      if (match) {
-        setCourse(selectedCategory.organization_name);
-        setCourseNum(potentialCourseNum);
-        setCourseName(selectedCategory.organization_name.split(" ").slice(1).join(" "));
-      }
+    if (isNew) {
+      const { event_id } = await createEvent({
+        ...fields,
+        source_url: link,
+        org_id: draft.category!.org_id,
+        category_id: draft.category!.id,
+        event_tags: draft.tags,
+        ...(rule
+          ? {
+              recurrence: "RECURRING",
+              recurrence_data: { ...rule, start_datetime: instants.start_datetime },
+            }
+          : { recurrence: "ONETIME" }),
+      });
+      return event_id;
     }
-  }, [selectedEventType]);
 
-  if (!show || !selectedCategory || !isSignedIn) return null;
-
-  const handleInstructorChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const value = e.target.value;
-    const instructorsList = value.split(",").map((name) => name.trim());
-    setInstructors(instructorsList);
-    setInstructorStr(value);
+    const rescheduled =
+      JSON.stringify([when, timeZone]) !== JSON.stringify([first.when, first.timeZone]);
+    await updateEvent(event.id, {
+      // An imported event keeps the link to its feed.
+      updated_event: { ...fields, ...(draft.link !== first.link && { source_url: link }) },
+      updated_tags: draft.tags.map((name) => ({ name })),
+      ...(repeat && (repeat !== first.repeat || rescheduled) && { updated_recurrence: rule }),
+    });
+    return event.id;
   };
 
-  const handleCustomRecurrenceChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const value = e.target.value;
-    setRepeat(value);
-    if (value === "custom") {
-      setShowCustomRecurrence(true); // <-- show modal when "Custom..." selected
-    } else {
-      setShowCustomRecurrence(false);
-      // Reset recurrence settings if not custom
-    }
-  };
-
-  const onCustomRecurrenceClose = () => {
-    if (!date) {
-      setDateError(true);
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (Object.values(errors).some(Boolean)) {
+      flushSync(() => setShowErrors(true));
+      form.current?.querySelector<HTMLElement>("[aria-invalid]")?.focus();
       return;
     }
-
-    const current: RecurrenceInput = {
-      frequency: toRRuleFrequency(frequency),
-      interval,
-      selectedDays,
-      ends: toDBRecurrenceEnds(ends),
-      endDate,
-      occurrences,
-      startDatetime: date ?? dayjs(), // fallback
-      eventId: -1, // placeholder
-      nthWeek,
-    };
-
-    const { dbRecurrence, summary } = formatRecurrence(current);
-    setCustomRecurrenceSummary(summary);
-
-    setShowCustomRecurrence(false);
+    setStatus("saving");
+    try {
+      const id = await save();
+      onClose();
+      void reloadSchedule();
+      if (!isNew) void loadSaved();
+      toast({
+        message: isNew ? "Event added" : "Event saved",
+        action: { label: "View", onClick: () => openDetails(id) },
+      });
+    } catch (err) {
+      console.error("Failed to save the event:", err);
+      setStatus("failed");
+    }
   };
+
+  const submitLabel = isNew ? "Add event" : "Save";
+  const footer = leaving ? (
+    <>
+      <p className="mr-auto self-center text-sm">
+        {isNew ? "Discard this event?" : "Discard your changes?"}
+      </p>
+      <Button autoFocus onClick={() => setLeaving(null)}>
+        Keep editing
+      </Button>
+      <Button variant="danger" onClick={leaving.go}>
+        Discard
+      </Button>
+    </>
+  ) : (
+    <>
+      {status === "failed" ? (
+        <p role="alert" className="mr-auto self-center text-[13px] text-danger-text">
+          Could not {isNew ? "add" : "save"} the event. Try again.
+        </p>
+      ) : (
+        isNew && (
+          <Button
+            variant="quiet"
+            className="-ml-3.5 mr-auto"
+            onClick={() =>
+              leave(() => {
+                onClose();
+                openUploadLink(draft.category);
+              })
+            }
+          >
+            Import calendar
+          </Button>
+        )
+      )}
+      <Button onClick={() => leave(onClose)}>Cancel</Button>
+      <Button variant="primary" type="submit" form="event-form" disabled={status === "saving"}>
+        {submitLabel}
+      </Button>
+    </>
+  );
 
   return (
-    <Modal show={show} onClose={onClose}>
-      {/* <>
-       
-      <div
-        className="fixed inset-0 bg-black bg-opacity-40 z-40"
-        onClick={onClose}
-      />
-
-       
-      <div
-        className="fixed inset-0 z-50 flex items-center justify-center"
-        onClick={onClose}
+    <Modal
+      show
+      onClose={() => leave(onClose)}
+      title={isNew ? "Add event" : "Edit event"}
+      footer={footer}
+    >
+      <form
+        id="event-form"
+        ref={form}
+        noValidate
+        className="flex flex-col gap-4"
+        onSubmit={(e) => void submit(e)}
       >
-        <div
-          ref={containerRef}
-          className="bg-white dark:bg-gray-900 p-6 rounded-xl shadow-xl max-w-xl w-full max-h-[90vh] overflow-auto relative"
-          onClick={(e) => e.stopPropagation()}
-        > */}
-      <h2 className="text-xl font-semibold mb-4">
-        Upload to {selectedCategory.organization_name} - {selectedCategory.name}
-      </h2>
+        {event?.recurrence_rule && (
+          <p className="text-[13px] text-muted">
+            This event repeats. What you change here changes on all of its dates, past ones too.
+          </p>
+        )}
+        {event?.calendar_source_id && (
+          <p className="text-[13px] text-muted">
+            This event was imported from a calendar. Importing that calendar again can undo your
+            changes.
+          </p>
+        )}
 
-      {categories.length > 1 && (
-        <TextField
-          select
-          label="Category"
-          fullWidth
-          size="small"
-          sx={{ mb: 2 }}
-          value={selectedCategory.id}
-          onChange={(e) => {
-            const category = categories.find((c) => c.id === Number(e.target.value));
-            if (category) setSelectedCategory(category);
-          }}
-        >
-          {categories.map((category) => (
-            <MenuItem key={category.id} value={category.id}>
-              {category.name}
-            </MenuItem>
-          ))}
-        </TextField>
-      )}
-
-      {/* Event Type */}
-      <div className="flex space-x-2 mb-3">
-        {["Academic", "Career", "Club"].map((eventType) => (
-          <button
-            key={eventType}
-            className={`px-3 py-1 rounded text-sm text-gray-900 ${
-              eventType === selectedEventType ? "bg-blue-400" : "bg-blue-200"
-            }`}
-            onClick={() => setSelectedEventType(eventType)}
-          >
-            {eventType}
-          </button>
-        ))}
-      </div>
-
-      {eventTypeError && <p className="text-red-500 text-sm mb-4">Please select an event type.</p>}
-
-      {/* Title */}
-      <TextField
-        label="Event Title"
-        variant="standard"
-        required
-        fullWidth
-        size="medium"
-        value={title}
-        onChange={(e) => {
-          setTitle(e.target.value);
-          if (titleError) setTitleError(false); // clear error on change
-        }}
-        error={titleError}
-        helperText={titleError ? "Title is required" : ""}
-        className="mb-6"
-      />
-
-      {/* time zone */}
-      <FormControl variant="standard" fullWidth>
-        <InputLabel
-          shrink={false}
-          sx={{
-            color: "text.secondary",
-            fontWeight: 500,
-            fontSize: "0.875rem", // Small text (14px)
-            "&.Mui-focused": { color: "grey" },
-          }}
-        >
-          {timezone}
-        </InputLabel>
-
-        <Select
-          value={timezone}
-          onChange={(e) => setTimezone(e.target.value)}
-          disableUnderline
-          displayEmpty
-          sx={{
-            color: "text.secondary",
-            fontWeight: 500,
-            fontSize: "0.875rem", // Small text (14px)
-            "& .MuiSelect-icon": {
-              color: "grey",
-            },
-            "& fieldset": {
-              border: "none",
-            },
-            "& .MuiOutlinedInput-notchedOutline": {
-              border: "none",
-            },
-          }}
-          renderValue={(selected) => selected || "Timezone"}
-        >
-          {timezones.map((tz) => (
-            <MenuItem key={tz} value={tz}>
-              {tz}
-            </MenuItem>
-          ))}
-        </Select>
-      </FormControl>
-
-      {/* Date & Time */}
-      <LocalizationProvider dateAdapter={AdapterDayjs}>
-        <Box
-          display="flex"
-          flexWrap={{ xs: "wrap", sm: "nowrap" }}
-          alignItems="flex-start"
-          columnGap={{ xs: 1, sm: 2 }}
-          rowGap={2}
-          mt={2}
-        >
-          <DatePicker
-            label="Date"
-            sx={{ flex: { xs: "1 1 100%", sm: 1 } }}
-            value={date}
-            onChange={(newDate: Dayjs | null) => {
-              setDate(newDate);
-              setDateError(false);
-            }}
-            slotProps={{
-              textField: {
-                required: true,
-                error: dateError,
-                helperText: dateError ? "Date is required" : "",
-              },
-            }}
-          />
-
-          <TimePicker
-            sx={{ flex: 1 }}
-            label="Start Time"
-            value={startTime}
-            onChange={(newTime: Dayjs | null) => {
-              setStartTime(newTime);
-              setStartError(false);
-            }}
-            disabled={allDay}
-            slotProps={{
-              textField: {
-                required: !allDay,
-                error: startError,
-                helperText: startError ? "Start time is required" : "",
-              },
-            }}
-          />
-
-          <Typography mt={2}>-</Typography>
-
-          <TimePicker
-            sx={{ flex: 1 }}
-            label="End Time"
-            value={endTime}
-            onChange={(newTime: Dayjs | null) => {
-              setEndTime(newTime);
-              setEndError("");
-            }}
-            disabled={allDay}
-            slotProps={{
-              textField: {
-                required: !allDay,
-                error: !!endError,
-                helperText: endError,
-              },
-            }}
-          />
-        </Box>
-
-        <Box display="flex" alignItems="center" gap={2} mb={2}>
-          <FormControlLabel
-            control={<Checkbox checked={allDay} onChange={(e) => setAllDay(e.target.checked)} />}
-            label="All day"
-          />
-
-          {selectedEventType == "Career" && (
-            <FormControlLabel
-              control={
-                <Checkbox
-                  checked={requireRegistration}
-                  onChange={(e) => setRequireRegistration(e.target.checked)}
-                />
-              }
-              label="Require registration"
+        <Field label="Title" error={shown.title}>
+          {(control) => (
+            <input
+              {...control}
+              data-autofocus
+              className={inputClass}
+              value={draft.title}
+              onChange={(e) => set({ title: e.target.value })}
             />
           )}
-        </Box>
+        </Field>
 
-        <FormControl fullWidth sx={{ mb: 2 }}>
-          <InputLabel>Repeats</InputLabel>
-          <Select
-            value={repeat}
-            label="Repeats"
-
-            onChange={(e) => {
-              const value = e.target.value;
-              setRepeat(value);
-              if (value === "custom") {
-                setShowCustomRecurrence(true); // <-- show modal when "Custom..." selected
-              }
-            }}
-            size="small"
-          >
-            {recurrenceOptions
-              .filter((option) => !option.hidden)
-              .map((option) => (
-                <MenuItem
-                  key={option.value}
-                  value={option.value}
-                  onClick={() => {
-                    if (option.value === "custom" && repeat === "custom") {
-                      setShowCustomRecurrence(true);
-                    }
-                  }}
-                >
-                  {option.label}
-                </MenuItem>
-              ))}
-          </Select>
-        </FormControl>
-      </LocalizationProvider>
-
-      {/* Course */}
-      {selectedEventType === "Academic" && (
-        <FormControl fullWidth sx={{ mb: 2 }}>
-          {/* <InputLabel>Course</InputLabel>
-              <Select
-                value={course}
-                label="Course"
-                onChange={(e) => handleCourseChange(e)}
-                size="small"
-                required={selectedEventType === "Academic"}
-                error={courseError}
-              >
-                <MenuItem value="none">xx-xxx: course_name</MenuItem>
-                {courses.map((c) => (
-                    <MenuItem key={c} value={c}>
-                      {c}
-                    </MenuItem>
-                  ))}
-              </Select> */}
-          <Autocomplete
-            fullWidth
-            size="small"
-            options={courses}
-            getOptionLabel={(option) => option.label}
-            isOptionEqualToValue={(option, value) => option.id === value.id}
-            value={courses.find((c) => c.label === course) ?? null}
-            onChange={(event, newValue) => {
-              if (newValue) {
-                setCourse(newValue.label);
-                setCourseNum(newValue.number);
-                setCourseName(newValue.title);
-                setCourseError(false);
-              } else {
-                setCourse("none");
-                setCourseNum("");
-                setCourseName("");
-                setCourseError(true);
-              }
-            }}
-            renderInput={(params) => (
-              <TextField
-                {...params}
-                label="Course"
-                required
-                error={courseError}
-                helperText={courseError ? "Please select a course." : ""}
-              />
-            )}
-            filterOptions={(options, state) => {
-              const input = state.inputValue.toLowerCase();
-              return options.filter(
-                (option) =>
-                  option.number.toLowerCase().includes(input) ||
-                  option.title.toLowerCase().includes(input),
-              );
-            }}
+        {props.categories ? (
+          <HostFields
+            categories={props.categories}
+            value={draft.category}
+            onChange={(category) => set({ category })}
+            error={shown.host}
           />
-
-          {courseError && <p className="text-red-500 text-xs mt-1 ml-4">Please select a course.</p>}
-        </FormControl>
-      )}
-
-      {/* Instructors */}
-      {selectedEventType === "Academic" && (
-        <TextField
-          label="Add Instructors (separate names by ,)"
-          variant="outlined"
-          fullWidth
-          value={instructorStr}
-          onChange={handleInstructorChange}
-          // need to add error message if wrong format
-          size="small"
-          sx={{ mb: 2 }}
-        />
-      )}
-
-      {/* Location */}
-      <TextField
-        label="Add location"
-        variant="outlined"
-        required
-        fullWidth
-        value={location}
-        onChange={(e) => {
-          setLocation(e.target.value);
-          if (locationError) setLocationError(false); // clear error on change
-        }}
-        error={locationError}
-        helperText={locationError ? "Location is required" : ""}
-        className="my-4"
-        size="small"
-      />
-
-      {/* Source URL */}
-      <TextField
-        label="Add Source/Registration URL"
-        variant="outlined"
-        sx={{ mb: 2, mt: 2 }}
-        required={requireRegistration} // Only required for Career
-        fullWidth
-        size="small"
-        value={sourceURL}
-        onChange={(e) => {
-          setSourceURL(e.target.value);
-          if (sourceURLError) setSourceURLError(false);
-        }}
-        error={requireRegistration && sourceURLError}
-        helperText={
-          requireRegistration && sourceURLError
-            ? "Source URL is required if registration is required"
-            : ""
-        }
-      />
-
-      {/* Host */}
-      {selectedEventType === "Career" && (
-        <TextField
-          label="Add host"
-          variant="outlined"
-          fullWidth
-          size="small"
-          value={host}
-          sx={{ mb: 2 }}
-          onChange={(e) => {
-            setHost(e.target.value);
-          }}
-        />
-      )}
-
-      {/* Tags */}
-      <Autocomplete
-        multiple
-        freeSolo
-        options={predefinedTags}
-        getOptionLabel={(option) => (typeof option === "string" ? option : option.name)}
-        filterSelectedOptions
-        size="small"
-        value={selectedTags}
-        onChange={(event, newValue) => {
-          const normalized = newValue.map((tag) =>
-            typeof tag === "string"
-              ? { name: tag.toLowerCase() }
-              : { ...tag, name: tag.name.toLowerCase() },
-          );
-          setSelectedTags(normalized);
-        }}
-        renderTags={(value, getTagProps) =>
-          value.map((option: Tag, index: number) => {
-            const tagProps = getTagProps({ index });
-            const { key, ...rest } = tagProps;
-
-            return (
-              <Chip
-                key={key} // explicitly pass the key
-                label={option.name}
-                variant="outlined"
-                {...rest} // spread the remaining props
-              />
-            );
-          })
-        }
-        renderInput={(params) => (
-          <TextField
-            {...params}
-            variant="outlined"
-            label="Tags"
-            placeholder="Add or select a tag"
-          />
+        ) : (
+          <div className="text-sm">
+            <p className="mb-1.5 font-medium">Host</p>
+            <p>{event!.org}</p>
+          </div>
         )}
-        sx={{ mb: 2 }}
-      />
 
-      {/* Description */}
-      <TextField
-        label="Add description"
-        variant="outlined"
-        fullWidth
-        size="small"
-        value={description}
-        sx={{ mb: 2 }}
-        onChange={(e) => {
-          setDescription(e.target.value);
-        }}
-      />
+        <Field label={event?.recurrence_rule ? "First date starts" : "Starts"} error={shown.start}>
+          {(control) => (
+            <div className="flex gap-2">
+              <input
+                {...control}
+                type="date"
+                className={inputClass}
+                value={when.startDate}
+                onChange={(e) => setStart({ startDate: e.target.value })}
+              />
+              {!when.allDay && (
+                <input
+                  type="time"
+                  aria-label="Start time"
+                  className={inputClass}
+                  value={when.startTime}
+                  onChange={(e) => setStart({ startTime: e.target.value })}
+                />
+              )}
+            </div>
+          )}
+        </Field>
 
-      {/* Custom Recurrence Modal */}
-      {showCustomRecurrence && (
-        <CustomRecurrenceModal
-          open={showCustomRecurrence}
-          onClose={onCustomRecurrenceClose}
-          interval={interval}
-          setInterval={setInterval}
-          frequency={frequency}
-          setFrequency={setFrequency}
-          selectedDays={selectedDays}
-          toggleDay={toggleDay}
-          ends={ends}
-          setEnds={setEnds}
-          endDate={endDate}
-          setEndDate={setEndDate}
-          occurrences={occurrences}
-          setOccurrences={setOccurrences}
-        />
-      )}
-
-      {/* Buttons */}
-      <div className="flex justify-end gap-4">
-        <button
-          className="px-4 py-2 bg-gray-300 text-gray-700 rounded-md hover:bg-gray-400 dark:bg-gray-700 dark:text-white dark:hover:bg-gray-600"
-          onClick={reset}
+        <Field
+          label="Ends"
+          error={shown.end}
+          hint={
+            whenIsValid &&
+            formatTimeRange(
+              toInstants(when, timeZone).start_datetime,
+              toInstants(when, timeZone).end_datetime,
+              timeZone,
+              when.allDay,
+            )
+          }
         >
-          Reset
-        </button>
+          {(control) => (
+            <div className="flex gap-2">
+              <input
+                {...control}
+                type="date"
+                className={inputClass}
+                min={when.startDate}
+                value={when.endDate}
+                onChange={(e) => set({ when: moveEndDate(when, e.target.value) })}
+              />
+              {!when.allDay && (
+                <input
+                  type="time"
+                  aria-label="End time"
+                  className={inputClass}
+                  value={when.endTime}
+                  onChange={(e) => set({ when: moveEndTime(when, e.target.value) })}
+                />
+              )}
+            </div>
+          )}
+        </Field>
 
-        <button
-          className="px-4 py-2 bg-gray-300 text-gray-700 rounded-md hover:bg-gray-400 dark:bg-gray-700 dark:text-white dark:hover:bg-gray-600"
-          onClick={() => {
-            void handleSubmit();
-          }}
-        >
-          Continue
-        </button>
-      </div>
+        <label className="flex items-center gap-2 self-start text-sm">
+          <input
+            type="checkbox"
+            className="h-4 w-4 accent-ink"
+            checked={when.allDay}
+            onChange={(e) => set({ when: setAllDay(when, e.target.checked) })}
+          />
+          All day
+        </label>
 
-      {/* Close Button */}
-      {/* <button
-            onClick={onClose}
-            className="absolute top-3 right-3 text-gray-400 hover:text-gray-700 dark:hover:text-white"
+        {repeat ? (
+          when.startDate && (
+            <RepeatFields
+              repeat={repeat}
+              startDate={when.startDate}
+              onChange={(next) => set({ repeat: next })}
+              error={shown.repeat}
+            />
+          )
+        ) : (
+          <p className="text-[13px] text-muted">
+            It repeats in a way that can only be changed in the calendar it came from.
+          </p>
+        )}
+        {event?.recurrence_rule && repeat?.choice === "none" && (
+          <p className="-mt-2 text-[13px] text-muted">Only the first date stays.</p>
+        )}
+
+        <Field label="Where" error={shown.location}>
+          {(control) => (
+            <input
+              {...control}
+              className={inputClass}
+              placeholder="DH 2210"
+              value={draft.location}
+              onChange={(e) => set({ location: e.target.value })}
+            />
+          )}
+        </Field>
+
+        {details === "closed" ? (
+          <Button
+            variant="quiet"
+            className="-ml-3.5 self-start"
+            onClick={() => setDetails("opened")}
           >
-            &times;
-          </button> */}
-      {/* </div>
-      </div>
-    </> */}
+            <FiPlus aria-hidden size={16} />
+            Description, link, tags
+          </Button>
+        ) : (
+          <>
+            <Field label="Description">
+              {(control) => (
+                <textarea
+                  {...control}
+                  autoFocus={details === "opened"}
+                  rows={4}
+                  className={inputClass}
+                  value={draft.description}
+                  onChange={(e) => set({ description: e.target.value })}
+                />
+              )}
+            </Field>
+            <Field label="Registration link" error={shown.link}>
+              {(control) => (
+                <input
+                  {...control}
+                  type="url"
+                  className={inputClass}
+                  value={draft.link}
+                  onChange={(e) => set({ link: e.target.value })}
+                />
+              )}
+            </Field>
+            <TagInput tags={draft.tags} onChange={(tags) => set({ tags })} />
+            <Field label="Time zone">
+              {(control) => (
+                <select
+                  {...control}
+                  className={inputClass}
+                  value={timeZone}
+                  onChange={(e) => set({ timeZone: e.target.value })}
+                >
+                  {[...CAMPUS_ZONES].map(([zone, city]) => (
+                    <option key={zone} value={zone}>
+                      {city}
+                    </option>
+                  ))}
+                  <optgroup label="Elsewhere">
+                    {Intl.supportedValuesOf("timeZone")
+                      .filter((zone) => !CAMPUS_ZONES.has(zone))
+                      .map((zone) => (
+                        <option key={zone} value={zone}>
+                          {zone.replaceAll("_", " ")}
+                        </option>
+                      ))}
+                  </optgroup>
+                </select>
+              )}
+            </Field>
+          </>
+        )}
+      </form>
     </Modal>
   );
 }

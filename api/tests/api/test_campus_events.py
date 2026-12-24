@@ -1,0 +1,135 @@
+"""GET /api/events/campus, against Postgres because its days are campus days."""
+
+from datetime import datetime, time, timedelta
+from zoneinfo import ZoneInfo
+
+import pytest
+from sqlalchemy.orm import sessionmaker
+
+from app.api.events import CAMPUS_EVENTS_PER_DAY, FULL_WEEK
+from tests.api.conftest import ALICE
+
+CAMPUS = ZoneInfo("America/New_York")
+TODAY = datetime.now(CAMPUS).date()
+
+
+@pytest.fixture
+def session_factory(engine):
+    connection = engine.connect()
+    transaction = connection.begin()
+    yield sessionmaker(bind=connection, join_transaction_mode="create_savepoint")
+    transaction.rollback()
+    connection.close()
+
+
+@pytest.fixture
+def club(org_factory):
+    return org_factory(name="Origami Club", type="CLUB")
+
+
+@pytest.fixture
+def add(db, club, event_factory, occurrence_factory):
+    def add(title, day, hour=12, org=None, **kwargs):
+        start = datetime.combine(TODAY + timedelta(days=day), time(hour), CAMPUS)
+        event = event_factory(
+            org=org or club, title=title, start_datetime=start, **kwargs
+        )
+        occurrence_factory(event.id, start)
+        db.commit()
+
+    return add
+
+
+@pytest.fixture
+def campus(client):
+    def get(**kwargs):
+        response = client.get("/api/events/campus", **kwargs)
+        assert response.status_code == 200
+        return response.get_json()
+
+    return get
+
+
+def titles(body):
+    return [event["title"] for event in body["events"]]
+
+
+def test_anyone_gets_only_what_the_page_shows(client, add, club):
+    add("Folding night", 1, description="Bring paper", source_url="https://x.test")
+
+    response = client.get("/api/events/campus")
+
+    [event] = response.get_json()["events"]
+    assert set(event) == {
+        "title",
+        "start_datetime",
+        "end_datetime",
+        "is_all_day",
+        "event_timezone",
+        "location",
+        "org_id",
+        "org",
+    }
+    assert (event["org"], event["org_id"]) == ("Origami Club", club.id)
+    assert response.headers["Cache-Control"] == "public, max-age=600"
+
+
+def test_the_answer_is_the_same_when_signed_in(campus, add, bearer):
+    add("Folding night", 1)
+    assert campus(headers=bearer(**ALICE)) == campus()
+
+
+def test_no_classes_past_events_or_switched_off_calendars(
+    db, campus, add, club, org_factory, category_factory, calendar_source_factory
+):
+    add("Lecture", 1, org=org_factory(name="15-122 Imperative", type="COURSE"))
+    add("Yesterday", -1)
+    source = calendar_source_factory(
+        org=club, category=category_factory(org_id=club.id)
+    )
+    source.active = False
+    add("Switched off", 1, calendar_source_id=source.id)
+    add("Folding night", 2)
+
+    assert titles(campus()) == ["Folding night"]
+
+
+def test_a_quiet_week_gives_way_to_the_next_full_one(campus, add):
+    add("Lonely", 1)
+    for n in range(FULL_WEEK):
+        add(f"Busy {n}", 14 + n % 7)
+        add(f"Later {n}", 21 + n % 7)
+
+    body = campus()
+
+    assert body["start"] == (TODAY + timedelta(days=14)).isoformat()
+    assert len(body["events"]) == FULL_WEEK
+    assert all(title.startswith("Busy") for title in titles(body))
+
+
+def test_the_fullest_week_when_none_is_full(campus, add):
+    add("One", 1)
+    add("Two", 8)
+    add("Three", 9)
+
+    body = campus()
+
+    assert body["start"] == (TODAY + timedelta(days=7)).isoformat()
+    assert titles(body) == ["Two", "Three"]
+
+
+def test_nothing_scheduled(campus):
+    assert campus() == {"start": TODAY.isoformat(), "events": []}
+
+
+def test_a_day_is_capped_and_late_evening_stays_on_its_campus_day(campus, add):
+    for n in range(CAMPUS_EVENTS_PER_DAY + 3):
+        add(f"Event {n}", 1, hour=10 + n)
+    add("Late", 2, hour=23)
+    for n in range(FULL_WEEK):
+        add(f"Rest {n}", 3 + n % 4)
+
+    shown = titles(campus())
+
+    assert len([t for t in shown if t.startswith("Event")]) == CAMPUS_EVENTS_PER_DAY
+    assert "Late" in shown

@@ -1,4 +1,4 @@
-"""Editing an event changes what the calendar shows. Runs on Postgres: SQLite has no arrays or timezone-aware datetimes."""
+"""Adding or editing an event changes what the calendar shows. Runs on Postgres: SQLite has no arrays or timezone-aware datetimes."""
 
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
@@ -9,6 +9,7 @@ from sqlalchemy.orm import sessionmaker
 from app.models.event_occurrence import regenerate_event_occurrences_by_event_ids
 from app.models.models import (
     Category,
+    Event,
     EventOccurrence,
     EventOverride,
     Organization,
@@ -446,3 +447,103 @@ def test_rejected_edit_changes_nothing(
     assert resp.status_code == 400
     assert message in resp.get_json()["error"]
     assert shown(event_id) == before
+
+
+@pytest.fixture
+def create(client, world, bearer):
+    def _create(start, end, **fields):
+        return client.post(
+            "/api/events/create_event",
+            json={
+                "org_id": world["org1"],
+                "category_id": world["cat1"],
+                "title": "Movie night",
+                "location": "McConomy",
+                "start_datetime": _iso(start),
+                "end_datetime": _iso(end),
+                "event_timezone": "America/New_York",
+                "recurrence": "ONETIME",
+                **fields,
+            },
+            headers=bearer(**BOB),
+        )
+
+    return _create
+
+
+def _weekly(start, **rule):
+    return {
+        "recurrence": "RECURRING",
+        "recurrence_data": {
+            "frequency": "WEEKLY",
+            "interval": 1,
+            "by_day": ["MO"],
+            "start_datetime": _iso(start),
+            **rule,
+        },
+    }
+
+
+def test_create_past_midnight(create, shown):
+    late = START.replace(hour=22)
+
+    resp = create(late, late + timedelta(hours=4))
+
+    assert resp.status_code == 201, resp.get_json()
+    assert shown(resp.get_json()["event_id"]) == [
+        ("03-01 22:00", 240, "Movie night", "McConomy")
+    ]
+
+
+def test_create_refuses_an_end_before_the_start(create, db):
+    before = db.query(Event).count()
+
+    resp = create(START, START - timedelta(hours=1))
+
+    assert resp.status_code == 400
+    assert "before" in resp.get_json()["error"]
+    assert db.query(Event).count() == before
+
+
+def test_create_refuses_a_series_without_dates(create, db):
+    before = db.query(Event).count()
+
+    resp = create(
+        START,
+        START + timedelta(hours=1),
+        **_weekly(START, until=_iso(START - timedelta(days=1))),
+    )
+
+    assert resp.status_code == 400
+    assert db.query(Event).count() == before
+
+
+def test_the_host_decides_the_event_type(create, db, world):
+    event_id = create(START, START + timedelta(hours=1)).get_json()["event_id"]
+    assert db.get(Event, event_id).event_type == "CLUB"
+
+    db.get(Organization, world["org1"]).type = "COURSE"
+    db.commit()
+    event_id = create(START, START + timedelta(hours=2)).get_json()["event_id"]
+    assert db.get(Event, event_id).event_type == "ACADEMIC"
+
+
+def test_change_how_an_event_repeats(client, create, patch, shown):
+    end = START + timedelta(hours=1)
+    until = _iso(START + timedelta(weeks=2, hours=5))
+    event_id = create(START, end, **_weekly(START, until=until)).get_json()["event_id"]
+    assert _dates(shown(event_id)) == ["03-01 10:00", "03-08 10:00", "03-15 10:00"]
+
+    rule = client.get(f"/api/events/{event_id}").get_json()["recurrence_rule"]
+    assert (rule["frequency"], rule["interval"]) == ("WEEKLY", 1)
+    assert rule["by_day"] == ["MO"]
+    assert datetime.fromisoformat(rule["until"]) == START + timedelta(weeks=2, hours=5)
+
+    patch(event_id, {"title": "x"}, updated_recurrence={**rule, "interval": 2})
+    assert _dates(shown(event_id)) == ["03-01 10:00", "03-15 10:00"]
+
+    resp = patch(event_id, {"title": "x"}, updated_recurrence=None)
+    assert resp.status_code == 200, resp.get_json()
+    assert _dates(shown(event_id)) == ["03-01 10:00"]
+    event = client.get(f"/api/events/{event_id}").get_json()
+    assert event["recurrence_rule"] is None

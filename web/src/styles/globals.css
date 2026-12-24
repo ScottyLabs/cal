@@ -2,53 +2,88 @@
 @tailwind components;
 @tailwind utilities;
 
-/* darkmode for overriding FullCalendar styles */
-.dark .fc-col-header {
-  background-color: #374151; /* Tailwind gray-700 */
-  color: #e5e7eb; /* Tailwind gray-200 */
+@layer base {
+  :root {
+    color-scheme: light;
+    --surface: 255 255 255;
+    --raised: 255 255 255;
+    --fill: 245 245 245;
+    --fill-strong: 234 234 234;
+    --line: 226 226 226;
+    --ink: 55 55 55;
+    --muted: 112 112 112;
+    --solid: 30 30 30;
+    --on-solid: 255 255 255;
+    --accent: 36 116 217;
+    --accent-hover: 29 99 188;
+    --accent-text: 31 103 196;
+    --danger: 196 33 62;
+    --danger-text: 196 33 62;
+  }
+
+  .dark {
+    color-scheme: dark;
+    --surface: 15 17 21;
+    --raised: 24 27 33;
+    --fill: 31 35 43;
+    --fill-strong: 43 48 58;
+    --line: 42 47 56;
+    --ink: 230 232 236;
+    --muted: 154 161 172;
+    --solid: 230 232 236;
+    --on-solid: 24 27 33;
+    --accent-text: 125 184 248;
+    --danger-text: 240 138 155;
+  }
+
+  body {
+    @apply bg-surface text-ink;
+  }
+
+  :focus-visible {
+    @apply outline-none ring-2 ring-accent ring-offset-2 ring-offset-surface;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
 }
 
 /* react-datepicker sets Helvetica Neue; body outranks its stylesheet, which loads after this one */
 body .react-datepicker {
+  @apply border-line bg-raised text-ink;
   font-family: inherit;
 }
 
-/* react-datepicker popup in dark mode */
-.dark .react-datepicker {
-  background-color: #1f2937; /* Tailwind gray-800 */
-  border-color: #4b5563; /* Tailwind gray-600 */
-  color: #e5e7eb;
+body .react-datepicker__header {
+  @apply border-line bg-raised;
 }
 
-.dark .react-datepicker__header {
-  background-color: #374151; /* Tailwind gray-700 */
-  border-bottom-color: #4b5563;
+body .react-datepicker__triangle {
+  display: none;
 }
 
-.dark .react-datepicker-popper[data-placement^="bottom"] .react-datepicker__triangle {
-  fill: #374151;
-  color: #374151;
-  stroke: #4b5563;
+body .react-datepicker__current-month,
+body .react-datepicker__day-name,
+body .react-datepicker__day {
+  @apply text-ink;
 }
 
-.dark .react-datepicker-popper[data-placement^="top"] .react-datepicker__triangle {
-  fill: #1f2937;
-  color: #1f2937;
-  stroke: #4b5563;
+body .react-datepicker__day--disabled {
+  @apply text-muted opacity-50;
 }
 
-.dark .react-datepicker__current-month,
-.dark .react-datepicker__day-name,
-.dark .react-datepicker__day {
-  color: #e5e7eb;
+body .react-datepicker__day--keyboard-selected,
+body .react-datepicker__day:not([aria-disabled="true"]):hover {
+  @apply bg-fill-strong;
 }
 
-.dark .react-datepicker__day--disabled {
-  color: #6b7280;
-}
-
-.dark .react-datepicker__day--keyboard-selected,
-.dark
-  .react-datepicker__day:not([aria-disabled="true"]):not(.react-datepicker__day--selected):hover {
-  background-color: #4b5563;
+body .react-datepicker__day--selected,
+body .react-datepicker__day--selected:hover {
+  @apply bg-solid text-on-solid;
 }

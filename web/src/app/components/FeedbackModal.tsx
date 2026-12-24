@@ -1,11 +1,12 @@
 "use client";
 
-import { DialogTitle } from "@headlessui/react";
 import { usePathname } from "next/navigation";
-import { FormEvent, useEffect, useState } from "react";
+import { type FormEvent, useEffect, useState } from "react";
 
 import { apiPost } from "../utils/api/api";
 import Modal from "./Modal";
+import Button from "./ui/Button";
+import Field, { inputClass } from "./ui/Field";
 
 const MAX_LENGTH = 2000;
 
@@ -33,51 +34,53 @@ export default function FeedbackModal({ onClose }: { onClose: () => void }) {
     }
   };
 
-  return (
-    <Modal show onClose={onClose}>
-      <DialogTitle className="mb-3 text-lg text-gray-900 dark:text-gray-100">
-        Send feedback
-      </DialogTitle>
-      {status === "sent" ? (
-        <p role="status" className="text-sm text-gray-500 dark:text-gray-400">
+  if (status === "sent") {
+    return (
+      <Modal show onClose={onClose} title="Send feedback">
+        <p role="status" className="text-sm text-muted">
           Thanks
         </p>
-      ) : (
-        <form onSubmit={(e) => void send(e)}>
-          <textarea
-            autoFocus
-            aria-label="Feedback"
-            placeholder="What is broken or missing?"
-            rows={5}
-            value={message}
-            onChange={(e) => setMessage(e.target.value)}
-            className="w-full rounded-lg border border-gray-300 bg-white p-3 text-base text-gray-900 md:text-sm dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100"
-          />
-          {(tooLong || status === "failed") && (
-            <p role="alert" className="mt-1 text-sm text-red-600 dark:text-red-400">
-              {tooLong
-                ? `${message.length} of ${MAX_LENGTH} characters`
-                : "Could not send. Try again."}
-            </p>
+      </Modal>
+    );
+  }
+
+  let error = null;
+  if (tooLong) error = `${message.length} of ${MAX_LENGTH} characters`;
+  else if (status === "failed") error = "Could not send. Try again.";
+
+  return (
+    <Modal
+      show
+      onClose={onClose}
+      title="Send feedback"
+      footer={
+        <>
+          <Button onClick={onClose}>Cancel</Button>
+          <Button
+            type="submit"
+            form="feedback"
+            variant="primary"
+            disabled={!message.trim() || tooLong || status === "sending"}
+          >
+            Send
+          </Button>
+        </>
+      }
+    >
+      <form id="feedback" onSubmit={(e) => void send(e)}>
+        <Field label="What is broken or missing?" error={error}>
+          {(control) => (
+            <textarea
+              {...control}
+              autoFocus
+              rows={5}
+              value={message}
+              onChange={(e) => setMessage(e.target.value)}
+              className={inputClass}
+            />
           )}
-          <div className="mt-3 flex justify-end gap-2">
-            <button
-              type="button"
-              onClick={onClose}
-              className="rounded-lg bg-gray-100 px-4 py-2 text-sm text-gray-900 hover:bg-gray-200 dark:bg-gray-700 dark:text-gray-100 dark:hover:bg-gray-600"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={!message.trim() || tooLong || status === "sending"}
-              className="rounded-lg bg-blue-500 px-4 py-2 text-sm text-white hover:bg-blue-600 disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              Send
-            </button>
-          </div>
-        </form>
-      )}
+        </Field>
+      </form>
     </Modal>
   );
 }

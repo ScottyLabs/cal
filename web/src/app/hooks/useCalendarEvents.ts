@@ -2,46 +2,37 @@ import { useMemo } from "react";
 import type { EventInput } from "@fullcalendar/core";
 import { type SavedOccurrence, useEventState } from "~/context/EventStateContext";
 import { useUser } from "~/context/UserContext";
+import { displayTitle } from "../utils/event";
 import type { EventOccurrence } from "../utils/types";
-
-// Color map matching sidebar accordion colors
-const accordionColorHexValues = ["#f26d6d", "#58c05c", "#c36df2", "#6da4f2", "#f2b06d"] as const;
-// Added from an org that is not in the schedule, so it has no color of its own.
-const NO_ORG_COLOR = "#6b7280";
-
-function getColorForIndex(index: number): string {
-  return accordionColorHexValues[index % accordionColorHexValues.length] ?? "#f26d6d";
-}
+import { useOrgColors } from "./useOrgColors";
 
 const NO_PREVIEW: SavedOccurrence[] = [];
 
-/** The current schedule's events plus the ones the user added, as shown on the calendar of every page. Events in `preview` are shown faded unless their org is in the schedule. */
+/** The current schedule's events plus the ones the user added, as shown on the calendar of every page. Events in `preview` that are not among them are shown as outlines. */
 export function useCalendarEvents(preview = NO_PREVIEW): EventInput[] {
   const { courses, clubs, visibleCategories, loading } = useUser();
   const { savedEventIds, savedOccurrences } = useEventState();
+  const orgColors = useOrgColors();
 
   return useMemo(() => {
     const calendarEvents = new Map<number, EventInput>();
-    const orgColors = new Map<number, string>();
 
-    const show = (event: EventOccurrence, org: string) => {
-      const eventColor = orgColors.get(event.org_id) ?? NO_ORG_COLOR;
+    const show = (event: EventOccurrence, org: string, orgType?: string) => {
       calendarEvents.set(event.id, {
         id: event.id.toString(),
-        title: event.title,
+        title: displayTitle(event.title, org),
         start: event.start_datetime,
         end: event.end_datetime,
         allDay: event.is_all_day,
-        backgroundColor: eventColor,
-        borderColor: eventColor,
         extendedProps: {
+          color: orgColors.get(event.org_id),
           location: event.location,
           org,
+          org_type: orgType,
           event_timezone: event.event_timezone,
           description: event.description,
           source_url: event.source_url,
           event_id: event.event_id,
-          isSaved: savedEventIds.has(event.event_id),
           org_id: event.org_id,
           category_id: event.category_id,
         },
@@ -49,12 +40,10 @@ export function useCalendarEvents(preview = NO_PREVIEW): EventInput[] {
     };
 
     for (const orgs of [courses, clubs]) {
-      orgs.forEach((org, orgIndex) => {
-        orgColors.set(org.org_id, getColorForIndex(orgIndex));
-
+      orgs.forEach((org) => {
         org.categories.forEach((category) => {
           if (!visibleCategories.has(category.id)) return;
-          (org.events[category.name] ?? []).forEach((event) => show(event, org.name));
+          (org.events[category.name] ?? []).forEach((event) => show(event, org.name, org.type));
         });
       });
     }
@@ -65,8 +54,13 @@ export function useCalendarEvents(preview = NO_PREVIEW): EventInput[] {
         .filter((event) => savedEventIds.has(event.event_id) && !calendarEvents.has(event.id))
         .forEach((event) => show(event, event.org));
 
+      // A preview can come from a list of events, which has no ids of occurrences.
+      const key = (eventId: number, start: string) => `${eventId} ${Date.parse(start)}`;
+      const shown = new Set(
+        [...calendarEvents.values()].map((e) => key(e.extendedProps!.event_id, e.start as string)),
+      );
       preview
-        .filter((event) => !orgColors.has(event.org_id) && !calendarEvents.has(event.id))
+        .filter((event) => !shown.has(key(event.event_id, event.start_datetime)))
         .forEach((event) => {
           show(event, event.org);
           calendarEvents.get(event.id)!.classNames = "preview-event";
@@ -74,5 +68,14 @@ export function useCalendarEvents(preview = NO_PREVIEW): EventInput[] {
     }
 
     return [...calendarEvents.values()];
-  }, [courses, clubs, visibleCategories, loading, savedEventIds, savedOccurrences, preview]);
+  }, [
+    courses,
+    clubs,
+    visibleCategories,
+    loading,
+    savedEventIds,
+    savedOccurrences,
+    preview,
+    orgColors,
+  ]);
 }

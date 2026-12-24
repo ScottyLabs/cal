@@ -2,9 +2,11 @@
 const NOT_A_PLACE =
   /^(see |tb[ad]\b|dnm\b|n\/a\b|virtual\b|online\b|remote\b|zoom\b|unknown\b|no location\b)|^[^,]+, (Pennsylvania|New York|California|District of Columbia|Qatar|Rwanda|Portugal)\b/i;
 
+export const isPlace = (location: string) => !NOT_A_PLACE.test(location);
+
 export default function LocationLink({ location }: { location: string }) {
   const isUrl = /^https?:\/\//i.test(location);
-  if (!isUrl && NOT_A_PLACE.test(location)) return location;
+  if (!isUrl && !isPlace(location)) return location;
 
   // Room codes like "GHC 4401" only resolve with the campus; full addresses already name the city.
   const place = /pittsburgh/i.test(location)
@@ -20,7 +22,7 @@ export default function LocationLink({ location }: { location: string }) {
       }
       target="_blank"
       rel="noopener noreferrer"
-      className="underline decoration-gray-300 underline-offset-2 hover:decoration-current dark:decoration-gray-600"
+      className="underline decoration-line underline-offset-2 hover:decoration-current"
     >
       {isUrl ? location.split("/")[2] : location}
     </a>

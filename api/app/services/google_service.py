@@ -84,6 +84,7 @@ def fetch_user_credentials():
                 raise
             # Access was revoked in Google, or the grant expired
             session.pop("credentials")
+            session["google_expired"] = user_id
             return None
     if creds.token != data["token"] or "user_id" not in data:
         session["credentials"] = {**credentials_to_dict(creds), "user_id": user_id}
@@ -260,7 +261,13 @@ def synced_event_to_dict(event):
     }
 
 
+def google_connection_expired():
+    """Whether the caller's connection ended without them asking for it."""
+    return session.get("google_expired") == current_user().id
+
+
 def revoke_user_google_credentials():
+    session.pop("google_expired", None)
     creds = session.get("credentials")
     if not creds:
         return

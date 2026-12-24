@@ -20,6 +20,7 @@ from app.services.google_service import (
     delete_event,
     fetch_events_for_calendars,
     fetch_user_credentials,
+    google_connection_expired,
     google_event_body,
     list_user_calendars,
     revoke_user_google_credentials,
@@ -94,6 +95,7 @@ def oauth2callback():
         log.exception("Google token exchange failed")
         return redirect(redirect_url)
     session["credentials"] = credentials_to_dict(flow.credentials)
+    session.pop("google_expired", None)
     # Otherwise the connection is lost whenever the browser is closed.
     session.permanent = True
     return redirect(redirect_url)
@@ -101,7 +103,8 @@ def oauth2callback():
 
 @google_bp.route("/calendar/status")
 def calendar_status():
-    return jsonify({"authorized": fetch_user_credentials() is not None})
+    authorized = fetch_user_credentials() is not None
+    return jsonify({"authorized": authorized, "expired": google_connection_expired()})
 
 
 @google_bp.route("/calendars/init", methods=["POST"])

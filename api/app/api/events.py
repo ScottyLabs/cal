@@ -1,6 +1,6 @@
 import logging
 import threading
-from datetime import date, datetime, timezone
+from datetime import date, datetime, time, timedelta, timezone
 from zoneinfo import ZoneInfo
 
 from flask import Blueprint, g, jsonify, request
@@ -9,6 +9,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import joinedload
 
 from app.api.schedule import event_occurrence_to_dict
+from app.errors.ical import ICalFetchError
 from app.models.calendar_source import create_calendar_source
 from app.models.category import category_to_dict, get_category_by_id
 from app.models.enums import FrequencyType
@@ -36,12 +37,17 @@ from app.models.models import (
 from app.models.recurrence_rule import (
     add_recurrence_rule,
     move_recurrence,
+    recurrence_rule_to_dict,
     save_recurrence_rule,
 )
+from app.models.schedule_sections import SOC_SOURCE_URL
 from app.models.tag import get_all_tags, get_tag_by_name, save_tag
 from app.services.db import get_session
 from app.services.ical import (
+    SECRET_LINK_MESSAGE,
     import_ical_feed_using_helpers,
+    is_secret_google_link,
+    preview_ical_feed,
 )
 from app.utils.auth import (
     accepts_service_token,
@@ -54,7 +60,7 @@ from app.utils.auth import (
     site_admin_or_service_required,
     site_admin_required,
 )
-from app.utils.date import _parse_iso_aware, ensure_aware_datetime
+from app.utils.date import DEFAULT_TZ, _parse_iso_aware, ensure_aware_datetime
 
 log = logging.getLogger(__name__)
 
@@ -70,8 +76,22 @@ IMMUTABLE_EVENT_FIELDS = {
     "user_edited",
 }
 
-# Every class section from the Schedule of Classes carries this source_url, and nothing else does.
-SOC_SOURCE_URL = "https://enr-apps.as.cmu.edu/open/SOC/SOCServlet/completeSchedule"
+CAMPUS_WEEKS_AHEAD = 6
+FULL_WEEK = 10
+CAMPUS_EVENTS_PER_DAY = 6
+
+
+def event_mentions(term: str):
+    """For queries that join Event and Organization."""
+    return or_(
+        column.icontains(term, autoescape=True)
+        for column in (
+            Event.title,
+            Event.location,
+            Event.description,
+            Organization.name,
+        )
+    )
 
 
 # The routes answer any exception with a 500, including the 400/415 that get_json() raises on a bad body, so check it before they run.
@@ -94,6 +114,21 @@ def _category_in_org(db, org_id, category_id) -> bool:
         .first()
         is not None
     )
+
+
+def _default_event_type(db, org_id):
+    """Clubs post club events; courses and departments post academic ones."""
+    org = db.get(Organization, int(org_id))
+    return "CLUB" if org.type == "CLUB" else "ACADEMIC"
+
+
+def _end_before_start_error(start, end):
+    if end < start:
+        return jsonify({"error": "end_datetime is before start_datetime"}), 400
+
+
+def _has_dates(db, event_id) -> bool:
+    return db.query(EventOccurrence.id).filter_by(event_id=event_id).first() is not None
 
 
 def _import_ical_background(
@@ -120,6 +155,7 @@ def _import_ical_background(
             user_id=user_id,
             source_url=gcal_link,
             calendar_source_id=source_id,
+            delete_missing_uids=True,
         )
 
         cs = db.query(CalendarSource).filter(CalendarSource.id == source_id).first()
@@ -131,12 +167,17 @@ def _import_ical_background(
                 cs.last_sync_status = "ok"
                 cs.last_fetched_at = datetime.now(timezone.utc)
             db.commit()
-    except Exception:
+    except Exception as error:
         log.exception("Background iCal import failed for calendar source %s", source_id)
+        db.rollback()
         try:
+            db.rollback()
             cs = db.query(CalendarSource).filter(CalendarSource.id == source_id).first()
             if cs:
                 cs.last_sync_status = "error"
+                cs.last_error = (
+                    error.message if isinstance(error, ICalFetchError) else None
+                )
                 db.commit()
         except Exception:
             pass
@@ -185,6 +226,14 @@ def create_event_record():
                 }
             ), 400
 
+        try:
+            start_datetime = ensure_aware_datetime(start_datetime)
+            end_datetime = ensure_aware_datetime(end_datetime)
+        except (AttributeError, TypeError, ValueError):
+            return jsonify({"error": "Invalid start_datetime or end_datetime"}), 400
+        if error := _end_before_start_error(start_datetime, end_datetime):
+            return error
+
         user_edited.append(current_user().id)
 
         # Assuming you have a function to create an event
@@ -200,7 +249,7 @@ def create_event_record():
             location=location,
             semester=semester,
             source_url=source_url,
-            event_type=event_type,
+            event_type=event_type or _default_event_type(db, org_id),
             user_edited=user_edited,
             event_timezone=event_timezone,
         )
@@ -238,6 +287,8 @@ def create_event_record():
                 by_month=recurrence_data.get("by_month", None),
             )
             occurrence_msg = populate_event_occurrences(db, event=event, rule=rule)
+            if not _has_dates(db, event.id):
+                return jsonify({"error": "The event would have no dates"}), 400
         else:
             if not recurrence == "EXCEPTION":
                 event_saved_at = event.last_updated_at
@@ -288,6 +339,9 @@ def read_gcal_link():
         org_id, category_id = int(org_id), int(category_id)
         if not can_edit_category(db, org_id, category_id):
             return forbidden()
+        if is_secret_google_link(gcal_link):
+            return jsonify({"error": SECRET_LINK_MESSAGE}), 400
+        event_type = event_type or _default_event_type(db, org_id)
         user = current_user()
 
         # Ensure CalendarSource exists - unique constraint is (category_id, url)
@@ -357,6 +411,42 @@ def read_gcal_link():
         log.exception("read_gcal_link failed")
 
         return jsonify({"error": "Internal server error"}), 500
+
+
+@events_bp.route("/preview_gcal_link", methods=["POST"])
+def preview_gcal_link():
+    """What read_gcal_link would import from a link, or why it cannot. Writes nothing."""
+    db = g.db
+    data = request.get_json()
+    gcal_link = data.get("gcal_link")
+    org_id, category_id = data.get("org_id"), data.get("category_id")
+    if not isinstance(gcal_link, str) or not _category_in_org(db, org_id, category_id):
+        return jsonify({"error": "Missing gcal_link, org_id or category_id"}), 400
+    if not can_edit_category(db, org_id, category_id):
+        return forbidden()
+    if is_secret_google_link(gcal_link):
+        return jsonify({"error": SECRET_LINK_MESSAGE}), 400
+    try:
+        return jsonify(preview_ical_feed(gcal_link))
+    except ICalFetchError as e:
+        return jsonify({"error": e.message}), 400
+
+
+@events_bp.route("/imports/<int:source_id>", methods=["GET"])
+def get_import(source_id):
+    """How the import that read_gcal_link started is going."""
+    db = g.db
+    source = db.get(CalendarSource, source_id)
+    if not source:
+        return jsonify({"error": "Import not found"}), 404
+    if not can_edit_category(db, source.org_id, source.category_id):
+        return forbidden()
+    return jsonify(
+        {
+            "status": source.last_sync_status,
+            "events": db.query(Event).filter_by(calendar_source_id=source_id).count(),
+        }
+    )
 
 
 # should only be used for testing purposes
@@ -542,7 +632,7 @@ def get_all_events():
     One page of events, soonest first, as {"events": [...], "total": n}.
 
     start_datetime and end_datetime are those of one occurrence: the next one, or the first that is not over between `start_date` and `end_date` (YYYY-MM-DD, inclusive, in the event's timezone).
-    Unless the dates are a single day, same-titled events of an org are one row, because TartanConnect posts a weekly meeting as a separate event per week.
+    Unless the dates are a single day, same-titled events of an org are one row, because TartanConnect posts a weekly meeting as a separate event per week; `dates` counts them.
     Class sections outnumber everything else, so they need a `term`, where they come last, or an `event_type`.
     """
     term = request.args.get("term", "").strip()
@@ -605,9 +695,12 @@ def get_all_events():
                     order_by=[EventOccurrence.start_datetime, EventOccurrence.id],
                 )
                 .label("nth"),
+                func.count().over(partition_by=repeats_of).label("dates"),
             )
             .join(Event, EventOccurrence.event_id == Event.id)
             .join(Organization, Event.org_id == Organization.id)
+            .outerjoin(CalendarSource, Event.calendar_source_id == CalendarSource.id)
+            .filter(or_(Event.calendar_source_id.is_(None), CalendarSource.active))
         )
 
         if start_date or end_date:
@@ -620,17 +713,7 @@ def get_all_events():
             occurrences = occurrences.filter(cast(local_start, Date) <= end_date)
 
         if term:
-            occurrences = occurrences.filter(
-                or_(
-                    column.icontains(term, autoescape=True)
-                    for column in (
-                        Event.title,
-                        Event.location,
-                        Event.description,
-                        Organization.name,
-                    )
-                )
-            )
+            occurrences = occurrences.filter(event_mentions(term))
         if event_type:
             occurrences = occurrences.filter(Event.event_type == event_type)
         elif not term:
@@ -678,6 +761,7 @@ def get_all_events():
                         "category_id": e.category_id,
                         "event_type": e.event_type,
                         "source_url": e.source_url,
+                        "dates": e.dates,
                         "user_saved": e.id in saved_ids,
                     }
                     for e in rows
@@ -688,6 +772,78 @@ def get_all_events():
 
     except Exception:
         log.exception("get_all_events failed")
+        return jsonify({"error": "Internal server error"}), 500
+
+
+@events_bp.route("/campus", methods=["GET"])
+@public
+def get_campus_events():
+    """
+    Seven days of club and campus events for people who are not signed in, as {"start": "YYYY-MM-DD", "events": [...]}.
+
+    The days start today, or some weeks later when the coming ones are quiet, as in a break. A day has at most CAMPUS_EVENTS_PER_DAY events.
+    """
+    db = g.db
+    try:
+        now = datetime.now(timezone.utc)
+        today = now.astimezone(DEFAULT_TZ).date()
+        midnight = datetime.combine(today, time(), DEFAULT_TZ)
+        occurrences = (
+            db.query(
+                EventOccurrence.title,
+                EventOccurrence.start_datetime,
+                EventOccurrence.end_datetime,
+                EventOccurrence.is_all_day,
+                EventOccurrence.location,
+                EventOccurrence.org_id,
+                Event.event_timezone,
+                Organization.name.label("org"),
+            )
+            .join(Event, EventOccurrence.event_id == Event.id)
+            .join(Organization, EventOccurrence.org_id == Organization.id)
+            .outerjoin(CalendarSource, Event.calendar_source_id == CalendarSource.id)
+            .filter(
+                Organization.type == "CLUB",
+                or_(Event.calendar_source_id.is_(None), CalendarSource.active),
+                EventOccurrence.end_datetime > now,
+                EventOccurrence.start_datetime >= midnight,
+                EventOccurrence.start_datetime
+                < midnight + timedelta(weeks=CAMPUS_WEEKS_AHEAD),
+            )
+            .order_by(EventOccurrence.start_datetime, EventOccurrence.id)
+            .all()
+        )
+
+        days = [[] for _ in range(7 * CAMPUS_WEEKS_AHEAD)]
+        for o in occurrences:
+            day = days[(o.start_datetime.astimezone(DEFAULT_TZ).date() - today).days]
+            if len(day) < CAMPUS_EVENTS_PER_DAY:
+                day.append(o)
+        weeks = [sum(days[i : i + 7], []) for i in range(0, len(days), 7)]
+        shown = next((w for w in weeks if len(w) >= FULL_WEEK), max(weeks, key=len))
+
+        response = jsonify(
+            {
+                "start": (today + timedelta(weeks=weeks.index(shown))).isoformat(),
+                "events": [
+                    {
+                        "title": o.title,
+                        "start_datetime": o.start_datetime.isoformat(),
+                        "end_datetime": o.end_datetime.isoformat(),
+                        "is_all_day": o.is_all_day,
+                        "event_timezone": o.event_timezone,
+                        "location": o.location,
+                        "org_id": o.org_id,
+                        "org": o.org,
+                    }
+                    for o in shown
+                ],
+            }
+        )
+        response.headers["Cache-Control"] = "public, max-age=600"
+        return response
+    except Exception:
+        log.exception("get_campus_events failed")
         return jsonify({"error": "Internal server error"}), 500
 
 
@@ -854,6 +1010,9 @@ def get_specific_events(event_id):
 
         org = db.query(Organization).filter_by(id=event.org_id).first()
         event_dict["org"] = org.name
+        rule = db.query(RecurrenceRule).filter_by(event_id=event_id).first()
+        event_dict["recurrence_rule"] = rule and recurrence_rule_to_dict(rule)
+        event_dict["org_type"] = org.type
         event_dict["user_is_admin"] = user is not None and can_edit_category(
             db, event.org_id, event.category_id
         )
@@ -918,11 +1077,11 @@ def update_event(event_id):
             except (AttributeError, KeyError, TypeError, ValueError):
                 return jsonify({"error": f"Invalid {key}"}), 400
             setattr(event, key, value)
-        if event.end_datetime < event.start_datetime:
-            return jsonify({"error": "end_datetime is before start_datetime"}), 400
+        if error := _end_before_start_error(event.start_datetime, event.end_datetime):
+            return error
 
         # update event tag
-        if tag_data:
+        if tag_data is not None:
             if not all(
                 isinstance(t, dict) and isinstance(t.get("name"), str) for t in tag_data
             ):
@@ -947,7 +1106,11 @@ def update_event(event_id):
                     delete_event_tag(db, event_id=event_id, tag_id=tag.id)
 
         rule = db.query(RecurrenceRule).filter_by(event_id=event_id).first()
-        if rule:
+        stops_repeating = "updated_recurrence" in data and recurrence_data is None
+        if rule and stops_repeating:
+            # The database deletes the rule's exceptions with it.
+            db.query(RecurrenceRule).filter_by(event_id=event_id).delete()
+        elif rule:
             move_recurrence(db, rule, before, event)
         if recurrence_data:
             if recurrence_data.get("frequency") not in FrequencyType.__members__:
@@ -971,10 +1134,7 @@ def update_event(event_id):
         rescheduled = (
             recurrence_data or before["start_datetime"] != event.start_datetime
         )
-        if (
-            rescheduled
-            and not db.query(EventOccurrence.id).filter_by(event_id=event_id).first()
-        ):
+        if rescheduled and not _has_dates(db, event_id):
             return jsonify({"error": "The event would have no dates"}), 400
         db.commit()
 

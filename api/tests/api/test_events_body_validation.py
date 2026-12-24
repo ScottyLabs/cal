@@ -63,3 +63,6 @@ def test_patch_tags(client, world, db, bearer):
 
     assert patch([{"name": "a"}]).status_code == 200
     assert db.query(EventTag).filter_by(event_id=world["ev1"]).count() == 1
+
+    assert patch([]).status_code == 200
+    assert db.query(EventTag).filter_by(event_id=world["ev1"]).count() == 0

@@ -1,8 +1,9 @@
 "use client";
 
 import { ReactNode } from "react";
-import { Dialog, DialogBackdrop, DialogPanel } from "@headlessui/react";
+import { Dialog, DialogPanel } from "@headlessui/react";
 import { FiX } from "react-icons/fi";
+import Button from "./ui/Button";
 
 type EventPopoverProps = {
   anchor: DOMRect;
@@ -10,34 +11,40 @@ type EventPopoverProps = {
   children: ReactNode;
 };
 
-const WIDTH = 384;
-const MAX_HEIGHT = 320;
+const WIDTH = 360;
+const MAX_HEIGHT = 420;
 const GAP = 8;
 
-// Beside the anchor, on its right if there is room, and high enough that it can grow to MAX_HEIGHT.
+// Beside the anchor, on its right if there is room. It lines up with the anchor's top and grows down, or with its bottom and grows up.
 function placeBeside(anchor: DOMRect) {
   const fitsRight = anchor.right + GAP + WIDTH + GAP <= window.innerWidth;
+  const fitsBelow = anchor.top + MAX_HEIGHT + GAP <= window.innerHeight;
   return {
     left: fitsRight ? anchor.right + GAP : Math.max(GAP, anchor.left - GAP - WIDTH),
-    top: Math.max(GAP, Math.min(anchor.top, window.innerHeight - GAP - MAX_HEIGHT)),
+    ...(fitsBelow
+      ? { top: Math.max(GAP, anchor.top) }
+      : { bottom: Math.max(GAP, window.innerHeight - Math.max(anchor.bottom, MAX_HEIGHT + GAP)) }),
   };
 }
 
+/** A small dialog next to what was clicked. The calendar behind it stays readable. */
 export default function EventPopover({ anchor, onClose, children }: EventPopoverProps) {
   return (
     <Dialog open onClose={onClose} className="relative z-50">
-      <DialogBackdrop className="fixed inset-0 bg-black/5 dark:bg-black/20" />
       <DialogPanel
+        transition
         style={{ width: WIDTH, maxHeight: MAX_HEIGHT, ...placeBeside(anchor) }}
-        className="fixed overflow-auto rounded-xl border border-gray-200 bg-white p-5 shadow-lg dark:border-gray-700 dark:bg-gray-900"
+        className="fixed overflow-y-auto rounded-xl border border-line bg-raised p-5 text-ink shadow-float transition duration-150 ease-out data-[closed]:translate-y-1 data-[closed]:opacity-0"
       >
-        <button
+        <Button
+          variant="quiet"
+          size="icon"
           aria-label="Close"
-          className="absolute right-3 top-3 rounded p-1 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
+          className="absolute right-3 top-3.5"
           onClick={onClose}
         >
-          <FiX size={18} />
-        </button>
+          <FiX size={16} />
+        </Button>
         {children}
       </DialogPanel>
     </Dialog>

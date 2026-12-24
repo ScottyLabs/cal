@@ -4,19 +4,26 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { DialogTitle } from "@headlessui/react";
 
-import { useEventState } from "../../context/EventStateContext";
+import { useEventState } from "~/context/EventStateContext";
+import { useGcalEvents } from "~/context/GCalEventsContext";
+import { useUser } from "~/context/UserContext";
+import { useOrgColors } from "../hooks/useOrgColors";
 import { EventType } from "../types/EventType";
 import { fetchEvent, fetchTagsForEvent } from "../utils/api/events";
 import { formatTimeRange } from "../utils/dateService";
-import { hasPage } from "../utils/event";
+import { displayTitle, hasPage, hostPath, isFromCatalog } from "../utils/event";
 import { TagType } from "../utils/types";
 import LocationLink from "./LocationLink";
+import Button, { buttonClass } from "./ui/Button";
+import { LoadError } from "./ui/States";
 
-const NEUTRAL_BUTTON =
-  "rounded-lg bg-gray-100 px-3 py-1.5 text-gray-700 hover:bg-gray-200 dark:bg-gray-700 dark:text-gray-200 dark:hover:bg-gray-600";
+// Where every class of the catalog is unless it says otherwise.
+const HOME_CAMPUS = "Pittsburgh, Pennsylvania";
 
 // Google Calendar feeds send HTML descriptions; the rest are plain text.
 function plainText(description: string) {
+  // TartanConnect cuts this label off.
+  description = description.replace("All Students ( Undergraduate and ...", "All students");
   if (!/<(html|p|br|div|span|a|b|ul)\b/i.test(description)) return description;
   const html = description.replace(/<br\s*\/?>|<\/(p|div|li)>/gi, "\n");
   return new DOMParser().parseFromString(html, "text/html").body.textContent?.trim();
@@ -24,6 +31,9 @@ function plainText(description: string) {
 
 export default function EventDetails({ onClose }: { onClose: () => void }) {
   const { selectedEvent, modalData, openUpdate, toggleAdded, savedEventIds } = useEventState();
+  const { isGoogleConnected } = useGcalEvents();
+  const { courses, clubs, visibleCategories } = useUser();
+  const orgColors = useOrgColors();
   const [full, setFull] = useState<EventType>();
   const [tags, setTags] = useState<TagType[]>([]);
   // Events from the user's own Google Calendar have no id here and nothing more to load.
@@ -32,7 +42,7 @@ export default function EventDetails({ onClose }: { onClose: () => void }) {
   );
 
   useEffect(() => {
-    if (!selectedEvent) return;
+    if (!selectedEvent || status !== "loading") return;
     Promise.all([fetchEvent(selectedEvent), fetchTagsForEvent(selectedEvent)])
       .then(([event, eventTags]) => {
         setFull(event);
@@ -43,18 +53,48 @@ export default function EventDetails({ onClose }: { onClose: () => void }) {
         console.error("Failed to load event", selectedEvent, err);
         setStatus("failed");
       });
-  }, [selectedEvent]);
+  }, [selectedEvent, status]);
 
   // What was clicked wins: one occurrence of a series has its own time, the full event has the first.
   const event = { ...full, ...modalData.savedEventDetails } as EventType;
   const loading = status === "loading";
+  const orgColor = orgColors.get(Number(event.org_id));
+  const added = savedEventIds.has(event.id);
+  const org = [...courses, ...clubs].find(({ org_id }) => org_id === Number(event.org_id));
+  // A course in the schedule can still show sections that are not.
+  const inSchedule =
+    !!org &&
+    visibleCategories.has(Number(event.category_id)) &&
+    Object.values(org.events).some((events) => events.some((e) => e.event_id === event.id));
+  // An event of the schedule is on the calendar already; adding it only copies it to Google.
+  const canAdd = added || !inSchedule || isGoogleConnected;
+  const isRegister = event.event_type === "CLUB";
 
   return (
-    <div className="flex flex-col gap-3 text-sm max-md:min-h-56">
-      <div className="text-gray-500 dark:text-gray-400">
-        <DialogTitle className="mb-1 pr-6 text-lg text-gray-900 dark:text-gray-100">
-          {event.title}
+    <div className="flex flex-col gap-3 text-sm">
+      <div className="flex flex-col gap-1 text-muted">
+        <DialogTitle className="mb-0.5 break-words pr-8 text-lg font-medium leading-snug text-ink">
+          {displayTitle(event.title, event.org)}
         </DialogTitle>
+        {event.org ? (
+          <p className="flex items-baseline gap-2">
+            {orgColor && (
+              <span
+                style={{ background: orgColor }}
+                className="h-2 w-2 flex-shrink-0 rounded-full"
+              />
+            )}
+            <Link
+              href={hostPath(event)}
+              onClick={onClose}
+              className="text-ink underline decoration-line underline-offset-4 hover:decoration-current"
+            >
+              {event.org}
+            </Link>
+          </p>
+        ) : (
+          <p>{selectedEvent ? "\u00a0" : "From Google Calendar"}</p>
+        )}
         <p>
           {formatTimeRange(
             event.start_datetime,
@@ -63,67 +103,53 @@ export default function EventDetails({ onClose }: { onClose: () => void }) {
             event.is_all_day,
           )}
         </p>
-        {event.location && (
+        {event.location && !(isFromCatalog(event) && event.location === HOME_CAMPUS) && (
           <p className="break-words">
             <LocationLink location={event.location} />
           </p>
         )}
-        {event.org ? (
-          <p>
-            Hosted by{" "}
-            <Link
-              href={`/orgs/${event.org_id}`}
-              onClick={onClose}
-              className="underline decoration-gray-300 underline-offset-2 hover:decoration-current dark:decoration-gray-600"
-            >
-              {event.org}
-            </Link>
-          </p>
-        ) : (
-          loading && <p>{"\u00a0"}</p>
-        )}
       </div>
-      {(event.description || loading) && (
-        <p className="max-h-28 overflow-y-auto whitespace-pre-line break-words text-gray-700 dark:text-gray-300">
-          {event.description ? plainText(event.description) : "\u00a0"}
+      {event.description && !isFromCatalog(event) && (
+        <p className="max-h-36 overflow-y-auto whitespace-pre-line break-words">
+          {plainText(event.description)}
         </p>
       )}
       {tags.length > 0 && (
-        <p className="text-xs text-gray-500 dark:text-gray-400">
+        <p className="text-[13px] text-muted">
           {tags.map((tag) => tag.name.toLowerCase()).join(", ")}
         </p>
       )}
       {status === "failed" && (
-        <p className="text-gray-500 dark:text-gray-400">Could not load all details.</p>
+        <LoadError onRetry={() => setStatus("loading")}>Could not load all details.</LoadError>
       )}
-      {selectedEvent && (
-        <div className={`flex gap-2 max-md:mt-auto ${loading ? "invisible" : ""}`}>
+      {selectedEvent && (canAdd || hasPage(event) || full?.user_is_admin) && (
+        <div
+          className={`flex gap-2 pt-1 max-md:[&>*]:h-11 max-md:[&>*]:flex-1 ${loading ? "invisible" : ""}`}
+        >
           {hasPage(event) && (
             <a
               href={event.source_url}
               target="_blank"
               rel="noopener noreferrer"
-              className={NEUTRAL_BUTTON}
+              className={buttonClass({
+                variant: isRegister && (added || inSchedule) ? "primary" : "neutral",
+              })}
             >
-              {event.event_type === "CLUB" ? "Register" : "Learn more"}
+              {isRegister ? "Register" : "Learn more"}
             </a>
           )}
-          {full?.user_is_admin && (
-            <button className={NEUTRAL_BUTTON} onClick={() => openUpdate(full, tags)}>
-              Edit
-            </button>
+          {full?.user_is_admin && <Button onClick={() => openUpdate(full, tags)}>Edit</Button>}
+          {canAdd && (
+            <Button
+              variant={added || inSchedule ? "neutral" : "primary"}
+              onClick={() => {
+                void toggleAdded(event);
+                onClose();
+              }}
+            >
+              {added ? "Remove" : inSchedule ? "Add to Google" : "Add"}
+            </Button>
           )}
-          <button
-            className={`rounded-lg px-3 py-1.5 text-white ${
-              savedEventIds.has(event.id) ? "bg-blue-300" : "bg-blue-500 hover:bg-blue-600"
-            }`}
-            onClick={() => {
-              void toggleAdded(event);
-              onClose();
-            }}
-          >
-            {savedEventIds.has(event.id) ? "Remove" : "Add"}
-          </button>
         </div>
       )}
     </div>

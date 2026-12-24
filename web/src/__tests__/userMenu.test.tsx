@@ -1,4 +1,5 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { ThemeProvider } from "next-themes";
 import { beforeEach, expect, it, vi } from "vitest";
 
 import UserMenu from "../app/components/UserMenu";
@@ -14,6 +15,15 @@ vi.stubGlobal(
   },
 );
 
+// jsdom has none either, and next-themes asks it for the system theme.
+vi.stubGlobal("matchMedia", () => ({
+  matches: false,
+  addListener() {},
+  removeListener() {},
+  addEventListener() {},
+  removeEventListener() {},
+}));
+
 const post = vi.spyOn(api, "post");
 
 beforeEach(() => {
@@ -21,14 +31,47 @@ beforeEach(() => {
   vi.spyOn(console, "error").mockImplementation(() => undefined);
 });
 
+const google = { label: "Connect Google Calendar", loading: false, open: vi.fn() };
+
+function openMenu(canManage: boolean) {
+  render(
+    <ThemeProvider attribute="class" defaultTheme="system">
+      <UserMenu canManage={canManage} onUpload={vi.fn()} google={google} />
+    </ThemeProvider>,
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Account" }));
+}
+
 async function openFeedback() {
-  render(<UserMenu showAdminDashboard={false} onOpenAdminDashboard={vi.fn()} />);
-  fireEvent.click(screen.getByRole("button", { name: "Account menu" }));
+  openMenu(false);
   fireEvent.click(await screen.findByRole("menuitem", { name: "Send feedback" }));
-  const box = await screen.findByRole("textbox", { name: "Feedback" });
+  const box = await screen.findByRole("textbox", { name: "What is broken or missing?" });
   const send = screen.getByRole("button", { name: "Send" });
   return { send, write: (value: string) => fireEvent.change(box, { target: { value } }) };
 }
+
+it("offers club management only to those who can", async () => {
+  openMenu(false);
+  await screen.findByRole("menuitem", { name: "Sign out" });
+  expect(screen.queryByRole("menuitem", { name: "Manage clubs" })).not.toBeInTheDocument();
+  cleanup();
+
+  openMenu(true);
+  const manage = await screen.findByRole("menuitem", { name: "Manage clubs" });
+  expect(manage).toHaveAttribute("href", "/manager");
+});
+
+it("switches the theme and marks the chosen one", async () => {
+  openMenu(false);
+  const system = await screen.findByRole("menuitem", { name: "system" });
+  expect(system).toHaveAttribute("aria-current", "true");
+
+  fireEvent.click(screen.getByRole("menuitem", { name: "dark" }));
+  expect(document.documentElement).toHaveClass("dark");
+  fireEvent.click(screen.getByRole("button", { name: "Account" }));
+  const dark = await screen.findByRole("menuitem", { name: "dark" });
+  expect(dark).toHaveAttribute("aria-current", "true");
+});
 
 it("only sends a message of 1 to 2000 characters", async () => {
   const { send, write } = await openFeedback();
@@ -37,7 +80,7 @@ it("only sends a message of 1 to 2000 characters", async () => {
   expect(send).toBeDisabled();
   write("x".repeat(2001));
   expect(send).toBeDisabled();
-  expect(screen.getByRole("alert")).toHaveTextContent("2001 of 2000 characters");
+  expect(screen.getByText("2001 of 2000 characters")).toBeInTheDocument();
   write("x".repeat(2000));
   expect(send).toBeEnabled();
 });
@@ -49,7 +92,7 @@ it("keeps the message after a failure, then says thanks and closes", async () =>
   post.mockRejectedValueOnce(new Error("Network Error"));
   fireEvent.click(send);
   expect(send).toBeDisabled();
-  expect(await screen.findByRole("alert")).toHaveTextContent("Could not send. Try again.");
+  expect(await screen.findByText("Could not send. Try again.")).toBeInTheDocument();
   expect(screen.getByRole("textbox")).toHaveValue("Room is wrong");
 
   post.mockResolvedValueOnce({ data: {} });

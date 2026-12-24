@@ -1,10 +1,12 @@
 "use client";
 
-import { ReactNode, useRef, useState, useEffect, useCallback } from "react";
+import { ReactNode, useLayoutEffect, useState, type KeyboardEvent, type PointerEvent } from "react";
 
-const MIN_WIDTH = 240;
+const MIN_WIDTH = 280;
 const MAX_WIDTH = 600;
-const DEFAULT_WIDTH = 320;
+const DEFAULT_WIDTH = 380;
+const STEP = 20;
+const STORAGE_KEY = "paneWidth";
 
 interface TwoColumnLayoutProps {
   leftContent: ReactNode;
@@ -12,57 +14,57 @@ interface TwoColumnLayoutProps {
 }
 
 export default function TwoColumnLayout({ leftContent, rightContent }: TwoColumnLayoutProps) {
-  const [sidebarWidth, setSidebarWidth] = useState(DEFAULT_WIDTH);
-  const isDragging = useRef(false);
-  const startX = useRef(0);
-  const startWidth = useRef(0);
+  const [width, setWidth] = useState(DEFAULT_WIDTH);
 
-  const onMouseDown = useCallback(
-    (e: React.MouseEvent) => {
-      isDragging.current = true;
-      startX.current = e.clientX;
-      startWidth.current = sidebarWidth;
-      e.preventDefault();
-    },
-    [sidebarWidth],
-  );
-
-  useEffect(() => {
-    const onMouseMove = (e: MouseEvent) => {
-      if (!isDragging.current) return;
-      const delta = e.clientX - startX.current;
-      setSidebarWidth(Math.min(MAX_WIDTH, Math.max(MIN_WIDTH, startWidth.current + delta)));
-    };
-
-    const onMouseUp = () => {
-      isDragging.current = false;
-    };
-
-    window.addEventListener("mousemove", onMouseMove);
-    window.addEventListener("mouseup", onMouseUp);
-    return () => {
-      window.removeEventListener("mousemove", onMouseMove);
-      window.removeEventListener("mouseup", onMouseUp);
-    };
+  useLayoutEffect(() => {
+    setWidth(Number(localStorage.getItem(STORAGE_KEY)) || DEFAULT_WIDTH);
   }, []);
 
+  const resize = (wanted: number) => {
+    const next = Math.min(MAX_WIDTH, Math.max(MIN_WIDTH, wanted));
+    setWidth(next);
+    localStorage.setItem(STORAGE_KEY, String(next));
+  };
+
+  const onPointerDown = (e: PointerEvent<HTMLDivElement>) => {
+    e.currentTarget.setPointerCapture(e.pointerId);
+  };
+
+  const onPointerMove = (e: PointerEvent<HTMLDivElement>) => {
+    if (!e.currentTarget.hasPointerCapture(e.pointerId)) return;
+    resize(e.clientX - e.currentTarget.parentElement!.getBoundingClientRect().left);
+  };
+
+  const onKeyDown = (e: KeyboardEvent) => {
+    if (e.key === "ArrowLeft") resize(width - STEP);
+    else if (e.key === "ArrowRight") resize(width + STEP);
+  };
+
   return (
-    <div className="flex w-full h-full">
-      {/* Left Section */}
-      <aside
-        style={{ width: sidebarWidth, minWidth: sidebarWidth }}
-        className="overflow-y-auto flex-shrink-0"
-      >
+    <div className="flex h-full w-full">
+      <aside style={{ width }} className="max-w-[45%] flex-shrink-0 overflow-y-auto">
         {leftContent}
       </aside>
 
-      {/* Draggable Divider */}
-      <div className="relative w-2 flex-shrink-0 cursor-col-resize group" onMouseDown={onMouseDown}>
-        <div className="absolute inset-y-0 left-1/2 w-px bg-gray-300 dark:bg-gray-600 group-hover:bg-blue-400 dark:group-hover:bg-blue-500 transition-colors" />
+      <div
+        role="separator"
+        tabIndex={0}
+        aria-orientation="vertical"
+        aria-label="Resize the list"
+        aria-valuemin={MIN_WIDTH}
+        aria-valuemax={MAX_WIDTH}
+        aria-valuenow={width}
+        className="group relative z-20 -mx-1.5 w-3 flex-shrink-0 cursor-col-resize touch-none focus-visible:ring-0 focus-visible:ring-offset-0"
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onKeyDown={onKeyDown}
+        onDoubleClick={() => resize(DEFAULT_WIDTH)}
+      >
+        <div className="absolute inset-y-0 left-1/2 w-px bg-line transition-colors group-hover:bg-muted group-focus-visible:w-0.5 group-focus-visible:bg-accent group-active:bg-muted" />
+        <div className="absolute left-1/2 top-1/2 h-8 w-1 -translate-x-1/2 -translate-y-1/2 rounded-full bg-muted opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:bg-accent group-focus-visible:opacity-100" />
       </div>
 
-      {/* Right Section */}
-      <section className="flex-1 min-w-0">{rightContent}</section>
+      <section className="min-w-0 flex-1">{rightContent}</section>
     </div>
   );
 }

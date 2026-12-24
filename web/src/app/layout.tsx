@@ -2,8 +2,9 @@ import "~/styles/globals.css";
 import localFont from "next/font/local";
 import { GeistMono } from "geist/font/mono";
 
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import ThemeProvider from "@components/ThemeProvider";
+import FirstSchedule from "@components/FirstSchedule";
 import Navbar from "@components/Navbar";
 import SignedOutNav from "@components/SignedOutNav";
 import BottomNav from "@components/BottomNav";
@@ -11,6 +12,7 @@ import Welcome from "@components/Welcome";
 import { AuthProvider, SignedIn, SignedOut } from "~/context/AuthContext";
 import { GcalEventsProvider } from "../context/GCalEventsContext";
 import { EventStateProvider } from "~/context/EventStateContext";
+import { ToastProvider } from "~/context/ToastContext";
 import { UserProvider } from "~/context/UserContext";
 import ModalRender from "@components/ModalRender";
 import PostHogPageViews from "@components/PostHogPageViews";
@@ -27,10 +29,22 @@ const inter = localFont({
 // Signed-in state comes from the session cookie, so nothing here may be prerendered at build time.
 export const dynamic = "force-dynamic";
 
+const description =
+  "Find your people at CMU: club events, campus events and your classes, on one calendar.";
+
 export const metadata: Metadata = {
-  title: "CMUCal",
-  description: "A scheduling app that consolidates resources and events on campus.",
+  title: { default: "CMUCal", template: "%s | CMUCal" },
+  description,
+  openGraph: { type: "website", siteName: "CMUCal", title: "CMUCal", description },
   icons: { icon: "/favicon.ico", apple: "/apple-touch-icon.png" },
+};
+
+// --surface in globals.css
+export const viewport: Viewport = {
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#ffffff" },
+    { media: "(prefers-color-scheme: dark)", color: "#0f1115" },
+  ],
 };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
@@ -40,39 +54,38 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   return (
     <AuthProvider initialUser={profile}>
       <html lang="en" className="h-full" suppressHydrationWarning>
-        <body
-          className={`${inter.variable} ${GeistMono.variable} font-sans antialiased dark:bg-[#0F1115] h-full`}
-        >
+        <body className={`${inter.variable} ${GeistMono.variable} font-sans antialiased h-full`}>
           <PostHogPageViews
             apiKey={process.env.PUBLIC_POSTHOG_KEY}
             apiHost={process.env.PUBLIC_POSTHOG_HOST}
           />
-          <GcalEventsProvider>
-            <EventStateProvider>
-              <UserProvider>
-                <ThemeProvider>
-                  <SignedIn>
-                    <div className="flex flex-col h-full">
-                      <Navbar />
-                      <main className="flex-1 overflow-auto">
-                        <ModalRender />
-                        {children}
-                      </main>
-                      <BottomNav />
-                    </div>
-                  </SignedIn>
-                  <SignedOut>
-                    <SignedOutNav />
-                    <main>
-                      <div className="flex justify-center items-center h-[calc(100vh-5rem)] dark:bg-gray-700">
+          <ToastProvider>
+            <GcalEventsProvider>
+              <EventStateProvider>
+                <UserProvider>
+                  <ThemeProvider>
+                    <SignedIn>
+                      <FirstSchedule />
+                      <div className="flex flex-col h-full">
+                        <Navbar />
+                        <main className="flex-1 overflow-auto">
+                          <ModalRender />
+                          {children}
+                        </main>
+                        <BottomNav />
+                      </div>
+                    </SignedIn>
+                    <SignedOut>
+                      <div className="flex h-full flex-col">
+                        <SignedOutNav />
                         <Welcome />
                       </div>
-                    </main>
-                  </SignedOut>
-                </ThemeProvider>
-              </UserProvider>
-            </EventStateProvider>
-          </GcalEventsProvider>
+                    </SignedOut>
+                  </ThemeProvider>
+                </UserProvider>
+              </EventStateProvider>
+            </GcalEventsProvider>
+          </ToastProvider>
         </body>
       </html>
     </AuthProvider>

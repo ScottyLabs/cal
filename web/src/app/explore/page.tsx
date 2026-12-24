@@ -1,5 +1,7 @@
 "use client";
 
+import { useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import TwoColumnLayout from "@components/TwoColumnLayout";
 import Calendar from "@components/Calendar";
 import SearchResultsSidebar from "@components/SearchResultSidebar";
@@ -7,45 +9,43 @@ import ProfileSidebar from "@components/ProfileSidebar";
 import MobileSidebarDrawer from "@components/MobileSidebarDrawer";
 import { useCalendarEvents } from "../hooks/useCalendarEvents";
 import { useIsMobile } from "../hooks/useIsMobile";
-import { useUser } from "~/context/UserContext";
-// import ModalEvent from "../components/ModalEvent";
-// import ModalEventForm from "../components/ModalEventForm"
+import { useEventState } from "~/context/EventStateContext";
+import type { EventType } from "../types/EventType";
+import { toOccurrence } from "../utils/event";
+import ClubDirectory from "./ClubDirectory";
+import { useExploreFilters } from "./useExploreFilters";
 
 export default function ExplorePage() {
-  const calendarEvents = useCalendarEvents();
-  const isMobile = useIsMobile();
-  const { courses, clubs, currentScheduleId, visibleCategories, toggleCategoryVisibility } =
-    useUser();
-
-  const handleEventToggle = (categoryId: number, _isVisible: boolean) => {
-    toggleCategoryVisibility(categoryId);
-  };
-
-  const searchSidebar = <SearchResultsSidebar />;
-  const calendarView = <Calendar events={calendarEvents} />;
-  const courseSidebar = (
-    <ProfileSidebar
-      courses={courses}
-      clubs={clubs}
-      onCategoryToggle={handleEventToggle}
-      currentScheduleId={currentScheduleId ? Number(currentScheduleId) : undefined}
-      visibleCategories={visibleCategories}
-    />
+  const params = useSearchParams();
+  const search = useExploreFilters(params.get("q"));
+  const { savedEventIds } = useEventState();
+  const [pointedAt, setPointedAt] = useState<EventType | null>(null);
+  const [opened, setOpened] = useState<EventType | null>(null);
+  const showsClubs = params.get("view") === "clubs";
+  const shown = showsClubs ? null : (pointedAt ?? opened);
+  const preview = useMemo(
+    () => (shown && !savedEventIds.has(shown.id) ? [toOccurrence(shown)] : undefined),
+    [shown, savedEventIds],
   );
+  const calendarEvents = useCalendarEvents(preview);
+  const isMobile = useIsMobile();
+
+  const list = showsClubs ? (
+    <ClubDirectory search={search} />
+  ) : (
+    <SearchResultsSidebar search={search} onPreview={setPointedAt} onOpen={setOpened} />
+  );
+  const calendarView = <Calendar events={calendarEvents} date={opened?.start_datetime} />;
 
   return (
     <>
-      {isMobile && <MobileSidebarDrawer>{courseSidebar}</MobileSidebarDrawer>}
+      {isMobile && (
+        <MobileSidebarDrawer>
+          <ProfileSidebar />
+        </MobileSidebarDrawer>
+      )}
 
-      <div className="flex h-full">
-        {isMobile ? (
-          // Mobile: Show search results as main view, calendar is on home page
-          <div className="w-full h-full overflow-y-auto">{searchSidebar}</div>
-        ) : (
-          // Desktop: Show two-column layout
-          <TwoColumnLayout leftContent={searchSidebar} rightContent={calendarView} />
-        )}
-      </div>
+      {isMobile ? list : <TwoColumnLayout leftContent={list} rightContent={calendarView} />}
     </>
   );
 }

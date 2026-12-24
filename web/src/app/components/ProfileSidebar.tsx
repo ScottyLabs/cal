@@ -1,605 +1,171 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import { FiChevronUp, FiChevronDown, FiEye, FiEdit3, FiSearch } from "react-icons/fi";
+import { useId, useState, type ReactNode } from "react";
 import Link from "next/link";
-import Accordion from "./Accordion";
-import ToggleItem from "./ToggleItem";
-import { Course, Club, ClubOrganization, CourseOption } from "../utils/types";
-import {
-  getClubOrganizations,
-  addOrgToSchedule,
-  removeOrgFromSchedule,
-  getCourseOrgs,
-  coursePath,
-} from "../utils/api/organizations";
 import { useUser } from "~/context/UserContext";
+import { useOrgColors } from "../hooks/useOrgColors";
+import { coursePath } from "../utils/api/organizations";
+import { NO_ORG_COLOR } from "../utils/orgColors";
+import type { Organization } from "../utils/types";
+import AddedEvents from "./AddedEvents";
+import OrgRow from "./OrgRow";
+import OrgSearch from "./OrgSearch";
+import SectionPicker from "./SectionPicker";
+import Button, { buttonClass } from "./ui/Button";
+import { Empty, LoadError, Skeleton } from "./ui/States";
 
-interface ProfileSidebarProps {
-  courses: Course[];
-  clubs: Club[];
-  onCategoryToggle?: (categoryId: number, isVisible: boolean) => void;
-  currentScheduleId?: number | null;
-  visibleCategories?: Set<number>;
+type SectionProps = { title: string; action?: ReactNode; children: ReactNode };
+
+function Section({ title, action, children }: SectionProps) {
+  const id = useId();
+  return (
+    <section
+      aria-labelledby={id}
+      className="border-b border-line px-4 py-5 last:border-b-0 md:px-6"
+    >
+      <div className="mb-1 flex h-8 items-center justify-between">
+        <h2 id={id} className="text-sm font-medium text-muted">
+          {title}
+        </h2>
+        {action}
+      </div>
+      {children}
+    </section>
+  );
 }
 
-const ProfileSidebar: React.FC<ProfileSidebarProps> = ({
-  courses,
-  clubs,
-  onCategoryToggle,
-  currentScheduleId,
-  visibleCategories,
-}) => {
-  const { addOrganization, removeOrganization } = useUser();
-  const [isCoursesOpen, setIsCoursesOpen] = useState(true);
-  const [isCoursesEditMode, setIsCoursesEditMode] = useState(false);
-  const [isClubsOpen, setIsClubsOpen] = useState(true);
-  const [isClubsEditMode, setIsClubsEditMode] = useState(false);
-  const [availableClubs, setAvailableClubs] = useState<ClubOrganization[]>([]);
-  const [availableCourses, setAvailableCourses] = useState<CourseOption[]>([]);
-  const [loadingClubs, setLoadingClubs] = useState(false);
-  const [loadingCourses, setLoadingCourses] = useState(false);
-  const [courseSearchTerm, setCourseSearchTerm] = useState("");
-  const [clubSearchTerm, setClubSearchTerm] = useState("");
-  const accordionColors = ["red", "green", "purple", "blue", "orange"] as const;
-
-  // const handleToggle = (categoryId: number) => {
-  //   setToggledCategories(prev => ({...prev, [categoryId]: !prev[categoryId]}));
-  // };
-  const [addingOrgId, setAddingOrgId] = useState<number | null>(null);
-
-  // Fetch available clubs
-  const fetchClubs = async () => {
-    setLoadingClubs(true);
-    try {
-      const clubs = await getClubOrganizations();
-      setAvailableClubs(clubs);
-    } catch (error) {
-      console.error("Failed to fetch clubs:", error);
-    } finally {
-      setLoadingClubs(false);
-    }
-  };
-
-  // Fetch available courses
-  const fetchCourses = async () => {
-    setLoadingCourses(true);
-    try {
-      const courses = await getCourseOrgs();
-      setAvailableCourses(courses);
-    } catch (error) {
-      console.error("Failed to fetch courses:", error);
-    } finally {
-      setLoadingCourses(false);
-    }
-  };
-
-  // Lazy load available orgs on mount
-  useEffect(() => {
-    void fetchClubs();
-    void fetchCourses();
-  }, []);
-
-  const handleAddClub = async (clubId: number) => {
-    if (!currentScheduleId) {
-      alert("Please select a schedule before adding clubs.");
-      return;
-    }
-
-    setAddingOrgId(clubId);
-    try {
-      // First, add to backend schedule
-      await addOrgToSchedule(currentScheduleId, clubId);
-
-      // Only update UI state after backend succeeds
-      const orgData = await addOrganization(clubId);
-
-      // Enable all categories for the newly added org
-      if (orgData?.categories) {
-        orgData.categories.forEach((category) => {
-          onCategoryToggle?.(category.id, true);
-        });
-      }
-
-      setIsClubsEditMode(false);
-    } catch (error) {
-      console.error("Failed to add club to schedule:", error);
-      alert("Failed to add club to schedule. Please try again.");
-      // No need to rollback since we didn't update UI state yet
-    } finally {
-      setAddingOrgId(null);
-    }
-  };
-
-  const handleRemoveClub = async (clubId: number) => {
-    if (!currentScheduleId) {
-      alert("Please select a schedule before removing clubs.");
-      return;
-    }
-
-    // Store the club data for potential rollback
-    const clubToRemove = clubs.find((c) => c.org_id === clubId);
-
-    try {
-      // Optimistically update UI
-      removeOrganization(clubId);
-
-      // Attempt backend removal
-      await removeOrgFromSchedule(currentScheduleId, clubId);
-
-      setIsClubsEditMode(false);
-    } catch (error) {
-      console.error("Failed to remove club from schedule:", error);
-      alert("Failed to remove club from schedule. Please try again.");
-
-      // Rollback: re-add the club to UI state
-      if (clubToRemove) {
-        addOrganization(clubId).catch((err) => {
-          console.error("Failed to rollback club removal:", err);
-        });
-      }
-    }
-  };
-
-  const handleAddCourse = async (courseId: string) => {
-    if (!currentScheduleId) {
-      alert("Please select a schedule before adding courses.");
-      return;
-    }
-
-    const orgId = parseInt(courseId);
-    setAddingOrgId(orgId);
-    try {
-      // First, add to backend schedule
-      await addOrgToSchedule(currentScheduleId, orgId);
-
-      // Only update UI state after backend succeeds
-      const orgData = await addOrganization(orgId);
-
-      // Enable all categories for the newly added org
-      if (orgData?.categories) {
-        orgData.categories.forEach((category) => {
-          onCategoryToggle?.(category.id, true);
-        });
-      }
-
-      setIsCoursesEditMode(false);
-    } catch (error) {
-      console.error("Failed to add course to schedule:", error);
-      alert("Failed to add course to schedule. Please try again.");
-      // No need to rollback since we didn't update UI state yet
-    } finally {
-      setAddingOrgId(null);
-    }
-  };
-
-  const handleRemoveCourse = async (courseId: number) => {
-    if (!currentScheduleId) {
-      alert("Please select a schedule before removing courses.");
-      return;
-    }
-
-    // Store the course data for potential rollback
-    const courseToRemove = courses.find((c) => c.org_id === courseId);
-
-    try {
-      // Optimistically update UI
-      removeOrganization(courseId);
-
-      // Attempt backend removal
-      await removeOrgFromSchedule(currentScheduleId, courseId);
-
-      setIsCoursesEditMode(false);
-    } catch (error) {
-      console.error("Failed to remove course from schedule:", error);
-      alert("Failed to remove course from schedule. Please try again.");
-
-      // Rollback: re-add the course to UI state
-      if (courseToRemove) {
-        addOrganization(courseId).catch((err) => {
-          console.error("Failed to rollback course removal:", err);
-        });
-      }
-    }
-  };
-
-  // Filter out clubs that are already in the schedule and apply search
-  const availableClubsFiltered = availableClubs.filter(
-    (club) =>
-      !clubs.some((existingClub) => existingClub.org_id === club.id) &&
-      (clubSearchTerm === "" ||
-        club.name.toLowerCase().includes(clubSearchTerm.toLowerCase()) ||
-        club.description?.toLowerCase().includes(clubSearchTerm.toLowerCase())),
-  );
-
-  // Filter existing clubs by search term
-  const existingClubsFiltered = clubs.filter(
-    (club) =>
-      clubSearchTerm === "" || club.name.toLowerCase().includes(clubSearchTerm.toLowerCase()),
-  );
-
-  // Filter out courses that are already in the schedule and apply search
-  const availableCoursesFiltered = availableCourses.filter(
-    (course) =>
-      !courses.some((existingCourse) => existingCourse.org_id === parseInt(course.id)) &&
-      (courseSearchTerm === "" ||
-        course.title.toLowerCase().includes(courseSearchTerm.toLowerCase()) ||
-        course.number.toLowerCase().includes(courseSearchTerm.toLowerCase())),
-  );
-
-  // Filter existing courses by search term
-  const existingCoursesFiltered = courses.filter(
-    (course) =>
-      courseSearchTerm === "" || course.name.toLowerCase().includes(courseSearchTerm.toLowerCase()),
-  );
-
-  const hasSchedule = currentScheduleId != null && currentScheduleId !== -1;
-
-  if (!hasSchedule) {
-    return (
-      <div className="px-8 py-6">
-        <p className="text-sm text-gray-500 dark:text-gray-400">
-          Create a schedule to add your courses and clubs.
-        </p>
-        <button
-          type="button"
-          onClick={() => window.dispatchEvent(new Event("createSchedule"))}
-          className="mt-3 rounded-lg bg-blue-500 px-3 py-1.5 text-sm text-white hover:bg-blue-600"
-        >
-          Create schedule
-        </button>
-      </div>
-    );
-  }
-
-  const emptyAction = "text-sm font-medium text-blue-600 hover:underline dark:text-blue-400";
-
-  return (
-    <div className="h-full dark:text-gray-200 overflow-y-auto">
-      <div className="my-6 px-8 ">
-        <div className="flex justify-between items-center mb-2">
-          <h3>
-            <button
-              type="button"
-              aria-expanded={isCoursesOpen}
-              className="flex items-center cursor-pointer"
-              onClick={() => setIsCoursesOpen(!isCoursesOpen)}
-            >
-              <span className="text-gray-600 dark:text-gray-400 mr-2">My Courses</span>
-              {isCoursesOpen ? (
-                <FiChevronUp className="w-5 h-5 text-gray-600 flex-shrink-0" />
-              ) : (
-                <FiChevronDown className="w-5 h-5 text-gray-600 flex-shrink-0" />
-              )}
-            </button>
-          </h3>
-          <div className="flex items-center">
-            <button
-              onClick={() => setIsCoursesEditMode(false)}
-              className={`p-1 rounded ${!isCoursesEditMode ? "bg-blue-100 text-blue-600" : "text-gray-400"}`}
-              title="View mode"
-            >
-              <FiEye className="w-4 h-4" />
-            </button>
-            <button
-              onClick={() => setIsCoursesEditMode(true)}
-              className={`p-1 rounded ml-1 ${isCoursesEditMode ? "bg-blue-100 text-blue-600" : "text-gray-400"}`}
-              title="Edit mode"
-            >
-              <FiEdit3 className="w-4 h-4" />
-            </button>
-          </div>
-        </div>
-
-        {isCoursesOpen && (
-          <>
-            {isCoursesEditMode && (
-              <div className="mb-2">
-                {/* Search bar for courses */}
-                <div className="relative">
-                  <FiSearch
-                    className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400"
-                    size={16}
-                  />
-                  <input
-                    type="text"
-                    placeholder="Search courses..."
-                    autoFocus
-                    className="w-full pl-10 pr-4 py-2 border rounded-md bg-white dark:bg-gray-600 dark:text-white dark:border-gray-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
-                    value={courseSearchTerm}
-                    onChange={(e) => setCourseSearchTerm(e.target.value)}
-                  />
-                </div>
-              </div>
-            )}
-            <div className="pr-1">
-              {isCoursesEditMode ? (
-                <div className="space-y-3">
-                  {loadingCourses ? (
-                    <div className="text-gray-500 text-sm">Loading courses...</div>
-                  ) : (
-                    <>
-                      {/* Existing courses with Remove buttons */}
-                      {existingCoursesFiltered.map((course) => (
-                        <div
-                          key={`existing-${course.org_id}`}
-                          className="flex items-center justify-between p-3 border border-gray-200 rounded-lg bg-gray-50 dark:bg-gray-600"
-                        >
-                          <div>
-                            <div className="font-medium text-gray-900 dark:text-gray-100">
-                              {course.name}
-                            </div>
-                            <div className="text-sm text-gray-500 dark:text-gray-400">
-                              Currently in your schedule
-                            </div>
-                          </div>
-                          <button
-                            onClick={() => handleRemoveCourse(course.org_id)}
-                            className="px-3 py-1 bg-red-500 text-white text-sm rounded hover:bg-red-600"
-                          >
-                            Remove
-                          </button>
-                        </div>
-                      ))}
-
-                      {/* Available courses with Add buttons */}
-                      {availableCoursesFiltered.length === 0 &&
-                      existingCoursesFiltered.length === 0 ? (
-                        <div className="text-gray-500 text-sm">No courses found</div>
-                      ) : availableCoursesFiltered.length === 0 &&
-                        existingCoursesFiltered.length > 0 ? (
-                        <div className="text-gray-500 text-sm">
-                          No more courses available to add
-                        </div>
-                      ) : (
-                        availableCoursesFiltered.map((course) => (
-                          <div
-                            key={`available-${course.id}`}
-                            className="flex items-center justify-between p-3 border border-gray-200 rounded-lg"
-                          >
-                            <div>
-                              <div className="font-medium text-gray-900 dark:text-gray-100">
-                                <Link
-                                  href={coursePath(course.number)}
-                                  prefetch={false}
-                                  className="hover:underline"
-                                >
-                                  {course.title}
-                                </Link>
-                              </div>
-                              <div className="text-sm text-gray-500 dark:text-gray-400">
-                                {course.number}
-                              </div>
-                            </div>
-                            <button
-                              onClick={() => handleAddCourse(course.id)}
-                              disabled={addingOrgId === parseInt(course.id)}
-                              className="px-3 py-1 bg-blue-500 text-white text-sm rounded hover:bg-blue-600 disabled:opacity-50 disabled:cursor-not-allowed"
-                            >
-                              {addingOrgId === parseInt(course.id) ? "Adding..." : "Add"}
-                            </button>
-                          </div>
-                        ))
-                      )}
-                    </>
-                  )}
-                </div>
-              ) : courses.length === 0 ? (
-                <div>
-                  <p className="text-sm text-gray-500 dark:text-gray-400">No courses yet</p>
-                  <div className="mt-1 flex gap-4">
-                    <button
-                      type="button"
-                      onClick={() => setIsCoursesEditMode(true)}
-                      className={emptyAction}
-                    >
-                      Add a course
-                    </button>
-                  </div>
-                </div>
-              ) : (
-                courses.map((course, index) => (
-                  <Accordion
-                    key={course.org_id}
-                    title={course.name}
-                    href={coursePath(course.name)}
-                    onRemove={() => handleRemoveCourse(course.org_id)}
-                    color={accordionColors[index % accordionColors.length]}
-                  >
-                    {course.categories.map((category) => (
-                      <div key={category.id} className="mb-2">
-                        <ToggleItem
-                          key={category.id}
-                          label={category.name}
-                          checked={visibleCategories?.has(category.id) ?? false}
-                          onChange={() => {
-                            onCategoryToggle?.(category.id, !visibleCategories?.has(category.id));
-                          }}
-                          color={accordionColors[index % accordionColors.length]}
-                        />
-                      </div>
-                    ))}
-                  </Accordion>
-                ))
-              )}
-            </div>
-          </>
-        )}
-      </div>
-
-      {/* horizontal seperator */}
-      <div className="w-full h-px bg-gray-300 dark:bg-gray-600"></div>
-
-      <div className="my-6 px-8 ">
-        <div className="flex justify-between items-center mb-2">
-          <h3>
-            <button
-              type="button"
-              aria-expanded={isClubsOpen}
-              className="flex items-center cursor-pointer"
-              onClick={() => setIsClubsOpen(!isClubsOpen)}
-            >
-              <span className="text-gray-600 dark:text-gray-400 mr-2">My Clubs</span>
-              {isClubsOpen ? (
-                <FiChevronUp className="w-5 h-5 text-gray-600 flex-shrink-0" />
-              ) : (
-                <FiChevronDown className="w-5 h-5 text-gray-600 flex-shrink-0" />
-              )}
-            </button>
-          </h3>
-          <div className="flex items-center">
-            <button
-              onClick={() => setIsClubsEditMode(false)}
-              className={`p-1 rounded ${!isClubsEditMode ? "bg-blue-100 text-blue-600" : "text-gray-400"}`}
-              title="View mode"
-            >
-              <FiEye className="w-4 h-4" />
-            </button>
-            <button
-              onClick={() => setIsClubsEditMode(true)}
-              className={`p-1 rounded ml-1 ${isClubsEditMode ? "bg-blue-100 text-blue-600" : "text-gray-400"}`}
-              title="Edit mode"
-            >
-              <FiEdit3 className="w-4 h-4" />
-            </button>
-          </div>
-        </div>
-
-        {isClubsOpen && (
-          <>
-            {isClubsEditMode && (
-              <div className="mb-2">
-                {/* Search bar for clubs */}
-                <div className="relative">
-                  <FiSearch
-                    className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400"
-                    size={16}
-                  />
-                  <input
-                    type="text"
-                    placeholder="Search clubs..."
-                    autoFocus
-                    className="w-full pl-10 pr-4 py-2 border rounded-md bg-white dark:bg-gray-600 dark:text-white dark:border-gray-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
-                    value={clubSearchTerm}
-                    onChange={(e) => setClubSearchTerm(e.target.value)}
-                  />
-                </div>
-              </div>
-            )}
-            <div className="pr-1">
-              {isClubsEditMode ? (
-                <div className="space-y-3">
-                  {loadingClubs ? (
-                    <div className="text-gray-500 text-sm">Loading clubs...</div>
-                  ) : (
-                    <>
-                      {/* Existing clubs with Remove buttons */}
-                      {existingClubsFiltered.map((club) => (
-                        <div
-                          key={`existing-${club.org_id}`}
-                          className="flex items-center justify-between p-3 border border-gray-200 rounded-lg bg-gray-50 dark:bg-gray-600"
-                        >
-                          <div>
-                            <div className="font-medium text-gray-900 dark:text-gray-100">
-                              {club.name}
-                            </div>
-                            <div className="text-sm text-gray-500 dark:text-gray-400">
-                              Currently in your schedule
-                            </div>
-                          </div>
-                          <button
-                            onClick={() => handleRemoveClub(club.org_id)}
-                            className="px-3 py-1 bg-red-500 text-white text-sm rounded hover:bg-red-600"
-                          >
-                            Remove
-                          </button>
-                        </div>
-                      ))}
-
-                      {/* Available clubs with Add buttons */}
-                      {availableClubsFiltered.length === 0 && existingClubsFiltered.length === 0 ? (
-                        <div className="text-gray-500 text-sm">No clubs found</div>
-                      ) : availableClubsFiltered.length === 0 &&
-                        existingClubsFiltered.length > 0 ? (
-                        <div className="text-gray-500 text-sm">No more clubs available to add</div>
-                      ) : (
-                        availableClubsFiltered.map((club) => (
-                          <div
-                            key={`available-${club.id}`}
-                            className="flex items-center justify-between p-3 border border-gray-200 rounded-lg"
-                          >
-                            <div>
-                              <div className="font-medium text-gray-900 dark:text-gray-100">
-                                <Link href={`/orgs/${club.id}`} className="hover:underline">
-                                  {club.name}
-                                </Link>
-                              </div>
-                              {club.description && (
-                                <div className="text-sm text-gray-500 dark:text-gray-400">
-                                  {club.description}
-                                </div>
-                              )}
-                            </div>
-                            <button
-                              onClick={() => handleAddClub(club.id)}
-                              disabled={addingOrgId === club.id}
-                              className="px-3 py-1 bg-blue-500 text-white text-sm rounded hover:bg-blue-600 disabled:opacity-50 disabled:cursor-not-allowed"
-                            >
-                              {addingOrgId === club.id ? "Adding..." : "Add"}
-                            </button>
-                          </div>
-                        ))
-                      )}
-                    </>
-                  )}
-                </div>
-              ) : clubs.length === 0 ? (
-                <div>
-                  <p className="text-sm text-gray-500 dark:text-gray-400">No clubs yet</p>
-                  <div className="mt-1 flex gap-4">
-                    <button
-                      type="button"
-                      onClick={() => setIsClubsEditMode(true)}
-                      className={emptyAction}
-                    >
-                      Add a club
-                    </button>
-                    <Link href="/explore" className={emptyAction}>
-                      Browse events
-                    </Link>
-                  </div>
-                </div>
-              ) : (
-                clubs.map((club, index) => (
-                  <Accordion
-                    key={club.org_id}
-                    title={club.name}
-                    href={`/orgs/${club.org_id}`}
-                    onRemove={() => handleRemoveClub(club.org_id)}
-                    color={accordionColors[index % accordionColors.length]}
-                  >
-                    {club.categories.map((category) => (
-                      <div key={category.id} className="mb-2">
-                        <ToggleItem
-                          key={category.id}
-                          label={category.name}
-                          checked={visibleCategories?.has(category.id) ?? false}
-                          onChange={() => {
-                            onCategoryToggle?.(category.id, !visibleCategories?.has(category.id));
-                          }}
-                          color={accordionColors[index % accordionColors.length]}
-                        />
-                      </div>
-                    ))}
-                  </Accordion>
-                ))
-              )}
-            </div>
-          </>
-        )}
-      </div>
-    </div>
-  );
+type OrgSectionProps<Org> = {
+  title: string;
+  kind: "course" | "club";
+  orgs: Org[];
+  path: (org: Org) => string;
+  detail?: (org: Org) => ReactNode;
+  empty: string;
 };
 
-export default ProfileSidebar;
+function OrgSection<Org extends Organization>({
+  title,
+  kind,
+  orgs,
+  path,
+  detail,
+  empty,
+}: OrgSectionProps<Org>) {
+  const { loading } = useUser();
+  const colors = useOrgColors();
+  const [adding, setAdding] = useState(false);
+
+  return (
+    <Section
+      title={title}
+      action={
+        <Button
+          variant="quiet"
+          size="sm"
+          className="-mr-3 max-md:h-11"
+          aria-label={adding ? `Done adding ${kind}s` : `Add a ${kind}`}
+          aria-expanded={adding}
+          disabled={loading}
+          onClick={() => setAdding(!adding)}
+        >
+          {adding ? "Done" : "Add"}
+        </Button>
+      }
+    >
+      {adding && <OrgSearch kind={kind} onClose={() => setAdding(false)} />}
+      {loading ? (
+        ["w-4/5", "w-3/5", "w-2/3"].map((width) => (
+          <div key={width} className="flex h-11 items-center gap-3 md:h-9">
+            <Skeleton className="h-4 w-4" />
+            <Skeleton className={`h-4 ${width}`} />
+          </div>
+        ))
+      ) : orgs.length > 0 ? (
+        <ul>
+          {orgs.map((org) => (
+            <OrgRow
+              key={org.org_id}
+              org={org}
+              href={path(org)}
+              color={colors.get(org.org_id) ?? NO_ORG_COLOR}
+            >
+              {detail?.(org)}
+            </OrgRow>
+          ))}
+        </ul>
+      ) : (
+        !adding && <Empty>{empty}</Empty>
+      )}
+    </Section>
+  );
+}
+
+/** What is mine: the courses and clubs in the schedule, and the events added on their own. */
+export default function ProfileSidebar() {
+  const { courses, clubs, currentScheduleId, loading, failed, reloadSchedule } = useUser();
+  const hasSchedule = loading || (currentScheduleId ?? -1) !== -1;
+
+  return (
+    <>
+      {failed ? (
+        <Section title="Courses and clubs">
+          <LoadError onRetry={reloadSchedule}>Your schedule did not load.</LoadError>
+        </Section>
+      ) : hasSchedule ? (
+        <>
+          <OrgSection
+            title="Courses"
+            kind="course"
+            orgs={courses}
+            path={(course) => coursePath(course.name)}
+            detail={(course) =>
+              currentScheduleId && course.terms.length > 0 ? (
+                <SectionPicker
+                  scheduleId={currentScheduleId}
+                  course={course}
+                  onChange={reloadSchedule}
+                />
+              ) : undefined
+            }
+            empty="Add your courses to see class times here."
+          />
+          <OrgSection
+            title="Clubs"
+            kind="club"
+            orgs={clubs}
+            path={(club) => `/orgs/${club.org_id}`}
+            empty="Add a club to see when it meets."
+          />
+        </>
+      ) : (
+        <Section title="Courses and clubs">
+          <Empty
+            action={
+              <Button
+                variant="primary"
+                onClick={() => window.dispatchEvent(new Event("createSchedule"))}
+              >
+                Create schedule
+              </Button>
+            }
+          >
+            Create a schedule to add your courses and clubs.
+          </Empty>
+        </Section>
+      )}
+      <Section
+        title="Events"
+        action={
+          <Link
+            href="/explore"
+            className={`${buttonClass({ variant: "quiet", size: "sm" })} -mr-3 max-md:h-11`}
+          >
+            Explore
+          </Link>
+        }
+      >
+        <AddedEvents />
+      </Section>
+    </>
+  );
+}

@@ -144,6 +144,34 @@ def test_revoked_access_shows_as_disconnected(client, world, bearer, google):
     assert "WWW-Authenticate" not in resp.headers
 
 
+def test_a_connection_that_ended_by_itself_is_reported_until_it_is_settled(
+    client, world, bearer, google
+):
+    headers = bearer(**ALICE)
+
+    def status(who=headers):
+        return client.get("/api/google/calendar/status", headers=who).get_json()
+
+    assert status() == {"authorized": False, "expired": False}
+    _connect(client, headers)
+    _expire_token(client)
+    google.grant_alive = False
+
+    assert status() == {"authorized": False, "expired": True}
+    assert status() == {"authorized": False, "expired": True}
+    assert status(bearer(**BOB))["expired"] is False
+
+    google.grant_alive = True
+    _connect(client, headers)
+    assert status() == {"authorized": True, "expired": False}
+
+    _expire_token(client)
+    google.grant_alive = False
+    assert status()["expired"] is True
+    client.delete("/api/google/unauthorize", headers=headers)
+    assert status() == {"authorized": False, "expired": False}
+
+
 def test_next_person_on_the_browser_does_not_inherit_the_connection(
     client, world, bearer, google, db
 ):

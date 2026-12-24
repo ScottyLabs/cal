@@ -1,115 +1,92 @@
 "use client";
-// components/Modal.tsx
 
-import Modal from "./Modal";
-import { useEventState } from "../../context/EventStateContext";
-import { useState, useEffect, useCallback } from "react";
-
-import { useAuth } from "~/context/AuthContext";
+import { useCallback, useEffect, useState } from "react";
 import { getAdminCategories } from "../utils/api/users";
-import { CategoryOrg } from "../utils/types";
+import type { CategoryOrg } from "../utils/types";
+import Modal from "./Modal";
+import ModalEventForm from "./ModalEventForm";
+import ModalEventLink from "./ModalEventLink";
+import Button, { buttonClass } from "./ui/Button";
+import { LoadError, Skeleton } from "./ui/States";
 
-type ModalProps = {
-  show: boolean;
+const REQUEST_ACCESS_URL = "https://forms.gle/DaaShMuQpbYiSNLn6";
+
+type Props = {
+  /** Import a calendar from its link instead of filling in one event. */
+  fromLink: boolean;
+  selectedCategory?: CategoryOrg;
   onClose: () => void;
 };
 
-export default function ModalUploadOne({ show, onClose }: ModalProps) {
-  const [selectedOption, setSelectedOption] = useState<CategoryOrg | null>(null);
-  const { isSignedIn } = useAuth();
-  const [loading, setLoading] = useState<boolean>(true);
+/** Loads where this person may post, then lets them. */
+export default function ModalUploadOne({ fromLink, selectedCategory, onClose }: Props) {
+  const [categories, setCategories] = useState<CategoryOrg[]>();
   const [failed, setFailed] = useState(false);
-  const [adminCategories, setAdminCategories] = useState<CategoryOrg[]>([]);
-  const { openUploadLink } = useEventState();
 
-  const loadCategories = useCallback(async () => {
-    setLoading(true);
+  const load = useCallback(async () => {
     setFailed(false);
     try {
-      setAdminCategories(await getAdminCategories());
-    } catch (error) {
-      console.error("Failed to load calendars:", error);
+      setCategories(await getAdminCategories());
+    } catch (err) {
+      console.error("Failed to load categories:", err);
       setFailed(true);
-    } finally {
-      setLoading(false);
     }
   }, []);
 
-  useEffect(() => {
-    if (isSignedIn) void loadCategories();
-  }, [isSignedIn, loadCategories]);
+  useEffect(() => void load(), [load]);
 
-  if (!isSignedIn) return null;
-
-  if (loading) {
-    return (
-      <Modal show={show} onClose={onClose}>
-        <p className="text-sm text-gray-500 dark:text-gray-400">Loading calendars...</p>
-      </Modal>
-    );
+  if (categories?.length) {
+    const Form = fromLink ? ModalEventLink : ModalEventForm;
+    return <Form categories={categories} selectedCategory={selectedCategory} onClose={onClose} />;
   }
 
-  if (failed) {
+  if (categories) {
     return (
-      <Modal show={show} onClose={onClose}>
-        <p className="text-sm text-gray-500 dark:text-gray-400">
-          Your calendars could not be loaded.
+      <Modal
+        show
+        onClose={onClose}
+        title="Add event"
+        footer={
+          <>
+            <Button onClick={onClose}>Close</Button>
+            <a
+              href={REQUEST_ACCESS_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={buttonClass({ variant: "primary" })}
+            >
+              Request access
+            </a>
+          </>
+        }
+      >
+        <p className="text-sm">
+          Events are added by the people who run a club or course, and your account is not linked to
+          one yet. If you run one, tell us which and we will link it to you.
         </p>
-        <button
-          className="mt-3 rounded-lg bg-gray-100 px-4 py-2 text-sm hover:bg-gray-200 dark:bg-gray-700 dark:text-white dark:hover:bg-gray-600"
-          onClick={() => void loadCategories()}
-        >
-          Retry
-        </button>
       </Modal>
     );
   }
 
   return (
-    <Modal show={show} onClose={onClose}>
-      <h2 className="text-lg font-semibold mb-4">Choose a calendar</h2>
-      <select
-        className="w-full border rounded-md p-2 mb-4"
-        value={selectedOption?.id ?? ""}
-        onChange={(e) => {
-          const selected = adminCategories.find((cat) => String(cat.id) === e.target.value);
-          setSelectedOption(selected ?? null);
-        }}
-      >
-        <option value="" disabled>
-          Select a calendar
-        </option>
-        {adminCategories.map((category) => (
-          <option key={category.id} value={category.id}>
-            {category.organization_name} - {category.name}
-          </option>
-        ))}
-      </select>
-      <p className="text-sm text-gray-600 dark:text-gray-400 mb-4">
-        No available calendars? Please fill out this{" "}
-        <a
-          href="https://forms.gle/DaaShMuQpbYiSNLn6"
-          target="_blank"
-          className="text-blue-600 hover:underline"
-        >
-          google form
-        </a>{" "}
-        to request edit access to an organization&apos;s calendar.
-      </p>
-      <button
-        className="px-4 py-2 bg-blue-500 text-white rounded-md w-full disabled:opacity-50 disabled:cursor-not-allowed"
-        disabled={!selectedOption}
-        onClick={() => {
-          if (selectedOption) {
-            // setSelectedCategory(selectedOption);
-            // setShowUploadModalOne(false);
-            // setShowUploadModalTwo(true);
-            openUploadLink(selectedOption);
-          }
-        }}
-      >
-        Next
-      </button>
+    <Modal
+      show
+      onClose={onClose}
+      title="Add event"
+      footer={failed ? undefined : <Button onClick={onClose}>Cancel</Button>}
+    >
+      {failed ? (
+        <LoadError onRetry={() => void load()}>Your clubs could not be loaded.</LoadError>
+      ) : (
+        <div role="status" aria-label="Loading your clubs" className="flex flex-col gap-4">
+          {[0, 1, 2, 3, 4, 5].map((i) => (
+            <div key={i} className="py-0.5">
+              <Skeleton className="mb-2 h-4 w-16" />
+              <Skeleton className="h-9 w-full" />
+            </div>
+          ))}
+        </div>
+      )}
     </Modal>
   );
 }

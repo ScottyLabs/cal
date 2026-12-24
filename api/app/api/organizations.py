@@ -1,16 +1,16 @@
 import logging
+from collections import defaultdict
 from datetime import datetime, timedelta, timezone
 
 from flask import Blueprint, g, jsonify, request
-from sqlalchemy import func, or_
-from sqlalchemy.orm import contains_eager
+from sqlalchemy import func, or_, select
+from sqlalchemy.orm import contains_eager, selectinload
 
 from app.models.admin import (
     create_admin,
     delete_admin,
     get_admin_by_org_and_user,
     get_admins_by_org,
-    update_admin,
 )
 from app.models.category import (
     create_category,
@@ -18,19 +18,24 @@ from app.models.category import (
     get_categories_by_org_id,
 )
 from app.models.models import (
+    Admin,
     CalendarSource,
     Category,
     Course,
     Event,
     EventOccurrence,
     Organization,
-    RecurrenceRule,
 )
 from app.models.organization import (
     create_organization,
     get_organization_by_id,
     get_organization_by_name,
     get_orgs_by_type,
+)
+from app.models.schedule_sections import (
+    SOC_SOURCE_URL,
+    group_sections,
+    is_current,
 )
 from app.models.user import (
     create_placeholder_user,
@@ -50,10 +55,14 @@ from app.utils.auth import (
     public,
     site_admin_required,
 )
+from app.utils.topics import club_topics
 
 log = logging.getLogger(__name__)
 
 orgs_bp = Blueprint("orgs", __name__)
+
+# How far back an org's events still say something about it.
+RECENT = timedelta(days=180)
 
 
 def event_occurrence_to_dict(occurrence: EventOccurrence):
@@ -213,9 +222,7 @@ def get_organization_summary(org_id: int):
         past = []
         if not upcoming:
             past = (
-                occurrences.filter(
-                    EventOccurrence.end_datetime >= now - timedelta(days=180)
-                )
+                occurrences.filter(EventOccurrence.end_datetime >= now - RECENT)
                 .order_by(EventOccurrence.start_datetime.desc(), EventOccurrence.id)
                 .limit(50)
                 .all()
@@ -227,6 +234,7 @@ def get_organization_summary(org_id: int):
                 "name": org.name,
                 "type": org.type,
                 "description": org.description,
+                "topics": _topics_by_org(db, Event.org_id == org_id).get(org_id, []),
                 "upcoming": [
                     {**event_occurrence_to_dict(o), "org": org.name} for o in upcoming
                 ],
@@ -237,6 +245,87 @@ def get_organization_summary(org_id: int):
         )
     except Exception:
         log.exception("get_organization_summary failed")
+        return jsonify({"error": "Internal server error"}), 500
+
+
+def _topics_by_org(db, *filters) -> dict[int, list[str]]:
+    descriptions = defaultdict(list)
+    rows = (
+        db.query(Event.org_id, Event.description)
+        .filter(Event.description.is_not(None), *filters)
+        .distinct()
+    )
+    for org_id, description in rows:
+        descriptions[org_id].append(description)
+    return {org_id: club_topics(kinds) for org_id, kinds in descriptions.items()}
+
+
+@orgs_bp.route("/clubs", methods=["GET"])
+@public
+def get_club_directory():
+    """Every club with what it is about and when it meets: first those with something scheduled, soonest first, then the rest by name"""
+    db = g.db
+    try:
+        now = datetime.now(timezone.utc)
+        club_ids = select(Organization.id).where(Organization.type == "CLUB")
+        occurrences = (
+            db.query(
+                EventOccurrence.org_id,
+                EventOccurrence.start_datetime,
+                EventOccurrence.is_all_day,
+                Event.event_timezone,
+            )
+            .join(EventOccurrence.event)
+            .outerjoin(CalendarSource, Event.calendar_source_id == CalendarSource.id)
+            .filter(
+                EventOccurrence.org_id.in_(club_ids),
+                or_(Event.calendar_source_id.is_(None), CalendarSource.active),
+            )
+        )
+
+        def first_of_each_club(query, order):
+            ranked = query.add_columns(
+                func.row_number()
+                .over(partition_by=EventOccurrence.org_id, order_by=order)
+                .label("nth")
+            ).subquery()
+            return {
+                row.org_id: {
+                    "start_datetime": row.start_datetime.isoformat(),
+                    "is_all_day": row.is_all_day,
+                    "event_timezone": row.event_timezone,
+                }
+                for row in db.query(ranked).filter(ranked.c.nth == 1)
+            }
+
+        start = EventOccurrence.start_datetime
+        upcoming = first_of_each_club(occurrences.filter(start >= now), start)
+        past = first_of_each_club(
+            occurrences.filter(start < now, start >= now - RECENT), start.desc()
+        )
+        topics = _topics_by_org(db, Event.org_id.in_(club_ids))
+        clubs = [
+            {
+                "id": org_id,
+                "name": name,
+                "topics": topics.get(org_id, []),
+                "next": upcoming.get(org_id),
+                "last": past.get(org_id),
+            }
+            for org_id, name in db.query(Organization.id, Organization.name).filter(
+                Organization.type == "CLUB"
+            )
+        ]
+        clubs.sort(
+            key=lambda club: (
+                club["next"] is None,
+                club["next"]["start_datetime"] if club["next"] else "",
+                club["name"].casefold(),
+            )
+        )
+        return jsonify(clubs)
+    except Exception:
+        log.exception("get_club_directory failed")
         return jsonify({"error": "Internal server error"}), 500
 
 
@@ -251,53 +340,53 @@ def get_course(course_number: str):
         if not course:
             return jsonify({"error": "Course not found"}), 404
 
-        # The Schedule of Classes import titles every section "15122 Lec 1"; a course's other events have other titles.
-        prefix = f"{number} "
-        is_section = (Event.org_id == course.org_id, Event.title.startswith(prefix))
-        sections = (
-            db.query(Event, RecurrenceRule.by_day)
-            .outerjoin(RecurrenceRule, RecurrenceRule.event_id == Event.id)
-            .filter(
-                *is_section,
-                func.coalesce(RecurrenceRule.until, Event.end_datetime)
-                >= datetime.now(timezone.utc),
-            )
-            .order_by(
-                Event.title.not_like("% Lec%"),
-                func.length(Event.title),
-                Event.title,
-                Event.start_datetime,
-            )
+        events = (
+            db.query(Event)
+            .filter(Event.org_id == course.org_id, Event.source_url == SOC_SOURCE_URL)
+            .options(selectinload(Event.recurrence_rules))
+            .order_by(Event.start_datetime, Event.id)
             .all()
         )
-        last_offered = None
-        if not sections:
-            last_offered = (
-                db.query(Event.semester)
-                .filter(*is_section)
-                .order_by(Event.start_datetime.desc())
-                .limit(1)
-                .scalar()
+        terms = group_sections(events)
+        current = {
+            semester: sections
+            for semester, sections in terms.items()
+            if is_current(sections)
+        }
+        # When each meeting happens, to preview a section on the calendar.
+        starts = defaultdict(list)
+        for event_id, start in (
+            db.query(EventOccurrence.event_id, EventOccurrence.start_datetime)
+            .filter(
+                EventOccurrence.event_id.in_(
+                    event.id
+                    for sections in current.values()
+                    for section in sections
+                    for event in section.events
+                )
             )
+            .order_by(EventOccurrence.start_datetime)
+        ):
+            starts[event_id].append(start.isoformat())
+
+        def section_to_dict(section):
+            data = section.to_dict()
+            for meeting, event in zip(data["meetings"], section.events, strict=True):
+                meeting["starts"] = starts[event.id]
+            return data
 
         return jsonify(
             {
                 "org_id": course.org_id,
                 "number": f"{number[:2]}-{number[2:]}",
                 "name": course.course_name,
-                "last_offered": last_offered,
-                "sections": [
+                "last_offered": None if current else next(reversed(terms), None),
+                "terms": [
                     {
-                        "id": event.id,
-                        "name": event.title.removeprefix(prefix),
-                        "semester": event.semester,
-                        "days": days or [],
-                        "start_datetime": event.start_datetime.isoformat(),
-                        "end_datetime": event.end_datetime.isoformat(),
-                        "event_timezone": event.event_timezone,
-                        "location": event.location,
+                        "semester": semester,
+                        "sections": [section_to_dict(section) for section in sections],
                     }
-                    for event, days in sections
+                    for semester, sections in current.items()
                 ],
             }
         )
@@ -556,13 +645,24 @@ def update_admin_record():
         role = data.get("role", None)
         if role is not None and role not in ORG_ROLES:
             return jsonify({"error": f"role must be one of {list(ORG_ROLES)}"}), 400
-        category_id = data.get("category_id", None)
 
-        admin = update_admin(
-            db, org_id=org_id, user_id=user_id, role=role, category_id=category_id
-        )
+        admin = get_admin_by_org_and_user(db, org_id=org_id, user_id=user_id)
         if not admin:
             return jsonify({"error": "Admin not found"}), 404
+        role = role or admin.role
+        # An explicit null means the whole org.
+        category_id = data.get("category_id", admin.category_id)
+        if (
+            category_id is not None
+            and not db.query(Category).filter_by(id=category_id, org_id=org_id).first()
+        ):
+            return jsonify({"error": "Category does not belong to that org"}), 400
+        if (role != "admin" or category_id is not None) and _is_last_admin(
+            db, org_id, user_id
+        ):
+            return _last_admin_error()
+        admin.role = role
+        admin.category_id = category_id
 
         db.commit()
         return jsonify(
@@ -593,6 +693,8 @@ def delete_admin_record():
         if not can_manage_org(db, org_id):
             return forbidden()
 
+        if _is_last_admin(db, org_id, user_id):
+            return _last_admin_error()
         deleted = delete_admin(db, org_id=org_id, user_id=user_id)
         if not deleted:
             return jsonify({"error": "Admin not found"}), 404
@@ -730,6 +832,25 @@ def bulk_create_admins():
         return jsonify({"error": "Internal server error"}), 500
 
 
+def _is_last_admin(db, org_id: int, user_id: int) -> bool:
+    """Whether the org would be left without anyone who can manage its people."""
+    admins = (
+        db.query(Admin.user_id)
+        .filter(
+            Admin.org_id == org_id,
+            Admin.role == "admin",
+            Admin.category_id.is_(None),
+        )
+        .with_for_update()
+        .all()
+    )
+    return [admin.user_id for admin in admins] == [user_id]
+
+
+def _last_admin_error():
+    return jsonify({"error": "The org needs at least one admin of the whole org"}), 409
+
+
 def _bad_org_id():
     if request.args.get("org_id"):
         return jsonify({"error": "org_id must be an integer"}), 400
@@ -798,32 +919,36 @@ def list_calendar_sources(org_id: int):
     if not is_org_member(db, org_id):
         return forbidden()
     calendar_sources = (
-        db.query(CalendarSource).filter(CalendarSource.org_id == org_id).all()
+        db.query(CalendarSource, func.count(Event.id))
+        .outerjoin(Event, Event.calendar_source_id == CalendarSource.id)
+        .filter(CalendarSource.org_id == org_id)
+        .group_by(CalendarSource.id)
+        .order_by(CalendarSource.id)
+        .all()
     )
 
-    def cs_to_dict(cs):
+    def iso(value):
+        return value.isoformat() if value else None
+
+    def cs_to_dict(cs, event_count):
         return {
-            "id": getattr(cs, "id", None),
-            "url": getattr(cs, "url", None),
-            "active": getattr(cs, "active", None),
-            "category_id": getattr(cs, "category_id", None),
-            "notes": getattr(cs, "notes", None),
-            "default_event_type": getattr(cs, "default_event_type", None),
-            "created_by_user_id": getattr(cs, "created_by_user_id", None),
-            "last_sync_status": getattr(cs, "last_sync_status", None),
-            "last_fetched_at": getattr(cs, "last_fetched_at", None).isoformat()
-            if getattr(cs, "last_fetched_at", None)
-            else None,
-            "created_at": getattr(cs, "created_at", None).isoformat()
-            if getattr(cs, "created_at", None)
-            else None,
-            "updated_at": getattr(cs, "updated_at", None).isoformat()
-            if getattr(cs, "updated_at", None)
-            else None,
+            "id": cs.id,
+            "url": cs.url,
+            "active": cs.active,
+            "category_id": cs.category_id,
+            "notes": cs.notes,
+            "default_event_type": cs.default_event_type,
+            "created_by_user_id": cs.created_by_user_id,
+            "event_count": event_count,
+            "last_sync_status": cs.last_sync_status,
+            "last_error": cs.last_error if cs.last_sync_status == "error" else None,
+            "last_fetched_at": iso(cs.last_fetched_at),
+            "created_at": iso(cs.created_at),
+            "updated_at": iso(cs.updated_at),
         }
 
     return jsonify(
-        {"calendar_sources": [cs_to_dict(cs) for cs in calendar_sources]}
+        {"calendar_sources": [cs_to_dict(cs, count) for cs, count in calendar_sources]}
     ), 200
 
 
@@ -894,10 +1019,8 @@ def delete_organization(org_id: int):
     db = g.db
     if not can_manage_org(db, org_id):
         return forbidden()
-    org = db.query(Organization).filter(Organization.id == org_id).one_or_none()
-    if not org:
+    # The database cascades to everything in the org; the session would try to null its keys instead.
+    if not db.query(Organization).filter(Organization.id == org_id).delete():
         return jsonify({"error": "Organization not found"}), 404
-
-    db.delete(org)
     db.commit()
     return "", 204

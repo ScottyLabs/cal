@@ -8,6 +8,7 @@ from scraper.helpers.semester import (
     get_soc_layout,
     infer_semester_label,
     soc_header_semester,
+    upcoming_term,
 )
 
 FALL_HEADER = (
@@ -63,3 +64,18 @@ def test_page_must_match_label():
         check_soc_page_matches(FALL_HEADER.replace("Fall", "Spring"), "Fall_26")
     with pytest.raises(RuntimeError):
         check_soc_page_matches("<html></html>", "Fall_26")
+
+
+@pytest.mark.parametrize(
+    "today, expected",
+    [
+        (datetime.date(2026, 12, 4), "Fall 2026"),
+        (datetime.date(2026, 12, 23), "Spring 2027"),
+        (datetime.date(2027, 4, 30), "Spring 2027"),
+        # Past the dates in CALENDARS.
+        (datetime.date(2028, 2, 1), "Spring 2028"),
+        (datetime.date(2028, 7, 1), "Fall 2028"),
+    ],
+)
+def test_upcoming_term(today, expected):
+    assert upcoming_term(today) == expected

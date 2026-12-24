@@ -1,104 +1,93 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
-import type { ReactNode } from "react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import ManagerPage from "../app/manager/page";
+import { getAllOrganizations } from "../app/utils/api/organizations";
 import { getUserRole, type RoleResponse } from "../app/utils/api/users";
+import type { Org } from "../app/utils/types";
 
-// IMPORTANT: mocks
-const { router } = vi.hoisted(() => ({ router: { replace: vi.fn() } }));
+const { router, location } = vi.hoisted(() => ({
+  router: { replace: vi.fn() },
+  location: { search: "" },
+}));
 vi.mock("next/navigation", () => ({
   useRouter: () => router,
-  usePathname: () => "/manager",
+  useSearchParams: () => new URLSearchParams(location.search),
 }));
 vi.mock("../app/utils/api/users");
-vi.mock("../app/components/TwoColumnLayout", () => ({
-  default: ({ leftContent, rightContent }: { leftContent: ReactNode; rightContent: ReactNode }) => (
-    <div>
-      <div data-testid="left">{leftContent}</div>
-      <div data-testid="right">{rightContent}</div>
-    </div>
-  ),
-}));
-vi.mock("../app/components/ManagerSidebar", () => ({
-  default: ({ allowedOrgIds }: { allowedOrgIds: Set<number> | null }) => (
-    <div data-testid="manager-sidebar">{[...(allowedOrgIds ?? [])].join(",")}</div>
-  ),
-}));
-vi.mock("../app/components/ManagerDashboard", () => ({
-  default: () => <div data-testid="manager-content" />,
+vi.mock("../app/utils/api/organizations");
+vi.mock("../app/manager/ClubManager", () => ({
+  default: ({ org }: { org: Org }) => <h1>{org.name}</h1>,
+  ClubSkeleton: () => <div role="status" />,
 }));
 
-function roleResponse(overrides: Partial<RoleResponse>): RoleResponse {
-  return { is_manager: false, is_admin: false, is_site_admin: false, roles: [], ...overrides };
-}
+const roles = (...orgIds: number[]): RoleResponse => ({
+  is_manager: false,
+  is_admin: orgIds.length > 0,
+  is_site_admin: false,
+  roles: orgIds.map((org_id) => ({ role: "admin", org_id })),
+});
+const open = (search = "") => {
+  location.search = search;
+  return render(<ManagerPage />);
+};
 
 describe("ManagerPage", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    window.innerWidth = 1440;
+    vi.mocked(getAllOrganizations).mockResolvedValue([
+      { id: 7, name: "Origami Club", type: "CLUB" },
+      { id: 3, name: "KGB", type: "CLUB" },
+      { id: 8, name: "Someone else's", type: "CLUB" },
+    ]);
   });
 
-  it("shows loading state initially", () => {
-    vi.mocked(getUserRole).mockReturnValue(new Promise<RoleResponse>(() => undefined));
-
-    const { container } = render(<ManagerPage />);
-
-    expect(container.querySelector(".animate-pulse")).toBeInTheDocument();
-    expect(screen.queryByTestId("manager-sidebar")).not.toBeInTheDocument();
-    expect(getUserRole).toHaveBeenCalledTimes(1);
+  it("goes straight to the club when there is only one", async () => {
+    vi.mocked(getUserRole).mockResolvedValue(roles(7));
+    open();
+    expect(await screen.findByRole("heading", { name: "Origami Club" })).toBeInTheDocument();
+    expect(screen.queryByRole("navigation")).not.toBeInTheDocument();
   });
 
-  it("renders manager layout when role is manager", async () => {
-    vi.mocked(getUserRole).mockResolvedValue(
-      roleResponse({ is_manager: true, roles: [{ role: "manager", org_id: 7 }] }),
+  it("opens the club in the address, beside the clubs you manage", async () => {
+    vi.mocked(getUserRole).mockResolvedValue(roles(7, 3));
+    open("org=7");
+    expect(await screen.findByRole("heading", { name: "Origami Club" })).toBeInTheDocument();
+    expect(screen.getAllByRole("link").map((a) => [a.textContent, a.getAttribute("href")])).toEqual(
+      [
+        ["KGB", "/manager?org=3"],
+        ["Origami Club", "/manager?org=7"],
+      ],
     );
-
-    const { container } = render(<ManagerPage />);
-
-    expect(await screen.findByTestId("manager-sidebar")).toHaveTextContent("7");
-    expect(screen.getByTestId("manager-content")).toBeInTheDocument();
-    expect(container.querySelector(".animate-pulse")).not.toBeInTheDocument();
-    expect(router.replace).not.toHaveBeenCalled();
+    expect(screen.getByRole("link", { current: "page" })).toHaveTextContent("Origami Club");
   });
 
-  it("does not redirect when user is admin", async () => {
-    vi.mocked(getUserRole).mockResolvedValue(
-      roleResponse({ is_admin: true, roles: [{ role: "admin", org_id: 3 }] }),
-    );
-
-    render(<ManagerPage />);
-
-    expect(await screen.findByTestId("manager-sidebar")).toHaveTextContent("3");
-    expect(router.replace).not.toHaveBeenCalled();
+  it("shows the clubs first on a phone", async () => {
+    window.innerWidth = 390;
+    vi.mocked(getUserRole).mockResolvedValue(roles(7, 3));
+    open();
+    expect(await screen.findByRole("link", { name: "KGB" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { level: 1 })).not.toBeInTheDocument();
   });
 
-  it("sends a normal user home once, without mounting manager content", async () => {
-    vi.mocked(getUserRole).mockResolvedValue(roleResponse({}));
-
-    const { container, rerender } = render(<ManagerPage />);
-
-    await waitFor(() => {
-      expect(router.replace).toHaveBeenCalledWith("/");
-    });
-    rerender(<ManagerPage />);
-    expect(router.replace).toHaveBeenCalledTimes(1);
-    expect(screen.queryByTestId("manager-sidebar")).not.toBeInTheDocument();
-    expect(container.querySelector(".animate-pulse")).toBeInTheDocument();
+  it("does not open a club you do not manage", async () => {
+    vi.mocked(getUserRole).mockResolvedValue(roles(7, 3));
+    open("org=8");
+    expect(await screen.findByText(/You do not manage this club/)).toBeInTheDocument();
   });
 
-  it("shows an error when the role request fails, and retries", async () => {
+  it("sends someone who manages nothing home, without loading any club", async () => {
+    vi.mocked(getUserRole).mockResolvedValue(roles());
+    open();
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/"));
+    expect(getAllOrganizations).not.toHaveBeenCalled();
+  });
+
+  it("offers another try when the clubs do not load", async () => {
     vi.spyOn(console, "error").mockImplementation(() => undefined);
-    vi.mocked(getUserRole)
-      .mockRejectedValueOnce(new Error("500"))
-      .mockResolvedValueOnce(
-        roleResponse({ is_manager: true, roles: [{ role: "manager", org_id: 7 }] }),
-      );
-
-    const { container } = render(<ManagerPage />);
-
-    const retry = await screen.findByRole("button", { name: "Retry" });
-    expect(container.querySelector(".animate-pulse")).not.toBeInTheDocument();
-    fireEvent.click(retry);
-
-    expect(await screen.findByTestId("manager-sidebar")).toHaveTextContent("7");
+    vi.mocked(getUserRole).mockRejectedValueOnce(new Error("500")).mockResolvedValueOnce(roles(7));
+    open();
+    fireEvent.click(await screen.findByRole("button", { name: "Try again" }));
+    expect(await screen.findByRole("heading", { name: "Origami Club" })).toBeInTheDocument();
   });
 });

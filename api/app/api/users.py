@@ -1,4 +1,5 @@
 import logging
+from datetime import datetime
 
 from flask import Blueprint, g, jsonify, request
 
@@ -9,6 +10,8 @@ from app.models.schedule import create_schedule, delete_schedule
 from app.models.schedule_org import create_schedule_org, remove_schedule_org
 from app.models.user import user_to_dict
 from app.utils.auth import current_user, is_site_admin
+from app.utils.date import DEFAULT_TZ
+from scraper.helpers.semester import upcoming_term
 
 log = logging.getLogger(__name__)
 
@@ -66,6 +69,12 @@ def create_schedule_record():
     except Exception:
         log.exception("create_schedule_record failed")
         return jsonify({"error": "Internal server error"}), 500
+
+
+@users_bp.route("/term", methods=["GET"])
+def get_term():
+    """The term a new schedule is for, as in "Spring 2027", for its name"""
+    return jsonify({"name": upcoming_term(datetime.now(DEFAULT_TZ).date())}), 200
 
 
 @users_bp.route("/delete_schedule", methods=["DELETE"])
@@ -174,6 +183,25 @@ def get_user_schedules():
 
     except Exception:
         log.exception("get_user_schedules failed")
+        return jsonify({"error": "Internal server error"}), 500
+
+
+@users_bp.route("/schedules/<int:schedule_id>", methods=["PATCH"])
+def rename_schedule(schedule_id: int):
+    db = g.db
+    try:
+        name = (request.get_json(silent=True) or {}).get("name")
+        if not isinstance(name, str) or not name.strip():
+            return jsonify({"error": "Missing name"}), 400
+        schedule = _owned_schedule(db, schedule_id)
+        if schedule is None:
+            return jsonify({"error": "Schedule not found"}), 404
+
+        schedule.name = name.strip()
+        db.commit()
+        return jsonify({"id": schedule.id, "name": schedule.name}), 200
+    except Exception:
+        log.exception("rename_schedule failed")
         return jsonify({"error": "Internal server error"}), 500
 
 

@@ -1,250 +1,191 @@
 "use client";
-import { createContext, useContext, useEffect, useState, useCallback, useRef } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { useAuth } from "~/context/AuthContext";
+import { useToast } from "~/context/ToastContext";
 import { Course, Club } from "~/app/utils/types";
 import { getSchedule } from "~/app/utils/api/schedules";
-import { getOrganizationData } from "~/app/utils/api/organizations";
+import { addOrgToSchedule, removeOrgFromSchedule, shortName } from "~/app/utils/api/organizations";
 
-type UserContextType = {
-  courses: Course[];
-  clubs: Club[];
-  currentScheduleId: string | number | null;
+/** What `currentScheduleId` is after the last schedule was deleted. */
+const NO_SCHEDULE = -1;
+
+type Orgs = { courses: Course[]; clubs: Club[] };
+type Loaded = Orgs & { chosenId: number | null; id: number | null };
+
+type UserContextType = Orgs & {
+  currentScheduleId: number | null;
+  setCurrentScheduleId: (id: number | null) => void;
   loading: boolean;
-  setCourses: (courses: Course[]) => void;
-  setClubs: (clubs: Club[]) => void;
-  setCurrentScheduleId: (id: string | number | null) => void;
-  fetchSchedule: (scheduleId?: string | number, silent?: boolean) => Promise<void>;
+  failed: boolean;
+  /** Fetches the current schedule again, showing the old one until the new one is in place. */
+  reloadSchedule: () => Promise<void>;
   visibleCategories: Set<number>;
-  setVisibleCategories: (categories: Set<number> | ((prev: Set<number>) => Set<number>)) => void;
-  toggleCategoryVisibility: (categoryId: number) => void;
-  addOrganization: (orgId: number) => Promise<Course | Club | undefined>;
-  removeOrganization: (orgId: number) => void;
+  setCategoriesVisible: (categoryIds: number[], visible: boolean) => void;
+  /** Both save the change, and undo it and say so when that fails. */
+  addOrg: (orgId: number) => Promise<void>;
+  removeOrg: (orgId: number) => Promise<void>;
 };
 
 export const UserContext = createContext<UserContextType | null>(null);
 
-export const UserProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+const NO_ORGS: Orgs = { courses: [], clubs: [] };
+
+async function fetchSchedule(chosenId: number | null) {
+  const id = chosenId ?? Number(localStorage.getItem("scheduleId"));
+  const schedule = await getSchedule(id || undefined);
+  // The remembered schedule can be deleted elsewhere; then the first one opens.
+  return id && !schedule.schedule_id ? getSchedule() : schedule;
+}
+
+export const UserProvider = ({ children }: { children: ReactNode }) => {
   const { isSignedIn } = useAuth();
+  const toast = useToast();
+  const [chosenId, setChosenId] = useState<number | null>(null);
+  const [loaded, setLoaded] = useState<Loaded>();
+  const [loadFailed, setLoadFailed] = useState(false);
+  // "schedule/org" of what was removed here, which `loaded` can still hold.
+  const [removed, setRemoved] = useState<string[]>([]);
+  // By schedule. Hidden rather than visible ones, so that categories added later or on another device show up.
+  const [hidden, setHidden] = useState<Record<string, number[]>>({});
+  const chosen = useRef<number | null>(null);
+  const latest = useRef<Promise<Loaded | undefined>>(undefined);
 
-  const [courses, setCourses] = useState<Course[]>([]);
-  const [clubs, setClubs] = useState<Club[]>([]);
-  const [currentScheduleId, setCurrentScheduleId] = useState<string | number | null>(null);
-  const [loading, setLoading] = useState(true);
-
-  // Store visibility per schedule: { scheduleId: Set<categoryId> }
-  const [visibilityBySchedule, setVisibilityBySchedule] = useState<
-    Map<string | number, Set<number>>
-  >(() => {
-    // Load from localStorage on initial mount
-    if (typeof window !== "undefined") {
-      const saved = localStorage.getItem("categoryVisibility");
-      if (saved) {
-        try {
-          const parsed = JSON.parse(saved) as Record<string, number[]>;
-          const map = new Map<string | number, Set<number>>();
-          Object.entries(parsed).forEach(([key, value]) => {
-            map.set(key, new Set(value));
-          });
-          return map;
-        } catch (e) {
-          console.error("Failed to parse saved category visibility:", e);
-        }
-      }
-    }
-    return new Map();
-  });
-  // Current active visibility set (updated after schedule loads)
-  const [visibleCategories, setVisibleCategoriesState] = useState<Set<number>>(new Set());
-
-  // Track the previous schedule ID to detect actual changes
-  const previousScheduleId = useRef<string | number | null>(null);
-
-  const fetchSchedule = useCallback(
-    async (scheduleId?: string | number, silent = false) => {
-      if (!isSignedIn) return;
-      if (!silent) setLoading(true);
-
-      // if scheduleId is -1, clear the schedule
-      if (scheduleId === -1) {
-        setCourses([]);
-        setClubs([]);
-        setVisibleCategoriesState(new Set());
-        if (!silent) setLoading(false);
-        return;
-      }
-
-      try {
-        const data = await getSchedule(scheduleId);
-        if (data) {
-          setCourses(data.courses || []);
-          setClubs(data.clubs || []);
-
-          // Set the schedule ID if it was returned and not already set
-          if (data.schedule_id && !currentScheduleId) {
-            setCurrentScheduleId(data.schedule_id);
-          }
-
-          // After schedule loads, update visible categories
-          const scheduleKey = data.schedule_id ?? currentScheduleId ?? "default";
-
-          // Load fresh from localStorage to avoid stale state
-          let savedVisibilities: Set<number> | undefined;
-          if (typeof window !== "undefined") {
-            const saved = localStorage.getItem("categoryVisibility");
-            if (saved) {
-              try {
-                const parsed = JSON.parse(saved) as Record<string, number[]>;
-                const categoryIds = parsed[String(scheduleKey)];
-                if (categoryIds) {
-                  savedVisibilities = new Set(categoryIds);
-                }
-              } catch (e) {
-                console.error("Failed to parse saved category visibility:", e);
-              }
-            }
-          }
-
-          if (savedVisibilities) {
-            // Use saved visibilities if they exist
-            setVisibleCategoriesState(savedVisibilities);
-            // Update the map state as well
-            setVisibilityBySchedule((prev) => {
-              const newMap = new Map(prev);
-              newMap.set(scheduleKey, savedVisibilities);
-              return newMap;
-            });
-          } else {
-            // Default: all categories visible
-            const allCategoryIds = new Set<number>();
-            [...(data.courses || []), ...(data.clubs || [])].forEach((org) => {
-              org.categories.forEach((cat) => allCategoryIds.add(cat.id));
-            });
-            setVisibleCategoriesState(allCategoryIds);
-            // Save default to map and localStorage
-            setVisibilityBySchedule((prev) => {
-              const newMap = new Map(prev);
-              newMap.set(scheduleKey, allCategoryIds);
-
-              // Persist to localStorage
-              if (typeof window !== "undefined") {
-                const serializable: Record<string, number[]> = {};
-                newMap.forEach((value, key) => {
-                  serializable[String(key)] = Array.from(value);
-                });
-                localStorage.setItem("categoryVisibility", JSON.stringify(serializable));
-              }
-
-              return newMap;
-            });
-          }
-        }
-      } catch (error) {
-        console.error("Failed to fetch schedule", error);
-      } finally {
-        if (!silent) setLoading(false);
-      }
-    },
-    [isSignedIn, currentScheduleId],
-  );
-
-  // Fetch schedule on mount and when currentScheduleId changes
   useEffect(() => {
-    if (!isSignedIn) return;
+    setHidden(JSON.parse(localStorage.getItem("hiddenCategories") ?? "{}"));
+  }, []);
 
-    // Only fetch if the schedule ID actually changed (not just from null to a value on first load)
-    if (previousScheduleId.current === null && currentScheduleId === null) {
-      // Initial load: fetch first/default schedule
-      void fetchSchedule(undefined);
-      previousScheduleId.current = currentScheduleId;
-    } else if (
-      previousScheduleId.current !== currentScheduleId &&
-      previousScheduleId.current !== null
-    ) {
-      // Schedule changed after initial load: fetch specific schedule silently
-      void fetchSchedule(currentScheduleId ?? undefined, true);
-      previousScheduleId.current = currentScheduleId;
-    } else {
-      // Just update the ref without fetching (this handles null -> actual ID transition)
-      previousScheduleId.current = currentScheduleId;
-    }
-  }, [isSignedIn, currentScheduleId, fetchSchedule]);
-
-  const setVisibleCategories = useCallback(
-    (updater: Set<number> | ((prev: Set<number>) => Set<number>)) => {
-      const scheduleKey = currentScheduleId ?? "default";
-
-      // Update current visibility state
-      setVisibleCategoriesState((prev) => {
-        const newSet = typeof updater === "function" ? updater(prev) : updater;
-
-        // Save to schedule map
-        setVisibilityBySchedule((prevMap) => {
-          const newMap = new Map(prevMap);
-          newMap.set(scheduleKey, newSet);
-
-          // Persist to localStorage
-          if (typeof window !== "undefined") {
-            const serializable: Record<string, number[]> = {};
-            newMap.forEach((value, key) => {
-              serializable[String(key)] = Array.from(value);
-            });
-            localStorage.setItem("categoryVisibility", JSON.stringify(serializable));
-          }
-
-          return newMap;
+  const load = useCallback((): Promise<Loaded | undefined> => {
+    const id = chosen.current;
+    setLoadFailed(false);
+    const request: Promise<Loaded | undefined> = fetchSchedule(id).then(
+      ({ courses, clubs, schedule_id }) => {
+        // Only the last answer counts, whichever comes first.
+        if (latest.current !== request) return latest.current;
+        const next = { chosenId: id, id: schedule_id ?? null, courses, clubs };
+        setLoaded(next);
+        return next;
+      },
+      (error) => {
+        if (latest.current !== request) return latest.current;
+        console.error("Failed to load the schedule", error);
+        setLoadFailed(true);
+        toast({
+          message: "Could not load your schedule",
+          action: { label: "Try again", onClick: () => void load() },
         });
+        return undefined;
+      },
+    );
+    latest.current = request;
+    return request;
+  }, [toast]);
 
-        return newSet;
+  useEffect(() => {
+    if (isSignedIn && chosenId !== NO_SCHEDULE) void load();
+  }, [isSignedIn, chosenId, load]);
+
+  const schedule = loaded?.chosenId === chosenId ? loaded : undefined;
+  const failed = loadFailed && !schedule;
+  const loading = !schedule && !failed && chosenId !== NO_SCHEDULE;
+  const currentScheduleId = schedule ? schedule.id : chosenId;
+  const { courses, clubs } = useMemo(() => {
+    if (!schedule) return NO_ORGS;
+    const kept = (org: Course | Club) => !removed.includes(`${schedule.id}/${org.org_id}`);
+    return { courses: schedule.courses.filter(kept), clubs: schedule.clubs.filter(kept) };
+  }, [schedule, removed]);
+
+  const setCurrentScheduleId = useCallback((id: number | null) => {
+    if (id !== null) localStorage.setItem("scheduleId", String(id));
+    chosen.current = id;
+    setChosenId(id);
+  }, []);
+
+  const reloadSchedule = useCallback(async () => {
+    await load();
+  }, [load]);
+
+  const visibleCategories = useMemo(() => {
+    const ids = [...courses, ...clubs].flatMap((org) => org.categories.map(({ id }) => id));
+    const hiddenIds = hidden[String(currentScheduleId)] ?? [];
+    return new Set(ids.filter((id) => !hiddenIds.includes(id)));
+  }, [courses, clubs, hidden, currentScheduleId]);
+
+  const setCategoriesVisible = useCallback(
+    (categoryIds: number[], visible: boolean) => {
+      const key = String(currentScheduleId);
+      setHidden((prev) => {
+        const others = (prev[key] ?? []).filter((id) => !categoryIds.includes(id));
+        const next = { ...prev, [key]: visible ? others : [...others, ...categoryIds] };
+        localStorage.setItem("hiddenCategories", JSON.stringify(next));
+        return next;
       });
     },
     [currentScheduleId],
   );
 
-  const toggleCategoryVisibility = useCallback(
-    (categoryId: number) => {
-      setVisibleCategories((prev) => {
-        const newSet = new Set(prev);
-        if (newSet.has(categoryId)) {
-          newSet.delete(categoryId);
-        } else {
-          newSet.add(categoryId);
-        }
-        return newSet;
+  const addOrg = async (orgId: number) => {
+    if (!schedule?.id) return;
+    try {
+      await addOrgToSchedule(schedule.id, orgId);
+    } catch {
+      toast({
+        message: "Could not add to your schedule",
+        action: { label: "Try again", onClick: () => void addOrg(orgId) },
       });
-    },
-    [setVisibleCategories],
-  );
+      return;
+    }
+    const fresh = await load();
+    setRemoved((prev) => prev.filter((key) => key !== `${schedule.id}/${orgId}`));
+    const added = [...(fresh?.courses ?? []), ...(fresh?.clubs ?? [])].find(
+      (org) => org.org_id === orgId,
+    );
+    // It can have been here before, hidden.
+    if (added)
+      setCategoriesVisible(
+        added.categories.map(({ id }) => id),
+        true,
+      );
+  };
 
-  // Optimistically add an organization to the schedule
-  const addOrganization = useCallback(
-    async (orgId: number) => {
-      if (!isSignedIn) return undefined;
+  const removeOrg = async (orgId: number) => {
+    const org = [...courses, ...clubs].find((candidate) => candidate.org_id === orgId);
+    if (!schedule?.id || !org) return;
+    const scheduleId = schedule.id;
+    const key = `${scheduleId}/${orgId}`;
+    const name = shortName(org.name);
+    const takeOut = () => setRemoved((prev) => [...prev, key]);
+    const putBack = () => setRemoved((prev) => prev.filter((other) => other !== key));
 
+    takeOut();
+    const removal = removeOrgFromSchedule(scheduleId, orgId).catch(() => {
+      putBack();
+      toast({ message: `Could not remove ${name}` });
+    });
+    const undo = async () => {
+      putBack();
+      await removal;
       try {
-        // Fetch only the new organization's data
-        const orgData = await getOrganizationData(orgId);
-
-        // Add to appropriate list based on type
-        if (orgData.type === "COURSE" || orgData.type === "ACADEMIC") {
-          setCourses((prev) => [...prev, orgData]);
-        } else {
-          setClubs((prev) => [...prev, orgData as Club]);
-        }
-
-        return orgData;
-      } catch (error) {
-        console.error("Failed to fetch organization data:", error);
-        throw error;
+        await addOrgToSchedule(scheduleId, orgId);
+      } catch {
+        takeOut();
+        toast({ message: `Could not add ${name} back` });
+        return;
       }
-    },
-    [isSignedIn],
-  );
-
-  // Optimistically remove an organization from the schedule
-  const removeOrganization = useCallback((orgId: number) => {
-    setCourses((prev) => prev.filter((c) => c.org_id !== orgId));
-    setClubs((prev) => prev.filter((c) => c.org_id !== orgId));
-  }, []);
+      // Adding another org meanwhile may have loaded the schedule without this one.
+      await load();
+    };
+    toast({ message: `Removed ${name}`, action: { label: "Undo", onClick: () => void undo() } });
+    await removal;
+  };
 
   return (
     <UserContext.Provider
@@ -252,16 +193,14 @@ export const UserProvider: React.FC<{ children: React.ReactNode }> = ({ children
         courses,
         clubs,
         currentScheduleId,
-        loading,
-        setCourses,
-        setClubs,
         setCurrentScheduleId,
-        fetchSchedule,
+        loading,
+        failed,
+        reloadSchedule,
         visibleCategories,
-        setVisibleCategories,
-        toggleCategoryVisibility,
-        addOrganization,
-        removeOrganization,
+        setCategoriesVisible,
+        addOrg,
+        removeOrg,
       }}
     >
       {children}

@@ -1,739 +1,96 @@
-"use client"; // Required for hooks in Next.js App Router
+"use client";
 
-import { usePathname } from "next/navigation"; // Detects the current path
-import { useTheme } from "next-themes";
-import { useEffect, useState, useRef } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import { FiSearch, FiMoon, FiSun, FiLogOut, FiTrash2, FiMenu, FiDownload } from "react-icons/fi"; // Search, dark mode, logout
-import { FaRegUser } from "react-icons/fa"; // User icon
-import { BsCalendar3 } from "react-icons/bs"; // Calendar icon
-import { FiUpload } from "react-icons/fi";
-import { useIsMobile } from "../hooks/useIsMobile";
-import { useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
+import { FiMenu } from "react-icons/fi";
 
-import { useEventState } from "../../context/EventStateContext";
 import { useAuth } from "~/context/AuthContext";
-import { useUser } from "~/context/UserContext";
-
+import { useEventState } from "~/context/EventStateContext";
+import { useGcalEvents } from "~/context/GCalEventsContext";
+import { getUserRole } from "../utils/api/users";
+import GlobalSearch from "./GlobalSearch";
+import ScheduleMenu from "./ScheduleMenu";
+import Button from "./ui/Button";
 import { useConnectGoogle } from "./useConnectGoogle";
 import UserMenu from "./UserMenu";
 
-import MenuItem from "@mui/material/MenuItem";
-import FormControl from "@mui/material/FormControl";
-import Select, { SelectChangeEvent } from "@mui/material/Select";
-import axios, { AxiosError } from "axios";
-import { api, API_BASE_URL } from "../utils/api/api";
-import { fetchRole } from "../utils/authService";
-
-// type NavBarProps = {
-//   UserButton: ReactNode;
-// };
+const PAGES = [
+  { href: "/", label: "Home" },
+  { href: "/explore", label: "Explore" },
+];
 
 export default function Navbar() {
-  const { resolvedTheme: theme, setTheme } = useTheme();
-  const [mounted, setMounted] = useState(false);
-  // const [showUploadModalOne, setShowUploadModalOne] = useState(false);
-  // const [showUploadModalTwo, setShowUploadModalTwo] = useState(false);
-  const { openPreUpload } = useEventState();
-  const { currentScheduleId, setCurrentScheduleId } = useUser();
-  const [selectedCategory, setSelectedCategory] = useState(null);
   const pathname = usePathname();
-  const newScheduleRef = useRef<HTMLDivElement | null>(null);
-
-  const [schedules, setSchedules] = useState<Array<{ id: number; name: string }>>([]);
-  const [schedulesLoading, setSchedulesLoading] = useState(true);
-  const [showNewScheduleInput, setShowNewScheduleInput] = useState(false);
-  const [newScheduleName, setNewScheduleName] = useState("");
-  const [userRole, setUserRole] = useState<string | null>(null);
-  const [isCreatingSchedule, setIsCreatingSchedule] = useState(false);
-  const [isExporting, setIsExporting] = useState(false);
-  const isMobile = useIsMobile();
-  const google = useConnectGoogle();
-
   const { isSignedIn } = useAuth();
-  const router = useRouter();
+  const { openPreUpload } = useEventState();
+  const { isGoogleConnected } = useGcalEvents();
+  const google = useConnectGoogle();
+  const [canManage, setCanManage] = useState(false);
+  // Explore has its own search box, so the one here shrinks to a button.
+  const compactSearch = pathname === "/explore";
 
-  const handleScheduleChange = (event: SelectChangeEvent) => {
-    // Don't change schedule if "new" is selected - just open the modal
-    if (event.target.value === "new") {
-      setShowNewScheduleInput(true);
-      return;
-    }
-
-    const scheduleId = Number(event.target.value);
-    const schedule = schedules.find((s) => s.id === scheduleId) ?? null;
-    // Update context directly (this will trigger refetch)
-    setCurrentScheduleId(schedule?.id ?? null);
-  };
-
-  const handleCreateSchedule = async () => {
-    if (!newScheduleName.trim() || !isSignedIn) {
-      console.error("Missing schedule name or user not logged in");
-      return;
-    }
-
-    setIsCreatingSchedule(true);
-    try {
-      // Create schedule (the API takes the owner from the access token)
-      const response = await axios.post<{ status: string; user_id: number; schedule_id: number }>(
-        `${API_BASE_URL}/users/create_schedule`,
-        {
-          name: newScheduleName.trim(),
-        },
-        {
-          withCredentials: true,
-        },
-      );
-
-      if (response.data.schedule_id) {
-        const newScheduleId: number = response.data.schedule_id;
-        const newScheduleName_trimmed = newScheduleName.trim();
-
-        // Update local state
-        const newSchedule = { id: newScheduleId, name: newScheduleName_trimmed };
-        setSchedules((prev) => [...prev, newSchedule]);
-        setShowNewScheduleInput(false);
-        setNewScheduleName("");
-
-        // Update context directly (triggers refetch)
-        setCurrentScheduleId(newScheduleId);
-      }
-    } catch (error) {
-      const err = error as AxiosError<{ error?: string }>;
-      const serverError = err.response?.data?.error;
-      console.error(
-        "Failed to create schedule:",
-        serverError == null || serverError === "" ? err.message : serverError,
-      );
-      alert("Failed to create schedule. Please try again.");
-    } finally {
-      setIsCreatingSchedule(false);
-    }
-  };
-
-  const handleExportSchedule = async (scheduleId: number | string | null) => {
-    if (!scheduleId || isExporting) {
-      return;
-    }
-
-    setIsExporting(true);
-    try {
-      const res = await api.get("/schedule/export", {
-        params: { schedule_id: scheduleId },
-        responseType: "blob",
+  useEffect(() => {
+    if (!isSignedIn) return;
+    getUserRole()
+      .then(({ is_manager, is_admin }) => setCanManage(is_manager || is_admin))
+      .catch((err) => {
+        console.error("Failed to load role:", err);
+        // Uploading and managing load the role again, and say so if that fails.
+        setCanManage(true);
       });
-
-      const url = URL.createObjectURL(res.data);
-      const link = document.createElement("a");
-
-      link.href = url;
-      link.download = "cmucal.ics";
-
-      document.body.appendChild(link);
-
-      link.click();
-      link.remove();
-
-      URL.revokeObjectURL(url);
-    } catch (error) {
-      console.error("Failed to export schedule from API", error);
-      alert("Failed to export schedule. Please try again.");
-    } finally {
-      setIsExporting(false);
-    }
-  };
-
-  const handleDeleteSchedule = async (
-    scheduleId: number,
-    scheduleName: string,
-    event: React.MouseEvent,
-  ) => {
-    event.stopPropagation(); // Prevent the select from opening/closing
-
-    if (!isSignedIn) {
-      console.error("User not logged in");
-      return;
-    }
-
-    // Confirm deletion
-    if (!confirm(`Are you sure you want to delete "${scheduleName}"?`)) {
-      return;
-    }
-
-    // Store previous state for rollback
-    const previousSchedules = schedules;
-    const previousScheduleId = currentScheduleId;
-
-    // Optimistically update UI immediately
-    const remainingSchedules = schedules.filter((s) => s.id !== scheduleId);
-    setSchedules(remainingSchedules);
-
-    // If we deleted the current schedule, switch to the first available one
-    if (currentScheduleId === scheduleId) {
-      if (remainingSchedules.length > 0 && remainingSchedules[0]) {
-        setCurrentScheduleId(remainingSchedules[0].id);
-      } else {
-        setCurrentScheduleId(-1);
-      }
-    }
-
-    // Delete in background
-    try {
-      await axios.delete(`${API_BASE_URL}/users/delete_schedule`, {
-        data: { schedule_id: scheduleId },
-        withCredentials: true,
-      });
-    } catch (error) {
-      console.error("Failed to delete schedule:", error);
-      alert("Failed to delete schedule. Reverting changes.");
-
-      // Revert on error
-      setSchedules(previousSchedules);
-      setCurrentScheduleId(previousScheduleId);
-    }
-  };
-
-  // The sidebar's empty state asks for the create-schedule form.
-  useEffect(() => {
-    const open = () => setShowNewScheduleInput(true);
-    window.addEventListener("createSchedule", open);
-    return () => window.removeEventListener("createSchedule", open);
-  }, []);
-
-  // Handle dark mode mounting
-  useEffect(() => {
-    setMounted(true);
-  }, []);
-
-  // Handle user data fetching (parallelized)
-  useEffect(() => {
-    const fetchUserData = async () => {
-      if (!isSignedIn) return;
-
-      try {
-        // Parallel API calls for faster loading
-        const [schedulesResponse, role] = await Promise.all([
-          axios.get<Array<{ id: number; name: string }>>(`${API_BASE_URL}/users/schedules`, {
-            withCredentials: true,
-          }),
-          fetchRole(),
-        ]);
-
-        setSchedules(schedulesResponse.data);
-        setUserRole(role);
-      } catch (error) {
-        console.error("Error fetching user data:", error);
-      } finally {
-        setSchedulesLoading(false);
-      }
-    };
-
-    void fetchUserData();
   }, [isSignedIn]);
-
-  // Handle closing pop-up if click outside
-  useEffect(() => {
-    if (!showNewScheduleInput) return;
-
-    function handleClickOutside(e: MouseEvent) {
-      if (newScheduleRef.current && !newScheduleRef.current.contains(e.target as Node)) {
-        setShowNewScheduleInput(false);
-      }
-    }
-
-    document.addEventListener("pointerdown", handleClickOutside);
-    return () => {
-      document.removeEventListener("pointerdown", handleClickOutside);
-    };
-  }, [showNewScheduleInput]);
-
-  // Render navbar immediately, show skeleton for schedule selector
-  // Only show loading until the schedules have loaded, or if we have schedules but no currentScheduleId
-  const isLoading = schedulesLoading || (schedules.length > 0 && currentScheduleId === null);
-
-  const handleAdminDashboardRedirect = () => {
-    if (userRole === "manager" || userRole === "admin") {
-      router.push("/manager");
-    } else {
-      router.push("/"); // fallback
-    }
-  };
 
   return (
     <>
       <nav
-        className="flex items-center justify-between px-4 py-3 
-                      border-b border-b-[#E5E7EB] dark:border-b-[#262A32]
-                      bg-white dark:bg-[#1C1F26]
-                      shadow-md dark:shadow-lg"
+        aria-label="Main"
+        className="flex h-14 flex-shrink-0 items-center gap-1 border-b border-line bg-surface px-1 md:gap-3 md:px-6"
       >
-        {/* Left Section */}
-        <div className="flex items-center gap-1 md:gap-3">
-          {/* Mobile Hamburger Menu */}
-          {isMobile && (
-            <button
-              onClick={() => {
-                // This will be handled by the drawer in the page component
-                window.dispatchEvent(new CustomEvent("toggleMobileSidebar"));
-              }}
-              aria-label="Toggle sidebar"
-              className="-ml-2 flex items-center justify-center w-10 h-10 rounded-md hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
-            >
-              <FiMenu className="text-gray-600 dark:text-gray-300" size={24} />
-            </button>
-          )}
-
-          {/* CMUCal Title */}
-          <Link href="/" className="flex items-center gap-1 md:mr-2">
-            <img
-              src="/newLogo.png"
-              alt="CMUCal Logo"
-              className="w-8 h-8 md:w-10 md:h-10 object-contain"
-            />
-            <h1 className="text-lg md:text-xl font-semibold text-gray-800 dark:text-[#E6E8EC]">
-              CMUCal
-            </h1>
-          </Link>
-
-          {/* Segmented Selector for Home/Explore - Desktop only */}
-          {!isMobile && (
-            <div className="h-10 flex items-center border border-[#E5E7EB] rounded-lg bg-white dark:bg-[#16181D] dark:border-[#262A32] overflow-hidden">
-              <Link
-                href="/"
-                className="flex-1 focus-visible:outline-offset-[-2px]"
-                aria-label="Home"
-              >
-                <div
-                  className={`flex items-center justify-center h-10 px-3 cursor-pointer transition-colors
-                  ${
-                    pathname === "/"
-                      ? "bg-gray-100 dark:bg-gray-600"
-                      : "hover:bg-gray-50 dark:hover:bg-gray-600"
-                  }
-                `}
-                >
-                  <FaRegUser className="w-5 h-5 text-gray-700 dark:text-[#A1A6B0]" size={18} />
-                </div>
-              </Link>
-
-              {/* Dividing line */}
-              <div className="w-px h-full bg-gray-300 dark:bg-gray-600"></div>
-
-              <Link
-                href="/explore"
-                className="flex-1 focus-visible:outline-offset-[-2px]"
-                aria-label="Explore"
-              >
-                <div
-                  className={`flex items-center justify-center h-10 px-3 cursor-pointer transition-colors
-                ${
-                  pathname === "/explore"
-                    ? "bg-gray-100 dark:bg-gray-600"
-                    : "hover:bg-gray-50 dark:hover:bg-gray-600"
-                }`}
-                >
-                  <FiSearch className="w-5 h-5 text-gray-700 dark:text-[#A1A6B0]" size={20} />
-                </div>
-              </Link>
-            </div>
-          )}
-
-          {/* Schedule Selector - Button or Dropdown - Desktop only */}
-          {!isMobile && (
-            <div className="relative flex items-center gap-2">
-              {isLoading ? (
-                // Show skeleton while loading
-                <div className="h-10 px-4 py-2 border border-gray-300 rounded-lg bg-gray-100 dark:bg-gray-700 dark:border-gray-600 animate-pulse flex items-center gap-2">
-                  <div className="w-4 h-4 bg-gray-300 dark:bg-gray-600 rounded"></div>
-                  <div className="w-16 h-4 bg-gray-300 dark:bg-gray-600 rounded"></div>
-                </div>
-              ) : schedules.length === 0 ? (
-                // Show button when no schedules exist
-                <button
-                  onClick={() => setShowNewScheduleInput(true)}
-                  className="h-10 px-4 py-2 text-sm font-medium border border-gray-300 rounded-lg bg-white dark:bg-gray-700 dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-600 transition-colors flex items-center gap-2"
-                >
-                  <BsCalendar3 className="text-gray-600 dark:text-gray-300" size={16} />
-                  <span>Create Schedule</span>
-                </button>
-              ) : (
-                // Show dropdown when schedules exist
-                <FormControl sx={{ minWidth: isMobile ? 60 : 120 }} size="small">
-                  <Select
-                    value={currentScheduleId ? String(currentScheduleId) : ""}
-                    onChange={handleScheduleChange}
-                    displayEmpty
-                    inputProps={{ "aria-label": "Schedule selector" }}
-                    renderValue={(value) => {
-                      const schedule = schedules.find((s) => s.id === Number(value));
-                      return (
-                        <div className="flex items-center gap-2">
-                          <BsCalendar3 className="text-gray-600 dark:text-white" size={16} />
-                          {!isMobile && (
-                            <span className="text-sm text-gray-800 dark:text-white">
-                              {schedule?.name ?? "Select Schedule"}
-                            </span>
-                          )}
-                        </div>
-                      );
-                    }}
-                    sx={{
-                      border: theme === "dark" ? "1px solid #4D5461" : "1px solid #D1D5DB",
-                      borderRadius: "8px",
-                      "& .MuiOutlinedInput-notchedOutline": {
-                        border: "none",
-                      },
-                      "&:hover": {
-                        backgroundColor: theme === "dark" ? "#4b5563" : "#f9fafb",
-                      },
-                      "&:has(:focus-visible)": {
-                        outline: "2px solid #3b82f6",
-                        outlineOffset: "2px",
-                      },
-                      "&.Mui-focused": {
-                        boxShadow: "none",
-                        border: theme === "dark" ? "1px solid #4D5461" : "1px solid #e5e7eb",
-                      },
-                      height: "40px",
-                      backgroundColor: theme === "dark" ? "#374151" : "white",
-                      color: theme === "dark" ? "#ffffff" : "#1f2937",
-                      "& .MuiSelect-icon": {
-                        color: theme === "dark" ? "#9ca3af" : "#4b5563",
-                      },
-                    }}
-                    MenuProps={{
-                      PaperProps: {
-                        sx: {
-                          backgroundColor: theme === "dark" ? "#374151" : "white",
-                          "& .MuiMenuItem-root": {
-                            color: theme === "dark" ? "#ffffff" : "#1f2937",
-                            "&:hover": {
-                              backgroundColor: theme === "dark" ? "#4b5563" : "#f5f5f5",
-                            },
-                            "&.Mui-selected": {
-                              backgroundColor: theme === "dark" ? "#4b5563" : "#e5e7eb",
-                              "&:hover": {
-                                backgroundColor: theme === "dark" ? "#6b7280" : "#d1d5db",
-                              },
-                            },
-                          },
-                        },
-                      },
-                    }}
-                  >
-                    {schedules.map((schedule) => (
-                      <MenuItem
-                        key={schedule.id}
-                        value={String(schedule.id)}
-                        sx={{
-                          "& .delete-icon": {
-                            opacity: 0,
-                          },
-                          "&:hover .delete-icon, &.Mui-focusVisible .delete-icon, & .delete-icon:focus-visible":
-                            {
-                              opacity: 1,
-                            },
-                        }}
-                      >
-                        <div className="flex items-center justify-between w-full gap-2">
-                          <div className="flex items-center gap-2">
-                            <BsCalendar3 className="text-gray-600 dark:text-white" size={16} />
-                            <span className="text-sm text-gray-800 dark:text-white">
-                              {schedule.name}
-                            </span>
-                          </div>
-                          <button
-                            type="button"
-                            aria-label={`Delete schedule ${schedule.name}`}
-                            className="delete-icon transition-opacity"
-                            onClick={(e) => handleDeleteSchedule(schedule.id, schedule.name, e)}
-                          >
-                            <FiTrash2 className="text-gray-400 hover:text-red-500" size={16} />
-                          </button>
-                        </div>
-                      </MenuItem>
-                    ))}
-                    <MenuItem value="new">
-                      <div className="flex items-center gap-2 text-blue-500">
-                        <span className="text-sm">+ Create New Schedule</span>
-                      </div>
-                    </MenuItem>
-                  </Select>
-                </FormControl>
-              )}
-
-              <button
-                type="button"
-                onClick={() => handleExportSchedule(currentScheduleId)}
-                disabled={!currentScheduleId || isExporting}
-                aria-label="Export schedule"
-                title="Download this schedule as an .ics file"
-                className="h-10 px-4 py-2 text-sm font-medium border border-gray-300 rounded-lg bg-white dark:bg-gray-700 dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-600 transition-colors flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                <FiDownload className="text-gray-600 dark:text-gray-300" size={16} />
-                <span>Export</span>
-              </button>
-
-              {showNewScheduleInput && (
-                <div
-                  ref={newScheduleRef}
-                  className="absolute top-full left-0 mt-1.5 p-3
-                    bg-white dark:bg-[#16181D]
-                    dark:border dark:border-white/5
-                    dark:shadow-[0_12px_32px_rgba(0,0,0,0.55),0_1px_0_rgba(255,255,255,0.3)]
-                    rounded-md shadow-lg z-50 min-w-[280px]"
-                >
-                  <input
-                    type="text"
-                    value={newScheduleName}
-                    onChange={(e) => setNewScheduleName(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter" && !isCreatingSchedule) {
-                        void handleCreateSchedule();
-                      } else if (e.key === "Escape") {
-                        setShowNewScheduleInput(false);
-                        setNewScheduleName("");
-                      }
-                    }}
-                    placeholder="Schedule name"
-                    className="w-full text-sm p-2 rounded-md mb-2 bg-gray-100 dark:bg-gray-700 dark:text-white"
-                    autoFocus
-                    disabled={isCreatingSchedule}
-                  />
-                  <div className="flex justify-end gap-2">
-                    <button
-                      onClick={() => void handleCreateSchedule()}
-                      disabled={isCreatingSchedule}
-                      className="px-3 py-1 text-sm bg-blue-500 text-white rounded-md hover:bg-blue-600"
-                    >
-                      {isCreatingSchedule ? "Creating..." : "Create"}
-                    </button>
-                    <button
-                      onClick={() => {
-                        setShowNewScheduleInput(false);
-                        setNewScheduleName("");
-                      }}
-                      disabled={isCreatingSchedule}
-                      className="px-3 py-1 text-sm text-gray-600 hover:text-gray-800 dark:text-gray-300"
-                    >
-                      Cancel
-                    </button>
-                  </div>
-                </div>
-              )}
-            </div>
-          )}
-        </div>
-
-        {/* Center Section: Search Bar */}
-        {/* TODO: THIS DOESNT ACTUALLY DO ANYTHING */}
-        <div className="flex-1 max-w-2xl"></div>
-
-        {/* Right Section */}
-        <div className="flex items-center gap-1">
-          {/* Mobile: schedule Menu */}
-          {isMobile && (
-            <div className="relative">
-              {isLoading ? (
-                // Show skeleton while loading
-                <div className="h-10 px-4 py-2 border border-gray-300 rounded-lg bg-gray-100 dark:bg-gray-700 dark:border-gray-600 animate-pulse flex items-center gap-2">
-                  <div className="w-4 h-4 bg-gray-300 dark:bg-gray-600 rounded"></div>
-                  <div className="w-16 h-4 bg-gray-300 dark:bg-gray-600 rounded"></div>
-                </div>
-              ) : schedules.length === 0 ? (
-                // Show button when no schedules exist
-                <button
-                  onClick={() => setShowNewScheduleInput(true)}
-                  aria-label="Create schedule"
-                  className="h-10 px-3 py-2 text-sm font-medium border border-gray-300 rounded-lg bg-white dark:bg-gray-700 dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-600 transition-colors flex items-center gap-2"
-                >
-                  <BsCalendar3 className="text-gray-600 dark:text-gray-300" size={16} />
-                  <span>Create</span>
-                </button>
-              ) : (
-                // Show dropdown when schedules exist
-                <FormControl sx={{ minWidth: isMobile ? 60 : 120 }} size="small">
-                  <Select
-                    value={currentScheduleId ? String(currentScheduleId) : ""}
-                    onChange={handleScheduleChange}
-                    displayEmpty
-                    inputProps={{ "aria-label": "Schedule selector" }}
-                    renderValue={(value) => {
-                      const schedule = schedules.find((s) => s.id === Number(value));
-                      return (
-                        <div className="flex items-center gap-2">
-                          <BsCalendar3 className="text-gray-600 dark:text-white" size={16} />
-                          {!isMobile && (
-                            <span className="text-sm text-gray-800 dark:text-white">
-                              {schedule?.name ?? "Select Schedule"}
-                            </span>
-                          )}
-                        </div>
-                      );
-                    }}
-                    sx={{
-                      border: theme === "dark" ? "1px solid #4D5461" : "1px solid #D1D5DB",
-                      borderRadius: "8px",
-                      "& .MuiOutlinedInput-notchedOutline": {
-                        border: "none",
-                      },
-                      "&:hover": {
-                        backgroundColor: theme === "dark" ? "#4b5563" : "#f9fafb",
-                      },
-                      "&:has(:focus-visible)": {
-                        outline: "2px solid #3b82f6",
-                        outlineOffset: "2px",
-                      },
-                      "&.Mui-focused": {
-                        boxShadow: "none",
-                        border: theme === "dark" ? "1px solid #4D5461" : "1px solid #e5e7eb",
-                      },
-                      height: "40px",
-                      backgroundColor: theme === "dark" ? "#374151" : "white",
-                      color: theme === "dark" ? "#ffffff" : "#1f2937",
-                      "& .MuiSelect-icon": {
-                        color: theme === "dark" ? "#9ca3af" : "#4b5563",
-                      },
-                    }}
-                    MenuProps={{
-                      PaperProps: {
-                        sx: {
-                          backgroundColor: theme === "dark" ? "#374151" : "white",
-                          "& .MuiMenuItem-root": {
-                            color: theme === "dark" ? "#ffffff" : "#1f2937",
-                            "&:hover": {
-                              backgroundColor: theme === "dark" ? "#4b5563" : "#f5f5f5",
-                            },
-                            "&.Mui-selected": {
-                              backgroundColor: theme === "dark" ? "#4b5563" : "#e5e7eb",
-                              "&:hover": {
-                                backgroundColor: theme === "dark" ? "#6b7280" : "#d1d5db",
-                              },
-                            },
-                          },
-                        },
-                      },
-                    }}
-                  >
-                    {schedules.map((schedule) => (
-                      <MenuItem key={schedule.id} value={String(schedule.id)}>
-                        <div className="flex items-center justify-between w-full gap-2">
-                          <div className="flex items-center gap-2">
-                            <BsCalendar3 className="text-gray-600 dark:text-white" size={16} />
-                            <span className="text-sm text-gray-800 dark:text-white">
-                              {schedule.name}
-                            </span>
-                          </div>
-                          <button
-                            type="button"
-                            aria-label={`Delete schedule ${schedule.name}`}
-                            onClick={(e) => handleDeleteSchedule(schedule.id, schedule.name, e)}
-                          >
-                            <FiTrash2 className="text-gray-400 hover:text-red-500" size={16} />
-                          </button>
-                        </div>
-                      </MenuItem>
-                    ))}
-                    <MenuItem value="new">
-                      <div className="flex items-center gap-2 text-blue-500">
-                        <span className="text-sm">+ Create New Schedule</span>
-                      </div>
-                    </MenuItem>
-                  </Select>
-                </FormControl>
-              )}
-
-              {showNewScheduleInput && (
-                <div
-                  ref={newScheduleRef}
-                  className="absolute top-full right-0 mt-2 p-3 bg-white dark:bg-gray-800 border rounded-md shadow-lg z-50 min-w-[250px]"
-                >
-                  <input
-                    type="text"
-                    value={newScheduleName}
-                    onChange={(e) => setNewScheduleName(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter" && !isCreatingSchedule) {
-                        void handleCreateSchedule();
-                      } else if (e.key === "Escape") {
-                        setShowNewScheduleInput(false);
-                        setNewScheduleName("");
-                      }
-                    }}
-                    placeholder="Schedule name"
-                    className="w-full p-2 border rounded-md mb-2 dark:bg-gray-700 dark:text-white"
-                    autoFocus
-                    disabled={isCreatingSchedule}
-                  />
-                  <div className="flex justify-end gap-2">
-                    <button
-                      onClick={() => void handleCreateSchedule()}
-                      disabled={isCreatingSchedule}
-                      className="px-3 py-1 text-sm bg-blue-500 text-white rounded-md hover:bg-blue-600"
-                    >
-                      {isCreatingSchedule ? "Creating..." : "Create"}
-                    </button>
-                    <button
-                      onClick={() => {
-                        setShowNewScheduleInput(false);
-                        setNewScheduleName("");
-                      }}
-                      disabled={isCreatingSchedule}
-                      className="px-3 py-1 text-sm text-gray-600 hover:text-gray-800 dark:text-gray-300"
-                    >
-                      Cancel
-                    </button>
-                  </div>
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* Desktop: Connect Google, Upload, Dark Mode */}
-          {!isMobile && (
-            <>
-              <button
-                onClick={google.open}
-                disabled={google.loading}
-                className="mx-2 h-10 px-4 py-2 text-sm font-medium border border-gray-300 rounded-lg bg-white dark:bg-gray-700 dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-600 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                {google.label}
-              </button>
-              {/* Dark Mode Toggle */}
-              {mounted && (
-                <button
-                  onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
-                  aria-label="Toggle dark mode"
-                  className="flex items-center justify-center w-10 h-10 rounded-md hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
-                >
-                  {theme === "dark" ? (
-                    <FiSun className="text-yellow-400" size={20} />
-                  ) : (
-                    <FiMoon className="text-gray-600 dark:text-white" size={20} />
-                  )}
-                </button>
-              )}
-            </>
-          )}
-
-          {/* Upload Button - Both mobile and desktop */}
+        <div className="flex min-w-0 flex-1 items-center gap-1 md:gap-3">
           <button
-            onClick={() => openPreUpload()}
-            disabled={!mounted}
-            aria-label="Upload events"
-            className="flex items-center justify-center w-10 h-10 rounded-md hover:bg-gray-100 dark:hover:bg-[#232733] transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+            type="button"
+            aria-label="Open my schedule"
+            onClick={() => window.dispatchEvent(new Event("toggleMobileSidebar"))}
+            className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-lg text-muted md:hidden"
           >
-            <FiUpload className="text-gray-600 dark:text-gray-300" size={20} />
+            <FiMenu size={20} />
           </button>
-
-          {/* User Button */}
-          <div className="ml-1 md:mx-2 flex flex-col justify-end">
-            <UserMenu
-              showAdminDashboard={userRole === "manager" || userRole === "admin"}
-              onOpenAdminDashboard={handleAdminDashboardRedirect}
-              google={isMobile ? google : undefined}
-            />
+          <Link href="/" className="flex flex-shrink-0 items-center gap-2 rounded-lg max-md:mr-2">
+            <img src="/newLogo.png" alt="CMUCal" className="h-7 w-7 object-contain" />
+            <span aria-hidden className="font-medium max-md:hidden">
+              CMUCal
+            </span>
+          </Link>
+          <div className="flex gap-1 max-md:hidden">
+            {PAGES.map(({ href, label }) => (
+              <Link
+                key={href}
+                href={href}
+                aria-current={pathname === href ? "page" : undefined}
+                className="flex h-9 items-center rounded-lg px-3 text-sm text-muted transition-colors hover:text-ink aria-[current=page]:bg-fill aria-[current=page]:font-medium aria-[current=page]:text-ink"
+              >
+                {label}
+              </Link>
+            ))}
           </div>
+          <ScheduleMenu />
+        </div>
+        <GlobalSearch compact={compactSearch} />
+        <div
+          className={`flex flex-shrink-0 items-center justify-end gap-3 ${compactSearch ? "" : "lg:flex-1"}`}
+        >
+          {!google.loading && !isGoogleConnected && (
+            <Button variant="quiet" className="max-xl:hidden" onClick={google.open}>
+              {google.label}
+            </Button>
+          )}
+          {canManage && (
+            <Button variant="outline" className="max-md:hidden" onClick={openPreUpload}>
+              Upload
+            </Button>
+          )}
+          <UserMenu canManage={canManage} onUpload={openPreUpload} google={google} />
         </div>
       </nav>
       {google.modals}

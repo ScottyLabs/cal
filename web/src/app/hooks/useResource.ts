@@ -1,10 +1,12 @@
 import { useEffect, useState } from "react";
 
 type Loaded<T> = { data?: T; error?: "missing" | "failed" };
+type Resource<T> = Loaded<T> & { retry: () => void };
 
 /** What `load` returns for `id`, empty while loading. `load` must be the same function on every render. */
-export function useResource<T>(load: (id: string) => Promise<T>, id: string): Loaded<T> {
+export function useResource<T>(load: (id: string) => Promise<T>, id: string): Resource<T> {
   const [result, setResult] = useState<Loaded<T> & { id: string }>();
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let current = true;
@@ -19,7 +21,11 @@ export function useResource<T>(load: (id: string) => Promise<T>, id: string): Lo
     return () => {
       current = false;
     };
-  }, [load, id]);
+  }, [load, id, attempt]);
 
-  return result?.id === id ? result : {};
+  const retry = () => {
+    setResult(undefined);
+    setAttempt((n) => n + 1);
+  };
+  return { ...(result?.id === id && result), retry };
 }

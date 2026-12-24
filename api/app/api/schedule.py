@@ -1,18 +1,20 @@
 import logging
+from collections import defaultdict
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
 from flask import Blueprint, g, jsonify, request
 from icalendar import Calendar
 from icalendar import Event as ICalEvent
-from sqlalchemy import or_
+from sqlalchemy.orm import selectinload
 
-from app.models.models import (
-    CalendarSource,
-    Category,
-    Event,
-    EventOccurrence,
-    Schedule,
+from app.models.models import Category, EventOccurrence, Schedule, ScheduleOrg
+from app.models.schedule_org import create_schedule_org
+from app.models.schedule_sections import (
+    active_events,
+    group_sections,
+    pick_section,
+    schedule_events,
 )
 from app.utils.auth import current_user
 
@@ -43,48 +45,24 @@ def event_occurrence_to_dict(occurrence: EventOccurrence):
 
 
 def find_user_schedule(db, user, schedule_id=None):
-    schedule_query = db.query(Schedule).filter(Schedule.user_id == user.id)
+    schedules = (
+        db.query(Schedule)
+        .filter(Schedule.user_id == user.id)
+        .options(selectinload(Schedule.schedule_orgs).joinedload(ScheduleOrg.org))
+    )
     if schedule_id is not None:
-        schedule = schedule_query.filter(Schedule.id == schedule_id).first()
-    else:
-        schedule = schedule_query.first()
-
-    if not schedule:
-        return None
-
-    return schedule
+        schedules = schedules.filter(Schedule.id == schedule_id)
+    return schedules.first()
 
 
-def org_occurrence(db, org, category):
-    # Get events for this category (exclude events from inactive sources)
-    events = (
-        db.query(Event)
-        .outerjoin(
-            CalendarSource,
-            Event.calendar_source_id == CalendarSource.id,
-        )
-        .filter(
-            Event.org_id == org.id,
-            Event.category_id == category.id,
-            or_(
-                Event.calendar_source_id == None,
-                CalendarSource.active == True,
-            ),
-        )
+def occurrences_of(db, events) -> list[EventOccurrence]:
+    # The events are already in the session, so occurrence.event needs no query.
+    return (
+        db.query(EventOccurrence)
+        .filter(EventOccurrence.event_id.in_([event.id for event in events]))
+        .order_by(EventOccurrence.start_datetime, EventOccurrence.id)
         .all()
     )
-
-    # Get event occurrences
-    event_ids = [e.id for e in events]
-    occurrences = []
-    if event_ids:
-        occurrences = (
-            db.query(EventOccurrence)
-            .filter(EventOccurrence.event_id.in_(event_ids))
-            .all()
-        )
-
-    return occurrences
 
 
 @schedule_bp.route("/export", methods=["GET"])
@@ -108,39 +86,34 @@ def get_schedule_download():
         cal.add("version", "2.0")
         cal.add("x-wr-calname", schedule.name or "CMUCal")
 
-        for schedule_org in schedule.schedule_orgs:
-            org = schedule_org.org
-            if not org:
-                continue
+        events_by_org, _ = schedule_events(db, schedule)
+        events = [event for shown in events_by_org.values() for event in shown]
+        for occ in occurrences_of(db, events):
+            vevent = ICalEvent()
+            # UIDs must be globally unique, not just unique in our table
+            vevent.add("uid", f"{occ.id}@cal.scottylabs.org")
+            vevent.add("dtstamp", datetime.now(timezone.utc))
 
-            categories = db.query(Category).filter(Category.org_id == org.id).all()
-            for category in categories:
-                for occ in org_occurrence(db, org, category):
-                    vevent = ICalEvent()
-                    # UIDs must be globally unique, not just unique in our table
-                    vevent.add("uid", f"{occ.id}@cal.scottylabs.org")
-                    vevent.add("dtstamp", datetime.now(timezone.utc))
+            if occ.is_all_day:
+                # All-day events are dates, not times. Take the date in campus time so a UTC conversion can't shift the day.
+                start = occ.start_datetime.astimezone(CAMPUS_TZ).date()
+                end = occ.end_datetime.astimezone(CAMPUS_TZ).date()
+                # DTEND is exclusive for dates, so a one-day event ends the next day
+                if end <= start:
+                    end = start + timedelta(days=1)
+                vevent.add("dtstart", start)
+                vevent.add("dtend", end)
+            else:
+                vevent.add("dtstart", occ.start_datetime)
+                vevent.add("dtend", occ.end_datetime)
 
-                    if occ.is_all_day:
-                        # All-day events are dates, not times. Take the date in campus time so a UTC conversion can't shift the day.
-                        start = occ.start_datetime.astimezone(CAMPUS_TZ).date()
-                        end = occ.end_datetime.astimezone(CAMPUS_TZ).date()
-                        # DTEND is exclusive for dates, so a one-day event ends the next day
-                        if end <= start:
-                            end = start + timedelta(days=1)
-                        vevent.add("dtstart", start)
-                        vevent.add("dtend", end)
-                    else:
-                        vevent.add("dtstart", occ.start_datetime)
-                        vevent.add("dtend", occ.end_datetime)
-
-                    vevent.add("summary", occ.title or "Untitled event")
-                    # Optional fields: leave them out rather than writing "None"
-                    if occ.location:
-                        vevent.add("location", occ.location)
-                    if occ.description:
-                        vevent.add("description", occ.description)
-                    cal.add_component(vevent)
+            vevent.add("summary", occ.title or "Untitled event")
+            # Optional fields: leave them out rather than writing "None"
+            if occ.location:
+                vevent.add("location", occ.location)
+            if occ.description:
+                vevent.add("description", occ.description)
+            cal.add_component(vevent)
     except Exception:
         log.exception("get_schedule_download failed")
         return jsonify({"error": "Internal server error"}), 500
@@ -170,64 +143,83 @@ def get_schedule_route():
         if not schedule:
             return jsonify({"courses": [], "clubs": []})
 
-        courses = {}
-        clubs = {}
+        events_by_org, terms_by_org = schedule_events(db, schedule)
+        events = [event for shown in events_by_org.values() for event in shown]
+        occurrences = defaultdict(list)
+        for occurrence in occurrences_of(db, events):
+            occurrences[occurrence.event.category_id].append(
+                event_occurrence_to_dict(occurrence)
+            )
+        categories = defaultdict(list)
+        for category in (
+            db.query(Category)
+            .filter(Category.org_id.in_(events_by_org))
+            .order_by(Category.id)
+        ):
+            categories[category.org_id].append(category)
 
-        # Get all organizations in the schedule
-        for schedule_org in schedule.schedule_orgs:
-            org = schedule_org.org
-            if not org:
-                continue
-
-            # Get all categories for this org
-            categories = db.query(Category).filter(Category.org_id == org.id).all()
-
-            # Everything that is not a course is listed with the clubs
-            if org.type == "COURSE" or org.type == "ACADEMIC":
-                courses[org.id] = {
-                    "org_id": org.id,
-                    "name": org.name,
-                    "categories": [],
-                    "events": {},
-                }
-
-                # Add categories and their events
-                for category in categories:
-                    courses[org.id]["categories"].append(
-                        {"id": category.id, "name": category.name}
-                    )
-
-                    occurrences = org_occurrence(db, org, category)
-                    courses[org.id]["events"][category.name] = [
-                        event_occurrence_to_dict(o) for o in occurrences
-                    ]
-
-            else:
-                clubs[org.id] = {
-                    "org_id": org.id,
-                    "name": org.name,
-                    "categories": [],
-                    "events": {},
-                }
-
-                # Add categories and their events
-                for category in categories:
-                    clubs[org.id]["categories"].append(
-                        {"id": category.id, "name": category.name}
-                    )
-
-                    occurrences = org_occurrence(db, org, category)
-                    clubs[org.id]["events"][category.name] = [
-                        event_occurrence_to_dict(o) for o in occurrences
-                    ]
-
-        return jsonify(
-            {
-                "courses": list(courses.values()),
-                "clubs": list(clubs.values()),
-                "schedule_id": schedule.id,
+        courses = []
+        clubs = []
+        for org in (link.org for link in schedule.schedule_orgs):
+            data = {
+                "org_id": org.id,
+                "name": org.name,
+                "categories": [
+                    {"id": category.id, "name": category.name}
+                    for category in categories[org.id]
+                ],
+                "events": {
+                    category.name: occurrences[category.id]
+                    for category in categories[org.id]
+                },
             }
-        )
+            # Everything that is not a course is listed with the clubs
+            if org.type in ("COURSE", "ACADEMIC"):
+                courses.append({**data, "terms": terms_by_org[org.id]})
+            else:
+                clubs.append(data)
+
+        return jsonify({"courses": courses, "clubs": clubs, "schedule_id": schedule.id})
     except Exception:
         log.exception("get_schedule_route failed")
+        return jsonify({"error": "Internal server error"}), 500
+
+
+@schedule_bp.route("/<int:schedule_id>/courses/<int:org_id>/section", methods=["PUT"])
+def choose_section(schedule_id: int, org_id: int):
+    """Shows one section of a course in one semester, adding the course if needed.
+
+    A null section means the course is not taken that semester.
+    """
+    db = g.db
+    try:
+        data = request.get_json(silent=True)
+        if not isinstance(data, dict) or "section" not in data:
+            return jsonify({"error": "Missing semester or section"}), 400
+        semester, name = data.get("semester"), data["section"]
+        if not isinstance(semester, str) or not isinstance(name, str | None):
+            return jsonify({"error": "semester and section must be strings"}), 400
+
+        schedule = find_user_schedule(db, current_user(), schedule_id)
+        if schedule is None:
+            return jsonify({"error": "Schedule not found"}), 404
+
+        sections = group_sections(active_events(db, [org_id])).get(semester)
+        if not sections:
+            return jsonify({"error": "Course is not offered that semester"}), 404
+        if name is not None and name not in {section.name for section in sections}:
+            return jsonify({"error": "Section is not offered"}), 400
+
+        link = create_schedule_org(db, schedule_id=schedule.id, org_id=org_id)
+        picked = link.sections or {}
+        link.sections = {
+            **picked,
+            semester: pick_section(sections, picked.get(semester, []), name)
+            if name is not None
+            else [],
+        }
+        db.commit()
+        return jsonify({"semester": semester, "picked": link.sections[semester]})
+    except Exception:
+        log.exception("choose_section failed")
         return jsonify({"error": "Internal server error"}), 500

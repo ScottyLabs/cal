@@ -1,6 +1,7 @@
 import { apiGet, apiPost, apiPatch, apiDelete } from "./api";
 import {
   AdminInOrg,
+  ClubListing,
   ClubOrganization,
   CourseOption,
   CourseSummary,
@@ -15,6 +16,8 @@ import {
 export const getClubOrganizations = async (): Promise<ClubOrganization[]> => {
   return apiGet<ClubOrganization[]>("/organizations/get_club_orgs");
 };
+
+export const getClubDirectory = () => apiGet<ClubListing[]>("/organizations/clubs");
 
 export const getAllOrganizations = async (): Promise<Org[]> => {
   return apiGet<Org[]>("/organizations/get_all_orgs");
@@ -68,11 +71,14 @@ export const getCourse = (courseNumber: string) =>
 // COURSE orgs are named "15-122 Principles of Imperative Computation".
 export const coursePath = (orgName: string) => `/courses/${orgName.split(" ")[0]}`;
 
+/** "15-122" for a course, the whole name for a club. */
+export const shortName = (orgName: string) => /^\d\d-\d{3}\b/.exec(orgName)?.[0] ?? orgName;
+
 // Admin management
 export const bulkCreateAdmins = async (
   userEmails: string,
   organizationName: string,
-  role = "admin",
+  role: string,
 ): Promise<BulkCreateAdminsResponse> => {
   return apiPost("/organizations/bulk_create_admins", {
     user_emails: userEmails,
@@ -81,19 +87,14 @@ export const bulkCreateAdmins = async (
   });
 };
 
+/** A `categoryId` of null means the whole org. */
 export const updateAdmin = async (
   userId: number,
   orgId: number,
-  role?: string,
-  categoryId?: number,
-): Promise<{
-  status: string;
-  user: number;
-  org: number;
-  role: string;
-  category_id: number | null;
-}> => {
-  return apiPatch("/organizations/update_admin", {
+  role: string,
+  categoryId: number | null,
+): Promise<void> => {
+  await apiPatch("/organizations/update_admin", {
     user_id: userId,
     org_id: orgId,
     role,

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "Explore | CMUCal",
+  title: "Explore",
 };
 
 export default function ExploreLayout({ children }: { children: React.ReactNode }) {
