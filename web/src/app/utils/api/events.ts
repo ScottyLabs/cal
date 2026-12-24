@@ -30,6 +30,20 @@ type CampusWeek = { start: string; events: ListedEvent[] };
 /** What clubs are doing, for people who are not signed in. */
 export const fetchCampusWeek = () => apiGet<CampusWeek>("/events/campus");
 
+export type NextEvent = {
+  id: number;
+  title: string;
+  start: string;
+  end: string;
+  location: string;
+  host: string;
+  /** Office hours or tutoring. */
+  is_help: boolean;
+};
+
+/** What is on now and next on campus, for anyone. */
+export const fetchNextEvents = () => apiGet<NextEvent[]>("/events/next");
+
 export const createEvent = (payload: EventPayloadType) =>
   apiPost<CreateEventResponse>("/events/create_event", payload);
 

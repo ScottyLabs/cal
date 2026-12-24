@@ -42,6 +42,7 @@ it("gives a page on a phone everything the bottom of the sidebar has", async () 
     "New schedule",
     "Connect Google Calendar",
     "Host an event",
+    "Share your week",
     "Send feedback",
     "system",
     "light",
@@ -61,6 +62,7 @@ it("has the schedules and the theme in the sidebar of a wide screen, once", asyn
   expect(await menu()).toEqual([
     "Connect Google Calendar",
     "Host an event",
+    "Campus screen",
     "Send feedback",
     "Sign out",
   ]);

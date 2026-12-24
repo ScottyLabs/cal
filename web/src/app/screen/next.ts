@@ -1,0 +1,64 @@
+import { courseNumber, helpName } from "@components/calendar/names";
+import { shortName } from "../utils/api/organizations";
+import type { NextEvent } from "../utils/api/events";
+import { formatLength, formatStart } from "../utils/calendarUtils";
+import { addDays, dayKey } from "../utils/days";
+import { placeOf } from "../utils/places";
+
+const ROWS = 7;
+/** Some courses have help all day. It gets this many rows, and more only when little else is on. */
+const HELP = 3;
+
+export type Row = {
+  key: string;
+  /** "Now", "6" or "7:30". */
+  time: string;
+  title: string;
+  about: string;
+  place: string;
+  /** The code of its building, when it is on the map. */
+  building?: string;
+  /** "until 7 PM", "in 55 min", "Tomorrow" */
+  when: string;
+};
+
+function whenOf(start: Date, end: Date, now: Date) {
+  if (start <= now) return `until ${formatStart(end)}`;
+  const minutes = Math.ceil((start.getTime() - now.getTime()) / 60_000);
+  if (dayKey(start) === dayKey(now)) return `in ${formatLength(minutes)}`;
+  if (dayKey(start) === dayKey(addDays(now, 1))) return "Tomorrow";
+  return start.toLocaleDateString("en-US", { weekday: "long" });
+}
+
+function toRow({ id, title, host, is_help, location, ...times }: NextEvent, now: Date): Row {
+  const [start, end] = [new Date(times.start), new Date(times.end)];
+  const { text, building } = placeOf(location);
+  const names = { host, title };
+  return {
+    key: `${id}/${times.start}`,
+    time: start <= now ? "Now" : formatStart(start).replace(/ [AP]M/, ""),
+    title: is_help ? courseNumber(names) : title,
+    about: is_help ? helpName([names]) : shortName(host),
+    place: text,
+    building,
+    when: whenOf(start, end, now),
+  };
+}
+
+/** What a screen shows: things that someone can walk to, soonest first, and each of them once. */
+export function nextRows(events: NextEvent[], now: Date): Row[] {
+  const known = new Set<string>();
+  const open = events.filter((event) => {
+    const { kind } = placeOf(event.location);
+    const key = event.is_help ? courseNumber(event) : `${event.host}/${event.title}`;
+    const isHere = kind === "room" || kind === "building" || kind === "text";
+    if (!isHere || new Date(event.end) <= now || known.has(key)) return false;
+    known.add(key);
+    return true;
+  });
+  const others = open.filter(({ is_help }) => !is_help).slice(0, ROWS);
+  const help = open.filter(({ is_help }) => is_help).slice(0, Math.max(HELP, ROWS - others.length));
+  return [...help, ...others.slice(0, ROWS - help.length)]
+    .sort((a, b) => Date.parse(a.start) - Date.parse(b.start))
+    .map((event) => toRow(event, now));
+}

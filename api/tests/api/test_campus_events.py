@@ -7,6 +7,7 @@ import pytest
 from sqlalchemy.orm import sessionmaker
 
 from app.api.events import CAMPUS_EVENTS_PER_DAY, FULL_WEEK
+from app.models.schedule_sections import SOC_SOURCE_URL
 from tests.api.conftest import ALICE
 
 CAMPUS = ZoneInfo("America/New_York")
@@ -148,3 +149,26 @@ def test_a_day_is_capped_and_late_evening_stays_on_its_campus_day(campus, add):
 
     assert len([t for t in shown if t.startswith("Event")]) == CAMPUS_EVENTS_PER_DAY
     assert "Late" in shown
+
+
+def test_a_screen_gets_what_is_on_now_and_next(client, db, add, org_factory):
+    now = datetime.now(CAMPUS)
+    course = org_factory(name="15-122 Principles", type="COURSE")
+    person = org_factory(name="person 9", type="PERSON")
+    add("Tomorrow", 1)
+    add("Office Hours", 1, hour=9, org=course)
+    add("15122 A", 1, org=course, source_url=SOC_SOURCE_URL)
+    add("My party", 1, org=person)
+    add("All day", 1, is_all_day=True)
+    add("In two weeks", 14)
+    add("Yesterday", -1)
+
+    response = client.get("/api/events/next")
+
+    assert response.headers["Cache-Control"] == "public, max-age=60"
+    found = response.get_json()
+    assert [(e["title"], e["is_help"]) for e in found] == [
+        ("Office Hours", True),
+        ("Tomorrow", False),
+    ]
+    assert datetime.fromisoformat(found[0]["start"]) > now

@@ -69,6 +69,9 @@ export function pathOf(open: Open): string | undefined {
 export const isHostOrEventPath = (pathname: string) =>
   /^\/(courses|clubs|events)\/[^/]+/.test(pathname);
 
+/** Without the frame of the app around it. */
+export const isScreenPath = (pathname: string) => pathname === "/screen";
+
 /** Whether a page takes all the room, with no panel beside it: those, managing, and the poster of a week. */
 export const isWidePath = (pathname: string) =>
   isHostOrEventPath(pathname) || /^\/(manager|week)\b/.test(pathname);

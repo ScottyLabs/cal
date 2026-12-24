@@ -2,7 +2,7 @@
 
 import type { ReactNode } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
-import { isHostOrEventPath } from "../../utils/open";
+import { isHostOrEventPath, isScreenPath } from "../../utils/open";
 import SignedOutNav from "../SignedOutNav";
 import Welcome from "../Welcome";
 
@@ -11,6 +11,7 @@ export default function SignedOutFrame({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const query = useSearchParams().toString();
 
+  if (isScreenPath(pathname)) return children;
   if (!isHostOrEventPath(pathname)) return <Welcome />;
   return (
     <div className="flex h-full flex-col">

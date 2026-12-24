@@ -38,7 +38,7 @@ describe("the look", () => {
   });
 
   it("takes its colors from the tokens", () => {
-    const own = /poster|orgColors|globals\.css|^app\/layout\.tsx/i;
+    const own = /poster|screen|orgColors|globals\.css|^app\/layout\.tsx/i;
     expect(uses(/#[\da-f]{6}\b|#[\da-f]{3}(?=["'\];)])/gi, own)).toEqual([]);
     expect(uses(/dark:(?=[a-z[])/g)).toEqual([]);
   });

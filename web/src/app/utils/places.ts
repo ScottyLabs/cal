@@ -7,6 +7,8 @@ export type Place = {
   href?: string;
   /** To the building, from where the person is. */
   directions?: string;
+  /** The code of that building. */
+  building?: string;
 };
 
 // What imports have when there is no place: words for it, and the city of a course section without a room.
@@ -83,12 +85,16 @@ const onGoogleMaps = (text: string, query: string): Place => ({
 // To the building also for a room, which CMU Maps leaves out of the directions of people who are signed out.
 const directionsTo = (code: string) => `https://cmumaps.com/${code}?src=user&dst=${code}`;
 
-const onCampus = (text: string, map: string): Place => ({
-  kind: map.includes("-") ? "room" : "building",
-  text,
-  href: `https://cmumaps.com/${map}`,
-  directions: directionsTo(map.split("-")[0]!),
-});
+function onCampus(text: string, map: string): Place {
+  const building = map.split("-")[0]!;
+  return {
+    kind: map.includes("-") ? "room" : "building",
+    text,
+    href: `https://cmumaps.com/${map}`,
+    directions: directionsTo(building),
+    building,
+  };
+}
 
 function campusPlace(location: string): Place | undefined {
   const text = location.replace(ADDRESS_AFTER, "");

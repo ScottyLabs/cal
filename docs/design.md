@@ -82,7 +82,9 @@ Every course and club has a home, and it is the same page for both: the name as 
 
 An event without a picture gets a poster made from its own day and time, in one of eight pairs of flat ink. There are four kinds: the week with its hours marked, a clock showing when and how long, the date, and the sky at that hour. The title is at the top, the date and time at the bottom, the host in the corner. A picture from the host replaces it.
 
-Your own week can be a poster too, to save and share. It has the same flat ink, and names can be turned off.
+Your own week can be a poster too (`/week`), to save and share. It has the same flat ink, and names can be turned off. Events of a personal Google Calendar are never on it.
+
+And so can campus (`/screen`), for a television in a hallway: what is on now and next, and a map with those buildings lit. Its sizes are shares of its width, to be read from across the room.
 
 ## Layout
 

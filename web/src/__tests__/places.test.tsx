@@ -35,6 +35,7 @@ describe("placeOf, for places of imported events", () => {
       text,
       href: MAPS + map,
       directions: `${MAPS}${building}?src=user&dst=${building}`,
+      building,
     });
   });
 
@@ -61,6 +62,7 @@ describe("placeOf, for places of imported events", () => {
       text,
       href: MAPS + code,
       directions: `${MAPS}${code}?src=user&dst=${code}`,
+      building: code,
     });
   });
 

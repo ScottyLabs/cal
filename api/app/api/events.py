@@ -108,6 +108,8 @@ POSTERS = 32
 CAMPUS_WEEKS_AHEAD = 6
 FULL_WEEK = 10
 CAMPUS_EVENTS_PER_DAY = 6
+# More than a screen has room for, since it picks from them.
+NEXT_EVENTS = 80
 
 
 # The routes answer any exception with a 500, including the 400/415 that get_json() raises on a bad body, so check it before they run.
@@ -598,6 +600,56 @@ def get_campus_events():
     except Exception:
         log.exception("get_campus_events failed")
         return jsonify({"error": "Internal server error"}), 500
+
+
+@events_bp.route("/next", methods=["GET"])
+@public
+def get_next_events():
+    """What is on now and next on campus, for a screen in a hallway: club and campus events, office hours and tutoring, soonest first. Nothing that a student holds under their own name, because nobody looks at that first."""
+    db = g.db
+    now = datetime.now(timezone.utc)
+    occurrences = (
+        db.query(
+            Event.id,
+            EventOccurrence.title,
+            EventOccurrence.start_datetime,
+            EventOccurrence.end_datetime,
+            EventOccurrence.location,
+            Organization.name.label("org"),
+            Organization.type.label("org_type"),
+        )
+        .join(Event, EventOccurrence.event_id == Event.id)
+        .join(Organization, EventOccurrence.org_id == Organization.id)
+        .outerjoin(CalendarSource, Event.calendar_source_id == CalendarSource.id)
+        .filter(
+            Organization.type.in_(("CLUB", "GROUP", "COURSE", "DEPARTMENT")),
+            Event.source_url.is_distinct_from(SOC_SOURCE_URL),
+            or_(Event.calendar_source_id.is_(None), CalendarSource.active),
+            ~EventOccurrence.is_all_day,
+            EventOccurrence.end_datetime > now,
+            # What has been on for days is not worth walking to now.
+            EventOccurrence.start_datetime > now - timedelta(hours=12),
+            EventOccurrence.start_datetime < now + timedelta(days=7),
+        )
+        .order_by(EventOccurrence.start_datetime, EventOccurrence.id)
+        .limit(NEXT_EVENTS)
+    )
+    response = jsonify(
+        [
+            {
+                "id": o.id,
+                "title": o.title,
+                "start": o.start_datetime.isoformat(),
+                "end": o.end_datetime.isoformat(),
+                "location": o.location,
+                "host": o.org,
+                "is_help": o.org_type in ("COURSE", "DEPARTMENT"),
+            }
+            for o in occurrences
+        ]
+    )
+    response.headers["Cache-Control"] = "public, max-age=60"
+    return response
 
 
 @events_bp.route("/batch_delete_events_by_params", methods=["DELETE"])

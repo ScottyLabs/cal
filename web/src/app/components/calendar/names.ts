@@ -3,7 +3,7 @@ import { endOf, type Session, startOf, titleOf } from "../../utils/session";
 const NUMBER = /\b(\d\d)-?(\d{3})\b/;
 
 /** "15-122" for a class, and for help, which can come from an academic center that names the course in the title. */
-export function courseNumber({ host, title }: Session) {
+export function courseNumber({ host, title }: Pick<Session, "host" | "title">) {
   const found = NUMBER.exec(host) ?? NUMBER.exec(title);
   return found ? `${found[1]}-${found[2]}` : host;
 }
@@ -12,7 +12,7 @@ export const isOfficeHours = ({ title }: Pick<Session, "title">) =>
   /office hours|\bOH\b/i.test(title);
 
 /** What help is, without its course: "Office hours". */
-export function helpName(sessions: Session[]) {
+export function helpName(sessions: Pick<Session, "title">[]) {
   if (sessions.every(isOfficeHours)) return "Office hours";
   const names = new Set(
     sessions.map(({ title }) => title.replace(NUMBER, "").replace(/^[\s:,-]+|[\s:,-]+$/g, "")),

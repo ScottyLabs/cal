@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import { useIsMobile } from "../../hooks/useIsMobile";
 import { useOpen } from "../../hooks/useOpen";
+import { isScreenPath } from "../../utils/open";
 import { useSetupStep } from "../../utils/setup";
 import Setup from "../Setup";
 import { AccountProvider } from "./Account";
@@ -15,9 +16,11 @@ import Sidebar from "./Sidebar";
 export default function Frame({ children }: { children: ReactNode }) {
   const { open, isWide } = useOpen();
   const isMobile = useIsMobile();
-  const isHome = usePathname() === "/";
+  const pathname = usePathname();
+  const isHome = pathname === "/";
   const step = useSetupStep();
 
+  if (isScreenPath(pathname)) return children;
   return (
     <AccountProvider>
       {isMobile ? (
