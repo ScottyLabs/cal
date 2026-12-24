@@ -34,8 +34,6 @@ def add_course(
             **event,
         )
         recurrence_rule_factory(event_id=event.id, until=until, by_day=by_day)
-        for week in range(2):
-            occurrence_factory(event.id, start + timedelta(weeks=week))
 
     return section
 
@@ -59,10 +57,6 @@ def test_course_lists_the_sections_that_have_not_ended(client, add_course):
             ("B", ["FR"]),
         ]
         assert sections[0]["event_timezone"] == "Asia/Qatar"
-        assert sections[0]["meetings"][0]["starts"] == [
-            "2026-01-13T05:30:00+00:00",
-            "2026-01-20T05:30:00+00:00",
-        ]
 
 
 def test_course_without_current_sections_says_when_it_ran(client, add_course):

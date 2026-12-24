@@ -1,5 +1,4 @@
 import logging
-from collections import defaultdict
 from datetime import datetime, time, timedelta, timezone
 
 from flask import Blueprint, g, jsonify, request
@@ -340,28 +339,6 @@ def get_course(course_number: str):
             for semester, sections in terms.items()
             if is_current(sections)
         }
-        # When each meeting happens, to preview a section on the calendar.
-        starts = defaultdict(list)
-        for event_id, start in (
-            db.query(EventOccurrence.event_id, EventOccurrence.start_datetime)
-            .filter(
-                EventOccurrence.event_id.in_(
-                    event.id
-                    for sections in current.values()
-                    for section in sections
-                    for event in section.events
-                )
-            )
-            .order_by(EventOccurrence.start_datetime)
-        ):
-            starts[event_id].append(start.isoformat())
-
-        def section_to_dict(section):
-            data = section.to_dict()
-            for meeting, event in zip(data["meetings"], section.events, strict=True):
-                meeting["starts"] = starts[event.id]
-            return data
-
         return jsonify(
             {
                 "org_id": course.org_id,
@@ -371,7 +348,7 @@ def get_course(course_number: str):
                 "terms": [
                     {
                         "semester": semester,
-                        "sections": [section_to_dict(section) for section in sections],
+                        "sections": [section.to_dict() for section in sections],
                     }
                     for semester, sections in current.items()
                 ],
@@ -430,34 +407,6 @@ def get_course_orgs():
         return jsonify(orgs_list), 200
     except Exception:
         log.exception("get_course_orgs failed")
-        return jsonify({"error": "Internal server error"}), 500
-
-
-@orgs_bp.route("/get_club_orgs", methods=["GET"])
-@public
-def get_club_orgs():
-    db = g.db
-    try:
-        orgs = get_orgs_by_type(db, org_type="CLUB")
-        log.debug("Found %d CLUB organizations", len(orgs))
-
-        if not orgs:
-            # Return empty list instead of 404 for better UX
-            return jsonify([]), 200
-
-        orgs_list = []
-        for org in orgs:
-            orgs_list.append(
-                {
-                    "id": org.id,
-                    "name": org.name,
-                    "description": org.description,
-                }
-            )
-
-        return jsonify(orgs_list), 200
-    except Exception:
-        log.exception("get_club_orgs failed")
         return jsonify({"error": "Internal server error"}), 500
 
 
