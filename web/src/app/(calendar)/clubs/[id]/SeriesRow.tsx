@@ -1,6 +1,6 @@
 import { FiCheck } from "react-icons/fi";
 import { GoButton } from "@components/EventRow";
-import { isPlace } from "@components/LocationLink";
+import Place from "@components/Place";
 import Button from "@components/ui/Button";
 import { useCalendar } from "~/context/CalendarContext";
 import { nextDate, usualTimes } from "../../../utils/meetings";
@@ -58,7 +58,9 @@ export default function SeriesRow({ series, session, overlap }: Props) {
       <div className="mt-1 flex items-start gap-3">
         <div className="min-w-0 flex-1 break-words py-1.5 max-md:py-3">
           <p>{nextDate(series)}</p>
-          {location && isPlace(location) && <p>{location}</p>}
+          <p>
+            <Place location={location} compact />
+          </p>
           {overlap && <p className="text-ink">Overlaps {nameOf(overlap)}</p>}
         </div>
         {session && <GoButton session={session} name={title} />}

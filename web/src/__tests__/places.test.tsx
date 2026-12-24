@@ -1,0 +1,160 @@
+import { render, screen } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
+import Place from "../app/components/Place";
+import { matches } from "../app/utils/event";
+import { placeOf, placeText } from "../app/utils/places";
+import type { Session } from "../app/utils/session";
+
+const MAPS = "https://cmumaps.com/";
+
+describe("placeOf, for places of imported events", () => {
+  it.each([
+    ["DH 1211", "DH 1211", "DH-1211"],
+    ["Doherty Hall 1211", "DH 1211", "DH-1211"],
+    ["PH A20A", "PH A20A", "PH-A20A"],
+    ["Posner A63", "Posner A63", "POS-A63"],
+    ["Posner Hall A35", "POS A35", "POS-A35"],
+    ["Tepper Room 2202", "Tepper 2202", "TEP-2202"],
+    ["WEH 5202 (Windows Computer Lab)", "WEH 5202 (Windows Computer Lab)", "WEH-5202"],
+    ["Baker Hall A53 - Steinberg Learning Hall", "BH A53 - Steinberg Learning Hall", "BH-A53"],
+    ["Deloitte Innovation Hub Tepper 3808", "Deloitte Innovation Hub Tepper 3808", "TEP-3808"],
+    ["Studio A (106B) Hunt Library", "Studio A (106B) Hunt Library", "HL-106B"],
+    [
+      "Room 254 - Keeler Studio, 2nd floor of Cohon University Center",
+      "Room 254 - Keeler Studio, 2nd floor of Cohon University Center",
+      "CUC-254",
+    ],
+    ["Swimming & Diving Pool", "Swimming & Diving Pool", "CUC-142"],
+    ["CUC Wiegand Gym", "CUC Wiegand Gym", "CUC-133"],
+    ["UC CONNAN", "UC CONNAN", "CUC-120"],
+    ["CUC Rangos 3", "CUC Rangos 3", "CUC-222A"],
+  ])("%s is a room", (location, text, map) => {
+    const building = map.split("-")[0];
+    expect(placeOf(location)).toEqual({
+      kind: "room",
+      text,
+      href: MAPS + map,
+      directions: `${MAPS}${building}?src=user&dst=${building}`,
+    });
+  });
+
+  it.each([
+    [
+      "Gates and Hillman Centers, 3, Gates Hillman Complex, 4902 Forbes Ave, Pittsburgh, PA 15213, USA",
+      "Gates and Hillman Centers",
+      "GHC",
+    ],
+    ["Wean Hall, Hamerschlag Dr, Pittsburgh, PA 15213, USA", "Wean Hall", "WEH"],
+    ["Rangos Ballroom, Cohon University Center", "Rangos Ballroom, Cohon University Center", "CUC"],
+    ["Studio B - CUC", "Studio B - CUC", "CUC"],
+    ["Posner Center", "Posner Center", "PC"],
+    ["The Kage (Stever Basement)", "The Kage (Stever Basement)", "STE"],
+    // More than one room, and rooms and floors that CMU Maps does not have.
+    ["PH A18B and A18C", "PH A18B and A18C", "PH"],
+    ["Rangos 1, 2, and 3", "Rangos 1, 2, and 3", "CUC"],
+    ["Mindfulness Room, West Wing Room 118", "Mindfulness Room, West Wing Room 118", "WWG"],
+    ["DH 5211", "DH 5211", "DH"],
+    ["GHC 4th floor", "GHC 4th floor", "GHC"],
+  ])("%s is a building", (location, text, code) => {
+    expect(placeOf(location)).toEqual({
+      kind: "building",
+      text,
+      href: MAPS + code,
+      directions: `${MAPS}${code}?src=user&dst=${code}`,
+    });
+  });
+
+  it.each([
+    "Wean Commons",
+    "Tepper Tent",
+    "3206.C",
+    "Cathedral of Learning (Pitt's Campus) - Room G24",
+    "Well-being Lab (Room 104), Highmark Center for Health, Wellness and Athletics",
+    "Master's Commons - Classroom TBD",
+    "DH 1211 or WEH 5409",
+    "Columbia, SC",
+    "UC Berkeley",
+  ])("%s stays as written, without a link", (location) => {
+    expect(placeOf(location)).toEqual({ kind: "text", text: location });
+  });
+
+  it.each([
+    "980 Liberty Ave, Pittsburgh, PA 15222",
+    "US Steel - 600 Grant St, Pittsburgh, PA 15219",
+    "Scaife Hall, 3550 Terrace St, Pittsburgh, PA 15261",
+    "Ann Arbor, MI 48109",
+  ])("%s is off campus", (location) => {
+    const { kind, text, href, directions } = placeOf(location);
+    expect({ kind, text, directions }).toEqual({ kind: "address", text: location });
+    const url = new URL(href!);
+    expect(url.origin + url.pathname).toBe("https://www.google.com/maps/search/");
+    expect(url.searchParams.get("query")).toBe(location);
+  });
+
+  it.each([
+    "",
+    "Pittsburgh, Pennsylvania",
+    "Doha, Qatar",
+    "Washington, District of Columbia:Dulles",
+    "Unknown Location",
+    "no location recorded",
+    "TBD",
+    "N/A",
+  ])("%j is not known", (location) => {
+    expect(placeOf(location)).toEqual({ kind: "unknown", text: "Room not listed yet" });
+    expect(placeText(location)).toBe("");
+  });
+
+  it.each([
+    ["Virtual", "Virtual", undefined],
+    ["https://cmu.zoom.us/j/1?pwd=a.1", "cmu.zoom.us", "https://cmu.zoom.us/j/1?pwd=a.1"],
+    ["Zoom: https://cmu.zoom.us/j/1", "Zoom: cmu.zoom.us", "https://cmu.zoom.us/j/1"],
+  ])("%s is online", (location, text, href) => {
+    expect(placeOf(location)).toEqual({ kind: "online", text, href });
+  });
+
+  it("prefers the room of something that is also online", () => {
+    expect(placeOf("GHC 4401 / https://cmu.zoom.us/j/1")).toMatchObject({
+      text: "GHC 4401 / cmu.zoom.us",
+      href: `${MAPS}GHC-4401`,
+    });
+  });
+});
+
+describe("Place", () => {
+  it("links the room, and directions to its building", () => {
+    render(<Place location="Doherty Hall 1211" />);
+    expect(screen.getByRole("link", { name: "DH 1211" })).toHaveAttribute("href", `${MAPS}DH-1211`);
+    expect(screen.getByRole("link", { name: "Directions to DH 1211" })).toHaveAttribute(
+      "href",
+      `${MAPS}DH?src=user&dst=DH`,
+    );
+  });
+
+  it("links the source of a place that is only shown there", () => {
+    const { rerender, container } = render(<Place location="See TartanConnect" />);
+    expect(container).toHaveTextContent("Place is on TartanConnect");
+    expect(screen.queryByRole("link")).not.toBeInTheDocument();
+
+    const page = "https://tartanconnect.cmu.edu/rsvp_boot?id=1936256";
+    rerender(<Place location="See TartanConnect" sourceUrl={page} />);
+    expect(screen.getByRole("link", { name: "Place is on TartanConnect" })).toHaveAttribute(
+      "href",
+      page,
+    );
+  });
+
+  it("is only text when compact, and nothing when the place is not known", () => {
+    const { rerender, container } = render(<Place location="Doherty Hall 1211" compact />);
+    expect(container.innerHTML).toBe("DH 1211");
+    rerender(<Place location="Pittsburgh, Pennsylvania" compact />);
+    expect(container).toBeEmptyDOMElement();
+  });
+});
+
+it("finds an event by the short and the long name of its building", () => {
+  const session = { title: "Chess", host: "Chess Club", location: "Doherty Hall 1211" } as Session;
+  expect(matches(session, "dh 1211")).toBe(true);
+  expect(matches(session, "doherty")).toBe(true);
+  expect(matches({ ...session, location: "See TartanConnect" }, "tartanconnect")).toBe(false);
+});

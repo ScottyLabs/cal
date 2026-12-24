@@ -17,8 +17,9 @@ import { useShowClasses } from "../../../hooks/useShowClasses";
 import { getCourse } from "../../../utils/api/organizations";
 import { formatBlockHours, formatDay } from "../../../utils/calendarUtils";
 import { addDays, dayKey } from "../../../utils/days";
+import { placeOf } from "../../../utils/places";
 import { choiceOf, isUndecided, semesterName } from "../../../utils/sections";
-import { endOf, keyOf, nameOf, type Session, startOf } from "../../../utils/session";
+import { endOf, keyOf, nameOf, startOf } from "../../../utils/session";
 import type { CourseSummary } from "../../../utils/types";
 
 const WEEKS_AHEAD = 4;
@@ -32,10 +33,6 @@ function dayLabel(date: Date, now: Date) {
   // Breaks after the weekday, where the column is too narrow for both.
   return formatDay(date).replace(/ (\d+)$/, "\u00a0$1");
 }
-
-/** An online session has the address of the meeting for its place. */
-const placeOf = ({ location }: Session) =>
-  /^https?:/i.test(location) ? location.split("/")[2] : location || "Place not listed";
 
 /** The seven days from today, or from the first session when all are later, as before classes start. */
 function Help({ courseId }: { courseId: number }) {
@@ -64,7 +61,7 @@ function Help({ courseId }: { courseId: number }) {
           label={dayLabel(startOf(session), now)}
           title={formatBlockHours(startOf(session), endOf(session))}
         >
-          {session.title.replace(`${nameOf(session)} `, "")}, {placeOf(session)}
+          {session.title.replace(`${nameOf(session)} `, "")}, {placeOf(session.location).text}
         </EventRow>
       ))}
       {!all && help.length > SHOWN && (

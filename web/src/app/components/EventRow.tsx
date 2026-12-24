@@ -3,7 +3,7 @@
 import type { ReactNode } from "react";
 import { useCalendar } from "~/context/CalendarContext";
 import { formatDay } from "../utils/calendarUtils";
-import { placeOf } from "../utils/event";
+import { placeText } from "../utils/places";
 import { endOf, hasHours, keyOf, nameOf, type Session, startOf, titleOf } from "../utils/session";
 import Button from "./ui/Button";
 
@@ -72,7 +72,7 @@ export default function EventRow({ session, label, title, children, overlap }: P
           <span className="block text-sm font-medium leading-5 text-ink group-hover:underline group-hover:underline-offset-2">
             {name}
           </span>
-          {children ?? [session.host, placeOf(session)].filter(Boolean).join(", ")}
+          {children ?? [session.host, placeText(session.location)].filter(Boolean).join(", ")}
           {lastDay && <span className="block">Until {lastDay}</span>}
           {overlap && <span className="block text-ink">Overlaps {nameOf(overlap)}</span>}
         </span>
