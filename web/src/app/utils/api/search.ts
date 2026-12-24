@@ -7,6 +7,7 @@ export type SearchResults = {
   clubs: {
     id: number;
     name: string;
+    logo: string | null;
     next_event: Pick<
       EventType,
       "title" | "start_datetime" | "end_datetime" | "is_all_day" | "event_timezone"

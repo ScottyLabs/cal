@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { type ReactNode, useMemo } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { FiPlus } from "react-icons/fi";
@@ -14,10 +14,9 @@ import { belongsTo, endOf, hasHours, type Session, startOf } from "../../utils/s
 import { isUndecided } from "../../utils/sections";
 import { shortName } from "../../utils/api/organizations";
 import { weekday } from "../calendar/DayNumber";
-import GlobalSearch from "../GlobalSearch";
 import { ClubLogo, CourseNumber } from "../host/HostMark";
 import OpenLink from "../OpenLink";
-import Account from "./Account";
+import GlobalSearch from "../search/GlobalSearch";
 import { PLACES, placeOf } from "./places";
 
 const HOUR = 3_600_000;
@@ -34,7 +33,9 @@ function Next({ session, now }: { session?: Session; now: Date }) {
     return <span className={`${NEXT} font-semibold text-now`}>{minutes} min</span>;
   }
   const isToday = dayKey(start) === dayKey(now);
-  return <span className={NEXT}>{`${isToday ? "" : `${weekday(start)} `}${formatStart(start)}`}</span>;
+  return (
+    <span className={NEXT}>{`${isToday ? "" : `${weekday(start)} `}${formatStart(start)}`}</span>
+  );
 }
 
 /** The next thing of each course and club: for a course only what the person goes to. */
@@ -71,7 +72,7 @@ const ROW =
   "-mx-1.5 flex items-center gap-2.5 rounded-[7px] p-1.5 hover:bg-fill aria-[current=true]:bg-fill-strong";
 
 /** Where to go, and the courses and clubs the person follows with what is next in each. */
-export default function Sidebar() {
+export default function Sidebar({ account }: { account: ReactNode }) {
   const pathname = usePathname();
   const { courses, clubs } = useSchedule();
   const { open } = useOpen();
@@ -81,7 +82,7 @@ export default function Sidebar() {
   return (
     <aside className="no-scrollbar flex min-h-0 flex-col overflow-y-auto px-3.5 pb-1 pt-1.5">
       <Link href="/" className="flex h-[38px] flex-shrink-0 items-center gap-2 rounded-[7px]">
-        <img src="/newLogo.png" alt="" className="h-[22px] w-[22px] object-contain" />
+        <img src="/logo.svg" alt="" className="h-[21px] w-[21px]" />
         <span className="text-[15px] font-bold tracking-tight">CMU Cal</span>
       </Link>
       <div className="-mx-1 mb-3 mt-2">
@@ -150,7 +151,7 @@ export default function Sidebar() {
           </li>
         ))}
       </ul>
-      <Account />
+      <div className="mt-auto flex items-center justify-between gap-2 pb-1.5 pt-5">{account}</div>
     </aside>
   );
 }

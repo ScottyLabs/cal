@@ -90,11 +90,13 @@ export interface Course {
 export interface Club {
   org_id: number;
   name: string;
+  logo?: string | null;
 }
 
 export interface ClubListing {
   id: number;
   name: string;
+  logo: string | null;
   tags: string[];
   /** The first sentence of its description, when that is short enough to say what it is. */
   about: string | null;
