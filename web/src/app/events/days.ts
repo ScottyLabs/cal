@@ -51,6 +51,9 @@ export const FILTERS = {
 };
 export type Filter = keyof typeof FILTERS;
 
+/** '"Free food" events', to say what there is none of. */
+export const eventsOf = (filter: Filter) => (filter ? `"${FILTERS[filter]}" events` : "events");
+
 const isKind = ({ topics = [] }: Session, filter: Filter) =>
   !(filter in KINDS) || KINDS[filter as keyof typeof KINDS].some((topic) => topics.includes(topic));
 

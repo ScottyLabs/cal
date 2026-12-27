@@ -326,6 +326,15 @@ it("finds events months away by title, host and place, by the start of words", a
   expect(
     await screen.findByText('No events in the next 6 months match "tartanconnect"'),
   ).toBeInTheDocument();
+
+  // Not that there is no such event at all.
+  fireEvent.click(screen.getByRole("button", { name: "Free food" }));
+  search("art show");
+  expect(
+    await screen.findByText('No "Free food" events in the next 6 months match "art show"'),
+  ).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Search all events" }));
+  expect(await screen.findByRole("link", { name: /Art show/ })).toBeInTheDocument();
 });
 
 it("offers another try when loading fails", async () => {

@@ -54,7 +54,11 @@ export default function EventsPage() {
       {`Follow ${shown.filter} to see their ${shown.filter === "courses" ? "office hours" : "events"} here.`}
     </Empty>
   );
-  const list = nothing ? <ListSection>{nothing}</ListSection> : <EventDays {...shown} />;
+  const list = nothing ? (
+    <ListSection>{nothing}</ListSection>
+  ) : (
+    <EventDays {...shown} onAll={() => setFilter("")} />
+  );
 
   return (
     <div className="flex h-full">
