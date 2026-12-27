@@ -913,7 +913,7 @@ describe("taking an event down", () => {
 
     fireEvent.click(shown.getByRole("radio", { name: "This and all later dates" }));
     const canceling = await dialog("Cancel GBM?");
-    expect(canceling.getByText(/^12 people are signed up. They'll be notified/)).toBeVisible();
+    expect(canceling.getByText(/^12 people will be notified/)).toBeVisible();
     fireEvent.change(canceling.getByRole("textbox"), { target: { value: "No food" } });
     fireEvent.click(canceling.getByRole("button", { name: "Cancel event" }));
     await waitFor(() => expect(window.location.search).toBe(""));

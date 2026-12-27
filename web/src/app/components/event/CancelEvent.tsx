@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useCalendar } from "~/context/CalendarContext";
+import { useToast } from "~/context/ToastContext";
 import { useOpen } from "../../hooks/useOpen";
 import { useResource } from "../../hooks/useResource";
 import type { EventType } from "../../types/EventType";
@@ -46,12 +47,13 @@ export default function CancelEvent({ session, size, onClose }: Props) {
 }
 
 function Ask({ event, size, onClose }: { event: EventType } & Omit<Props, "session">) {
-  const { title, day, guest_list: isSignUp, tells = { date: 0, later: 0 } } = event;
+  const { title, day, tells = { date: 0, later: 0 } } = event;
   const [only, setOnly] = useState(!!day);
   const [message, setMessage] = useState("");
   const { refresh } = useCalendar();
   const { close } = useOpen();
   const router = useRouter();
+  const toast = useToast();
   const count = only ? tells.date : tells.later;
   const verb = count > 0 ? "Cancel" : "Delete";
   const source = sourceOf(event);
@@ -70,6 +72,7 @@ function Ask({ event, size, onClose }: { event: EventType } & Omit<Props, "sessi
           ...(count > 0 && message.trim() && { message: message.trim() }),
         });
         refresh();
+        toast({ message: `${title} was ${count > 0 ? "canceled" : "deleted"}` });
         if (size === "page") router.replace("/");
         else close();
       }}
@@ -78,7 +81,7 @@ function Ask({ event, size, onClose }: { event: EventType } & Omit<Props, "sessi
       {count > 0 ? (
         <>
           <p className="text-muted">
-            {`${people(count)} ${count === 1 ? "is" : "are"} ${isSignUp ? "signed up" : "going"}. They'll be notified and see it as canceled on their calendar.`}
+            {`${people(count)} will be notified and see it as canceled on their calendar.`}
           </p>
           <HostMessage value={message} onChange={setMessage} />
         </>
