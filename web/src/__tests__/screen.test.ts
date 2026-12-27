@@ -52,6 +52,7 @@ it("leaves out what nobody can walk to, what is over, and what is there already"
   ];
   // Where is not known, but it is on.
   expect(nextRows(events, NOW).map(({ title }) => title)).toEqual(["GBM", "Somewhere"]);
+  expect(nextRows(events, NOW).map(({ place }) => place)).toEqual(["Posner Hall", ""]);
   const many = ["A", "B", "C", "D", "E", "F", "G"].map((title) => event(title, 19));
   expect(nextRows([...events, ...many], NOW).map(({ title }) => title)).not.toContain("Somewhere");
 });

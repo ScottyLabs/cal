@@ -152,6 +152,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  process.env.TZ = "America/New_York";
   vi.useRealTimers();
 });
 
@@ -176,6 +177,16 @@ describe("a new event", () => {
       event_timezone: "America/New_York",
       guest_list: false,
     });
+  });
+
+  it("stays where it was drawn for someone who is home in another timezone", async () => {
+    process.env.TZ = "America/Boise";
+    await open("Drag Thursday");
+    expect(screen.getByTestId("block")).toHaveTextContent("Thu Jan 14 2027 18:00");
+    // The event itself is on the clock of the campus.
+    click(/^Thursday, January 14/);
+    expect(field("Start time")).toHaveValue("20:00");
+    expect(screen.getByText("Pittsburgh time")).toBeInTheDocument();
   });
 
   it("moves when another time is drawn, and keeps what is written", async () => {
