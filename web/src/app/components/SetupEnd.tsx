@@ -23,7 +23,7 @@ import PosterMark from "./event/PosterMark";
 import { posterOf } from "./event/times";
 import GoButton from "./GoButton";
 import OpenLink from "./OpenLink";
-import SetupSheet, { FOOTER } from "./SetupSheet";
+import SetupSheet, { Footer } from "./SetupSheet";
 import Button from "./ui/Button";
 
 const SHOWN = 3;
@@ -154,11 +154,11 @@ export default function SetupEnd() {
   return (
     <SetupSheet
       footer={
-        <div className={FOOTER}>
+        <Footer of="welcome">
           <Button variant="primary" size="lg" className="flex-1" onClick={() => go("done")}>
             Get started
           </Button>
-        </div>
+        </Footer>
       }
     >
       <h1

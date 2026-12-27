@@ -118,7 +118,7 @@ const inView = (what: "Day" | "Host") => screen.getByRole("status", { name: what
 
 beforeEach(() => {
   vi.stubEnv("TZ", "America/New_York");
-  vi.useFakeTimers({ now: new Date(`${TODAY}T17:00:00Z`), toFake: ["Date"] });
+  vi.useFakeTimers({ now: new Date(`${TODAY}T17:00:00Z`), toFake: ["Date", "performance"] });
   sessionStorage.clear();
   memory.clear();
   vi.spyOn(console, "error").mockImplementation(() => undefined);
@@ -308,6 +308,22 @@ it("points out a course without a section once, and lets people go on", async ()
   ).toBeInTheDocument();
   await heading("Add your courses");
   press("Continue anyway");
+  await heading("Follow clubs");
+});
+
+it("takes a double click for one, also where the button changes its words", async () => {
+  await start();
+  const twice = async () => {
+    vi.advanceTimersByTime(1000);
+    const button = screen.getByRole("button", { name: /^(Next|Continue anyway)$/ });
+    fireEvent.click(button, { detail: 1 });
+    fireEvent.click(button, { detail: 2 });
+    await act(async () => {});
+  };
+  await add("15-122");
+  await twice();
+  expect(screen.getByRole("button", { name: "Continue anyway" })).toBeInTheDocument();
+  await twice();
   await heading("Follow clubs");
 });
 

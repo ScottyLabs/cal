@@ -18,7 +18,7 @@ import { ClubLogo, CourseNumber } from "./host/HostMark";
 import Sections from "./host/Sections";
 import ScanSchedule from "./ScanSchedule";
 import SetupEnd from "./SetupEnd";
-import SetupSheet, { FOOTER } from "./SetupSheet";
+import SetupSheet, { Footer } from "./SetupSheet";
 import Button from "./ui/Button";
 import { SearchInput } from "./ui/Field";
 import Icon from "./ui/Icon";
@@ -270,7 +270,7 @@ function Questions({ step }: { step: Question }) {
           {`Choose a section for ${undecided.map(({ name }) => shortName(name)).join(", ")} to add classes to your calendar.`}
         </p>
       )}
-      <div className={FOOTER}>
+      <Footer of={`${step} ${isWarning}`}>
         {index > 0 && (
           <Button variant="outline" size="lg" onClick={() => go(ORDER[index - 1]!)}>
             Back
@@ -297,7 +297,7 @@ function Questions({ step }: { step: Question }) {
             {isWarning ? "Continue anyway" : isOnlyCourses ? "Done" : "Next"}
           </Button>
         )}
-      </div>
+      </Footer>
     </>
   );
 
