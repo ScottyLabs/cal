@@ -99,8 +99,9 @@ export default function PrivacyPage() {
       </Part>
       <Part title="Delete your data">
         <p>
-          Choose Delete account in the account menu. We delete everything above right away, and
-          cancel the events you host. Events you wrote for a club stay with the club.
+          Choose Delete account in the account menu. We delete everything above from CMU Cal right
+          away, and cancel the events you host. Events you wrote for a club stay with the club.
+          Copies can remain in backups of our database and in past page views.
         </p>
         <p>
           If Google Calendar is connected, we also remove the CMU Cal calendar from your Google
