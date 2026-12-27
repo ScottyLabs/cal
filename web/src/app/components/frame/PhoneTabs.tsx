@@ -16,6 +16,8 @@ export default function PhoneTabs() {
         <Link
           key={href}
           href={hrefFrom(pathname, href)}
+          // With all of the page, so that it opens at once, and without a connection.
+          prefetch
           aria-current={placeOf(pathname) === href ? "page" : undefined}
           className="flex h-[58px] flex-1 flex-col items-center justify-center gap-1 text-11 font-medium leading-3 text-faint focus-visible:ring-inset aria-[current=page]:text-ink"
         >
