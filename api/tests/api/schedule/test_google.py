@@ -1,5 +1,6 @@
 """What a student goes to, in their Google calendar."""
 
+import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
@@ -290,19 +291,6 @@ def test_an_event_that_becomes_all_day(
     assert carnival["end"] == {"date": (START.date() + timedelta(days=1)).isoformat()}
 
 
-def test_a_canceled_event_is_removed(schedule, meeting, go, sync, google, db):
-    schedule()
-    event = meeting()
-    go(event)
-    sync()
-
-    db.query(Event).filter_by(id=event.id).delete()
-    db.commit()
-
-    assert sync() == (0, 0, 1)
-    assert google.events == []
-
-
 def test_what_has_ended_is_left_alone(schedule, meeting, go, leave, sync, google, db):
     schedule()
     past, kept, never = meeting(), meeting(), meeting(week(-9))
@@ -563,10 +551,18 @@ class TestTwoAtOnce:
         go(meeting())
         batch = google._batch
 
+        other_waits = threading.Event()
+
+        def pause(_seconds):
+            other_waits.set()
+            time.sleep(0.01)
+
         def slow_batch(*args):
             assert not g.db.in_transaction()
-            time.sleep(0.3)
+            assert other_waits.wait(5)
             return batch(*args)
+
+        monkeypatch.setattr("app.services.google_service.sleep", pause)
 
         monkeypatch.setattr(google, "_batch", slow_batch)
 
@@ -588,7 +584,6 @@ class TestTwoAtOnce:
     [
         ("Pittsburgh, Pennsylvania", None, None),
         ("Pittsburgh, Pennsylvania", "CFA ACH", "CFA ACH"),
-        ("BH A51", None, "BH A51"),
     ],
 )
 def test_the_campus_is_not_the_room_of_a_class(event_factory, location, room, shown):

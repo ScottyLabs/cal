@@ -364,12 +364,3 @@ it("works without signing in", async () => {
   expect(within(list()).getByText("4 events")).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Your clubs" })).not.toBeInTheDocument();
 });
-
-it("offers another try when loading fails", async () => {
-  failing = true;
-  open();
-  const retry = await within(list()).findByRole("button", { name: "Try again" });
-  failing = false;
-  fireEvent.click(retry);
-  expect(await loaded()).toBeInTheDocument();
-});

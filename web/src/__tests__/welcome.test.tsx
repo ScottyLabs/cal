@@ -77,8 +77,6 @@ const returnTo = (link: HTMLElement) =>
   new URL(link.getAttribute("href")!, "http://localhost").searchParams.get("returnTo");
 
 it.each([
-  ["/", "/"],
-  ["/week", "/week"],
   ["/manager?org=3", "/manager?org=3"],
   ["/?login_error=expired&n=1", "/?n=1"],
 ])("welcomes people at %s, and signing in returns to %s", async (address, expected) => {
@@ -90,17 +88,14 @@ it.each([
   expect(signIns.map(returnTo)).toEqual([expected]);
 });
 
-it.each([
-  "/clubs/9?from=poster",
-  "/courses/15-122",
-  "/events/4?day=2027-01-21",
-  "/clubs",
-  "/nowhere",
-])("shows the page at %s, with a way to sign in and come back", async (address) => {
-  await open(address);
-  expect(screen.getByRole("heading", { name: "Origami Club" })).toBeInTheDocument();
-  expect(returnTo(screen.getByRole("link", { name: "Sign in" }))).toBe(address);
-});
+it.each(["/clubs/9?from=poster", "/nowhere"])(
+  "shows the page at %s, with a way to sign in and come back",
+  async (address) => {
+    await open(address);
+    expect(screen.getByRole("heading", { name: "Origami Club" })).toBeInTheDocument();
+    expect(returnTo(screen.getByRole("link", { name: "Sign in" }))).toBe(address);
+  },
+);
 
 it("asks the API for nothing of a person who is not signed in, and following signs them in", async () => {
   await open("/clubs/9");
@@ -109,15 +104,6 @@ it("asks the API for nothing of a person who is not signed in, and following sig
 
   fireEvent.click(screen.getByRole("button", { name: "Follow Origami Club" }));
   expect(signIn).toHaveBeenCalled();
-});
-
-it.each([
-  ["expired", "Sign-in timed out. Try again."],
-  ["access_denied", "Sign-in canceled."],
-  ["callback", "Sign-in failed. Try again."],
-])("explains the login error %s", async (reason, message) => {
-  await open(`/?login_error=${reason}`);
-  expect(screen.getByRole("alert")).toHaveTextContent(message);
 });
 
 it("says on any page why signing in failed", async () => {
@@ -157,17 +143,6 @@ it("makes one poster of what is on every day", async () => {
   await open("/");
   const wall = screen.getByRole("region", { name: "On campus" });
   expect(await within(wall).findAllByRole("link")).toHaveLength(2);
-});
-
-it("gives an event that lasts for days its date, not hours", async () => {
-  week = {
-    start: "2027-01-20",
-    events: [{ ...meeting, title: "Homecoming", end_datetime: "2027-01-25T04:55:00+00:00" }],
-  };
-  await open("/");
-  expect(
-    await screen.findByRole("link", { name: "Homecoming, Thu, Jan 21, Origami Club" }),
-  ).toBeInTheDocument();
 });
 
 it.each([

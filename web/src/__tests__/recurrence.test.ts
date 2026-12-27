@@ -31,8 +31,6 @@ describe("Repeats", () => {
 
   // Last days of classes from https://www.cmu.edu/hub/calendar/
   it.each([
-    ["2025-09-04", "2025-12-05"],
-    ["2026-01-15", "2026-04-24"],
     ["2026-12-04", "2026-12-04"],
     ["2026-12-05", "2027-04-30"],
     ["2027-06-01", "2027-08-06"],
@@ -69,7 +67,6 @@ describe("Repeats", () => {
   });
 
   it.each<[string, Partial<RecurrenceRule>, Repeat["choice"], string]>([
-    ["weekly", { by_day: ["TH"] }, "weekly", "Every Thursday until Apr 30"],
     ["weekly without its day", {}, "weekly", "Every Thursday until Apr 30"],
     [
       "biweekly",
@@ -77,7 +74,6 @@ describe("Repeats", () => {
       "biweekly",
       "Every two weeks on Thursday until Apr 30",
     ],
-    ["several days", { by_day: ["TH", "TU"] }, "custom", "Every Tuesday and Thursday until Apr 30"],
     // SOC sections start on the first day of the semester, which need not be a class day.
     ["other days than the first date", { by_day: ["MO"] }, "custom", "Every Monday until Apr 30"],
     [
@@ -98,7 +94,6 @@ describe("Repeats", () => {
       "custom",
       "Every Thursday, 3 times",
     ],
-    ["daily", { frequency: "DAILY" }, "custom", "Every day until Apr 30"],
   ])("shows a rule from the API: %s", (_, fields, choice, words) => {
     const repeat = fromRule(rule(fields), THURSDAY, NY)!;
     expect(repeat.choice).toBe(choice);

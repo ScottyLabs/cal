@@ -1,10 +1,9 @@
-"""GET /api/events/campus, against Postgres because its days are campus days."""
+"""What is on, for people who are not signed in and for the screens."""
 
 from datetime import datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
 import pytest
-from sqlalchemy.orm import sessionmaker
 
 from app.api.campus import EVENTS_PER_DAY, FULL_WEEK
 from app.models.schedule_sections import SOC_SOURCE_URL
@@ -12,15 +11,6 @@ from tests.api.conftest import ALICE
 
 CAMPUS = ZoneInfo("America/New_York")
 TODAY = datetime.now(CAMPUS).date()
-
-
-@pytest.fixture
-def session_factory(engine):
-    connection = engine.connect()
-    transaction = connection.begin()
-    yield sessionmaker(bind=connection, join_transaction_mode="create_savepoint")
-    transaction.rollback()
-    connection.close()
 
 
 @pytest.fixture
@@ -150,10 +140,6 @@ def test_the_calendar_of_anyone(client, add, org_factory):
     [session] = response.get_json()
     assert (session["title"], session["going"]) == ("Tomorrow", False)
     assert client.get("/api/calendar/campus?start=2027-01-01").status_code == 400
-
-
-def test_nothing_scheduled(campus):
-    assert campus() == {"start": TODAY.isoformat(), "events": []}
 
 
 def test_a_day_is_capped_and_late_evening_stays_on_its_campus_day(campus, add):

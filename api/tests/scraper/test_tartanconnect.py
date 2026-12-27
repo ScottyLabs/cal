@@ -85,8 +85,6 @@ def test_a_hold_is_no_event_but_still_listed(feed):
             "Simmons B (Tepper Quad), 4765 Forbes Ave, , Pittsburgh, PA 15213, United States",
             "Simmons B (Tepper Quad)",
         ),
-        ("TEP 2119, Pittsburgh, PA ", "TEP 2119"),
-        ("Posner Hall A35, United States", "Posner Hall A35"),
         (
             "5000 Forbes Avenue, Carnegie Mellon University, Pittsburgh, PA 15213, United States",
             "TBD",

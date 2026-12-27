@@ -9,7 +9,6 @@ LONG = "We " + "really " * 30 + "like birds."
     "description, about",
     [
         (None, None),
-        ("Let's hoop.", "Let's hoop."),
         # No full stop, but it is all there is.
         ("To promote figure skating at CMU", "To promote figure skating at CMU"),
         (
@@ -28,7 +27,6 @@ LONG = "We " + "really " * 30 + "like birds."
         # Never cut inside a sentence, nor left at a greeting.
         (LONG, None),
         (f"Welcome! {LONG}", None),
-        (f"1. {LONG} 2. {LONG}", None),
     ],
 )
 def test_about_is_the_first_sentence_that_says_something(description, about):

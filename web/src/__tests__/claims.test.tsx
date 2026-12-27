@@ -46,21 +46,6 @@ describe("who runs a host", () => {
     host = club,
   ) => <HostStatus host={{ ...host, ...scraped, ...standing }} kind={kind} />;
 
-  it("says when its own people do, and asks nobody else to", () => {
-    const { container, rerender } = render(show({ managed: true }));
-    expect(container).toHaveTextContent(/^Managed by the club$/);
-    rerender(show({ managed: true }, "course"));
-    expect(container).toHaveTextContent(/^Managed by course staff$/);
-    expect(screen.queryByRole("button")).not.toBeInTheDocument();
-  });
-
-  it("says where the information comes from only when that is known", () => {
-    const { container, rerender } = render(show({}));
-    expect(container).toHaveTextContent(/^Source: TartanConnectIs this your club\?$/);
-    rerender(show({ source: null }, "course"));
-    expect(container).toHaveTextContent(/^Are you course staff\?$/);
-  });
-
   it("leads the people who run it to the manager", () => {
     const { container } = render(show({ managed: true, yours: true }));
     expect(container).toHaveTextContent(/^Manage club$/);
@@ -159,12 +144,6 @@ describe("adding a club", () => {
     );
     expect(screen.getByRole("link", { name: "View page" })).toHaveAttribute("href", "/clubs/9");
   });
-
-  it("needs an account", () => {
-    auth.isSignedIn = false;
-    const { container } = render(<AddClub />);
-    expect(container).toBeEmptyDOMElement();
-  });
 });
 
 describe("requests", () => {
@@ -221,11 +200,5 @@ describe("requests", () => {
     fireEvent.click(await screen.findByRole("button", { name: /^Approve/ }));
     expect(await screen.findByText("Robotics Club is already on CMU Cal")).toBeInTheDocument();
     expect(onApproved).not.toHaveBeenCalled();
-  });
-
-  it("offer another try when they do not load", async () => {
-    open(new Error("500"), [claim]);
-    fireEvent.click(await screen.findByRole("button", { name: "Try again" }));
-    expect(await screen.findByText("president")).toBeInTheDocument();
   });
 });

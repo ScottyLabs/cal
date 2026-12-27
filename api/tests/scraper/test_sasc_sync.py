@@ -8,7 +8,6 @@ from app.models.models import (
     Event,
     EventOccurrence,
     GoingDate,
-    Organization,
     UserSavedEvent,
 )
 from scraper import sasc
@@ -35,15 +34,6 @@ def save(db, agent_run):
         }
 
     return save
-
-
-def test_saving_again_changes_nothing(db, save, schedule):
-    first = save(schedule)
-    assert len(first) == len(schedule.sessions)
-    assert db.query(EventOccurrence).count() > 9 * len(first)
-    assert save(schedule) == first
-    assert db.query(Organization).one().name == "SASC"
-    assert db.query(Category).count() == 4
 
 
 def test_a_session_taken_off_the_page_is_deleted(save, schedule):

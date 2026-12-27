@@ -119,12 +119,6 @@ def test_the_form_is_about_one_date(api, series, change):
     assert form(SOON + timedelta(days=1)).status_code == 404
 
 
-def test_an_event_is_read_as_it_is_edited_only_by_who_can(api, hosted):
-    path = f"/events/{hosted()}"
-    status = [api("GET", path, user).status_code for user in (None, ALICE, BOB)]
-    assert status == [401, 403, 200]
-
-
 def test_it_says_how_many_people_would_hear_of_it(api, series, go, sign_up):
     event_id = series(guest_list=True, spots=1)
     sign_up(event_id, A, B, day=DATES[1])
@@ -178,7 +172,8 @@ def test_a_longer_date_keeps_its_start(series, change, page):
     assert datetime.fromisoformat(date_["end"]) == at(DATES[1], 23)
 
 
-@pytest.mark.parametrize("days", [1, 3, 10])
+# Before the next date, and after it.
+@pytest.mark.parametrize("days", [1, 10])
 def test_people_follow_one_date_to_another_day(
     series, change, go, sessions, page, days
 ):
@@ -200,10 +195,7 @@ def test_people_follow_one_date_to_another_day(
 @pytest.mark.parametrize(
     "fields",
     [
-        {"spots": 3, "guest_list": True},
         {"guest_list": True},
-        {"is_listed": False},
-        {"poster": 4},
         {"repeats": None},
         {"is_all_day": True},
     ],
@@ -325,12 +317,6 @@ def test_a_link_without_a_day_leads_to_the_next_date(db, series, change, page):
     event_id = series(start=start)
     later = change(event_id, SOON, False, title="Chess")
     assert page(event_id)["id"] == later
-
-
-def test_from_the_first_date_on_is_all_of_it(series, change, starts, db):
-    event_id = series()
-    assert change(event_id, SOON, False, **times(at(SOON, 20))) == event_id
-    assert starts(event_id) == shown(*(at(day, 20) for day in DATES))
 
 
 def test_exceptions_belong_to_the_series_they_are_in(

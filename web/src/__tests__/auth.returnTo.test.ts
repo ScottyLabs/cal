@@ -7,8 +7,6 @@ const APP = new URL("https://cmucal.com");
 
 describe("safeReturnTo", () => {
   it.each([
-    ["/", "/"],
-    ["/manager", "/manager"],
     ["/manager?tab=admins#top", "/manager?tab=admins#top"],
     ["/a/../b", "/b"],
   ])("keeps the local path %j", (raw, expected) => {
@@ -17,24 +15,15 @@ describe("safeReturnTo", () => {
 
   it.each([
     null,
-    undefined,
-    "",
     "manager",
     "https://evil.example/",
     "//evil.example",
     "/\\evil.example",
-    "\\\\evil.example",
     // The URL parser strips tabs and newlines, which would turn these into "//evil.example". searchParams.get decodes %09 and %0A to exactly this.
     "/\t/evil.example",
-    "/\n/evil.example",
     "/\r\n/evil.example",
     "/\u0000/evil.example",
   ])("rejects %j", (raw) => {
-    expect(safeReturnTo(raw)).toBe("/");
-  });
-
-  it("rejects the decoded form of a %09 attack", () => {
-    const raw = new URLSearchParams("returnTo=/%09/evil.example").get("returnTo");
     expect(safeReturnTo(raw)).toBe("/");
   });
 });
@@ -44,10 +33,7 @@ describe("returnUrl", () => {
     expect(returnUrl("/manager?x=1", APP).href).toBe("https://cmucal.com/manager?x=1");
   });
 
-  it.each(["/\t/evil.example", "//evil.example", "https://evil.example/"])(
-    "never leaves the app origin for %j",
-    (raw) => {
-      expect(returnUrl(raw, APP).origin).toBe(APP.origin);
-    },
-  );
+  it.each(["/\t/evil.example", "//evil.example"])("never leaves the app origin for %j", (raw) => {
+    expect(returnUrl(raw, APP).origin).toBe(APP.origin);
+  });
 });

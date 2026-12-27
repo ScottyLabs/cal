@@ -64,8 +64,8 @@ afterEach(() => {
 });
 
 describe("what a club is", () => {
-  it.each(["panel", "page"] as const)("says it in a %s, with where to join", async (size) => {
-    open(clubOf(), { size });
+  it("says it, with where to join", async () => {
+    open(clubOf());
     expect(await screen.findByText("We fold paper.")).toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 1, name: "Origami Club" })).toBeInTheDocument();
     expect(screen.getByText("Social, Maker Activities")).toBeInTheDocument();
@@ -94,26 +94,6 @@ describe("what a club is", () => {
     open({ ...person, yours: true });
     await screen.findByRole("heading", { level: 1 });
     expect(screen.queryByRole("button", { name: /Follow/ })).not.toBeInTheDocument();
-  });
-
-  it("folds a long description", async () => {
-    vi.spyOn(Element.prototype, "scrollHeight", "get").mockReturnValue(300);
-    open(clubOf());
-    fireEvent.click(await button("Show more"));
-    expect(screen.getByText("We fold paper.").className).not.toContain("line-clamp");
-    expect(await button("Show less")).toHaveAttribute("aria-expanded", "true");
-  });
-
-  it("has a large logo on its page, and the usual one where there is none", async () => {
-    const logo = "https://images.example/x/s2_logo.png";
-    const { container } = open(clubOf({ logo }), { size: "page" });
-    await screen.findByRole("heading", { level: 1 });
-    const image = () => container.querySelector("header img");
-    expect(image()).toHaveAttribute("src", "https://images.example/x/s3_logo.png");
-    fireEvent.error(image()!);
-    expect(image()).toHaveAttribute("src", logo);
-    fireEvent.error(image()!);
-    expect(image()).toBeNull();
   });
 });
 

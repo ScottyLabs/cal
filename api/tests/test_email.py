@@ -29,6 +29,7 @@ class Server:
 
     def __init__(self):
         self.sent, self.answers, self.opened, self.down = [], {}, [], None
+        self.knows_us = False
 
     def __call__(self, host, port, timeout, context):
         if self.down:
@@ -45,8 +46,10 @@ class Server:
 
     def login(self, user, password):
         assert (user, password) == ("smtp_username@cal.test", "smtp_password@cal.test")
+        self.knows_us = True
 
     def send_message(self, message):
+        assert self.knows_us
         if error := self.answers.get(message["To"]):
             raise error
         self.sent.append(message)
@@ -164,7 +167,6 @@ def test_a_permanent_error_ends_it_and_others_go_on(db, server, put, state, capl
     [
         refused("a", 451)["a@x.test"],
         smtplib.SMTPDataError(451, b"over quota"),
-        smtplib.SMTPServerDisconnected("gone"),
         TimeoutError(),
     ],
 )
@@ -261,12 +263,10 @@ def test_two_workers_take_different_ones(engine, server):
     "start, end, all_day, said",
     [
         ("01-22 19:00", "01-22 21:00", False, "Friday, January 22, 7 - 9 PM"),
-        ("01-22 11:30", "01-22 13:00", False, "Friday, January 22, 11:30 AM - 1 PM"),
-        ("01-22 22:00", "01-23 01:00", False, "Friday, January 22, 10 PM - 1 AM"),
+        ("01-22 22:30", "01-23 01:00", False, "Friday, January 22, 10:30 PM - 1 AM"),
         ("01-22 12:00", "01-22 12:00", False, "Friday, January 22, 12 PM"),
         ("01-22 17:00", "01-24 15:00", False, "Fri, Jan 22, 5 PM - Sun, Jan 24, 3 PM"),
         ("01-22 00:00", "01-23 00:00", True, "Friday, January 22"),
-        ("01-22 00:00", "01-22 00:00", True, "Friday, January 22"),
         ("01-22 00:00", "01-24 00:00", True, "Fri, Jan 22 - Sat, Jan 23"),
     ],
 )

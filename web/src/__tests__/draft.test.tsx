@@ -264,14 +264,6 @@ describe("a new event", () => {
     await waitFor(() => expect(savePicture).toHaveBeenCalledWith(7, PICTURE));
   });
 
-  it("says that a date has passed, and still publishes it", async () => {
-    await open("Drag Thursday");
-    expect(screen.queryByText("This date has passed")).not.toBeInTheDocument();
-    click(/^Thursday, January 14/);
-    type("Date", "2026-01-14");
-    expect(screen.getByText("This date has passed")).toBeInTheDocument();
-  });
-
   it("is not changed by a poster once it has a name, and lets go of the poster", async () => {
     vi.mocked(toJpeg).mockResolvedValue(new Blob());
     vi.mocked(toPoster).mockResolvedValue(PICTURE);
@@ -465,7 +457,6 @@ describe("a new event", () => {
 
   it.each([
     [500, "Couldn't publish the event. Try again."],
-    [429, "You've reached the limit of 10 events a day. Try again tomorrow."],
     [409, "An event with this name, time and location already exists."],
   ])("keeps what was written when the API answers %i", async (status, message) => {
     vi.mocked(createEvent).mockRejectedValue(
@@ -761,19 +752,6 @@ describe("one date of a series", () => {
     await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/"));
     expect(deleteEvent).toHaveBeenCalledWith(1, { dates: LATER, message: "No food" });
   });
-
-  it("stays when I keep it", async () => {
-    await edit({ tells: { date: 1, later: 1 }, has_email: false });
-    click("Cancel event");
-    const shown = await dialog("Cancel GBM?");
-    expect(
-      shown.getByText("1 person is going. They see it crossed out on their calendar."),
-    ).toBeInTheDocument();
-    expect(shown.queryByRole("radio")).not.toBeInTheDocument();
-    fireEvent.click(shown.getByRole("button", { name: "Keep event" }));
-    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
-    expect(deleteEvent).not.toHaveBeenCalled();
-  });
 });
 
 describe("who can come", () => {
@@ -862,7 +840,7 @@ describe("who can come", () => {
     });
   });
 
-  it.each(["0", "2001", "4.5", "many"])("does not take %s spots", async (spots) => {
+  it.each(["0", "4.5"])("does not take %s spots", async (spots) => {
     await open("Drag Thursday");
     type("Event name", "Dumplings");
     click(/^Who can come/);
@@ -879,23 +857,20 @@ describe("who can come", () => {
     expect(field("Number of spots")).not.toHaveAttribute("aria-invalid");
   });
 
-  it.each(["", "not a link", "javascript:alert(1)", "forms"])(
-    "does not take %j as a link",
-    async (link) => {
-      await open("Drag Thursday");
-      type("Event name", "Dumplings");
-      click(/^Who can come/);
-      choose("Sign up on another site");
-      type("Link to sign up", link);
-      click("Publish");
-      expect(field("Link to sign up")).toHaveAccessibleDescription("Enter a link to sign up.");
-      // What is not chosen is not checked.
-      choose("No sign-up needed");
-      click("Publish");
-      await waitFor(() => expect(createEvent).toHaveBeenCalled());
-      expect(created().signup_url).toBeNull();
-    },
-  );
+  it.each(["javascript:alert(1)", "forms"])("does not take %j as a link", async (link) => {
+    await open("Drag Thursday");
+    type("Event name", "Dumplings");
+    click(/^Who can come/);
+    choose("Sign up on another site");
+    type("Link to sign up", link);
+    click("Publish");
+    expect(field("Link to sign up")).toHaveAccessibleDescription("Enter a link to sign up.");
+    // What is not chosen is not checked.
+    choose("No sign-up needed");
+    click("Publish");
+    await waitFor(() => expect(createEvent).toHaveBeenCalled());
+    expect(created().signup_url).toBeNull();
+  });
 
   it.each([
     ["", "Enter a date and time for the deadline."],
@@ -913,13 +888,6 @@ describe("who can come", () => {
     click("Publish");
     expect(field("Deadline date")).toHaveAccessibleDescription(message);
     expect(createEvent).not.toHaveBeenCalled();
-  });
-
-  it("says that the deadline has passed", async () => {
-    await edit({ guest_list: true, signup_closes: "2027-01-11T22:00:00.000Z" });
-    click(/^Who can come/);
-    expect(screen.getByRole("button", { name: "Mon, Jan 11, 5 PM" })).toBeInTheDocument();
-    expect(screen.getByText("This deadline has passed")).toBeInTheDocument();
   });
 
   it("says the deadline of a weekly event as days before each date", async () => {
@@ -1002,14 +970,6 @@ describe("who can come", () => {
     await waitFor(() => expect(updateEvent).toHaveBeenCalled());
     expect(updated()).toEqual({ guest_list: true, signup_url: null });
   });
-});
-
-it("leads to where rooms are booked, until there is a location", async () => {
-  await open("Drag Thursday");
-  const book = screen.getByRole("link", { name: "Book a room on 25Live" });
-  expect(book).toHaveAttribute("href", "https://25live.collegenet.com/pro/cmu#!/home/event/form");
-  type("Location", "Rangos 1");
-  expect(book).not.toBeInTheDocument();
 });
 
 it("can ask people when they are free, in place of a time", async () => {

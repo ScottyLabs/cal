@@ -1,7 +1,6 @@
-"""What the manager page relies on. Against Postgres, for its cascades and array columns."""
+"""What the manager page relies on."""
 
 import pytest
-from sqlalchemy.orm import sessionmaker
 
 from app.models.models import Admin, CalendarSource, Event
 from app.services.calendar_sync import (
@@ -24,15 +23,6 @@ DTSTART:20270114T230000Z
 DTEND:20270115T000000Z
 SUMMARY:{uid}
 END:VEVENT"""
-
-
-@pytest.fixture
-def session_factory(engine):
-    connection = engine.connect()
-    transaction = connection.begin()
-    yield sessionmaker(bind=connection, join_transaction_mode="create_savepoint")
-    transaction.rollback()
-    connection.close()
 
 
 def _person(world, user):
@@ -115,7 +105,8 @@ def test_a_link_reports_its_events_and_why_it_failed(client, world, bearer, sync
 
     sync(404)
     source = _source(client, world, bearer)
-    assert source["last_sync_status"] == "error"
+    # What was there stays.
+    assert (source["last_sync_status"], source["event_count"]) == ("error", 1)
     assert source["last_error"]
 
     sync(200, ICS.format(events=VEVENT.format(uid="gbm")))
@@ -140,14 +131,6 @@ def test_an_event_deleted_from_a_calendar_goes_away_at_the_next_sync(
         Event.calendar_source_id.isnot(None)
     )
     assert sorted(left) == [(world["cs1"], "gbm"), (world["cs2"], "social")]
-
-
-def test_a_calendar_that_cannot_be_read_keeps_its_events(client, world, bearer, sync):
-    sync(200, ICS.format(events=VEVENT.format(uid="gbm")))
-    sync(404)
-
-    source = _source(client, world, bearer)
-    assert (source["last_sync_status"], source["event_count"]) == ("error", 1)
 
 
 def test_calendars_sync_by_themselves_when_due(world, db, sync):

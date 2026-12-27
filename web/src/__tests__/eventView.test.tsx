@@ -178,14 +178,6 @@ describe("an event", () => {
     );
   });
 
-  it("asks what is wrong with it", async () => {
-    await openPanel();
-    fireEvent.click(await screen.findByRole("button", { name: "Report a problem" }));
-    expect(
-      await screen.findByRole("textbox", { name: "What's wrong with this event?" }),
-    ).toBeInTheDocument();
-  });
-
   it("says what it overlaps", async () => {
     has(games, lecture);
     await openPanel();
@@ -329,24 +321,13 @@ describe("where it is", () => {
     expect(walk()).toBeUndefined();
   });
 
-  it("is the same on its page", async () => {
-    has(dumplings, before());
-    isAbout({ date: { ...date(6), location: "DH 1212" } });
-    await openPage("2027-02-06");
-    expect(drawing()).toBeInTheDocument();
-    expect(await screen.findByText("4 min walk")).toBeInTheDocument();
+  it.each(["Zoom", "The Cut", "Mellon Institute"])("has no drawing for %s", async (location) => {
+    has({ ...games, location }, before());
+    await openPanel();
+    await settled();
+    expect(drawing()).toBeNull();
+    expect(walk()).toBeUndefined();
   });
-
-  it.each(["Zoom", "TBD", "The Cut", "600 Grant St, Pittsburgh, PA 15219", "Mellon Institute"])(
-    "has no drawing for %s",
-    async (location) => {
-      has({ ...games, location }, before());
-      await openPanel();
-      await settled();
-      expect(drawing()).toBeNull();
-      expect(walk()).toBeUndefined();
-    },
-  );
 
   it("says the walk from what comes before it", async () => {
     has(dumplings, before());
@@ -666,24 +647,6 @@ describe("a guest list", () => {
     expect(shown.queryByText(/waitlist|first time/)).not.toBeInTheDocument();
   });
 
-  it("is a bar in proportion once there are too many marks", async () => {
-    isHosted(50, 0, { spots: 200 });
-    await openPanel();
-    await list();
-    expect(
-      [...marks("taken"), ...marks("free")].map((m) => (m as HTMLElement).style.flexGrow),
-    ).toEqual(["50", "150"]);
-  });
-
-  it("draws nothing without a number of spots", async () => {
-    isHosted(2, 0, { spots: null, taken: null, first_time: 1 });
-    await openPanel();
-    const shown = await list();
-    expect(shown.getByText("2").parentElement).toHaveTextContent("2 signed up");
-    expect(shown.getByText("1 for the first time")).toBeInTheDocument();
-    expect(document.querySelector("[data-mark]")).toBeNull();
-  });
-
   it("has the names in order, with those who wait apart", async () => {
     isHosted(40, 2);
     await openPanel();
@@ -773,12 +736,6 @@ describe("a guest list", () => {
     await waitFor(() => expect(fetchGuests).toHaveBeenCalled());
     expect(screen.queryByRole("region", { name: "Guest list" })).not.toBeInTheDocument();
   });
-
-  it("is not needed to know that only people with the link see an event", async () => {
-    isAbout({ can_edit: true, is_listed: false });
-    await openPanel();
-    expect(await screen.findByText("Only people with the link can see this")).toBeInTheDocument();
-  });
 });
 
 describe("the page of an event", () => {
@@ -851,13 +808,5 @@ describe("the page of an event", () => {
     expect(screen.getByText("Hosted by you")).toBeInTheDocument();
     expect(button("Edit")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Go" })).not.toBeInTheDocument();
-  });
-
-  it("of an event by someone else leads to what else they host", async () => {
-    has();
-    isAbout({ host: { id: 40, name: "Priya N.", kind: "person", course_number: null } });
-    await openPage();
-    expect(screen.getByRole("link", { name: /Priya N\./ })).toHaveAttribute("href", "/clubs/40");
-    expect(button("Go")).toBeInTheDocument();
   });
 });

@@ -4,6 +4,7 @@ import time
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
 import pytest
+from urllib3 import HTTPConnectionPool
 
 from app.services import public_page
 from app.services.public_page import TooLarge, TooSlow, Unreachable, get_public
@@ -12,7 +13,7 @@ from app.services.public_page import TooLarge, TooSlow, Unreachable, get_public
 @pytest.mark.parametrize(
     "url",
     [
-        "http://127.0.0.1:8080/a.ics",
+        "http://127.0.0.1/a.ics",
         "http://[::1]/a.ics",
         "http://10.0.0.5/a.ics",
         "http://1.1.1.1:22/",
@@ -24,7 +25,9 @@ from app.services.public_page import TooLarge, TooSlow, Unreachable, get_public
         "not a link",
     ],
 )
-def test_a_link_cannot_reach_our_own_network(url):
+def test_a_link_cannot_reach_our_own_network(monkeypatch, url):
+    # An address of our network may not answer either, so asking it is what has to fail.
+    monkeypatch.setattr(HTTPConnectionPool, "urlopen", lambda *_, **__: pytest.fail())
     with pytest.raises(Unreachable):
         get_public(url)
 
@@ -53,7 +56,7 @@ def site(monkeypatch):
             pass
 
     server = HTTPServer(("127.0.0.1", 0), Handler)
-    threading.Thread(target=server.serve_forever, daemon=True).start()
+    threading.Thread(target=server.serve_forever, args=(0.01,), daemon=True).start()
     real = public_page._address_of
     monkeypatch.setattr(
         public_page,
@@ -81,7 +84,8 @@ def test_it_follows_a_redirect_but_not_into_our_network(site):
     pages["/moved"] = (302, {"Location": "/a.ics"}, b"")
     pages["/a.ics"] = (404, {}, b"")
     assert get_public(f"{url}/moved").status == 404
-    pages["/inside"] = (302, {"Location": "http://127.0.0.1:1/"}, b"")
+    pages["/"] = (200, {}, b"secret")
+    pages["/inside"] = (302, {"Location": url.replace("club.test", "127.0.0.1")}, b"")
     with pytest.raises(Unreachable):
         get_public(f"{url}/inside")
     pages["/round"] = (302, {"Location": "/round"}, b"")
@@ -104,7 +108,7 @@ def test_it_stops_at_its_limits(site, monkeypatch):
 def test_a_site_that_sends_a_byte_at_a_time(site, monkeypatch):
     pages, _, url = site
     pages["/drip"] = (200, {}, [b"x"] * 60)
-    monkeypatch.setattr(public_page, "PATIENCE", 0.3)
+    monkeypatch.setattr(public_page, "PATIENCE", 0.1)
     began = time.monotonic()
     with pytest.raises(TooSlow):
         get_public(f"{url}/drip")

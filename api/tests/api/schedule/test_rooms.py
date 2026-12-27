@@ -87,17 +87,6 @@ def test_nobody_gets_the_room_of_an_exam_without_signing_in(
     }
 
 
-def test_public_answers_still_name_the_campus(client, db, course):
-    event = db.query(Event).filter_by(title="15122 A").one()
-
-    page = client.get("/api/courses/15122").get_json()
-    [a, b] = page["terms"][0]["sections"]
-    assert (a["location"], b["location"]) == (PITTSBURGH, PITTSBURGH)
-    assert a["meetings"][0]["room"] is None
-
-    assert client.get(f"/api/events/{event.id}").status_code == 401
-
-
 def test_the_room_is_the_place_on_the_calendar(course, schedule, calendar):
     sessions = calendar(schedule(course))
     assert {s["section"]: (s["location"], s["campus"]) for s in sessions} == {

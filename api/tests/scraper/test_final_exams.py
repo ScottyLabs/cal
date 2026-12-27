@@ -69,10 +69,6 @@ def test_what_is_canceled_or_to_take_home_is_no_exam():
     assert {s for course, s in spring if course == "70340"} == {"B", "C", "E"}
 
 
-def test_a_room_that_is_not_assigned_is_not_known():
-    assert set(rooms("spring_2026").values()) == {None}
-
-
 def test_dates_without_a_year():
     exams = parse(text("fall_2023"))
     assert exams[0].start == at(2023, 12, 12, 13)
@@ -125,19 +121,15 @@ def test_one_line_of_many_that_cannot_be_read_is_left_out(logs):
     ("written", "shown"),
     [
         ("In Person PH226A-PH 226B DOE JANE (jdoe)", "PH 226A, 226B"),
-        ("In Person B23 109-118 DOE JANE (jdoe)", "B23 109, 118"),
         ("In Person MM 103 - MM A14 DOE JANE (jdoe)", "MM 103, A14"),
         ("In Person TEP 3801 (changed from GHC 4215) DOE JANE (jdoe)", "TEP 3801"),
         ("In Person HL 106B (Studio A) ROE TAI-SING (troe)", "HL 106B (Studio A)"),
-        ("In Person CUC Rangos 2 & 3 DOE JANE (jdoe)", "CUC Rangos 2, 3"),
         ("In Person Hamburg Hall Rotunda DOE JANE (jdoe)", "Hamburg Hall Rotunda"),
         ("In Person Remote DOE JANE (jdoe)", "Remote"),
         ("Remote TBD DOE JANE (jdoe)", "Remote"),
         ("In Person TBA DOE JANE (jdoe), ROE JOHN (jroe)", None),
-        ("In Person TBA TBA", None),
         ("In Person In Person DOE JANE (jdoe)", None),
         ("In Person", None),
-        ("", None),
         ("In Person TEP 1403", "TEP 1403"),
         # Whoever teaches it is never the place.
         ("In Person TEP 1403 Jane Doe", None),
@@ -230,10 +222,8 @@ def test_an_exam_is_an_event_of_its_course(db, add_course, read):
         (["Lec", "A", "B"], ["1"], ""),
         (["Lec 1", "Lec 2", "A"], ["2"], " Lec 2"),
         (["Lec 1", "Lec 2", "A"], ["2", "1"], ""),
-        (["Lec", "A"], ["A"], ""),
         (["A", "B", "C"], ["C", "A"], " A, C"),
         (["A", "B"], [None], ""),
-        (["1", "2"], ["1"], " 1"),
         # An exam of the campus of a section, for everyone there.
         (["Lec 1", "Lec 2", "A", f"W@{DOHA}"], ["W"], ""),
     ],

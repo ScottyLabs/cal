@@ -93,8 +93,7 @@ def _taken(
     zone = ZoneInfo(plan.event_timezone)
     first = datetime.combine(plan.first_day, time(), zone)
     last = datetime.combine(plan.last_day + DAY, time(), zone)
-    dates = defaultdict(list)
-    for row in db.execute(
+    dates = db.execute(
         select(
             EventOccurrence.event_id,
             EventOccurrence.start_datetime.label("start"),
@@ -119,16 +118,16 @@ def _taken(
             EventOccurrence.end_datetime - EventOccurrence.start_datetime < DAY,
         )
         .order_by(EventOccurrence.start_datetime)
-    ):
-        dates[row.event_id].append(row)
+    ).all()
 
     taken: dict[int, dict[str, list[dict]]] = {}
     for user_id, going in everyone.items():
         by_day = taken[user_id] = defaultdict(list)
-        for event_id in going.event_ids:
-            for row in dates.get(event_id, ()):
-                if not going.on(event_id, day_of(row.start, row.event_timezone)):
-                    continue
+        event_ids = going.event_ids
+        for row in dates:
+            if row.event_id in event_ids and going.on(
+                row.event_id, day_of(row.start, row.event_timezone)
+            ):
                 is_course = row.host_type == "COURSE"
                 title = row.host.split(" ")[0] if is_course else row.title
                 for day, start, end in _on_days(plan, row.start, row.end):

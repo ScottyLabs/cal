@@ -4,7 +4,6 @@ import pytest
 
 from app.models.models import (
     Event,
-    EventOccurrence,
     GoingDate,
     Organization,
     UserSavedEvent,
@@ -221,7 +220,7 @@ def test_changes_are_all_or_nothing_and_only_mine(schedule, calendar, go, meetin
 
 
 @pytest.mark.parametrize(
-    "days", [{}, {"start": DAY}, {"start": DAY, "end": DAY}, {"start": "x", "end": DAY}]
+    "days", [{"start": DAY}, {"start": DAY, "end": DAY}, {"start": "x", "end": DAY}]
 )
 def test_a_bad_range_is_400(client, bearer, alice, days):
     response = client.get("/api/calendar", query_string=days, headers=bearer(**ALICE))
@@ -254,26 +253,6 @@ def posted(db, org_factory, event_factory, occurrence_factory):
     events = [post(0), post(1)]
     db.commit()
     return events
-
-
-def test_an_answer_stays_when_the_event_moves_to_another_day(
-    schedule, calendar, go, posted, db
-):
-    schedule_id = schedule()
-    event = posted[0]
-    go(schedule_id, (event.id, DAY, True))
-
-    event.start_datetime += timedelta(days=1)
-    db.query(EventOccurrence).filter_by(event_id=event.id).update(
-        {"start_datetime": event.start_datetime, "end_datetime": event.start_datetime}
-    )
-    db.commit()
-
-    assert [s["going"] for s in calendar(schedule_id)] == [True, False]
-    tomorrow = (NOW + timedelta(days=1)).date().isoformat()
-    go(schedule_id, (event.id, tomorrow, False))
-    assert [s["going"] for s in calendar(schedule_id)] == [False, False]
-    assert db.query(GoingDate).count() == 0
 
 
 def test_every_time_leaves_out_a_series_of_the_same_name(

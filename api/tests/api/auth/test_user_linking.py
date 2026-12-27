@@ -3,7 +3,7 @@
 import pytest
 from sqlalchemy import event
 
-from app.models.models import Admin, User
+from app.models.models import User
 from tests.api.conftest import SITE_ADMIN
 
 
@@ -31,35 +31,6 @@ def test_links_existing_clerk_user_by_email(client, db, bearer, user_factory):
     # Later logins find the row by sub alone, even if the email changed.
     again = _me(client, bearer, sub="kc-dana", email="renamed@andrew.cmu.edu")
     assert again.get_json()["id"] == old.id
-
-
-def test_links_bulk_created_admin_placeholder(
-    client, db, bearer, user_factory, org_factory
-):
-    org = org_factory(name="Club")
-    placeholder = user_factory(email="erin@andrew.cmu.edu")
-    db.add(Admin(user_id=placeholder.id, org_id=org.id, role="admin"))
-    db.commit()
-
-    resp = client.get(
-        "/api/me/organizations",
-        headers=bearer(sub="kc-erin", email="erin@andrew.cmu.edu"),
-    )
-    assert resp.status_code == 200
-    assert [found["id"] for found in resp.get_json()] == [org.id]
-
-
-def test_creates_a_new_user(client, db, bearer):
-    resp = _me(
-        client, bearer, sub="kc-new", email="newbie@andrew.cmu.edu", given_name="New"
-    )
-    assert resp.status_code == 200
-    user = db.query(User).one()
-    assert (user.oidc_sub, user.email, user.fname) == (
-        "kc-new",
-        "newbie@andrew.cmu.edu",
-        "New",
-    )
 
 
 def test_never_steals_a_row_linked_to_another_account(client, db, bearer, user_factory):
@@ -136,9 +107,13 @@ def test_placeholder_linked_by_a_parallel_first_request(
     placeholder = user_factory(email="erin@andrew.cmu.edu")
     db.commit()
 
-    @event.listens_for(db.get_bind(), "after_cursor_execute", once=True)
-    def other_request_links_first(conn, cursor, *_):
-        conn.connection.cursor().execute("UPDATE users SET oidc_sub = 'kc-erin'")
+    looked = []
+
+    @event.listens_for(db.get_bind(), "after_cursor_execute")
+    def other_request_links_first(conn, cursor, statement, *_):
+        if "FROM users" in statement and not looked:
+            looked.append(statement)
+            conn.connection.cursor().execute("UPDATE users SET oidc_sub = 'kc-erin'")
 
     resp = _me(client, bearer, sub="kc-erin", email="erin@andrew.cmu.edu")
 

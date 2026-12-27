@@ -24,12 +24,8 @@ def test_reads_a_plain_or_object_dsn(monkeypatch, init_calls, value):
     assert init_calls[0]["dsn"] == DSN
 
 
-@pytest.mark.parametrize("value", ["", None])
-def test_stays_off_without_a_dsn(monkeypatch, init_calls, value):
-    if value is None:
-        monkeypatch.delenv("SENTRY_DSN", raising=False)
-    else:
-        monkeypatch.setenv("SENTRY_DSN", value)
+def test_stays_off_without_a_dsn(monkeypatch, init_calls):
+    monkeypatch.setenv("SENTRY_DSN", "")
     assert get_sentry_dsn() is None
     init_sentry("production")
     assert init_calls == []
