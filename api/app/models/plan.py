@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 from app.models.dates import DAY
 from app.models.free_times import _class_ids, _going, busy_dates
 from app.models.going import day_of
+from app.models.hosts import HELD
 from app.models.models import (
     Event,
     Organization,
@@ -82,8 +83,8 @@ def _taken(
     # A person is at what they hold under their own name.
     hosts = {own_host_name(id_): id_ for id_ in user_ids}
     for name, event_id in db.execute(
-        select(Organization.unique_name, Event.id)
-        .join(Event, Event.org_id == Organization.id)
+        select(Organization.unique_name, HELD.c.event_id)
+        .join(HELD, HELD.c.org_id == Organization.id)
         .where(Organization.unique_name.in_(hosts))
     ):
         everyone[hosts[name]].series.add(event_id)
@@ -108,18 +109,6 @@ def _taken(
                 for day, start, end in _on_days(plan, start_at, date_.end_datetime):
                     by_day[day].append({"start": start, "end": end, "title": title})
     return taken, {user_id for user_id, ids in class_ids.items() if ids}
-
-
-def version_of(db: Session, plan: Plan) -> str:
-    """Another one after every answer and every change. Whoever has the latest needs nothing more."""
-    count, last = db.execute(
-        select(func.count(), func.max(PlanAnswer.answered_at)).where(
-            PlanAnswer.plan_id == plan.id
-        )
-    ).one()
-    asked = (plan.first_day, plan.last_day, plan.day_start, plan.day_end, plan.minutes)
-    facts = (count, last and last.timestamp(), *asked, plan.event_id)
-    return "/".join(map(str, facts))
 
 
 def open_plans(db: Session, user: User) -> list[dict]:
@@ -209,7 +198,6 @@ def answers_of(db: Session, plan: Plan, user: User) -> dict:
         answers, key=lambda id_: (id_ != plan.user_id, names[id_].casefold(), id_)
     )
     return {
-        "version": version_of(db, plan),
         "is_yours": plan.user_id == user.id,
         "you": {
             "taken": taken[user.id],
