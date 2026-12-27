@@ -1,0 +1,58 @@
+import type { Busy, Person, PlanWhen, Taken } from "../plan";
+import { api, apiDelete, apiGet, apiPatch, apiPost } from "./api";
+
+/** What the link says to anyone. */
+export type PlanAbout = PlanWhen & {
+  title: string;
+  location: string;
+  description: string;
+  /** Who wants to find a time, and the club or course it is for. */
+  asks: string;
+  host: string | null;
+  timezone: string;
+  /** Once the time was chosen. */
+  event_id: number | null;
+};
+
+/** For someone who is signed in. */
+export type Plan = PlanAbout & {
+  version: string;
+  is_yours: boolean;
+  you: {
+    /** Their own classes and events. Nobody else gets these. */
+    taken: Record<string, Taken[]>;
+    /** What they marked. Null until they answered. */
+    marked: Busy | null;
+    has_classes: boolean;
+  };
+  people: Person[];
+};
+
+type NewPlan = PlanWhen & {
+  title: string;
+  location: string;
+  description: string;
+  event_timezone: string;
+  poster?: number | null;
+  org_id?: string;
+  category_id?: number;
+};
+
+export const createPlan = (plan: NewPlan) => apiPost<{ token: string }>("/plans", plan);
+
+/** Nothing when `known` is still the latest version. */
+export const fetchPlan = async (token: string, known?: string) =>
+  (await apiGet<Plan | PlanAbout | "">(`/plans/${token}`, { params: { known } })) || undefined;
+
+export const changePlan = (token: string, when: PlanWhen) => apiPatch(`/plans/${token}`, when);
+
+export const deletePlan = (token: string) => apiDelete(`/plans/${token}`);
+
+export const saveAnswer = (token: string, busy: Busy) =>
+  api.put(`/plans/${token}/answer`, { busy });
+
+export const deleteAnswer = (token: string, userId: number) =>
+  apiDelete(`/plans/${token}/answers/${userId}`);
+
+export const chooseTime = (token: string, start: string) =>
+  apiPost<{ event_id: number }>(`/plans/${token}/event`, { start });

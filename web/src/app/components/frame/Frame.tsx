@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useIsMobile } from "../../hooks/useIsMobile";
 import { useOpen } from "../../hooks/useOpen";
-import { isMapView, isScreenPath } from "../../utils/open";
+import { isMapView, isPlanPath, isScreenPath } from "../../utils/open";
 import { useSetupStep } from "../../utils/setup";
 import Setup from "../Setup";
 import { AccountProvider } from "./Account";
@@ -17,18 +17,18 @@ export default function Frame({ children }: { children: ReactNode }) {
   const { open, isWide } = useOpen();
   const isMobile = useIsMobile();
   const pathname = usePathname();
-  const isHome = pathname === "/";
+  const isPlan = isPlanPath(pathname);
   const step = useSetupStep();
   const isCovered = !!open && !isWide;
   const isMap = isMapView(pathname, useSearchParams());
-  const hasPanel = !isWide && (!isMap || !!open || !!step);
+  const hasPanel = isWide ? isPlan && !!step : !isMap || !!open || !!step;
 
   if (isScreenPath(pathname)) return children;
   return (
     <AccountProvider>
       {isMobile ? (
         <div className="flex h-full flex-col bg-surface">
-          {step && isHome ? (
+          {step && (pathname === "/" || isPlan) ? (
             <main className="min-h-0 flex-1">
               <Setup step={step} />
             </main>

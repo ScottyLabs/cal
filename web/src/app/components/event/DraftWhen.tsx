@@ -6,8 +6,10 @@ import { zoneName } from "../../utils/dateService";
 import { addDays, dayKey, fromKey, startOfWeek } from "../../utils/days";
 import { type Draft, isTimed, timesOf, zoneCity } from "../../utils/draft";
 import { moveDays } from "../../utils/recurrence";
+import { newWhen } from "../../utils/plan";
 import { endOf, hasHours, startOf } from "../../utils/session";
 import { moveEndDate, moveEndTime, moveStart, setAllDay, type When } from "../../utils/when";
+import WhenFields from "../plan/WhenFields";
 import Icon from "../ui/Icon";
 import { LINK } from "./Host";
 
@@ -58,11 +60,13 @@ type Props = {
   onChange: (change: Partial<Draft>) => void;
 };
 
-/** When it is, in words. They open the fields, which a phone always shows. */
+/** When it is, in words. They open the fields, which a phone always shows. A new event can ask people when they are free instead. */
 export default function DraftWhen({ draft, eventId, error, onChange }: Props) {
   const isMobile = useIsMobile();
   const id = useId();
-  const { when, timeZone, repeat } = draft;
+  const { when, find, timeZone, repeat } = draft;
+  // What was asked about stays while someone looks at the other way.
+  const [asked, setAsked] = useState(find ?? newWhen);
   const [isOpened, setIsOpened] = useState(false);
   const [endsLater, setEndsLater] = useState(when.endDateChosen);
   const isOpen = isMobile || isOpened || !!error;
@@ -77,10 +81,48 @@ export default function DraftWhen({ draft, eventId, error, onChange }: Props) {
   } as const;
   const text = textOf(draft);
 
+  const ways = (
+    <div role="group" aria-label="When" className="mb-1.5 flex gap-4">
+      {[
+        { name: "Pick a time", isChosen: !find, choose: () => onChange({ find: undefined }) },
+        { name: "Find a time", isChosen: !!find, choose: () => onChange({ find: asked }) },
+      ].map(({ name, isChosen, choose }) => (
+        <button
+          key={name}
+          type="button"
+          aria-pressed={isChosen}
+          className={`${LINK} aria-pressed:font-semibold aria-pressed:text-ink aria-pressed:no-underline`}
+          onClick={choose}
+        >
+          {name}
+        </button>
+      ))}
+    </div>
+  );
+  if (find) {
+    return (
+      <div className="grid grid-cols-[22px_minmax(0,1fr)] items-start">
+        <Icon name="clock" className="mt-px text-faint" />
+        <div className="min-w-0">
+          {ways}
+          <WhenFields
+            when={find}
+            error={error}
+            onChange={(next) => {
+              setAsked(next);
+              onChange({ find: next });
+            }}
+          />
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="grid grid-cols-[22px_minmax(0,1fr)] items-start">
       <Icon name="clock" className="mt-px text-faint" />
       <div className="min-w-0">
+        {!eventId && ways}
         {isMobile ? (
           <b className="block font-semibold">{text}</b>
         ) : (

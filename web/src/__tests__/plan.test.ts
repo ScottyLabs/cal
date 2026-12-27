@@ -1,0 +1,94 @@
+import { expect, it } from "vitest";
+import {
+  bestTimes,
+  blocksOn,
+  type Busy,
+  paint,
+  type Person,
+  type PlanWhen,
+  timeIn,
+  whoIsMissing,
+} from "../app/utils/plan";
+
+const [TUE, WED] = ["2027-01-19", "2027-01-20"];
+const when: PlanWhen = {
+  minutes: 60,
+  first_day: TUE,
+  last_day: WED,
+  day_start: 9 * 60,
+  day_end: 13 * 60,
+};
+const BEFORE = { day: "2027-01-01", from: 0 };
+
+/** Named A, B and C, with the hours in which each is busy. */
+const people = (...busy: Busy[]) =>
+  busy.map((of, id): Person => ({
+    id,
+    name: "ABC"[id]!,
+    is_you: false,
+    busy: Object.fromEntries(
+      Object.entries(of).map(([day, spans]) => [day, spans.map(([a, b]) => [a * 60, b * 60])]),
+    ),
+    has_classes: true,
+    before_change: false,
+  }));
+const said = (found: ReturnType<typeof bestTimes>) =>
+  found.map(
+    ({ day, from, missing }) =>
+      `${day.slice(-2)} ${from / 60} ${missing.map(({ name }) => name).join("")}`,
+  );
+
+it("is one block as long as the same people are free", () => {
+  const all = people({ [TUE]: [[10, 11]] }, { [TUE]: [[11, 12]] }, { [TUE]: [[10, 11], [11, 12]] });
+  const found = blocksOn(TUE, all, when);
+  expect(found.map(({ from, to, free }) => [from / 60, to / 60, free.length])).toEqual([
+    [9, 10, 3],
+    // As many are free, but not the same ones.
+    [10, 11, 1],
+    [11, 12, 1],
+    [12, 13, 3],
+  ]);
+  expect(blocksOn(WED, all, when)).toHaveLength(1);
+});
+
+it("suggests times with everyone, then with the fewest missing, and the soonest first", () => {
+  const all = people({ [TUE]: [[9, 12]] }, { [WED]: [[9, 13]] }, { [WED]: [[9, 11]] });
+  expect(said(bestTimes(all, when, BEFORE))).toEqual(["19 12 ", "19 9 A", "20 11 B"]);
+  // What has passed is no suggestion.
+  expect(said(bestTimes(all, when, { day: TUE, from: 12 * 60 }))[0]).toBe("20 11 B");
+});
+
+it("suggests nothing at night unless someone asks about the night", () => {
+  const all = people({}, {});
+  const from = (day_start: number, day_end: number) =>
+    bestTimes(all, { ...when, day_start: day_start * 60, day_end: day_end * 60 }, BEFORE)[0]!.from;
+  expect(from(0, 24) / 60).toBe(8);
+  expect(from(6, 12) / 60).toBe(6);
+});
+
+it("suggests nothing that suits nobody", () => {
+  const all = people({ [TUE]: [[9, 13]] }, { [WED]: [[9, 13]] });
+  expect(bestTimes(all, when, BEFORE)).toEqual([]);
+});
+
+it("keeps the event in the block that was pointed at, where it fits", () => {
+  const block = { day: TUE, from: 10 * 60, to: 12 * 60 };
+  expect(timeIn(block, 11 * 60 + 50, when).from).toBe(11 * 60);
+  expect(timeIn({ ...block, to: 10.5 * 60 }, 620, when).from).toBe(10 * 60);
+  expect(timeIn({ ...block, from: 12.5 * 60, to: 13 * 60 }, 770, when).from).toBe(12 * 60);
+});
+
+it("marks hours and takes marks away, in several days at once", () => {
+  const marked = paint(paint({}, [TUE, WED], [540, 600], true), [TUE], [600, 660], true);
+  expect(marked).toEqual({ [TUE]: [[540, 660]], [WED]: [[540, 600]] });
+  expect(paint(marked, [TUE], [570, 600], false)[TUE]).toEqual([
+    [540, 570],
+    [600, 660],
+  ]);
+});
+
+it("names who is missing, and only the first of many", () => {
+  const [a, b, c] = people({}, {}, {});
+  expect(whoIsMissing([a!, { ...b!, is_you: true }])).toBe("Without A and you");
+  expect(whoIsMissing([a!, b!, c!, c!])).toBe("Without A, B and 2 more");
+});

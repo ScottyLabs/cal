@@ -1,7 +1,10 @@
 import type { EventType } from "../types/EventType";
 import type { createEvent, updateEvent } from "./api/events";
+import { fromKey } from "./days";
 import { linkOf } from "./links";
+import type { createPlan } from "./api/plans";
 import type { PosterEvent } from "./poster";
+import { type PlanWhen, whenProblem } from "./plan";
 import {
   DAYS,
   fromRule,
@@ -32,6 +35,8 @@ export type Draft = {
   /** Where it goes when a club or course hosts it. Without one, the person does. Of an event that is there already, only once another one is chosen. */
   category?: CategoryOrg;
   when: When;
+  /** Instead of `when`: people are asked when they are free. */
+  find?: PlanWhen;
   timeZone: string;
   /** Null when it repeats in a way that the form has no controls for. */
   repeat: Repeat | null;
@@ -118,7 +123,8 @@ export function hasChanges(draft: Draft, first: Draft, isNew: boolean) {
   );
 }
 
-export const isTimed = ({ when }: Draft) => isComplete(when) && !endsBeforeStart(when);
+export const isTimed = ({ when, find }: Draft) =>
+  !find && isComplete(when) && !endsBeforeStart(when);
 
 /** Also in a way that the form has no controls for. */
 export const isRepeating = ({ repeat }: Draft) => repeat?.choice !== "none";
@@ -130,7 +136,11 @@ export function timesOf({ when, timeZone }: Draft): Times {
 }
 
 /** With the times as they were entered, also for someone who plans from another timezone. An all-day event is on its day everywhere. */
-export function posterOf({ when, title, poster, picture }: Draft): PosterEvent {
+export function posterOf({ when, find, title, poster, picture }: Draft): PosterEvent {
+  if (find) {
+    const [start, end] = [find.first_day, find.last_day].map(fromKey);
+    return { title, poster, start: start!, end: end!, allDay: true };
+  }
   if (!when.allDay) {
     const start = new Date(`${when.startDate}T${when.startTime}`);
     const end = new Date(`${when.endDate}T${when.endTime}`);
@@ -178,6 +188,7 @@ function repeatError(repeat: Repeat, startDate: string): string | undefined {
 }
 
 function whenError(draft: Draft) {
+  if (draft.find) return whenProblem(draft.find);
   const { startDate, startTime, allDay } = draft.when;
   if (!startDate || !(allDay || startTime)) return "Enter a start date and time.";
   if (!isComplete(draft.when)) return "Enter an end time.";
@@ -200,15 +211,17 @@ function closesError(closes: Draft["closes"]) {
 /** What has to change before it can be saved, by field. */
 export function check(draft: Draft, first: Draft, isNew: boolean) {
   const { title, when, repeat, location, description, signUp, spots, signUpLink } = draft;
-  const isHere = signUp === "here";
-  const link = signUp === "elsewhere" ? linkOf(signUpLink) : undefined;
+  // Nobody signs up for what has no time yet, and it does not repeat.
+  const isElsewhere = signUp === "elsewhere" && !draft.find;
+  const isHere = signUp === "here" && !draft.find;
+  const link = isElsewhere ? linkOf(signUpLink) : undefined;
   const moved = when.startDate !== first.when.startDate;
   return {
     title: title.trim() ? tooLong(title, LONGEST.title) : "Enter an event name.",
     when: whenError(draft),
     // A series that was fine until now is only checked again when it changes.
     repeat:
-      when.startDate && repeat && (isNew || moved || repeat !== first.repeat)
+      when.startDate && repeat && !draft.find && (isNew || moved || repeat !== first.repeat)
         ? repeatError(repeat, when.startDate)
         : undefined,
     location: tooLong(location, LONGEST.location),
@@ -219,7 +232,7 @@ export function check(draft: Draft, first: Draft, isNew: boolean) {
         : undefined,
     closes: isHere ? closesError(draft.closes) : undefined,
     link:
-      signUp === "elsewhere" && !link
+      isElsewhere && !link
         ? "Enter a link to sign up."
         : tooLong(link ?? "", LONGEST.link),
   };
@@ -252,14 +265,25 @@ function signUpOf(draft: Draft) {
 const ruleOf = ({ repeat, when, timeZone }: Draft) =>
   repeat && repeat.choice !== "none" ? toRule(repeat, when.startDate, timeZone) : null;
 
+const hostOf = ({ category }: Draft) =>
+  category && { org_id: category.org_id, category_id: category.id };
+
 export function toCreate(draft: Draft): Parameters<typeof createEvent>[0] {
-  const { category } = draft;
   const rule = ruleOf(draft);
   return {
     ...fieldsOf(draft),
-    ...(category && { org_id: category.org_id, category_id: category.id }),
+    ...hostOf(draft),
     ...signUpOf(draft),
     ...(rule && { repeats: rule }),
+  };
+}
+
+export function toPlan(draft: Draft): Parameters<typeof createPlan>[0] {
+  const { title, location, description, event_timezone, poster } = fieldsOf(draft);
+  return {
+    ...draft.find!,
+    ...{ title, location, description, event_timezone, poster },
+    ...hostOf(draft),
   };
 }
 

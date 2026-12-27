@@ -5,12 +5,15 @@ import type { Session } from "../../utils/session";
 
 /** Sends the link of an event: with what the phone has for that, or by copying it. */
 export function useShare({ event_id: id, day, title, repeats }: Session) {
+  // What happens once keeps its link when it moves to another day.
+  return useShareLink(title, pathOf({ kind: "event", id, day: repeats ? day : undefined })!);
+}
+
+export function useShareLink(title: string, path: string) {
   const toast = useToast();
   const isSheet = useIsMobile() && "share" in navigator;
 
   const share = async () => {
-    // What happens once keeps its link when it moves to another day.
-    const path = pathOf({ kind: "event", id, day: repeats ? day : undefined })!;
     const url = new URL(path, window.location.origin).href;
     if (isSheet) {
       // It also fails when the person closes the sheet.
