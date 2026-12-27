@@ -19,6 +19,7 @@ import {
   type Slot,
   weeksOf,
 } from "../../utils/courseWeek";
+import { campusNow } from "../../utils/clock";
 import { addDays, dayKey, fromKey, startOfWeek } from "../../utils/days";
 import { haveLectures, sectionName, semesterName, timeTba, weekWith } from "../../utils/sections";
 import { isHeldBy, startOf } from "../../utils/session";
@@ -133,7 +134,7 @@ function Week({ orgId, semester, week, size, name, exams, help, canLeave }: Week
   }, [week, courses, orgId]);
 
   // This week, or the first with classes.
-  const now = new Date();
+  const now = campusNow();
   const later = weekWith(all, dayKey(now));
   const isNow = !later && all.some(({ last_day }) => last_day >= dayKey(startOfWeek(now)));
   const sunday = startOfWeek(later ?? now);

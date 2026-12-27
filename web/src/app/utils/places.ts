@@ -189,6 +189,14 @@ export function whereOf({ location, campus, place_in_text }: Located): Place {
   return { ...placeOf(place_in_text), isInText: true };
 }
 
+/** Where an event is that is not in a building of ours. */
+export function apartFrom(session: Located) {
+  const place = whereOf(session);
+  if (!isKnown(place)) return "Location TBA";
+  if (place.kind === "address" || ELSEWHERE.test(place.text)) return "Off campus";
+  return "Other locations";
+}
+
 /** The same in a line of a list. */
 export function whereText(session: Located) {
   const place = whereOf(session);

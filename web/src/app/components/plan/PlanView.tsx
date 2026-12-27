@@ -6,7 +6,7 @@ import { signInUrl, useAuth } from "~/context/AuthContext";
 import { shortName } from "../../utils/api/organizations";
 import type { PlanAbout } from "../../utils/api/plans";
 import { zoneName } from "../../utils/dateService";
-import { zoneCity } from "../../utils/draft";
+import { zoneCity } from "../../utils/clock";
 import { fromKey } from "../../utils/days";
 import { pathOf, planPath } from "../../utils/open";
 import { placeText } from "../../utils/places";

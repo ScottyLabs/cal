@@ -2,6 +2,7 @@
 
 import type { ReactNode } from "react";
 import { useCalendar } from "~/context/CalendarContext";
+import { campusNow } from "../../utils/clock";
 import { openOf } from "../../utils/open";
 import { whereText } from "../../utils/places";
 import { endOf, hostNames, keyOf, nameOf, type Session, titleOf } from "../../utils/session";
@@ -68,7 +69,7 @@ export default function DateRow({
           {lastDay && <span className="block">Until {lastDay}</span>}
           {overlap && <span className="block text-now">Overlaps {nameOf(overlap)}</span>}
         </OpenLink>
-        {canGo && endOf(session) > new Date() && (
+        {canGo && endOf(session) > campusNow() && (
           <GoButton session={session} name={name} onGo={onGo} />
         )}
       </div>

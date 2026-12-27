@@ -1,3 +1,4 @@
+import { campusNow } from "../utils/clock";
 import { dayKey, fromKey, isThisWeek } from "../utils/days";
 import { matches } from "../utils/event";
 import { groupBy } from "../utils/helpers";
@@ -49,6 +50,9 @@ export const FILTERS = {
   sports: "Sports",
 };
 export type Filter = keyof typeof FILTERS;
+
+/** '"Free food" events', to say what there is none of. */
+export const eventsOf = (filter: Filter) => (filter ? `"${FILTERS[filter]}" events` : "events");
 
 const isKind = ({ topics = [] }: Session, filter: Filter) =>
   !(filter in KINDS) || KINDS[filter as keyof typeof KINDS].some((topic) => topics.includes(topic));
@@ -112,7 +116,7 @@ export function listed(sessions: Session[], { term, filter, followed }: Wanted):
 /** What is still to come, by the day it starts. What began on an earlier day and goes on is said once, apart from the days. */
 export function toDays(sessions: Session[], { from, shown, ...wanted }: Options) {
   const { filter } = wanted;
-  const now = new Date();
+  const now = campusNow();
   const today = dayKey(now);
   const isFirst = dayKey(from) === today;
   const seen = new Set(shown);

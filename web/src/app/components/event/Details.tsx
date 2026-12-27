@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useAuth } from "~/context/AuthContext";
 import { useDraft } from "~/context/DraftContext";
+import { campusNow } from "../../utils/clock";
 import { hasPage, plainText } from "../../utils/event";
 import { linkIdOf, openOf } from "../../utils/open";
 import { endOf, titleOf } from "../../utils/session";
@@ -82,11 +83,7 @@ function Links({ event: { session, page, isHosting }, size }: Props) {
         </button>
       )}
       {page.can_edit && (
-        <button
-          type="button"
-          className={LINK}
-          onClick={() => void copy(session.event_id, session.day)}
-        >
+        <button type="button" className={LINK} onClick={() => void copy(session.event_id)}>
           Duplicate
         </button>
       )}
@@ -118,7 +115,7 @@ export default function Details({ event, size }: Props) {
   const { session, sessions, page, host, isHosting, isOwn } = event;
   const isPage = size === "page";
   const isHelp = session.kind === "help";
-  const isOver = endOf(session) < new Date();
+  const isOver = endOf(session) < campusNow();
   const kind = [page?.audience, page?.topics?.join(", ")].filter(Boolean).join("\n");
   const about = [plainText(page?.description ?? ""), kind].filter(Boolean).join("\n\n");
 

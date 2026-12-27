@@ -1,5 +1,6 @@
 import type { EventType } from "../types/EventType";
 import type { createEvent, updateEvent } from "./api/events";
+import { CLOCK, onCampus } from "./clock";
 import { fromKey } from "./days";
 import { linkOf } from "./links";
 import type { createPlan } from "./api/plans";
@@ -63,25 +64,10 @@ export type Cohost = { name: string; agreed?: boolean } & (
   | { id?: undefined; andrewId: string }
 );
 
-const CAMPUS_ZONES = new Map([
-  ["America/New_York", "Pittsburgh"],
-  ["Asia/Qatar", "Doha"],
-  ["Africa/Kigali", "Kigali"],
-]);
-
-export const zoneCity = (timeZone: string) =>
-  CAMPUS_ZONES.get(timeZone) ?? timeZone.split("/").at(-1)!.replaceAll("_", " ");
-
-// Someone who plans a Pittsburgh meeting from home over break still means Pittsburgh time.
-function campusZone() {
-  const here = Intl.DateTimeFormat().resolvedOptions().timeZone;
-  return CAMPUS_ZONES.has(here) ? here : "America/New_York";
-}
-
 export type Times = { start: Date; end: Date };
 
 export function newDraft(times?: Times, category?: CategoryOrg): Draft {
-  const timeZone = campusZone();
+  const timeZone = CLOCK;
   const when = times ? whenBetween(times.start, times.end, timeZone) : thisEvening(timeZone);
   return {
     title: "",
@@ -130,8 +116,30 @@ export function draftOf(event: EventType): Draft {
 
 const WEEK = 7 * 24 * 3600_000;
 
-/** The same event on another date: the same weekday and time, in the first week that is after it and still to come. A new event of the same host. */
-export function draftAgain(event: EventType): Draft {
+/** As whom the person holds `event` again: its first host, or for someone who runs only the second, that one with the first. `mine`: where they can put events, which does not matter for a site admin. */
+function hostsAgain(event: EventType, mine: CategoryOrg[], isAdmin: boolean) {
+  const { cohost } = draftOf(event);
+  const again = cohost && { ...cohost, agreed: undefined };
+  if (event.org_type === "PERSON") return { category: undefined, cohost: again };
+  const id = Number(event.category_id);
+  if (cohost?.agreed && !isAdmin && !mine.some((category) => category.id === id)) {
+    const isTheirs = mine.some(({ org_id }) => Number(org_id) === cohost.id);
+    return {
+      // Otherwise the second host is the person.
+      category: isTheirs
+        ? { org_id: String(cohost.id), organization_name: cohost.name }
+        : undefined,
+      cohost: { id: Number(event.org_id), name: event.org! },
+    };
+  }
+  return {
+    category: { id, org_id: event.org_id, organization_name: event.org! },
+    cohost: again,
+  };
+}
+
+/** The same event on other dates: the same weekday and time, in the first week that is after it and still to come. A series is as long as it was, so `event` is all of it and not as on one of its dates. */
+export function draftAgain(event: EventType, mine: CategoryOrg[], isAdmin = false): Draft {
   const draft = draftOf(event);
   const { when, repeat } = draft;
   const today = clockOf(new Date().toISOString(), draft.timeZone).date;
@@ -139,19 +147,17 @@ export function draftAgain(event: EventType): Draft {
   const weeks = Math.floor(passed / WEEK) + 1;
   const later = (date: string) =>
     new Date(Date.parse(date) + weeks * WEEK).toISOString().slice(0, 10);
-  const { cohost } = draft;
   const moved = moveStart(when, { startDate: later(when.startDate) });
   return {
     ...draft,
-    category:
-      event.org_type === "PERSON"
-        ? undefined
-        : { id: Number(event.category_id), org_id: event.org_id, organization_name: event.org! },
+    ...hostsAgain(event, mine, isAdmin),
     when: moved,
-    cohost: cohost && { ...cohost, agreed: undefined },
     // Without controls for how it repeats, that is chosen again.
     repeat: repeat
-      ? { ...repeat, until: repeat.until && later(repeat.until) }
+      ? {
+          ...repeat,
+          until: repeat.until && [later(repeat.until), lastPossibleDay()].sort()[0]!,
+        }
       : noRepeat(moved.startDate),
   };
 }
@@ -173,10 +179,10 @@ export const isRepeating = ({ repeat }: Draft) => repeat?.choice !== "none";
 /** Its times, once they are complete. */
 export function timesOf({ when, timeZone }: Draft): Times {
   const { start_datetime, end_datetime } = toInstants(when, timeZone);
-  return { start: new Date(start_datetime), end: new Date(end_datetime) };
+  return { start: onCampus(start_datetime), end: onCampus(end_datetime) };
 }
 
-/** With the times as they were entered, also for someone who plans from another timezone. An all-day event is on its day everywhere. */
+/** With the times as they were entered. An all-day event is on its day everywhere. */
 export function posterOf({ when, find, title, poster, picture }: Draft): PosterEvent {
   if (find) {
     const [start, end] = [find.first_day, find.last_day].map(fromKey);
@@ -191,7 +197,7 @@ export function posterOf({ when, find, title, poster, picture }: Draft): PosterE
   return { title, poster, picture, start: start!, end: end!, allDay: true };
 }
 
-/** Where it is on the calendar, which is on the clock of the person who plans it. */
+/** Where it is on the calendar. */
 export const blockOf = (draft: Draft): PosterEvent => ({
   ...posterOf(draft),
   ...(!draft.when.allDay && timesOf(draft)),

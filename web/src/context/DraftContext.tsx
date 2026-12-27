@@ -16,6 +16,7 @@ import { useFreeTimes } from "~/app/hooks/useFreeTimes";
 import { useOpen } from "~/app/hooks/useOpen";
 import type { EventType } from "~/app/types/EventType";
 import { fetchEvent } from "~/app/utils/api/events";
+import { getMyCategories } from "~/app/utils/api/users";
 import type { FreeTimes } from "~/app/utils/api/organizations";
 import {
   blockOf,
@@ -43,6 +44,8 @@ export type Writing = {
   event?: EventType;
   /** Whether it was started for a host, or one was suggested. */
   hasHost?: boolean;
+  /** Another number for each new event, whose form then begins anew. */
+  number?: number;
 };
 
 type DraftContextType = {
@@ -57,8 +60,8 @@ type DraftContextType = {
   place: (times: Times) => void;
   /** Opens an event to change it, on this day (YYYY-MM-DD) if it repeats. */
   edit: (eventId: number, day: string) => Promise<void>;
-  /** Opens a new event that is the same as this one, on another date. */
-  copy: (eventId: number, day: string) => Promise<void>;
+  /** Opens a new event that is the same as this one, on other dates. */
+  copy: (eventId: number) => Promise<void>;
   change: (change: Partial<Draft>) => void;
   /** Hosts a new event as the club that the person runs, once that is known. They may still choose another. */
   suggestHost: (category: CategoryOrg) => void;
@@ -73,7 +76,8 @@ function readKept(key: string): Writing | undefined {
   return text ? (JSON.parse(text) as Writing) : undefined;
 }
 
-const asNew = (draft: Draft): Writing => ({ draft, first: draft });
+let last = 0;
+const asNew = (draft: Draft): Writing => ({ draft, first: draft, number: ++last });
 
 /** The event being written. It is in the panel and on the calendar at once, and is not lost without asking. */
 export function DraftProvider({ children }: { children: ReactNode }) {
@@ -82,7 +86,9 @@ export function DraftProvider({ children }: { children: ReactNode }) {
   const [writing, setWriting] = useState<Writing>();
   const [asking, setAsking] = useState<{ go: () => void }>();
   const isOpen = open?.kind === "draft";
-  const kept = `event:${useAuth().user?.sub ?? ""}`;
+  const { user, dbUser } = useAuth();
+  const kept = `event:${user?.sub ?? ""}`;
+  const isAdmin = !!dbUser?.is_site_admin;
   const isUnsaved = !!writing && hasChanges(writing.draft, writing.first, !writing.event);
   const unsaved = useRef(false);
   unsaved.current = isUnsaved;
@@ -111,15 +117,15 @@ export function DraftProvider({ children }: { children: ReactNode }) {
   );
 
   const openEvent = useCallback(
-    async (eventId: number, day: string, write: (event: EventType) => Writing) => {
+    async (read: () => Promise<Writing>) => {
       try {
-        const next = write(await fetchEvent(eventId, day));
+        const next = await read();
         leave(() => {
           setWriting(next);
           show({ kind: "draft" });
         });
       } catch (error) {
-        console.error("Failed to load the event", eventId, error);
+        console.error("Failed to load the event", error);
         toast({ message: "Couldn't open the event. Try again." });
       }
     },
@@ -128,7 +134,8 @@ export function DraftProvider({ children }: { children: ReactNode }) {
 
   const edit = useCallback(
     (eventId: number, day: string) =>
-      openEvent(eventId, day, (found) => {
+      openEvent(async () => {
+        const found = await fetchEvent(eventId, day);
         const event = found.recurrence_rule ? { ...found, day } : found;
         const draft = draftOf(event);
         return { draft, first: draft, event };
@@ -137,14 +144,15 @@ export function DraftProvider({ children }: { children: ReactNode }) {
   );
 
   const copy = useCallback(
-    (eventId: number, day: string) =>
-      openEvent(eventId, day, (event) => {
-        const draft = draftAgain(event);
+    (eventId: number) =>
+      openEvent(async () => {
+        const [event, mine] = await Promise.all([fetchEvent(eventId), getMyCategories()]);
+        const draft = draftAgain(event, mine, isAdmin);
         // Its poster and second host are not those of the new one until it is saved.
         const first = { ...draft, picture: undefined, cohost: undefined };
-        return { draft, first, hasHost: true };
+        return { ...asNew(draft), first, hasHost: true };
       }),
-    [openEvent],
+    [openEvent, isAdmin],
   );
 
   const change = useCallback(
@@ -159,6 +167,7 @@ export function DraftProvider({ children }: { children: ReactNode }) {
         if (!prev || prev.event || prev.hasHost) return prev;
         const { draft, first } = prev;
         return {
+          ...prev,
           draft: { ...draft, category },
           first: { ...first, category },
           hasHost: true,

@@ -5,6 +5,7 @@ import { notFound, useRouter } from "next/navigation";
 import { useAuth } from "~/context/AuthContext";
 import { useCalendar, useOpenHost } from "~/context/CalendarContext";
 import { useIsMobile } from "../../hooks/useIsMobile";
+import { useToday } from "../../hooks/useNow";
 import { useOpen } from "../../hooks/useOpen";
 import { useResource } from "../../hooks/useResource";
 import { coursePath, getOrgSummary, shortName } from "../../utils/api/organizations";
@@ -126,8 +127,10 @@ function Loading({ size }: { size: Size }) {
 export default function ClubView({ id, size }: Props) {
   const isPage = size === "page";
   const { version } = useCalendar();
+  const today = useToday();
   // Beside its page someone can change what is on it.
-  const { data: org, error, retry } = useResource(getOrgSummary, String(id), isPage ? version : 0);
+  const wanted = isPage ? version : today;
+  const { data: org, error, retry } = useResource(getOrgSummary, String(id), wanted);
   const { dbUser } = useAuth();
   const { replace } = useOpen();
   const router = useRouter();

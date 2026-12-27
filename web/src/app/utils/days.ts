@@ -1,3 +1,4 @@
+import { campusNow } from "./clock";
 /** Days as the person looking sees them, written YYYY-MM-DD. */
 export const dayKey = (date: Date) =>
   [date.getFullYear(), date.getMonth() + 1, date.getDate()]
@@ -10,7 +11,7 @@ export const addDays = (date: Date, days: number) =>
   new Date(date.getFullYear(), date.getMonth(), date.getDate() + days);
 
 /** Whether the name of the day is enough to say which one: up to six days after today. */
-export const isThisWeek = (date: Date) => date < addDays(new Date(), 7);
+export const isThisWeek = (date: Date) => date < addDays(campusNow(), 7);
 
 export const startOfWeek = (date: Date) => addDays(date, -date.getDay());
 

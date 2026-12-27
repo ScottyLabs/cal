@@ -1,5 +1,6 @@
+import { campusNow } from "../../utils/clock";
 export const weekday = (date: Date) => date.toLocaleDateString("en-US", { weekday: "short" });
-export const isToday = (date: Date) => date.toDateString() === new Date().toDateString();
+export const isToday = (date: Date) => date.toDateString() === campusNow().toDateString();
 
 type Props = { date: Date; className: string; isPast?: boolean };
 

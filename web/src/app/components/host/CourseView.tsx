@@ -8,8 +8,10 @@ import { useDraft } from "~/context/DraftContext";
 import { useSchedule } from "~/context/ScheduleContext";
 import { useIsMobile } from "../../hooks/useIsMobile";
 import { useResource } from "../../hooks/useResource";
+import { useToday } from "../../hooks/useNow";
 import { useShowClasses } from "../../hooks/useShowClasses";
 import { getCourse } from "../../utils/api/organizations";
+import { campusNow } from "../../utils/clock";
 import { addDays, dayKey, startOfWeek } from "../../utils/days";
 import { semesterName } from "../../utils/sections";
 import type { CourseSummary } from "../../utils/types";
@@ -175,6 +177,7 @@ function Loading({ size, number }: Pick<Props, "size" | "number">) {
 /** A course: every section and all its help, in a week. */
 export default function CourseView({ number, event, day, size }: Props) {
   const { version } = useCalendar();
+  const today = useToday();
   const {
     data: course,
     error,
@@ -183,11 +186,11 @@ export default function CourseView({ number, event, day, size }: Props) {
     getCourse,
     number,
     // Beside its page someone can change what is on it.
-    size === "page" ? version : 0,
+    size === "page" ? version : today,
   );
 
   // Its week is asked for with it, and is there when it is drawn.
-  const week = startOfWeek(new Date());
+  const week = startOfWeek(campusNow());
   useSessions(size === "page" ? dayKey(week) : "", dayKey(addDays(week, 7)));
 
   if (error === "missing" && size === "page") notFound();

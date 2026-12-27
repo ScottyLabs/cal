@@ -4,6 +4,7 @@ import { useDraft } from "~/context/DraftContext";
 import { useHasPanel } from "../../hooks/useIsMobile";
 import { useNow } from "../../hooks/useNow";
 import { useOpen } from "../../hooks/useOpen";
+import { CAMPUS_TIME } from "../../utils/clock";
 import { formatStart } from "../../utils/calendarUtils";
 import { dayKey, minutesOn, timeOn } from "../../utils/days";
 import { hasHours, keyOf, type Session, startOf } from "../../utils/session";
@@ -56,7 +57,7 @@ export default function TimeGrid({ days, shown, all, isLoading, onDay }: Props) 
     scroller.current!.scrollTop = FIRST_HOUR * HOUR;
   }, []);
 
-  // At home over break, a class of 9 AM can be at 6. Its week begins there.
+  // Practice can be at 6. Its week begins there.
   const earliest = Math.min(
     ...days.flatMap((day) =>
       shown
@@ -92,7 +93,7 @@ export default function TimeGrid({ days, shown, all, isLoading, onDay }: Props) 
       <div ref={head} className="relative flex-shrink-0 border-b border-line-strong">
         {zone && (
           <span
-            title="Your time zone"
+            title={CAMPUS_TIME}
             className="absolute bottom-1.5 left-0 w-11 text-right text-11 leading-3 text-faint"
           >
             {zone}

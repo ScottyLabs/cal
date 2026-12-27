@@ -10,6 +10,7 @@ import {
   useState,
 } from "react";
 import { fetchUpdates, seeUpdates, type Updates } from "~/app/utils/api/updates";
+import { useAuth } from "./AuthContext";
 import { useCalendar } from "./CalendarContext";
 
 type UpdatesContextType = {
@@ -26,11 +27,13 @@ const AWAY = 10 * 60_000;
 /** What changed for the person. */
 export function UpdatesProvider({ children }: { children: ReactNode }) {
   const { version, refresh } = useCalendar();
+  const { isSignedIn } = useAuth();
   const [loaded, setLoaded] = useState<Updates>();
   const seen = useRef(new Set<number>());
 
   // Again after every change that the person makes, because it can be an answer.
   useEffect(() => {
+    if (!isSignedIn) return;
     let isCurrent = true;
     const load = async () => {
       try {
@@ -48,7 +51,7 @@ export function UpdatesProvider({ children }: { children: ReactNode }) {
     return () => {
       isCurrent = false;
     };
-  }, [version]);
+  }, [version, isSignedIn]);
 
   useEffect(() => {
     let left = Date.now();

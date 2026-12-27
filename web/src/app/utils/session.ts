@@ -2,6 +2,7 @@ import { shortName } from "./api/organizations";
 import dayjs from "dayjs";
 import timezone from "dayjs/plugin/timezone";
 import utc from "dayjs/plugin/utc";
+import { campusNow, CLOCK, instantAt, onCampus } from "./clock";
 import { groupBy } from "./helpers";
 
 dayjs.extend(utc);
@@ -62,25 +63,25 @@ export type Session = {
 
 const DAY = 24 * 3600_000;
 
-/** An all-day event is on the same day everywhere, so it gets the midnights of the person looking. */
+/** An all-day event is on the same day everywhere, so it gets the midnights of our clock. */
 export function onSameDay<T extends Pick<Session, "start" | "end" | "all_day" | "timezone">>(
   session: T,
 ): T {
   if (!session.all_day) return session;
   const local = (date: string) =>
-    new Date(dayjs(date).tz(session.timezone).format("YYYY-MM-DDTHH:mm:ss")).toISOString();
+    instantAt(dayjs(date).tz(session.timezone).format("YYYY-MM-DDTHH:mm:ss"));
   return {
     ...session,
     start: local(session.start),
     end: local(session.end),
-    timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+    timezone: CLOCK,
   };
 }
 
 export const keyOf = (session: Session) => `${session.event_id}/${session.start}`;
 
-export const startOf = (session: Pick<Session, "start">) => new Date(session.start);
-export const endOf = (session: Pick<Session, "end">) => new Date(session.end);
+export const startOf = (session: Pick<Session, "start">) => onCampus(session.start);
+export const endOf = (session: Pick<Session, "end">) => onCampus(session.end);
 
 /** All-day events and sales that run for weeks are not somewhere to be at a time. */
 export const hasHours = (session: Pick<Session, "start" | "end" | "all_day">) =>
@@ -165,7 +166,7 @@ export const ownFirst = (sessions: Session[]) =>
   [...sessions].sort((a, b) => Number(b.every) - Number(a.every));
 
 /** When else the same thing happens: what fits first, then the nearest. Sections that meet at the same time are together. */
-export function otherTimes(session: Session, sessions: Session[], now = new Date()) {
+export function otherTimes(session: Session, sessions: Session[], now = campusNow()) {
   const distance = (other: Session) =>
     Math.abs(Date.parse(other.start) - Date.parse(session.start));
   const others = sessions.filter(

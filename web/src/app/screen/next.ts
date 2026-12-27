@@ -1,6 +1,7 @@
 import { courseNumber, helpName } from "@components/calendar/names";
 import { shortName } from "../utils/api/organizations";
 import type { NextEvent } from "../utils/api/events";
+import { onCampus } from "../utils/clock";
 import { formatLength, formatStart } from "../utils/calendarUtils";
 import { addDays, dayKey } from "../utils/days";
 import { placeOf } from "../utils/places";
@@ -39,7 +40,7 @@ function whenOf(start: Date, end: Date, now: Date) {
 const isPlace = (kind: string) => !["unknown", "source"].includes(kind);
 
 function toRow({ id, title, host, is_help, location, ...times }: NextEvent, now: Date): Row {
-  const [start, end] = [new Date(times.start), new Date(times.end)];
+  const [start, end] = [onCampus(times.start), onCampus(times.end)];
   const { text, kind, building } = placeOf(location);
   const names = { host, title };
   return {
@@ -60,7 +61,7 @@ export function nextRows(events: NextEvent[], now: Date): Row[] {
   const open = events.filter((event) => {
     const key = event.is_help ? courseNumber(event) : `${event.host}/${event.title}`;
     const isOnline = placeOf(event.location).kind === "online";
-    if (isOnline || new Date(event.end) <= now || known.has(key)) return false;
+    if (isOnline || onCampus(event.end) <= now || known.has(key)) return false;
     known.add(key);
     return true;
   });

@@ -19,9 +19,11 @@ import {
   syncGoogle,
 } from "~/app/utils/api/calendar";
 import { ApiError } from "~/app/utils/api/api";
+import { campusNow } from "~/app/utils/clock";
 import { addDays, dayKey, fromKey } from "~/app/utils/days";
 import {
   type Change,
+  endOf,
   isSignUp,
   saidYes,
   keyOf,
@@ -30,6 +32,7 @@ import {
   startOf,
 } from "~/app/utils/session";
 import { openOf } from "~/app/utils/open";
+import { useNewDay } from "~/app/hooks/useNow";
 import { useOpen } from "~/app/hooks/useOpen";
 import { useAuth } from "./AuthContext";
 import { useGcalEvents } from "./GCalEventsContext";
@@ -145,9 +148,17 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
   const isVisited = isSignedIn && !loading && host !== undefined && !followed.has(host);
   const visited = isVisited ? host : undefined;
 
+  const refresh = useCallback(() => setSaves((n) => n + 1), []);
+
   useEffect(() => {
-    setDay(dayInAddress() ?? dayKey(new Date()));
+    setDay(dayInAddress() ?? dayKey(campusNow()));
   }, []);
+
+  // Someone who was looking at today still is. What a list shows from today on is loaded anew.
+  useNewDay((today, before) => {
+    setDay((shown) => (shown === before ? today : shown));
+    refresh();
+  });
 
   // The calendar is complete without them.
   useEffect(() => {
@@ -175,7 +186,7 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
       const request = (requests.current[key] = { about });
       let range: Range;
       try {
-        // A day more on both sides, for people who are not in Pittsburgh's timezone.
+        // A day more on both sides, for people who are not on Pittsburgh's clock.
         const [from, to] = [addDays(fromKey(start), -1), addDays(fromKey(end), 1)];
         const days = { start: dayKey(from), end: dayKey(to) };
         range = {
@@ -251,8 +262,6 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
     else if (mine === lastSave.current) refresh();
   };
 
-  const refresh = useCallback(() => setSaves((n) => n + 1), []);
-
   const goTo = useCallback((date: Date) => setDay(dayKey(date)), []);
   const point = useCallback((...sessions: Session[]) => setPointed(sessions.map(keyOf)), []);
 
@@ -270,7 +279,7 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
     return undefined;
   }, [open, wanted, wantedDay, ranges, gcalEvents]);
 
-  // What is opened from a list or a link can be in another week. Far from Pittsburgh it can also be on another day.
+  // What is opened from a list or a link can be in another week. Of an event on another campus it can also be on another day.
   const selectedDay = selected ? dayKey(startOf(selected)) : wantedDay;
   useEffect(() => {
     if (wantedDay && selectedDay) setDay(selectedDay);
@@ -328,11 +337,9 @@ export function useSessions(start: string, end: string, { isPublic = false } = {
 
   const sessions = useMemo(() => {
     if (!range?.sessions) return NONE;
-    const [from, to] = [fromKey(start).getTime(), fromKey(end).getTime()];
+    const [from, to] = [fromKey(start), fromKey(end)];
     return [...range.sessions, ...gcalEvents].filter(
-      (session) =>
-        Date.parse(session.start) < to &&
-        (Date.parse(session.end) > from || Date.parse(session.start) >= from),
+      (session) => startOf(session) < to && (endOf(session) > from || startOf(session) >= from),
     );
   }, [range, gcalEvents, start, end]);
 

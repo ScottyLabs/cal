@@ -9,6 +9,8 @@ export default defineConfig({
     // A busy laptop is several times slower.
     testTimeout: 20_000,
     environment: "jsdom",
+    // The app is on the clock of campus. A test about people elsewhere sets its own.
+    env: { TZ: "America/New_York" },
     setupFiles: ["./vitest.setup.tsx"],
   },
 });

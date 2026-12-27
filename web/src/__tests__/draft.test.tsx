@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { useRouter } from "next/navigation";
-import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api, ApiError } from "../app/utils/api/api";
 import OpenPanel from "../app/components/frame/OpenPanel";
 import OpenLink from "../app/components/OpenLink";
@@ -81,7 +81,7 @@ function Page() {
       <button onClick={() => place({ start: at(14, 18), end: at(14, 19.5) })}>Drag Thursday</button>
       <button onClick={() => place({ start: at(15, 20), end: at(15, 21) })}>Drag Friday</button>
       <button onClick={() => void edit(1, "2027-01-14")}>Edit GBM</button>
-      <button onClick={() => void copy(1, "2026-11-19")}>Use GBM again</button>
+      <button onClick={() => void copy(1)}>Use GBM again</button>
       <OpenLink to={{ kind: "club", id: 9 }}>Another club</OpenLink>
       <output data-testid="block">
         {block && `${block.title || "New event"} ${block.start.toString().slice(0, 21)}`}
@@ -164,6 +164,15 @@ beforeEach(() => {
   vi.mocked(createEvent).mockResolvedValue({ event_id: 7, key: null });
   vi.mocked(updateEvent).mockResolvedValue(gbm);
   vi.mocked(getFreeTimes).mockResolvedValue(undefined);
+  // The names of clubs and courses are only asked for once.
+  const names: Record<string, unknown> = {
+    "/clubs": [{ id: 4, name: "KGB", logo: null }],
+    "/courses/names": [],
+  };
+  vi.spyOn(api, "get").mockImplementation(async (path) => {
+    if (path in names) return { data: names[path] };
+    throw new Error("Network Error");
+  });
 });
 
 afterEach(() => {
@@ -198,13 +207,12 @@ describe("a new event", () => {
     });
   });
 
-  it("stays where it was drawn for someone who is home in another timezone", async () => {
+  it("is at the time on campus for someone who is home in another timezone", async () => {
     process.env.TZ = "America/Boise";
     await open("Drag Thursday");
     expect(screen.getByTestId("block")).toHaveTextContent("Thu Jan 14 2027 18:00");
-    // The event itself is on the clock of the campus.
     click(/^Thursday, January 14/);
-    expect(field("Start time")).toHaveValue("20:00");
+    expect(field("Start time")).toHaveValue("18:00");
     expect(screen.getByText("Pittsburgh time")).toBeInTheDocument();
   });
 
@@ -405,6 +413,8 @@ describe("a new event", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Publish" }));
     await waitFor(() => expect(savePicture).toHaveBeenCalledWith(7, picture));
     expect(updateEvent).not.toHaveBeenCalled();
+    // On its last date it is a series of one.
+    expect(fetchEvent).toHaveBeenCalledWith(1);
     const [first, again] = [new Date("2026-11-19T23:00:00Z"), new Date(created().start_datetime)];
     expect(again.getTime()).toBeGreaterThan(Date.now());
     const weeks = (again.getTime() - first.getTime()) / (7 * 24 * 3600_000);
@@ -422,13 +432,26 @@ describe("a new event", () => {
     });
   });
 
+  it("is held again by the second host, for someone who only runs that one", async () => {
+    const cohost = { id: 3, name: "Origami Club", agreed: true };
+    const folding = { ...meetings, id: 7, org_id: "3", organization_name: "Origami Club" };
+    vi.mocked(getMyCategories).mockResolvedValue([folding]);
+    vi.mocked(fetchEvent).mockResolvedValue({ ...gbm, cohost });
+    await open("Use GBM again");
+    fireEvent.click(await screen.findByRole("button", { name: "Publish" }));
+    await waitFor(() => expect(askHost).toHaveBeenCalledWith(7, { org_id: 2 }));
+    expect(created()).toMatchObject({ org_id: "3", category_id: 7 });
+  });
+
+  it("does not begin with the errors of the one before it", async () => {
+    await open("Host");
+    click("Publish");
+    expect(screen.getByText("Enter an event name.")).toBeInTheDocument();
+    click("Host for Social");
+    expect(screen.queryByText("Enter an event name.")).not.toBeInTheDocument();
+  });
+
   it("is with another host, who is asked once it is there", async () => {
-    const get = vi
-      .spyOn(api, "get")
-      .mockImplementation((path) =>
-        Promise.resolve({ data: path === "/clubs" ? [{ id: 4, name: "KGB", logo: null }] : [] }),
-      );
-    onTestFinished(() => get.mockRestore());
     await open("Drag Thursday");
     type("Event name", "Gala");
     click("Add co-host");

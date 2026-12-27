@@ -5,9 +5,10 @@ import { useIsMobile } from "../../hooks/useIsMobile";
 import { useResource } from "../../hooks/useResource";
 import { fetchPlans } from "../../utils/api/plans";
 import { formatBlockHours, formatLongDay, formatStart } from "../../utils/calendarUtils";
+import { campusNow, zoneCity } from "../../utils/clock";
 import { zoneName } from "../../utils/dateService";
 import { addDays, dayKey, fromKey, startOfWeek } from "../../utils/days";
-import { type Draft, isTimed, timesOf, zoneCity } from "../../utils/draft";
+import { type Draft, isTimed, timesOf } from "../../utils/draft";
 import { moveDays } from "../../utils/recurrence";
 import { planPath } from "../../utils/open";
 import { newWhen } from "../../utils/plan";
@@ -26,7 +27,7 @@ export const INPUT =
 function textOf(draft: Draft) {
   const { startDate, startTime, endDate, endTime, allDay, minutes } = draft.when;
   if (!isTimed(draft)) return "Add a date and time";
-  const isThisYear = startDate.startsWith(String(new Date().getFullYear()));
+  const isThisYear = startDate.startsWith(String(campusNow().getFullYear()));
   const day = formatLongDay(fromKey(startDate)) + (isThisYear ? "" : `, ${startDate.slice(0, 4)}`);
   if (allDay) return startDate === endDate ? day : `${day} - ${formatLongDay(fromKey(endDate))}`;
   const [start, end] = [new Date(`${startDate}T${startTime}`), new Date(`${endDate}T${endTime}`)];
@@ -239,7 +240,7 @@ export default function DraftWhen({ draft, eventId, error, onChange }: Props) {
             {error}
           </p>
         )}
-        {!error && isTimed(draft) && !repeat?.goesOn && timesOf(draft).end < new Date() && (
+        {!error && isTimed(draft) && !repeat?.goesOn && timesOf(draft).end < campusNow() && (
           <p className="text-now">This date has passed</p>
         )}
         {isElsewhere && <p className="text-muted">{zoneCity(timeZone)} time</p>}

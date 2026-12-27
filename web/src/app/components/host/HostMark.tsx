@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useHostColor } from "../../hooks/useHostColor";
 import { shortName } from "../../utils/api/organizations";
-import { largeLogo } from "../../utils/logo";
+import { logoSources } from "../../utils/logo";
 import { hostStyle } from "../../utils/orgColors";
 
 type NumberProps = { id: number; number: string; size: number; className?: string };
@@ -39,7 +39,7 @@ export function ClubLogo({ id, name, logo, size, isLarge = false }: LogoProps) {
   // Many come from TartanConnect, which can take a while.
   const [isLoaded, setIsLoaded] = useState(false);
   const box = "flex-shrink-0 overflow-hidden rounded-logo";
-  const src = logo && [isLarge ? largeLogo(logo) : logo, logo].find((url) => !broken.includes(url));
+  const src = logo && logoSources(logo, isLarge).find((url) => !broken.includes(url));
   if (src) {
     return (
       <img

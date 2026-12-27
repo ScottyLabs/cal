@@ -1,6 +1,7 @@
 import { useDraft } from "~/context/DraftContext";
 import { useSessions } from "~/context/CalendarContext";
 import { formatDay, formatStart } from "../../utils/calendarUtils";
+import { campusNow } from "../../utils/clock";
 import { addDays, dayKey, fromKey } from "../../utils/days";
 import type { FreeTimes } from "../../utils/api/organizations";
 import { weekday } from "../calendar/DayNumber";
@@ -15,7 +16,7 @@ export default function DraftFollowers({ times, start, end }: Props) {
   const { sessions, loading } = useSessions(times.start, dayKey(addDays(fromKey(times.start), 7)));
   const free = freeAt(times, start);
   const minutes = (end.getTime() - start.getTime()) / 60_000;
-  const best = loading ? [] : bestTimes(times, minutes, sessions, new Date());
+  const best = loading ? [] : bestTimes(times, minutes, sessions, campusNow());
 
   return (
     <Fact icon="people">

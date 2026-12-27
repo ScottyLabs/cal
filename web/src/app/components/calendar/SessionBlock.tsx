@@ -3,6 +3,7 @@ import { useCalendar } from "~/context/CalendarContext";
 import { useOpen } from "../../hooks/useOpen";
 import { useHostColor } from "../../hooks/useHostColor";
 import { formatBlockHours, formatDay, formatStart } from "../../utils/calendarUtils";
+import { campusNow } from "../../utils/clock";
 import { addDays } from "../../utils/days";
 import { openOf } from "../../utils/open";
 import { hostStyle } from "../../utils/orgColors";
@@ -39,7 +40,7 @@ function useDrawn(sessions: Session[]) {
   const isSelected = !!selected && keys.includes(keyOf(selected));
   const isDimmed =
     open?.kind === "free" || (host !== undefined && !isHeldBy(session, host) && !isSelected);
-  const isPast = end < addDays(new Date(), 0);
+  const isPast = end < addDays(campusNow(), 0);
   const answer = answerOf(session);
   const isSeveralHelp = session.kind === "help" && sessions.length > 1;
 

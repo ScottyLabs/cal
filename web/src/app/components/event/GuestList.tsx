@@ -3,6 +3,7 @@ import { useCalendar } from "~/context/CalendarContext";
 import { useToast } from "~/context/ToastContext";
 import { useResource } from "../../hooks/useResource";
 import { fetchGuests } from "../../utils/api/events";
+import { campusNow } from "../../utils/clock";
 import type { EventPage, GuestList as Guests } from "../../utils/types";
 import { endOf } from "../../utils/session";
 import { LoadError } from "../ui/States";
@@ -150,7 +151,7 @@ export default function GuestList({
       )}
       {guests.length > 0 && (
         <p className="mt-5 flex flex-wrap gap-x-4 gap-y-2">
-          {endOf(session) > new Date() && (
+          {endOf(session) > campusNow() && (
             <MessageGuests session={session} guests={guests} hasEmail={hasEmail} />
           )}
           <button type="button" className={LINK} onClick={() => void copy()}>

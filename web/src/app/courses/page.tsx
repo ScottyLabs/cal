@@ -16,7 +16,7 @@ import type { ListedCourse } from "../utils/types";
 import CourseRow from "./CourseRow";
 import DepartmentLink, { useDepartment } from "./DepartmentLink";
 import Departments from "./Departments";
-import { departmentOf, DEPARTMENTS } from "./departmentNames";
+import { departmentName, departmentOf } from "./departmentNames";
 import YourCourses from "./YourCourses";
 
 const NONE: ListedCourse[] = [];
@@ -56,7 +56,7 @@ export default function CoursesPage() {
 
   return (
     <ListPage
-      title={department ? `${department} ${DEPARTMENTS[department] ?? ""}` : "Courses"}
+      title={department ? `${department} ${departmentName(department)}` : "Courses"}
       detail={department ? (data ? courses.length : undefined) : semester}
       back={
         department && (
@@ -74,6 +74,7 @@ export default function CoursesPage() {
         onChange: setTerm,
       }}
       view={view}
+      hasTimes={!isList && own.length > 0}
     >
       {!isList && <YourCourses />}
       {failed && (

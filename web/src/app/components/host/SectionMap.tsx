@@ -9,6 +9,7 @@ import {
   timesOf,
   WEEKDAYS,
 } from "../../utils/courseWeek";
+import { campusNow } from "../../utils/clock";
 import { formatMinutes } from "../../utils/dateService";
 import { addDays, dayKey } from "../../utils/days";
 import { inLanes, meet } from "../../utils/lanes";
@@ -42,7 +43,7 @@ type Props = {
   onPoint: (slot?: Slot) => void;
 };
 
-/** "L1" and "A B +22" on a map, "Lec 1" and "A, B, C" where there is room. */
+/** "L1" and "A,B +22" on a map, "Lec 1" and "A, B, C" where there is room. */
 function label(slot: Slot, isYours: IsYours, size: Size, lanes: number) {
   const { sections } = slot;
   const isLarge = size === "page";
@@ -50,11 +51,12 @@ function label(slot: Slot, isYours: IsYours, size: Size, lanes: number) {
   const yours = sections.find(({ name }) => isYours(name, slot));
   if (yours) return short(yours.name);
   const names = sections.map(({ name }) => short(name));
-  const separator = isLarge ? ", " : " ";
+  // Without a comma "E EE" reads as one word.
+  const separator = isLarge ? ", " : ",";
   const most = Math.max(1, Math.floor((isLarge ? 6 : 3) / lanes));
   if (names.length <= most) return names.join(separator);
   const shown = names.slice(0, most - 1);
-  return [...shown, `+${names.length - shown.length}`].join(separator);
+  return `${shown.join(separator)} +${names.length - shown.length}`.trim();
 }
 
 /** "Lecture 2, Tue Thu 11 AM - 12:20 PM", or "Sections A, J, Fri 9 - 9:50 AM" with several. */
@@ -81,7 +83,7 @@ export default function SectionMap(props: Props) {
   const all = [...week.slots, ...help];
   const [earliest, latest] = size === "page" ? [9, 17] : [24, 0];
   const { from, to } = hoursAround(all, { from: earliest, to: latest });
-  const today = dayKey(new Date());
+  const today = dayKey(campusNow());
 
   return (
     <HostWeek

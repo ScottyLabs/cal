@@ -64,7 +64,11 @@ export default function FocusPage() {
   const today = dayKey(now);
   const tomorrow = dayKey(addDays(fromKey(today), 1));
   const { isSignedIn, signIn } = useAuth();
-  const { sessions } = useSessions(today, dayKey(addDays(fromKey(today), 2)), { isPublic: true });
+  const { sessions, loading, failed, retry } = useSessions(
+    today,
+    dayKey(addDays(fromKey(today), 2)),
+    { isPublic: true },
+  );
   const stops = useMemo(
     () => (isSignedIn ? stopsOn(sessions, today) : campusOn(sessions, today)),
     [isSignedIn, sessions, today],
@@ -75,6 +79,18 @@ export default function FocusPage() {
     const minutes = (start.getTime() - now.getTime()) / 60_000;
     return minutes > 0 && minutes <= TIME_TO_GO;
   });
+
+  // Nobody is there to press "Try again".
+  useEffect(() => {
+    if (failed) retry();
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- each half minute
+  }, [now]);
+
+  let title;
+  if (!isSignedIn) title = "On campus today";
+  // Without an answer the day only looks free.
+  else if (sessions.length === 0 && (loading || failed))
+    title = failed ? "Couldn't load your day" : "";
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -95,7 +111,7 @@ export default function FocusPage() {
         tomorrow={first}
         tonight={tonightOf(sessions, now)}
         shape={shape}
-        title={isSignedIn ? undefined : "On campus today"}
+        title={title}
       />
       {leaving && !isBusy && <Leave stop={leaving} now={now} from={standsAt(leaving)} />}
       <div className={`focus-controls ${isTouched ? "" : "is-idle"}`}>

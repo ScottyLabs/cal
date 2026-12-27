@@ -27,10 +27,11 @@ const lecture = {
   host: "15-122 Imperative",
   section: "Lec 1",
   location: "GHC 4401",
+  every: true,
 } as const;
 
 describe("the poster of a week", () => {
-  it("has what the person goes to, by day, each course in one color", () => {
+  it("has what the person goes to, by day", () => {
     const week = weekOf(
       days,
       [
@@ -42,16 +43,25 @@ describe("the poster of a week", () => {
     );
     expect(week.days.map(({ name }) => name)).toEqual(["Mon", "Tue", "Wed", "Thu", "Fri"]);
     expect(week.days[1]!.blocks).toEqual([
-      { start: 660, end: 740, name: "15-122", place: "GHC 4401", ink: 0, lane: 0, lanes: 1 },
+      { start: 660, end: 740, name: "15-122", place: "GHC 4401", host: 1, lane: 0, lanes: 1 },
     ]);
     expect(week.days[3]!.blocks).toMatchObject([
-      { name: "15-122", ink: 0, lane: 0, lanes: 2 },
-      { name: "KGB", ink: 1, lane: 1, lanes: 2 },
+      { name: "15-122", host: 1, lane: 0, lanes: 2 },
+      { name: "KGB", host: 7, lane: 1, lanes: 2 },
     ]);
     expect([week.from, week.to]).toEqual([540, 1020]);
-    expect(week.courses).toEqual([{ number: "15-122", name: "Imperative", ink: 0 }]);
+    expect(week.courses).toEqual([{ number: "15-122", name: "Imperative", host: 1 }]);
     // Twice 80 minutes.
-    expect(week.buildings).toEqual([{ place: "GHC 4401", ink: 0, minutes: 160 }]);
+    expect(week.buildings).toEqual([{ place: "GHC 4401", host: 1, minutes: 160 }]);
+  });
+
+  it("has their own section in a week when they go to another one", () => {
+    const sessions = [
+      session(2, "11:00", "12:20", { ...lecture, going: false }),
+      session(2, "14:00", "15:20", { ...lecture, section: "Lec 2", every: false }),
+    ];
+    const { days: drawn } = weekOf(days, sessions, true);
+    expect(drawn.flatMap(({ blocks }) => blocks)).toMatchObject([{ start: 660 }]);
   });
 
   it("leaves out what is private, open or not at a time, and clubs when asked", () => {

@@ -3,10 +3,12 @@ import { useSessions } from "~/context/CalendarContext";
 import { useSchedule } from "~/context/ScheduleContext";
 import ListSection from "@components/list/ListSection";
 import NearEnd from "@components/list/NearEnd";
+import Button from "@components/ui/Button";
 import { Empty, LoadError } from "@components/ui/States";
 import { useRemembered } from "../hooks/useRemembered";
+import { campusNow } from "../utils/clock";
 import { addDays, dayKey, fromKey } from "../utils/days";
-import { DAYS, type Filter, toDays } from "./days";
+import { DAYS, eventsOf, type Filter, toDays } from "./days";
 import DaySection, { GoingOn, LoadingDays } from "./DaySection";
 
 /** How often more days load: about half a year in all. */
@@ -16,6 +18,8 @@ const NOTHING = new Set<string>();
 type Props = {
   term: string;
   filter: Filter;
+  /** Leaves the filter. */
+  onAll: () => void;
   index?: number;
   /** What had a poster in the parts before. */
   shown?: Set<string>;
@@ -27,13 +31,14 @@ type Props = {
 export default function EventDays({
   term,
   filter,
+  onAll,
   index = 0,
   shown = NOTHING,
   found = false,
 }: Props) {
   const { followed } = useSchedule();
   const [isReached, setIsReached] = useRemembered(`events.reached.${index}`, false);
-  const today = new Date();
+  const today = campusNow();
   const start = dayKey(addDays(today, index * DAYS));
   const end = dayKey(addDays(today, (index + 1) * DAYS));
   const { sessions, loading, failed, retry } = useSessions(start, end, { isPublic: true });
@@ -58,17 +63,29 @@ export default function EventDays({
   if (index < PARTS - 1) {
     rest =
       isReached || wanted ? (
-        <EventDays index={index + 1} term={term} filter={filter} shown={seen} found={hasEvents} />
+        <EventDays
+          index={index + 1}
+          term={term}
+          filter={filter}
+          onAll={onAll}
+          shown={seen}
+          found={hasEvents}
+        />
       ) : (
         <NearEnd onNear={() => setIsReached(true)} />
       );
   } else {
-    const nothing = wanted
-      ? `No events in the next 6 months match "${wanted}"`
-      : "No events in the next 6 months";
+    const events = `${eventsOf(filter)} in the next 6 months`;
+    const all = !hasEvents && filter && (
+      <Button size="sm" onClick={onAll}>
+        {wanted ? "Search all events" : "Show all events"}
+      </Button>
+    );
     rest = (
       <ListSection className="border-t border-line pb-10 pt-3 first:border-0">
-        <Empty>{hasEvents ? "No more events in the next 6 months" : nothing}</Empty>
+        <Empty action={all}>
+          {hasEvents ? `No more ${events}` : `No ${events}${wanted ? ` match "${wanted}"` : ""}`}
+        </Empty>
       </ListSection>
     );
   }

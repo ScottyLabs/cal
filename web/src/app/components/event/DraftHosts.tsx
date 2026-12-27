@@ -3,6 +3,7 @@ import { useDraft } from "~/context/DraftContext";
 import { useSchedule } from "~/context/ScheduleContext";
 import { useResource } from "../../hooks/useResource";
 import { shortName } from "../../utils/api/organizations";
+import { loadClubNames } from "../../utils/names";
 import { getMyCategories } from "../../utils/api/users";
 import { groupBy } from "../../utils/helpers";
 import type { CategoryOrg } from "../../utils/types";
@@ -15,19 +16,23 @@ const CHOICE =
 
 type MarkProps = { id: number; name: string };
 
+const loadLogos = async () => new Map((await loadClubNames()).map(({ id, logo }) => [id, logo]));
+
+/** Of any club, also one that the person does not follow. */
+export function useLogo(id: number) {
+  const { clubs } = useSchedule();
+  const { data } = useResource(loadLogos, "");
+  return clubs.find(({ org_id }) => org_id === id)?.logo ?? data?.get(id);
+}
+
 /** A course by its number, a club by its logo and name. */
 export function HostName({ id, name }: MarkProps) {
-  const { clubs } = useSchedule();
+  const logo = useLogo(id);
   const number = shortName(name);
   if (number !== name) return <CourseNumber id={id} number={number} size={16} />;
   return (
     <>
-      <ClubLogo
-        id={id}
-        name={name}
-        logo={clubs.find((club) => club.org_id === id)?.logo}
-        size={22}
-      />
+      <ClubLogo id={id} name={name} logo={logo} size={22} />
       <span className="truncate">{name}</span>
     </>
   );

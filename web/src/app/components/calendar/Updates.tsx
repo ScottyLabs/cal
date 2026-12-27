@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { Fragment, type ReactNode, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useCalendar } from "~/context/CalendarContext";
 import { useToast } from "~/context/ToastContext";
@@ -7,6 +7,7 @@ import { decideClaim, refusal } from "../../utils/api/claims";
 import { acceptHosting, removeHost } from "../../utils/api/events";
 import type { Change, Update } from "../../utils/api/updates";
 import { formatDay, formatStart } from "../../utils/calendarUtils";
+import { campusNow } from "../../utils/clock";
 import { managePath, openHost } from "../../utils/open";
 import { placeOf } from "../../utils/places";
 import { hasHours, onSameDay, startOf } from "../../utils/session";
@@ -54,7 +55,7 @@ function Moved({ change, date }: { change: Change & { kind: "moved" }; date: Upd
   );
 }
 
-/** What changed, in a line. What someone wrote comes after it. */
+/** What changed, in a line. */
 function Said({ change, update: { host, date } }: { change: Change; update: Update }) {
   const what = host?.kind === "course" ? "course" : host?.kind === "group" ? "page" : "club";
   switch (change.kind) {
@@ -199,11 +200,12 @@ function Row({ update, isSameDay }: { update: Update; isSameDay: boolean }) {
   const { title, host, date, changes } = update;
   const [isAll, setIsAll] = useState(false);
   const start = date && startOf(onSameDay(date));
-  const isThisMonth = start?.getMonth() === new Date().getMonth();
+  const isThisMonth = start?.getMonth() === campusNow().getMonth();
   const isCanceled = changes.some(({ kind }) => kind === "canceled");
   const isCourse = host?.kind === "course";
-  const quotes = changes.flatMap(({ quote }) => (quote ? [quote] : []));
-  const isCut = !isAll && quotes.some((quote) => quote.length > LONG);
+  const isCut = !isAll && changes.some(({ quote = "" }) => quote.length > LONG);
+  const shortened = (quote: string) =>
+    isAll || quote.length <= LONG ? quote : `${quote.slice(0, LONG).trimEnd()}...`;
   return (
     <li className="contents">
       <span className="pt-[9px] leading-none">
@@ -238,12 +240,12 @@ function Row({ update, isSameDay }: { update: Update; isSameDay: boolean }) {
             </span>
             {changes.map((change, i) => (
               // Two messages have nothing else that tells them apart.
-              <Said key={`${change.kind}/${i}`} change={change} update={update} />
-            ))}
-            {quotes.map((quote, i) => (
-              <span key={`${i}/${quote}`} className="block whitespace-pre-line">
-                "{isAll || quote.length <= LONG ? quote : `${quote.slice(0, LONG).trimEnd()}...`}"
-              </span>
+              <Fragment key={`${change.kind}/${i}`}>
+                <Said change={change} update={update} />
+                {change.quote && (
+                  <span className="block whitespace-pre-line">"{shortened(change.quote)}"</span>
+                )}
+              </Fragment>
             ))}
           </span>
         </About>
@@ -257,8 +259,8 @@ function Row({ update, isSameDay }: { update: Update; isSameDay: boolean }) {
               Show all
             </button>
           )}
-          {changes.map((change) => (
-            <Buttons key={change.kind} change={change} update={update} />
+          {changes.map((change, i) => (
+            <Buttons key={`${change.kind}/${i}`} change={change} update={update} />
           ))}
         </div>
       </div>
@@ -268,6 +270,10 @@ function Row({ update, isSameDay }: { update: Update; isSameDay: boolean }) {
 
 /** Two beside each other. */
 const ACROSS = "md:grid-cols-[50px_minmax(0,1fr)_50px_minmax(0,1fr)]";
+
+/** What tells two requests for the same club apart. */
+const claimOf = ({ changes }: Update) =>
+  changes.map((change) => change.kind === "claim" && change.claim_id).join();
 
 const MOMENT = 1000;
 
@@ -309,7 +315,7 @@ export default function Updates({ isAcross = false }: { isAcross?: boolean }) {
             key={
               update.date
                 ? `${update.date.event_id}/${update.date.start}`
-                : `${update.title}/${update.ids[0]}`
+                : `${update.title}/${update.ids[0] ?? claimOf(update)}`
             }
             update={update}
             isSameDay={!isAcross && !!update.date && updates[i - 1]?.date?.day === update.date.day}

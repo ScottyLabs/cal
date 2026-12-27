@@ -1,3 +1,4 @@
+import { campusNow } from "../../utils/clock";
 import type { Club, Course } from "../../utils/types";
 import type { OpenPlan } from "../../utils/api/plans";
 import type { SearchResults } from "../../utils/api/search";
@@ -39,13 +40,13 @@ const planOption = ({ token, title }: OpenPlan): Option => ({
 function whenOf(session: Session) {
   const start = startOf(session);
   const monthDay = (date: Date) => formatDay(date).replace(/^\w+, /u, "");
-  const isSoon = start.getTime() < addDays(new Date(), 6).getTime();
+  const isSoon = start.getTime() < addDays(campusNow(), 6).getTime();
   if (hasHours(session)) {
     return `${isSoon ? weekday(start) : `${monthDay(start)},`} ${formatStart(start)}`;
   }
   // It ends at midnight after its last day.
   const last = new Date(endOf(session).getTime() - 1);
-  if (start < new Date() && dayKey(last) !== dayKey(start)) return `Until ${monthDay(last)}`;
+  if (start < campusNow() && dayKey(last) !== dayKey(start)) return `Until ${monthDay(last)}`;
   return isSoon ? weekday(start) : monthDay(start);
 }
 

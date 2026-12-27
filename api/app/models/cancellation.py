@@ -15,6 +15,7 @@ from app.models.models import (
     Event,
     EventHost,
     EventOccurrence,
+    Organization,
 )
 from app.utils.auth import ORG_ROLES, current_user, has_key
 
@@ -83,8 +84,10 @@ def canceled_sessions(
     db: Session, user_id: int, first: datetime, last: datetime
 ) -> list[dict[str, Any]]:
     """As the calendar has them. Nobody goes, so they take no time."""
-    rows = db.scalars(
-        select(Cancellation).where(
+    rows = db.execute(
+        select(Cancellation, Organization.logo_url)
+        .outerjoin(Organization, Organization.id == Cancellation.org_id)
+        .where(
             Cancellation.user_id == user_id,
             Cancellation.start_datetime < last,
             Cancellation.end_datetime > first,
@@ -102,13 +105,14 @@ def canceled_sessions(
             "location": row.location,
             "host_id": row.org_id,
             "host": row.host,
+            "logo": logo,
             "kind": "event",
             "repeats": None,
             "going": False,
             "every": False,
             "canceled": True,
         }
-        for row in rows
+        for row, logo in rows
     ]
 
 

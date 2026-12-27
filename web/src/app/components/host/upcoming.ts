@@ -1,10 +1,11 @@
+import { campusNow } from "../../utils/clock";
 import { toSession } from "../../utils/event";
 import { addDays, dayKey, fromKey } from "../../utils/days";
 import { startsAt } from "../../utils/meetings";
 import type { Session } from "../../utils/session";
 import type { OrgSummary, Series } from "../../utils/types";
 
-const today = () => fromKey(dayKey(new Date()));
+const today = () => fromKey(dayKey(campusNow()));
 
 /** The day of its next date, or today when it is on now. */
 export const nextDay = (series: Series) =>

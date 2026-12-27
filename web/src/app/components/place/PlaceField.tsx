@@ -134,7 +134,7 @@ export default function PlaceField({ value, error, onChange }: Props) {
           aria-describedby={error && `${id}-error`}
           placeholder="Add a location"
           autoComplete="off"
-          className="w-full rounded bg-transparent font-semibold placeholder:text-faint max-md:text-16 max-md:leading-[18px]"
+          className="w-full rounded bg-transparent font-semibold placeholder:text-faint focus-visible:ring-offset-0 max-md:text-16 max-md:leading-[18px]"
           value={value}
           onChange={(e) => {
             onChange(e.target.value);
@@ -151,7 +151,7 @@ export default function PlaceField({ value, error, onChange }: Props) {
             {error}
           </p>
         )}
-        {!isTyping && detail && <p className="text-muted">{detail}</p>}
+        {!isTyping && detail && <p className="mt-0.5 text-muted">{detail}</p>}
         {!query && (
           <p className="mt-1.5 flex gap-4">
             <button

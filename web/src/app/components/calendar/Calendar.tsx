@@ -1,6 +1,7 @@
 "use client";
 
 import { type CSSProperties, type ReactNode, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useCalendar, useSessions } from "~/context/CalendarContext";
 import { useSchedule } from "~/context/ScheduleContext";
@@ -10,6 +11,7 @@ import { useHasPanel, useIsMobile } from "../../hooks/useIsMobile";
 import { useOpen } from "../../hooks/useOpen";
 import { memory } from "../../hooks/useRemembered";
 import { dayName, formatDay, formatMonthDay, periodTitle } from "../../utils/calendarUtils";
+import { campusNow } from "../../utils/clock";
 import { addDays, dayKey, daysFrom, fromKey, monthStart, startOfWeek } from "../../utils/days";
 import { useIsFilling, useSetup } from "../../utils/setup";
 import { onMainCampus } from "../../utils/sections";
@@ -26,6 +28,9 @@ import TimeGrid from "./TimeGrid";
 import Updates from "./Updates";
 import { useSwipe } from "./useSwipe";
 import WeekStrip from "./WeekStrip";
+
+/** Where to go from a week with nothing in it. */
+const NEXT = "rounded font-semibold text-ink underline underline-offset-2";
 
 /** The first day of class after `day`, for a week with nothing in it. */
 function useNextClass(day: Date): Date | undefined {
@@ -60,7 +65,7 @@ function useDayInAddress(day: string) {
   useEffect(() => {
     if (!day) return;
     const url = new URL(window.location.href);
-    if (day === dayKey(new Date())) url.searchParams.delete("day");
+    if (day === dayKey(campusNow())) url.searchParams.delete("day");
     else url.searchParams.set("day", day);
     if (url.href !== window.location.href)
       window.history.replaceState(window.history.state, "", url);
@@ -100,7 +105,7 @@ export default function Calendar() {
   const direction = useDirection(inView);
   const isFilling = useIsFilling();
 
-  const day = useMemo(() => fromKey(inView || dayKey(new Date())), [inView]);
+  const day = useMemo(() => fromKey(inView || dayKey(campusNow())), [inView]);
   useDayInAddress(inView);
   // One day comes with its week, so that moving within the week loads nothing.
   const first = view === "month" ? monthStart(day) : startOfWeek(day);
@@ -129,9 +134,14 @@ export default function Calendar() {
 
   // The strip above a list shows the week of its day.
   const daysShown = view === "day" && !isList ? [day] : days;
-  const isEmpty = !visible.some(
-    (session) => startOf(session) < addDays(daysShown.at(-1)!, 1) && endOf(session) > daysShown[0]!,
-  );
+  const isShown = (session: Session) =>
+    startOf(session) < addDays(daysShown.at(-1)!, 1) && endOf(session) > daysShown[0]!;
+  const isEmpty = !visible.some(isShown);
+  // The rest of campus, whose logos are under the dates.
+  const others = sessions.filter((session) => session.kind === "event" && isShown(session));
+  const now = campusNow();
+  const isNow = daysShown.some((day) => dayKey(day) === dayKey(now));
+  const toCome = isNow ? others.filter((session) => endOf(session) > now).length : 0;
   const nextClass = useNextClass(daysShown.at(-1)!);
 
   const step = (by: View) => (way: 1 | -1) => {
@@ -194,32 +204,29 @@ export default function Calendar() {
   }
 
   const nothing = isEmpty && !loading && !isStarting && !failed && (
-    <p className="mx-auto w-fit rounded-control bg-surface px-3 py-2 text-muted">
-      No events this {isList ? "week" : view}
+    <p className="mx-auto flex w-fit flex-wrap justify-center gap-x-3 gap-y-1 rounded-control bg-surface px-3 py-2 text-muted">
+      {others.length > 0 ? "Nothing on your calendar" : "No events"} this {isList ? "week" : view}
       {nextClass && (
-        <button
-          type="button"
-          className="ml-2 font-semibold text-ink underline underline-offset-2"
-          onClick={() => goTo(nextClass)}
-        >
+        <button type="button" className={NEXT} onClick={() => goTo(nextClass)}>
           Classes start {formatDay(nextClass)}
         </button>
       )}
       {courses.length === 0 && !setupStep && (
-        <button
-          type="button"
-          className="ml-2 font-semibold text-ink underline underline-offset-2"
-          onClick={() => setUp("add")}
-        >
+        <button type="button" className={NEXT} onClick={() => setUp("add")}>
           Add your courses
         </button>
+      )}
+      {toCome > 0 && (
+        <Link href="/events" className={NEXT}>
+          See {toCome === 1 ? "1 event" : `${toCome} events`} on campus
+        </Link>
       )}
     </p>
   );
 
   const Bar = isPhone ? PhoneBar : CalendarBar;
   let title = periodTitle(day, addDays(day, 1));
-  if (isList) title = [dayName(day, new Date()), formatMonthDay(day)];
+  if (isList) title = [dayName(day, campusNow()), formatMonthDay(day)];
   if (view === "week") title = periodTitle(first, addDays(first, 7));
 
   return (
@@ -231,10 +238,10 @@ export default function Calendar() {
         title={title}
         view={view}
         views={["day", "week", "month"]}
-        isToday={inView === dayKey(new Date())}
+        isToday={inView === dayKey(campusNow())}
         onView={setView}
         onStep={step(view)}
-        onToday={() => goTo(new Date())}
+        onToday={() => goTo(campusNow())}
       />
       {isList && (
         <WeekStrip

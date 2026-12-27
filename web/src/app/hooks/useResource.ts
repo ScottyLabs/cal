@@ -8,7 +8,7 @@ type Resource<T> = Loaded<T> & { retry: () => void };
 export function useResource<T>(
   load: (id: string) => Promise<T>,
   id: string,
-  version = 0,
+  version: number | string = 0,
 ): Resource<T> {
   const [result, setResult] = useState<Loaded<T> & { id: string }>();
   const [attempt, setAttempt] = useState(0);

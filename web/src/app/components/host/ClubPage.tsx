@@ -4,6 +4,7 @@ import { useSessions } from "~/context/CalendarContext";
 import { useDraft } from "~/context/DraftContext";
 import { useSchedule } from "~/context/ScheduleContext";
 import { formatBlockHours, formatDay } from "../../utils/calendarUtils";
+import { campusNow, clockName } from "../../utils/clock";
 import { addDays, dayKey, startOfWeek } from "../../utils/days";
 import { rhythmOf } from "../../utils/meetings";
 import { whereText } from "../../utils/places";
@@ -31,7 +32,7 @@ const SHOWN = 10;
 
 /** "Saturday", or "Mon, Jan 18" when it is more than a week away. */
 const dayOf = (date: Date) =>
-  date < addDays(new Date(), 6)
+  date < addDays(campusNow(), 6)
     ? date.toLocaleDateString("en-US", { weekday: "long" })
     : formatDay(date);
 
@@ -47,6 +48,7 @@ function Next({ session, sessions, rhythm, canGo }: NextProps) {
   const overlap = overlapOf(session, sessions ?? []);
   const start = startOf(session);
   const place = whereText(session);
+  const zone = hasHours(session) && clockName(start, session.timezone);
   return (
     <section>
       <h2>Next</h2>
@@ -54,6 +56,7 @@ function Next({ session, sessions, rhythm, canGo }: NextProps) {
       <p>
         {dayOf(start)}
         {hasHours(session) && `, ${formatBlockHours(start, endOf(session))}`}
+        {zone && ` ${zone}`}
       </p>
       {rhythm && <p>{rhythm.charAt(0).toUpperCase() + rhythm.slice(1)}</p>}
       {place && <p>{place}</p>}
@@ -98,7 +101,7 @@ export default function ClubPage({ org }: { org: OrgSummary }) {
   const canHost = org.yours || (dbUser?.is_site_admin === true && !isPerson);
   // The next one that is at a time, and not a sale that runs for weeks.
   const timed = upcoming.find((series) => hasHours(sessionOf(series, org)));
-  const sunday = startOfWeek(timed ? nextDay(timed) : new Date());
+  const sunday = startOfWeek(timed ? nextDay(timed) : campusNow());
   const [start, end] = [sunday, addDays(sunday, 7)];
   const { sessions, loading, failed, retry } = useSessions(dayKey(start), dayKey(end), {
     isPublic: true,

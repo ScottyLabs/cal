@@ -58,7 +58,13 @@ export default function Frame({ children }: { children: ReactNode }) {
         // The server cannot know the width, so a phone gets this first, and frame.css hides it.
         <div className={`frame ${hasPanel ? "" : "frame-wide"}`}>
           <Sidebar />
-          <main className="sheet">{children}</main>
+          <main
+            id="main"
+            tabIndex={-1}
+            className="sheet focus-visible:ring-0 focus-visible:ring-offset-0"
+          >
+            {children}
+          </main>
           {hasPanel && (
             <div className={`sheet ${open || step ? "panel-open" : "panel-idle"}`}>
               <OpenPanel />

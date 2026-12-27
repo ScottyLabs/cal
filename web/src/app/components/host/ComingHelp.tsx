@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useSessions } from "~/context/CalendarContext";
 import { formatBlockHours } from "../../utils/calendarUtils";
+import { campusNow } from "../../utils/clock";
 import { addDays, dayKey } from "../../utils/days";
 import { placeOf } from "../../utils/places";
 import { endOf, keyOf, startOf } from "../../utils/session";
@@ -23,7 +24,7 @@ type Props = {
 /** The office hours of the next seven days, to go to one of them, or what is only once in four weeks. */
 export default function ComingHelp({ courseId, number, isOnce = false }: Props) {
   const [isAll, setIsAll] = useState(false);
-  const now = new Date();
+  const now = campusNow();
   const { sessions, failed, retry } = useSessions(
     dayKey(now),
     dayKey(addDays(now, isOnce ? 28 : 7)),

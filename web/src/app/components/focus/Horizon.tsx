@@ -1,5 +1,6 @@
 import type { CSSProperties } from "react";
 import { formatStart } from "../../utils/calendarUtils";
+import { instantOf } from "../../utils/clock";
 import { moonPath, moonPhase, sunHeight } from "../../utils/sky";
 import Building from "../skyline/Building";
 import type { Stop } from "./stops";
@@ -23,10 +24,12 @@ const DAYS: Inks[] = [
   ["#ef3a47", "#f3ead2", "#f3ead2", "#fdb515", "#043673"],
 ];
 
+const sunAt = (time: Date) => sunHeight(new Date(instantOf(time)));
+
 /** By how high the sun is, and whether it still rises. */
 function skyOf(now: Date): keyof typeof INKS | "day" {
-  const height = sunHeight(now);
-  const isRising = sunHeight(new Date(now.getTime() + 600_000)) > height;
+  const height = sunAt(now);
+  const isRising = sunAt(new Date(now.getTime() + 600_000)) > height;
   if (height < -6) return "night";
   if (isRising) return height < 7 ? "dawn" : "day";
   return height < -0.5 ? "dusk" : height < 9 ? "gold" : "day";
@@ -60,7 +63,7 @@ type Props = {
   tonight: string[];
   /** Of the screen: how wide for its height. */
   shape: number;
-  /** For someone without a schedule here, in place of what is said about the day. */
+  /** In place of what is said about the day, for someone without a schedule here or while it is not known. */
   title?: string;
 };
 
@@ -68,7 +71,7 @@ type Props = {
 export default function Horizon({ now, stops, tomorrow, tonight, shape, title }: Props) {
   const sky = skyOf(now);
   const isNight = sky === "night";
-  const height = sunHeight(now);
+  const height = sunAt(now);
   const hour = minutesOf(now) / 60;
   const hours = stops.map((stop) => {
     const start = minutesOf(stop.start) / 60;
@@ -89,6 +92,10 @@ export default function Horizon({ now, stops, tomorrow, tonight, shape, title }:
   // Here the sun gets up to 73 degrees in summer. The moon has a place of its own.
   const up = isNight ? 38 : height * 0.75 + (height > 0 ? 4 : 0);
 
+  let words = stops.length > 0 ? "Done for today" : "Free all day";
+  if (next) words = `Free until ${formatStart(next.start)}`;
+  if (current) words = `${current.name} until ${formatStart(current.end)}`;
+
   const [paper, time, text, light, building] = sky === "day" ? DAYS[now.getDay()]! : INKS[sky];
   const style = {
     "--paper": paper,
@@ -103,18 +110,8 @@ export default function Horizon({ now, stops, tomorrow, tonight, shape, title }:
   return (
     <main className="focus" style={style}>
       <p className="focus-words">
-        <b>
-          {title
-            ? title
-            : current
-              ? `${current.name} until ${formatStart(current.end)}`
-              : next
-                ? `Free until ${formatStart(next.start)}`
-                : stops.length > 0
-                  ? "Done for today"
-                  : "Free all day"}
-        </b>
-        {!title && later && (current || !next) && (
+        <b>{title ?? words}</b>
+        {title === undefined && later && (current || !next) && (
           <span>
             {next ? "Next" : "Tomorrow"}: {later.name}, {formatStart(later.start)}
           </span>

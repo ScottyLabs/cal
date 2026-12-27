@@ -2,26 +2,20 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
-import {
-  type Detail,
-  drawWeek,
-  HEIGHT,
-  WEEK_INKS,
-  weekOf,
-  WIDTH,
-} from "@components/week/weekPoster";
+import { type Detail, drawWeek, HEIGHT, PAPERS, weekOf, WIDTH } from "@components/week/weekPoster";
 import Button from "@components/ui/Button";
 import Icon from "@components/ui/Icon";
 import { LoadError } from "@components/ui/States";
 import Switch from "@components/ui/Switch";
 import { useAuth } from "~/context/AuthContext";
 import { useCalendar, useSessions } from "~/context/CalendarContext";
-import { useSchedule } from "~/context/ScheduleContext";
 import { useToast } from "~/context/ToastContext";
+import { useHostColor } from "../hooks/useHostColor";
 import { useRemembered } from "../hooks/useRemembered";
-import { periodTitle } from "../utils/calendarUtils";
-import { semesterName } from "../utils/sections";
+import { formatLongDay } from "../utils/calendarUtils";
+import { campusNow } from "../utils/clock";
 import { addDays, dayKey, daysFrom, fromKey, startOfWeek } from "../utils/days";
+import { PALETTE } from "../utils/orgColors";
 
 const DETAILS: [Detail, string][] = [
   ["all", "Everything"],
@@ -62,17 +56,16 @@ async function send(canvas: HTMLCanvasElement) {
 /** The week that the calendar shows, as a poster to save or send. */
 export default function WeekPage() {
   const { day } = useCalendar();
-  const { courses } = useSchedule();
   const { user } = useAuth();
   const toast = useToast();
   const canvas = useRef<HTMLCanvasElement>(null);
-  const [ink, setInk] = useRemembered("week.ink", 0);
+  const [paper, setPaper] = useRemembered("week.paper", 0);
   const [detail, setDetail] = useRemembered<Detail>("week.detail", "all");
   const [withName, setWithName] = useRemembered("week.name", true);
   const [withEvents, setWithEvents] = useRemembered("week.events", true);
   const [hasFont, setHasFont] = useState(false);
   const [verb, setVerb] = useState("save");
-  const sunday = startOfWeek(fromKey(day || dayKey(new Date())));
+  const sunday = startOfWeek(fromKey(day || dayKey(campusNow())));
   const start = dayKey(sunday);
   const { sessions, loading, failed, retry } = useSessions(
     day && start,
@@ -83,12 +76,8 @@ export default function WeekPage() {
     () => weekOf(daysFrom(fromKey(start), 7), sessions, withEvents),
     [start, sessions, withEvents],
   );
-  const semester = courses
-    .flatMap(({ terms }) => terms)
-    .find(({ sections }) =>
-      sections.some(({ first_day, last_day }) => first_day <= start && last_day >= start),
-    )?.semester;
-  const title = semester ? semesterName(semester) : periodTitle(sunday, addDays(sunday, 7))[0];
+  const title = `Week of ${formatLongDay(addDays(sunday, 1)).replace("Monday, ", "")}`;
+  const colorOf = useHostColor();
 
   const name = withName ? user?.name : undefined;
 
@@ -105,8 +94,8 @@ export default function WeekPage() {
     const context = canvas.current?.getContext("2d");
     if (!context || !hasFont || loading) return;
     const font = getComputedStyle(canvas.current!).fontFamily;
-    drawWeek(context, week, { title, name, ink, detail, font });
-  }, [week, title, name, ink, detail, hasFont, loading]);
+    drawWeek(context, week, { title, name, paper, colorOf, detail, font });
+  }, [week, title, name, paper, colorOf, detail, hasFont, loading]);
 
   const share = async () => {
     try {
@@ -173,21 +162,21 @@ export default function WeekPage() {
             />
           </div>
           <div role="group" aria-label="Color" className="flex gap-2 border-t border-line pt-4">
-            {WEEK_INKS.map(([paper, , colors], index) => (
+            {PAPERS.map(([color], index) => (
               <button
-                key={paper}
+                key={color}
                 type="button"
                 aria-label={`Color ${index + 1}`}
-                aria-pressed={index === ink}
+                aria-pressed={index === paper}
                 className="flex h-[52px] flex-1 items-end justify-center gap-[3px] rounded pb-[9px] shadow-outline ring-ink ring-offset-2 ring-offset-surface aria-pressed:ring-2"
-                style={{ background: paper }}
-                onClick={() => setInk(index)}
+                style={{ background: color }}
+                onClick={() => setPaper(index)}
               >
-                {colors.slice(0, 3).map((color, bar) => (
+                {[PALETTE[0], PALETTE[2], PALETTE[5]].map((ink, bar) => (
                   <span
-                    key={color}
+                    key={ink}
                     className={`w-[7px] ${bar === 1 ? "h-[25px]" : "h-4"}`}
-                    style={{ background: color }}
+                    style={{ background: ink }}
                   />
                 ))}
               </button>
