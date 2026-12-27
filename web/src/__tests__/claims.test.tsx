@@ -63,6 +63,15 @@ describe("who runs a host", () => {
     );
   });
 
+  it("leads a site admin to a page that nobody runs", () => {
+    auth.dbUser!.is_site_admin = true;
+    const { container, rerender } = render(show({}, "course"));
+    expect(container).toHaveTextContent(/^Source: TartanConnectManage course$/);
+    rerender(show({ managed: true }, "course"));
+    expect(container).toHaveTextContent(/^Managed by course staffManage course$/);
+    auth.dbUser!.is_site_admin = false;
+  });
+
   it("offers nothing to do without an account", () => {
     auth.isSignedIn = false;
     const { container, rerender } = render(show({}));

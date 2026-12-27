@@ -20,21 +20,20 @@ type Props = { host: HostStanding & { org_id: number; name: string }; kind: Host
 
 /** Who keeps the page of a host right: its own people, or the source it was read from. */
 export default function HostStatus({ host, kind }: Props) {
-  const { isSignedIn } = useAuth();
+  const { isSignedIn, dbUser } = useAuth();
   const [isAsking, setIsAsking] = useState(false);
   const [askedFor, setAskedFor] = useState<number>();
   const isWaiting = host.claimed || askedFor === host.org_id;
   const { people, ask, manage } = WORDS[kind];
 
-  if (host.yours) {
-    return (
-      <Line>
-        <Link href={`/manager?org=${host.org_id}`} className={ACTION}>
-          {manage}
-        </Link>
-      </Line>
-    );
-  }
+  // Site admins look after the pages that nobody runs yet, too.
+  const link = (host.yours || dbUser?.is_site_admin) && (
+    <Link href={`/manager?org=${host.org_id}`} className={ACTION}>
+      {manage}
+    </Link>
+  );
+
+  if (host.yours) return <Line>{link}</Line>;
   if (host.managed) {
     return (
       <Line>
@@ -42,6 +41,7 @@ export default function HostStatus({ host, kind }: Props) {
           <Icon name="check" className="mr-1 inline align-[-2px]" />
           Managed by {people}
         </span>
+        {link}
       </Line>
     );
   }
@@ -49,7 +49,8 @@ export default function HostStatus({ host, kind }: Props) {
   return (
     <Line>
       {host.source && <span>Source: {host.source}</span>}
-      {isSignedIn && (
+      {link}
+      {isSignedIn && !link && (
         <button
           type="button"
           className={ACTION}
