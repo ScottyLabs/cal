@@ -7,8 +7,8 @@ from sqlalchemy import or_, update
 
 from app.api.request import body, short_list
 from app.models.models import Update
-from app.models.update import ASKS, load_news, news_to_dicts
-from app.utils.auth import me
+from app.models.update import ASKS, load_news, load_open_claims, news_to_dicts
+from app.utils.auth import is_site_admin, me
 
 updates_bp = Blueprint("updates", __name__)
 
@@ -35,6 +35,8 @@ def get_updates():
         Update.ready_at <= now,
         or_(is_new, Update.seen_at >= _time(since)) if since else is_new,
     )
+    if is_site_admin():
+        news += load_open_claims(g.db)
     return jsonify({"at": now.isoformat(), "updates": news_to_dicts(news)})
 
 

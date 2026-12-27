@@ -3,9 +3,10 @@
 from datetime import datetime, timezone
 from typing import Any, NamedTuple
 
-from sqlalchemy import and_, func, select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import Session, aliased, joinedload
 
+from app.models.claim import managed_org_ids
 from app.models.event_page import host_to_dict
 from app.models.going import day_of
 from app.models.models import (
@@ -132,6 +133,22 @@ def load_news(db: Session, *which) -> list[News]:
     return [news for news, role in found.values() if _is_true(news, role)]
 
 
+def load_open_claims(db: Session) -> list[News]:
+    """The requests that only a site admin can answer: to add a club, or to run a host without an admin of its own. We only know who is a site admin while they are here, so there are no Updates for them."""
+    with_admin = managed_org_ids().where(Admin.role == "admin")
+    rows = db.execute(
+        select(Organization, Claim, User)
+        .select_from(Claim)
+        .join(User, User.id == Claim.user_id)
+        .outerjoin(Organization, Organization.id == Claim.org_id)
+        .where(
+            Claim.status == "pending",
+            or_(Claim.org_id.is_(None), Claim.org_id.not_in(with_admin)),
+        )
+    )
+    return [News(Update(kind="claim", facts={}), None, None, *row) for row in rows]
+
+
 def _change_to_dict(news: News) -> dict[str, Any]:
     update, org, claim = news.update, news.org, news.claim
     said = ("was", "was_place", "later", "more", "by")
@@ -176,8 +193,8 @@ def news_to_dicts(news: list[News]) -> list[dict[str, Any]]:
     """One for each date of an event, soonest first, then what has no date. `ids`: what is seen with it."""
     groups: dict[tuple, list[News]] = {}
     for item in news:
-        date = item.date
-        about = (date.start_datetime, date.event_id) if date else (item.update.id,)
+        date, claim = item.date, item.claim
+        about = (date.start_datetime, date.event_id) if date else (claim and claim.id,)
         groups.setdefault(about, []).append(item)
 
     found = []

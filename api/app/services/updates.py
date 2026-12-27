@@ -436,7 +436,7 @@ def tell_host_asked(db: Session, event: Event, host: Organization, by: User) -> 
 
 
 def tell_asked(db: Session, claim: Claim, by: User) -> None:
-    """The admins of the host. Without any, site admins find the request in the account menu."""
+    """The admins of the host. Without any, site admins see it, see load_open_claims()."""
     if claim.org_id:
         people = _people_of(db, claim.org_id, ["admin"], by)
         _add(db, "claim", people, org_id=claim.org_id, claim_id=claim.id)
