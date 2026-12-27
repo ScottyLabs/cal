@@ -30,7 +30,13 @@ from sqlalchemy import (
 )
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.ext.hybrid import hybrid_property
-from sqlalchemy.orm import Mapped, mapped_column, relationship, validates
+from sqlalchemy.orm import (
+    Mapped,
+    mapped_column,
+    query_expression,
+    relationship,
+    validates,
+)
 
 from app.models.enums import FrequencyType, RecurrenceType
 from app.services.db import Base
@@ -138,6 +144,8 @@ class Organization(Base):
     # Where someone new joins or gets in touch.
     join_url: Mapped[Optional[str]] = mapped_column(Text)
     logo_url: Mapped[Optional[str]] = mapped_column(Text)
+    # Only there with with_managed().
+    is_managed: Mapped[Optional[bool]] = query_expression()
 
     admins: Mapped[List["Admin"]] = relationship("Admin", back_populates="org")
     courses: Mapped[List["Course"]] = relationship("Course", back_populates="org")
@@ -1455,7 +1463,7 @@ class Update(Base):
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
     user_id: Mapped[int] = mapped_column(BigInteger)
-    # "moved", "canceled", "in" and "waiting" for a spot, "time", "message", "cohost" for a second host that joined, "gone" for the hosts of an event that its source no longer has, "host" and "claim" for what they are asked, "decided" for what they asked.
+    # "moved", "canceled", "in" and "waiting" for a spot, "time", "message", "cohost" for a second host that joined, "gone" for the hosts of an event that its source no longer has, "problem" for them when someone reports one, "host" and "claim" for what they are asked, "decided" for what they asked.
     kind: Mapped[str] = mapped_column(Text)
     # There may be no such event any more.
     event_id: Mapped[Optional[int]] = mapped_column(BigInteger)

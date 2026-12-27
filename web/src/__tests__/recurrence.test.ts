@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, it, expect, vi } from "vitest";
 import {
   choose,
+  datesOf,
   describeRepeat,
   fromRule,
   moveDays,
@@ -49,6 +50,18 @@ describe("Repeats", () => {
     expect(presetName("monthly", "2027-01-29")).toBe("Every month on the last Friday");
     const monthly = choose(noRepeat("2027-01-29"), "monthly", "2027-01-29");
     expect(toRule(monthly, "2027-01-29", NY).by_day).toEqual(["-1FR"]);
+  });
+
+  // As the API reckons them, or the form names a break that no date is in.
+  it.each([
+    ["biweekly", {}, ["01-14", "01-28", "02-11", "02-25"]],
+    ["monthly", {}, ["01-14", "02-11", "03-11", "04-08"]],
+    ["custom", { days: [2, 4], interval: 2 }, ["01-14", "01-26", "01-28", "02-09"]],
+    ["custom", { frequency: "DAILY", interval: 3 }, ["01-14", "01-17", "01-20", "01-23"]],
+  ] as const)("knows the dates of a pattern: %s %o", (choice, custom, dates) => {
+    const start = choose(noRepeat(THURSDAY), choice, THURSDAY);
+    const repeat = { ...start, custom: { ...start.custom, ...custom } } as Repeat;
+    expect(datesOf(repeat, THURSDAY).slice(0, 4)).toEqual(dates.map((day) => `2027-${day}`));
   });
 
   it("describes a custom pattern", () => {

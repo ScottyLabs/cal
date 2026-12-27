@@ -11,13 +11,18 @@ export function courseNumber({ host, title }: Pick<Session, "host" | "title">) {
 export const isOfficeHours = ({ title }: Pick<Session, "title">) =>
   /office hours|\bOH\b/i.test(title);
 
-/** What help is, without its course: "Office hours". */
+/** What help is, without its course: "Office hours", or "Office hours - Priya" with who holds them. */
 export function helpName(sessions: Pick<Session, "title">[]) {
-  if (sessions.every(isOfficeHours)) return "Office hours";
   const names = new Set(
-    sessions.map(({ title }) => title.replace(NUMBER, "").replaceAll(/^[\s:,-]+|[\s:,-]+$/g, "")),
+    sessions.map(({ title }) =>
+      title
+        .replace(NUMBER, "")
+        .replaceAll(/^[\s:,-]+|[\s:,-]+$/g, "")
+        .replace(/^(office hours|OH\b)/i, "Office hours"),
+    ),
   );
-  return names.size === 1 ? [...names][0] || "Help" : "Office hours and tutoring";
+  if (names.size === 1) return [...names][0] || "Help";
+  return sessions.every(isOfficeHours) ? "Office hours" : "Office hours and tutoring";
 }
 
 /** Beside its number on a bracket, where there is room for no more. */

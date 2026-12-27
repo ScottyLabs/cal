@@ -1,14 +1,16 @@
 import { useDraft } from "~/context/DraftContext";
 import { acceptHosting, removeHost } from "../../utils/api/events";
 import { campusNow } from "../../utils/clock";
+import { openHost, pathOf } from "../../utils/open";
 import { endOf } from "../../utils/session";
 import type { EventPage } from "../../utils/types";
 import Button from "../ui/Button";
+import { quietLink } from "../ui/links";
 import YesOrNo from "../YesOrNo";
 import Answer, { MAIN } from "./Answer";
 import EventMenu from "./EventMenu";
 import type { EventData } from "./useEvent";
-import { useShare } from "./useShare";
+import { useShare, useShareLink } from "./useShare";
 
 type Asked = { page: EventPage; asked: NonNullable<EventPage["asked"]> };
 
@@ -23,6 +25,21 @@ function Invite({ page: { host, guest_list }, asked }: Asked) {
       If you accept, {haveBothPages && "the event will appear on both pages, and "}you can edit it
       {guest_list && " and see who signed up"}.
     </p>
+  );
+}
+
+/** Nobody can answer until someone runs it, so the host tells them. */
+function Unmanaged({ asked }: Pick<Asked, "asked">) {
+  const { label, share } = useShareLink(asked.name, pathOf(openHost({ ...asked, id: asked.id! }))!);
+  return (
+    <div className="mt-4 text-muted">
+      <p>
+        Nobody manages {asked.name} on CMU Cal yet. Once someone does, they can accept your invite.
+      </p>
+      <button type="button" className={`${quietLink} mt-1 !text-ink`} onClick={share}>
+        {label === "Share" ? "Share their page" : "Copy link to their page"}
+      </button>
+    </div>
   );
 }
 
@@ -77,7 +94,8 @@ export default function Actions({ event, size }: { event: EventData; size: "pane
   }
   return (
     <>
-      {asked && <p className="mt-4 text-muted">Waiting for {asked.name} to accept</p>}
+      {asked?.is_managed && <p className="mt-4 text-muted">Waiting for {asked.name} to accept</p>}
+      {asked && !asked.is_managed && <Unmanaged asked={asked} />}
       {isForSharing ? (
         <div className="mt-[18px] flex gap-2">
           <Button

@@ -7,7 +7,8 @@ from flask import Blueprint, abort, g, jsonify, session
 from sqlalchemy import or_
 
 from app.api.request import body
-from app.models.models import Admin, Category, Feedback, Organization, User
+from app.models.event_page import find_date
+from app.models.models import Admin, Category, Event, Feedback, Organization, User
 from app.models.user import name_of
 from app.services.account import delete_account
 from app.services.google_service import (
@@ -17,7 +18,9 @@ from app.services.google_service import (
     remove_calendar,
     revoke_user_google_credentials,
 )
-from app.utils.auth import ORG_ROLES, is_site_admin, me
+from app.services.updates import tell_problem
+from app.utils.auth import ORG_ROLES, can_open, is_site_admin, me
+from app.utils.date import parse_day
 
 log = logging.getLogger(__name__)
 
@@ -159,6 +162,7 @@ def finish_feedback(feedback_id: int):
 
 @me_bp.post("/feedback")
 def send_feedback():
+    """{"message", "page"}. With an `event_id`, `day` and `key` the people who run that event hear of it too, but not from whom."""
     db = g.db
     data = body()
     message, page = data.get("message"), data.get("page")
@@ -177,5 +181,11 @@ def send_feedback():
     if sent.count() >= FEEDBACK_A_DAY:
         abort(429, "You've sent a lot today. Try again tomorrow.")
     db.add(Feedback(user_id=me().id, message=message.strip(), page=page))
+    if (event_id := data.get("event_id")) is not None:
+        event = db.get(Event, event_id) if type(event_id) is int else None
+        if not event or not can_open(db, event, data.get("key")):
+            abort(404, "Event not found")
+        shown = find_date(event, parse_day(data.get("day")))
+        tell_problem(db, event, shown, me(), message.strip())
     db.commit()
     return "", 204

@@ -8,6 +8,7 @@ from email.utils import parsedate_to_datetime
 import pytest
 
 from app.models.models import (
+    AcademicDate,
     Event,
     EventOverride,
     EventPicture,
@@ -796,3 +797,39 @@ def test_without_email_nobody_is_promised_one(monkeypatch, api, hosted):
     assert says() == (True, True)
     monkeypatch.delenv("EMAIL_DIR")
     assert says() == (False, False)
+
+
+def test_a_series_leaves_out_breaks_until_the_host_wants_them(
+    hosted, edit, cancel, api, page, db
+):
+    # The third date and the fifth one. Of the other two, one is no day off and the first is where the host put it.
+    notes = {2: "No classes.", 4: "The University is closed today.", 1: "No exams."}
+    for n, note in {0: "No classes.", **notes}.items():
+        db.add(AcademicDate(day=DATES[n], name=f"Day {n}", note=note))
+    db.commit()
+    pattern = {"frequency": "WEEKLY", "count": 6}
+
+    def days():
+        return [d["day"] for d in page(event_id)["next_dates"]]
+
+    def left(*gone):
+        return [day.isoformat() for n, day in enumerate(DATES) if n not in gone]
+
+    def is_skipping():
+        rule = api("GET", f"/events/{event_id}", BOB).json["recurrence_rule"]
+        return rule["skips_days_off"]
+
+    event_id = hosted(repeats={**pattern, "skips_days_off": True})
+    assert days() == left(2, 4)
+    assert is_skipping()
+
+    # A date that the host cancels stays canceled when the breaks come back.
+    cancel(event_id, DATES[3], only=True)
+    edit(event_id, repeats={**pattern, "skips_days_off": False})
+    assert days() == left(3)
+    assert not is_skipping()
+
+    # So does one on such a day, as long as the others are on.
+    cancel(event_id, DATES[2], only=True)
+    edit(event_id, repeats={**pattern, "skips_days_off": False})
+    assert days() == left(2, 3)

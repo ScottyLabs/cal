@@ -391,16 +391,39 @@ def tell_called_off(db: Session, canceled: list[Cancellation]) -> None:
     tell_canceled(db, _not_listed_again(db, canceled), None, None)
 
 
-def tell_gone(db: Session, parts: list[Event]) -> bool:
-    """Everyone who runs an event that its source no longer has. It stays here, so they may have to cancel it. False if nobody runs it. `parts`: all series that it is by now. Call it while the first one still says where it is from."""
-    event = parts[0]
-    people = db.scalars(
+def _runners(db: Session, event: Event) -> Collection[int]:
+    """Everyone who runs an event, for either of its hosts."""
+    return db.scalars(
         select(User.id)
         .join(Admin, Admin.user_id == User.id)
         .join(Event, is_run_by_admin())
         .where(Event.id == event.id, User.oidc_sub.is_not(None))
         .distinct()
     ).all()
+
+
+def tell_problem(
+    db: Session, event: Event, shown: EventOccurrence | None, by: User, text: str
+) -> None:
+    """What someone reported about an event, for the people who run it. They do not hear from whom."""
+    _add(
+        db,
+        "problem",
+        set(_runners(db, event)) - {by.id},
+        by_email=False,
+        event_id=event.id,
+        # Of a date that is over it is still said, beside the next one.
+        start_datetime=shown.start_datetime
+        if shown and shown.end_datetime > datetime.now(timezone.utc)
+        else None,
+        facts={"quote": [text], "by_id": by.id},
+    )
+
+
+def tell_gone(db: Session, parts: list[Event]) -> bool:
+    """Everyone who runs an event that its source no longer has. It stays here, so they may have to cancel it. False if nobody runs it. `parts`: all series that it is by now. Call it while the first one still says where it is from."""
+    event = parts[0]
+    people = _runners(db, event)
     if people and (coming := dates_to_come(db, [part.id for part in parts])):
         site = None if event.calendar_source_id else site_of(event.source_url or "")
         _add(
@@ -558,6 +581,20 @@ def tell_host_asked(db: Session, event: Event, second: EventHost, by: User) -> N
     people -= set(db.scalars(told))
     facts = {"by_id": by.id}
     _add(db, "host", people, event_id=event.id, org_id=second.org_id, facts=facts)
+
+
+def tell_invites(db: Session, claim: Claim) -> None:
+    """The first person of a host hears of what it was asked to co-host while nobody was there."""
+    invites = select(EventHost.event_id).where(
+        EventHost.org_id == claim.org_id, ~EventHost.agreed
+    )
+    told = select(Update.event_id).where(
+        Update.user_id == claim.user_id,
+        Update.kind == "host",
+        Update.event_id.is_not(None),
+    )
+    for event_id in db.scalars(invites.where(EventHost.event_id.not_in(told))):
+        _add(db, "host", [claim.user_id], event_id=event_id, org_id=claim.org_id)
 
 
 def tell_asked(db: Session, claim: Claim, by: User) -> None:

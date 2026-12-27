@@ -1,4 +1,5 @@
 import { addDays, dayKey, fromKey } from "./days";
+import { rangeOf } from "./plan";
 import type { Course } from "./types";
 
 /** What the university says about a day. A break has one for each of its days. */
@@ -7,6 +8,8 @@ export type AcademicDate = {
   day: string;
   name: string;
   note: string | null;
+  /** There are no classes. */
+  is_off?: boolean;
 };
 
 const MINI = /^Mini-(\d)/;
@@ -51,3 +54,24 @@ export const goesOn = ({ day, name }: AcademicDate, dates: AcademicDate[]) => {
   const before = dayKey(addDays(fromKey(day), -1));
   return dates.some((date) => date.day === before && date.name === name);
 };
+
+/** "Spring Break, March 8 - 12", or only the names of several: the days without classes that a series falls on after its first date. */
+export function daysOffIn(series: string[], dates: AcademicDate[]) {
+  const later = new Set(series.slice(1));
+  const breaks: { name: string; days: string[] }[] = [];
+  for (const { day, name, is_off } of dates) {
+    if (!is_off) continue;
+    const last = breaks.find(
+      (other) => other.name === name && other.days.at(-1) === dayKey(addDays(fromKey(day), -1)),
+    );
+    if (last) last.days.push(day);
+    else breaks.push({ name, days: [day] });
+  }
+  const found = breaks.filter(({ days }) => days.some((day) => later.has(day)));
+  const [first] = found;
+  if (!first) return undefined;
+  const named = ({ name }: { name: string }) =>
+    name === "University closed" ? "days when the university is closed" : name;
+  if (found.length > 1) return new Intl.ListFormat("en-US").format([...new Set(found.map(named))]);
+  return `${named(first)}, ${rangeOf({ first_day: first.days[0]!, last_day: first.days.at(-1)! })}`;
+}

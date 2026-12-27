@@ -186,7 +186,7 @@ beforeEach(() => {
   vi.mocked(getFreeTimes).mockResolvedValue(undefined);
   // The names of clubs and courses are only asked for once.
   const names: Record<string, unknown> = {
-    "/clubs": [{ id: 4, name: "KGB", logo: null }],
+    "/clubs": [{ id: 4, name: "KGB", logo: null, managed: true }],
     "/courses/names": [],
   };
   vi.spyOn(api, "get").mockImplementation(async (path) => {

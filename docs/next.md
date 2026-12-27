@@ -206,7 +206,7 @@ Any event can be printed: its poster on a full page, with a QR code that leads t
 
 **What people get.** When2meet that already knows your classes. Someone hosts an event, and in place of a time chooses "Find a time": how long, between which days and hours. They get a link. Whoever opens it finds their classes filled in, drags over other times that don't work, and is done. The page shows when everyone is free, as ink: the more people, the deeper. The host chooses a time, and it is an event like any other, on the calendar of everyone who answered.
 
-**Where it lives.** It is not a feature of its own but an event that has no time yet. "Pick a time" and "Find a time" are the two ways to fill in When.
+**Where it lives.** It is not a feature of its own but an event that has no time yet. "Pick a time" and "Find a time" are the two ways to fill in When. It is also in the menu under "Your week" and in the search, for who has a dinner in mind and no event.
 
 **Replaces** when2meet, and the group chat about it.
 
@@ -241,6 +241,7 @@ Any event can be printed: its poster on a full page, with a QR code that leads t
 **How**
 
 - `updates` has one row for each person and change, written in the same transaction, whether email is on or not. It only has what they knew before, such as the old time. What is true now is read when it is shown (`api/app/models/update.py`), so a change that was taken back, a request that anyone answered and an event that is over are gone by themselves.
+- A report about an event is one for everyone who runs it, with its text and without who sent it. Site admins have the list of all reports, with names.
 - When a club is deleted or a linked calendar is removed, everyone who goes to its events gets one update for all of them. With more than 5 events, nobody is told when a calendar is removed or a site admin deletes the club, because something else often takes its place. Nobody is told either when the next import brings the club back.
 - When a source no longer has an event that was edited or takes sign-ups here, the event stays, and those who run it get one update, in the app only.
 - Who hears of what is decided in `services/updates.py`. A row that nobody saw or got as an email still changes with its event. After that, the next change is another row.
@@ -261,6 +262,11 @@ In the week of finals, the buildings of a semester, the hours in each, the clubs
 - **The `sl-cal` Google Group** (a member of the team): request it in Grouper, add `scottylabs-svc` to its owners, let anyone on the web post. Then a six-line change to governance, a confirmation email from Cloudflare, and sending works.
 - **The CMU Maps team**: is it fine to read all rooms once a week, and can public directions end at the door of a building? Then our list of doors can go.
 - **Devops**: how many emails a day we may send, and whether a weekly email people ask for is fine. The sending service is meant for transactional email.
+
+## What someone from Luma would miss
+
+- Questions to guests when they sign up, such as food or a T-shirt size.
+- Checking people in at the door.
 
 ## Left out on purpose
 

@@ -7,6 +7,7 @@ import { useDraft } from "~/context/DraftContext";
 import { useIsMobile } from "../../hooks/useIsMobile";
 import { fromKey } from "../../utils/days";
 import { linkIdOf, openOf, pathOf, toParam } from "../../utils/open";
+import { shortName } from "../../utils/api/organizations";
 import { titleOf } from "../../utils/session";
 import FeedbackModal from "../FeedbackModal";
 import { buttonClass } from "../ui/Button";
@@ -15,6 +16,9 @@ import { MenuDivider, MenuItem, MenuItems } from "../ui/Menu";
 import CancelEvent from "./CancelEvent";
 import type { EventData } from "./useEvent";
 import { useShare } from "./useShare";
+
+const peopleOf = (host: string) =>
+  shortName(host) === host ? host : `the staff of ${shortName(host)}`;
 
 type Props = {
   event: EventData;
@@ -90,7 +94,11 @@ export default function EventMenu({ event, size, isCopyMain, withEdit }: Props) 
       {dialog === "report" && (
         <FeedbackModal
           title="Report a problem"
-          about={`event ${session.event_id}, ${titleOf(session)}, ${session.day}`}
+          about={{
+            ...session,
+            title: titleOf(session),
+            hosts: page?.managed_by.map(peopleOf).join(" and "),
+          }}
           onClose={() => setDialog(undefined)}
         />
       )}

@@ -5,7 +5,7 @@ import { Menu } from "@headlessui/react";
 import { useTheme } from "next-themes";
 import { useAuth } from "~/context/AuthContext";
 import { shortName } from "../utils/api/organizations";
-import { managePath } from "../utils/open";
+import { FIND_PATH, managePath } from "../utils/open";
 import type { Org } from "../utils/types";
 import DeleteAccount from "./DeleteAccount";
 import EmailSettings from "./EmailSettings";
@@ -87,6 +87,7 @@ export default function UserMenu(props: Props) {
             </MenuGroup>
           )}
           <MenuGroup title="Your week">
+            <MenuItem href={FIND_PATH}>Find a time</MenuItem>
             <MenuItem href="/week">Share your week</MenuItem>
             <MenuItem onClick={google.open} note={google.isConnected && "Connected"}>
               {google.label}

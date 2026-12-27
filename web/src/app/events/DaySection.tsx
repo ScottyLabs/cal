@@ -27,7 +27,7 @@ function Section({ ref, heading, children }: SectionProps) {
 
 const month = (date: Date) => date.toLocaleDateString("en-US", { month: "long" });
 
-function DayHeading({ date }: { date: Date }) {
+function DayHeading({ date, off }: { date: Date; off?: string }) {
   const name = dayName(date, campusNow());
   return (
     <h2
@@ -40,6 +40,11 @@ function DayHeading({ date }: { date: Date }) {
       <span className={`block max-md:text-15 ${name === "Today" ? "" : "text-muted"}`}>{name}</span>
       {/* From a week on, the day of the week alone does not say which one. */}
       {!isThisWeek(date) && <span className="block text-faint max-md:text-15">{month(date)}</span>}
+      {off && (
+        <span className="mt-1.5 block pr-3 text-12 font-semibold leading-[15px] text-ink max-lg:mt-0 max-lg:text-13">
+          {off}
+        </span>
+      )}
     </h2>
   );
 }
@@ -59,12 +64,14 @@ export function GoingOn({ events }: { events: Listed[] }) {
 
 type Props = {
   day: Day;
+  /** Why there are no classes on it: "University closed". */
+  off?: string;
   /** Called when it is what the person looks at first. */
   onReach?: (day: string) => void;
 };
 
 /** Office hours of the person's courses in a row, then what is on as posters. */
-export default function DaySection({ day: { key, help, posters, again }, onReach }: Props) {
+export default function DaySection({ day: { key, help, posters, again }, off, onReach }: Props) {
   const section = useRef<HTMLElement>(null);
   useEffect(() => {
     if (!onReach) return;
@@ -77,7 +84,7 @@ export default function DaySection({ day: { key, help, posters, again }, onReach
     return () => observer.disconnect();
   }, [key, onReach]);
   return (
-    <Section ref={section} heading={<DayHeading date={fromKey(key)} />}>
+    <Section ref={section} heading={<DayHeading date={fromKey(key)} off={off} />}>
       {help.length > 0 && (
         <ul className={ROWS}>
           {help.map((row) => (

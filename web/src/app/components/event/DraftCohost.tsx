@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useResource } from "../../hooks/useResource";
 import { askHost, removeHost } from "../../utils/api/events";
 import type { Cohost as SecondHost } from "../../utils/draft";
+import { shortName } from "../../utils/api/organizations";
 import { loadClubNames, loadCourseNames } from "../../utils/names";
 import { findOrgs, toOption } from "../../utils/orgSearch";
 import HostMark from "../host/HostMark";
@@ -23,11 +24,14 @@ export const saveCohost = (eventId: number, cohost?: SecondHost | null) => {
 const load = async () => {
   const [clubs, courses] = await Promise.all([loadClubNames(), loadCourseNames()]);
   return {
-    clubs: clubs.map(({ id, name }) => toOption(id, name)),
+    clubs: clubs.map(({ id, name, managed }) => ({ ...toOption(id, name), managed })),
     courses,
     logos: new Map(clubs.map(({ id, logo }) => [id, logo])),
   };
 };
+
+const nobody = (name: string) =>
+  `Nobody manages this ${shortName(name) === name ? "club" : "course"} on CMU Cal yet`;
 
 const ROW =
   "flex min-h-10 w-full items-center gap-2.5 rounded-control px-2 py-1 text-left hover:bg-fill max-md:min-h-12";
@@ -76,14 +80,21 @@ export function ChooseCohost({ hostId, onChoose, onClose }: ChooseProps) {
       </Field>
       {error && <LoadError onRetry={retry}>Couldn't load clubs and courses.</LoadError>}
       <ul aria-label="Matching hosts" className="-mx-2 mt-3">
-        {found.map(({ id, name }) => (
+        {found.map(({ id, name, managed }) => (
           <li key={id}>
-            <button type="button" className={ROW} onClick={() => onChoose({ id, name })}>
+            <button
+              type="button"
+              className={ROW}
+              onClick={() => onChoose({ id, name, isManaged: managed })}
+            >
               <span className="flex-shrink-0 whitespace-nowrap">
                 <HostMark id={id} name={name} logo={data?.logos.get(id)} size={26} />
               </span>
-              <span className="min-w-0 truncate font-semibold">
-                {name.replace(/^\d\d-\d{3} /, "")}
+              <span className="min-w-0">
+                <span className="block truncate font-semibold">
+                  {name.replace(/^\d\d-\d{3} /, "")}
+                </span>
+                {!managed && <span className="block text-12 text-faint">{nobody(name)}</span>}
               </span>
             </button>
           </li>
@@ -113,6 +124,7 @@ export function Cohost({ value, onRemove }: { value: SecondHost; onRemove: () =>
         {value.id === undefined ? value.name : <HostName id={value.id} name={value.name} />}
       </p>
       {value.agreed === false && <span className="mr-3 text-faint">Invite pending</span>}
+      {value.isManaged === false && <p className="text-faint">{nobody(value.name)}</p>}
       <button
         type="button"
         aria-label={`Remove ${value.name}`}

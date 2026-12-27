@@ -7,7 +7,7 @@ import { formatDay, formatStart } from "../../utils/calendarUtils";
 import { addDays, dayKey } from "../../utils/days";
 import { type ListedEvent, toSession } from "../../utils/event";
 import { loadClubNames, loadCourseNames } from "../../utils/names";
-import { type Open, openOf, pathOf, planPath } from "../../utils/open";
+import { FIND_PATH, type Open, openOf, pathOf, planPath } from "../../utils/open";
 import { findOrgs, toOption } from "../../utils/orgSearch";
 import { endOf, hasHours, type Session, startOf } from "../../utils/session";
 import { weekday } from "../calendar/DayNumber";
@@ -101,6 +101,14 @@ export const foundOptions = ({ courses, clubs, events }: SearchResults): Option[
 ];
 
 const isCourse = (option: Option) => "to" in option && option.to.kind === "course";
+
+const FIND: Option = { path: FIND_PATH, title: "Find a time", note: "With others" };
+/** What else it is called. */
+const FIND_NAMES = ["find a time", "when2meet", "doodle", "availability", "schedule a meeting"];
+
+/** The way to one, for who types the start of its name. */
+export const findOption = (term: string): Option[] =>
+  term.length > 3 && FIND_NAMES.some((name) => name.startsWith(term.toLowerCase())) ? [FIND] : [];
 
 /** With those of the person's own plans that have this name. "15-440" is the course before it is the project. */
 export function withPlans(options: Option[], plans: OpenPlan[], term: string): Option[] {

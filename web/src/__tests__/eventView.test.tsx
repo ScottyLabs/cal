@@ -55,6 +55,7 @@ const page: EventPage = {
   description: "Bring a friend. Rules at https://games.test/rules.",
   host: { id: 9, name: "Board Game Club", logo: null, kind: "club", course_number: null },
   cohost: null,
+  managed_by: [],
   asked: null,
   source_url: null,
   has_meeting: false,
@@ -864,7 +865,7 @@ describe("the page of an event", () => {
   it("of an event by two names both, once the second has accepted", async () => {
     const kgb = { id: 4, name: "KGB", logo: null, kind: "club", course_number: null } as const;
     has();
-    isAbout({ asked: { ...kgb, can_answer: true } });
+    isAbout({ asked: { ...kgb, can_answer: true, is_managed: true } });
     await openPage();
     expect(screen.queryByRole("link", { name: "KGB" })).not.toBeInTheDocument();
     isAbout({ cohost: kgb });
@@ -912,7 +913,7 @@ describe("taking an event down", () => {
 
     fireEvent.click(shown.getByRole("radio", { name: "This and all later dates" }));
     const canceling = await dialog("Cancel GBM?");
-    expect(canceling.getByText(/^12 people are signed up. They'll be notified/)).toBeVisible();
+    expect(canceling.getByText(/^12 people will be notified/)).toBeVisible();
     fireEvent.change(canceling.getByRole("textbox"), { target: { value: "No food" } });
     fireEvent.click(canceling.getByRole("button", { name: "Cancel event" }));
     await waitFor(() => expect(window.location.search).toBe(""));

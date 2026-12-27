@@ -64,12 +64,12 @@ describe("who runs a host", () => {
     auth.dbUser!.is_site_admin = false;
   });
 
-  it("offers nothing to do without an account", () => {
+  it("asks someone without an account to sign in first", () => {
     auth.isSignedIn = false;
     const { container, rerender } = render(show({}));
-    expect(container).toHaveTextContent(/^Source: TartanConnect$/);
-    rerender(show({ source: null }));
-    expect(container).toBeEmptyDOMElement();
+    fireEvent.click(screen.getByRole("button", { name: "Is this your club?" }));
+    expect(auth.signIn).toHaveBeenCalledWith("/?manage");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     rerender(show({ managed: true }));
     expect(container).toHaveTextContent(/^Managed by the club$/);
   });

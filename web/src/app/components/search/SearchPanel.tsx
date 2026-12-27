@@ -22,7 +22,15 @@ import HostMark, { CourseNumber } from "../host/HostMark";
 import OpenLink from "../OpenLink";
 import Icon from "../ui/Icon";
 import { LoadError } from "../ui/States";
-import { closeOptions, foundOptions, type Option, ownOptions, pageOf, withPlans } from "./options";
+import {
+  closeOptions,
+  findOption,
+  foundOptions,
+  type Option,
+  ownOptions,
+  pageOf,
+  withPlans,
+} from "./options";
 
 const none = () => Promise.resolve<OpenPlan[]>([]);
 
@@ -49,8 +57,14 @@ export default function SearchPanel({ onClose }: { onClose: () => void }) {
   const { data: plans } = useResource(isSignedIn ? fetchPlans : none, "");
   const own = useMemo(() => ownOptions(courses, clubs, plans ?? []), [courses, clubs, plans]);
   const options = useMemo(
-    () => (found ? withPlans(found.options, plans ?? [], found.term) : own),
-    [found, plans, own],
+    () =>
+      found
+        ? [
+            ...(isSignedIn ? findOption(found.term) : []),
+            ...withPlans(found.options, plans ?? [], found.term),
+          ]
+        : own,
+    [found, plans, own, isSignedIn],
   );
   const isAnswered = query === (found?.term ?? "");
   const failed = query !== "" && failedTerm === query;

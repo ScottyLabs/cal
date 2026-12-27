@@ -47,10 +47,13 @@ const PERSON = 0;
 /** For what comes from TartanConnect. Someone who hosts chooses among the others, and gets this one where there are none. */
 const IMPORTED = "TartanConnect";
 
+const isCourse = ({ organization_name: name }: CategoryOrg) => shortName(name) !== name;
+
+/** Those of a course are for its sections. Without one, the API knows where an event goes. */
 const load = async () =>
-  [...(await getMyCategories())].sort(
-    (a, b) => Number(a.name === IMPORTED) - Number(b.name === IMPORTED),
-  );
+  (await getMyCategories())
+    .map((category) => (isCourse(category) ? { ...category, id: undefined } : category))
+    .sort((a, b) => Number(a.name === IMPORTED) - Number(b.name === IMPORTED));
 
 type CategoriesProps = {
   categories: CategoryOrg[];
@@ -104,14 +107,14 @@ export default function DraftHosts({ draft, event, host, onChange }: Props) {
   useEffect(() => {
     const clubs = groupBy(data ?? [], ({ org_id }) => org_id)
       .map(([first]) => first!)
-      .filter(({ organization_name: name }) => shortName(name) === name);
+      .filter((category) => !isCourse(category));
     if (clubs.length === 1) suggestHost(clubs[0]!);
   }, [data, suggestHost]);
 
   // Started from its page, only the host is known.
   useEffect(() => {
-    const first = value && !value.id && data?.find((category) => isSameHost(category, value));
-    if (first) onChange({ category: first });
+    const first = value?.id ? undefined : data?.find((each) => value && isSameHost(each, value));
+    if (first?.id) onChange({ category: first });
   }, [data, value, onChange]);
 
   // The one it was started for is there from the start, and for a site admin who does not run it.

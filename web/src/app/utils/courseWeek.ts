@@ -3,6 +3,7 @@ import { isOfficeHours } from "../components/calendar/names";
 import { formatMinutes, zoneName } from "./dateService";
 import { groupBy } from "./helpers";
 import { meet, merged, type Span } from "./lanes";
+import type { Open } from "./open";
 import { byCampus } from "./sections";
 import { hasHours, nameOf, type Session } from "./session";
 import type { ClassSection, Course, FinalExam, HelpHours, SectionMeeting, Weekday } from "./types";
@@ -155,17 +156,36 @@ export function inWeek(sessions: Session[], chosen: string[], timezone: string) 
 
 const fromClock = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
 
+/** `date` is the next one, or the first of several. */
+export type HelpOnDay = OnDay & { date: HelpHours["dates"][number] };
+
 /** Office hours or tutoring on each day of a normal week, those that follow or overlap each other as one. */
-export function helpOnDays(help: HelpHours[]): OnDay[] {
-  const all = help.flatMap(({ days, start, end }) => {
-    const [from, to] = [fromClock(start), fromClock(end)];
-    // What ends after midnight ends on the next day.
-    return days.map((day) => ({ day, start: from, end: to > from ? to : to + 24 * 60 }));
+export function helpOnDays(help: HelpHours[]): HelpOnDay[] {
+  const all = help
+    .flatMap(({ days, start, end, dates }) => {
+      const [from, to] = [fromClock(start), fromClock(end)];
+      // What ends after midnight ends on the next day.
+      const until = to > from ? to : to + 24 * 60;
+      return days.map((day, i) => ({ day, start: from, end: until, date: dates[i]! }));
+    })
+    .sort((a, b) => a.start - b.start);
+  return WEEKDAYS.flatMap((day) => {
+    const ofDay = all.filter((hours) => hours.day === day);
+    return merged(ofDay).map((span) => ({
+      day,
+      ...span,
+      date: ofDay.find(({ start }) => start >= span.start)!.date,
+    }));
   });
-  return WEEKDAYS.flatMap((day) =>
-    merged(all.filter((hours) => hours.day === day)).map((span) => ({ day, ...span })),
-  );
 }
+
+/** It opens like any other event. The others at that time are in it. */
+export const openHelp = ({ date: { event_id: id, key, day } }: HelpOnDay): Open => ({
+  kind: "event",
+  id,
+  key,
+  day,
+});
 
 /** What help is called, on its own and beside a bracket. */
 export function helpKinds(help: HelpHours[]) {

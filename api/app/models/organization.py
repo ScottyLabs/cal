@@ -1,3 +1,5 @@
+import re
+
 from app.models.models import Admin, Category, Organization, User
 from app.models.user import name_of
 
@@ -37,7 +39,20 @@ def first_category(db, org_id: int) -> Category:
     return category
 
 
-def default_category_id(db, org_id: int, user: User) -> int:
-    """Where an event of this host goes when nobody says: the first category, or the only one an admin has."""
-    admin = db.get(Admin, (user.id, org_id))
-    return admin and admin.category_id or first_category(db, org_id).id
+_OFFICE_HOURS = re.compile(r"office hours|\bOH\b", re.I)
+
+
+def default_category_id(db, org: Organization, user: User, title: str) -> int:
+    """Where an event of this host goes when nobody says: the only category an admin has, or the first one. The first ones of a course are for its sections, which come from the Schedule of Classes."""
+    admin = db.get(Admin, (user.id, org.id))
+    if admin and admin.category_id:
+        return admin.category_id
+    if org.type != "COURSE":
+        return first_category(db, org.id).id
+    name = "Office Hours" if _OFFICE_HOURS.search(title) else "Events"
+    category = db.query(Category).filter_by(org_id=org.id, name=name).first()
+    if not category:
+        category = Category(org_id=org.id, name=name)
+        db.add(category)
+        db.flush()
+    return category.id

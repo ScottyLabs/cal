@@ -63,6 +63,19 @@ def usual_days(rows: list[EventOccurrence], now: datetime) -> list[dict]:
     return usual
 
 
+def _next_on(day: str, dates: list[EventOccurrence], now: datetime) -> dict:
+    """The link of the next one on this weekday, which usual_days() says there is."""
+    for row in dates:
+        on = day_of(row.start_datetime, row.event.event_timezone)
+        if row.end_datetime >= now and DAYS[on.isoweekday() % 7] == day:
+            return {
+                "event_id": row.event_id,
+                "key": row.event.key,
+                "day": on.isoformat(),
+            }
+    raise ValueError(f"No date on {day} is still to come")
+
+
 def weekly_hours(rows: Iterable[EventOccurrence], now: datetime) -> list[dict]:
     """The hours held in a normal week, in order of day and time. `rows`: dates in order."""
     by_slot = defaultdict(list)
@@ -82,6 +95,7 @@ def weekly_hours(rows: Iterable[EventOccurrence], now: datetime) -> list[dict]:
             "end": end,
             "timezone": timezone,
             "location": location,
+            "dates": [_next_on(day, dates, now) for day in days],
         }
         for (title, start, end, timezone, location), dates in by_slot.items()
         if (days := [usual["day"] for usual in usual_days(dates, now)])

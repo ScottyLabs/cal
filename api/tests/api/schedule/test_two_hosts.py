@@ -247,3 +247,26 @@ def test_who_holds_it_is_not_its_guest(
         for user in (BOB, ALICE, CAROL)
     }
     assert left == {"sub-bob": [], "sub-alice": [True], "sub-carol": [True]}
+
+
+def test_whoever_first_runs_a_club_hears_what_it_was_asked(
+    api, together, page, clubs, db, world
+):
+    db.query(Admin).filter_by(org_id=clubs[1]).delete()
+    db.commit()
+    event_id = together(agreed=False)
+    assert page(event_id, user=BOB)["asked"]["is_managed"] is False
+    [asked] = api("GET", "/me/host-requests", SITE_ADMIN).json
+    assert asked["asked"] == db.get(Organization, clubs[1]).name
+
+    claim = api("POST", "/claims", CAROL, org_id=clubs[1], note="President").json
+    api("POST", f"/claims/{claim['id']}", SITE_ADMIN, approve=True)
+
+    [invite] = [
+        update
+        for update in api("GET", "/me/updates", CAROL).json["updates"]
+        if update["date"]
+    ]
+    assert [change["kind"] for change in invite["changes"]] == ["host"]
+    assert invite["date"]["event_id"] == event_id
+    assert page(event_id, user=BOB)["asked"]["is_managed"] is True

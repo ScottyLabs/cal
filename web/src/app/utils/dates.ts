@@ -1,7 +1,7 @@
 import { formatDay, formatLongDay, formatStart } from "./calendarUtils";
 import { fromKey } from "./days";
 import type { Draft } from "./draft";
-import { DAYS, describeRepeat } from "./recurrence";
+import { DAYS, describeRepeat, type Repeat } from "./recurrence";
 
 /** Which dates of an event a change is for: `from` that day (YYYY-MM-DD), and `only` that one or all later ones too. */
 export type Dates = { from: string; only: boolean };
@@ -86,6 +86,10 @@ export function describeLater(draft: Draft, first: Draft) {
   const isSameTime =
     when.startDate === first.when.startDate && when.startTime === first.when.startTime;
   if (!repeat || (isSameTime && isSame(repeat, first.repeat))) return describeChange(draft, first);
+  const pattern = (one: Repeat | null) => ({ ...one, skipsDaysOff: undefined });
+  if (isSameTime && isSame(pattern(repeat), pattern(first.repeat))) {
+    return `${repeat.skipsDaysOff ? "Skips" : "Includes"} breaks and holidays`;
+  }
   const time = when.allDay ? "" : timeOf(when.startDate, when.startTime);
   if (repeat.choice === "weekly" && isSame(repeat.until, first.repeat?.until)) {
     const days = `${DAYS[fromKey(when.startDate).getDay()]}s`;

@@ -65,19 +65,17 @@ const club = (id: number, name: string, rest: Partial<ClubListing> = {}): ClubLi
   next: null,
   ...rest,
 });
+const next: ClubListing["next"] = {
+  title: "Folding",
+  start_datetime: "2027-01-20T22:00:00Z",
+  is_all_day: false,
+  event_timezone: "America/New_York",
+  location: "DH 1211",
+  repeats: "weekly",
+};
 const directory = [
-  club(100, "Origami Club", {
-    about: "We fold paper.",
-    next: {
-      title: "Folding",
-      start_datetime: "2027-01-20T22:00:00Z",
-      is_all_day: false,
-      event_timezone: "America/New_York",
-      location: "DH 1211",
-      repeats: "weekly",
-    },
-  }),
-  ...Array.from({ length: 12 }, (_, i) => club(101 + i, `Club ${i}`)),
+  club(100, "Origami Club", { about: "We fold paper.", tags: ["Maker Activities"], next }),
+  ...Array.from({ length: 12 }, (_, i) => club(101 + i, `Club ${i}`, { next })),
   club(200, "Zebra Chess", { tags: ["Games"] }),
 ];
 

@@ -9,20 +9,22 @@ import { posterOf } from "./times";
 
 type Props = {
   session: Session;
-  /** Under the poster, where they are not all of one club. */
-  withHost?: boolean;
+  /** The id of the course or club that they are all of, which only says who else holds it. */
+  of?: number;
 };
 
 /** A poster that leads to the page of its event, on its date. */
-export default function EventPoster({ session, withHost = false }: Props) {
+export default function EventPoster({ session, of }: Props) {
   const { title, host, host_id, logo, cohost } = session;
+  const other = of === host_id ? cohost?.name : host;
+  const under = of === undefined ? hostNames(session) : other && `with ${other}`;
   const start = startOf(session);
   const timed = hasHours(session);
   const name = [
     title,
     formatDay(start),
     ...(timed ? [formatStart(start)] : []),
-    ...(withHost ? [hostNames(session)] : cohost ? [`with ${cohost.name}`] : []),
+    ...(under ? [under] : []),
   ].join(", ");
   return (
     <Link href={pathOf(openOf(session))!} aria-label={name} className="group block rounded">
@@ -32,13 +34,7 @@ export default function EventPoster({ session, withHost = false }: Props) {
         className="transition-transform duration-200 group-hover:-translate-y-[3px]"
       />
       {session.picture && <PosterText session={session} />}
-      {withHost ? (
-        <span className="mt-[7px] block truncate text-13 text-muted">{hostNames(session)}</span>
-      ) : (
-        cohost && (
-          <span className="mt-[7px] block truncate text-13 text-muted">with {cohost.name}</span>
-        )
-      )}
+      {under && <span className="mt-[7px] block truncate text-13 text-muted">{under}</span>}
     </Link>
   );
 }

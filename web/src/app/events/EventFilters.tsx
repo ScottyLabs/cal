@@ -1,4 +1,4 @@
-import { FilterRow } from "@components/list/Filters";
+import { FILTER_GAP, FilterRow } from "@components/list/Filters";
 import OneOf from "@components/ui/OneOf";
 import { useAuth } from "~/context/AuthContext";
 import { ALL, type Filter, WHAT, WHOSE } from "./days";
@@ -19,14 +19,14 @@ export default function EventFilters({ filter, onChange }: Props) {
         onChange={(key) =>
           onChange(key ? { ...filter, whose: key === whose ? undefined : key } : ALL)
         }
-        className="gap-x-[18px]"
+        className={FILTER_GAP}
       />
       <OneOf
         label="Kind of event"
         options={WHAT}
         value={what}
         onChange={(key) => onChange({ ...filter, what: key === what ? undefined : key })}
-        className={`gap-x-[18px] ${isSignedIn ? "" : "-ml-3"}`}
+        className={`${FILTER_GAP} ${isSignedIn ? "" : "-ml-3"}`}
       />
     </FilterRow>
   );

@@ -28,7 +28,9 @@ import {
   newDraft,
   type Times,
 } from "~/app/utils/draft";
+import { newWhen } from "~/app/utils/plan";
 import { askBefore, leave } from "~/app/utils/leaving";
+import { fromParam } from "~/app/utils/open";
 import type { PosterEvent } from "~/app/utils/poster";
 import type { CategoryOrg } from "~/app/utils/types";
 import { whenBetween } from "~/app/utils/when";
@@ -78,6 +80,8 @@ function readKept(key: string): Writing | undefined {
 
 let last = 0;
 const asNew = (draft: Draft): Writing => ({ draft, first: draft, number: ++last });
+/** Something with friends, more than of a club. */
+const newPlan = (): Writing => ({ ...asNew({ ...newDraft(), find: newWhen() }), hasHost: true });
 
 /** The event being written. It is in the panel and on the calendar at once, and is not lost without asking. */
 export function DraftProvider({ children }: { children: ReactNode }) {
@@ -86,6 +90,7 @@ export function DraftProvider({ children }: { children: ReactNode }) {
   const [writing, setWriting] = useState<Writing>();
   const [asking, setAsking] = useState<{ go: () => void }>();
   const isOpen = open?.kind === "draft";
+  const isFinding = isOpen && !!open.find;
   const { user, dbUser } = useAuth();
   const kept = `event:${user?.sub ?? ""}`;
   const isAdmin = !!dbUser?.is_site_admin;
@@ -189,9 +194,14 @@ export function DraftProvider({ children }: { children: ReactNode }) {
 
   // Opened by its address, there is nothing yet. After it was left, there is nothing any more.
   useEffect(() => {
-    if (isOpen) setWriting((prev) => prev ?? readKept(kept) ?? asNew(newDraft()));
-    else if (!unsaved.current) setWriting(undefined);
-  }, [isOpen, kept]);
+    const begin = () => (isFinding ? newPlan() : asNew(newDraft()));
+    if (isOpen) {
+      setWriting((prev) => {
+        if (isFinding && prev && !prev.draft.find && !unsaved.current) return begin();
+        return prev ?? readKept(kept) ?? begin();
+      });
+    } else if (!unsaved.current) setWriting(undefined);
+  }, [isOpen, isFinding, kept]);
 
   useEffect(() => {
     if (!isUnsaved) return;
@@ -210,7 +220,8 @@ export function DraftProvider({ children }: { children: ReactNode }) {
     };
     // The browser has gone back already, so return before asking.
     const onBack = () => {
-      if (new URLSearchParams(window.location.search).get("open") === "draft") return;
+      if (fromParam(new URLSearchParams(window.location.search).get("open"))?.kind === "draft")
+        return;
       window.history.forward();
       ask(() => window.history.back());
     };

@@ -85,6 +85,24 @@ function HostsLoading({ rows, height }: { rows: number; height: string }) {
 const ROW =
   "group -mx-1.5 flex items-center gap-[13px] rounded-control p-1.5 hover:bg-fill aria-[current=true]:bg-fill-strong";
 
+/** The courses that the person helps to run, then the others they follow. */
+function useYourCourses() {
+  const { courses, loading } = useSchedule();
+  const { managed, isWaiting } = useManaged();
+  const own = managed
+    .filter(({ type }) => type === "COURSE")
+    .map(({ id, name }) => ({ id, name, about: "You manage this" }));
+  const others = courses
+    .filter(({ org_id }) => !own.some(({ id }) => id === org_id))
+    .map((course) => {
+      const title = course.name.slice(shortName(course.name).length + 1);
+      const left = course.terms.find(({ needs }) => needs);
+      const about = left ? askFor(left) : title;
+      return { id: course.org_id, name: course.name, about };
+    });
+  return { courses: loading || isWaiting ? undefined : [...own, ...others] };
+}
+
 /** The clubs that the person helps to run, then the others they follow. */
 function useYourClubs() {
   const { clubs, loading } = useSchedule();
@@ -102,7 +120,7 @@ function useYourClubs() {
 /** Where to go, the courses and clubs of the person with what is next in each, and at its foot who they are. */
 export default function Sidebar() {
   const pathname = usePathname();
-  const { courses, loading } = useSchedule();
+  const { courses } = useYourCourses();
   const { clubs } = useYourClubs();
   const { open } = useOpen();
   const now = useNow();
@@ -146,26 +164,25 @@ export default function Sidebar() {
 
       <div className="relative no-scrollbar -mx-2.5 min-h-0 flex-1 overflow-y-auto px-2.5 pb-3">
         <SectionTitle title="Your courses" href="/courses" add="Browse courses" />
-        {loading && <HostsLoading rows={4} height="h-[33px]" />}
+        {!courses && <HostsLoading rows={4} height="h-[33px]" />}
         <ul>
-          {courses.map((course) => {
-            const number = shortName(course.name);
-            const left = course.terms.find(({ needs }) => needs);
+          {courses?.map(({ id, name, about }) => {
+            const number = shortName(name);
             return (
-              <li key={course.org_id}>
+              <li key={id}>
                 <OpenLink
                   to={{ kind: "course", number }}
                   aria-current={open?.kind === "course" && open.number === number}
                   className={ROW}
                 >
                   <span className="min-w-0 flex-1">
-                    <CourseNumber id={course.org_id} number={number} size={17} className="block" />
+                    <CourseNumber id={id} number={number} size={17} className="block" />
                     <span className="mt-px block truncate text-12 leading-[15px] text-faint group-aria-[current=true]:text-muted">
-                      {left ? askFor(left) : course.name.slice(number.length + 1)}
+                      {about}
                     </span>
                   </span>
                   <span className="self-start">
-                    <Next session={next.get(course.org_id)} now={now} />
+                    <Next session={next.get(id)} now={now} />
                   </span>
                 </OpenLink>
               </li>

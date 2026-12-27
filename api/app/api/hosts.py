@@ -175,6 +175,7 @@ def get_host_requests():
                 "title": date.title,
                 "host": date.event.org.name,
                 "org_id": date.event.second.org_id,
+                "asked": date.event.second.org and date.event.second.org.name,
                 "is_you": date.event.second.andrew_id is not None,
             }
             for date in sorted(dates, key=lambda date: date.start_datetime)

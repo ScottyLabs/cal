@@ -10,6 +10,8 @@ from sqlalchemy.orm import joinedload
 
 from app.api.request import body, day_arg, jpeg_body, message_of
 from app.models.cancellation import find_canceled, remember_canceled
+from app.models.claim import with_managed
+from app.models.days_off import keep_days_off, skip_days_off, skips_days_off
 from app.models.enums import FrequencyType
 from app.models.event_dates import (
     OF_ONE_DATE,
@@ -38,6 +40,7 @@ from app.models.going import (
     go_as_host,
     load_answers,
 )
+from app.models.hosts import hosts_of
 from app.models.limits import count_action, count_message
 from app.models.models import (
     CalendarSource,
@@ -198,6 +201,8 @@ def _check_repeats(repeats, start: datetime) -> None:
         ensure_aware_datetime(until or "2000-01-01")
     except (AttributeError, TypeError, ValueError):
         abort(400, "Invalid until")
+    if not isinstance(repeats.get("skips_days_off", False), bool):
+        abort(400, "skips_days_off must be true or false")
     count = repeats.get("count")
     if count is not None and not (type(count) is int and 1 <= count <= MAX_TIMES):
         abort(400, f"An event can repeat 1 to {MAX_TIMES} times")
@@ -220,7 +225,7 @@ def _check_category(db, org_id: int, category_id: int) -> None:
 
 
 def where(db, data: dict) -> tuple[int, int]:
-    """The host and category of a new event. Without a host the person holds it under their own name, without a category it goes into the first one."""
+    """The host and category of a new event. Without a host the person holds it under their own name, without a category see default_category_id."""
     org_id, category_id = data.get("org_id"), data.get("category_id")
     if org_id is None and category_id is None:
         org_id = own_host(db, me()).id
@@ -232,9 +237,11 @@ def where(db, data: dict) -> tuple[int, int]:
     if category_id is None:
         if not is_org_member(db, org_id):
             abort(403)
-        if not db.get(Organization, org_id):
+        org = db.get(Organization, org_id)
+        if not org:
             abort(404, "Organization not found")
-        category_id = default_category_id(db, org_id, me())
+        title = str(data.get("title") or "")
+        category_id = default_category_id(db, org, me(), title)
     _check_category(db, org_id, category_id)
     return org_id, category_id
 
@@ -248,6 +255,8 @@ def _save_repeats(db, event: Event, rule: RecurrenceRule, repeats: dict) -> None
         start_datetime=event.start_datetime,
         **{name: repeats.get(name) for name in PATTERN},
     )
+    if repeats.get("skips_days_off"):
+        skip_days_off(db, event)
 
 
 def _flush(db) -> None:
@@ -359,6 +368,8 @@ def get_event(event_id: int):
     }
     if rule and request.args.get("day"):
         fields = as_of(event, shown)
+    if pattern := fields["recurrence_rule"]:
+        pattern["skips_days_off"] = skips_days_off(event)
     return jsonify(
         {
             **fields,
@@ -392,7 +403,7 @@ def _count_told(db, event: Event, shown: EventOccurrence) -> dict[str, int]:
 
 @events_bp.patch("/events/<int:event_id>")
 def update_event(event_id: int):
-    """Any of the FIELDS, and `repeats`: a pattern, or null for an event that no longer repeats.
+    """Any of the FIELDS, and `repeats`: a pattern, or null for an event that no longer repeats. With `skips_days_off` it leaves out breaks and holidays.
 
     `dates` says for which dates, see _dates_arg, and the times are then those of that date. From one date on, the series ends the day before and another one starts there: the answer has its id. What is the same for every date, such as the number of spots, is changed for the whole event.
 
@@ -483,6 +494,7 @@ def _change_one(
 
 def _change_all(db, event: Event, fields: dict[str, Any], data: dict) -> None:
     before = event.as_dict()
+    skips = bool(event.recurrence_rules) and skips_days_off(event)
     if "category_id" in fields:
         _check_category(db, event.org_id, fields["category_id"])
     if fields.get("guest_list") and anyone_goes(db, event):
@@ -508,6 +520,9 @@ def _change_all(db, event: Event, fields: dict[str, Any], data: dict) -> None:
 
     rule = event.recurrence_rules[0] if event.recurrence_rules else None
     repeats = data.get("repeats")
+    # On other days or at another time, others of its dates are on days without classes.
+    if rule and repeats and skips:
+        keep_days_off(db, event)
     if rule and "repeats" in data and repeats is None:
         # The database deletes the exceptions of the rule with it.
         db.query(RecurrenceRule).filter_by(event_id=event.id).delete()
@@ -517,6 +532,7 @@ def _change_all(db, event: Event, fields: dict[str, Any], data: dict) -> None:
         move_recurrence(db, rule, before, event)
     if repeats is not None:
         _check_repeats(repeats, event.start_datetime)
+        repeats = {"skips_days_off": skips, **repeats}
         _save_repeats(db, event, rule or RecurrenceRule(event_id=event.id), repeats)
 
 
@@ -599,8 +615,8 @@ def find_shown(db, event_id: int) -> Event | None:
         Event,
         event_id,
         options=[
-            joinedload(Event.org),
-            joinedload(Event.second).joinedload(EventHost.org),
+            joinedload(Event.org).options(with_managed()),
+            joinedload(Event.second).joinedload(EventHost.org).options(with_managed()),
             joinedload(Event.recurrence_rules),
             joinedload(Event.calendar_source).load_only(CalendarSource.active),
         ],
@@ -641,7 +657,13 @@ def get_event_page(event_id: int):
     runs = runs_event(db, event)
     can_edit = runs or is_site_admin()
     page = event_page(db, event, dates, shown, current_user(), can_edit, runs)
-    return jsonify({**page, "asked": _asked_host(db, event, can_edit)})
+    return jsonify(
+        {
+            **page,
+            "managed_by": [host.name for host in hosts_of(event) if host.is_managed],
+            "asked": _asked_host(db, event, can_edit),
+        }
+    )
 
 
 def _asked_host(db, event: Event, can_edit: bool) -> dict | None:
@@ -652,4 +674,9 @@ def _asked_host(db, event: Event, can_edit: bool) -> dict | None:
     can_answer = can_answer_for(db, second)
     if not can_answer and not can_edit:
         return None
-    return {**second_to_dict(second), "can_answer": can_answer}
+    return {
+        **second_to_dict(second),
+        "can_answer": can_answer,
+        # Without anyone there, nobody hears of the invite.
+        "is_managed": bool(second.andrew_id or second.org and second.org.is_managed),
+    }

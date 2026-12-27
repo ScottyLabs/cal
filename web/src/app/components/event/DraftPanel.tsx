@@ -104,7 +104,7 @@ function DraftForm({ draft, first, event }: FormProps) {
   const shown: Partial<typeof errors> = showErrors ? errors : {};
 
   // One at a time, and with it those where something is wrong. These stay open once it is put right.
-  const [opened, setOpened] = useState<Line[]>([]);
+  const [opened, setOpened] = useState<Line[]>(first.find ? ["when"] : []);
   const isWrong = (line: Line) => LINES[line].some((name) => shown[name]);
   const wrong = (Object.keys(LINES) as Line[]).filter(isWrong);
   if (wrong.some((line) => !opened.includes(line))) {
