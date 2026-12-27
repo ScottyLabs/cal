@@ -3,6 +3,7 @@ from datetime import datetime, timedelta, timezone
 import pytest
 
 from app.models.models import (
+    Cancellation,
     Event,
     EventOccurrence,
     GoingDate,
@@ -153,6 +154,17 @@ def test_an_event_is_gone_when_two_feeds_lack_it(db, run, stored):
     # It was back, so this is the first time again.
     run(listing(1), made=2)
     assert ids() == {link(1), link(4)}
+
+
+def test_a_sale_that_is_on_goes_once_it_is_known_to_be_none(db, run, stored, go):
+    run(listing(1, "Merch", days=-1), listing(2, "Show", days=-1))
+    db.query(EventOccurrence).update({"end_datetime": NOON + timedelta(days=90)})
+    go(stored(1))
+    # The second is in no feed any more, because it is over.
+    run(no_events=[1])
+    run(no_events=[1], made=1)
+    assert [event.title for event in db.query(Event)] == ["Show"]
+    assert db.query(Cancellation).count() == 0
 
 
 def test_dates_of_a_series_move_one_by_one(db, run, stored, go, goes_to):

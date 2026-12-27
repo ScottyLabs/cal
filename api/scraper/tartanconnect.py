@@ -179,6 +179,7 @@ def save(db: Session, run: AgentRun, found: tuple[list[dict], Feed]) -> None:
     categories = ensure_categories(db, set(org_ids.values()), "TartanConnect")
     filed = [post for post in feed.posts if post.group in org_ids]
     unfiled = {post.url for post in feed.posts if post not in filed}
+    no_events = feed.urls - {post.url for post in feed.posts}
     # Another feed has to say it too before an event is gone: this one can be days old, and it left out some that were still on.
     db.execute(
         update(Event)
@@ -207,6 +208,7 @@ def save(db: Session, run: AgentRun, found: tuple[list[dict], Feed]) -> None:
             identity,
         ),
         unsure=is_unsure,
+        no_event=lambda row: row.source_url in no_events,
         rank=rank(TARTANCONNECT),
     )
 
