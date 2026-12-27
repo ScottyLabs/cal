@@ -1,7 +1,6 @@
 """The calendars that a host has linked, whose events are copied and kept up to date."""
 
 import threading
-from datetime import datetime, timezone
 
 from flask import Blueprint, abort, current_app, g, jsonify
 from itsdangerous import BadSignature, URLSafeSerializer
@@ -12,6 +11,7 @@ from app.api.request import body, one_at_a_time
 from app.errors.ical import ICalFetchError
 from app.models.cancellation import remember_canceled
 from app.models.models import CalendarSource, Category, Event
+from app.models.organization import default_category_id
 from app.services import ical
 from app.services.calendar_sync import import_calendar, next_sync, read_link
 from app.services.course_page import OtherSemester
@@ -40,12 +40,18 @@ def _find(db, org_id: int, source_id: int) -> CalendarSource:
 
 
 def _new_link(db, org_id: int) -> tuple[str, int]:
-    """The `url` and `category_id` that someone wants to link, if they may. Whole calendars are for clubs and courses: people add their own events one by one, a few a day."""
+    """The `url` that someone wants to link, and its `category_id` or the first one, if they may. Whole calendars are for clubs and courses: people add their own events one by one, a few a day."""
     data = body()
     url, category_id = data.get("url"), data.get("category_id")
-    if not isinstance(url, str) or not url or not isinstance(category_id, int):
-        abort(400, "Missing url or category_id")
+    if not isinstance(url, str) or not url:
+        abort(400, "Missing url")
+    if not isinstance(category_id, int | None):
+        abort(400, "category_id must be an integer")
     org = find_org(db, org_id)
+    if category_id is None:
+        if not is_org_member(db, org_id):
+            abort(403)
+        category_id = default_category_id(db, org_id, me())
     category = db.get(Category, category_id)
     if not category or category.org_id != org_id:
         abort(400, "Category does not belong to that org")
@@ -126,7 +132,7 @@ def preview_calendar(org_id: int):
 
 @calendars_bp.post("/organizations/<int:org_id>/calendars")
 def link_calendar(org_id: int):
-    """Starts copying its events, see get_calendar for how that goes. One that is linked already is copied again."""
+    """Starts copying its events, see get_calendar for how that goes. One that is linked already is copied again, and shown again if it was switched off."""
     db = g.db
     url, category_id = _new_link(db, org_id)
     org = find_org(db, org_id)
@@ -161,20 +167,6 @@ def get_calendar(org_id: int, source_id: int):
     source = _find(db, org_id, source_id)
     events = db.query(Event).filter_by(calendar_source_id=source_id).count()
     return jsonify({"status": source.last_sync_status, "events": events})
-
-
-@calendars_bp.patch("/organizations/<int:org_id>/calendars/<int:source_id>")
-def switch_calendar(org_id: int, source_id: int):
-    """`active` says whether its events are shown."""
-    db = g.db
-    source = _find(db, org_id, source_id)
-    active = body().get("active")
-    if not isinstance(active, bool):
-        abort(400, "active must be true or false")
-    source.active = active
-    source.updated_at = datetime.now(timezone.utc)
-    db.commit()
-    return jsonify({"active": active})
 
 
 @calendars_bp.delete("/organizations/<int:org_id>/calendars/<int:source_id>")

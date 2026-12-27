@@ -32,12 +32,10 @@ def test_body_without_a_json_content_type(client, world, bearer):
     assert resp.status_code == 400
 
 
-@pytest.mark.parametrize(
-    "link", [{}, {"url": "https://x.test/a.ics"}, {"category_id": 1}, {"url": 5}]
-)
-def test_a_link_needs_an_address_and_a_category(client, world, bearer, link):
+@pytest.mark.parametrize("link", [{}, {"category_id": 1}, {"url": 5}])
+def test_a_link_needs_an_address(client, world, bearer, link):
     path = f"/api/organizations/{world['org1']}/calendars"
     resp = client.post(path, json=link, headers=bearer(**BOB))
 
     assert resp.status_code == 400
-    assert resp.get_json() == {"error": "Missing url or category_id"}
+    assert resp.get_json() == {"error": "Missing url"}

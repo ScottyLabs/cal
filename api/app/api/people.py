@@ -5,7 +5,7 @@ from flask import Blueprint, abort, g, jsonify
 from app.api.organizations import find_org
 from app.api.request import body
 from app.models.models import Admin, Category, User
-from app.models.user import andrew_id_of, get_user_by_email
+from app.models.user import andrew_id_of, get_user_by_email, name_of
 from app.utils.auth import (
     CMU_EMAIL_DOMAINS,
     ORG_ROLES,
@@ -63,6 +63,7 @@ def get_people(org_id: int):
         [
             {
                 "user_id": admin.user_id,
+                "name": name_of(user),
                 "andrew_id": andrew_id_of(user),
                 "role": admin.role,
                 "category_id": admin.category_id,

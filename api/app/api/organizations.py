@@ -1,25 +1,26 @@
-"""One host, a club, course or person: its page and what its people manage."""
+"""One host, a club, course or person: its page and what it says."""
 
 import re
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 
 from flask import Blueprint, abort, g, jsonify, request
-from sqlalchemy import or_, select
+from sqlalchemy import func, or_, select
 
 from app.api.request import body, day_arg
 from app.models.cancellation import remember_canceled
 from app.models.claim import host_standing
 from app.models.free_times import free_times
-from app.models.going import how_events_repeat
+from app.models.going import how_events_repeat, load_answers
 from app.models.models import (
+    Admin,
     CalendarSource,
-    Category,
     Event,
     EventOccurrence,
     Organization,
     RecurrenceRule,
+    Schedule,
+    ScheduleOrg,
 )
-from app.models.schedule_sections import IS_CLASS
 from app.models.series import group_series
 from app.models.topics import is_for_everyone
 from app.utils.auth import (
@@ -45,69 +46,6 @@ def find_org(db, org_id: int) -> Organization:
     if not org:
         abort(404, "Organization not found")
     return org
-
-
-@orgs_bp.get("/organizations/<int:org_id>")
-@public
-def get_organization(org_id: int):
-    """What its managers see: the categories, and the dates of the events in each"""
-    db = g.db
-    org = find_org(db, org_id)
-    categories = (
-        db.query(Category.id, Category.name)
-        .filter(Category.org_id == org_id)
-        .order_by(Category.id)
-        .all()
-    )
-    events = {name: [] for _, name in categories}
-    rows = (
-        db.query(
-            EventOccurrence,
-            Event.event_timezone,
-            Category.name,
-            or_(Event.source_url.isnot(None), Event.calendar_source_id.isnot(None)),
-            IS_CLASS,
-        )
-        .join(Event, EventOccurrence.event_id == Event.id)
-        .join(Category, Event.category_id == Category.id)
-        .outerjoin(CalendarSource, Event.calendar_source_id == CalendarSource.id)
-        .filter(
-            Event.org_id == org_id,
-            or_(Event.calendar_source_id.is_(None), CalendarSource.active),
-            listed_for(current_user()),
-        )
-        .order_by(EventOccurrence.start_datetime, EventOccurrence.id)
-    )
-    for date, event_timezone, category, is_imported, is_class in rows:
-        events[category].append(
-            {
-                "id": date.id,
-                "title": date.title,
-                "description": date.description,
-                "start_datetime": date.start_datetime.isoformat(),
-                "end_datetime": date.end_datetime.isoformat(),
-                "location": date.location,
-                "is_all_day": date.is_all_day,
-                "event_timezone": event_timezone,
-                "is_imported": is_imported,
-                "is_class": is_class,
-                "recurrence": date.recurrence.name if date.recurrence else None,
-                "event_id": date.event_id,
-                "org_id": date.org_id,
-                "category_id": date.category_id,
-            }
-        )
-    return jsonify(
-        {
-            "org_id": org.id,
-            "name": org.name,
-            "type": org.type,
-            "description": org.description,
-            "website": org.website,
-            "categories": [{"id": id, "name": name} for id, name in categories],
-            "events": events,
-        }
-    )
 
 
 @orgs_bp.patch("/organizations/<int:org_id>")
@@ -146,9 +84,10 @@ def delete_organization(org_id: int):
 @orgs_bp.get("/organizations/<int:org_id>/summary")
 @public
 def get_summary(org_id: int):
-    """What an org is and what is coming up, or what it held last when nothing is"""
+    """What an org is and what is coming up, or what it held last when nothing is. Its own people get both, with events that are only for people with the link, and how many go to each."""
     db = g.db
     org = find_org(db, org_id)
+    admin = org_admin_record(db, org_id)
     now = datetime.now(timezone.utc)
     rows = (
         db.query(
@@ -163,6 +102,8 @@ def get_summary(org_id: int):
             Event.event_timezone,
             Event.guest_list,
             Event.is_listed,
+            Event.category_id,
+            Event.spots,
             Event.poster,
             Event.picture,
             RecurrenceRule.frequency,
@@ -174,13 +115,15 @@ def get_summary(org_id: int):
         .filter(
             EventOccurrence.org_id == org_id,
             or_(Event.calendar_source_id.is_(None), CalendarSource.active),
-            listed_for(),
+            listed_for(current_user()),
             EventOccurrence.end_datetime >= now - RECENT,
         )
         .order_by(EventOccurrence.start_datetime, EventOccurrence.id)
         .all()
     )
     upcoming, past = group_series(rows, how_events_repeat(db, rows), now)
+    if admin:
+        _count_going(db, rows, admin, upcoming)
     on_tartanconnect = (org.join_url or "").startswith(TARTANCONNECT_URL)
     return jsonify(
         {
@@ -195,9 +138,46 @@ def get_summary(org_id: int):
             "logo": org.logo_url,
             "is_open": any(is_for_everyone(row.description) for row in rows),
             "upcoming": upcoming,
-            "past": [] if upcoming else past,
+            "past": past if admin or not upcoming else [],
+            "followers": _count_followers(db, org_id) if admin else None,
         }
     )
+
+
+def _count_going(db, rows, admin: Admin, upcoming: list[dict]) -> None:
+    """Adds to each of them how many go on its next date, wait for a spot, and could. Not outside the category of someone who runs only that."""
+    events = {
+        row.event_id: row
+        for row in rows
+        if admin.category_id in (None, row.category_id)
+    }
+    in_line = load_answers(db, [series["event_id"] for series in upcoming])
+    for series in upcoming:
+        if not (event := events.get(series["event_id"])):
+            continue
+        day = date.fromisoformat(series["day"]) if event.frequency else None
+        people = len(in_line(event.event_id, day))
+        going = min(people, event.spots or people)
+        series["people"] = {
+            "going": going,
+            "waiting": people - going,
+            "spots": event.spots,
+            "is_listed": event.is_listed,
+        }
+
+
+def _count_followers(db, org_id: int) -> int:
+    """In their newest schedule: everyone has one for each semester."""
+    newest = select(func.max(Schedule.id)).where(Schedule.semester.isnot(None))
+    followers = (
+        select(func.count())
+        .select_from(ScheduleOrg)
+        .where(
+            ScheduleOrg.org_id == org_id,
+            ScheduleOrg.schedule_id.in_(newest.group_by(Schedule.user_id)),
+        )
+    )
+    return db.scalar(followers)
 
 
 @orgs_bp.get("/organizations/<int:org_id>/free-times")
@@ -211,34 +191,3 @@ def get_free_times(org_id: int):
     if admin is None or admin.role not in ORG_ROLES:
         abort(403)
     return jsonify(free_times(g.db, org_id, start, minutes))
-
-
-@orgs_bp.post("/organizations/<int:org_id>/categories")
-def create_category(org_id: int):
-    db = g.db
-    if not can_manage_org(db, org_id):
-        abort(403)
-    find_org(db, org_id)
-    name = body().get("name")
-    if not isinstance(name, str) or not name.strip():
-        abort(400, "Missing category name")
-    category = Category(org_id=org_id, name=name.strip())
-    db.add(category)
-    db.commit()
-    return jsonify({"category_id": category.id}), 201
-
-
-@orgs_bp.delete("/organizations/<int:org_id>/categories/<int:category_id>")
-def delete_category(org_id: int, category_id: int):
-    """With its events, linked calendars and the people who only had this one."""
-    db = g.db
-    if not can_manage_org(db, org_id):
-        abort(403)
-    events = select(Event.id).where(
-        Event.category_id == category_id, Event.org_id == org_id
-    )
-    remember_canceled(db, db.scalars(events))
-    if not db.query(Category).filter_by(id=category_id, org_id=org_id).delete():
-        abort(404, "Category not found")
-    db.commit()
-    return "", 204

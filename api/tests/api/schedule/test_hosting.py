@@ -7,6 +7,7 @@ import pytest
 from app.api.events import OWN_EVENTS_PER_DAY
 from app.models.models import (
     Admin,
+    CalendarSource,
     Category,
     Event,
     GoingDate,
@@ -627,8 +628,8 @@ def test_an_event_of_a_calendar_that_was_switched_off_has_no_page(
     db.commit()
     assert api("GET", f"/events/{event_id}/page").status_code == 200
 
-    calendar = f"/organizations/{world['org1']}/calendars/{world['cs1']}"
-    assert api("PATCH", calendar, BOB, active=False).status_code == 200
+    db.get(CalendarSource, world["cs1"]).active = False
+    db.commit()
 
     assert api("GET", f"/events/{event_id}/page").status_code == 404
 

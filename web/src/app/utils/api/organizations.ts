@@ -1,13 +1,5 @@
 import { api, apiGet, apiPost, apiPatch, apiDelete } from "./api";
-import {
-  AdminInOrg,
-  ClubListing,
-  CourseDirectory,
-  CourseSummary,
-  Org,
-  OrgSummary,
-  Organization,
-} from "../types";
+import { AdminInOrg, ClubListing, CourseDirectory, CourseSummary, Org, OrgSummary } from "../types";
 
 export const getClubDirectory = () => apiGet<ClubListing[]>("/clubs");
 
@@ -31,13 +23,13 @@ export const getFreeTimes = async (orgId: number, start: string, minutes: number
 /** How many courses and clubs there are to look through. */
 export const getCounts = () => apiGet<{ courses: number; clubs: number }>("/counts");
 
-/** The clubs and courses that the person helps to run, by name. */
 /** What its page says about it. Empty is none. */
 export const updateOrganization = (
   orgId: number,
   about: { description: string; website: string },
 ) => apiPatch(`/organizations/${orgId}`, about);
 
+/** The clubs and courses that the person helps to run, by name. */
 export const getMyOrganizations = () => apiGet<Org[]>("/me/organizations");
 
 export const addOrgToSchedule = (scheduleId: number, orgId: number) =>
@@ -49,11 +41,6 @@ export const removeOrgFromSchedule = (scheduleId: number, orgId: number) =>
 export const getCourseNames = () => apiGet<{ id: number; name: string }[]>("/courses/names");
 
 export const getPeople = (orgId: number) => apiGet<AdminInOrg[]>(`/organizations/${orgId}/people`);
-
-// Fetch a single organization's data with categories and events
-export const getOrganizationData = async (orgId: number): Promise<Organization> => {
-  return apiGet<Organization>(`/organizations/${orgId}`);
-};
 
 export const getOrgSummary = (orgId: string) =>
   apiGet<OrgSummary>(`/organizations/${encodeURIComponent(orgId)}/summary`);
@@ -118,11 +105,5 @@ export const updatePerson = (
 
 export const removePerson = (orgId: number, userId: number) =>
   apiDelete(`/organizations/${orgId}/people/${userId}`);
-
-export const createCategory = (orgId: number, name: string) =>
-  apiPost<{ category_id: number }>(`/organizations/${orgId}/categories`, { name });
-
-export const deleteCategory = (orgId: number, categoryId: number) =>
-  apiDelete(`/organizations/${orgId}/categories/${categoryId}`);
 
 export const deleteOrganization = (orgId: number) => apiDelete(`/organizations/${orgId}`);

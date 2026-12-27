@@ -24,8 +24,6 @@ MUTATING_ROUTES = [
     ("POST", "/api/google/sync", {}),
     ("POST", "/api/google/calendar/events/bulk", {"calendarIds": []}),
     # organizations.py
-    ("POST", "/api/organizations/{org1}/categories", {"name": "x"}),
-    ("DELETE", "/api/organizations/{org1}/categories/{cat1}", None),
     ("DELETE", "/api/organizations/{org1}", None),
     # people.py
     ("POST", "/api/organizations/{org1}/people", {"emails": [ALICE["email"]]}),
@@ -34,7 +32,6 @@ MUTATING_ROUTES = [
     # calendars.py
     ("POST", "/api/organizations/{org1}/calendars", LINK),
     ("POST", "/api/organizations/{org1}/calendars/preview", LINK),
-    ("PATCH", "/api/organizations/{org1}/calendars/{cs1}", {"active": False}),
     ("DELETE", "/api/organizations/{org1}/calendars/{cs1}", None),
     # schedules.py and me.py
     ("GET", "/api/schedule", None),
@@ -126,9 +123,7 @@ def test_user_without_a_role_gets_403(client, world, db, bearer, method, path, b
     [
         ("DELETE", "/api/events/{ev2}", None),
         ("PATCH", "/api/events/{ev2}", {"title": "x"}),
-        ("POST", "/api/organizations/{org2}/categories", {"name": "x"}),
         ("DELETE", "/api/organizations/{org2}", None),
-        ("PATCH", "/api/organizations/{org2}/calendars/{cs2}", {"active": False}),
         ("GET", "/api/organizations/{org2}/calendars", None),
         ("POST", "/api/organizations/{org2}/people", {"emails": [ALICE["email"]]}),
         # An org1 calendar addressed through org2's path.
@@ -149,7 +144,6 @@ def test_org_admin_can_manage_own_org(client, world, db, bearer):
     h = bearer(**BOB)
     for method, path, body, status in (
         ("PATCH", "/api/events/{ev1}", {"title": "Renamed"}, 200),
-        ("PATCH", "/api/organizations/{org1}/calendars/{cs1}", {"active": False}, 200),
         ("GET", "/api/organizations/{org1}/people", None, 200),
         (
             "POST",
@@ -163,7 +157,6 @@ def test_org_admin_can_manage_own_org(client, world, db, bearer):
         assert response.status_code == status, (path, response.get_json())
     db.expire_all()
     assert db.get(Event, world["ev1"]) is None
-    assert db.get(CalendarSource, world["cs1"]).active is False
     assert db.query(Admin).filter_by(user_id=world["alice"], org_id=world["org1"]).one()
 
 
@@ -217,7 +210,6 @@ def test_scoped_admin_limited_to_their_category(client, world, db, bearer):
             "/api/organizations/{org1}/people/{carol}",
             {"category_id": None, "role": "manager"},
         ),
-        ("POST", "/api/organizations/{org1}/categories", {"name": "x"}),
         ("DELETE", "/api/organizations/{org1}", None),
     ]:
         resp = _call(client, world, method, path, body, h)

@@ -556,7 +556,6 @@ def test_an_unlisted_event_is_on_no_list(app, client, api, bearer, db, unlisted)
         "campus.clubs",
         "campus.course",
         "feeds.get_feed",
-        "organizations.get_organization",
         "organizations.get_summary",
         "search.search",
     } <= asked
@@ -572,7 +571,6 @@ def test_those_same_lists_have_it_when_it_is_listed(client, db, unlisted):
         "/events/next",
         "/clubs",
         "/search?term=soiree",
-        f"/organizations/{club}",
         f"/organizations/{club}/summary",
         "/courses/15122",
     )
@@ -581,6 +579,27 @@ def test_those_same_lists_have_it_when_it_is_listed(client, db, unlisted):
         db.commit()
         for path in paths:
             assert (SECRET in client.get(f"/api{path}").text) is listed, path
+
+
+def test_the_page_of_a_club_tells_its_people_how_many_go(api, hosted, go, world, db):
+    """One person going is too few to say to others, and a way to know who."""
+    title = "Dinner"
+    event_id = hosted(org_id=world["org1"], title=title, guest_list=True, spots=1)
+    scoped = db.get(Admin, (world["carol"], world["org1"]))
+    scoped.category_id = world["cat1b"]
+    db.commit()
+    go(ALICE, event_id, guest_list=True)
+    go(CAROL, event_id, guest_list=True)
+
+    def people(user):
+        page = api("GET", f"/organizations/{world['org1']}/summary", user).json
+        [series] = [s for s in page["upcoming"] if s["title"] == title]
+        return series.get("people"), page["followers"]
+
+    full = {"going": 1, "waiting": 1, "spots": 1, "is_listed": True}
+    assert people(BOB) == (full, 0)
+    assert people(CAROL) == (None, 0)
+    assert people(ALICE) == people(SITE_ADMIN) == (None, None)
 
 
 def test_who_goes_or_hosts_has_an_unlisted_event(
@@ -597,7 +616,7 @@ def test_who_goes_or_hosts_has_an_unlisted_event(
     db.commit()
     assert sessions(first, BOB) == {day: (False, False)}
     assert sessions(first, CAROL) == sessions(first, ALICE) == {}
-    names = api("GET", f"/organizations/{world['org1']}", BOB).text
+    names = api("GET", f"/organizations/{world['org1']}/summary", BOB).text
     assert '"One"' in names
 
     go(ALICE, first)

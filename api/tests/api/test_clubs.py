@@ -190,6 +190,7 @@ def test_a_page_has_what_the_club_is_and_how_to_join(summary, club, db):
         "claimed": False,
         "declined": False,
         "is_open": False,
+        "followers": None,
         "logo": "https://logo.test",
         "upcoming": [],
         "past": [],

@@ -12,7 +12,7 @@ const config = {
     "/events/\\[id\\]/poster": ["./src/app/fonts/Archivo-Poster.ttf"],
     "/places/\\[code\\]/map.png": ["./src/app/fonts/Archivo-Poster.ttf"],
   },
-  // Links from before the calendar had its three lists.
+  // Links from before the calendar had its three lists, and from before a page was managed in its place.
   redirects: async () => [
     {
       source: "/explore",
@@ -22,6 +22,12 @@ const config = {
     },
     { source: "/explore", destination: "/events", permanent: true },
     { source: "/orgs/:id", destination: "/clubs/:id", permanent: true },
+    {
+      source: "/manager",
+      has: [{ type: "query", key: "org", value: "(?<org>\\d+)" }],
+      destination: "/clubs/:org?open=manage-:org",
+      permanent: true,
+    },
   ],
 };
 

@@ -220,6 +220,43 @@ describe("the page", () => {
   });
 });
 
+describe("for its own people", () => {
+  const people = { going: 3, waiting: 0, spots: null, is_listed: true };
+  const dinner = (title: string, more: Partial<NonNullable<Series["people"]>> = {}) =>
+    series(title, "2026-12-28T22:00:00Z", { people: { ...people, ...more } });
+  const notes = (name: RegExp) =>
+    screen.getAllByRole("link", { name }).map((poster) => poster.getAttribute("aria-label"));
+
+  it("says how many go under each poster, and starts a new event for it", async () => {
+    const upcoming = [
+      dinner("Dinner"),
+      dinner("Dinner 2", { going: 40, waiting: 6, spots: 40 }),
+      dinner("Dinner 3", { going: 0, is_listed: false }),
+    ];
+    open(clubOf({ yours: true, followers: 214, upcoming }), { size: "page" });
+    expect(await screen.findByText("214 followers")).toBeInTheDocument();
+    expect(notes(/^Dinner.* 5 PM, /).map((name) => name!.split("5 PM, ")[1])).toEqual([
+      "3 going",
+      "40 of 40, 6 waiting",
+      "Nobody yet, link only",
+    ]);
+    expect(await button("Manage")).toBeInTheDocument();
+    fireEvent.click(await button("New event"));
+    expect(window.location.search).toBe("?open=draft");
+  });
+
+  it("shows no trace of it to anyone else", async () => {
+    open(clubOf({ upcoming: [folding()] }), { size: "page" });
+    await screen.findByRole("heading", { level: 1 });
+    for (const name of ["Manage", "New event"]) {
+      expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();
+    }
+    expect(screen.queryByText(/follower|going|Nobody/)).not.toBeInTheDocument();
+  });
+});
+
+const folding = () => weekly("2026-12-28T22:00:00Z");
+
 describe("the address", () => {
   const course = clubOf({ type: "COURSE", name: "15-122 Principles of Imperative Computation" });
 

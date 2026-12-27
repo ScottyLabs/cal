@@ -1,28 +1,36 @@
 import { useCallback, useEffect, useState } from "react";
-import Button from "@components/ui/Button";
-import { useRecountRequests } from "@components/frame/Account";
-import { LoadError } from "@components/ui/States";
 import { useToast } from "~/context/ToastContext";
-import { type Claim, decideClaim, getClaims, refusal } from "../utils/api/claims";
-import { Rows } from "./parts";
+import { type Claim, decideClaim, getClaims, refusal } from "../../utils/api/claims";
+import { useAccountReload } from "../frame/Account";
+import Part from "../host/Part";
+import Button from "../ui/Button";
+import { LoadError } from "../ui/States";
+import Rows from "./Rows";
+
+type Props = {
+  /** Only those for this course or club. */
+  hostId?: number;
+  onDecided?: () => void;
+};
 
 /** The people who ask to run a course or club, or to add a club. Takes no space when there are none. */
-export default function Requests({ onApproved }: { onApproved: () => void }) {
+export default function Requests({ hostId, onDecided }: Props) {
   const [claims, setClaims] = useState<Claim[]>([]);
   const [failed, setFailed] = useState(false);
   const [deciding, setDeciding] = useState<number | null>(null);
   const toast = useToast();
-  const recount = useRecountRequests();
+  const reloadAccount = useAccountReload();
 
   const load = useCallback(async () => {
     try {
-      setClaims(await getClaims());
+      const all = await getClaims();
+      setClaims(all.filter(({ org_id }) => hostId === undefined || org_id === hostId));
       setFailed(false);
     } catch (err) {
       console.error("Failed to load requests:", err);
       setFailed(true);
     }
-  }, []);
+  }, [hostId]);
 
   useEffect(() => void load(), [load]);
 
@@ -30,19 +38,18 @@ export default function Requests({ onApproved }: { onApproved: () => void }) {
     setDeciding(claim.id);
     try {
       await decideClaim(claim.id, approve);
-      if (approve) onApproved();
     } catch (err) {
       toast({ message: refusal(err, "Couldn't save your answer. Try again.").error });
     }
     await load();
-    recount();
+    reloadAccount();
+    onDecided?.();
     setDeciding(null);
   };
 
   if (claims.length === 0 && !failed) return null;
   return (
-    <section className="mb-10 max-w-3xl">
-      <h2 className="heading mb-2.5">Requests</h2>
+    <Part title="Requests">
       {failed && <LoadError onRetry={() => void load()}>Couldn't load requests.</LoadError>}
       <Rows>
         {claims.map((claim) => {
@@ -50,12 +57,14 @@ export default function Requests({ onApproved }: { onApproved: () => void }) {
           return (
             <li key={claim.id} className="flex flex-wrap items-center gap-x-4 gap-y-2.5 py-3">
               <div className="min-w-0 flex-[1_1_12rem] break-words">
-                <p className="font-semibold">
-                  {claim.host}
-                  {claim.org_id === null && (
-                    <span className="font-normal text-muted"> (new club)</span>
-                  )}
-                </p>
+                {hostId === undefined && (
+                  <p className="font-semibold">
+                    {claim.host}
+                    {claim.org_id === null && (
+                      <span className="font-normal text-muted"> (new club)</span>
+                    )}
+                  </p>
+                )}
                 <p>{claim.note}</p>
                 <p className="text-muted">
                   {claim.name && `${claim.name}, `}
@@ -85,6 +94,6 @@ export default function Requests({ onApproved }: { onApproved: () => void }) {
           );
         })}
       </Rows>
-    </section>
+    </Part>
   );
 }

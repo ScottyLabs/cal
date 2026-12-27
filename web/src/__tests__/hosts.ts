@@ -76,6 +76,7 @@ export const clubOf = (rest: Partial<OrgSummary> = {}): OrgSummary => ({
   is_open: false,
   upcoming: [],
   past: [],
+  followers: null,
   ...rest,
 });
 

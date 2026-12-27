@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import AddClub from "../app/components/AddClub";
 import HostStatus from "../app/components/HostStatus";
-import Requests from "../app/manager/Requests";
+import Requests from "../app/components/manage/Requests";
 import { api, ApiError } from "../app/utils/api/api";
 import type { Claim } from "../app/utils/api/claims";
 import type { HostStanding } from "../app/utils/types";
@@ -61,12 +61,12 @@ describe("who runs a host", () => {
     expect(container).toHaveTextContent(/^Are you course staff\?$/);
   });
 
-  it("leads the people who run it to the manager", () => {
+  it("leads the people who run it to what they can change", () => {
     const { container } = render(show({ managed: true, yours: true }));
     expect(container).toHaveTextContent(/^Manage club$/);
     expect(screen.getByRole("link", { name: "Manage club" })).toHaveAttribute(
       "href",
-      "/manager?org=4",
+      "/clubs/4?open=manage-4",
     );
   });
 
@@ -177,16 +177,16 @@ describe("requests", () => {
     note: "president",
   };
   const added: Claim = { ...claim, id: 2, org_id: null, host: "Robotics Club", name: null };
-  const onApproved = vi.fn();
+  let hostId: number | undefined;
+  beforeEach(() => void (hostId = undefined));
 
   function open(...answers: (Claim[] | Error)[]) {
-    onApproved.mockReset();
     const get = vi.spyOn(api, "get");
     for (const answer of answers) {
       if (answer instanceof Error) get.mockRejectedValueOnce(answer);
       else get.mockResolvedValueOnce({ data: answer });
     }
-    return render(<Requests onApproved={onApproved} />, { wrapper: ToastProvider });
+    return render(<Requests hostId={hostId} />, { wrapper: ToastProvider });
   }
 
   it("say who asks, as what, and for which club", async () => {
@@ -198,6 +198,14 @@ describe("requests", () => {
     ]);
   });
 
+  it("are beside the page of a club only those for it", async () => {
+    hostId = 4;
+    open([claim, added]);
+    const [row, ...others] = await screen.findAllByRole("listitem");
+    expect(row!.querySelector("div")).toHaveTextContent(/^presidentAda Lee, ada@andrew.cmu.edu$/);
+    expect(others).toEqual([]);
+  });
+
   it("go away once decided", async () => {
     const { container } = open([claim, added], [added], []);
     fireEvent.click(
@@ -205,14 +213,12 @@ describe("requests", () => {
     );
     await waitFor(() => expect(screen.getAllByRole("listitem")).toHaveLength(1));
     expect(post).toHaveBeenLastCalledWith("/claims/1", { approve: true });
-    expect(onApproved).toHaveBeenCalledOnce();
 
     const decline = button("Decline ada@andrew.cmu.edu for Robotics Club");
     await waitFor(() => expect(decline).toBeEnabled());
     fireEvent.click(decline);
     await waitFor(() => expect(container).not.toHaveTextContent("Requests"));
     expect(post).toHaveBeenLastCalledWith("/claims/2", { approve: false });
-    expect(onApproved).toHaveBeenCalledOnce();
   });
 
   it("say why one could not be approved", async () => {
@@ -220,7 +226,6 @@ describe("requests", () => {
     post.mockRejectedValueOnce(refuse(409, { error: "Robotics Club is already on CMU Cal" }));
     fireEvent.click(await screen.findByRole("button", { name: /^Approve/ }));
     expect(await screen.findByText("Robotics Club is already on CMU Cal")).toBeInTheDocument();
-    expect(onApproved).not.toHaveBeenCalled();
   });
 
   it("offer another try when they do not load", async () => {

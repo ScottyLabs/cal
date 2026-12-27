@@ -84,21 +84,14 @@ def patch(client, bearer):
 
 
 @pytest.fixture
-def shown(client, world):
-    """What the org page and the calendar show: (local start, minutes, title, location)."""
+def shown(db):
+    """Its dates: (local start, minutes, title, location)."""
 
     def _shown(event_id, tz=NY):
-        events = client.get(f"/api/organizations/{world['org1']}").get_json()["events"]
+        db.expire_all()
         rows = [
-            (
-                datetime.fromisoformat(o["start_datetime"]).astimezone(tz),
-                datetime.fromisoformat(o["end_datetime"]),
-                o["title"],
-                o["location"],
-            )
-            for occurrences in events.values()
-            for o in occurrences
-            if o["event_id"] == event_id
+            (o.start_datetime.astimezone(tz), o.end_datetime, o.title, o.location)
+            for o in db.query(EventOccurrence).filter_by(event_id=event_id)
         ]
         return [
             (s.strftime("%m-%d %H:%M"), (e - s).seconds // 60, title, location)
