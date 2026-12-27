@@ -44,7 +44,7 @@ export async function GET(request: NextRequest, { params }: Context) {
     {
       ...(isUpright ? UPRIGHT : { width: 1200, height: 630 }),
       fonts: [{ name: "Archivo", data: font, weight: 800 }],
-      headers: { "Cache-Control": "public, max-age=3600" },
+      headers: { "Cache-Control": "public, max-age=60" },
     },
   );
 }

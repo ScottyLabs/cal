@@ -3,11 +3,11 @@ import type { PlanAbout } from "~/app/utils/api/plans";
 import { fromLinkId } from "~/app/utils/open";
 import type { ClassPage, EventPage } from "~/app/utils/types";
 
-/** What the API says to anyone, for the preview of a link. Nothing when it cannot be had soon: the page itself then says why. */
+/** What the API says to anyone, for the preview of a link and for a poster on paper, so always as it is now. Nothing when it cannot be had soon: the page itself then says why. */
 async function read<T>(path: string): Promise<T | undefined> {
   try {
     const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}${path}`, {
-      next: { revalidate: 60 },
+      cache: "no-store",
       signal: AbortSignal.timeout(3000),
     });
     return response.ok ? ((await response.json()) as T) : undefined;
