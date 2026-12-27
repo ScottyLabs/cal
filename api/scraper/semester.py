@@ -45,7 +45,7 @@ class AcademicCalendar:
 
 
 # Every campus not listed follows Pittsburgh. A break runs through the weekend before classes resume. Sources, linked from https://www.cmu.edu/hub/calendar/:
-# - Pittsburgh: https://www.cmu.edu/hub/calendar/docs/2627-academic-calendar.pdf
+# - Pittsburgh: https://www.cmu.edu/hub/calendar/docs/2627-academic-calendar.pdf and 2728-academic-calendar.pdf
 # - Heinz: https://www.heinz.cmu.edu/heinz-shared/_files/img/current-students/heinz-college-academic-calendar-summary-2026-2027.pdf
 # - Qatar: https://www.qatar.cmu.edu/wp-content/uploads/2026/08/CMUQ-2026-2027-Academic-Calendar_19Aug2026.pdf
 # - Rwanda: https://www.africa.engineering.cmu.edu/_files/documents/academics/academic-calendar-list-view.pdf
@@ -119,7 +119,32 @@ CALENDARS = {
             | _days(date(2027, 4, 7), date(2027, 4, 13)),  # Genocide memorial week
         ),
     },
+    # Heinz, Qatar and Rwanda have not published these yet (December 2026).
+    "Fall_27": {
+        PITTSBURGH: AcademicCalendar(
+            first_day=date(2027, 8, 23),
+            last_day=date(2027, 12, 3),
+            early_mini_end=date(2027, 10, 8),
+            late_mini_start=date(2027, 10, 18),
+            no_class=frozenset({date(2027, 9, 6)})  # Labor Day
+            | _days(date(2027, 10, 11), date(2027, 10, 17))  # Fall Break
+            | _days(date(2027, 11, 24), date(2027, 11, 28)),  # Thanksgiving
+            no_daytime_class=frozenset({date(2027, 11, 2)}),  # Democracy Day
+        ),
+    },
+    "Spring_28": {
+        PITTSBURGH: AcademicCalendar(
+            first_day=date(2028, 1, 18),
+            last_day=date(2028, 4, 28),
+            early_mini_end=date(2028, 3, 3),
+            late_mini_start=date(2028, 3, 13),
+            no_class=_days(date(2028, 3, 6), date(2028, 3, 12))  # Spring Break
+            | _days(date(2028, 4, 6), date(2028, 4, 9)),  # Spring Carnival
+        ),
+    },
 }
+# The campuses with days of their own.
+CAMPUSES = {PITTSBURGH, "Doha, Qatar", "Kigali, Rwanda"}
 
 
 def get_academic_calendar(
@@ -152,6 +177,21 @@ def terms_ahead(today: date) -> list[str]:
     if not terms:
         raise RuntimeError("CALENDARS ends here: add the dates of the next semesters")
     return terms
+
+
+def what_is_missing(today: date) -> list[str]:
+    """What someone has to add to CALENDARS, two months before it is needed."""
+    soon = today + timedelta(days=60)
+    missing = []
+    if all(campuses[PITTSBURGH].last_day < soon for campuses in CALENDARS.values()):
+        missing.append("the next semesters")
+    for label, campuses in CALENDARS.items():
+        first, last = campuses[PITTSBURGH].first_day, campuses[PITTSBURGH].last_day
+        if today <= last and first <= soon:
+            missing += [
+                f"{label} in {campus}" for campus in sorted(CAMPUSES - campuses.keys())
+            ]
+    return missing
 
 
 def has_begun(semester_label: str, today: date) -> bool:

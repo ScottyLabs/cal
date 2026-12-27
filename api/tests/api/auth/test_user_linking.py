@@ -4,6 +4,7 @@ import pytest
 from sqlalchemy import event
 
 from app.models.models import Admin, User
+from tests.api.conftest import SITE_ADMIN
 
 
 def _me(client, bearer, **claims):
@@ -143,3 +144,48 @@ def test_placeholder_linked_by_a_parallel_first_request(
 
     assert resp.status_code == 200
     assert resp.get_json()["id"] == placeholder.id
+
+
+ALIAS = {
+    "sub": "sub-andy",
+    "email": "andrew.carnegie@cmu.edu",
+    "preferred_username": "acarnegi",
+}
+
+
+def _add(client, bearer, org_id):
+    return client.post(
+        f"/api/organizations/{org_id}/people",
+        json={"emails": ["acarnegi@andrew.cmu.edu"], "role": "admin"},
+        headers=bearer(**SITE_ADMIN),
+    )
+
+
+def _runs(client, bearer):
+    orgs = client.get("/api/me/organizations", headers=bearer(**ALIAS)).get_json()
+    return [org["id"] for org in orgs]
+
+
+def test_someone_with_an_alias_is_added_by_their_andrew_id(client, bearer, org_factory):
+    org = org_factory(name="KGB")
+    # They signed in before.
+    assert _runs(client, bearer) == []
+    assert _add(client, bearer, org.id).status_code == 201
+    assert _runs(client, bearer) == [org.id]
+    people = client.get(
+        f"/api/organizations/{org.id}/people", headers=bearer(**ALIAS)
+    ).get_json()
+    assert [person["andrew_id"] for person in people] == ["acarnegi"]
+
+
+def test_access_that_went_to_a_second_account_is_theirs(
+    db, client, bearer, org_factory, user_factory, admin_factory
+):
+    # As it was before Andrew IDs were kept.
+    user_factory(email="andrew.carnegie@cmu.edu", oidc_sub="sub-andy")
+    other = user_factory(email="acarnegi@andrew.cmu.edu")
+    org = org_factory(name="KGB")
+    admin_factory(user=other, org=org)
+    db.commit()
+    assert _runs(client, bearer) == [org.id]
+    assert _runs(client, bearer) == [org.id]

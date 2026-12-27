@@ -18,7 +18,9 @@ export default function Panel({ label, children }: Props) {
     // Something to write in has it already.
     if (!panel.current?.contains(opener)) panel.current?.focus({ preventScroll: true });
     return () => {
-      if (opener?.isConnected) opener.focus({ preventScroll: true });
+      // Someone who has gone on to something else stays there.
+      const isLost = !document.activeElement || document.activeElement === document.body;
+      if (isLost && opener?.isConnected) opener.focus({ preventScroll: true });
     };
   }, []);
 
@@ -42,7 +44,7 @@ export default function Panel({ label, children }: Props) {
         variant="faint"
         size="icon"
         aria-label="Close"
-        className="absolute right-2 top-2.5 z-10"
+        className="absolute right-2 top-2.5 z-10 bg-surface"
         onClick={close}
       >
         <Icon name="close" />

@@ -127,8 +127,9 @@ def fetch_events_for_calendars(credentials, calendar_ids):
     # Google takes "Z" or an offset, not both.
     now = datetime.now(timezone.utc)
     time_min = (now - timedelta(days=90)).isoformat()
-    time_max = (now + timedelta(days=90)).isoformat()
-    all_events = []
+    # A semester from its first day on.
+    time_max = (now + timedelta(days=180)).isoformat()
+    all_events, failed = [], 0
 
     for cal_id in calendar_ids:
         try:
@@ -162,13 +163,14 @@ def fetch_events_for_calendars(credentials, calendar_ids):
                         "start": start.get("dateTime") or start.get("date"),
                         "end": end.get("dateTime") or end.get("date"),
                         "allDay": is_all_day,
+                        "location": event.get("location", ""),
                         "calendarId": cal_id,
                     }
                 )
         except Exception:
             log.exception("Error fetching a Google calendar")
-            continue
-    return all_events
+            failed += 1
+    return all_events, failed
 
 
 def _recurrence_lines(rule, tz, is_all_day, start, skipped_days):

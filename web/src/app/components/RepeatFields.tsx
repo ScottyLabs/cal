@@ -40,8 +40,8 @@ export default function RepeatFields({ repeat, startDate, onChange, error }: Pro
       className={inputClass}
       min={startDate}
       max={lastPossibleDay()}
-      value={untilOf(repeat, startDate)}
-      onChange={(e) => onChange({ ...repeat, until: e.target.value })}
+      value={repeat.goesOn ? "" : untilOf(repeat, startDate)}
+      onChange={(e) => onChange({ ...repeat, until: e.target.value, goesOn: false })}
     />
   );
 
@@ -153,7 +153,9 @@ export default function RepeatFields({ repeat, startDate, onChange, error }: Pro
                   {...control}
                   className={inputClass}
                   value={repeat.ends}
-                  onChange={(e) => onChange({ ...repeat, ends: e.target.value as Repeat["ends"] })}
+                  onChange={(e) =>
+                    onChange({ ...repeat, ends: e.target.value as Repeat["ends"], goesOn: false })
+                  }
                 >
                   <option value="on">On a date</option>
                   <option value="after">After a number of events</option>

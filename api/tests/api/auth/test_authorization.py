@@ -243,3 +243,18 @@ def test_group_claim_must_match_exactly(client, world, bearer):
     h = bearer(**dict(SITE_ADMIN, groups=("/projects/cal", "/projects/cal/admins-x")))
     resp = _call(client, world, "DELETE", "/api/events/{ev2}", None, h)
     assert resp.status_code == 403
+
+
+def test_a_manager_edits_events_but_not_who_runs_the_page(client, world, bearer, db):
+    bob = db.get(Admin, (world["bob"], world["org1"]))
+    bob.role = "manager"
+    db.commit()
+    org, who = f"/api/organizations/{world['org1']}", {"headers": bearer(**BOB)}
+    event = f"/api/events/{world['ev1']}"
+    assert client.patch(event, json={"title": "Chess"}, **who).status_code == 200
+    themselves = f"{org}/people/{world['bob']}"
+    assert client.patch(themselves, json={"role": "admin"}, **who).status_code == 403
+    others = f"{org}/people/{world['carol']}"
+    assert client.delete(others, **who).status_code == 403
+    assert client.delete(org, **who).status_code == 403
+    assert client.get("/api/claims", **who).get_json() == []

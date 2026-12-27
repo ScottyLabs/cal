@@ -3,6 +3,7 @@ import FormModal from "@components/FormModal";
 import Button from "@components/ui/Button";
 import { MenuItem } from "@components/ui/Menu";
 import { useToast } from "~/context/ToastContext";
+import { linkProblem } from "../utils/api/api";
 import { linkCalendar, showCalendar, unlinkCalendar } from "../utils/api/linkedCalendars";
 import type { CalendarSourceType } from "../utils/types";
 import type { SectionProps } from "./ClubManager";
@@ -24,7 +25,8 @@ export default function LinksSection({
     try {
       await request;
     } catch (err) {
-      toast({ message: failure("Couldn't update the calendar. Try again.")(err) });
+      const otherwise = failure("Couldn't update the calendar. Try again.");
+      toast({ message: linkProblem(err) ?? otherwise(err) });
     }
     await reload();
   };
@@ -106,7 +108,7 @@ export default function LinksSection({
         >
           <p>
             {asking.link.event_count > 0 &&
-              `${count(asking.link.event_count, "event")} will be hidden, except for people already going. `}
+              `${count(asking.link.event_count, "event")} will be hidden for everyone, including people already going. `}
             You can turn it back on anytime.
           </p>
         </FormModal>

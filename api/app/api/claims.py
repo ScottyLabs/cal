@@ -102,7 +102,9 @@ def get_claims():
     if not is_site_admin():
         query = query.where(
             Claim.org_id.in_(
-                select(Admin.org_id).where(Admin.user_id == me().id, runs_whole_org())
+                select(Admin.org_id).where(
+                    Admin.user_id == me().id, Admin.role == "admin", runs_whole_org()
+                )
             )
         )
     return jsonify(

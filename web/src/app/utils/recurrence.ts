@@ -36,6 +36,8 @@ export type Repeat = {
   custom: Pattern;
   ends: "on" | "after"; // only custom can end after a number of times
   until: string | null; // YYYY-MM-DD, null for the end of the semester
+  /** Without an end, as only an imported event can. Any end that is chosen takes its place. */
+  goesOn?: boolean;
   count: number;
 };
 
@@ -146,6 +148,7 @@ export function describeRepeat(repeat: Repeat, startDate: string): string {
   if (repeat.choice === "custom" && repeat.ends === "after") {
     return `${pattern}, ${repeat.count} times`;
   }
+  if (repeat.goesOn) return pattern;
   return `${pattern} until ${day(untilOf(repeat, startDate)).format("MMM D")}`;
 }
 
@@ -172,9 +175,10 @@ export function toRule(repeat: Repeat, startDate: string, timeZone: string): Rec
     frequency,
     interval,
     count: counted ? repeat.count : null,
-    until: counted
-      ? null
-      : dayjs.tz(`${untilOf(repeat, startDate)}T23:59:59`, timeZone).toISOString(),
+    until:
+      counted || repeat.goesOn
+        ? null
+        : dayjs.tz(`${untilOf(repeat, startDate)}T23:59:59`, timeZone).toISOString(),
     by_day: byDay,
     by_month: frequency === "YEARLY" ? first.month() + 1 : null,
     by_month_day:
@@ -194,6 +198,7 @@ export function fromRule(rule: RecurrenceRule, startDate: string, timeZone: stri
     ends: rule.count ? ("after" as const) : ("on" as const),
     until: rule.until ? dayjs(rule.until).tz(timeZone).format("YYYY-MM-DD") : null,
     count: rule.count ?? base.count,
+    ...(!rule.until && !rule.count && { goesOn: true }),
   };
   const custom = {
     frequency: rule.frequency,

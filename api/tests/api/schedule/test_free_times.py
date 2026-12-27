@@ -101,25 +101,26 @@ def test_counts_classes_and_events_and_the_dates_that_differ(
     db.commit()
 
     found = ask().get_json()
-    assert found["followers"] == 11
+    # Eleven, to the nearest five, like all of these.
+    assert found["followers"] == 10
     busy, free = found["busy"][2], found["free"][2]
     assert [busy[h * HOUR] for h in (9, 10, 11, 12, 18, 19, 20)] == [
         0,
-        6,
+        5,
         5,
         0,
         0,
-        2,
-        2,
+        0,
+        0,
     ]
     # A class of 50 minutes takes the quarter of an hour that it ends in.
-    assert busy[10 * HOUR + 3] == 6
+    assert busy[10 * HOUR + 3] == 5
     # Free for the whole hour, not only at its start.
-    assert free[9 * HOUR] == 11
+    assert free[9 * HOUR] == 10
     assert free[9 * HOUR + 1] == 5
     assert free[10 * HOUR + 2] == 0
-    assert free[18 * HOUR] == 9
-    assert ask(minutes=30).get_json()["free"][2][18 * HOUR] == 11
+    assert free[18 * HOUR] == 10
+    assert ask(minutes=30).get_json()["free"][2][18 * HOUR] == 10
     assert sum(found["busy"][3]) == 0
 
 

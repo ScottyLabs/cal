@@ -12,6 +12,7 @@ import {
 } from "react";
 import { type AcademicDate, datesFor } from "~/app/utils/academicDates";
 import { fetchAcademicDates } from "~/app/utils/api/academicDates";
+import { statusOf } from "~/app/utils/api/api";
 import { fetchSessions, saveGoing, syncGoogle } from "~/app/utils/api/calendar";
 import { addDays, dayKey, fromKey } from "~/app/utils/days";
 import { type Change, keyOf, type Session, withChange } from "~/app/utils/session";
@@ -84,6 +85,7 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
   // The last request for each range. A change empties it, so that an answer from before it is thrown away.
   const requests = useRef<Record<string, object>>({});
   const saving = useRef(Promise.resolve());
+  const lastSave = useRef(0);
   const synced = useRef<number | null>(null);
   const [saves, setSaves] = useState(0);
   const [allDates, setAllDates] = useState<AcademicDate[]>([]);
@@ -130,12 +132,14 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
         };
       } catch (error) {
         console.error("Failed to load the calendar", key, error);
+        // The schedule was deleted in another tab.
+        if (statusOf(error) === 404) void reloadSchedule();
         range = { failed: true };
       }
       if (requests.current[key] === request) setRanges((prev) => ({ ...prev, [key]: range }));
     },
     // oxlint-disable-next-line react-hooks/exhaustive-deps -- a change of any of them asks again
-    [ready, currentScheduleId, courses, clubs, saves, visited],
+    [ready, currentScheduleId, courses, clubs, saves, visited, reloadSchedule],
   );
 
   useEffect(() => {
@@ -172,6 +176,7 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
         ]),
       ),
     );
+    const mine = ++lastSave.current;
     const save = saving.current.then(() => saveGoing(currentScheduleId, steps.map(toChange)));
     saving.current = save.then(
       () => undefined,
@@ -187,8 +192,9 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
       });
     }
     const changesSection = steps.some(({ session, every }) => every && session.kind === "class");
+    // An answer from before a later change would take that back on the screen.
     if (changesSection) await reloadSchedule();
-    else refresh();
+    else if (mine === lastSave.current) refresh();
   };
 
   const refresh = useCallback(() => setSaves((n) => n + 1), []);
@@ -250,6 +256,7 @@ export function useSessions(start: string, end: string) {
   const { isSignedIn } = useAuth();
   const { ranges, load } = useCalendar();
   const { gcalEvents } = useGcalEvents();
+  const { failed: hasNoSchedule, reloadSchedule } = useSchedule();
   const range = ranges[`${start}/${end}`];
 
   useEffect(() => {
@@ -268,9 +275,9 @@ export function useSessions(start: string, end: string) {
 
   return {
     sessions,
-    loading: isSignedIn && !range,
-    failed: !!range?.failed,
-    retry: () => void load(start, end),
+    loading: isSignedIn && !range && !hasNoSchedule,
+    failed: hasNoSchedule || !!range?.failed,
+    retry: () => void (hasNoSchedule ? reloadSchedule() : load(start, end)),
   };
 }
 

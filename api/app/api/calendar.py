@@ -54,6 +54,8 @@ def get_calendar():
     db = g.db
     user = me()
     schedule = find_schedule(db, user, schedule_id)
+    if schedule_id is not None and schedule_id > 0 and not schedule:
+        abort(404, "Schedule not found")
     sections = schedule_sections(db, schedule)[0] if schedule else set()
     going = load_going(db, user.id, sections)
     courses = {

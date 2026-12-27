@@ -22,7 +22,12 @@ from app.services.save_events import (
     sync,
 )
 from app.utils.date import DEFAULT_TZ
-from scraper.semester import get_academic_calendar, has_begun, terms_ahead
+from scraper.semester import (
+    get_academic_calendar,
+    has_begun,
+    terms_ahead,
+    what_is_missing,
+)
 from scraper.web import fetch
 
 log = logging.getLogger(__name__)
@@ -60,6 +65,8 @@ class Section(NamedTuple):
 def read(today: date) -> list[Section]:
     """The classes of every semester that is not over and has been posted."""
     sections = []
+    if missing := what_is_missing(today):
+        log.error("Add to CALENDARS in semester.py: %s", ", ".join(missing))
     for semester in terms_ahead(today):
         html = fetch(PAGES[semester.split("_")[0]]).text
         posted = semester_of(html)

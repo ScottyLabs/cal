@@ -5,7 +5,7 @@ from flask import Blueprint, abort, g, jsonify
 from app.api.organizations import find_org
 from app.api.request import body
 from app.models.models import Admin, Category, User
-from app.models.user import get_user_by_email
+from app.models.user import andrew_id_of, get_user_by_email
 from app.utils.auth import (
     CMU_EMAIL_DOMAINS,
     ORG_ROLES,
@@ -54,7 +54,7 @@ def get_people(org_id: int):
     if not is_org_member(db, org_id):
         abort(403)
     rows = (
-        db.query(Admin, User.email)
+        db.query(Admin, User)
         .join(User, User.id == Admin.user_id)
         .filter(Admin.org_id == org_id)
         .order_by(Admin.created_at, Admin.user_id)
@@ -63,11 +63,11 @@ def get_people(org_id: int):
         [
             {
                 "user_id": admin.user_id,
-                "andrew_id": email.split("@")[0],
+                "andrew_id": andrew_id_of(user),
                 "role": admin.role,
                 "category_id": admin.category_id,
             }
-            for admin, email in rows
+            for admin, user in rows
         ]
     )
 
@@ -78,7 +78,8 @@ def add_people(org_id: int):
     db = g.db
     if not can_manage_org(db, org_id):
         abort(403)
-    find_org(db, org_id)
+    if find_org(db, org_id).type == "PERSON":
+        abort(403, "Only the student runs their own page")
     data = body()
     role = _role(data, "admin")
     emails = data.get("emails")

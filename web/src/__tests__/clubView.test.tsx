@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { useRouter } from "next/navigation";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import ClubView from "../app/components/host/ClubView";
-import { api } from "../app/utils/api/api";
+import { api, ApiError } from "../app/utils/api/api";
 import { getSchedule } from "../app/utils/api/schedules";
 import type { Session } from "../app/utils/session";
 import type { OrgSummary, Series } from "../app/utils/types";
@@ -228,7 +228,7 @@ describe("the address", () => {
   });
 
   it("says that a club does not exist, and offers another try when it does not load", async () => {
-    const { unmount } = open(new Error("404 NOT FOUND"));
+    const { unmount } = open(new ApiError(404));
     expect(await screen.findByText("Club not found")).toBeInTheDocument();
     unmount();
     open(new Error("500"));

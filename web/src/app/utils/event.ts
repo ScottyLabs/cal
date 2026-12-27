@@ -6,6 +6,13 @@ const isFromCatalog = (event: Pick<EventType, "source_url">) =>
   !!event.source_url?.includes("/SOCServlet/");
 
 // Feeds and the course catalog are where an event was imported from, not a page about it.
+/** Where an event that nobody added here comes from, in a sentence. */
+export function sourceOf({ calendar_source_id, source_url }: EventType) {
+  if (calendar_source_id) return "a linked calendar";
+  if (!source_url) return undefined;
+  return source_url.includes("tartanconnect") ? "TartanConnect" : "another site";
+}
+
 export const hasPage = (event: { source_url?: string | null }) =>
   /^https?:\/\/(?!.*(\.ics\b|\/SOCServlet\/))/i.test(event.source_url ?? "");
 

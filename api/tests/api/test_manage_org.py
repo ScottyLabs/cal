@@ -1,7 +1,6 @@
 """What the manager page relies on. Against Postgres, for its cascades and array columns."""
 
 import pytest
-import requests
 from sqlalchemy.orm import sessionmaker
 
 from app.models.models import Admin, CalendarSource, Event
@@ -10,6 +9,7 @@ from app.services.calendar_sync import (
     import_calendar,
     sync_due_calendars,
 )
+from app.services.public_page import Page
 from tests.api.conftest import BOB
 
 ICS = """BEGIN:VCALENDAR
@@ -99,10 +99,8 @@ def sync(world, session_factory, monkeypatch):
     """Runs the import a linked calendar starts, with this answer from its address."""
 
     def run(status, body="", run_sync=lambda: import_calendar(world["cs1"])):
-        response = requests.Response()
-        response.status_code = status
-        response._content = body.encode()
-        monkeypatch.setattr("app.services.ical.requests.get", lambda *a, **k: response)
+        page = Page("https://club.test/a.ics", status, "text/calendar", body)
+        monkeypatch.setattr("app.services.ical.get_public", lambda url: page)
         monkeypatch.setattr("app.services.calendar_sync.get_session", session_factory)
         run_sync()
 

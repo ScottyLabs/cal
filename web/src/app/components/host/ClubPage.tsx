@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useAuth } from "~/context/AuthContext";
 import { useSessions } from "~/context/CalendarContext";
+import { useSchedule } from "~/context/ScheduleContext";
 import { formatBlockHours, formatDay } from "../../utils/calendarUtils";
 import { addDays, dayKey, startOfWeek } from "../../utils/days";
 import { rhythmOf } from "../../utils/meetings";
@@ -74,6 +75,7 @@ function Next({ session, sessions, rhythm, canGo }: NextProps) {
 
 /** What a club page has room for: the week of its next event, and all that comes up as posters. */
 export default function ClubPage({ org }: { org: OrgSummary }) {
+  const { followed } = useSchedule();
   const { isSignedIn } = useAuth();
   const [isAll, setIsAll] = useState(false);
   const { org_id, upcoming, past } = org;
@@ -108,8 +110,12 @@ export default function ClubPage({ org }: { org: OrgSummary }) {
           {!first && (
             <p className="max-w-[520px] text-20 leading-[27px] text-muted">
               No upcoming events
-              <br />
-              Follow to get new events on your calendar.
+              {!followed.has(org_id) && org.type !== "PERSON" && (
+                <>
+                  <br />
+                  Follow to get new events on your calendar.
+                </>
+              )}
             </p>
           )}
           <Lately past={past} />

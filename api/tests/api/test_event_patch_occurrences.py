@@ -496,13 +496,15 @@ def test_the_host_decides_the_event_type(create, db, world):
     assert db.get(Event, event_id).event_type == "ACADEMIC"
 
 
-def test_change_how_an_event_repeats(client, create, patch, shown):
+def test_change_how_an_event_repeats(client, bearer, create, patch, shown):
     end = START + timedelta(hours=1)
     until = _iso(START + timedelta(weeks=2, hours=5))
     event_id = create(START, end, **_weekly(START, until=until)).get_json()["event_id"]
     assert _dates(shown(event_id)) == ["03-01 10:00", "03-08 10:00", "03-15 10:00"]
 
-    rule = client.get(f"/api/events/{event_id}").get_json()["recurrence_rule"]
+    rule = client.get(f"/api/events/{event_id}", headers=bearer(**BOB)).get_json()[
+        "recurrence_rule"
+    ]
     assert (rule["frequency"], rule["interval"]) == ("WEEKLY", 1)
     assert rule["by_day"] == ["MO"]
     assert datetime.fromisoformat(rule["until"]) == START + timedelta(weeks=2, hours=5)
@@ -513,7 +515,7 @@ def test_change_how_an_event_repeats(client, create, patch, shown):
     resp = patch(event_id, {**{"title": "x"}, "repeats": None})
     assert resp.status_code == 200, resp.get_json()
     assert _dates(shown(event_id)) == ["03-01 10:00"]
-    event = client.get(f"/api/events/{event_id}").get_json()
+    event = client.get(f"/api/events/{event_id}", headers=bearer(**BOB)).get_json()
     assert event["recurrence_rule"] is None
 
 

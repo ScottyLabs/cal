@@ -26,6 +26,7 @@ DAYS = 7
 SLOT = timedelta(minutes=15)
 SLOTS = 24 * 4
 # With fewer followers, a number would say something about one of them.
+STEP = 5
 MIN_FOLLOWERS = 10
 
 
@@ -113,6 +114,10 @@ def _busy_slots(start: datetime, end: datetime, first: datetime) -> int:
     return (1 << to_slot) - (1 << from_slot)
 
 
+def _round(count: int) -> int:
+    return round(count / STEP) * STEP
+
+
 def free_times(db: Session, org_id: int, sunday: date, minutes: int) -> dict | None:
     """For seven days from `sunday`: how many followers are busy in each quarter of an hour, and how many are free for `minutes` from then on. None with too few followers."""
     schedules = _followers(db, org_id)
@@ -164,4 +169,9 @@ def free_times(db: Session, org_id: int, sunday: date, minutes: int) -> dict | N
     def by_day(counts):
         return [counts[i : i + SLOTS] for i in range(0, len(counts), SLOTS)]
 
-    return {"followers": len(everyone), "busy": by_day(busy), "free": by_day(free)}
+    # Rounded, or the answers before and after someone follows would tell their week apart.
+    return {
+        "followers": _round(len(everyone)),
+        "busy": by_day([_round(count) for count in busy]),
+        "free": by_day([_round(count) for count in free]),
+    }

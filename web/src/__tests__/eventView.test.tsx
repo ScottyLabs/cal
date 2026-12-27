@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { useRouter } from "next/navigation";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { ApiError } from "../app/utils/api/api";
 import OpenPanel from "../app/components/frame/OpenPanel";
 import EventView from "../app/components/event/EventView";
 import { fetchSessions, saveGoing } from "../app/utils/api/calendar";
@@ -218,7 +219,7 @@ describe("an event", () => {
 
   it("says that it moved, or that it is gone", async () => {
     vi.mocked(fetchEventPage).mockImplementation((_, day) =>
-      day ? Promise.reject(new Error("404 Not found")) : Promise.resolve(page),
+      day ? Promise.reject(new ApiError(404)) : Promise.resolve(page),
     );
     has();
     await openPanel("event-5.2027-02-03");
@@ -229,7 +230,7 @@ describe("an event", () => {
   });
 
   it("says that it is gone", async () => {
-    vi.mocked(fetchEventPage).mockRejectedValue(new Error("404 Not found"));
+    vi.mocked(fetchEventPage).mockRejectedValue(new ApiError(404));
     has();
     window.history.replaceState(null, "", "/?open=event-5");
     render(
@@ -305,7 +306,7 @@ describe("a guest list", () => {
 
   it("is not shown to a site admin, who may not see it", async () => {
     isAbout({ guest_list: true, can_edit: true });
-    vi.mocked(fetchGuests).mockRejectedValue(new Error("403 Forbidden"));
+    vi.mocked(fetchGuests).mockRejectedValue(new ApiError(403));
     await openPanel();
     await screen.findByText("About");
     await waitFor(() => expect(fetchGuests).toHaveBeenCalled());

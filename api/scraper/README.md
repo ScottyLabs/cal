@@ -30,7 +30,7 @@ To add a source, write a file with `read` and `save` and add it to `JOBS`.
 
 ## Once a year
 
-`CALENDARS` in `semester.py` has the first and last day of classes and the breaks of each semester. Add the next ones when the HUB publishes them, from the links there. When they run out, `classes` fails and says so.
+`CALENDARS` in `semester.py` has the first and last day of classes and the breaks of each semester. Add the next ones when the HUB publishes them, from the links there. Two months before they run out, `classes` starts to log an error every day.
 
 ## Rooms
 

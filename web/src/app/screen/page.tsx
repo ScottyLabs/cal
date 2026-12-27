@@ -32,14 +32,21 @@ function useTurn(count: number) {
 /** Keeps the screen on, where the browser can. It lets go when the page is hidden. */
 function useAwake() {
   useEffect(() => {
-    const ask = () => {
-      if (document.visibilityState === "visible") {
-        void navigator.wakeLock?.request("screen").catch(() => undefined);
-      }
+    let isGone = false;
+    let lock: WakeLockSentinel | undefined;
+    const ask = async () => {
+      if (document.visibilityState !== "visible") return;
+      lock = await navigator.wakeLock?.request("screen").catch(() => undefined);
+      if (isGone) void lock?.release();
     };
-    ask();
-    document.addEventListener("visibilitychange", ask);
-    return () => document.removeEventListener("visibilitychange", ask);
+    const onChange = () => void ask();
+    onChange();
+    document.addEventListener("visibilitychange", onChange);
+    return () => {
+      isGone = true;
+      void lock?.release();
+      document.removeEventListener("visibilitychange", onChange);
+    };
   }, []);
 }
 

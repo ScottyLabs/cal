@@ -81,7 +81,8 @@ export default function ClassMeeting({
   const hasChosen = chosenIn(semester).some(
     (name) => isLectureName(name) === isLectureName(section),
   );
-  const isSwap = !going && !every && !!own;
+  // Also on the way back to their own section, from one that is only for this week.
+  const isSwap = !going && !!own && (!every || !own.every);
   const times = otherTimes(session, sessions).slice(0, SHOWN);
 
   return (

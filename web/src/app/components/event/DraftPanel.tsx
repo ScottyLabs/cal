@@ -3,13 +3,14 @@
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { useRouter } from "next/navigation";
-import { isAxiosError } from "axios";
 import { useCalendar } from "~/context/CalendarContext";
 import { useDraft } from "~/context/DraftContext";
 import { useSchedule } from "~/context/ScheduleContext";
 import type { EventType } from "../../types/EventType";
+import { ApiError } from "../../utils/api/api";
 import { createEvent, deleteEvent, updateEvent } from "../../utils/api/events";
 import { fromKey } from "../../utils/days";
+import { sourceOf } from "../../utils/event";
 import { check, type Draft, isTimed, posterOf, toCreate, toUpdate } from "../../utils/draft";
 import { pathOf } from "../../utils/open";
 import { anotherPoster } from "../../utils/poster";
@@ -25,7 +26,7 @@ import { LINK } from "./Host";
 import Poster from "./Poster";
 import PosterMark from "./PosterMark";
 
-const statusOf = (error: unknown) => (isAxiosError(error) ? error.response?.status : undefined);
+const EXISTS = "This event already exists, with the same name, time and location.";
 
 /** The API says no to these for a reason that the person can do something about. */
 const REASONS: Record<number, string> = {
@@ -76,6 +77,9 @@ function DeleteEvent({ event }: { event: EventType }) {
             {event.recurrence_rule && "This deletes every date, including past ones. "}
             It will be removed from everyone's calendar. This can't be undone.
           </p>
+          {sourceOf(event) && (
+            <p>{`This event comes from ${sourceOf(event)}. Delete it there too, or it will come back.`}</p>
+          )}
         </FormModal>
       )}
     </p>
@@ -94,6 +98,7 @@ function DraftForm({ draft, first, event }: FormProps) {
   const [status, setStatus] = useState<"writing" | "saving" | { problem: string }>("writing");
 
   const isNew = !event;
+  const source = event && sourceOf(event);
   const host = hostOf(draft, event);
   const errors = check(draft, first, isNew);
   const shown: Partial<typeof errors> = showErrors ? errors : {};
@@ -118,10 +123,12 @@ function DraftForm({ draft, first, event }: FormProps) {
       done();
       refresh();
       const repeats = draft.repeat?.choice !== "none";
-      router.push(pathOf({ kind: "event", id, day: repeats ? startDate : undefined })!);
+      // Back would lead to a form with nothing in it.
+      router.replace(pathOf({ kind: "event", id, day: repeats ? startDate : undefined })!);
     } catch (error) {
       console.error("Failed to save the event", error);
-      const reason = REASONS[statusOf(error) ?? 0];
+      const { status: code = 0, answer } = error instanceof ApiError ? error : new ApiError();
+      const reason = answer?.error?.includes("already exists") ? EXISTS : REASONS[code];
       const again = `Couldn't ${isNew ? "publish" : "save"} the event. Try again.`;
       setStatus({ problem: reason ?? again });
     }
@@ -179,9 +186,9 @@ function DraftForm({ draft, first, event }: FormProps) {
         )
       )}
       {event?.recurrence_rule && <p className="mt-2 text-muted">Changes apply to every date.</p>}
-      {event?.calendar_source_id && (
+      {event && source && (
         <p className="mt-2 text-muted">
-          This event syncs from a linked calendar, which may overwrite your changes.
+          {`This event comes from ${source}. After you change it here, it no longer updates from there.`}
         </p>
       )}
 

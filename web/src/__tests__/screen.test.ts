@@ -50,7 +50,10 @@ it("leaves out what nobody can walk to, what is over, and what is there already"
     event("GBM", 18),
     event("GBM", 20),
   ];
-  expect(nextRows(events, NOW).map(({ title }) => title)).toEqual(["GBM"]);
+  // Where is not known, but it is on.
+  expect(nextRows(events, NOW).map(({ title }) => title)).toEqual(["GBM", "Somewhere"]);
+  const many = ["A", "B", "C", "D", "E", "F", "G"].map((title) => event(title, 19));
+  expect(nextRows([...events, ...many], NOW).map(({ title }) => title)).not.toContain("Somewhere");
 });
 
 it("has room for clubs beside many office hours, and for more of those on a quiet day", () => {

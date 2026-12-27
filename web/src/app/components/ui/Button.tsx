@@ -6,7 +6,7 @@ const VARIANTS = {
   neutral: "bg-fill font-semibold text-ink hover:bg-fill-strong",
   outline: "font-semibold text-ink shadow-outline hover:bg-fill",
   /** Confirms something that cannot be undone. */
-  danger: "bg-now font-semibold text-white hover:opacity-90",
+  danger: "bg-now font-semibold text-surface hover:opacity-90",
   /** In a toolbar. */
   quiet: "font-medium text-ink hover:bg-fill",
   /** Closes or opens something, next to what matters more. */

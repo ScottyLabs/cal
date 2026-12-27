@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { Component, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import CourseView from "../app/components/host/CourseView";
-import { api } from "../app/utils/api/api";
+import { api, ApiError } from "../app/utils/api/api";
 import { getSchedule } from "../app/utils/api/schedules";
 import type { Change, Session } from "../app/utils/session";
 import type { Course, CourseSummary } from "../app/utils/types";
@@ -216,6 +216,24 @@ it("goes to another section for one week, instead of the own one", async () => {
   ]);
 });
 
+it("goes back to the own section after a week in another one", async () => {
+  const [other, own] = [
+    lecture(11, "2027-02-04T09:00", "Lec 1"),
+    lecture(12, "2027-02-04T11:00", "Lec 2", true),
+  ];
+  sessions = [
+    { ...other, going: true },
+    { ...own, going: false },
+  ];
+  show({ event: 12, day: "2027-02-04" });
+  fireEvent.click(await screen.findByRole("button", { name: "Switch for this week" }));
+  await waitFor(() => expect(put).toHaveBeenCalled());
+  expect((put.mock.calls[0]![1] as { changes: unknown }).changes).toEqual([
+    { event_id: 11, day: "2027-02-04", going: false },
+    { event_id: 12, day: "2027-02-04", going: true },
+  ]);
+});
+
 it("says what a class overlaps, and offers it as the section where there is none", async () => {
   followed = [{ ...course, terms: [term(sections, { needs: "lecture" })] }];
   sessions = [
@@ -265,7 +283,7 @@ it("says when no office hours are listed", async () => {
 });
 
 it("says that a course does not exist, and the page is not found", async () => {
-  page = Object.assign(new Error(), { response: { status: 404, statusText: "" } });
+  page = new ApiError(404);
   const { unmount } = show();
   expect(await screen.findByText("Course not found")).toBeInTheDocument();
   unmount();
@@ -275,7 +293,7 @@ it("says that a course does not exist, and the page is not found", async () => {
 });
 
 it("offers another try when the course does not load", async () => {
-  page = Object.assign(new Error(), { response: { status: 500, statusText: "" } });
+  page = new ApiError(500);
   show();
   const again = await screen.findByRole("button", { name: "Try again" });
   page = summary;

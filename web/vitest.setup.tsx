@@ -34,8 +34,6 @@ vi.mock("~/context/AuthContext", () => {
   return {
     useAuth: () => value,
     AuthProvider: ({ children }: { children: ReactNode }) => children,
-    SignedIn: ({ children }: { children: ReactNode }) => children,
-    SignedOut: () => null,
     signInUrl: (returnTo = "/") => `/api/auth/login?returnTo=${encodeURIComponent(returnTo)}`,
   };
 });

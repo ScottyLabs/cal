@@ -3,7 +3,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import AddClub from "../app/components/AddClub";
 import HostStatus from "../app/components/HostStatus";
 import Requests from "../app/manager/Requests";
-import { api } from "../app/utils/api/api";
+import { api, ApiError } from "../app/utils/api/api";
 import type { Claim } from "../app/utils/api/claims";
 import type { HostStanding } from "../app/utils/types";
 import { useAuth } from "../context/AuthContext";
@@ -12,8 +12,7 @@ import { ToastProvider } from "../context/ToastContext";
 // oxlint-disable-next-line react-hooks/rules-of-hooks -- a mock, the same everywhere
 const auth = useAuth();
 const post = vi.spyOn(api, "post");
-const refuse = (status: number, data: object) =>
-  Object.assign(new Error(String(status)), { response: { status, data } });
+const refuse = (status: number, data: object) => new ApiError(status, data);
 
 beforeEach(() => {
   auth.isSignedIn = true;

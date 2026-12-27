@@ -42,8 +42,15 @@ export function choiceOf({ terms }: Course) {
   return term.needs ? `Choose a ${term.needs}` : term.chosen.map(sectionName).join(", ");
 }
 
+/** Those in Pittsburgh, if there are any: other campuses begin their terms on other days. */
+export function onMainCampus(sections: ClassSection[]) {
+  const here = sections.filter(({ location }) => location.startsWith("Pittsburgh"));
+  return here.length > 0 ? here : sections;
+}
+
 /** Where to go from the week of `day` (YYYY-MM-DD) to see these classes: undefined when that week has some, or when all are over. */
-export function weekWith(sections: ClassSection[], day: string): Date | undefined {
+export function weekWith(classes: ClassSection[], day: string): Date | undefined {
+  const sections = onMainCampus(classes);
   const week = startOfWeek(fromKey(day));
   const [first, last] = [dayKey(week), dayKey(addDays(week, 6))];
   if (sections.some(({ first_day, last_day }) => first_day <= last && last_day >= first)) return;

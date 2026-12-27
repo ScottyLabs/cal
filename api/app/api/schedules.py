@@ -89,7 +89,17 @@ def rename_schedule(schedule_id: int):
 @schedules_bp.delete("/schedules/<int:schedule_id>")
 def delete_schedule(schedule_id: int):
     db = g.db
-    db.delete(_find(db, schedule_id))
+    schedule = _find(db, schedule_id)
+    others = {
+        org_id
+        for (org_id,) in db.query(ScheduleOrg.org_id)
+        .join(Schedule)
+        .filter(Schedule.user_id == schedule.user_id, Schedule.id != schedule.id)
+    }
+    for link in schedule.schedule_orgs:
+        if link.org_id not in others:
+            forget_class_dates(db, schedule.user_id, link.org_id)
+    db.delete(schedule)
     db.commit()
     return "", 204
 

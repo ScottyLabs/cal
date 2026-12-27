@@ -39,13 +39,6 @@ export function formatTimeRange(
   return isAllDay || zone === zoneName(end) ? range : `${range} ${zone}`;
 }
 
-/** The times the calendar shows: on the clock of the person looking, with its name when the event is in another timezone. */
-export function formatForViewer(start: string, end: string, timeZone: string, isAllDay = false) {
-  const range = formatTimeRange(start, end, undefined, isAllDay);
-  const zone = zoneName(new Date(end));
-  return isAllDay || zone === zoneName(new Date(end), timeZone) ? range : `${range} ${zone}`;
-}
-
 // The hours of formatTimeRange without the dates: "6:30 - 7:45 PM".
 export const formatHours = (start: string, end: string, timeZone?: string) =>
   formatTimeRange(start, end, timeZone).replaceAll(/\w{3}, \w{3} \d{1,2}, /g, "");

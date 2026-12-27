@@ -1,9 +1,9 @@
 """What people see before and after importing a calendar from its link."""
 
 import pytest
-import requests
 
 from app.models.models import CalendarSource, Event
+from app.services.public_page import Page
 from tests.api.conftest import ALICE, BOB
 
 LINK = "https://calendar.google.com/calendar/ical/x/public/basic.ics"
@@ -45,11 +45,8 @@ END:VCALENDAR
 @pytest.fixture
 def feed(monkeypatch):
     def _feed(body=FEED, status=200, content_type="text/calendar"):
-        response = requests.Response()
-        response.status_code = status
-        response._content = body.encode()
-        response.headers["Content-Type"] = content_type
-        monkeypatch.setattr(requests, "get", lambda *a, **kw: response)
+        page = Page("https://club.test/a.ics", status, content_type, body)
+        monkeypatch.setattr("app.services.ical.get_public", lambda url: page)
 
     return _feed
 
@@ -100,26 +97,6 @@ def test_preview_says_why_a_link_does_not_work(feed, preview, answer, says):
 
     assert resp.status_code == 400
     assert says in resp.get_json()["error"]
-
-
-@pytest.mark.parametrize("path", ["http://127.0.0.1:8080/a.ics", "http://[::1]/a.ics"])
-def test_a_link_cannot_reach_our_own_network(monkeypatch, preview, path):
-    asked = []
-
-    def get(url, **_):
-        asked.append(url)
-        response = requests.Response()
-        response.status_code = 302
-        response.headers["Location"] = path
-        return response
-
-    monkeypatch.setattr(requests, "get", get)
-
-    assert preview(path).status_code == 400
-    assert asked == []
-    # Nor by way of a public address. This one is of example.com.
-    assert preview("https://93.184.215.14/a.ics").status_code == 400
-    assert asked == ["https://93.184.215.14/a.ics"]
 
 
 def test_preview_needs_permission(feed, preview):

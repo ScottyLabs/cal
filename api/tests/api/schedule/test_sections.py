@@ -247,6 +247,8 @@ def test_the_number_of_queries_does_not_grow_with_the_schedule(
     occurrences()
     schedules = [schedule(orgs[0]), schedule(*orgs)]
     counts = []
+    # The first request of a person saves their Andrew ID.
+    load(schedules[0])
 
     def count(*args):
         counts[-1] += 1

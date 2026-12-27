@@ -107,6 +107,9 @@ export default function CategoriesSection({ org, data, reload }: SectionProps) {
               )} for everyone. `}
             This can't be undone.
           </p>
+          {removing.name === "TartanConnect" && (
+            <p>Its events come from TartanConnect, and will be added again within a day.</p>
+          )}
           {people.length > 0 && <p>{list(people)} will lose access.</p>}
         </FormModal>
       )}

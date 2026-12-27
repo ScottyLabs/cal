@@ -38,8 +38,11 @@ export function useOpen() {
           return;
         }
         const wanted = toParam(next);
-        if (new URL(window.location.href).searchParams.get(PARAM) === wanted) return;
-        travel(() => window.history.pushState({ depth: depth() + 1 }, "", urlWith(wanted)));
+        const current = new URL(window.location.href).searchParams.get(PARAM);
+        if (current === wanted) return;
+        // After an address that had something open there is no step without it to go back to.
+        const steps = depth() === 0 && current !== null ? 0 : depth() + 1;
+        travel(() => window.history.pushState({ depth: steps }, "", urlWith(wanted)));
       };
       if (next.kind === "draft") go();
       else leave(go);

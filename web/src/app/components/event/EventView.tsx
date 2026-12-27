@@ -4,6 +4,8 @@ import { useEffect } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAuth } from "~/context/AuthContext";
+import { useCalendar } from "~/context/CalendarContext";
+import { useIsMobile } from "../../hooks/useIsMobile";
 import { useOpen } from "../../hooks/useOpen";
 import { formatLongDay } from "../../utils/calendarUtils";
 import { fromKey } from "../../utils/days";
@@ -73,12 +75,16 @@ const LONG = 45;
 function PageBar({ event: { session, isHosting } }: { event: EventData }) {
   const { isSignedIn } = useAuth();
   const { label, share } = useShare(session);
+  const { goTo } = useCalendar();
+  const isMobile = useIsMobile();
   const open = toParam({ kind: "event", id: session.event_id, day: session.day });
   return (
     <div className="-ml-3 -mr-7 mb-[30px] flex h-[60px] items-center max-md:-mr-2 max-md:mb-3 max-md:mt-1 max-md:h-14">
       {isSignedIn && (
         <Link
-          href={`/?open=${open}`}
+          // On a phone it would cover the calendar, which then shows its day.
+          href={isMobile ? "/" : `/?open=${open}`}
+          onClick={() => isMobile && goTo(fromKey(session.day))}
           className={`${buttonClass({ variant: "quiet", size: "sm" })} !text-ink`}
         >
           <Icon name="left" />

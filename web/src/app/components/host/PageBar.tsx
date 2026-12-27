@@ -24,7 +24,8 @@ export default function PageBar({ list, calendar }: Props) {
         {list}
       </Link>
       {calendar && (
-        <Link href={calendar} className={LINK}>
+        // On a phone it would cover the calendar.
+        <Link href={calendar} className={`${LINK} max-md:hidden`}>
           Show on calendar
         </Link>
       )}

@@ -42,7 +42,8 @@ export interface EventOccurrence {
   location: string;
   is_all_day: boolean;
   event_timezone: string;
-  source_url: string | null;
+  /** From TartanConnect, a linked calendar or another site. */
+  is_imported: boolean;
   recurrence: string;
   event_id: number;
   org_id: number;
@@ -115,7 +116,6 @@ export interface Series {
   is_all_day: boolean;
   event_timezone: string;
   location: string;
-  source_url: string | null;
   /** See PosterEvent. */
   poster: number | null;
   repeats: "weekly" | "other" | null;

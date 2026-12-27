@@ -100,10 +100,13 @@ export function timesOf({ when, timeZone }: Draft): Times {
   return { start: new Date(start_datetime), end: new Date(end_datetime) };
 }
 
-/** An all-day event is on its day everywhere. */
-export function posterOf(draft: Draft): PosterEvent {
-  const { when, title, poster } = draft;
-  if (!when.allDay) return { title, poster, ...timesOf(draft), allDay: false };
+/** With the times as they were entered, also for someone who plans from another timezone. An all-day event is on its day everywhere. */
+export function posterOf({ when, title, poster }: Draft): PosterEvent {
+  if (!when.allDay) {
+    const start = new Date(`${when.startDate}T${when.startTime}`);
+    const end = new Date(`${when.endDate}T${when.endTime}`);
+    return { title, poster, start, end, allDay: false };
+  }
   const [start, end] = [when.startDate, when.endDate].map((day) => new Date(`${day}T00:00`));
   return { title, poster, start: start!, end: end!, allDay: true };
 }
@@ -130,6 +133,7 @@ function repeatError(repeat: Repeat, startDate: string): string | undefined {
       return repeat.count >= 1 && repeat.count <= 200 ? undefined : "Enter a number from 1 to 200.";
     }
   }
+  if (repeat.goesOn) return;
   const until = untilOf(repeat, startDate);
   if (!until) return "Enter an end date.";
   if (until > lastPossibleDay()) return "The end date must be in the next 6 months.";

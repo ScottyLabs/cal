@@ -1,5 +1,4 @@
-import type { AxiosError } from "axios";
-import { api, apiGet } from "./api";
+import { api, ApiError, apiGet } from "./api";
 
 /** Someone who asks to run a host. Without an `org_id` it is a club that is not here yet. */
 export interface Claim {
@@ -27,6 +26,7 @@ export const decideClaim = (id: number, approve: boolean) => api.post(`/claims/$
 
 /** What to say when sending or deciding a claim fails. */
 export function refusal(error: unknown, otherwise: string): Refusal {
-  const { response } = error as AxiosError<Refusal>;
-  return response?.status === 409 ? response.data : { error: otherwise };
+  return error instanceof ApiError && error.status === 409
+    ? (error.answer as Refusal)
+    : { error: otherwise };
 }

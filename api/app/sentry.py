@@ -29,6 +29,8 @@ def init_sentry(environment: str) -> None:
             release=os.getenv("COMMIT_HASH"),
             integrations=[FlaskIntegration()],
             send_default_pii=False,
+            # They can be tokens: of a person's Google account, or of ours.
+            include_local_variables=False,
         )
     except (BadDsn, ValueError):
         # The value is a credential, so leave it out of the log.

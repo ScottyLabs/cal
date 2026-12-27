@@ -213,6 +213,11 @@ function DeleteClub({
         This deletes the page, {contents}. It will be removed from the calendar of everyone who
         follows it. This can't be undone.
       </p>
+      {org.type !== "COURSE" && (
+        <p>
+          A club on TartanConnect gets a new page within a day, without its managers and followers.
+        </p>
+      )}
       <Field label={`Type ${org.name} to confirm`}>
         {(control) => (
           <input

@@ -216,7 +216,7 @@ def sync(
             changed[row] = listing
             log.info("Updated %s: %s", row.title, ", ".join(names))
         if "title" in names or "org_id" in names:
-            _keep_going(db, row)
+            keep_going(db, row)
     # Dates of a series can trade places, so all of them leave theirs first.
     for row in changed:
         row.semester = f"moving {row.id}"
@@ -336,7 +336,7 @@ def _repeat(db: Session, event: Event, repeats: Repeats | None) -> None:
     )
 
 
-def _keep_going(db: Session, event: Event) -> None:
+def keep_going(db: Session, event: Event) -> None:
     """Who goes to a meeting every time chose its title, so a date about to get another one is added for them by itself."""
     db.execute(
         insert(UserSavedEvent)
