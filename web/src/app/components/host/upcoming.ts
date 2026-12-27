@@ -5,6 +5,9 @@ import { startsAt } from "../../utils/meetings";
 import type { Session } from "../../utils/session";
 import type { OrgSummary, Series } from "../../utils/types";
 
+/** In days: the most that useSessions loads at once. */
+export const SPAN = 42;
+
 const today = () => fromKey(dayKey(campusNow()));
 
 /** The day of its next date, or today when it is on now. */

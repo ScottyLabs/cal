@@ -76,7 +76,10 @@ Text has a contrast of at least 4.5 to 1, also in the color of a course. Only wh
 - **A club is its logo.** Without one, its first letter on its color.
 - **A course drawn large is its week**: every section, Monday to Friday, yours solid and the rest light. Use it on the course pages, never as a small icon. Where it is one week, it is that week as it is: another section for this week is solid, and the usual one is an outline.
 
-Every course and club has a home, and it is the same page for both: the name as large as it goes, everything it holds in one week, and your own week in gray behind it. That page answers "can I be part of this?" at a glance, so it says what fits: "11 of 14 fit your schedule".
+Every course and club has a home, with its name as large as it goes. That page answers "can I be part of this?" at a glance, so it says what fits.
+
+- **A club begins with its next events**, as posters. Under each: "You're free" or what it overlaps, how often and where. The next one has its "Go" there too. Below them is the week of the next event, with your own in gray behind it, only with the hours that are used, and only when it holds three things or one is in the way of something of yours. Beside them is what the club is, its tags last. With nothing planned it says so in a sentence, and then what it did before. Its panel has the same order.
+- **A course begins with its week**, because there the week is the answer: "11 of 14 fit your schedule". Office hours come before finals. Its events are posters below.
 
 Its own people run it on the same page. Under each poster they see how many are going, after the last one is an empty poster for the next event, and **Manage** opens beside it. An event has for them what they do with it: copy its link, edit it, who is coming, the other dates. The map and what else the club holds are there to win guests.
 
@@ -84,7 +87,7 @@ Its own people run it on the same page. Under each poster they see how many are 
 
 A host can upload a poster. It is shown whole at any shape, on flat ink in the color of its own edge, with the title and time below it. An event without one gets a poster made from its own day and time, in one of eight pairs of flat ink. There are four kinds: the week with its hours marked, a clock showing when and how long, the date, and the sky at that hour. The title is at the top, the date and time at the bottom, the host in the corner.
 
-Your own week can be a poster too (`/week`), to save and share: your name, which week it is, each class with its time and room, the courses in full, and along the lower edge the buildings you are in, each as wide as the hours you spend there. Each course and club has the color it has in the app. How much it says is up to you. Events of a personal Google Calendar are never on it, nor another section that you go to only this week.
+Your own week can be a poster too (`/week`), to save and share: your name, which week it is, each class with its time and room, the courses in full, and along the lower edge the buildings you are in, each as wide as the hours you spend there. Each course and club has the color it has in the app, a little lighter or darker where that would be lost on the paper. There are five papers, and text has its 4.5 to 1 on all of them. Where a class shares its hour, the building goes before the number gets small. How much it says is up to you. Events of a personal Google Calendar are never on it, nor another section that you go to only this week.
 
 And your day (`/focus`), for a screen beside your work. What you go to stands on the horizon as its building, as wide as it is long. The sun is over the time it is, as high as it is over Pittsburgh at that moment. At night it is the moon in its phase, and each star is an event that is still on. Every day of the week has its own inks. It is quiet until ten minutes before you have to be somewhere. Then the color of that course or club opens from its building and fills the screen. The buildings are in `skyline/buildings.ts`: the ones people know from outside have a drawing of their own.
 
@@ -92,7 +95,7 @@ And so can campus (`/screen`), for a television in a hallway: what is on now and
 
 Campus at any hour is the second view of Events (`/events?view=map`). The time is the largest thing on it, and dragging along the day, drawn as bars, lights up buildings as things start and lets them go dark as they end. The eight buildings with the most on that day have an ink of their own (`INKS` in `utils/orgColors.ts`), any other that is lit is black, and the list beside the map has their codes in the same inks.
 
-An event that has no time yet has its days drawn as ink: the more people are free, the deeper, and only the times with everyone are solid. It is the navy of the map. What someone marks as busy is gray, darker than the classes that were there already.
+An event that has no time yet has its days drawn as ink: the more people are free, the deeper, and only the times with everyone are solid. The best times are a list to look at, where only what is missing is said, and one button chooses. It is the navy of the map. What someone marks as busy is gray, darker than the classes that were there already.
 
 ## Layout
 
@@ -187,6 +190,7 @@ Colors, sizes and corners are Tailwind classes. The config replaces the defaults
 - `ui/Part`: a part of a panel or page under its heading, with `ui/More` for the rest of a long list. `ui/Fact`: when, where or who, with its icon. `ui/OneOf`: one of a few, as words.
 - `ui/PanelBody`: what a panel holds, with a `PanelFooter` that stays in sight.
 - `event/Poster`, `courses/CourseWeek`, `host/HostWeek`, `place/CampusMap`, `plan/FreeHours`: the five things we draw. A building on the map is lit in the color of what is in it.
+- `host/HostPosters`: what a course or club holds next, as posters, with the empty one for its people.
 - `list/ListPage`: the title, search and filters of a list. `frame/Panel`: what is open beside the calendar.
 - `manage/ManagePanel`: what the people of a course or club can change, beside its page.
 - `utils/clock.ts`: the clock of campus. `campusNow()` and `onCampus(instant)` instead of `new Date()`, `useNow()` and `useToday()` for what is on the screen for long, and `ui/CampusTime` beside a list.

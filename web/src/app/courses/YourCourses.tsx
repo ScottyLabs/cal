@@ -30,7 +30,8 @@ function helpText(session: Session, now: Date) {
 export default function YourCourses() {
   const { courses, loading, failed, reloadSchedule } = useSchedule();
   const now = useNow();
-  const week = useSessions(dayKey(now), dayKey(addDays(now, 7)));
+  // Two weeks back, to know which courses have some.
+  const { sessions } = useSessions(dayKey(addDays(now, -14)), dayKey(addDays(now, 7)));
   const colorOf = useHostColor();
 
   if (failed) {
@@ -60,12 +61,10 @@ export default function YourCourses() {
     <ListSection title="Your courses">
       <ul className={GRID}>
         {courses.map((course) => {
-          const help = week.sessions.find(
-            (session) =>
-              session.kind === "help" &&
-              session.course_id === course.org_id &&
-              endOf(session) > now,
+          const all = sessions.filter(
+            ({ kind, course_id }) => kind === "help" && course_id === course.org_id,
           );
+          const help = all.find((session) => endOf(session) > now);
           return (
             <li key={course.org_id} className="min-w-0 pr-3.5">
               <OpenLink
@@ -87,7 +86,7 @@ export default function YourCourses() {
                 <span className="mt-px block text-muted">{sectionsText(course)}</span>
                 <span className="mt-px block min-h-[18px] text-muted">
                   {help && helpText(help, now)}
-                  {!help && !week.loading && !week.failed && "No office hours posted this week"}
+                  {!help && all.length > 0 && "No office hours posted this week"}
                 </span>
               </OpenLink>
             </li>

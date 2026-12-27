@@ -10,7 +10,7 @@ Your club is probably on [cmucal.com](https://cmucal.com) already, with its even
 
 **Manage** opens beside your page. There you can link calendars, add people, and change the description and logo. The page itself shows how many people are going to each event.
 
-Can't find your club? Search for it in **Clubs** and select **Add a club**.
+Can't find your club? Open **Clubs** and select **Add a club** beside the search.
 
 ## Add your events
 
@@ -28,7 +28,7 @@ Post each event in one place only. If it's on TartanConnect and in a linked cale
 
 ## For courses
 
-Course staff get access the same way, from the page of the course. Then select **Manage** and **Link**, and paste the page that lists your office hours, or the calendar you keep them in. Check the times and import them. When you change the page, CMU Cal updates within a few hours, next semester too. Office hours are left out on days without classes.
+Course staff get access the same way, from the page of the course. Then select **Manage** and **Link**, and paste the page that lists your office hours, or the calendar you keep them in. Check the times and import them. When you change the page, CMU Cal updates within a few hours, next semester too. Office hours are left out on days without classes. For a review session or another event, select the empty poster, **New event**, below the week.
 
 ## Add other people
 

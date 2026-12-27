@@ -1,10 +1,10 @@
 "use client";
 
 import { useCallback, useState } from "react";
+import { namesOf } from "../../clubs/search";
 import type { CourseSummary, OrgSummary } from "../../utils/types";
 import OpenLink from "../OpenLink";
 import { quietLink, textLink } from "../ui/links";
-import type { Size } from "./HostWeek";
 
 /** Text that is folded after some lines. */
 function Folded({ text }: { text: string }) {
@@ -38,7 +38,7 @@ function Folded({ text }: { text: string }) {
 }
 
 /** What a club says about itself, and where to read more. */
-export default function About({ org, size }: { org: OrgSummary; size: Size }) {
+export default function About({ org }: { org: OrgSummary }) {
   const { description, website, type, tags, is_open } = org;
   // Campus groups and departments are not something to join.
   const joinUrl = type === "CLUB" && org.join_url;
@@ -47,7 +47,6 @@ export default function About({ org, size }: { org: OrgSummary; size: Size }) {
     <div className="text-14 leading-5 text-muted">
       {is_open && <p className="mb-2 font-semibold text-ink">Open to non-members</p>}
       {description && <Folded text={description} />}
-      {size === "page" && tags.length > 0 && <p className="mt-2 text-faint">{tags.join(", ")}</p>}
       {(website || joinUrl) && (
         <p className="mt-2 flex flex-wrap gap-x-4 gap-y-2">
           {website && (
@@ -62,6 +61,7 @@ export default function About({ org, size }: { org: OrgSummary; size: Size }) {
           )}
         </p>
       )}
+      {tags.length > 0 && <p className="mt-3 text-faint first:mt-0">{namesOf(tags).join(", ")}</p>}
     </div>
   );
 }

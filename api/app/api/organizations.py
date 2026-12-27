@@ -101,7 +101,7 @@ def delete_organization(org_id: int):
 @orgs_bp.get("/organizations/<int:org_id>/summary")
 @public
 def get_summary(org_id: int):
-    """What an org is and what is coming up, or what it held last when nothing is. Its own people get both, with events that are only for people with the link, and how many go to each."""
+    """What an org is and what is coming up beside its classes, or what it held last when nothing is. Its own people get both, with events that are only for people with the link, and how many go to each."""
     db = g.db
     org = find_org(db, org_id)
     standing = host_standing(
@@ -115,6 +115,7 @@ def get_summary(org_id: int):
         held_by([org_id]),
         listed_for(current_user()),
         Event.is_switched_on,
+        ~Event.is_class,
         first=now - RECENT,
     )
     if org.type == "PERSON" and not admin and not dates:

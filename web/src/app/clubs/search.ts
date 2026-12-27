@@ -23,6 +23,11 @@ export const KIND_OPTIONS = {
   ...Object.fromEntries(NAMES.map((name) => [name, name])),
 } as Record<Kind, string>;
 
+/** What the tags of a club are called in the filters, and the others as they are. */
+export const namesOf = (tags: string[]) => [
+  ...new Set(tags.map((tag) => NAMES.find((name) => KINDS[name].includes(tag)) ?? tag)),
+];
+
 // Case, accents and punctuation do not matter: "mens" finds "Men's".
 const wordsOf = (text: string) =>
   text
