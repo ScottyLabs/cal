@@ -115,6 +115,10 @@ describe("the calendar shows", () => {
     expect(shown({ followed: new Set() })).toEqual([mine]);
   });
 
+  test("what I wait for, wherever it is from", () => {
+    expect(isVisible({ ...stranger, waiting: true }, view)).toBe(true);
+  });
+
   test("no sections on another campus than their own", () => {
     const doha = { ...other, campus: "Doha, Qatar" };
     const open = { ...view, host: 1, campuses: new Set([mine.campus]) };
@@ -151,6 +155,17 @@ describe("a change", () => {
     const [first, second] = [session(2, 18, 20), session(4, 18, 20)];
     const after = withChange([first, second], first, { event_id: first.event_id, going: true });
     expect(after.every((s) => s.going && s.every)).toBe(true);
+  });
+
+  test("to an event that is full is for the waitlist, until I leave it", () => {
+    const full = session(2, 18, 20, { repeats: null });
+    const change = { event_id: full.event_id, day: full.day, going: true };
+    const [after] = withChange([full], full, change, true);
+    expect(after).toMatchObject({ going: false, waiting: true });
+    expect(withChange([after!], after!, { ...change, going: false })[0]).toMatchObject({
+      going: false,
+      waiting: false,
+    });
   });
 
   test("of section leaves the one chosen before, not the lecture", () => {

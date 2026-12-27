@@ -3,19 +3,20 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type CSSProperties, useEffect, useState } from "react";
+import CampusMap from "../components/place/CampusMap";
 import { useAwake } from "../hooks/useAwake";
 import { useNow } from "../hooks/useNow";
 import { useResource } from "../hooks/useResource";
 import { fetchNextEvents } from "../utils/api/events";
 import { formatStart } from "../utils/calendarUtils";
-import { MAP, MAP_BOX } from "./campusMap";
 import { nextRows, type Row } from "./next";
 import { QR, QR_SIZE } from "./qr";
 import "~/styles/screen.css";
 
 /** As on a poster. */
 const INKS = ["#ef3a47", "#e98a3a", "#ef9aa0", "#5aa9dd", "#fdb515", "#f3ead2", "#719f94"];
-const inked = (index: number) => ({ "--ink-of": INKS[index % INKS.length] }) as CSSProperties;
+const inkOf = (index: number) => INKS[index % INKS.length]!;
+const inked = (index: number) => ({ "--ink-of": inkOf(index) }) as CSSProperties;
 
 const TURN = 5000;
 const REFRESH = 5 * 60_000;
@@ -30,17 +31,14 @@ function useTurn(count: number) {
   return count > 0 ? turn % count : -1;
 }
 
-function CampusMap({ rows, chosen }: { rows: Row[]; chosen: number }) {
-  return (
-    <svg aria-hidden viewBox={MAP_BOX} className="screen-map">
-      {Object.entries(MAP).map(([code, shape]) => {
-        const isChosen = rows[chosen]?.building === code;
-        const index = isChosen ? chosen : rows.findIndex(({ building }) => building === code);
-        const look = isChosen ? "is-chosen" : index >= 0 ? "is-on" : "";
-        return <path key={code} d={shape} className={look} style={inked(Math.max(0, index))} />;
-      })}
-    </svg>
-  );
+/** The buildings of the rows, each in the color of its first one. That of the chosen row is the brightest. */
+function litBy(rows: Row[], chosen: number) {
+  const lit: Record<string, string> = {};
+  rows.forEach(({ building }, index) => {
+    if (building) lit[building] ??= `color-mix(in oklab, ${inkOf(index)} 48%, var(--paper))`;
+  });
+  const building = rows[chosen]?.building;
+  return building ? { ...lit, [building]: inkOf(chosen) } : lit;
 }
 
 /** What is on now and next on campus, for a screen in a hallway. */
@@ -78,7 +76,7 @@ export default function ScreenPage() {
   return (
     <main className="screen">
       <div className="screen-campus">
-        <CampusMap rows={rows} chosen={chosen} />
+        <CampusMap lit={litBy(rows, chosen)} className="screen-map" />
         {isHere && (
           <p className="screen-clock">
             <time>{formatStart(now).replace(/ [AP]M/, "")}</time>

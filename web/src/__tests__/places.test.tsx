@@ -121,6 +121,18 @@ describe("placeOf, for places of imported events", () => {
   });
 });
 
+it.each([
+  ["DH 1212", "Doherty Hall, floor 1"],
+  ["Posner A63", "Posner Hall, floor A"],
+  ["CUC McConomy", "Cohon University Center, floor 1"],
+  ["DH 5211", "Doherty Hall"],
+  // What it says already is not said again.
+  ["Studio A (106B) Hunt Library", "Floor 1"],
+  ["Rangos Ballroom, Cohon University Center", ""],
+])("says the building and floor of %s", (location, detail) => {
+  expect(placeOf(location).detail).toBe(detail);
+});
+
 it("leads to a door, to the building when that is open to everyone, and else to Google Maps", () => {
   const directionsTo = (location: string) => placeOf(location).directions;
   expect(directionsTo("GHC 4401")).toBe(

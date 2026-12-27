@@ -6,7 +6,7 @@ from datetime import date, datetime, time, timedelta
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session, load_only
 
-from app.models.going import EVERY_TIME, HAS_RULE, Going, day_of
+from app.models.going import EVERY_TIME, HAS_RULE, Going, day_of, load_waiting
 from app.models.models import (
     CalendarSource,
     Event,
@@ -104,6 +104,10 @@ def _going(db: Session, class_ids: dict[int, set[int]]) -> dict[int, Going]:
         .where(GoingDate.user_id.in_(everyone))
     ):
         everyone[user_id].dates[event_id, day if repeats else None] = going
+    events = set().union(*(going.event_ids for going in everyone.values()))
+    for user_id, dates in load_waiting(db, events).items():
+        if user_id in everyone:
+            everyone[user_id].wait(dates)
     return everyone
 
 

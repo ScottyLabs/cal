@@ -79,7 +79,7 @@ export function DraftProvider({ children }: { children: ReactNode }) {
   const [writing, setWriting] = useState<Writing>();
   const [asking, setAsking] = useState<{ go: () => void }>();
   const isOpen = open?.kind === "draft";
-  const kept = `draft:${useAuth().user?.sub ?? ""}`;
+  const kept = `event:${useAuth().user?.sub ?? ""}`;
   const isUnsaved = !!writing && hasChanges(writing.draft, writing.first, !writing.event);
   const unsaved = useRef(false);
   unsaved.current = isUnsaved;

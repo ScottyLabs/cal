@@ -9,6 +9,8 @@ export type Place = {
   directions?: string;
   /** The code of that building. */
   building?: string;
+  /** What `text` leaves out of it: "Doherty Hall, floor 1". */
+  detail?: string;
 };
 
 // What imports have when there is no place: words for it, and the city of a course section without a room.
@@ -68,11 +70,14 @@ function buildingsIn(text: string) {
   });
 }
 
+/** The first part of the number of a room. */
+const floorOf = (room = "") => room.toUpperCase().match(/^(LL|[A-FM]|\d)/)?.[0];
+
 /** Its number, if CMU Maps has a plan of the floor it is on. */
 function onMaps(code: string, room?: string) {
-  const level = room?.toUpperCase().match(/^(LL|[A-FM]|\d)/)?.[0];
+  const level = floorOf(room);
   return level && BUILDINGS[code]!.floors?.split(" ").includes(level)
-    ? room.toUpperCase()
+    ? room!.toUpperCase()
     : undefined;
 }
 
@@ -92,14 +97,23 @@ function directionsTo(code: string) {
   return `https://cmumaps.com/${to}?src=user&dst=${to}`;
 }
 
+function detailOf(text: string, code: string, room?: string) {
+  const { names } = BUILDINGS[code]!;
+  const isSaid = names.some((name) => text.toLowerCase().includes(name.toLowerCase()));
+  const parts = [isSaid ? "" : names[0]!, room ? `floor ${floorOf(room)}` : ""];
+  const detail = parts.filter(Boolean).join(", ");
+  return detail.charAt(0).toUpperCase() + detail.slice(1);
+}
+
 function onCampus(text: string, map: string): Place {
-  const building = map.split("-")[0]!;
+  const [building = "", room] = map.split("-");
   return {
-    kind: map.includes("-") ? "room" : "building",
+    kind: room ? "room" : "building",
     text,
     href: `https://cmumaps.com/${map}`,
     directions: directionsTo(building),
     building,
+    detail: detailOf(text, building, room),
   };
 }
 

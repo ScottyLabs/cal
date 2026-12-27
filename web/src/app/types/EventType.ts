@@ -17,6 +17,10 @@ export type EventType = {
   description?: string;
   event_type?: string;
   guest_list?: boolean;
+  spots?: number | null;
+  signup_closes?: string | null;
+  signup_url?: string | null;
+  is_listed?: boolean;
   poster?: number | null;
   picture?: string | null;
   recurrence_rule?: RecurrenceRule | null; // these two only from fetchEvent

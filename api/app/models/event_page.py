@@ -1,6 +1,7 @@
 """What the page of an event says to anyone who opens it."""
 
 from datetime import date, datetime, timezone
+from zoneinfo import ZoneInfo
 
 from sqlalchemy import or_
 from sqlalchemy.orm import Session, contains_eager
@@ -16,7 +17,7 @@ from app.models.going import (
 )
 from app.models.models import CalendarSource, Event, EventOccurrence, User
 from app.models.picture import picture_path
-from app.models.recurrence_rule import how_it_repeats
+from app.models.recurrence_rule import get_rrule_from_db_rule, how_it_repeats
 
 NEXT_DATES = 8
 # Fewer people than this could be picked out.
@@ -42,6 +43,19 @@ def find_date(event: Event, day: date | None) -> EventOccurrence | None:
     return next(
         (o for o in dates if o.end_datetime > now), dates[-1] if dates else None
     )
+
+
+def signup_end(event: Event, shown: EventOccurrence) -> datetime | None:
+    """When the sign-ups for this date close, on the clock of the event."""
+    if not event.signup_closes:
+        return None
+    tz = ZoneInfo(event.event_timezone)
+    first = event.start_datetime
+    if event.recurrence_rules:
+        # It can start on a day that is not one of its dates.
+        first = next(iter(get_rrule_from_db_rule(event.recurrence_rules[0], tz)), first)
+    before = first.astimezone(tz) - event.signup_closes.astimezone(tz)
+    return shown.start_datetime.astimezone(tz) - before
 
 
 def _all_dates(db: Session, event: Event) -> list[EventOccurrence]:
@@ -94,8 +108,10 @@ def event_page(
         )
     )
 
-    people = who_goes(db, event, day)
-    newcomers = count_newcomers(db, people, event.org_id, shown.start_datetime)
+    in_line = who_goes(db, event, day)
+    people = in_line[: event.spots]
+    newcomers = count_newcomers(db, set(people), event.org_id, shown.start_datetime)
+    closes = signup_end(event, shown)
 
     def count(number: int) -> int | None:
         return number if runs or number >= MIN_COUNT else None
@@ -104,7 +120,13 @@ def event_page(
     if user:
         going = load_going(db, user.id, set())
         each = going.by_title if repeats and not rule else going.series
-        you = {"going": going.on(event.id, day), "every": event.id in each}
+        you = {
+            "going": going.on(event.id, day),
+            "every": event.id in each,
+            "waiting": in_line.index(user.id) + 1 - len(people)
+            if going.waits(event.id, day) and user.id in in_line
+            else None,
+        }
 
     host = event.org
     return {
@@ -127,6 +149,13 @@ def event_page(
             :NEXT_DATES
         ],
         "guest_list": event.guest_list,
+        "spots": event.spots,
+        # Said even when it is one person, because people need to know what is left.
+        "taken": len(people) if event.spots else None,
+        "waiting": len(in_line) - len(people),
+        "signup_closes": closes and closes.isoformat(),
+        "signup_url": event.signup_url,
+        "is_listed": event.is_listed,
         "poster": event.poster,
         "picture": picture_path(event.id, event.picture),
         "going": count(len(people)),

@@ -6,6 +6,7 @@ import FreePanel from "../app/components/calendar/FreePanel";
 import { useOpen } from "../app/hooks/useOpen";
 import { memory } from "../app/hooks/useRemembered";
 import { fetchAcademicDates } from "../app/utils/api/academicDates";
+import { fetchWalks } from "../app/utils/api/places";
 import { fetchSessions, saveGoing } from "../app/utils/api/calendar";
 import { getSchedule } from "../app/utils/api/schedules";
 import { dayKey } from "../app/utils/days";
@@ -140,6 +141,8 @@ beforeEach(() => {
   });
   answer(...SESSIONS);
   vi.mocked(fetchAcademicDates).mockResolvedValue([]);
+  // Fetched once for all tests.
+  vi.mocked(fetchWalks).mockResolvedValue({ DH: { TEP: 900 } });
   vi.mocked(saveGoing).mockResolvedValue({} as never);
 });
 
@@ -187,6 +190,17 @@ it("lists today in order of time, with what is next, free time, and all of campu
     "15-122Office hours, until 5 PMCUC",
     "BBoard GamesBoard Game ClubCUCGo",
   ]);
+});
+
+it("says in red when two things are too far apart, right above the second", async () => {
+  answer(
+    session(20, at(11), { going: true, title: "Origami", location: "DH 1212" }),
+    session(21, at(12 + 6 / 60), { going: true, title: "Chess", location: "TEP 1403" }),
+  );
+  show();
+  const far = await panel().findByText("12 min walk to TEP, and you have 6");
+  expect(far).toHaveClass("text-now");
+  expect(far.nextElementSibling).toHaveTextContent("Chess");
 });
 
 it("goes to something from the list, which fills it in and splits the free time", async () => {

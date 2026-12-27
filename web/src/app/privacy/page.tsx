@@ -31,8 +31,8 @@ export default function PrivacyPage() {
           people are going.
         </p>
         <p>
-          If an event has a guest list, its hosts see your name and email when you sign up. We tell
-          you before you do.
+          When you sign up for an event on CMU Cal, its hosts see your name and email. We tell you
+          before you do.
         </p>
         <p>If you host an event under your own name, anyone can see your name on it.</p>
         <p>

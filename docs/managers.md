@@ -15,7 +15,7 @@ Your club is not there? Search for it in **Clubs** and select **Add a club**.
 Events that you post on TartanConnect show up by themselves within a day. For everything else, choose one:
 
 - **You keep a Google or Outlook calendar:** select **Link calendar** and paste its public link. In Google Calendar, first turn on "Make available to public" in the settings of that calendar. Changes sync every few hours, so keep editing the calendar you already have.
-- **You don't:** select **Host an event** on the calendar. A weekly meeting is one event with "Repeat weekly". Turn on **Guest list** if people should sign up. You then see who is coming. If you already have a poster, **Upload poster** shows it on the event and fills in the details from it.
+- **You don't:** select **Host an event** on the calendar. A weekly meeting is one event with "Repeat weekly". To ask people to sign up, select **Anyone, no sign-up** and choose **Sign up here**. It can have a number of spots, then a waitlist, and a last day. You then see who is coming. If you already have a poster, **Upload poster** shows it on the event and fills in the details from it.
 
 Post an event in one place only. An event on TartanConnect that is also in a linked calendar can show up twice.
 
@@ -31,6 +31,6 @@ Under **People**, add others by their Andrew ID. A **manager** can edit events a
 
 - **An event is off:** delete it. Everyone who was going then sees it as canceled.
 - **Your page says too little:** select **Edit** beside **About**. TartanConnect no longer changes what you wrote.
-- **An event is wrong:** if it comes from TartanConnect or a linked calendar, fix it there. You can also select **Edit** here, but it then no longer updates from its source. A guest list or another poster is fine.
+- **An event is wrong:** if it comes from TartanConnect or a linked calendar, fix it there. You can also select **Edit** here, but it then no longer updates from its source. Asking people to sign up, or another poster, is fine.
 - **An event came back after you removed it:** it is still on TartanConnect or in the linked calendar. Delete it there too.
 - **A calendar does not sync:** **Linked calendars** says why. The usual reason is that the calendar is private.

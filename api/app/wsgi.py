@@ -15,6 +15,7 @@ from gunicorn.glogging import Logger
 from app import create_app
 from app.services.calendar_sync import start_syncing
 from app.services.scraping import start_scraping
+from app.services.warming import start_warming
 
 
 class AccessLog(Logger):
@@ -47,6 +48,7 @@ class StandaloneApplication(BaseApplication):
 def main():
     port = os.getenv("PORT", "8080")
 
+    app = create_app()
     options = {
         "bind": f"0.0.0.0:{port}",
         "workers": int(os.getenv("WEB_CONCURRENCY", "2")),
@@ -58,10 +60,14 @@ def main():
         "logger_class": AccessLog,
         "errorlog": "-",
         # In the workers, because threads of this process do not survive the fork.
-        "post_worker_init": lambda worker: (start_syncing(), start_scraping()),
+        "post_worker_init": lambda worker: (
+            start_warming(app),
+            start_syncing(),
+            start_scraping(),
+        ),
     }
 
-    StandaloneApplication(create_app(), options).run()
+    StandaloneApplication(app, options).run()
 
 
 if __name__ == "__main__":

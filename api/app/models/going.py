@@ -1,7 +1,8 @@
 """What someone goes to: every date of their class sections and of the events they added, except the single dates they changed."""
 
 from collections import defaultdict
-from dataclasses import dataclass
+from collections.abc import Iterable
+from dataclasses import dataclass, field
 from datetime import date, datetime, timezone
 from itertools import pairwise
 from statistics import median_low
@@ -60,6 +61,15 @@ class Going:
     by_title: set[int]
     # Single dates that differ from that: (event id, day) -> going. The day is None for an event with one date, which can move to another day.
     dates: dict[tuple[int, date | None], bool]
+    # Those they said yes to when all spots were taken. They do not go there yet.
+    waiting: set[tuple[int, date | None]] = field(default_factory=set)
+
+    def wait(self, dates: set[tuple[int, date | None]]) -> None:
+        self.waiting |= dates
+        self.dates.update(dict.fromkeys(dates, False))
+
+    def waits(self, event_id: int, day: date) -> bool:
+        return not self.waiting.isdisjoint({(event_id, day), (event_id, None)})
 
     @property
     def event_ids(self) -> set[int]:
@@ -82,8 +92,8 @@ class Going:
 
 
 HAS_RULE = exists().where(RecurrenceRule.event_id == Event.id).correlate(Event)
-# A guest list is for the one event whose page said so, not for others with its title.
-BY_TITLE = and_(~HAS_RULE, ~Event.guest_list)
+# A guest list is for the one event whose page said so, not for others with its title. Nor do those say that there is one only for people with the link.
+BY_TITLE = and_(~HAS_RULE, ~Event.guest_list, Event.is_listed)
 OF_TITLE = and_(
     GoingTitle.org_id == Event.org_id, GoingTitle.title == Event.title, BY_TITLE
 )
@@ -108,24 +118,28 @@ def load_going(db: Session, user_id: int, section_events: set[int]) -> Going:
         )
     )
     # A person is at what they hold under their own name.
-    own = db.scalars(
-        select(Event.id)
-        .join(Organization, Organization.id == Event.org_id)
-        .where(Organization.unique_name == own_host_name(user_id))
+    own = set(
+        db.scalars(
+            select(Event.id)
+            .join(Organization, Organization.id == Event.org_id)
+            .where(Organization.unique_name == own_host_name(user_id))
+        )
     )
     dates = db.execute(
         select(GoingDate.event_id, GoingDate.day, GoingDate.going, HAS_RULE)
         .join(Event, Event.id == GoingDate.event_id)
         .where(GoingDate.user_id == user_id)
     )
-    return Going(
-        section_events | set(added) | by_title | set(own),
+    going = Going(
+        section_events | set(added) | by_title | own,
         by_title,
         {
             (event_id, day if repeats else None): going
             for event_id, day, going, repeats in dates
         },
     )
+    going.wait(load_waiting(db, going.event_ids - own).get(user_id, set()))
+    return going
 
 
 def same_title(event: Event):
@@ -137,7 +151,7 @@ def same_title(event: Event):
 
 def stands_alone(event: Event) -> bool:
     """Whether its dates are all its own, so that others with its title do not matter."""
-    return bool(event.recurrence_rules) or event.guest_list
+    return bool(event.recurrence_rules) or event.guest_list or not event.is_listed
 
 
 def repeats_by_title(db: Session, event: Event) -> bool:
@@ -164,7 +178,7 @@ def how_events_repeat(db: Session, rows) -> dict[int, str | None]:
     for row in rows:
         if row.frequency:
             repeats[row.event_id] = how_it_repeats(row.frequency, row.interval)
-        elif not row.guest_list:
+        elif not row.guest_list and row.is_listed:
             titles[row.event_id] = (row.org_id, row.title)
 
     dates = defaultdict(set)
@@ -200,19 +214,71 @@ def anyone_goes(db: Session, event: Event) -> bool:
     return any(db.scalar(some.limit(1)) is not None for some in (every_time, once))
 
 
-def who_goes(db: Session, event: Event, day: date) -> set[int]:
-    """The ids of the users who go to an event, not a class section, on this day."""
-    every_time = db.scalars(
-        select(EVERY_TIME.c.user_id).where(EVERY_TIME.c.event_id == event.id)
+def _load_answers(db: Session, event_ids: Iterable[int]):
+    """A function from an event, not a class section, and a day to {user id: since when} for everyone who said yes to that, in the order they did. The day is None for an event with one date."""
+    ids = list(event_ids)
+    every_time, said = defaultdict(dict), defaultdict(dict)
+    for user_id, event_id, since in db.execute(
+        select(EVERY_TIME).where(EVERY_TIME.c.event_id.in_(ids))
+    ):
+        every_time[event_id][user_id] = since
+    for user_id, event_id, day, going, since, repeats in db.execute(
+        select(
+            GoingDate.user_id,
+            GoingDate.event_id,
+            GoingDate.day,
+            GoingDate.going,
+            GoingDate.answered_at,
+            HAS_RULE,
+        )
+        .join(Event, Event.id == GoingDate.event_id)
+        .where(GoingDate.event_id.in_(ids))
+    ):
+        said[event_id, day if repeats else None][user_id] = since if going else None
+
+    def in_line(event_id: int, day: date | None) -> dict[int, datetime]:
+        answers = every_time[event_id] | said[event_id, day]
+        yes = [(since, user_id) for user_id, since in answers.items() if since]
+        return {user_id: since for since, user_id in sorted(yes)}
+
+    return in_line
+
+
+def who_goes(db: Session, event: Event, day: date) -> list[int]:
+    """The ids of the users who said yes to an event, not a class section, on this day, in the order they did. The first `spots` of them are in, and the others wait."""
+    in_line = _load_answers(db, [event.id])
+    return list(in_line(event.id, day if event.recurrence_rules else None))
+
+
+def load_waiting(
+    db: Session, event_ids: Iterable[int]
+) -> dict[int, set[tuple[int, date | None]]]:
+    """Who waits for a spot at these events, by user id: the dates, as in Going."""
+    limits = select(Event.id, Event.spots).where(
+        Event.id.in_(event_ids), Event.spots.isnot(None)
     )
-    said = select(GoingDate.user_id, GoingDate.going).where(
-        GoingDate.event_id == event.id
+    spots = {event_id: number for event_id, number in db.execute(limits)}
+    waiting = defaultdict(set)
+    if not spots:
+        return waiting
+    in_line = _load_answers(db, spots)
+    dates = db.execute(
+        select(
+            EventOccurrence.event_id,
+            EventOccurrence.start_datetime,
+            Event.event_timezone,
+            HAS_RULE,
+        )
+        .join(Event, Event.id == EventOccurrence.event_id)
+        .where(Event.id.in_(spots))
     )
-    if event.recurrence_rules:
-        said = said.where(GoingDate.day == day)
-    answers = {user_id: True for user_id in every_time}
-    answers.update((user_id, going) for user_id, going in db.execute(said))
-    return {user_id for user_id, going in answers.items() if going}
+    for event_id, day in {
+        (event_id, day_of(start, tz) if repeats else None)
+        for event_id, start, tz, repeats in dates
+    }:
+        for user_id in list(in_line(event_id, day))[spots[event_id] :]:
+            waiting[user_id].add((event_id, day))
+    return waiting
 
 
 def count_newcomers(
@@ -284,6 +350,8 @@ def go_every_time(db: Session, schedule: Schedule, event: Event, going: bool) ->
 
     user_id = schedule.user_id
     now = datetime.now(timezone.utc)
+    # Whoever says yes again keeps their place in line.
+    since = _load_answers(db, [event.id])(event.id, None) if event.guest_list else {}
     ids = (
         [event.id]
         if stands_alone(event)
@@ -316,7 +384,11 @@ def go_every_time(db: Session, schedule: Schedule, event: Event, going: bool) ->
     if repeats_by_title(db, event):
         db.add(GoingTitle(user_id=user_id, org_id=event.org_id, title=event.title))
     else:
-        db.add(UserSavedEvent(user_id=user_id, event_id=event.id))
+        db.add(
+            UserSavedEvent(
+                user_id=user_id, event_id=event.id, saved_at=since.get(user_id, now)
+            )
+        )
 
 
 def go_on_day(
@@ -332,14 +404,25 @@ def go_on_day(
     change = db.scalar(
         of_event.where(GoingDate.day == day) if event.recurrence_rules else of_event
     )
-    if going == usually:
+    now = datetime.now(timezone.utc)
+    if change and going and event.guest_list:
+        # Whoever comes back is last in line, and whoever says yes again keeps their place.
+        if not change.going:
+            change.going, change.answered_at = True, now
+    elif going == usually:
         if change:
             db.delete(change)
     elif change:
         change.going = going
     else:
         db.add(
-            GoingDate(user_id=schedule.user_id, event_id=event.id, day=day, going=going)
+            GoingDate(
+                user_id=schedule.user_id,
+                event_id=event.id,
+                day=day,
+                going=going,
+                answered_at=now,
+            )
         )
 
 

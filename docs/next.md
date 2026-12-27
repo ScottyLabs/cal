@@ -26,9 +26,9 @@ The app draws time well. This stage lets it draw **place**, lets a host run a wh
 
 | # | Part | Status | Waits for |
 | -- | -- | -- | -- |
-| 1 | Place | Designed |  |
+| 1 | Place | Built |  |
 | 2 | Campus map | Designed | 1 |
-| 3 | Sign-ups | Designed |  |
+| 3 | Sign-ups | Built |  |
 | 4 | Changing one date, canceling | Designed |  |
 | 5 | Email | Designed | the `sl-cal` group, see below |
 | 6 | A club's page, run in place | Designed |  |
@@ -60,7 +60,7 @@ In this order. 3 and 4 come before email because they decide what there is to sa
 - **Rooms** for the picker come from CMU Maps. A weekly job reads its buildings and rooms (about 7,800 without offices, because those can have the names of people) into a `places` table, and keeps the last good copy. The browser asks our own API, because CMU Maps only answers its own site. Outdoor places such as The Cut and Gesling Stadium are a short list of ours, since CMU Maps has none.
 - **Walks** use the distances that CMU Maps gives between the doors of two buildings, read by the same job, at 80 meters a minute. Without a distance we say nothing. A straight line would be a guess.
 - **Directions and floor plans** stay with CMU Maps. We link to a door, because the way into 24 buildings is only for people who are signed in there. Three buildings have no way on it at all and use Google Maps. (Done: links used to fail for these 24.)
-- One `CampusMap` component from the outlines in `screen/campusMap.ts`, for the event, the picker, the map page, the hallway screen and the picture in an email.
+- One `place/CampusMap` component from the outlines in `utils/campusMap.ts`, for the event, the picker, the map page, the hallway screen and the picture in an email.
 
 ## 2. Campus map
 
@@ -92,7 +92,7 @@ In this order. 3 and 4 come before email because they decide what there is to sa
 **How**
 
 - New on `events`: `spots`, `signup_closes`, `signup_url`, `is_listed`. `guest_list` stays the fact that it asks for a sign-up.
-- The waitlist is not stored. Everyone is in line by when they signed up, and the first `spots` are in. Someone leaves, or the host adds spots, and the next one is in. This needs the time of each answer (`answered_at`), kept when an event moves.
+- The waitlist is not stored. Everyone is in line by when they signed up, and the first `spots` are in. Someone leaves, or the host adds spots, and the next one is in. This needs the time of each answer (`answered_at` for one date, `saved_at` for a whole event), kept when an event moves.
 - Two people for the last spot: lock the event while saving.
 - An event with spots is signed up for one date at a time.
 - `is_listed` is checked wherever events are read: calendar, campus, search, host pages, the hallway screen, the front page. One helper, and a test that goes through every route.

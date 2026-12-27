@@ -110,9 +110,38 @@ export const moveEndDate = (when: When, endDate: string) =>
 
 export const setAllDay = (when: When, allDay: boolean) => withLength({ ...when, allDay });
 
+/** A day and a time, as a clock on the wall shows them. */
+export type Clock = { date: string; time: string };
+
+// An all-day event keeps a time that is not shown, so what is measured from it stays when that is switched.
+const measuredFrom = (when: When) => at(when.startDate, when.startTime || "00:00");
+
+/** What the clock shows so many minutes before the start. */
+export function beforeStart(when: When, minutes: number): Clock {
+  const then = measuredFrom(when).subtract(minutes, "minute");
+  return { date: then.format("YYYY-MM-DD"), time: then.format("HH:mm") };
+}
+
+/** How many minutes before the start that is. Below zero when it is after it. */
+export const minutesBefore = (when: When, { date, time }: Clock) =>
+  measuredFrom(when).diff(at(date, time), "minute");
+
+export const daysBefore = (when: When, date: string) =>
+  dayjs.utc(when.startDate).diff(dayjs.utc(date), "day");
+
+export const dayBefore = (when: When, days: number) =>
+  dayjs.utc(when.startDate).subtract(days, "day").format("YYYY-MM-DD");
+
+export function clockOf(instant: string, timeZone: string): Clock {
+  const then = dayjs(instant).tz(timeZone);
+  return { date: then.format("YYYY-MM-DD"), time: then.format("HH:mm") };
+}
+
+export const toInstant = ({ date, time }: Clock, timeZone: string) =>
+  dayjs.tz(`${date}T${time}`, timeZone).toISOString();
+
 export function toInstants(when: When, timeZone: string) {
-  const instant = (date: string, time: string) =>
-    dayjs.tz(`${date}T${time}`, timeZone).toISOString();
+  const instant = (date: string, time: string) => toInstant({ date, time }, timeZone);
   if (!when.allDay) {
     return {
       start_datetime: instant(when.startDate, when.startTime),

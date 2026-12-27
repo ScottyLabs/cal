@@ -12,17 +12,26 @@ import { ApiError } from "../../utils/api/api";
 import { createEvent, deleteEvent, savePicture, updateEvent } from "../../utils/api/events";
 import { fromKey } from "../../utils/days";
 import { sourceOf } from "../../utils/event";
-import { check, type Draft, isTimed, posterOf, toCreate, toUpdate } from "../../utils/draft";
+import {
+  check,
+  type Draft,
+  isRepeating,
+  isTimed,
+  posterOf,
+  toCreate,
+  toUpdate,
+} from "../../utils/draft";
 import { pathOf } from "../../utils/open";
 import { anotherPoster } from "../../utils/poster";
 import FormModal from "../FormModal";
+import PlaceField from "../place/PlaceField";
 import Button from "../ui/Button";
-import Icon from "../ui/Icon";
 import { MAIN } from "./Answer";
 import DraftFollowers from "./DraftFollowers";
 import DraftHosts, { CategoryChoice, HostName } from "./DraftHosts";
 import DraftOptions from "./DraftOptions";
 import DraftWhen from "./DraftWhen";
+import DraftWho from "./DraftWho";
 import { LINK } from "./Host";
 import Poster from "./Poster";
 import PosterMark from "./PosterMark";
@@ -32,12 +41,9 @@ const EXISTS = "This event already exists, with the same name, time and location
 
 /** The API says no to these for a reason that the person can do something about. */
 const REASONS: Record<number, string> = {
-  409: "People are already going, so a guest list can't be added now. Turn it off to save.",
+  409: "People are already going, so sign-ups can't be added now. Choose another option to save.",
   429: "You've reached the limit of 10 events a day. Try again tomorrow.",
 };
-
-/** Where CMU takes requests for classrooms and for rooms in Cohon, Tepper, Heinz and Mellon Institute, from anyone with an Andrew ID. */
-const BOOK_A_ROOM = "https://25live.collegenet.com/pro/cmu#!/home/event/form";
 
 type Host = { id: number; name: string };
 
@@ -133,9 +139,10 @@ function DraftForm({ draft, first, event }: FormProps) {
       }
       done();
       refresh();
-      const repeats = draft.repeat?.choice !== "none";
       // Back would lead to a form with nothing in it.
-      router.replace(pathOf({ kind: "event", id, day: repeats ? startDate : undefined })!);
+      router.replace(
+        pathOf({ kind: "event", id, day: isRepeating(draft) ? startDate : undefined })!,
+      );
     } catch (error) {
       console.error("Failed to save the event", error);
       const { status: code = 0, answer } = error instanceof ApiError ? error : new ApiError();
@@ -224,44 +231,20 @@ function DraftForm({ draft, first, event }: FormProps) {
         {freeTimes && block && (
           <DraftFollowers times={freeTimes} start={block.start} end={block.end} />
         )}
-        <label className="grid grid-cols-[22px_minmax(0,1fr)] items-start">
-          <Icon name="pin" className="mt-px text-faint" />
-          <span>
-            <input
-              aria-label="Location"
-              aria-invalid={shown.location ? true : undefined}
-              aria-describedby={shown.location && "draft-place"}
-              placeholder="Add a location"
-              autoComplete="off"
-              className="w-full rounded bg-transparent font-semibold placeholder:text-faint max-md:text-16 max-md:leading-[18px]"
-              value={draft.location}
-              onChange={(e) => change({ location: e.target.value })}
-            />
-            {shown.location && (
-              <span id="draft-place" className="block text-now">
-                {shown.location}
-              </span>
-            )}
-          </span>
-        </label>
-        {/* Once there is a place, a room is not what is missing. */}
-        {!draft.location.trim() && (
-          <p className="-mt-1.5 ml-[22px] text-muted">
-            <a href={BOOK_A_ROOM} target="_blank" rel="noopener noreferrer" className={LINK}>
-              Book a room on 25Live
-            </a>
-            <span className="block text-faint">Request at least 2 business days ahead</span>
-          </p>
-        )}
+        <PlaceField
+          value={draft.location}
+          error={shown.location}
+          onChange={(location) => change({ location })}
+        />
+        <DraftWho
+          draft={draft}
+          first={first}
+          errors={{ spots: shown.spots, closes: shown.closes, link: shown.link }}
+          onChange={change}
+        />
       </div>
 
-      <DraftOptions
-        draft={draft}
-        first={first}
-        errors={shown}
-        hostName={host?.name}
-        onChange={change}
-      />
+      <DraftOptions draft={draft} first={first} errors={shown} onChange={change} />
       <div className="mt-1.5 flex">
         <Button
           variant="primary"
@@ -274,7 +257,9 @@ function DraftForm({ draft, first, event }: FormProps) {
         </Button>
       </div>
       {isNew && !host && (
-        <p className="mt-2 text-faint">Anyone can see this event and your name.</p>
+        <p className="mt-2 text-faint">
+          {draft.isListed ? "Anyone" : "Anyone with the link"} can see this event and your name.
+        </p>
       )}
       {typeof status === "object" && (
         <p role="alert" className="mt-2 text-now">

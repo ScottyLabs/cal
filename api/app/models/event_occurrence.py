@@ -113,6 +113,7 @@ def _move_answers(db, events: list[Event], rows: list[dict]) -> None:
                             event_id=event.id,
                             day=day,
                             going=True,
+                            answered_at=saved.saved_at,
                         )
                     )
                 db.delete(saved)
@@ -183,6 +184,7 @@ def _set_day(db, answer: GoingDate, day: date) -> None:
             event_id=answer.event_id,
             day=day,
             going=answer.going,
+            answered_at=answer.answered_at,
         )
     )
 

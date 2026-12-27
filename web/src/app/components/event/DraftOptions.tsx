@@ -1,4 +1,4 @@
-import { type ReactNode, useId, useState } from "react";
+import { useId, useState } from "react";
 import type { Draft } from "../../utils/draft";
 import { choose, describeRepeat, type Repeat } from "../../utils/recurrence";
 import RepeatFields from "../RepeatFields";
@@ -6,15 +6,6 @@ import Switch from "../ui/Switch";
 import { LINK } from "./Host";
 
 const ROW = "border-t border-line";
-
-function Label({ title, children }: { title: string; children?: ReactNode }) {
-  return (
-    <span className="py-2.5">
-      <b className="block font-semibold">{title}</b>
-      {children && <span className="block text-13 text-muted">{children}</span>}
-    </span>
-  );
-}
 
 type RepeatProps = {
   repeat: Repeat;
@@ -33,7 +24,11 @@ function RepeatOption({ repeat, first, startDate, error, onChange }: RepeatProps
   return (
     <div className={ROW}>
       <Switch
-        label={<Label title={isOn && choice !== "weekly" ? "Repeats" : "Repeat weekly"} />}
+        label={
+          <b className="py-2.5 font-semibold">
+            {isOn && choice !== "weekly" ? "Repeats" : "Repeat weekly"}
+          </b>
+        }
         checked={isOn}
         onChange={(on) => {
           setIsChanging(false);
@@ -64,14 +59,12 @@ type Props = {
   draft: Draft;
   first: Draft;
   errors: { repeat?: string; description?: string };
-  /** Who sees the guest list. */
-  hostName?: string;
   onChange: (change: Partial<Draft>) => void;
 };
 
-export default function DraftOptions({ draft, first, errors, hostName, onChange }: Props) {
+export default function DraftOptions({ draft, first, errors, onChange }: Props) {
   const id = useId();
-  const { repeat, when, guestList, description } = draft;
+  const { repeat, when, description } = draft;
   return (
     <div className="mt-4">
       {repeat ? (
@@ -89,23 +82,6 @@ export default function DraftOptions({ draft, first, errors, hostName, onChange 
           This event's repeat schedule can only be edited in its original calendar.
         </p>
       )}
-      <div className={ROW}>
-        <Switch
-          label={
-            <Label title="Guest list">
-              Ask guests to sign up with their name and email. Only{" "}
-              {hostName ? `people who manage ${hostName}` : "you"} can see the list.
-            </Label>
-          }
-          checked={guestList}
-          onChange={(on) => onChange({ guestList: on })}
-        />
-        {first.guestList && !guestList && (
-          <p className="-mt-2 pb-2.5 text-13 text-muted">
-            You'll lose the list, and can't turn it back on while people are going.
-          </p>
-        )}
-      </div>
       <div className={`${ROW} py-2.5`}>
         <textarea
           aria-label="Description"

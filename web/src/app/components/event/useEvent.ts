@@ -35,6 +35,7 @@ const sessionOf = (page: EventPage): Session =>
     repeats: page.repeats,
     going: page.you?.going ?? false,
     every: page.you?.every ?? false,
+    waiting: !!page.you?.waiting,
     guest_list: page.guest_list,
     poster: page.poster,
     picture: page.picture,
@@ -47,6 +48,8 @@ export type EventData = {
   /** What else is on that week, once that is known. */
   sessions?: Session[];
   page?: EventPage;
+  /** The page is on its way. */
+  loading: boolean;
   /** Of a club or campus group. */
   host?: OrgSummary;
   /** The person holds it under their own name. */
@@ -56,8 +59,8 @@ export type EventData = {
 /** One date of an event: at once from the calendar when it is there, and then with what only its page has. */
 export function useEvent(id: number, day?: string) {
   const { isSignedIn, dbUser } = useAuth();
-  const { selected } = useCalendar();
-  const { data, error, retry } = useResource(loadPage, `${id}/${day ?? ""}`);
+  const { selected, version } = useCalendar();
+  const { data, error, retry } = useResource(loadPage, `${id}/${day ?? ""}`, version);
   const page = data && "id" in data ? data : undefined;
   const shownDay = page?.date.day ?? day;
   const week = shownDay && startOfWeek(fromKey(shownDay));
@@ -84,6 +87,7 @@ export function useEvent(id: number, day?: string) {
     session: { ...session, logo: session.logo ?? host?.logo },
     sessions: isSignedIn && !loading && !failed ? sessions : undefined,
     page,
+    loading: !data && !error,
     host,
     // Site admins can edit everything.
     isHosting: kind === "person" && !!page?.can_edit && !dbUser?.is_site_admin,

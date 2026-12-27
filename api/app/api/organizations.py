@@ -24,6 +24,8 @@ from app.models.topics import is_for_everyone
 from app.utils.auth import (
     ORG_ROLES,
     can_manage_org,
+    current_user,
+    listed_for,
     org_admin_record,
     public,
 )
@@ -71,6 +73,7 @@ def get_organization(org_id: int):
         .filter(
             Event.org_id == org_id,
             or_(Event.calendar_source_id.is_(None), CalendarSource.active),
+            listed_for(current_user()),
         )
         .order_by(EventOccurrence.start_datetime, EventOccurrence.id)
     )
@@ -157,6 +160,7 @@ def get_summary(org_id: int):
             EventOccurrence.description,
             Event.event_timezone,
             Event.guest_list,
+            Event.is_listed,
             Event.poster,
             Event.picture,
             RecurrenceRule.frequency,
@@ -168,6 +172,7 @@ def get_summary(org_id: int):
         .filter(
             EventOccurrence.org_id == org_id,
             or_(Event.calendar_source_id.is_(None), CalendarSource.active),
+            listed_for(),
             EventOccurrence.end_datetime >= now - RECENT,
         )
         .order_by(EventOccurrence.start_datetime, EventOccurrence.id)

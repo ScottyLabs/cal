@@ -1,0 +1,57 @@
+import { placeOf } from "./places";
+import { endOf, hasHours, keyOf, sameThing, type Session, startOf } from "./session";
+
+/** Meters between buildings by their codes, both ways. What is not in it is not known. */
+export type Walks = Record<string, Record<string, number>>;
+
+/** Meters in a minute. */
+const PACE = 80;
+const MINUTE = 60_000;
+/** After more minutes than this, people do not come from there. */
+const RECENT = 120;
+
+const buildingOf = ({ location, campus }: Session) => placeOf(location, campus).building;
+
+export type Walk = {
+  /** What the person goes to right before, and its building. */
+  from: Session;
+  start: string;
+  /** The building it leads to. */
+  end: string;
+  minutes: number;
+  /** The minutes between the two. */
+  gap: number;
+  isTooFar: boolean;
+};
+
+/** The walk to `session` from where the person is before it. Nothing when any of it is not certain. */
+export function walkTo(session: Session, sessions: Session[], walks: Walks): Walk | undefined {
+  const end = buildingOf(session);
+  if (!end || !hasHours(session)) return undefined;
+  const from = sessions
+    .filter(
+      (other) =>
+        other.going &&
+        !other.canceled &&
+        // Open for hours, to come and go.
+        other.kind !== "help" &&
+        hasHours(other) &&
+        keyOf(other) !== keyOf(session) &&
+        startOf(other) < startOf(session) &&
+        // Whoever goes to this one is not at its other time.
+        (session.going || !sameThing(session, other)),
+    )
+    .reduce<Session | undefined>(
+      (last, other) => (last && endOf(last) >= endOf(other) ? last : other),
+      undefined,
+    );
+  const start = from && buildingOf(from);
+  if (!start || start === end) return undefined;
+
+  // Below zero while the one before is still on.
+  const gap = Math.floor((startOf(session).getTime() - endOf(from).getTime()) / MINUTE);
+  const meters = walks[start]?.[end];
+  if (gap < 0 || gap > RECENT || meters === undefined) return undefined;
+  const minutes = Math.ceil(meters / PACE);
+  return { from, start, end, minutes, gap, isTooFar: session.kind !== "help" && minutes > gap };
+}

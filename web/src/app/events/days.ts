@@ -7,6 +7,7 @@ import {
   hasHours,
   keyOf,
   overlapOf,
+  saidYes,
   type Session,
   startOf,
 } from "../utils/session";
@@ -96,7 +97,7 @@ export function toDays(sessions: Session[], { from, term, filter, followed, show
     if ((session.kind !== "event" && !isHelp) || session.canceled) return false;
     if (!isKind(session, filter)) return false;
     // A course that is only open beside the list brings its office hours too.
-    if (isHelp && !isFollowed && !session.going) return false;
+    if (isHelp && !isFollowed && !saidYes(session)) return false;
     if (filter === "courses" && !isHelp) return false;
     if (filter === "clubs" && (isHelp || !isFollowed)) return false;
     return endOf(session) > now && (isFirst || startOf(session) >= from) && matches(session, term);

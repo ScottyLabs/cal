@@ -25,14 +25,6 @@
   transition: fill 0.5s;
 }
 
-.screen-map .is-on {
-  fill: color-mix(in oklab, var(--ink-of) 48%, var(--paper));
-}
-
-.screen-map .is-chosen {
-  fill: var(--ink-of);
-}
-
 .screen-clock {
   left: 3vw;
   top: 2.4vw;

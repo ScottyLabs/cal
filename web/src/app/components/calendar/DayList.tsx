@@ -1,8 +1,9 @@
-import { useEffect } from "react";
+import { Fragment, useEffect } from "react";
 import { useCalendar } from "~/context/CalendarContext";
 import { useSchedule } from "~/context/ScheduleContext";
 import "~/styles/calendar.css";
 import { useNow } from "../../hooks/useNow";
+import { useWalks } from "../../hooks/useWalks";
 import { formatBlockHours, formatLength } from "../../utils/calendarUtils";
 import { dayKey, timeOn } from "../../utils/days";
 import { keyOf, type Session } from "../../utils/session";
@@ -44,7 +45,12 @@ function FreeRow({ day, free: { start, end } }: { day: Date; free: Free }) {
 export default function DayList({ day, sessions }: { day: Date; sessions: Session[] }) {
   const { followed } = useSchedule();
   const now = useNow();
-  const { isToday, allDay, underWay, coming, next } = agendaOf(sessions, day, { now, followed });
+  const walks = useWalks(sessions.some(({ going }) => going));
+  const { isToday, allDay, underWay, coming, next } = agendaOf(sessions, day, {
+    now,
+    followed,
+    walks,
+  });
   const listed = [...underWay, ...coming].flatMap((entry) =>
     entry.kind === "session" ? entry.sessions : [],
   );
@@ -55,14 +61,21 @@ export default function DayList({ day, sessions }: { day: Date; sessions: Sessio
     if (entry.kind === "free")
       return <FreeRow key={`free/${entry.start}`} day={day} free={entry} />;
     const before = list.slice(0, i).findLast(({ kind }) => kind === "session");
+    const { far } = entry;
     return (
-      <DayRow
-        key={keyOf(entry.sessions[0]!)}
-        sessions={entry.sessions}
-        time={timeOf(entry.sessions[0]!, day)}
-        isSameTime={before?.start === entry.start}
-        overlap={entry.overlap}
-      />
+      <Fragment key={keyOf(entry.sessions[0]!)}>
+        {far && (
+          <li className="col-start-2 px-2.5 py-1 font-medium text-now">
+            {`${far.minutes} min walk to ${far.end}, and ${far.gap > 0 ? `you have ${far.gap}` : "no break between"}`}
+          </li>
+        )}
+        <DayRow
+          sessions={entry.sessions}
+          time={timeOf(entry.sessions[0]!, day)}
+          isSameTime={before?.start === entry.start}
+          overlap={entry.overlap}
+        />
+      </Fragment>
     );
   };
 

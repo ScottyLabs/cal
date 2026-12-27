@@ -27,6 +27,14 @@ export interface EventPayloadType {
   category_id?: number;
   /** Going is signing up, and the people who run the host see who goes. */
   guest_list?: boolean;
+  /** How many can sign up. The others are on a waitlist. Null for no limit. */
+  spots?: number | null;
+  /** Of an event that repeats, for its first date. The others close as long before. */
+  signup_closes?: string | null;
+  /** People sign up on another site. */
+  signup_url?: string | null;
+  /** Off for an event that is only for people with the link. */
+  is_listed?: boolean;
   /** See PosterEvent. */
   poster?: number | null;
   /** Null for an event that happens once. */
@@ -328,6 +336,16 @@ export interface EventPage {
   next_dates: EventDate[];
   /** Going is signing up, and the people who run the host see the name and email. Say so before they do. */
   guest_list: boolean;
+  /** How many can sign up, how many of those are taken, and how many people wait for one. Null for no limit. */
+  spots: number | null;
+  taken: number | null;
+  waiting: number;
+  /** When sign-ups for this date close. */
+  signup_closes: string | null;
+  /** People sign up there, and not here. */
+  signup_url: string | null;
+  /** Off for an event that is only for people with the link. */
+  is_listed: boolean;
   /** See PosterEvent. */
   poster: number | null;
   picture: string | null;
@@ -335,7 +353,12 @@ export interface EventPage {
   going: number | null;
   first_time: number | null;
   /** Null when not signed in. */
-  you: { going: boolean; every: boolean } | null;
+  you: {
+    going: boolean;
+    every: boolean;
+    /** Their place in line, from 1. Null when they are in, or never signed up. */
+    waiting: number | null;
+  } | null;
   can_edit: boolean;
 }
 
@@ -347,7 +370,8 @@ export type CanceledPage = { canceled: string; host: string; /** YYYY-MM-DD */ d
 
 export interface GuestList {
   day: string;
-  guests: { name: string; email: string }[];
+  /** In the order they signed up. Those who wait for a spot come last. */
+  guests: { name: string; email: string; waiting: boolean }[];
 }
 
 export type CreateEventResponse = { event_id: number };

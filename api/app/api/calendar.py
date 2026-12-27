@@ -1,12 +1,13 @@
 import logging
 import re
-from datetime import datetime, time
+from datetime import date, datetime, time, timezone
 
 from flask import Blueprint, abort, g, jsonify, request
-from sqlalchemy import or_, select
+from sqlalchemy import and_, or_, select
 
 from app.api.request import body, day_arg, for_a_while
 from app.models.cancellation import canceled_sessions
+from app.models.event_page import find_date, signup_end
 from app.models.going import (
     Going,
     day_of,
@@ -32,7 +33,7 @@ from app.models.schedule_sections import (
     section_of,
 )
 from app.models.topics import topics_of
-from app.utils.auth import me, public
+from app.utils.auth import listed_for, me, public
 from app.utils.date import DEFAULT_TZ, parse_day
 
 log = logging.getLogger(__name__)
@@ -61,15 +62,15 @@ def _range() -> tuple[datetime, datetime]:
 def get_campus_calendar():
     """What clubs and the university hold in these days, for anyone"""
     first, last = _range()
-    is_listed = Organization.type.in_(("CLUB", "GROUP"))
-    return for_a_while(jsonify(_sessions(g.db, first, last, is_listed)), 300)
+    shown = and_(Organization.type.in_(("CLUB", "GROUP")), listed_for())
+    return for_a_while(jsonify(_sessions(g.db, first, last, shown)), 300)
 
 
 @calendar_bp.get("/calendar")
 def get_calendar():
     """Everything from `start` up to `end` (YYYY-MM-DD) that is relevant to the student: every section and help session of their courses, and every club and campus event. `course_id` adds a course they do not follow.
 
-    `going` is the answer for this date and `every` the one for the whole event.
+    `going` is the answer for this date and `every` the one for the whole event. `waiting`: they said yes, but all spots are taken.
     """
     first, last = _range()
     schedule_id = request.args.get("schedule_id", type=int)
@@ -89,13 +90,17 @@ def get_calendar():
     course = db.get(Organization, request.args.get("course_id", 0, type=int))
     if course and course.type == "COURSE":
         courses[course.name.split(" ")[0]] = course.id
-    is_listed = or_(
-        Organization.type.is_distinct_from("COURSE"),
-        EventOccurrence.org_id.in_(courses.values()),
-        EventOccurrence.event_id.in_(going.event_ids),
+    known = going.event_ids | {event_id for event_id, _ in going.waiting}
+    shown = and_(
+        or_(
+            Organization.type.is_distinct_from("COURSE"),
+            EventOccurrence.org_id.in_(courses.values()),
+            EventOccurrence.event_id.in_(known),
+        ),
+        listed_for(user, known),
     )
     return jsonify(
-        _sessions(db, first, last, is_listed, courses, going)
+        _sessions(db, first, last, shown, courses, going)
         + canceled_sessions(db, user.id, first, last)
     )
 
@@ -104,7 +109,7 @@ def _sessions(
     db,
     first: datetime,
     last: datetime,
-    is_listed,
+    shown,
     courses: dict[str, int] | None = None,
     going: Going | None = None,
 ) -> list[dict]:
@@ -125,6 +130,7 @@ def _sessions(
             Event.semester,
             Event.room,
             Event.guest_list,
+            Event.is_listed,
             Event.poster,
             Event.picture,
             Event.description,
@@ -140,7 +146,7 @@ def _sessions(
         .outerjoin(RecurrenceRule, RecurrenceRule.event_id == Event.id)
         .where(
             or_(Event.calendar_source_id.is_(None), CalendarSource.active),
-            is_listed,
+            shown,
             EventOccurrence.is_on(first, last),
         )
         .order_by(EventOccurrence.start_datetime, EventOccurrence.id)
@@ -149,9 +155,10 @@ def _sessions(
 
     sessions = []
     for row in rows:
+        day = day_of(row.start_datetime, row.event_timezone)
         session = {
             "event_id": row.event_id,
-            "day": day_of(row.start_datetime, row.event_timezone).isoformat(),
+            "day": day.isoformat(),
             "title": row.title,
             "start": row.start_datetime.isoformat(),
             "end": row.end_datetime.isoformat(),
@@ -162,9 +169,8 @@ def _sessions(
             "host": row.host,
             "kind": "event",
             "repeats": repeats.get(row.event_id),
-            "going": going.on(
-                row.event_id, day_of(row.start_datetime, row.event_timezone)
-            ),
+            "going": going.on(row.event_id, day),
+            "waiting": going.waits(row.event_id, day),
             "every": row.event_id in going.series,
             "moved_from": row.moved_from and row.moved_from.isoformat(),
             "guest_list": row.guest_list,
@@ -186,7 +192,7 @@ def _sessions(
         ):
             # Tutoring comes from an academic center, for one course.
             course_id = courses.get("-".join(named.groups()))
-            if not course_id and not session["going"]:
+            if not (course_id or session["going"] or session["waiting"]):
                 continue
             session["kind"] = "help"
             session["course_id"] = course_id
@@ -197,11 +203,25 @@ def _sessions(
     return sessions
 
 
+def _check_open(event: Event, day: date | None) -> None:
+    """Whether people can still sign up for this day, or without one for the next."""
+    if event.spots and event.recurrence_rules and not day:
+        abort(409, "Sign up for one date of this event at a time")
+    if not event.signup_closes:
+        return
+    shown = find_date(event, day)
+    if not shown:
+        abort(404, "The event is not on that day")
+    closes = signup_end(event, shown)
+    if closes and closes <= datetime.now(timezone.utc):
+        abort(409, "Sign-ups for this event are closed")
+
+
 @calendar_bp.put("/calendar/going")
 def put_going():
     """Applies {"schedule_id", "changes": [{"event_id", "day", "going"}]} in order, all or nothing.
 
-    Without a `day`, or for an event that happens once, a change is about the whole event. Going to one with a guest list takes `"guest_list": true` in the change: the person was told that the host will see their name.
+    Without a `day`, or for an event that happens once, a change is about the whole event. Going to one with a guest list takes `"guest_list": true` in the change: the person was told that the host will see their name. When all spots are taken, they are on the waitlist.
     """
     data = body()
     changes = data.get("changes")
@@ -225,6 +245,16 @@ def put_going():
         schedule, _ = current_schedule(db, me())
     elif not (schedule := find_schedule(db, me(), schedule_id)):
         abort(404, "Schedule not found")
+    # Two people can want the last spot, so they come one after the other. Always in the same order, or each could wait for the other.
+    db.execute(
+        select(Event.id)
+        .where(
+            Event.id.in_([change["event_id"] for change in changes]),
+            Event.spots.isnot(None),
+        )
+        .order_by(Event.id)
+        .with_for_update()
+    ).all()
     for change in changes:
         # The lock keeps a guest list from being turned on meanwhile.
         event = db.get(Event, change["event_id"], with_for_update={"read": True})
@@ -237,6 +267,8 @@ def put_going():
         ):
             abort(409, "This event has a guest list")
         day = parse_day(change.get("day"))
+        if change["going"]:
+            _check_open(event, day)
         if day and (event.recurrence_rules or repeats_by_title(db, event)):
             go_on_day(db, schedule, event, day, change["going"])
         else:

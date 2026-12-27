@@ -1,11 +1,13 @@
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { useRouter } from "next/navigation";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "../app/utils/api/api";
 import OpenPanel from "../app/components/frame/OpenPanel";
 import EventView from "../app/components/event/EventView";
+import { EventRow } from "../app/events/Row";
 import { fetchSessions, saveGoing } from "../app/utils/api/calendar";
 import { fetchEventPage, fetchGuests } from "../app/utils/api/events";
+import { fetchWalks } from "../app/utils/api/places";
 import { getOrgSummary } from "../app/utils/api/organizations";
 import type { Session } from "../app/utils/session";
 import type { EventPage, OrgSummary } from "../app/utils/types";
@@ -45,11 +47,17 @@ const page: EventPage = {
   date: date(6),
   next_dates: [date(6), date(13), date(20)],
   guest_list: false,
+  spots: null,
+  taken: null,
+  waiting: 0,
+  signup_closes: null,
+  signup_url: null,
+  is_listed: true,
   poster: null,
   picture: null,
   going: 21,
   first_time: 9,
-  you: { going: false, every: false },
+  you: { going: false, every: false, waiting: null },
   can_edit: false,
 };
 
@@ -140,6 +148,8 @@ beforeEach(() => {
   has(games);
   isAbout({});
   vi.mocked(getOrgSummary).mockResolvedValue(club);
+  // Fetched once for all tests.
+  vi.mocked(fetchWalks).mockResolvedValue({ WEH: { DH: 300 }, TEP: { DH: 930 } });
   vi.mocked(saveGoing).mockResolvedValue({} as never);
 });
 
@@ -255,8 +265,92 @@ describe("an event", () => {
   });
 });
 
-describe("a guest list", () => {
-  const listed = { ...games, guest_list: true };
+describe("where it is", () => {
+  const dumplings = { ...games, location: "DH 1212" };
+  const before = (more: Partial<Session> = {}): Session => ({
+    ...lecture,
+    start: at(6, 11),
+    end: at(6, 12 + 50 / 60),
+    location: "WEH 5421",
+    ...more,
+  });
+  const drawing = () => document.querySelector<SVGPathElement>('[data-building="DH"]');
+  const walk = () => screen.queryByText(/min walk/)?.parentElement;
+  const settled = () => act(async () => new Promise((resolve) => setTimeout(resolve, 20)));
+
+  it("says the building and floor, with the building in the color of its host", async () => {
+    has(dumplings);
+    await openPanel();
+    expect(screen.getByRole("link", { name: "DH 1212" })).toHaveAttribute(
+      "href",
+      "https://cmumaps.com/DH-1212",
+    );
+    expect(screen.getByText("Doherty Hall, floor 1")).toBeInTheDocument();
+    expect(drawing()!.style.fill).not.toBe("");
+    expect(drawing()!.closest("a")).toHaveAttribute("href", "https://cmumaps.com/DH-1212");
+    expect(screen.getAllByRole("link", { name: "Directions to DH 1212" })).toHaveLength(1);
+    await settled();
+    expect(walk()).toBeUndefined();
+  });
+
+  it("is the same on its page", async () => {
+    has(dumplings, before());
+    isAbout({ date: { ...date(6), location: "DH 1212" } });
+    await openPage("2027-02-06");
+    expect(drawing()).toBeInTheDocument();
+    expect(await screen.findByText("4 min walk")).toBeInTheDocument();
+  });
+
+  it.each(["Zoom", "TBD", "The Cut", "600 Grant St, Pittsburgh, PA 15219", "Mellon Institute"])(
+    "has no drawing for %s",
+    async (location) => {
+      has({ ...games, location }, before());
+      await openPanel();
+      await settled();
+      expect(drawing()).toBeNull();
+      expect(walk()).toBeUndefined();
+    },
+  );
+
+  it("says the walk from what comes before it", async () => {
+    has(dumplings, before());
+    await openPanel();
+    await screen.findByText("4 min walk");
+    expect(walk()).toHaveTextContent(/^4 min walk from 15-122 in WEH$/);
+    expect(walk()).not.toHaveClass("text-now");
+  });
+
+  it("says in red when there is not enough time for it", async () => {
+    has(dumplings, before({ kind: "event", title: "Chess", location: "TEP 1403" }));
+    await openPanel();
+    await screen.findByText("12 min walk");
+    expect(walk()).toHaveTextContent(/^12 min walk from Chess in TEP, and you have 10$/);
+    expect(walk()).toHaveClass("text-now");
+  });
+
+  it.each<[string, Partial<Session>]>([
+    ["what I do not go to", { going: false }],
+    ["the same building", { location: "DH 2210" }],
+    ["a place that is not known", { location: "TBD" }],
+    ["a building without a known distance", { location: "GHC 4401" }],
+    ["more than two hours before", { start: at(6, 9), end: at(6, 10.9) }],
+    ["something that is still on", { end: at(6, 13.5) }],
+    ["office hours", { kind: "help", course_id: 1 }],
+  ])("says no walk from %s", async (_, more) => {
+    has(dumplings, before(more));
+    await openPanel();
+    await settled();
+    expect(drawing()).toBeInTheDocument();
+    expect(walk()).toBeUndefined();
+  });
+});
+
+describe("a sign-up", () => {
+  const listed = { ...games, guest_list: true, repeats: null };
+  const out = { going: false, every: false, waiting: null };
+  /** An event with 40 spots, as the API has it for someone who has not signed up. */
+  const isFor40 = (taken: number, waiting = 0, changes: Partial<EventPage> = {}) =>
+    isAbout({ guest_list: true, repeats: null, spots: 40, taken, waiting, ...changes });
 
   it("says who will see my name before I sign up", async () => {
     has(listed);
@@ -270,10 +364,11 @@ describe("a guest list", () => {
         [{ event_id: 5, day: "2027-02-06", going: true, guest_list: true }],
       ]),
     );
+    expect(button("Signed up")).toHaveAttribute("aria-pressed", "true");
     expect(screen.queryByText(/will see your name/)).not.toBeInTheDocument();
   });
 
-  it("is never joined from a list: the event opens instead", async () => {
+  it("is never made from a list: the event opens instead", async () => {
     function List() {
       const { go } = useCalendar();
       return <button onClick={() => void go({ session: listed, going: true })}>Row</button>;
@@ -288,24 +383,293 @@ describe("a guest list", () => {
     expect(saveGoing).not.toHaveBeenCalled();
   });
 
-  it("is shown to the people who run the club, to copy or download", async () => {
-    const writeText = vi.fn().mockResolvedValue(undefined);
-    vi.stubGlobal("navigator", { ...navigator, clipboard: { writeText } });
-    isAbout({ guest_list: true, can_edit: true, first_time: 1 });
+  it.each([
+    [23, 0, "23 of 40 spots taken", "Sign up"],
+    [40, 0, "Full", "Join the waitlist"],
+    [40, 6, "Full, 6 on the waitlist", "Join the waitlist"],
+  ])("with %i of 40 taken and %i waiting says so", async (taken, waiting, text, label) => {
+    has(listed);
+    isFor40(taken, waiting);
+    await openPanel();
+    expect(await screen.findByText(text)).toBeInTheDocument();
+    expect(button(label)).toBeEnabled();
+  });
+
+  it("says nothing of spots before it knows them", async () => {
+    has(listed);
+    vi.mocked(fetchEventPage).mockReturnValue(new Promise(() => undefined));
+    await openPanel();
+    // It can be full, or closed.
+    expect(button("Sign up")).toBeDisabled();
+  });
+
+  it("takes a spot at once, and gives it back", async () => {
+    has(listed);
+    isFor40(23);
+    await openPanel();
+    await screen.findByText("23 of 40 spots taken");
+    vi.mocked(saveGoing).mockReturnValue(new Promise(() => undefined));
+    click("Sign up");
+    expect(button("Signed up")).toBeInTheDocument();
+    expect(screen.getByText("24 of 40 spots taken")).toBeInTheDocument();
+    click("Signed up");
+    expect(button("Sign up")).toBeInTheDocument();
+    expect(screen.getByText("23 of 40 spots taken")).toBeInTheDocument();
+  });
+
+  it("puts me on the waitlist at once when it is full", async () => {
+    has(listed);
+    isFor40(40, 2);
+    await openPanel();
+    await screen.findByText("Full, 2 on the waitlist");
+    vi.mocked(saveGoing).mockReturnValue(new Promise(() => undefined));
+    click("Join the waitlist");
+    expect(button("On the waitlist, 3rd in line")).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByText("Full, 3 on the waitlist")).toBeInTheDocument();
+    expect(screen.queryByText(/will see your name/)).not.toBeInTheDocument();
+    // They knew.
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    await waitFor(() => expect(saveGoing).toHaveBeenCalled());
+    expect(saved()).toEqual([[{ event_id: 5, day: "2027-02-06", going: true, guest_list: true }]]);
+  });
+
+  it("says so when the last spot went to someone else", async () => {
+    has(listed);
+    isFor40(39);
+    await openPanel();
+    await screen.findByText("39 of 40 spots taken");
+    has({ ...listed, going: false, every: true, waiting: true });
+    isFor40(40, 1, { you: { ...out, every: true, waiting: 1 } });
+    click("Sign up");
+    expect(button("Signed up")).toBeInTheDocument();
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Someone else got the last spot, so you're on the waitlist.",
+    );
+    expect(button("On the waitlist, 1st in line")).toBeInTheDocument();
+    expect(await screen.findByText("Full, 1 on the waitlist")).toBeInTheDocument();
+  });
+
+  it("puts everything back when it could not be saved", async () => {
+    has({ ...listed, waiting: true, every: true });
+    isFor40(40, 2, { you: { ...out, every: true, waiting: 2 } });
+    await openPanel();
+    await screen.findByText("Full, 2 on the waitlist");
+    vi.mocked(saveGoing).mockRejectedValue(new ApiError(500));
+    click("On the waitlist, 2nd in line");
+    // It asks first, because the place in line would be gone.
+    expect(saveGoing).not.toHaveBeenCalled();
+    expect(screen.getByText("If you change your mind, you'll be last in line.")).toBeVisible();
+    click("Leave waitlist");
+    expect(await screen.findByRole("button", { name: "Join the waitlist" })).toBeInTheDocument();
+    expect(await screen.findByText("Couldn't save your change")).toBeInTheDocument();
+    expect(button("On the waitlist, 2nd in line")).toBeInTheDocument();
+  });
+
+  it("says until when, and after that when it closed", async () => {
+    has(listed);
+    isFor40(23, 0, { signup_closes: at(5, 17) });
+    await openPanel();
+    expect(await screen.findByText("Sign up by Fri, Feb 5, 5 PM")).toBeInTheDocument();
+    cleanup();
+
+    vi.setSystemTime(new Date(2027, 1, 5, 18));
+    await openPanel();
+    expect(await screen.findByText("Sign-ups closed Feb 5")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /sign up/i })).not.toBeInTheDocument();
+    expect(screen.queryByText(/will see your name/)).not.toBeInTheDocument();
+  });
+
+  it("can be taken back after it closed", async () => {
+    has({ ...listed, going: true });
+    isFor40(23, 0, { signup_closes: at(1, 17), you: { ...out, going: true } });
+    await openPanel();
+    await screen.findByText("23 of 40 spots taken");
+    expect(button("Signed up")).toBeEnabled();
+    expect(screen.queryByText(/closed/)).not.toBeInTheDocument();
+  });
+
+  it("that closed a moment ago says why it failed", async () => {
+    has(listed);
+    isFor40(23);
+    await openPanel();
+    await screen.findByText("23 of 40 spots taken");
+    const error = "Sign-ups for this event are closed";
+    vi.mocked(saveGoing).mockRejectedValue(new ApiError(409, { error }));
+    click("Sign up");
+    expect(await screen.findByText(error)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Try again" })).not.toBeInTheDocument();
+    expect(button("Sign up")).toBeInTheDocument();
+  });
+
+  it("with spots is for one date at a time, and every date can still be left", async () => {
+    has({ ...listed, repeats: "weekly" });
+    isFor40(23, 0, { repeats: "weekly" });
+    await openPanel();
+    await screen.findByText("23 of 40 spots taken");
+    expect(screen.queryByRole("button", { name: /every week/ })).not.toBeInTheDocument();
+    cleanup();
+
+    // They went every week before there were spots.
+    has({ ...listed, repeats: "weekly", going: true, every: true });
+    isFor40(23, 0, { repeats: "weekly", you: { going: true, every: true, waiting: null } });
+    await openPanel();
+    await screen.findByText("23 of 40 spots taken");
+    click("every week");
+    await waitFor(() => expect(saved()).toEqual([[expect.objectContaining({ going: false })]]));
+    expect(saved()[0]![0]).not.toHaveProperty("day");
+  });
+
+  it("on another site leads there, and can still be put on my calendar", async () => {
+    isAbout({ repeats: null, signup_url: "https://www.forms.gle/abc?x=1" });
+    has({ ...games, repeats: null });
+    await openPanel();
+    const link = await screen.findByRole("link", { name: "Sign up on forms.gle" });
+    expect(link).toHaveAttribute("href", "https://www.forms.gle/abc?x=1");
+    expect(link).toHaveAttribute("target", "_blank");
+    expect(link).toHaveAttribute("rel", "noopener noreferrer");
+    // Nobody here sees a name.
+    expect(screen.queryByText(/will see your name/)).not.toBeInTheDocument();
+    click("Add to calendar");
+    expect(button("Going")).toHaveAttribute("aria-pressed", "true");
+    await waitFor(() =>
+      expect(saved()).toEqual([[{ event_id: 5, day: "2027-02-06", going: true }]]),
+    );
+  });
+
+  it("asks someone who is signed out to sign in first", async () => {
+    Object.assign(useAuth(), { isSignedIn: false });
+    isFor40(40, 3, { you: null });
+    await openPage();
+    click("Sign in to join the waitlist");
+    expect(useAuth().signIn).toHaveBeenCalled();
+    expect(saveGoing).not.toHaveBeenCalled();
+  });
+
+  it("for an event that is not listed is there at once too", async () => {
+    // The calendar only has it once they go.
+    has();
+    isFor40(23, 0, { is_listed: false });
+    await openPanel();
+    await screen.findByText("23 of 40 spots taken");
+    expect(screen.queryByText(/people with the link/)).not.toBeInTheDocument();
+    vi.mocked(saveGoing).mockReturnValue(new Promise(() => undefined));
+    click("Sign up");
+    expect(button("Signed up")).toBeInTheDocument();
+    expect(screen.getByText("24 of 40 spots taken")).toBeInTheDocument();
+  });
+
+  it("that is on the waitlist says so in the lists, and is not filled", async () => {
+    vi.setSystemTime(new Date(2027, 1, 6, 9));
+    has({ ...listed, waiting: true });
+    render(
+      <Providers>
+        <OpenPanel />
+        <ul>
+          <EventRow session={{ ...listed, waiting: true }} />
+          <EventRow session={{ ...listed, going: true }} />
+        </ul>
+      </Providers>,
+    );
+    const day = within(await screen.findByRole("region", { name: "Day" }));
+    const link = await day.findByRole("link", { name: /^On the waitlist for Board Games/ });
+    expect(link).toHaveTextContent("On the waitlist");
+    expect(link.closest("li")!.querySelector(".host-tint")).toBeNull();
+    expect(day.queryByRole("button", { name: /Board Games/ })).not.toBeInTheDocument();
+    expect(screen.getByText("On the waitlist", { selector: "b" })).toBeInTheDocument();
+    expect(screen.getByText("Going", { selector: "b" })).toBeInTheDocument();
+  });
+});
+
+describe("a guest list", () => {
+  const guests = (count: number, waiting = 0) =>
+    Array.from({ length: count + waiting }, (_, i) => ({
+      name: `Guest ${i + 1}`,
+      email: `guest${i + 1}@andrew.cmu.edu`,
+      waiting: i >= count,
+    }));
+  const isHosted = (count: number, waiting = 0, changes: Partial<EventPage> = {}) => {
+    isAbout({
+      guest_list: true,
+      can_edit: true,
+      spots: 40,
+      taken: count,
+      waiting,
+      first_time: 11,
+      ...changes,
+    });
     vi.mocked(fetchGuests).mockResolvedValue({
       day: "2027-02-06",
-      guests: [
-        { name: "Priya", email: "priya@andrew.cmu.edu" },
-        { name: "Wen", email: "wen@andrew.cmu.edu" },
-      ],
+      guests: guests(count, waiting),
     });
+  };
+  const list = async () => within(await screen.findByRole("region", { name: "Guest list" }));
+  const marks = (name: string) => document.querySelectorAll(`[data-mark="${name}"]`);
+  const names = (of: Awaited<ReturnType<typeof list>>) =>
+    of.getAllByRole("listitem").map((item) => item.firstElementChild!.textContent);
+
+  it("counts who comes, with a mark for each spot and for everyone who waits", async () => {
+    isHosted(40, 6);
     await openPanel();
-    expect(await screen.findByText("2 signed up, 1 first-timer")).toBeInTheDocument();
+    const shown = await list();
+    expect(shown.getByText("40").parentElement).toHaveTextContent("40 of 40 signed up");
+    expect(shown.getByText("6 on the waitlist, 11 here for the first time")).toBeInTheDocument();
+    expect([marks("taken"), marks("free"), marks("waiting")].map((m) => m.length)).toEqual([
+      40, 0, 6,
+    ]);
+    // It is said once.
+    expect(screen.queryByText(/^Full/)).not.toBeInTheDocument();
+  });
+
+  it("leaves room for the spots that are free", async () => {
+    isHosted(23, 0, { first_time: 0 });
+    await openPanel();
+    const shown = await list();
+    expect(shown.getByText("23").parentElement).toHaveTextContent("23 of 40 signed up");
+    expect([marks("taken").length, marks("free").length]).toEqual([23, 17]);
+    expect(shown.queryByText(/waitlist|first time/)).not.toBeInTheDocument();
+  });
+
+  it("is a bar in proportion once there are too many marks", async () => {
+    isHosted(50, 0, { spots: 200 });
+    await openPanel();
+    await list();
     expect(
-      screen.getByText("Only people who manage Board Game Club can see this list."),
-    ).toBeVisible();
-    click("Copy");
-    expect(writeText).toHaveBeenCalledWith("Priya\tpriya@andrew.cmu.edu\nWen\twen@andrew.cmu.edu");
+      [...marks("taken"), ...marks("free")].map((m) => (m as HTMLElement).style.flexGrow),
+    ).toEqual(["50", "150"]);
+  });
+
+  it("draws nothing without a number of spots", async () => {
+    isHosted(2, 0, { spots: null, taken: null, first_time: 1 });
+    await openPanel();
+    const shown = await list();
+    expect(shown.getByText("2").parentElement).toHaveTextContent("2 signed up");
+    expect(shown.getByText("1 here for the first time")).toBeInTheDocument();
+    expect(document.querySelector("[data-mark]")).toBeNull();
+  });
+
+  it("has the names in order, with those who wait apart", async () => {
+    isHosted(40, 2);
+    await openPanel();
+    const shown = await list();
+    const first = Array.from({ length: 6 }, (_, i) => `Guest ${i + 1}`);
+    expect(names(shown)).toEqual([...first, "Guest 41", "Guest 42"]);
+    expect(shown.getByRole("heading", { name: "Waitlist" })).toBeInTheDocument();
+    click("Show 34 more");
+    expect(names(shown)).toHaveLength(42);
+    expect(screen.queryByRole("button", { name: /^Show/ })).not.toBeInTheDocument();
+  });
+
+  it("can be copied, and says who waits", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal("navigator", { ...navigator, clipboard: { writeText } });
+    isHosted(1, 1);
+    await openPanel();
+    await list();
+    expect(button("Download list")).toBeInTheDocument();
+    click("Copy list");
+    expect(writeText).toHaveBeenCalledWith(
+      "Guest 1\tguest1@andrew.cmu.edu\tSigned up\nGuest 2\tguest2@andrew.cmu.edu\tOn the waitlist",
+    );
     vi.unstubAllGlobals();
   });
 
@@ -315,7 +679,13 @@ describe("a guest list", () => {
     await openPanel();
     await screen.findByText("About");
     await waitFor(() => expect(fetchGuests).toHaveBeenCalled());
-    expect(screen.queryByText("Guest list")).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Guest list" })).not.toBeInTheDocument();
+  });
+
+  it("is not needed to know that only people with the link see an event", async () => {
+    isAbout({ can_edit: true, is_listed: false });
+    await openPanel();
+    expect(await screen.findByText("Only people with the link can see this")).toBeInTheDocument();
   });
 });
 

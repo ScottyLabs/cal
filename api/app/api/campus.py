@@ -2,14 +2,13 @@
 
 from datetime import datetime, time, timedelta, timezone
 from itertools import groupby
-from typing import Any
 from zoneinfo import ZoneInfo
 
 from flask import Blueprint, abort, g, jsonify
-from sqlalchemy import and_, func, or_, select
-from sqlalchemy.orm import selectinload
+from sqlalchemy import and_, exists, func, or_, select
+from sqlalchemy.orm import joinedload
 
-from app.api.request import for_a_while
+from app.api.request import the_same_for_all
 from app.models.claim import host_standing, managed_org_ids
 from app.models.going import how_events_repeat
 from app.models.models import (
@@ -31,7 +30,7 @@ from app.models.schedule_sections import (
 )
 from app.models.series import weekly_hours
 from app.utils.about import first_sentence
-from app.utils.auth import current_user, public
+from app.utils.auth import current_user, listed_for, public
 from app.utils.date import DEFAULT_TZ
 
 campus_bp = Blueprint("campus", __name__)
@@ -53,6 +52,7 @@ def switched_on():
 
 @campus_bp.get("/events/campus")
 @public
+@the_same_for_all(600)
 def campus_week():
     """
     Seven days of club and campus events for people who are not signed in, as {"start": "YYYY-MM-DD", "events": [...]}.
@@ -84,6 +84,7 @@ def campus_week():
         .filter(
             Organization.type.in_(("CLUB", "GROUP")),
             switched_on(),
+            listed_for(),
             EventOccurrence.end_datetime > now,
             EventOccurrence.start_datetime >= midnight,
             EventOccurrence.start_datetime < midnight + timedelta(weeks=WEEKS_AHEAD),
@@ -100,36 +101,34 @@ def campus_week():
     weeks = [sum(days[i : i + 7], []) for i in range(0, len(days), 7)]
     shown = next((w for w in weeks if len(w) >= FULL_WEEK), max(weeks, key=len))
 
-    return for_a_while(
-        jsonify(
-            {
-                "start": (today + timedelta(weeks=weeks.index(shown))).isoformat(),
-                "events": [
-                    {
-                        "id": o.id,
-                        "title": o.title,
-                        "start_datetime": o.start_datetime.isoformat(),
-                        "end_datetime": o.end_datetime.isoformat(),
-                        "is_all_day": o.is_all_day,
-                        "event_timezone": o.event_timezone,
-                        "location": o.location,
-                        "org_id": o.org_id,
-                        "org": o.org,
-                        "org_type": o.org_type,
-                        "logo": o.logo_url,
-                        "poster": o.poster,
-                        "picture": picture_path(o.id, o.picture),
-                    }
-                    for o in shown
-                ],
-            }
-        ),
-        600,
+    return jsonify(
+        {
+            "start": (today + timedelta(weeks=weeks.index(shown))).isoformat(),
+            "events": [
+                {
+                    "id": o.id,
+                    "title": o.title,
+                    "start_datetime": o.start_datetime.isoformat(),
+                    "end_datetime": o.end_datetime.isoformat(),
+                    "is_all_day": o.is_all_day,
+                    "event_timezone": o.event_timezone,
+                    "location": o.location,
+                    "org_id": o.org_id,
+                    "org": o.org,
+                    "org_type": o.org_type,
+                    "logo": o.logo_url,
+                    "poster": o.poster,
+                    "picture": picture_path(o.id, o.picture),
+                }
+                for o in shown
+            ],
+        }
     )
 
 
 @campus_bp.get("/events/next")
 @public
+@the_same_for_all(60)
 def next_events():
     """What is on now and next on campus, for a screen in a hallway: club and campus events, office hours and tutoring, soonest first. Nothing that a student holds under their own name, because nobody looks at that first."""
     now = datetime.now(timezone.utc)
@@ -150,6 +149,7 @@ def next_events():
             Organization.type.in_(("CLUB", "GROUP", "COURSE", "DEPARTMENT")),
             Event.source_url.is_distinct_from(SOC_SOURCE_URL),
             switched_on(),
+            listed_for(),
             ~EventOccurrence.is_all_day,
             EventOccurrence.end_datetime > now,
             # What has been on for days is not worth walking to now.
@@ -159,44 +159,40 @@ def next_events():
         .order_by(EventOccurrence.start_datetime, EventOccurrence.id)
         .limit(NEXT_EVENTS)
     )
-    return for_a_while(
-        jsonify(
-            [
-                {
-                    "id": o.id,
-                    "title": o.title,
-                    "start": o.start_datetime.isoformat(),
-                    "end": o.end_datetime.isoformat(),
-                    "location": o.location,
-                    "host": o.org,
-                    "is_help": o.org_type in ("COURSE", "DEPARTMENT"),
-                }
-                for o in occurrences
-            ]
-        ),
-        60,
+    return jsonify(
+        [
+            {
+                "id": o.id,
+                "title": o.title,
+                "start": o.start_datetime.isoformat(),
+                "end": o.end_datetime.isoformat(),
+                "location": o.location,
+                "host": o.org,
+                "is_help": o.org_type in ("COURSE", "DEPARTMENT"),
+            }
+            for o in occurrences
+        ]
     )
 
 
 @campus_bp.get("/academic-dates")
 @public
+@the_same_for_all(3600)
 def academic_dates():
     """What the university says about single days, from half a year ago on: breaks, deadlines, finals."""
     since = datetime.now(DEFAULT_TZ).date() - timedelta(days=180)
     dates = g.db.query(AcademicDate).filter(AcademicDate.day >= since)
-    return for_a_while(
-        jsonify(
-            [
-                {"day": d.day.isoformat(), "name": d.name, "note": d.note}
-                for d in dates.order_by(AcademicDate.day, AcademicDate.name)
-            ]
-        ),
-        3600,
+    return jsonify(
+        [
+            {"day": d.day.isoformat(), "name": d.name, "note": d.note}
+            for d in dates.order_by(AcademicDate.day, AcademicDate.name)
+        ]
     )
 
 
 @campus_bp.get("/counts")
 @public
+@the_same_for_all(600)
 def counts():
     """How many courses and clubs there are to look through"""
     db = g.db
@@ -208,11 +204,12 @@ def counts():
         .scalar()
     )
     clubs = db.query(Organization).filter(Organization.type == "CLUB").count()
-    return for_a_while(jsonify({"courses": courses, "clubs": clubs}), 600)
+    return jsonify({"courses": courses, "clubs": clubs})
 
 
 @campus_bp.get("/clubs")
 @public
+@the_same_for_all(300)
 def clubs():
     """Every club with what it is and its next event: first those with something scheduled, soonest first, then by name those that met in the last year, then the rest"""
     db = g.db
@@ -228,6 +225,7 @@ def clubs():
             EventOccurrence.location,
             Event.event_timezone,
             Event.guest_list,
+            Event.is_listed,
             RecurrenceRule.frequency,
             RecurrenceRule.interval,
         )
@@ -238,6 +236,7 @@ def clubs():
         .filter(
             Organization.type == "CLUB",
             switched_on(),
+            listed_for(),
             # On now counts, but not something that has been going on for weeks.
             EventOccurrence.start_datetime >= today,
             EventOccurrence.end_datetime >= now,
@@ -260,42 +259,42 @@ def clubs():
         }
         for row in rows
     }
-    found: list[dict[str, Any]] = [
-        {
-            "id": club.id,
-            "name": club.name,
-            "logo": club.logo_url,
-            "tags": club.tags or [],
-            "about": first_sentence(club.description),
-            "managed": club.managed,
-            "next": next_events.get(club.id),
-        }
-        for club in db.query(
-            Organization.id,
-            Organization.name,
-            Organization.logo_url,
-            Organization.tags,
-            Organization.description,
-            Organization.id.in_(managed_org_ids()).label("managed"),
-        ).filter(Organization.type == "CLUB")
-    ]
-    last_met = dict(
-        db.query(EventOccurrence.org_id, func.max(EventOccurrence.start_datetime))
-        .filter(EventOccurrence.start_datetime < now)
-        .group_by(EventOccurrence.org_id)
-        .tuples()
+    met_this_year = exists().where(
+        EventOccurrence.org_id == Organization.id,
+        EventOccurrence.start_datetime > now - timedelta(days=365),
+        EventOccurrence.start_datetime < now,
     )
+    found = db.query(
+        Organization.id,
+        Organization.name,
+        Organization.logo_url,
+        Organization.tags,
+        Organization.description,
+        Organization.id.in_(managed_org_ids()).label("managed"),
+        met_this_year.label("is_active"),
+    ).filter(Organization.type == "CLUB")
 
-    def order(club: dict[str, Any]) -> tuple:
-        if club["next"]:
-            return (0, club["next"]["start_datetime"], club["name"].casefold())
-        met = last_met.get(club["id"])
+    def order(club) -> tuple:
+        if club.id in next_events:
+            start = next_events[club.id]["start_datetime"]
+            return (0, start, club.name.casefold())
         # Those that met this year come before those that may be gone.
-        is_active = met is not None and met > now - timedelta(days=365)
-        return (1 if is_active else 2, "", club["name"].casefold())
+        return (1 if club.is_active else 2, "", club.name.casefold())
 
-    found.sort(key=order)
-    return jsonify(found)
+    return jsonify(
+        [
+            {
+                "id": club.id,
+                "name": club.name,
+                "logo": club.logo_url,
+                "tags": club.tags or [],
+                "about": first_sentence(club.description),
+                "managed": club.managed,
+                "next": next_events.get(club.id),
+            }
+            for club in sorted(found, key=order)
+        ]
+    )
 
 
 def _week_of(meeting) -> tuple[str, int, int]:
@@ -314,6 +313,7 @@ def _week_of(meeting) -> tuple[str, int, int]:
 
 @campus_bp.get("/courses")
 @public
+@the_same_for_all(600)
 def courses():
     """Every course of the semester that is on or comes next, with the week of each section. Lists instead of objects, because there are thousands:
 
@@ -358,20 +358,18 @@ def courses():
                 ],
             )
         )
-    return for_a_while(
-        jsonify({"semester": semester, "campuses": list(campuses), "courses": found}),
-        600,
-    )
+    return jsonify({"semester": semester, "campuses": list(campuses), "courses": found})
 
 
 @campus_bp.get("/courses/names")
 @public
+@the_same_for_all(600)
 def course_names():
     """Every course there ever was, for finding one by its number or title."""
     rows = g.db.query(Organization.id, Organization.name).filter(
         Organization.type == "COURSE"
     )
-    return for_a_while(jsonify([{"id": id, "name": name} for id, name in rows]), 600)
+    return jsonify([{"id": id, "name": name} for id, name in rows])
 
 
 def _find_help(db, course: Course) -> list[dict]:
@@ -413,6 +411,7 @@ def _find_help(db, course: Course) -> list[dict]:
                 ),
             ),
             switched_on(),
+            listed_for(),
             EventOccurrence.is_all_day.is_(False),
             EventOccurrence.start_datetime >= now - RECENT_HELP,
         )
@@ -428,14 +427,19 @@ def course(number: str):
     db = g.db
     with_rooms = current_user() is not None
     number = number.replace("-", "")
-    course = db.query(Course).filter(Course.course_number == number).first()
+    course = (
+        db.query(Course)
+        .options(joinedload(Course.org))
+        .filter(Course.course_number == number)
+        .first()
+    )
     if not course:
         abort(404, "Course not found")
 
     events = (
         db.query(Event)
         .filter(Event.org_id == course.org_id, Event.source_url == SOC_SOURCE_URL)
-        .options(selectinload(Event.recurrence_rules))
+        .options(joinedload(Event.recurrence_rules))
         .order_by(Event.start_datetime, Event.id)
         .all()
     )

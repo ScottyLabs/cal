@@ -48,6 +48,20 @@ def test_a_source_is_read_once_a_day(db, job, hours, times):
     assert db.query(Organization).count() == times
 
 
+def test_a_source_can_be_read_less_often(db, job, mocker, logs):
+    weekly = job._replace(every=timedelta(weeks=1))
+    mocker.patch.object(jobs, "JOBS", {"clubs": weekly})
+    ran(db, 6 * 24)
+    jobs.run_due()
+    assert not job.read.called
+    db.query(AgentRun).update({"created_at": datetime.now(timezone.utc) - timedelta(8)})
+    job.read.side_effect = requests.ConnectTimeout("no answer")
+    jobs.run_due()
+    assert job.read.called
+    [record] = [r for r in logs.records if "could not be read" in r.message]
+    assert record.levelno == logging.WARNING
+
+
 def test_one_that_fails_does_not_stop_the_others(db, job, mocker, logs):
     broken = Job(
         "broken", mocker.Mock(side_effect=RuntimeError("changed")), mocker.Mock()

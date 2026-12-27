@@ -1,0 +1,411 @@
+{
+ "buildings": {
+  "DH": {
+   "code": "DH",
+   "name": "Doherty Hall",
+   "labelLatitude": 40.44252320703126,
+   "labelLongitude": -79.94467749147746,
+   "floors": [
+    "E",
+    "D",
+    "C",
+    "B",
+    "A",
+    "1",
+    "2",
+    "3",
+    "4"
+   ]
+  },
+  "CUC": {
+   "code": "CUC",
+   "name": "Cohon University Center",
+   "labelLatitude": 40.44347760010019,
+   "labelLongitude": -79.9420768796875,
+   "floors": [
+    "LL",
+    "1",
+    "2",
+    "3"
+   ]
+  },
+  "GHC": {
+   "code": "GHC",
+   "name": "Gates & Hillman Centers",
+   "labelLatitude": 40.44348909465742,
+   "labelLongitude": -79.9446062625,
+   "floors": [
+    "1",
+    "2",
+    "3",
+    "4",
+    "5",
+    "6",
+    "7",
+    "8",
+    "9"
+   ]
+  },
+  "TEP": {
+   "code": "TEP",
+   "name": "Tepper Building",
+   "labelLatitude": 40.44498180703125,
+   "labelLongitude": -79.94530358373109,
+   "floors": [
+    "1",
+    "2",
+    "3",
+    "4",
+    "5",
+    "6"
+   ]
+  },
+  "PC": {
+   "code": "PC",
+   "name": "Posner Center",
+   "labelLatitude": 40.44150469133797,
+   "labelLongitude": -79.94246261718749,
+   "floors": [
+    "1"
+   ]
+  },
+  "PCA": {
+   "code": "PCA",
+   "name": "Purnell Center for the Arts",
+   "labelLatitude": 40.44343433637147,
+   "labelLongitude": -79.94359847031251,
+   "floors": [
+    "A",
+    "1",
+    "2",
+    "3"
+   ]
+  },
+  "4SC": {
+   "code": "4SC",
+   "name": "407 S. Craig",
+   "labelLatitude": 40.44501056874999,
+   "labelLongitude": -79.94836685758234,
+   "floors": []
+  },
+  "GQ1": {
+   "code": "GQ1",
+   "name": "Greek Quad",
+   "labelLatitude": 40.44531072632608,
+   "labelLongitude": -79.94146966250001,
+   "floors": []
+  },
+  "GQ2": {
+   "code": "GQ2",
+   "name": "Greek Quad",
+   "labelLatitude": 40.445793675,
+   "labelLongitude": -79.9415678875333,
+   "floors": []
+  },
+  "FCL": {
+   "code": "FCL",
+   "name": "Fifth and Clyde House",
+   "labelLatitude": 40.44743459164746,
+   "labelLongitude": -79.94593354062499,
+   "floors": []
+  },
+  "CLY": {
+   "code": "CLY",
+   "name": "Clyde House",
+   "labelLatitude": 40.4482451,
+   "labelLongitude": -79.9460966,
+   "floors": []
+  }
+ },
+ "search": [
+  {
+   "id": "78c94f9c-638a-4b82-8dd6-2d805162ec50",
+   "nameWithSpace": "CUC 121",
+   "labelPosition": {
+    "latitude": 40.44370061302009,
+    "longitude": -79.94210781991104
+   },
+   "type": "room",
+   "roomType": "Auditorium",
+   "alias": "McConomy Auditorium"
+  },
+  {
+   "id": "c228948e-65d4-4016-95cd-ebaa6ad8d2ca",
+   "nameWithSpace": "CUC 157",
+   "labelPosition": {
+    "latitude": 40.44373420609885,
+    "longitude": -79.94188651586468
+   },
+   "type": "room",
+   "roomType": "Restroom",
+   "alias": "Men's Locker Room"
+  },
+  {
+   "id": "dbbaa15e-e712-4962-adfd-df389ff7c740",
+   "nameWithSpace": "CUC 180",
+   "labelPosition": {
+    "latitude": 40.44325874017658,
+    "longitude": -79.94224942128574
+   },
+   "type": "room",
+   "roomType": "Default",
+   "alias": "Kirr Commons"
+  },
+  {
+   "id": "a82b144b-d92a-4aa8-98e0-0bee9c570f46",
+   "nameWithSpace": "CUC 222C",
+   "labelPosition": {
+    "latitude": 40.44346599083109,
+    "longitude": -79.94214070237756
+   },
+   "type": "room",
+   "roomType": "Auditorium",
+   "alias": "Rangos 1"
+  },
+  {
+   "id": "319d7d56-a09d-4e65-872e-fafd39b84b7d",
+   "nameWithSpace": "DH ",
+   "labelPosition": {
+    "latitude": 40.44245102262015,
+    "longitude": -79.9450533986134
+   },
+   "type": "room",
+   "roomType": "",
+   "alias": ""
+  },
+  {
+   "id": "DH-1",
+   "nameWithSpace": "DH 1",
+   "labelPosition": {
+    "latitude": 40.44252320703126,
+    "longitude": -79.94467749147746
+   },
+   "type": "floor",
+   "alias": "DH-1"
+  },
+  {
+   "id": "2c276749-ac86-4abe-b650-690c38d762ab",
+   "nameWithSpace": "DH 1200",
+   "labelPosition": {
+    "latitude": 40.44244045058064,
+    "longitude": -79.94458462078076
+   },
+   "type": "room",
+   "roomType": "Default",
+   "alias": ""
+  },
+  {
+   "id": "22bfb6e4-52ef-4a8e-99a0-a41b84567082",
+   "nameWithSpace": "DH 1209",
+   "labelPosition": {
+    "latitude": 40.44235033662711,
+    "longitude": -79.94439245595846
+   },
+   "type": "room",
+   "roomType": "Classroom",
+   "alias": ""
+  },
+  {
+   "id": "f99dfd24-0c9f-4dfd-884f-845e1183af4a",
+   "nameWithSpace": "DH 1212",
+   "labelPosition": {
+    "latitude": 40.44224818983216,
+    "longitude": -79.944563641599
+   },
+   "type": "room",
+   "roomType": "Classroom",
+   "alias": ""
+  },
+  {
+   "id": "915f1155-3aa4-4b01-a03a-16f7311fe019",
+   "nameWithSpace": "DH 2315",
+   "labelPosition": {
+    "latitude": 40.4423583686891,
+    "longitude": -79.94501106819341
+   },
+   "type": "room",
+   "roomType": "Auditorium",
+   "alias": ""
+  },
+  {
+   "id": "80d26d66-b8fc-457b-a674-cc856be42009",
+   "nameWithSpace": "DH 4361",
+   "labelPosition": {
+    "latitude": 40.44261450072329,
+    "longitude": -79.94491209651227
+   },
+   "type": "room",
+   "roomType": "Elevator",
+   "alias": "Freight Elevator"
+  },
+  {
+   "id": "11be9b8c-6e94-483a-9d51-a5cf6469291f",
+   "nameWithSpace": "DH A302",
+   "labelPosition": {
+    "latitude": 40.44254430428761,
+    "longitude": -79.94490384069407
+   },
+   "type": "room",
+   "roomType": "Auditorium",
+   "alias": ""
+  },
+  {
+   "id": "fafc05bd-cfd2-4f1b-90fa-1b384d983599",
+   "nameWithSpace": "DH M2320",
+   "labelPosition": {
+    "latitude": 40.44223586613839,
+    "longitude": -79.94473759669647
+   },
+   "type": "room",
+   "roomType": "",
+   "alias": ""
+  },
+  {
+   "id": "DH",
+   "nameWithSpace": "Doherty Hall",
+   "labelPosition": {
+    "latitude": 40.44252320703126,
+    "longitude": -79.94467749147746
+   },
+   "type": "building",
+   "alias": "DH"
+  },
+  {
+   "id": "eb1d6e15-a052-4df0-bc0b-fa70feeea3d6",
+   "nameWithSpace": "GHC 4201",
+   "labelPosition": {
+    "latitude": 40.44334787110683,
+    "longitude": -79.94511644445633
+   },
+   "type": "room",
+   "roomType": "Corridor",
+   "alias": "GHC NSH Bridge"
+  },
+  {
+   "id": "560ff63b-79ae-4712-b2cf-6d25b2af402b",
+   "nameWithSpace": "GHC 4201",
+   "labelPosition": {
+    "latitude": 40.44333071030302,
+    "longitude": -79.94481681012246
+   },
+   "type": "room",
+   "roomType": "Default",
+   "alias": ""
+  },
+  {
+   "id": "e51032f4-63d9-498f-9e6b-5af0e893cc8c",
+   "nameWithSpace": "GHC 4401",
+   "labelPosition": {
+    "latitude": 40.4438142995773,
+    "longitude": -79.9441553605715
+   },
+   "type": "room",
+   "roomType": "Auditorium",
+   "alias": "Rashid, Rashid Auditorium"
+  },
+  {
+   "id": "02b9c0ca-6aa3-4371-9a2a-e90402572e62",
+   "nameWithSpace": "GHC 5-CK01",
+   "labelPosition": {
+    "latitude": 40.44391949295731,
+    "longitude": -79.94419418007324
+   },
+   "type": "room",
+   "roomType": "Stairs",
+   "alias": ""
+  },
+  {
+   "id": "made-up",
+   "nameWithSpace": "GHC 7001",
+   "labelPosition": {
+    "latitude": 40.44343496174597,
+    "longitude": -79.94473305716149
+   },
+   "type": "room",
+   "roomType": "Office",
+   "alias": "Jane Doe"
+  },
+  {
+   "id": "made-up",
+   "nameWithSpace": "GHC 7002",
+   "labelPosition": {
+    "latitude": 40.44343496174597,
+    "longitude": -79.94473305716149
+   },
+   "type": "room",
+   "roomType": "Default",
+   "alias": "Jane Doe"
+  },
+  {
+   "id": "6d3fdd02-9372-4222-8a38-3fcfe0d47794",
+   "nameWithSpace": "PCA 120",
+   "labelPosition": {
+    "latitude": 40.44344657100542,
+    "longitude": -79.94357827428358
+   },
+   "type": "room",
+   "roomType": "Auditorium",
+   "alias": ""
+  },
+  {
+   "id": "3c2b8e5e-4ef4-45ab-8c9e-75038538f9b1",
+   "nameWithSpace": "TEP 1101",
+   "labelPosition": {
+    "latitude": 40.44486044480313,
+    "longitude": -79.94604914735226
+   },
+   "type": "room",
+   "roomType": "Auditorium",
+   "alias": "Simmons Auditorium"
+  },
+  {
+   "id": "5368b3a9-789a-4d4f-b8f5-24391c42d4d5",
+   "nameWithSpace": "TEP 1200:SS1",
+   "labelPosition": {
+    "latitude": 40.44474572905477,
+    "longitude": -79.94540212336963
+   },
+   "type": "room",
+   "roomType": "study",
+   "alias": ""
+  }
+ ],
+ "way": {
+  "distance": 232.65556148525104,
+  "path": [
+   {
+    "id": "81f4d2fb-5588-4820-a24e-73b4a022614b",
+    "coordinate": {
+     "latitude": 40.44230879825107,
+     "longitude": -79.94395008222003
+    },
+    "floor": {
+     "buildingCode": "DH",
+     "level": "1"
+    }
+   },
+   {
+    "id": "9252324274",
+    "coordinate": {
+     "latitude": 40.4422973,
+     "longitude": -79.943899
+    },
+    "floor": {
+     "buildingCode": "outside",
+     "level": "1"
+    }
+   },
+   {
+    "id": "9252324617",
+    "coordinate": {
+     "latitude": 40.4422741,
+     "longitude": -79.9437949
+    },
+    "floor": {
+     "buildingCode": "outside",
+     "level": "1"
+    }
+   }
+  ]
+ }
+}

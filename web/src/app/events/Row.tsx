@@ -10,11 +10,15 @@ import type { Help, Listed } from "./days";
 export const ROWS =
   "mb-[18px] grid grid-cols-[repeat(auto-fill,minmax(min(100%,210px),1fr))] gap-x-[22px] last:mb-0 max-md:grid-cols-1";
 
-export const Going = () => (
-  <>
-    <b className="font-bold">Going</b>,{" "}
-  </>
-);
+/** What the person said to it, if anything. */
+export function Said({ session: { going, waiting } }: { session: Session }) {
+  if (!going && !waiting) return null;
+  return (
+    <>
+      <b className="font-bold">{waiting ? "On the waitlist" : "Going"}</b>,{" "}
+    </>
+  );
+}
 
 export const Overlaps = ({ session }: { session: Session }) => (
   <span className="block text-now">Overlaps {nameOf(session)}</span>
@@ -52,7 +56,7 @@ export function HelpRow({ session, more }: Help) {
         size={17}
         className="block"
       />
-      {session.going && <Going />}
+      <Said session={session} />
       {helpName([session])}, {formatBlockHours(startOf(session), endOf(session))}
       {more > 0 && `, ${more} more`}
     </Row>
@@ -68,7 +72,7 @@ export function EventRow({ session, overlap }: Listed) {
       mark={<ClubLogo id={session.host_id} name={session.host} logo={session.logo} size={28} />}
     >
       <span className="line-clamp-2 font-semibold text-ink">{session.title}</span>
-      {session.going && <Going />}
+      <Said session={session} />
       {hasHours(session) && formatBlockHours(startOf(session), endOf(session))}
       {!hasHours(session) && (lastDay ? `Until ${lastDay}` : "All day")}
       {overlap && <Overlaps session={overlap} />}

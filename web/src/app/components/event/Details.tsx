@@ -4,6 +4,7 @@ import { useDraft } from "~/context/DraftContext";
 import { hasPage, plainText } from "../../utils/event";
 import { endOf, titleOf } from "../../utils/session";
 import PageLink from "../host/PageLink";
+import PlaceMap from "../place/PlaceMap";
 import Part from "../host/Part";
 import FeedbackModal from "../FeedbackModal";
 import Button from "../ui/Button";
@@ -112,18 +113,19 @@ export default function Details({ event, size }: Props) {
           isPage={isPage}
         />
       </div>
-      {isHosting ? <HostActions event={event} /> : !isOver && <Answer session={session} />}
+      {isHosting ? <HostActions event={event} /> : !isOver && <Answer event={event} />}
       {!isPage && !isHelp && (
         <PageLink to={{ kind: "event", id: session.event_id, day: session.day }}>
           View event page
         </PageLink>
       )}
+      <PlaceMap session={session} sessions={sessions} isPage={isPage} />
+      {page?.can_edit && page.guest_list && <GuestList event={event} page={page} />}
       {about && (
         <Part title="About">
           <About text={about} isPage={isPage} />
         </Part>
       )}
-      {page?.can_edit && page.guest_list && <GuestList event={event} />}
       {isPage && host?.description && (
         <Part title={host.name}>
           <About text={inShort(host.description)} isPage />

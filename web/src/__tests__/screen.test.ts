@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { MAP } from "../app/screen/campusMap";
+import { MAP } from "../app/utils/campusMap";
 import { nextRows } from "../app/screen/next";
 import { BUILDINGS } from "../app/utils/buildings";
 import type { NextEvent } from "../app/utils/api/events";
