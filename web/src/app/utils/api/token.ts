@@ -42,6 +42,7 @@ async function fetchToken(force: boolean): Promise<string | null> {
   const res = await fetch(`/api/auth/token${force ? "?force=1" : ""}`, {
     credentials: "same-origin",
     cache: "no-store",
+    signal: AbortSignal.timeout(15_000),
   });
   if (res.status === 401) {
     cached = null;

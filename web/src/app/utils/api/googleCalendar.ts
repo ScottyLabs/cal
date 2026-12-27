@@ -3,7 +3,9 @@ import { AuthStatus, CalendarFields, GCalEvent } from "../types";
 
 export const checkGoogleAuthStatus = () => apiGet<AuthStatus>("/google/calendar/status");
 
-export const listGoogleCalendars = () => apiGet<CalendarFields[]>("/google/calendars");
+/** Google can take its time. */
+export const listGoogleCalendars = () =>
+  apiGet<CalendarFields[]>("/google/calendars", { timeout: 60_000 });
 
 export const unauthorizeGoogle = () => apiDelete("/google/unauthorize");
 

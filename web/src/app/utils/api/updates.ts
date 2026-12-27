@@ -1,6 +1,6 @@
 import type { Session } from "../session";
 import type { EventHost } from "../types";
-import { api, apiGet } from "./api";
+import { api, apiGet, NOT_LONG } from "./api";
 
 /** One thing that changed. `quote` is what a person wrote. */
 export type Change = { quote?: string } & (
@@ -52,11 +52,8 @@ export type Update = {
 /** `at` is the time of the answer, on the clock of the API. */
 export type Updates = { at: string; updates: Update[] };
 
-// Whoever waits longer sees them the next time.
-const TIMEOUT = 5000;
-
 /** What changed, through the day that they saw it. */
-export const fetchUpdates = () => apiGet<Updates>("/me/updates", { timeout: TIMEOUT });
+export const fetchUpdates = () => apiGet<Updates>("/me/updates", NOT_LONG);
 
 /** They were on the screen as they were `at` that time. */
 export const seeUpdates = (ids: number[], at: string) => api.post("/me/updates/seen", { ids, at });
