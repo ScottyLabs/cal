@@ -13,6 +13,7 @@ import Answer, { BESIDE, MAIN } from "./Answer";
 import { AlsoFrom, MoreDates, OtherTimes } from "./Dates";
 import Facts from "./Facts";
 import GuestList from "./GuestList";
+import HostRequest from "./HostRequest";
 import { LINK } from "./Host";
 import type { EventData } from "./useEvent";
 import { useShare } from "./useShare";
@@ -137,6 +138,7 @@ export default function Details({ event, size }: Props) {
           isPage={isPage}
         />
       </div>
+      {page?.asked && <HostRequest page={{ ...page, asked: page.asked }} />}
       {isHosting ? <HostActions event={event} /> : !isOver && <Answer event={event} />}
       {!isPage && !isHelp && (
         <PageLink to={{ kind: "event", id: session.event_id, day: session.day }}>

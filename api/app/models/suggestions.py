@@ -19,9 +19,11 @@ from app.models.going import (
     repeats_by_title,
     schedule_going,
 )
+from app.models.hosts import hosts_of, one_is, with_second
 from app.models.models import (
     CalendarSource,
     Event,
+    EventHost,
     EventOccurrence,
     Organization,
     Schedule,
@@ -110,7 +112,7 @@ class Person:
 def load_person(db: Session, user: User) -> Person:
     schedule = find_schedule(db, user)
     going = schedule_going(db, schedule) if schedule else load_going(db, user.id, set())
-    return Person(user, schedule, going, going_occurrences(db, going))
+    return Person(user, schedule, going, going_occurrences(db, going, with_hosts=True))
 
 
 @dataclass
@@ -159,16 +161,18 @@ def _is_open(date: EventOccurrence, now: datetime) -> bool:
 def open_dates(db: Session, first: datetime, last: datetime) -> list[OpenDate]:
     """What starts from `first` up to `last` and could be for someone."""
     now = datetime.now(timezone.utc)
-    found = db.scalars(
+    dates = with_second(
         select(EventOccurrence)
         .join(EventOccurrence.event)
         .join(Event.org)
         .outerjoin(CalendarSource, Event.calendar_source_id == CalendarSource.id)
-        .where(
+    )
+    found = db.scalars(
+        dates.where(
             or_(Event.calendar_source_id.is_(None), CalendarSource.active),
             listed_for(),
             ~IS_CLASS,
-            Organization.type.in_(("CLUB", "GROUP", "COURSE")),
+            one_is("CLUB", "GROUP", "COURSE"),
             ~EventOccurrence.is_all_day,
             EventOccurrence.start_datetime >= max(first, now),
             EventOccurrence.start_datetime < last,
@@ -176,6 +180,9 @@ def open_dates(db: Session, first: datetime, last: datetime) -> list[OpenDate]:
         .options(
             contains_eager(EventOccurrence.event).contains_eager(Event.org),
             contains_eager(EventOccurrence.event).selectinload(Event.recurrence_rules),
+            contains_eager(EventOccurrence.event)
+            .selectinload(Event.second)
+            .joinedload(EventHost.org),
         )
         .order_by(EventOccurrence.start_datetime, EventOccurrence.id)
     )
@@ -201,6 +208,10 @@ def _repeats(date: EventOccurrence) -> bool:
 
 def _day(date: EventOccurrence):
     return day_of(date.start_datetime, date.event.event_timezone)
+
+
+def _host_ids(event: Event) -> set[int]:
+    return {host.id for host in hosts_of(event)}
 
 
 def _hours(date: EventOccurrence) -> tuple[datetime, datetime]:
@@ -239,25 +250,26 @@ class _Ties:
             .all()
         )
         chosen = [
-            date
+            (date, host)
             for date in person.dates
             if date.event.source_url not in CLASS_SOURCES
-            and date.event.org.type in ("CLUB", "GROUP")
+            for host in hosts_of(date.event)
+            if host.type in ("CLUB", "GROUP")
         ]
         # Whoever starts to go every week was not there in the weeks before.
         self.been = {
-            date.event.org_id
-            for date in chosen
+            host.id
+            for date, host in chosen
             if date.end_datetime < now
             and date.end_datetime > since.get(date.event_id, date.start_datetime)
         }
 
         # They have something from these already.
-        self.coming = {date.event.org_id for date in chosen if date.end_datetime >= now}
+        self.coming = {host.id for date, host in chosen if date.end_datetime >= now}
 
         # {interest: what it is known from}
         self.likes: dict[str, str] = {}
-        for host in [*hosts, *(date.event.org for date in chosen)]:
+        for host in [*hosts, *(host for _, host in chosen)]:
             name = self.courses.get(host.id, host.name)
             for interest in interests(host):
                 self.likes.setdefault(interest, name)
@@ -275,36 +287,48 @@ class _Ties:
             if re.search(r"\bgraduate", audience):
                 return self.is_graduate is True
             return True
-        host = event.org
-        if "Grad-focused" in (host.tags or []) or GRADUATE_HOST.search(host.name):
+        # Two hosts that are not both for the same people are for everyone.
+        hosts = hosts_of(event)
+        if all(
+            "Grad-focused" in (host.tags or []) or GRADUATE_HOST.search(host.name)
+            for host in hosts
+        ):
             return self.is_graduate is True
-        return not (self.is_graduate and UNDERGRADUATE_HOST.search(host.name))
+        return not (
+            self.is_graduate
+            and all(UNDERGRADUATE_HOST.search(host.name) for host in hosts)
+        )
 
     def reasons(self, open_: OpenDate) -> list[tuple[float, str]]:
         """What speaks for it, and how much. All of them are true, and the first one is said."""
         event = open_.date.event
-        host = event.org
         found = []
-        if host.type == "COURSE":
-            number = self.courses.get(host.id)
-            return [(6, f"From your {number} course staff")] if number else []
-        if host.id in self.been:
-            found.append((5, f"You've been to {host.name} before"))
-        if host.id in self.follows:
-            found.append((4, f"You follow {host.name}"))
+        for host in hosts_of(event):
+            if number := self.courses.get(host.id):
+                return [(6, f"From your {number} course staff")]
+        hosts = [host for host in hosts_of(event) if host.type != "COURSE"]
+        if not hosts:
+            return []
+        if been := next((host for host in hosts if host.id in self.been), None):
+            found.append((5, f"You've been to {been.name} before"))
+        if followed := next((host for host in hosts if host.id in self.follows), None):
+            found.append((4, f"You follow {followed.name}"))
 
         topics = event.topics or []
-        is_private = not PRIVATE_MATTERS.isdisjoint([*topics, *(host.tags or [])])
+        tags = [tag for host in hosts for tag in host.tags or []]
+        is_private = not PRIVATE_MATTERS.isdisjoint([*topics, *tags])
         if not found and (is_private or FOR_THE_CLUB.search(event.title)):
             return []
-        shared = next((i for i in interests(host, topics) if i in self.likes), None)
+        about = [name for host in hosts for name in interests(host, topics)]
+        shared = next((name for name in about if name in self.likes), None)
         if shared:
             found.append((3, f"{shared}, like {self.likes[shared]}"))
         if open_.count >= MIN_COUNT:
             found.append(
                 (min(3, 1.5 + open_.count / 20), f"{open_.count} people are going")
             )
-        if host.type == "GROUP" and OF_MANY_CLUBS.search(event.description or ""):
+        is_of_campus = any(host.type == "GROUP" for host in hosts)
+        if is_of_campus and OF_MANY_CLUBS.search(event.description or ""):
             found.append((3, "Meet many clubs at once"))
         if "Free Food" in topics:
             found.append((1.5, "Free food"))
@@ -314,7 +338,7 @@ class _Ties:
         return sorted(found, key=lambda reason: -reason[0])
 
     def is_new_to(self, event: Event) -> bool:
-        return event.org_id not in self.been | self.follows
+        return _host_ids(event).isdisjoint(self.been | self.follows)
 
 
 def suggest(
@@ -341,7 +365,7 @@ def suggest(
         if (
             event.id in person.going.series
             or event.id in said
-            or event.org_id in ties.coming
+            or not _host_ids(event).isdisjoint(ties.coming)
             or (event.org_id, date.title) in seen
             or not ties.may_come(event)
         ):
@@ -371,7 +395,8 @@ def suggest(
     chosen: list[Suggestion] = []
     for _, date, reason in sorted(rated, key=worth, reverse=True):
         if len(chosen) < most and not any(
-            date.org_id == other.date.org_id or _overlap(date, other.date)
+            not _host_ids(date.event).isdisjoint(_host_ids(other.date.event))
+            or _overlap(date, other.date)
             for other in chosen
         ):
             chosen.append(Suggestion(date, reason))

@@ -11,6 +11,7 @@ from app.models.cancellation import remember_canceled
 from app.models.claim import host_standing
 from app.models.free_times import free_times
 from app.models.going import how_events_repeat, load_answers
+from app.models.hosts import SECOND, held_by, second_to_dict, with_second
 from app.models.models import (
     Admin,
     CalendarSource,
@@ -104,7 +105,7 @@ def get_summary(org_id: int):
     # Most people who look do not run it, which is known by now.
     admin = org_admin_record(db, org_id) if standing["yours"] else None
     now = datetime.now(timezone.utc)
-    rows = (
+    dates = (
         db.query(
             EventOccurrence.event_id,
             EventOccurrence.org_id,
@@ -123,12 +124,19 @@ def get_summary(org_id: int):
             Event.picture,
             RecurrenceRule.frequency,
             RecurrenceRule.interval,
+            Organization.name.label("host"),
+            Organization.logo_url,
+            *SECOND,
         )
         .join(EventOccurrence.event)
+        .join(Organization, Organization.id == EventOccurrence.org_id)
         .outerjoin(CalendarSource, Event.calendar_source_id == CalendarSource.id)
         .outerjoin(RecurrenceRule, RecurrenceRule.event_id == Event.id)
+    )
+    rows = (
+        with_second(dates)
         .filter(
-            EventOccurrence.org_id == org_id,
+            held_by([org_id], EventOccurrence.event_id),
             or_(Event.calendar_source_id.is_(None), CalendarSource.active),
             listed_for(current_user()),
             EventOccurrence.end_datetime >= now - RECENT,
@@ -137,8 +145,11 @@ def get_summary(org_id: int):
         .all()
     )
     upcoming, past = group_series(rows, how_events_repeat(db, rows), now)
+    events = {row.event_id: row for row in rows}
+    for series in upcoming + past:
+        series["cohost"] = _other_host(events[series["event_id"]], org_id)
     if admin:
-        _count_going(db, rows, admin, upcoming)
+        _count_going(db, events, admin, upcoming)
     return jsonify(
         {
             "org_id": org.id,
@@ -158,16 +169,18 @@ def get_summary(org_id: int):
     )
 
 
-def _count_going(db, rows, admin: Admin, upcoming: list[dict]) -> None:
+def _other_host(row, org_id: int) -> dict | None:
+    if row.org_id == org_id:
+        return second_to_dict(row)
+    return {"id": row.org_id, "name": row.host, "logo": row.logo_url}
+
+
+def _count_going(db, events: dict, admin: Admin, upcoming: list[dict]) -> None:
     """Adds to each of them how many go on its next date, wait for a spot, and could. Not outside the category of someone who runs only that."""
-    events = {
-        row.event_id: row
-        for row in rows
-        if admin.category_id in (None, row.category_id)
-    }
     in_line = load_answers(db, [series["event_id"] for series in upcoming])
     for series in upcoming:
-        if not (event := events.get(series["event_id"])):
+        event = events[series["event_id"]]
+        if admin.category_id not in (None, event.category_id):
             continue
         day = date.fromisoformat(series["day"]) if event.frequency else None
         people = len(in_line(event.event_id, day))

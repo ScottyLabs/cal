@@ -1,6 +1,13 @@
 import { api, apiGet, apiPost, apiPatch, apiDelete, putJpeg } from "./api";
 import type { CanceledPage, ChangeOfDates } from "../types";
-import { EventPayloadType, CreateEventResponse, ClassPage, EventPage, GuestList } from "../types";
+import {
+  EventPayloadType,
+  CreateEventResponse,
+  ClassPage,
+  EventPage,
+  GuestList,
+  HostRequest,
+} from "../types";
 import { EventType } from "../../types/EventType";
 import type { ListedEvent } from "../event";
 import type { Flyer } from "../flyer";
@@ -56,6 +63,18 @@ export const savePicture = async (eventId: number, picture: string | null) => {
   const jpeg = await (await fetch(pictureUrl(picture))).blob();
   return putJpeg(path, jpeg, { paper: paperOf(picture).slice(1) });
 };
+
+/** Asks a course, a club or a person to host it too. Someone who runs both has not to be asked. */
+export const askHost = (eventId: number, host: { org_id: number } | { andrew_id: string }) =>
+  api.put(`/events/${eventId}/host`, host);
+
+/** The events that others ask the person, or what they run, to host. */
+export const getHostRequests = () => apiGet<HostRequest[]>("/me/host-requests");
+
+export const acceptHosting = (eventId: number) => api.post(`/events/${eventId}/host`);
+
+/** Says no, or takes the second host off. */
+export const removeHost = (eventId: number) => apiDelete(`/events/${eventId}/host`);
 
 /** All of it, or only some dates. */
 export const deleteEvent = (eventId: number, change: ChangeOfDates = {}) =>

@@ -19,7 +19,7 @@ import {
 } from "../../utils/courseWeek";
 import { addDays, dayKey, fromKey, startOfWeek } from "../../utils/days";
 import { haveLectures, sectionName, semesterName, timeTba, weekWith } from "../../utils/sections";
-import { belongsTo, startOf } from "../../utils/session";
+import { isHeldBy, startOf } from "../../utils/session";
 import type { CourseTerm, FinalExam, HelpHours } from "../../utils/types";
 import Button from "../ui/Button";
 import ExamFact from "./ExamFact";
@@ -138,7 +138,7 @@ function Week({ orgId, semester, week, size, name, exams, help, canLeave }: Week
   const { sessions } = useSessions(isPage ? dayKey(sunday) : "", dayKey(addDays(sunday, 7)));
   const busy = busyIn(
     week.timezone,
-    sessions.filter((session) => belongsTo(session) !== orgId),
+    sessions.filter((session) => !isHeldBy(session, orgId)),
   );
 
   const helpHere = (help ?? []).filter(({ timezone }) => timezone === week.timezone);

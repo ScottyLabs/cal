@@ -1,7 +1,7 @@
 import { minutesOn, timeOn } from "../../utils/days";
 import { groupBy } from "../../utils/helpers";
 import {
-  belongsTo,
+  isFollowed,
   endOf,
   hasHours,
   isLecture,
@@ -62,7 +62,7 @@ export function fitting(sessions: Session[], day: Date, free: Free, followed: Se
       if (start < from) return isLong && !overlapOf(session, sessions);
       return isLong || (start < to && end <= to);
     }
-    if (!followed.has(belongsTo(session))) return false;
+    if (!isFollowed(session, followed)) return false;
     if (session.kind === "help") return isLong;
     return start >= from && end <= to && isOption(session, sessions);
   });

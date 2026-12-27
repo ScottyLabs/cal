@@ -5,7 +5,7 @@ import PosterText from "@components/event/PosterText";
 import { posterOf } from "@components/event/times";
 import { formatBlockHours, formatDay } from "../utils/calendarUtils";
 import { openOf } from "../utils/open";
-import { endOf, hasHours, startOf } from "../utils/session";
+import { endOf, hasHours, hostNames, startOf } from "../utils/session";
 import type { Listed } from "./days";
 import { lastDayOf, Overlaps, Said } from "./Row";
 
@@ -35,7 +35,7 @@ export default function EventPoster({ session, overlap }: Listed) {
             </span>
           )}
           <Said session={session} />
-          {host}
+          {hostNames(session)}
           {lastDay && <span className="block">Until {lastDay}</span>}
           {overlap && <Overlaps session={overlap} />}
         </span>

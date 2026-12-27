@@ -12,7 +12,7 @@ const page = {
   title: "Board Games",
   all_day: false,
   timezone: "America/New_York",
-  host: { id: 9, name: "Board Game Club", kind: "club", course_number: null },
+  host: { id: 9, name: "Board Game Club", logo: null, kind: "club", course_number: null },
   date: { start: "2027-02-06T23:00:00Z", end: "2027-02-07T01:00:00Z", location: "CUC 100" },
 };
 const answer = vi.fn<typeof fetch>();

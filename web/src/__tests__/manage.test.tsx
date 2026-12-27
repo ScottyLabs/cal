@@ -6,6 +6,7 @@ import ManagePanel from "../app/components/manage/ManagePanel";
 import ManagerPage from "../app/manager/page";
 import { ApiError } from "../app/utils/api/api";
 import { getClaims } from "../app/utils/api/claims";
+import { acceptHosting, getHostRequests } from "../app/utils/api/events";
 import { getCalendars, linkCalendar } from "../app/utils/api/linkedCalendars";
 import {
   addPeople,
@@ -21,6 +22,7 @@ import { useAuth } from "../context/AuthContext";
 import { clubOf } from "./hosts";
 
 vi.mock("../app/utils/api/claims");
+vi.mock("../app/utils/api/events");
 vi.mock("../app/utils/api/linkedCalendars");
 vi.mock("../app/utils/api/organizations", async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -87,6 +89,7 @@ beforeEach(() => {
   vi.useFakeTimers({ now: new Date(NOW), toFake: ["Date"] });
   vi.spyOn(console, "error").mockImplementation(() => undefined);
   vi.mocked(getClaims).mockResolvedValue([]);
+  vi.mocked(getHostRequests).mockResolvedValue([]);
   vi.mocked(getMyOrganizations).mockResolvedValue([]);
 });
 afterEach(() => void vi.useRealTimers());
@@ -122,6 +125,19 @@ describe("who may do what", () => {
     render(<ManagePanel id={4} />, { wrapper: Providers });
     expect(await screen.findByText(/^You don't have access to this page/)).toBeInTheDocument();
   });
+});
+
+it("answers another host for this club only", async () => {
+  const gala = { event_id: 8, day: "2027-01-22", title: "Gala", host: "KGB", is_you: false };
+  const requests = [
+    { ...gala, org_id: 4 },
+    { ...gala, event_id: 9, title: "Ball", org_id: 5 },
+  ];
+  vi.mocked(getHostRequests).mockResolvedValue(requests);
+  await open({ people: [person(1, "me", "manager", null)] });
+  fireEvent.click(await screen.findByRole("button", { name: "Accept hosting Gala" }));
+  expect(acceptHosting).toHaveBeenCalledWith(8);
+  expect(screen.queryByText("Ball")).not.toBeInTheDocument();
 });
 
 describe("calendars", () => {

@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import { openHost } from "../../utils/open";
 import { ClubLogo } from "../host/HostMark";
 import { shortName } from "../../utils/api/organizations";
@@ -9,30 +10,28 @@ export const LINK =
 
 type Props = { event: EventData; size: "panel" | "page" };
 
-/** Who holds it. */
+/** Who holds it: one host, or two together. */
 export default function Host({ event: { session, isHosting }, size }: Props) {
   const isPage = size === "page";
-  const style = isPage ? "mb-2.5 gap-[9px] text-15 leading-[18px]" : "mt-1.5";
-  if (isHosting && !isPage) return null;
+  const { host_id, host, logo, cohost } = session;
+  const isYou = isHosting && !cohost;
+  if (isYou && !isPage) return null;
 
-  const isClub = shortName(session.host) === session.host;
-  const name = isHosting ? "Hosted by you" : session.host;
-  const content = (
-    <>
-      {isPage && isClub && (
-        <ClubLogo
-          id={isHosting ? 0 : session.host_id}
-          name={isHosting ? "You" : session.host}
-          logo={session.logo}
-          size={26}
-        />
-      )}
-      <span className="min-w-0 break-words">{name}</span>
-    </>
-  );
+  const style = isPage ? "gap-[9px] text-15 leading-[18px]" : "";
+  const hosts = [{ id: host_id, name: host, logo }, ...(cohost ? [cohost] : [])];
   return (
-    <OpenLink to={openHost(session)} className={`${LINK} ${style}`}>
-      {content}
-    </OpenLink>
+    <div className={`flex flex-wrap items-center gap-x-1.5 ${isPage ? "mb-2.5" : "mt-1.5"}`}>
+      {hosts.map(({ id, name, logo: mark }, index) => (
+        <Fragment key={id}>
+          {index > 0 && <span className="text-muted">and</span>}
+          <OpenLink to={openHost({ id, name })} className={`${LINK} ${style}`}>
+            {isPage && shortName(name) === name && (
+              <ClubLogo id={isYou ? 0 : id} name={isYou ? "You" : name} logo={mark} size={26} />
+            )}
+            <span className="min-w-0 break-words">{isYou ? "Hosted by you" : name}</span>
+          </OpenLink>
+        </Fragment>
+      ))}
+    </div>
   );
 }

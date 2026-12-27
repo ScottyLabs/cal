@@ -2,6 +2,7 @@ import { addDays, dayKey, minutesOn } from "../../utils/days";
 import { groupBy } from "../../utils/helpers";
 import {
   belongsTo,
+  isHeldBy,
   endOf,
   hasHours,
   isLecture,
@@ -86,7 +87,7 @@ export const foldHelp = (help: Session[], day: Date, host?: number): Item[] =>
     const items = groupBy(ofCourse, ({ start, end }) => `${start}/${end}`).map((same) =>
       toItem(same, day),
     );
-    return belongsTo(ofCourse[0]!) === host ? items : runsOf(items).map(joined);
+    return isHeldBy(ofCourse[0]!, host) ? items : runsOf(items).map(joined);
   });
 
 /** Sections of a course at the same time are one block, unless the person goes to one. */
@@ -109,7 +110,7 @@ function inLanes<T extends Item>(items: T[], lanes: T[][] = []) {
 
 /** Shares the width of a run: first what the person goes to, then what is open, and in the last lane whatever is left. */
 function placeRun(run: Item[], most: number, host?: number): Omit<Block, "lanes">[] {
-  const isOfHost = ({ sessions }: Item) => belongsTo(sessions[0]!) === host;
+  const isOfHost = ({ sessions }: Item) => isHeldBy(sessions[0]!, host);
   const inOrder = [...run].sort(
     (a, b) => Number(isOfHost(b)) - Number(isOfHost(a)) || a.start - b.start || b.end - a.end,
   );

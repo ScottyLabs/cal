@@ -160,11 +160,11 @@ describe("requests", () => {
   beforeEach(() => void (hostId = undefined));
 
   function open(...answers: (Claim[] | Error)[]) {
-    const get = vi.spyOn(api, "get");
-    for (const answer of answers) {
-      if (answer instanceof Error) get.mockRejectedValueOnce(answer);
-      else get.mockResolvedValueOnce({ data: answer });
-    }
+    vi.spyOn(api, "get").mockImplementation((path) => {
+      if (path !== "/claims") return Promise.resolve({ data: [] });
+      const answer = answers.shift() ?? [];
+      return answer instanceof Error ? Promise.reject(answer) : Promise.resolve({ data: answer });
+    });
     return render(<Requests hostId={hostId} />, { wrapper: ToastProvider });
   }
 

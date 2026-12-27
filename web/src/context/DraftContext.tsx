@@ -140,8 +140,9 @@ export function DraftProvider({ children }: { children: ReactNode }) {
     (eventId: number, day: string) =>
       openEvent(eventId, day, (event) => {
         const draft = draftAgain(event);
-        // Its poster is not that of the new one until it is saved.
-        return { draft, first: { ...draft, picture: undefined }, hasHost: true };
+        // Its poster and second host are not those of the new one until it is saved.
+        const first = { ...draft, picture: undefined, cohost: undefined };
+        return { draft, first, hasHost: true };
       }),
     [openEvent],
   );

@@ -28,9 +28,11 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import Session, contains_eager
 
+from app.models.hosts import HELD, held_by
 from app.models.models import (
     CalendarSource,
     Event,
+    EventHost,
     EventOccurrence,
     GoingDate,
     GoingTitle,
@@ -142,7 +144,8 @@ def said_by(
             .where(GoingTitle.user_id == user_id),
             # A person is at what they hold under their own name.
             answers("own")
-            .join(Organization, Organization.id == Event.org_id)
+            .join(HELD, HELD.c.event_id == Event.id)
+            .join(Organization, Organization.id == HELD.c.org_id)
             .where(Organization.unique_name == own_host_name(user_id)),
             answers("date", GoingDate.day, GoingDate.going, HAS_RULE)
             .join(GoingDate, GoingDate.event_id == Event.id)
@@ -318,9 +321,9 @@ def load_waiting(
 
 
 def count_newcomers(
-    db: Session, user_ids: set[int], org_id: int, before: datetime
+    db: Session, user_ids: set[int], org_ids: list[int], before: datetime
 ) -> int:
-    """How many of them went to nothing that this host held before then. Class sections do not count."""
+    """How many of them went to nothing that these hosts held before then. Class sections do not count."""
     if not user_ids:
         return 0
     local_day = cast(
@@ -330,7 +333,7 @@ def count_newcomers(
         GoingDate.event_id == Event.id, or_(~HAS_RULE, GoingDate.day == local_day)
     )
     earlier = and_(
-        Event.org_id == org_id,
+        held_by(org_ids),
         ~IS_CLASS,
         EventOccurrence.start_datetime < before,
     )
@@ -358,9 +361,13 @@ def schedule_going(db: Session, schedule: Schedule) -> Going:
 
 
 def going_occurrences(
-    db: Session, going: Going, since: datetime | None = None
+    db: Session,
+    going: Going,
+    since: datetime | None = None,
+    with_hosts: bool = False,
 ) -> list[EventOccurrence]:
-    """The dates they go to, or only those that end after `since`."""
+    """The dates they go to, or only those that end after `since`. `with_hosts`: for hosts_of, without a query for each event."""
+    event = contains_eager(EventOccurrence.event)
     occurrences = (
         db.query(EventOccurrence)
         .join(EventOccurrence.event)
@@ -370,7 +377,11 @@ def going_occurrences(
             or_(Event.calendar_source_id.is_(None), CalendarSource.active),
             true() if since is None else EventOccurrence.end_datetime > since,
         )
-        .options(contains_eager(EventOccurrence.event))
+        .options(
+            event
+            if not with_hosts
+            else event.selectinload(Event.second).joinedload(EventHost.org)
+        )
         .order_by(EventOccurrence.start_datetime, EventOccurrence.id)
     )
     return [

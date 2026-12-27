@@ -10,7 +10,15 @@ from sqlalchemy.orm import Session, contains_eager
 from app.emails.letter import Letter, Link, Picture, Poster, Row
 from app.emails.week import draw_week, inks
 from app.emails.words import event_url, place_name, poster_url, short_day, web_url, when
-from app.models.models import CalendarSource, Email, Event, EventOccurrence, User
+from app.models.hosts import held_by, host_names
+from app.models.models import (
+    CalendarSource,
+    Email,
+    Event,
+    EventHost,
+    EventOccurrence,
+    User,
+)
 from app.models.suggestions import (
     OpenDate,
     Person,
@@ -147,13 +155,17 @@ def _new_dates(
         .join(EventOccurrence.event)
         .outerjoin(CalendarSource, Event.calendar_source_id == CalendarSource.id)
         .where(
-            Event.org_id.in_(host_ids),
+            held_by(host_ids),
             Event.created_at > now - WEEK,
             Event.is_listed,
             or_(Event.calendar_source_id.is_(None), CalendarSource.active),
             EventOccurrence.start_datetime > now,
         )
-        .options(contains_eager(EventOccurrence.event))
+        .options(
+            contains_eager(EventOccurrence.event)
+            .selectinload(Event.second)
+            .joinedload(EventHost.org)
+        )
         .order_by(EventOccurrence.start_datetime, EventOccurrence.id)
     )
     answered = person.going.series | {event_id for event_id, _ in person.going.dates}
@@ -170,7 +182,7 @@ def _row(shown: EventOccurrence) -> Row:
     return Row(
         short_day(time_.start),
         Link(shown.title, event_url(shown)),
-        f"{time_.hours}, {place_name(shown.location, None)}, {shown.event.org.name}",
+        f"{time_.hours}, {place_name(shown.location, None)}, {host_names(shown.event)}",
     )
 
 

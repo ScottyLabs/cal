@@ -1,6 +1,6 @@
 import type { EventType } from "../types/EventType";
 import { placeText } from "./places";
-import { onSameDay, type Session } from "./session";
+import { hostNames, onSameDay, type Session } from "./session";
 
 const isFromCatalog = (event: Pick<EventType, "source_url">) =>
   !!event.source_url?.includes("/SOCServlet/");
@@ -31,7 +31,8 @@ export type ListedEvent = Pick<
   | "source_url"
   | "poster"
   | "picture"
-> & { /** Of the club that holds it. */ logo?: string | null };
+> &
+  Pick<Session, "cohost"> & { /** Of the club that holds it. */ logo?: string | null };
 
 /** An event of a search or a list, until the calendar has loaded its week and knows more. */
 export function toSession(event: ListedEvent): Session {
@@ -51,6 +52,7 @@ export function toSession(event: ListedEvent): Session {
     host_id: hostId,
     host: event.org ?? "",
     logo: event.logo,
+    cohost: event.cohost,
     poster: event.poster,
     picture: event.picture,
     kind: section ? "class" : isCourse ? "help" : "event",
@@ -85,7 +87,7 @@ export function matches(session: Session, term: string) {
   const words = wordsOf(
     [
       session.title,
-      session.host,
+      hostNames(session),
       ...(session.topics ?? []),
       place ? `${place} ${session.location}` : session.place_in_text,
     ].join(" "),

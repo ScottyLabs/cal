@@ -12,6 +12,7 @@ from sqlalchemy.orm import joinedload
 from app.api.request import the_same_for_all
 from app.models.claim import host_standing, managed_org_ids
 from app.models.going import how_events_repeat
+from app.models.hosts import HELD, SECOND, held_by, one_is, second_to_dict, with_second
 from app.models.models import (
     AcademicDate,
     CalendarSource,
@@ -68,7 +69,7 @@ def campus_week():
     now = datetime.now(timezone.utc)
     today = now.astimezone(DEFAULT_TZ).date()
     midnight = datetime.combine(today, time(), DEFAULT_TZ)
-    occurrences = (
+    dates = (
         g.db.query(
             Event.id,
             EventOccurrence.title,
@@ -83,12 +84,16 @@ def campus_week():
             Organization.name.label("org"),
             Organization.type.label("org_type"),
             Organization.logo_url,
+            *SECOND,
         )
         .join(Event, EventOccurrence.event_id == Event.id)
         .join(Organization, EventOccurrence.org_id == Organization.id)
         .outerjoin(CalendarSource, Event.calendar_source_id == CalendarSource.id)
+    )
+    occurrences = (
+        with_second(dates)
         .filter(
-            Organization.type.in_(("CLUB", "GROUP")),
+            one_is("CLUB", "GROUP"),
             switched_on(),
             listed_for(),
             EventOccurrence.end_datetime > now,
@@ -123,6 +128,7 @@ def campus_week():
                     "org": o.org,
                     "org_type": o.org_type,
                     "logo": o.logo_url,
+                    "cohost": second_to_dict(o),
                     "poster": o.poster,
                     "picture": picture_path(o.id, o.picture),
                 }
@@ -138,7 +144,7 @@ def campus_week():
 def next_events():
     """What is on now and next on campus, for a screen in a hallway: club and campus events, office hours and tutoring, soonest first. Nothing that a student holds under their own name, because nobody looks at that first."""
     now = datetime.now(timezone.utc)
-    occurrences = (
+    dates = (
         g.db.query(
             Event.id,
             EventOccurrence.title,
@@ -147,12 +153,16 @@ def next_events():
             EventOccurrence.location,
             Organization.name.label("org"),
             Organization.type.label("org_type"),
+            *SECOND,
         )
         .join(Event, EventOccurrence.event_id == Event.id)
         .join(Organization, EventOccurrence.org_id == Organization.id)
         .outerjoin(CalendarSource, Event.calendar_source_id == CalendarSource.id)
+    )
+    occurrences = (
+        with_second(dates)
         .filter(
-            Organization.type.in_(("CLUB", "GROUP", "COURSE", "DEPARTMENT")),
+            one_is("CLUB", "GROUP", "COURSE", "DEPARTMENT"),
             ~IS_CLASS,
             switched_on(),
             listed_for(),
@@ -173,7 +183,7 @@ def next_events():
                 "start": o.start_datetime.isoformat(),
                 "end": o.end_datetime.isoformat(),
                 "location": o.location,
-                "host": o.org,
+                "host": f"{o.org} and {o.second_name}" if o.second_id else o.org,
                 "is_help": o.org_type in ("COURSE", "DEPARTMENT"),
             }
             for o in occurrences
@@ -223,6 +233,7 @@ def clubs():
     today = datetime.combine(now.astimezone(DEFAULT_TZ), time(), DEFAULT_TZ)
     rows = (
         db.query(
+            Organization.id.label("club_id"),
             EventOccurrence.event_id,
             EventOccurrence.org_id,
             EventOccurrence.title,
@@ -236,7 +247,8 @@ def clubs():
             RecurrenceRule.interval,
         )
         .join(EventOccurrence.event)
-        .join(Organization, EventOccurrence.org_id == Organization.id)
+        .join(HELD, HELD.c.event_id == Event.id)
+        .join(Organization, Organization.id == HELD.c.org_id)
         .outerjoin(CalendarSource, Event.calendar_source_id == CalendarSource.id)
         .outerjoin(RecurrenceRule, RecurrenceRule.event_id == Event.id)
         .filter(
@@ -247,15 +259,13 @@ def clubs():
             EventOccurrence.start_datetime >= today,
             EventOccurrence.end_datetime >= now,
         )
-        .order_by(
-            EventOccurrence.org_id, EventOccurrence.start_datetime, EventOccurrence.id
-        )
-        .distinct(EventOccurrence.org_id)
+        .order_by(Organization.id, EventOccurrence.start_datetime, EventOccurrence.id)
+        .distinct(Organization.id)
         .all()
     )
     repeats = how_events_repeat(db, rows)
     next_events = {
-        row.org_id: {
+        row.club_id: {
             "title": row.title,
             "start_datetime": row.start_datetime.isoformat(),
             "is_all_day": row.is_all_day,
@@ -266,7 +276,8 @@ def clubs():
         for row in rows
     }
     met_this_year = exists().where(
-        EventOccurrence.org_id == Organization.id,
+        HELD.c.org_id == Organization.id,
+        EventOccurrence.event_id == HELD.c.event_id,
         EventOccurrence.start_datetime > now - timedelta(days=365),
         EventOccurrence.start_datetime < now,
     )
@@ -396,19 +407,17 @@ def _find_help(db, course: Course) -> list[dict]:
         .outerjoin(CalendarSource, Event.calendar_source_id == CalendarSource.id)
         .filter(
             # Without this, every date on campus is read.
-            EventOccurrence.org_id.in_(
+            held_by(
                 select(Organization.id).where(
                     or_(
                         Organization.id == course.org_id,
                         Organization.type == "DEPARTMENT",
                     )
-                )
+                ),
+                EventOccurrence.event_id,
             ),
             or_(
-                and_(
-                    EventOccurrence.org_id == course.org_id,
-                    ~IS_CLASS,
-                ),
+                and_(held_by([course.org_id]), ~IS_CLASS),
                 and_(
                     Organization.type == "DEPARTMENT",
                     EventOccurrence.title.regexp_match(

@@ -3,6 +3,7 @@ import { matches } from "../utils/event";
 import { groupBy } from "../utils/helpers";
 import {
   belongsTo,
+  isFollowed,
   endOf,
   hasHours,
   keyOf,
@@ -92,14 +93,14 @@ const titleKey = ({ host_id, title }: Session) => `${host_id}/${title}`;
 export function listed(sessions: Session[], { term, filter, followed }: Wanted): Listed[] {
   const going = sessions.filter((session) => session.going);
   const isListed = (session: Session) => {
-    const isFollowed = followed.has(belongsTo(session));
+    const isTheirs = isFollowed(session, followed);
     const isHelp = session.kind === "help";
     if ((session.kind !== "event" && !isHelp) || session.canceled) return false;
     if (!isKind(session, filter)) return false;
     // A course that is only open beside the list brings its office hours too.
-    if (isHelp && !isFollowed && !saidYes(session)) return false;
+    if (isHelp && !isTheirs && !saidYes(session)) return false;
     if (filter === "courses" && !isHelp) return false;
-    if (filter === "clubs" && (isHelp || !isFollowed)) return false;
+    if (filter === "clubs" && (isHelp || !isTheirs)) return false;
     return matches(session, term);
   };
   return sessions

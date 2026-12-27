@@ -20,6 +20,8 @@ Events that you post on TartanConnect appear automatically within a day. For eve
 - **If you don't:** select the empty poster, **New event**, on your page. A weekly meeting is one event with "Repeat weekly". To ask people to sign up, select **No sign-up needed** and choose **Sign up on CMU Cal**. You can set a number of spots, with a waitlist after that, and a deadline. You'll see who signed up. If you already have a poster, **Upload poster** shows it on the event and fills in the details from it.
 - **If you held it before:** open that event and select **Use again**. It is the same event with a new date, which you can change before you publish it. Under your posters, **Past events** has the last ones.
 
+To hold an event together with another club, a course or a person, select **Add another host** when you write or edit it. They are asked, and once they accept, the event is on both pages. The people of both can edit it and see who signed up. If someone asks your club, the request is in **Manage**.
+
 Post an event in one place only. An event on TartanConnect that is also in a linked calendar can show up twice.
 
 ## For courses

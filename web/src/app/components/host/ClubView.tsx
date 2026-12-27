@@ -68,7 +68,7 @@ function Club({ org, size }: { org: OrgSummary; size: Size }) {
           )}
           <div className="min-w-0">
             <h1 className={`host-title ${titleSize(name)}`}>{name}</h1>
-            {followers !== null && (
+            {!!followers && (
               <p className="mt-2 text-muted">
                 {followers === 1 ? "1 follower" : `${followers} followers`}
               </p>

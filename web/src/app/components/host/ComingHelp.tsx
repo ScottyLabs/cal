@@ -31,7 +31,9 @@ export default function ComingHelp({ courseId, number, isOnce = false }: Props) 
   const coming = sessions
     .filter(
       (session) =>
-        session.course_id === courseId && endOf(session) > now && !(isOnce && session.repeats),
+        (session.course_id === courseId || session.cohost?.id === courseId) &&
+        endOf(session) > now &&
+        !(isOnce && session.repeats),
     )
     .sort((a, b) => a.start.localeCompare(b.start));
 

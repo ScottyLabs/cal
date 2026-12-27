@@ -6,7 +6,7 @@ from datetime import datetime, time, timedelta
 
 import pytest
 
-from app.models.models import Email, Event, User
+from app.models.models import Email, Event, EventHost, User
 from app.services import week_email
 from app.services.email import send_due
 from app.services.week_email import tell_about_the_week
@@ -75,12 +75,16 @@ def test_what_is_new_from_their_clubs(db, going, held, follow, sunday):
         event = held(title, start=at(FRIDAY, 20), audience=None)
         db.query(Event).filter_by(id=event.id).update({"created_at": created})
     other = held("Not mine", host="Other", start=at(FRIDAY, 12), audience=None)
-    db.query(Event).filter_by(id=other.id).update({"created_at": recent})
+    both = held("Both night", host="Third", start=at(FRIDAY, 16), audience=None)
+    for one in (other, both):
+        db.query(Event).filter_by(id=one.id).update({"created_at": recent})
+    db.add(EventHost(event_id=both.id, org_id=event.org_id, agreed=True))
     db.commit()
     follow(event.org_id)
     text = text_of(sunday()[0])
     new = text.partition("New from your clubs")[2].partition("Events when")[0]
     assert "New night" in new
+    assert "Third and Chess" in new
     assert "Old night" not in new
     assert "Not mine" not in text
 

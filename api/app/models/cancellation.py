@@ -8,7 +8,8 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, contains_eager, selectinload
 
 from app.models.going import day_of, load_answers
-from app.models.models import Cancellation, Event, EventOccurrence
+from app.models.hosts import host_names
+from app.models.models import Cancellation, Event, EventHost, EventOccurrence
 from app.models.schedule_sections import IS_CLASS
 
 
@@ -22,7 +23,7 @@ def cancel(
             user_id=user_id,
             event_id=event.id,
             org_id=event.org_id,
-            host=event.org.name,
+            host=host_names(event),
             title=shown.title,
             location=shown.location,
             start_datetime=shown.start_datetime,
@@ -48,7 +49,9 @@ def remember_canceled(
         .join(EventOccurrence.event)
         .options(
             contains_eager(EventOccurrence.event).options(
-                selectinload(Event.org), selectinload(Event.recurrence_rules)
+                selectinload(Event.org),
+                selectinload(Event.second).joinedload(EventHost.org),
+                selectinload(Event.recurrence_rules),
             )
         )
         .where(

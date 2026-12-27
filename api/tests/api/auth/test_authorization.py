@@ -45,6 +45,7 @@ PRIVILEGED_ROUTES = [
     ("DELETE", "/api/events/{ev1}", None),
     ("PATCH", "/api/events/{ev1}", {"title": "pwned"}),
     ("PUT", "/api/events/{ev1}/picture", None),
+    ("PUT", "/api/events/{ev1}/host", {"org_id": "{org1}"}),
     ("DELETE", "/api/events/{ev1}/picture", None),
     ("GET", "/api/events/{ev1}/guests", None),
     ("PATCH", "/api/organizations/{org1}", {}),
