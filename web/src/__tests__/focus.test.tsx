@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useRouter } from "next/navigation";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { campusOn, stopsOn, tonightOf } from "../app/components/focus/stops";
@@ -86,7 +86,7 @@ describe("the screen", () => {
     );
     return screen.findByText(text);
   };
-  beforeEach(() => vi.mocked(fetchSessions).mockReset());
+  beforeEach(() => void vi.mocked(fetchSessions).mockReset());
   afterEach(() => void vi.useRealTimers());
 
   it("says until when the person is free", async () => {
@@ -107,6 +107,25 @@ describe("the screen", () => {
     await show("09:52", [before, lecture]);
     expect(screen.getByText("21-241 until 10 AM")).toBeInTheDocument();
     expect(screen.queryByText("8 min")).not.toBeInTheDocument();
+  });
+
+  it("does not call a day free that it could not load", async () => {
+    vi.useFakeTimers({ now: at("12:00"), toFake: ["Date"] });
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    let fail = (_: Error) => {};
+    vi.mocked(fetchSessions).mockImplementation(
+      () => new Promise((_, reject) => (fail = reject)),
+    );
+    render(
+      <Providers>
+        <FocusPage />
+      </Providers>,
+    );
+    await waitFor(() => expect(fetchSessions).toHaveBeenCalled());
+    expect(screen.getByText("cmucal.com/focus")).toBeInTheDocument();
+    expect(screen.queryByText("Free all day")).not.toBeInTheDocument();
+    fail(new Error("offline"));
+    expect(await screen.findByText("Couldn't load your day")).toBeInTheDocument();
   });
 
   it("is a poster on a day with nothing on it, and closes with Escape", async () => {

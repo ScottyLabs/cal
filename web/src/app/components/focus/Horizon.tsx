@@ -63,7 +63,7 @@ type Props = {
   tonight: string[];
   /** Of the screen: how wide for its height. */
   shape: number;
-  /** For someone without a schedule here, in place of what is said about the day. */
+  /** In place of what is said about the day, for someone without a schedule here or while it is not known. */
   title?: string;
 };
 
@@ -107,7 +107,7 @@ export default function Horizon({ now, stops, tomorrow, tonight, shape, title }:
     <main className="focus" style={style}>
       <p className="focus-words">
         <b>
-          {title
+          {title !== undefined
             ? title
             : current
               ? `${current.name} until ${formatStart(current.end)}`
@@ -117,7 +117,7 @@ export default function Horizon({ now, stops, tomorrow, tonight, shape, title }:
                   ? "Done for today"
                   : "Free all day"}
         </b>
-        {!title && later && (current || !next) && (
+        {title === undefined && later && (current || !next) && (
           <span>
             {next ? "Next" : "Tomorrow"}: {later.name}, {formatStart(later.start)}
           </span>
