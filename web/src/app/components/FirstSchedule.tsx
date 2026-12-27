@@ -3,7 +3,7 @@
 import { useEffect, useRef } from "react";
 import { useAuth } from "~/context/AuthContext";
 import { useSchedule } from "~/context/ScheduleContext";
-import { createSchedule, getTerm } from "../utils/api/schedules";
+import { createFirstSchedule, getTerm } from "../utils/api/schedules";
 import { startSetup } from "../utils/setup";
 
 /** Gives a new user a schedule named after the term, and starts their setup. Shows nothing. */
@@ -17,7 +17,7 @@ export default function FirstSchedule() {
     if (!needed || !user || creating.current) return;
     creating.current = true;
     getTerm()
-      .then(({ name }) => createSchedule(name))
+      .then(({ name }) => createFirstSchedule(name))
       .then(({ id }) => {
         startSetup(user.sub);
         setCurrentScheduleId(id);

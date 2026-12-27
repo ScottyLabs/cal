@@ -11,6 +11,10 @@ export const listSchedules = () => apiGet<ScheduleName[]>("/schedules");
 
 export const createSchedule = (name: string) => apiPost<ScheduleName>("/schedules", { name });
 
+/** The one of a new user. In a second tab it is the same one. */
+export const createFirstSchedule = (name: string) =>
+  apiPost<ScheduleName>("/schedules", { name, first: true });
+
 /** The term a new schedule is for, like "Spring 2027". */
 export const getTerm = () => apiGet<{ name: string }>("/term");
 

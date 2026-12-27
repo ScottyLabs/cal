@@ -9,6 +9,8 @@ permission code runs without Postgres.
 import json
 import re
 import time
+from collections import Counter
+from datetime import date
 
 import httplib2
 import jwt
@@ -64,6 +66,11 @@ def _sqlite_metadata():
                     text(re.sub(r"::[\w ]+(\[\])?", "", arg))
                 )
     return Base.metadata
+
+
+@pytest.fixture(autouse=True)
+def nothing_scanned(monkeypatch):
+    monkeypatch.setattr("app.api.scans._today", (date.min, Counter()))
 
 
 @pytest.fixture

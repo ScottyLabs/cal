@@ -23,7 +23,6 @@ def gateway(monkeypatch):
     """Answers with `says`, and keeps what it was asked."""
     monkeypatch.setenv("LITELLM_BASE_URL", "https://ai.test/")
     monkeypatch.setenv("LITELLM_API_KEY", "secret")
-    monkeypatch.setattr(scans, "_today", scans._today)
 
     class Gateway:
         says: dict | str = SAYS

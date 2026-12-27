@@ -4,7 +4,7 @@ import FirstSchedule from "../app/components/FirstSchedule";
 import Frame from "../app/components/frame/Frame";
 import { memory } from "../app/hooks/useRemembered";
 import { api, ApiError } from "../app/utils/api/api";
-import { createSchedule, getSchedule, getTerm } from "../app/utils/api/schedules";
+import { createFirstSchedule, getSchedule, getTerm } from "../app/utils/api/schedules";
 import toJpeg from "../app/utils/toJpeg";
 import type { ClassSection, ClubListing, Course } from "../app/utils/types";
 import { useCalendar } from "../context/CalendarContext";
@@ -14,7 +14,7 @@ vi.mock("../app/utils/api/schedules", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   getSchedule: vi.fn(),
   getTerm: vi.fn(),
-  createSchedule: vi.fn(),
+  createFirstSchedule: vi.fn(),
   listSchedules: () => Promise.resolve([{ id: 5, name: "Spring 2027" }]),
 }));
 
@@ -147,7 +147,7 @@ beforeEach(() => {
     }),
   );
   vi.mocked(getTerm).mockReset().mockResolvedValue({ name: "Spring 2027" });
-  vi.mocked(createSchedule)
+  vi.mocked(createFirstSchedule)
     .mockReset()
     .mockImplementation((name) => Promise.resolve({ id: 5, name }));
   // No schedule until one is asked for by id.
@@ -182,7 +182,7 @@ const add = async (number: string) => {
 it("gives a new user one schedule named after the term, and starts the setup", async () => {
   show();
   await heading("Add your courses");
-  expect(createSchedule).toHaveBeenCalledExactlyOnceWith("Spring 2027");
+  expect(createFirstSchedule).toHaveBeenCalledExactlyOnceWith("Spring 2027");
 });
 
 it("never shows for someone who has a schedule, even an empty one", async () => {
@@ -190,7 +190,7 @@ it("never shows for someone who has a schedule, even an empty one", async () => 
   show();
   await screen.findByRole("button", { name: "Schedule: Spring 2027" });
   await isOver();
-  expect(createSchedule).not.toHaveBeenCalled();
+  expect(createFirstSchedule).not.toHaveBeenCalled();
 });
 
 it("makes no schedule when the current one failed to load", async () => {
@@ -202,9 +202,9 @@ it("makes no schedule when the current one failed to load", async () => {
 });
 
 it("leaves creating a schedule to the person when it fails", async () => {
-  vi.mocked(createSchedule).mockRejectedValue(new Error("500"));
+  vi.mocked(createFirstSchedule).mockRejectedValue(new Error("500"));
   show();
-  await waitFor(() => expect(createSchedule).toHaveBeenCalled());
+  await waitFor(() => expect(createFirstSchedule).toHaveBeenCalled());
   await isOver();
 });
 
@@ -217,7 +217,7 @@ it("stays away once skipped, even after the last schedule is deleted", async () 
 
   localStorage.removeItem("scheduleId");
   show();
-  await waitFor(() => expect(createSchedule).toHaveBeenCalledTimes(2));
+  await waitFor(() => expect(createFirstSchedule).toHaveBeenCalledTimes(2));
   await isOver();
 });
 
