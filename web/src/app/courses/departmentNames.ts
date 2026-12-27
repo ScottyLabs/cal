@@ -1,5 +1,5 @@
 /** What the first two digits of a course number stand for, by the lists of the registrar: cmu.edu/es/docs/contacts.pdf and cmu.edu/hub/legend2.html. */
-export const DEPARTMENTS: Record<string, string> = {
+const DEPARTMENTS: Record<string, string> = {
   "02": "Computational Biology",
   "03": "Biological Sciences",
   "04": "Information and Comm. Tech.",
@@ -64,5 +64,8 @@ export const DEPARTMENTS: Record<string, string> = {
   "98": "Student Taught",
   "99": "University-wide",
 };
+
+/** A few courses have a number that is on no list. */
+export const departmentName = (code: string) => DEPARTMENTS[code] ?? "Other";
 
 export const departmentOf = (number: string) => number.slice(0, 2);

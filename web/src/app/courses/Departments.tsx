@@ -3,7 +3,7 @@ import ListSection from "@components/list/ListSection";
 import { groupBy } from "../utils/helpers";
 import type { ListedCourse } from "../utils/types";
 import DepartmentLink from "./DepartmentLink";
-import { departmentOf, DEPARTMENTS } from "./departmentNames";
+import { departmentName, departmentOf } from "./departmentNames";
 
 export default function Departments({ courses }: { courses: ListedCourse[] }) {
   return (
@@ -18,7 +18,7 @@ export default function Departments({ courses }: { courses: ListedCourse[] }) {
                 className="group grid grid-cols-[42px_minmax(0,1fr)_auto] items-baseline border-t border-line pb-[9px] pt-2 font-medium"
               >
                 <span className="num text-24 leading-[26px] group-hover:text-now">{code}</span>
-                {DEPARTMENTS[code] ?? ""}
+                {departmentName(code)}
                 <span className="col-start-3 font-normal text-faint">{listed.length}</span>
               </DepartmentLink>
             </li>
