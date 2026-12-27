@@ -22,6 +22,7 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
   const event = await loadEvent(linkId, day);
   if (!event) return {};
   if ("class_of" in event) return { title: event.class_of };
+  if ("canceled" in event) return { title: `Canceled: ${event.canceled}` };
 
   const { title, host, cohost, date } = event;
   const { start, end, allDay } = posterThere(event);

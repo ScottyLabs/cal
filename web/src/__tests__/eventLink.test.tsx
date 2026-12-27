@@ -75,6 +75,13 @@ it.each(["Board Games", "Robotics", "ReadMe Pitch", "Taste of Pittsburgh: dumpli
   30_000,
 );
 
+it("an old link to a date that was canceled still opens", async () => {
+  const canceled = { canceled: "Board Games", host: "KGB", day: "2027-02-06", message: null };
+  answer.mockImplementation(async () => Response.json(canceled));
+  expect(await metadata("5", "2027-02-06")).toEqual({ title: "Canceled: Board Games" });
+  expect((await poster("5")).status).toBe(404);
+});
+
 it("a class or something that is not an event has no poster", async () => {
   answer.mockImplementation(async () => Response.json({ class_of: "15-122" }));
   expect((await poster("5")).status).toBe(404);

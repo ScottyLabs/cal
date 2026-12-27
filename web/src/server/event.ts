@@ -1,7 +1,7 @@
 import { cache } from "react";
 import type { PlanAbout } from "~/app/utils/api/plans";
 import { fromLinkId } from "~/app/utils/open";
-import type { ClassPage, EventPage } from "~/app/utils/types";
+import type { CanceledPage, ClassPage, EventPage } from "~/app/utils/types";
 
 /** What the API says to anyone, for the preview of a link and for a poster on paper, so always as it is now. Nothing when it cannot be had soon: the page itself then says why. */
 async function read<T>(path: string): Promise<T | undefined> {
@@ -23,7 +23,7 @@ export const loadEvent = cache(async (linkId: string, day?: string) => {
   if (!event) return undefined;
   const { id, key } = event;
   const query = new URLSearchParams({ ...(day && { day }), ...(key && { key }) }).toString();
-  return read<EventPage | ClassPage>(`/events/${id}/page${query && `?${query}`}`);
+  return read<EventPage | ClassPage | CanceledPage>(`/events/${id}/page${query && `?${query}`}`);
 });
 
 export const loadPlan = (token: string) => read<PlanAbout>(`/plans/${encodeURIComponent(token)}`);

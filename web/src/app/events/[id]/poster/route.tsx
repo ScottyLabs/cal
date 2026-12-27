@@ -27,7 +27,7 @@ export async function GET(request: NextRequest, { params }: Context) {
   const { id } = await params;
   const day = request.nextUrl.searchParams.get("day") ?? undefined;
   const event = await loadEvent(id, day);
-  if (!event || "class_of" in event) return new Response("Not found", { status: 404 });
+  if (!event || !("title" in event)) return new Response("Not found", { status: 404 });
 
   const font = await readFile(join(process.cwd(), "src/app/fonts/Archivo-Poster.ttf"));
   const isUpright = request.nextUrl.searchParams.get("shape") === "tall";
