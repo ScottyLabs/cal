@@ -208,7 +208,26 @@ it("asks someone who comes back in a new semester only for their courses", async
   await isOver();
 });
 
-it("goes on where it was after a reload, and ends with Not now", async () => {
+it("goes on where it was after a reload, and ends with a welcome that is there once", async () => {
+  const event = {
+    event_id: 7,
+    day: "2027-01-23",
+    title: "Folding night",
+    start: "2027-01-23T23:00:00Z",
+    end: "2027-01-24T01:00:00Z",
+    all_day: false,
+    timezone: "America/New_York",
+    location: "DH 1211",
+    host_id: 100,
+    host: "Origami Club",
+    kind: "event",
+    going: false,
+    reason: "Free food",
+  };
+  const get = vi.mocked(api.get).getMockImplementation()!;
+  vi.mocked(api.get).mockImplementation((path, ...rest) =>
+    path === "/calendar/suggested" ? Promise.resolve({ data: [event] }) : get(path, ...rest),
+  );
   const { unmount } = show();
   await heading("Add your courses");
   press("Next");
@@ -216,9 +235,23 @@ it("goes on where it was after a reload, and ends with Not now", async () => {
   await heading("Connect Google Calendar");
   unmount();
 
-  show();
+  added = [3, 100];
+  const again = show();
   await heading("Connect Google Calendar");
   press("Not now");
+  await heading("Welcome to CMU Cal");
+  await screen.findByText("1 class is on your calendar, and you follow 1 club.");
+  fireEvent.click(await screen.findByRole("button", { name: /^Go to Folding night/ }));
+  await waitFor(() =>
+    expect(api.put).toHaveBeenCalledWith("/calendar/going", {
+      schedule_id: 5,
+      changes: [{ event_id: 7, day: "2027-01-23", going: true }],
+    }),
+  );
+  again.unmount();
+
+  show();
+  await screen.findByRole("button", { name: "Schedule: Spring 2027" });
   await isOver();
 });
 

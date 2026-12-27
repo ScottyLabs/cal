@@ -10,6 +10,7 @@ import { useOpen } from "../../hooks/useOpen";
 import { useRemembered } from "../../hooks/useRemembered";
 import { dayName, formatDay, formatMonthDay, periodTitle } from "../../utils/calendarUtils";
 import { addDays, dayKey, daysFrom, fromKey, monthStart, startOfWeek } from "../../utils/days";
+import { useIsFilling } from "../../utils/setup";
 import { onMainCampus } from "../../utils/sections";
 import { belongsTo, endOf, isVisible, keyOf, type Session, startOf } from "../../utils/session";
 import { LoadError } from "../ui/States";
@@ -75,6 +76,7 @@ export default function Calendar() {
   // Without a panel to say what is on, the day itself does.
   const isList = view === "day" && !hasPanel;
   const direction = useDirection(inView);
+  const isFilling = useIsFilling();
 
   const day = useMemo(() => fromKey(inView || dayKey(new Date())), [inView]);
   useDayInAddress(inView);
@@ -183,7 +185,7 @@ export default function Calendar() {
 
   return (
     <div
-      className="calendar flex h-full flex-col overflow-hidden"
+      className={`calendar flex h-full flex-col overflow-hidden ${isFilling ? "fills-in" : ""}`}
       style={{ "--direction": direction } as CSSProperties}
     >
       <Bar

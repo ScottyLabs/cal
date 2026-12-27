@@ -18,6 +18,8 @@ import FollowButton from "./FollowButton";
 import { ClubLogo, CourseNumber } from "./host/HostMark";
 import Sections from "./host/Sections";
 import ScanSchedule from "./ScanSchedule";
+import SetupEnd from "./SetupEnd";
+import SetupSheet, { FOOTER } from "./SetupSheet";
 import Button from "./ui/Button";
 import { SearchInput } from "./ui/Field";
 import Icon from "./ui/Icon";
@@ -27,7 +29,8 @@ import GoogleAccess from "./GoogleAccess";
 import { connectGoogle } from "./useConnectGoogle";
 
 const CLUBS_SHOWN = 10;
-const ORDER: SetupStep[] = ["courses", "clubs", "google"];
+type Question = Exclude<SetupStep, "welcome">;
+const ORDER: Question[] = ["courses", "clubs", "google"];
 const TITLES = {
   courses: "Add your courses",
   clubs: "Follow clubs",
@@ -40,6 +43,9 @@ const HINTS = {
   google: "",
   term: "Choose your sections to see classes on your calendar.",
 };
+
+const chosenOf = (terms: Course["terms"]) =>
+  terms.flatMap(({ sections, chosen }) => sections.filter(({ name }) => chosen.includes(name)));
 
 type CourseRowProps = { course: Course; isOpen: boolean; onToggle: () => void };
 
@@ -149,8 +155,7 @@ function ClubsStep() {
   );
 }
 
-/** What a new user does first, beside their calendar: courses, clubs, then Google Calendar. In a new semester it is only the courses. */
-export default function Setup({ step }: { step: SetupStep }) {
+function Questions({ step }: { step: Question }) {
   const { user } = useAuth();
   const { courses, term } = useSchedule();
   const { day } = useCalendar();
@@ -177,10 +182,9 @@ export default function Setup({ step }: { step: SetupStep }) {
     const last = added.findLast(isUndecided) ?? added.at(-1);
     if (!last) return;
     show(
-      last.terms.flatMap(({ sections, chosen }) => {
-        const own = sections.filter(({ name }) => chosen.includes(name));
-        return own.length > 0 ? own : sections;
-      }),
+      chosenOf(last.terms).length > 0
+        ? chosenOf(last.terms)
+        : last.terms.flatMap(({ sections }) => sections),
     );
     if (isUndecided(last)) setOpenId(last.org_id);
     // oxlint-disable-next-line react-hooks/exhaustive-deps -- only for a course that was added
@@ -192,6 +196,11 @@ export default function Setup({ step }: { step: SetupStep }) {
   }, [step]);
 
   const go = (next: SetupStep | "done") => setSetupStep(user!.sub, next);
+  const finish = () => {
+    // Back to a week with classes, for those who looked around meanwhile.
+    show(courses.flatMap(({ terms }) => chosenOf(terms)));
+    go("welcome");
+  };
   // Without a section none of its classes are on the calendar, which is easy to miss.
   const isWarning = isWarned && undecided.length > 0;
   const goOn = () => {
@@ -225,7 +234,7 @@ export default function Setup({ step }: { step: SetupStep }) {
       </ul>
     </>
   );
-  const steps: Record<SetupStep, ReactNode> = {
+  const steps: Record<Question, ReactNode> = {
     courses: addCourses,
     term: addCourses,
     clubs: <ClubsStep />,
@@ -248,33 +257,14 @@ export default function Setup({ step }: { step: SetupStep }) {
     ),
   };
 
-  return (
-    <div className="flex h-full flex-col">
-      <div className="relative no-scrollbar min-h-0 flex-1 overflow-y-auto px-5 pb-5 pt-3.5 max-md:px-[18px]">
-        <div className="flex h-8 items-center justify-between text-faint max-md:h-11">
-          {isNewTerm ? term : `Step ${index + 1} of ${ORDER.length}`}
-          {step !== "google" && (
-            <Button variant="faint" size="sm" className="-mr-[11px]" onClick={() => go("done")}>
-              {isNewTerm ? "Not now" : "Skip setup"}
-            </Button>
-          )}
-        </div>
-        <h1
-          ref={heading}
-          tabIndex={-1}
-          className="title mt-1 outline-none focus-visible:ring-0 focus-visible:ring-offset-0"
-        >
-          {TITLES[step]}
-        </h1>
-        {HINTS[step] && <p className="mt-1 text-muted">{HINTS[step]}</p>}
-        <div className="mt-4">{steps[step]}</div>
-      </div>
+  const footer = (
+    <>
       {isWarning && (
         <p role="status" className="flex-shrink-0 border-t border-line px-5 pt-3 max-md:px-[18px]">
           {`Choose a section for ${undecided.map(({ name }) => shortName(name)).join(", ")} to add classes to your calendar.`}
         </p>
       )}
-      <div className="flex flex-shrink-0 gap-2 px-5 pb-[max(12px,env(safe-area-inset-bottom))] pt-3 max-md:px-[18px]">
+      <div className={FOOTER}>
         {index > 0 && (
           <Button variant="outline" size="lg" onClick={() => go(ORDER[index - 1]!)}>
             Back
@@ -286,7 +276,7 @@ export default function Setup({ step }: { step: SetupStep }) {
               variant={isGoogleConnected ? "primary" : "outline"}
               size="lg"
               className="flex-1"
-              onClick={() => go("done")}
+              onClick={finish}
             >
               {isGoogleConnected ? "Done" : "Not now"}
             </Button>
@@ -302,6 +292,33 @@ export default function Setup({ step }: { step: SetupStep }) {
           </Button>
         )}
       </div>
-    </div>
+    </>
   );
+
+  return (
+    <SetupSheet footer={footer}>
+      <div className="flex h-8 items-center justify-between text-faint max-md:h-11">
+        {isNewTerm ? term : `Step ${index + 1} of ${ORDER.length}`}
+        {step !== "google" && (
+          <Button variant="faint" size="sm" className="-mr-[11px]" onClick={() => go("done")}>
+            {isNewTerm ? "Not now" : "Skip setup"}
+          </Button>
+        )}
+      </div>
+      <h1
+        ref={heading}
+        tabIndex={-1}
+        className="title mt-1 outline-none focus-visible:ring-0 focus-visible:ring-offset-0"
+      >
+        {TITLES[step]}
+      </h1>
+      {HINTS[step] && <p className="mt-1 text-muted">{HINTS[step]}</p>}
+      <div className="mt-4">{steps[step]}</div>
+    </SetupSheet>
+  );
+}
+
+/** What a new user does first, beside their calendar: courses, clubs, then Google Calendar. It ends with a welcome. In a new semester it is only the courses. */
+export default function Setup({ step }: { step: SetupStep }) {
+  return step === "welcome" ? <SetupEnd /> : <Questions step={step} />;
 }

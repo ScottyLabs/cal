@@ -2,9 +2,9 @@ import { api, apiGet, apiPost } from "./api";
 import { type Change, onSameDay, type Session } from "../session";
 
 /** One that a browser cannot read does not take the others with it. */
-function readable(session: Session): Session[] {
+function readable<T extends Session>(session: T): T[] {
   try {
-    return [onSameDay(session)];
+    return [{ ...session, ...onSameDay(session) }];
   } catch (error) {
     console.error("Failed to read an event", session.event_id, error);
     return [];
@@ -22,6 +22,13 @@ export const fetchSessions = async (params: {
 /** What clubs and the university hold from `start` up to `end`, for someone who is not signed in. */
 export const fetchCampusSessions = async (params: { start: string; end: string }) =>
   (await apiGet<Session[]>("/calendar/campus", { params })).flatMap(readable);
+
+/** `reason`: what they have in common with it, or why anyone would go. */
+export type Suggested = Session & { reason: string };
+
+/** A few events for someone who is new, the best first. */
+export const fetchSuggested = async () =>
+  (await apiGet<Suggested[]>("/calendar/suggested")).flatMap(readable);
 
 /** Makes the changes in order, or none of them. */
 export const saveGoing = (scheduleId: number | null, changes: Change[]) =>

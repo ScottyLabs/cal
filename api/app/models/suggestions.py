@@ -98,6 +98,10 @@ class Suggestion:
     reason: str
 
 
+def is_for_guests(title: str) -> bool:
+    return not NOT_FOR_GUESTS.search(title)
+
+
 def _is_open(date: EventOccurrence, now: datetime) -> bool:
     """Whether a guest could just come."""
     event, length = date.event, date.end_datetime - date.start_datetime
@@ -107,7 +111,7 @@ def _is_open(date: EventOccurrence, now: datetime) -> bool:
         length <= LONGEST
         and len(date.title) <= LONGEST_TITLE
         and not NO_PLACE.search(date.location.strip())
-        and not NOT_FOR_GUESTS.search(date.title)
+        and is_for_guests(date.title)
         and not COSTS.search(about)
         and not (date.description or "").startswith("Members only.")
         and not (closes and closes <= now)
@@ -192,7 +196,9 @@ class _Ties:
                 select(EVERY_TIME.c.event_id, EVERY_TIME.c.since).where(
                     EVERY_TIME.c.user_id == person.user.id
                 )
-            ).tuples()
+            )
+            .tuples()
+            .all()
         )
         chosen = [
             date
@@ -207,6 +213,9 @@ class _Ties:
             if date.end_datetime < now
             and date.end_datetime > since.get(date.event_id, date.start_datetime)
         }
+
+        # They have something from these already.
+        self.coming = {date.event.org_id for date in chosen if date.end_datetime >= now}
 
         # {interest: what it is known from}
         self.likes: dict[str, str] = {}
@@ -262,7 +271,8 @@ class _Ties:
         if "Free Food" in topics:
             found.append((1.5, "Free food"))
         if is_for_everyone(event.description):
-            found.append((1, "Open to everyone"))
+            # "Open to everyone", "Open to all students" or "Open to graduate students".
+            found.append((1, (event.description or "").split(".")[0]))
         return sorted(found, key=lambda reason: -reason[0])
 
     def is_new_to(self, event: Event) -> bool:
@@ -293,6 +303,7 @@ def suggest(
         if (
             event.id in person.going.series
             or event.id in said
+            or event.org_id in ties.coming
             or (event.org_id, date.title) in seen
             or not ties.may_come(event)
         ):

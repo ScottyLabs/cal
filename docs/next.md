@@ -36,7 +36,7 @@ The app draws time well. This stage lets it draw **place**, lets a host run a wh
 | 8 | Weekly email | Designed | 5, and a yes from devops |
 | 9 | Focus: your day as a living poster | Live soon |  |
 | 10 | Share your week, with names, times and places | Live soon |  |
-| 11 | Setup ends with somewhere to go | Designed |  |
+| 11 | Setup ends with somewhere to go | Built |  |
 | 12 | Posters for real walls | Built |  |
 
 In this order. 3 and 4 come before email because they decide what there is to say.
@@ -183,9 +183,11 @@ A suggestion has to fit the free time of the person and have a place and a poste
 
 ## 9. Setup ends with somewhere to go
 
-The last step of setup shows three real events of the next seven days that fit the free time of the person, as posters, each with "Go". It is the vision in one screen: a new student has somewhere to be.
+When setup is finished, its panel says "Welcome to CMU Cal" and what the person has now, while their week fills in beside it. Below are up to three real events of their first two weeks on campus that fit their free time, each with its poster, one reason and "Go". It is the vision in one screen: a new student has somewhere to be.
 
-**Replaces** the empty calendar that setup leaves behind. It uses the same choice as the weekly email, so nobody sees one thing here and another there. With nothing that fits, setup ends as it does now.
+**Replaces** the empty calendar that setup left behind. It uses the same choice as the weekly email, so nobody sees one thing here and another there. With nothing that fits, only the welcome is there. Whoever skips setup goes straight to the calendar.
+
+**The choice** is in `api/app/models/suggestions.py`. It leaves out what costs money, is for members only, is a deadline or a registration, or has no place that we know. An event about religion or politics is only suggested to people who follow its host.
 
 ## 10. Posters for real walls
 

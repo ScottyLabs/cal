@@ -23,6 +23,10 @@ export const monthStart = (date: Date) =>
 
 const DAY = 24 * 60;
 
+/** How far into its week it is: 0 on Sunday at midnight, 1 a week later. */
+export const shareOfWeek = (date: Date) =>
+  (date.getDay() + (date.getHours() * 60 + date.getMinutes()) / DAY) / 7;
+
 /** How long after the start of `day` it is, on the clock. Below zero or above 1440 on another day. */
 export function minutesOn(day: Date, date: Date) {
   const midnight = new Date(date.getFullYear(), date.getMonth(), date.getDate());

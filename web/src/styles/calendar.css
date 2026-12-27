@@ -267,6 +267,13 @@ button.academic-date:hover {
   }
 }
 
+/* After setup the whole week does, in its order. */
+@media (prefers-reduced-motion: no-preference) {
+  .fills-in :is(.session-block, .bracket, .day-shape) {
+    animation: fills 0.4s calc(var(--at) * 1s) cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+  }
+}
+
 .session-ghost {
   @apply pointer-events-none left-px right-0.5 z-[9] bg-ink text-surface;
 }

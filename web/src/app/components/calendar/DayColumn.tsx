@@ -1,9 +1,9 @@
-import { useMemo } from "react";
+import { type CSSProperties, useMemo } from "react";
 import { useCalendar } from "~/context/CalendarContext";
 import { useDraft } from "~/context/DraftContext";
 import { useOpen } from "../../hooks/useOpen";
 import { formatBlockHours, formatDay } from "../../utils/calendarUtils";
-import { dayKey, fromKey, minutesOn, timeOn } from "../../utils/days";
+import { dayKey, fromKey, minutesOn, shareOfWeek, timeOn } from "../../utils/days";
 import { keyOf, type Session } from "../../utils/session";
 import OpenLink from "../OpenLink";
 import { type Free, freeOn } from "./free";
@@ -101,10 +101,11 @@ export default function DayColumn({ day, now, shown, all, isLoading, most, onDay
       {blocks.map(({ sessions, start, end, left, width, lanes, isMore }) => {
         const room = `(100% - ${lanes ? lanes * LANE + GAP : 0}px)`;
         const place = {
+          "--at": shareOfWeek(timeOn(day, start)),
           top: down(start) + 1,
           left: `calc(${room} * ${left} + 1px)`,
           width: `calc(${room} * ${width} - 3px)`,
-        };
+        } as CSSProperties;
         const height = down(end - start) - 2;
         return isMore ? (
           <button
@@ -130,7 +131,14 @@ export default function DayColumn({ day, now, shown, all, isLoading, most, onDay
         <HelpBracket
           key={keyOf(sessions[0]!)}
           sessions={sessions}
-          style={{ top: down(start) + 2, height: down(end - start) - 4, right: lane * LANE + 2 }}
+          style={
+            {
+              "--at": shareOfWeek(timeOn(day, start)),
+              top: down(start) + 2,
+              height: down(end - start) - 4,
+              right: lane * LANE + 2,
+            } as CSSProperties
+          }
           label={label && { top: down(label.at), right: label.clears * LANE + 1 }}
         />
       ))}

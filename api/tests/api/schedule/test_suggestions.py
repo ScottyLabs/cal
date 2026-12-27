@@ -85,6 +85,8 @@ def test_only_when_they_are_free(alice, held, go, suggested):
     busy = held("Dinner", host="Cooks", start=at(SOON, 18), description=None)
     held(start=at(SOON, 18, 30))
     held("Trivia", host="Quiz", start=at(SOON, 19))
+    # Someone who goes to one of a host has something from it.
+    held("Dessert", host="Cooks", start=at(SOON, 21))
     go(ALICE, busy.id)
     assert suggested() == [("Trivia", "Open to everyone")]
 
