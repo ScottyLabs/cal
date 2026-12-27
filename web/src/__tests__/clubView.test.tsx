@@ -218,7 +218,7 @@ describe("for its own people", () => {
     expect(notes(/^Dinner.* 5 PM, /).map((name) => name!.split("5 PM, ")[1])).toEqual([
       "3 going",
       "40 of 40, 6 waiting",
-      "Nobody yet, link only",
+      "0 going, link only",
     ]);
     expect(await button("Manage")).toBeInTheDocument();
     fireEvent.click(await button("New event"));
