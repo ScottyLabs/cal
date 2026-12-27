@@ -28,9 +28,7 @@ import TimeGrid from "./TimeGrid";
 import Updates from "./Updates";
 import { useSwipe } from "./useSwipe";
 import WeekStrip from "./WeekStrip";
-
-/** Where to go from a week with nothing in it. */
-const NEXT = "rounded font-semibold text-ink underline underline-offset-2";
+import { textLink } from "../ui/links";
 
 /** The first day of class after `day`, for a week with nothing in it. */
 function useNextClass(day: Date): Date | undefined {
@@ -207,17 +205,17 @@ export default function Calendar() {
     <p className="mx-auto flex w-fit flex-wrap justify-center gap-x-3 gap-y-1 rounded-control bg-surface px-3 py-2 text-muted">
       {others.length > 0 ? "Nothing on your calendar" : "No events"} this {isList ? "week" : view}
       {nextClass && (
-        <button type="button" className={NEXT} onClick={() => goTo(nextClass)}>
+        <button type="button" className={textLink} onClick={() => goTo(nextClass)}>
           Classes start {formatDay(nextClass)}
         </button>
       )}
       {courses.length === 0 && !setupStep && (
-        <button type="button" className={NEXT} onClick={() => setUp("add")}>
+        <button type="button" className={textLink} onClick={() => setUp("add")}>
           Add your courses
         </button>
       )}
       {toCome > 0 && (
-        <Link href="/events" className={NEXT}>
+        <Link href="/events" className={textLink}>
           See {toCome === 1 ? "1 event" : `${toCome} events`} on campus
         </Link>
       )}

@@ -171,9 +171,9 @@ describe("requests", () => {
   it("say who asks, as what, and for which club", async () => {
     open([claim, added]);
     const rows = await screen.findAllByRole("listitem");
-    expect(rows.map((row) => row.querySelector("div")!.textContent)).toEqual([
-      "Origami ClubpresidentAda Lee, ada@andrew.cmu.edu",
-      "Robotics Club (new club)presidentada@andrew.cmu.edu",
+    expect(rows.map((row) => row.textContent)).toEqual([
+      "Origami ClubpresidentAda Lee, ada@andrew.cmu.eduApproveDecline",
+      "Robotics Club (new club)presidentada@andrew.cmu.eduApproveDecline",
     ]);
   });
 
@@ -181,7 +181,7 @@ describe("requests", () => {
     hostId = 4;
     open([claim, added]);
     const [row, ...others] = await screen.findAllByRole("listitem");
-    expect(row!.querySelector("div")).toHaveTextContent(/^Ada Leepresidentada@andrew.cmu.edu$/);
+    expect(row).toHaveTextContent(/^Ada Leepresidentada@andrew.cmu.edu/);
     expect(others).toEqual([]);
   });
 

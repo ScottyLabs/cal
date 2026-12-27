@@ -6,7 +6,7 @@ import { placeOf } from "../../utils/places";
 import { startOf } from "../../utils/session";
 import Place from "../Place";
 import PlaceMap, { isOnMap } from "../place/PlaceMap";
-import { Fact } from "./Facts";
+import Fact from "../ui/Fact";
 import { timesOf } from "./times";
 
 /** Something from the person's Google Calendar, which is changed there. */
@@ -22,16 +22,11 @@ export default function OwnEvent() {
       <h2 className="title break-words pr-8">{selected.title}</h2>
       <p className="mt-1.5 font-medium text-muted">From your Google Calendar</p>
       <div className="mt-4 grid gap-[11px]">
-        <Fact icon="clock">
-          <b className="block font-semibold text-ink">{day}</b>
+        <Fact icon="clock" title={day}>
           {hours}
         </Fact>
         {place.kind !== "unknown" && (
-          <Fact icon="pin">
-            <b className="font-semibold text-ink">
-              <Place place={place} isDrawn={isOnMap(place)} />
-            </b>
-          </Fact>
+          <Fact icon="pin" title={<Place place={place} isDrawn={isOnMap(place)} />} />
         )}
       </div>
       <PlaceMap session={selected} sessions={sessions} isPage={false} />

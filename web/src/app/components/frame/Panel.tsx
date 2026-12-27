@@ -7,7 +7,7 @@ import Icon from "../ui/Icon";
 
 type Props = { label: string; children: ReactNode };
 
-/** What is open, beside the page. */
+/** What is open, beside the page. A `PanelBody` in it scrolls. */
 export default function Panel({ label, children }: Props) {
   const { close } = useOpen();
   const panel = useRef<HTMLElement>(null);
@@ -69,9 +69,7 @@ export default function Panel({ label, children }: Props) {
       >
         <Icon name="close" />
       </Button>
-      <div className="relative no-scrollbar h-full overflow-y-auto px-5 pb-7 pt-4 max-md:px-[18px] max-md:pb-10">
-        {children}
-      </div>
+      {children}
     </section>
   );
 }

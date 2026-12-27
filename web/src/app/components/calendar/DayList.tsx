@@ -18,8 +18,6 @@ import { useZone } from "./useZone";
 /** Further ahead, how long it is still says nothing that its time does not. */
 const SOON = 180;
 
-export const ROWS = "relative grid grid-cols-[50px_minmax(0,1fr)] gap-y-[3px]";
-
 /** A list that points at the calendar, until it is gone. */
 export function usePointing() {
   const { point } = useCalendar();
@@ -29,7 +27,7 @@ export function usePointing() {
 /** Free time is what a list leaves open. A finger, the keyboard and a screen reader find it here, a mouse in the week. */
 function FreeRow({ day, free: { start, end } }: { day: Date; free: Free }) {
   return (
-    <li className="max-md:col-span-2 md:sr-only md:focus-within:not-sr-only md:focus-within:col-span-2">
+    <li className="md:sr-only md:focus-within:not-sr-only">
       <OpenLink
         to={{ kind: "free", day: dayKey(day), start, end }}
         className="free-row ml-[50px] flex min-h-9 items-center rounded px-2.5 font-semibold"
@@ -66,7 +64,7 @@ export default function DayList({ day, sessions }: { day: Date; sessions: Sessio
     return (
       <Fragment key={keyOf(entry.sessions[0]!)}>
         {far && (
-          <li className="col-start-2 px-2.5 py-1 font-medium text-now">
+          <li className="ml-[50px] px-2.5 py-1 font-medium text-now">
             {`${far.minutes} min walk to ${far.end}, ${far.gap > 0 ? `${far.gap} min break` : "no break"}`}
           </li>
         )}
@@ -86,7 +84,7 @@ export default function DayList({ day, sessions }: { day: Date; sessions: Sessio
       {allDay.length + underWay.length === 0 && !isSomething && (
         <p className="text-14 leading-5 text-muted">No events</p>
       )}
-      <ul className={ROWS}>
+      <ul className="space-y-[3px]">
         {allDay.map((session, i) => (
           <DayRow
             key={keyOf(session)}
@@ -97,7 +95,7 @@ export default function DayList({ day, sessions }: { day: Date; sessions: Sessio
         ))}
         {underWay.map(toRow)}
         {isToday && isSomething && (
-          <li className="col-span-2 my-[5px] flex items-center gap-2 text-12 font-semibold leading-[14px] text-now after:h-[1.5px] after:flex-1 after:bg-now">
+          <li className="!my-2 flex items-center gap-2 text-12 font-semibold leading-[14px] text-now after:h-[1.5px] after:flex-1 after:bg-now">
             {next && next.minutes <= SOON
               ? `${fullName([next.session])} in ${formatLength(next.minutes)}`
               : "Now"}

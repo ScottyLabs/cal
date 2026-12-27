@@ -51,7 +51,7 @@ export default function GlobalSearch() {
           type="button"
           onClick={open}
           aria-label={LABEL}
-          className="flex h-[34px] w-full items-center gap-2 rounded-control bg-fill px-2.5 text-muted"
+          className="flex h-8 w-full items-center gap-2 rounded-control bg-fill px-2.5 text-muted"
         >
           <Icon name="search" />
           Search

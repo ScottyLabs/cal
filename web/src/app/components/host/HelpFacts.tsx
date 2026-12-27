@@ -3,7 +3,7 @@ import { formatMinutes } from "../../utils/dateService";
 import { groupBy } from "../../utils/helpers";
 import { placeText } from "../../utils/places";
 import type { HelpHours } from "../../utils/types";
-import Fact from "./Fact";
+import LabeledFact from "./LabeledFact";
 import type { Size } from "./HostWeek";
 
 /** One or two places, and more have no room here: each date says its own. */
@@ -16,13 +16,13 @@ function placesOf(hours: HelpHours[]) {
 export default function HelpFacts({ size, help }: { size: Size; help: HelpHours[] }) {
   if (help.length === 0) {
     return (
-      <Fact size={size} label="Office hours">
+      <LabeledFact size={size} label="Office hours">
         <p className="text-muted">Not posted yet</p>
-      </Fact>
+      </LabeledFact>
     );
   }
   return helpKinds(help).map(({ label, hours }) => (
-    <Fact key={label} size={size} label={label}>
+    <LabeledFact key={label} size={size} label={label}>
       {groupBy(hours, ({ timezone }) => timezone).map((sameClock) => {
         const zone = otherZone(sameClock[0]!.timezone);
         return helpOnDays(sameClock).map(({ day, start, end }) => (
@@ -34,6 +34,6 @@ export default function HelpFacts({ size, help }: { size: Size; help: HelpHours[
         ));
       })}
       <p className="text-faint">{placesOf(hours)}</p>
-    </Fact>
+    </LabeledFact>
   ));
 }

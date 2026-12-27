@@ -1,4 +1,4 @@
-import Button from "../ui/Button";
+import { quietLink } from "./links";
 
 type Props = { count: number; onClick: () => void };
 
@@ -6,8 +6,8 @@ type Props = { count: number; onClick: () => void };
 export default function More({ count, onClick }: Props) {
   if (count <= 0) return null;
   return (
-    <Button variant="faint" size="sm" className="-ml-3 mt-1" onClick={onClick}>
+    <button type="button" className={`${quietLink} mt-2.5`} onClick={onClick}>
       {count} more
-    </Button>
+    </button>
   );
 }

@@ -5,8 +5,9 @@ import { useSchedule } from "~/context/ScheduleContext";
 import { formatBlockHours, formatLength, formatLongDay } from "../../utils/calendarUtils";
 import { fromKey, timeOn } from "../../utils/days";
 import { keyOf, overlapOf } from "../../utils/session";
+import Button from "../ui/Button";
 import { LoadError } from "../ui/States";
-import { ROWS, usePointing } from "./DayList";
+import { usePointing } from "./DayList";
 import { RowsLoading } from "./DayPanel";
 import DayRow, { timeOf } from "./DayRow";
 import { fitting, type Free } from "./free";
@@ -22,7 +23,7 @@ export default function FreePanel({ day, start, end }: Free & { day: string }) {
   const found = fitting(sessions, date, { start, end }, followed);
 
   return (
-    <div className="pt-px">
+    <div>
       <h2 className="title pr-10">
         Free {formatBlockHours(timeOn(date, start), timeOn(date, end))}
       </h2>
@@ -34,7 +35,7 @@ export default function FreePanel({ day, start, end }: Free & { day: string }) {
       ) : loading ? (
         <RowsLoading />
       ) : found.length > 0 ? (
-        <ul className={ROWS}>
+        <ul className="space-y-[3px]">
           {found.map((session, i) => (
             <DayRow
               key={keyOf(session)}
@@ -48,13 +49,14 @@ export default function FreePanel({ day, start, end }: Free & { day: string }) {
       ) : (
         <p className="text-14 leading-5 text-muted">No events at this time</p>
       )}
-      <button
-        type="button"
-        className="mt-[18px] h-[42px] w-full rounded-control font-semibold shadow-outline hover:bg-fill max-md:h-12 max-md:text-15"
+      <Button
+        variant="outline"
+        size="lg"
+        className="mt-[18px] w-full"
         onClick={() => place({ start: timeOn(date, start), end: timeOn(date, end) })}
       >
         Host an event
-      </button>
+      </Button>
     </div>
   );
 }

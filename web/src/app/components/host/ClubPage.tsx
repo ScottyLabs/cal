@@ -24,8 +24,9 @@ import { LoadError } from "../ui/States";
 import About, { hasAbout } from "./About";
 import ClubWeek from "./ClubWeek";
 import { Lately } from "./ComingUp";
-import More from "./More";
+import More from "../ui/More";
 import NewPoster from "../event/NewPoster";
+import Part from "../ui/Part";
 import { nextDay, sessionOf } from "./upcoming";
 
 const SHOWN = 10;
@@ -71,7 +72,7 @@ function Next({ session, sessions, rhythm, canGo }: NextProps) {
       )}
       {canGo && (
         <div className="mt-2.5 flex">
-          <GoButton session={session} name={session.title} isLarge />
+          <GoButton session={session} name={session.title} />
         </div>
       )}
     </section>
@@ -160,8 +161,7 @@ export default function ClubPage({ org }: { org: OrgSummary }) {
         </div>
       </div>
       {(first || canHost) && (
-        <section className="mt-[26px]">
-          <h2 className="heading mb-3.5">Upcoming events</h2>
+        <Part title="Upcoming events">
           <ul className="host-posters">
             {upcoming.slice(0, isAll ? undefined : SHOWN).map((series) => (
               <li key={`${series.event_id}/${series.start_datetime}`}>
@@ -183,7 +183,7 @@ export default function ClubPage({ org }: { org: OrgSummary }) {
             )}
           </ul>
           {!isAll && <More count={upcoming.length - SHOWN} onClick={() => setIsAll(true)} />}
-        </section>
+        </Part>
       )}
       {first && <Lately past={past} />}
     </>

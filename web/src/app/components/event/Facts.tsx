@@ -1,4 +1,3 @@
-import type { ReactNode } from "react";
 import { useCalendar } from "~/context/CalendarContext";
 import { campusNow } from "../../utils/clock";
 import type { EventPage } from "../../utils/types";
@@ -7,20 +6,11 @@ import { whereOf } from "../../utils/places";
 import { endOf, type Session } from "../../utils/session";
 import Place from "../Place";
 import { isOnMap } from "../place/PlaceMap";
-import Icon, { type IconName } from "../ui/Icon";
+import Fact from "../ui/Fact";
 import Coming from "./Coming";
 import { fitOf } from "./fit";
-import { LINK } from "./Host";
+import { quietLink } from "../ui/links";
 import { movedFrom, timesOf } from "./times";
-
-export function Fact({ icon, children }: { icon: IconName; children: ReactNode }) {
-  return (
-    <div className="grid grid-cols-[22px_minmax(0,1fr)] items-start">
-      <Icon name={icon} className="mt-px text-faint" />
-      <div className="min-w-0 break-words text-muted">{children}</div>
-    </div>
-  );
-}
 
 /** "Moved from 5 PM", and what the host said about that. */
 function Moved({ text, message }: { text: string; message?: string | null }) {
@@ -36,12 +26,7 @@ function Moved({ text, message }: { text: string; message?: string | null }) {
 function Meeting({ page: { meeting_url: url } }: { page: EventPage }) {
   if (!url) return <span className="block">The meeting link will be here once you're going</span>;
   return (
-    <a
-      href={url}
-      target="_blank"
-      rel="noopener noreferrer"
-      className="tap block w-fit underline-offset-[3px] hover:text-ink hover:underline"
-    >
+    <a href={url} target="_blank" rel="noopener noreferrer" className={`${quietLink} !flex w-fit`}>
       Join meeting
     </a>
   );
@@ -54,7 +39,7 @@ function InWeek({ session }: { session: Session }) {
   return (
     <button
       type="button"
-      className={`${LINK} !flex w-fit`}
+      className={`${quietLink} !flex w-fit`}
       onClick={() => void go({ session, going: !going, every: going ? every : !!repeats })}
     >
       {going ? "Remove from your calendar" : "Add to your calendar"}
@@ -88,8 +73,7 @@ export default function Facts({ session, sessions, page, isHosting, isOwn, isPag
   return (
     <>
       {withTime && (
-        <Fact icon="clock">
-          <b className="block font-semibold text-ink">{day}</b>
+        <Fact icon="clock" title={day}>
           {hours}
           {isWeekly && ", every week"}
           {moved && <Moved text={moved} message={page?.date.moved_message} />}
@@ -101,18 +85,19 @@ export default function Facts({ session, sessions, page, isHosting, isOwn, isPag
           {moved && <Moved text={moved} message={page?.date.moved_message} />}
         </Fact>
       )}
-      <Fact icon="pin">
-        {place.kind === "unknown" ? (
-          "Location TBA"
-        ) : (
-          <b className="font-semibold text-ink">
+      <Fact
+        icon="pin"
+        title={
+          place.kind !== "unknown" && (
             <Place
               place={place}
               sourceUrl={page && hasPage(page) ? page.source_url! : undefined}
               isDrawn={isOnMap(place)}
             />
-          </b>
-        )}
+          )
+        }
+      >
+        {place.kind === "unknown" && "Location TBA"}
         {page?.has_meeting && <Meeting page={page} />}
       </Fact>
       {page && <Coming page={page} session={session} />}

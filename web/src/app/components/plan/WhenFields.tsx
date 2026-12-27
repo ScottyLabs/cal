@@ -2,12 +2,12 @@ import { useId } from "react";
 import { formatDay, formatStart } from "../../utils/calendarUtils";
 import { fromKey, timeOn } from "../../utils/days";
 import { lengthOf, moveFirst, type PlanWhen } from "../../utils/plan";
+import Button, { buttonClass } from "../ui/Button";
 
 const LENGTHS = [30, 60, 90, 120];
 const HOURS = Array.from({ length: 25 }, (_, hour) => hour * 60);
 
-const CHIP =
-  "inline-flex min-h-[30px] items-center rounded-control bg-fill px-2.5 font-medium hover:bg-fill-strong max-md:min-h-10";
+const CHIP = buttonClass({ variant: "chip", size: "sm" });
 
 /** A day in words, over the field of the browser, which opens where it is clicked. */
 function Day({
@@ -23,7 +23,7 @@ function Day({
 }) {
   return (
     <span
-      className={`${CHIP} relative focus-within:ring-2 focus-within:ring-ink ${value ? "" : "text-faint"}`}
+      className={`${CHIP} relative focus-within:ring-2 focus-within:ring-ink ${value ? "" : "!text-faint"}`}
     >
       {value >= "2000" ? formatDay(fromKey(value)) : "Choose a day"}
       <input
@@ -79,15 +79,15 @@ export default function WhenFields({ when, error, onChange }: Props) {
     >
       <div role="group" aria-label="Length" className="flex flex-wrap gap-1.5">
         {LENGTHS.map((length) => (
-          <button
+          <Button
             key={length}
-            type="button"
+            variant="chip"
+            size="sm"
             aria-pressed={minutes === length}
-            className={`${CHIP} aria-pressed:bg-ink aria-pressed:text-surface`}
             onClick={() => set({ minutes: length })}
           >
             {lengthOf(length)}
-          </button>
+          </Button>
         ))}
       </div>
       <p className="flex items-center gap-2 text-muted">

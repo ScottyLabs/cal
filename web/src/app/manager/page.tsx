@@ -47,11 +47,7 @@ function Review() {
     <>
       <Requests />
       <FeedbackList />
-      {isDone && (
-        <div className="pt-3">
-          <Empty>Nothing to review</Empty>
-        </div>
-      )}
+      {isDone && <Empty>Nothing to review</Empty>}
     </>
   );
 }
@@ -67,16 +63,8 @@ export default function ManagerPage() {
         </h1>
         <PhoneAccount />
       </header>
-      <div className="max-w-3xl px-[22px] pb-10 max-md:px-[18px]">
-        {dbUser?.is_site_admin ? (
-          <Review />
-        ) : (
-          dbUser && (
-            <div className="pt-6">
-              <ToTheirPage />
-            </div>
-          )
-        )}
+      <div className="max-w-3xl px-[22px] pb-10 pt-6 max-md:px-[18px]">
+        {dbUser?.is_site_admin ? <Review /> : dbUser && <ToTheirPage />}
       </div>
     </>
   );

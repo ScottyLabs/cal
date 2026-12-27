@@ -2,9 +2,9 @@ import { useSchedule } from "~/context/ScheduleContext";
 import { useUpload } from "../../hooks/useUpload";
 import { saveLogo } from "../../utils/api/organizations";
 import { toLogo } from "../../utils/toJpeg";
-import { LINK } from "../event/Host";
+import { quietLink } from "../ui/links";
 import { ClubLogo } from "../host/HostMark";
-import Part from "../host/Part";
+import Part from "../ui/Part";
 import type { ManageProps } from "./ManagePanel";
 
 export default function Logo({ host: { org_id, name, logo }, onChange }: ManageProps) {
@@ -27,7 +27,7 @@ export default function Logo({ host: { org_id, name, logo }, onChange }: ManageP
         <button
           type="button"
           aria-label="Upload logo"
-          className={LINK}
+          className={quietLink}
           disabled={isBusy}
           onClick={choose}
         >

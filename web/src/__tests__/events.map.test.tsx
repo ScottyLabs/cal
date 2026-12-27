@@ -140,17 +140,18 @@ it("opens at now, with what is on by building", async () => {
   expect(screen.getByText("PM, Friday, January 22")).toBeInTheDocument();
   expect(says()).toBe("7:10 PM, 5 events");
   expect(lit()).toEqual(["CUC", "GHC", "TEP"]);
-  expect(within(list()).getByRole("heading", { level: 2 })).toHaveTextContent(
-    "Happening at 7:10 PM",
-  );
+  expect(within(list()).getByRole("heading", { name: "Happening at 7:10 PM" })).toBeInTheDocument();
   expect(within(list()).getByText("5 events, 5 fit your schedule")).toBeInTheDocument();
   expect(buildings()).toEqual([
     ["CUC", "Swing danceWiegand Gym, until 9 PM", "Board gamesUntil 10 PM"],
     ["TEP", "Venture nightSimmons Auditorium, until 8:30 PM"],
     ["GHC", "15-122 office hoursGHC 4215, until 9 PM"],
     ["Other locations", "TriviaZoom, until 8 PM"],
-    ["Happening now", "KMerch saleUntil Sat, Feb 13"],
   ]);
+  expect(within(list()).getByRole("heading", { name: "Happening now" })).toBeInTheDocument();
+  expect(within(list()).getByRole("link", { name: /Merch sale/ })).toHaveTextContent(
+    /Until Sat, Feb 13$/,
+  );
   expect(
     document.querySelector("svg[viewBox] path[data-building]")!.closest("svg"),
   ).toHaveAttribute("aria-hidden", "true");
@@ -243,7 +244,7 @@ it("shows only the building that is tapped, until it is tapped again", async () 
   open();
   await loaded();
   fireEvent.click(shape("DH"));
-  expect(buildings()).toHaveLength(5);
+  expect(buildings()).toHaveLength(4);
   fireEvent.click(shape("TEP"));
   expect(buildings()).toEqual([["TEP", "Venture nightSimmons Auditorium, until 8:30 PM"]]);
   expect(within(list()).getByText("1 event in TEP")).toBeInTheDocument();
@@ -254,11 +255,11 @@ it("shows only the building that is tapped, until it is tapped again", async () 
   expect(within(list()).getByText("No events in TEP at 9:10 PM")).toBeInTheDocument();
   key("PageDown", 2);
   fireEvent.click(shape("TEP"));
-  expect(buildings()).toHaveLength(5);
+  expect(buildings()).toHaveLength(4);
 
   fireEvent.click(shape("CUC"));
   fireEvent.click(screen.getByRole("button", { name: "Show all" }));
-  expect(buildings()).toHaveLength(5);
+  expect(buildings()).toHaveLength(4);
 });
 
 it("brings out the building of the row that is pointed at", async () => {

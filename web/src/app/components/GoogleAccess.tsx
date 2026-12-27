@@ -1,3 +1,5 @@
+import { textLink } from "./ui/links";
+
 /** What CMU Cal does in a Google account. */
 export default function GoogleAccess() {
   return (
@@ -14,7 +16,7 @@ export default function GoogleAccess() {
         <dd className="mt-0.5 text-muted">
           Choose which of your calendars to show in CMU Cal. Only you can see their events, and we
           never store them.{" "}
-          <a href="/privacy" target="_blank" className="underline underline-offset-2">
+          <a href="/privacy" target="_blank" className={textLink}>
             Privacy
           </a>
         </dd>

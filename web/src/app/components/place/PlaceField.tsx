@@ -3,8 +3,8 @@ import { useIsMobile } from "../../hooks/useIsMobile";
 import { fetchPlaces, type FoundPlace } from "../../utils/api/places";
 import { MAP } from "../../utils/campusMap";
 import { placeOf } from "../../utils/places";
-import { LINK } from "../event/Host";
-import Icon from "../ui/Icon";
+import { quietLink } from "../ui/links";
+import Fact from "../ui/Fact";
 import CampusMap, { INK } from "./CampusMap";
 
 /** Where CMU takes requests for classrooms and for rooms in Cohon, Tepper, Heinz and Mellon Institute, from anyone with an Andrew ID. */
@@ -120,8 +120,7 @@ export default function PlaceField({ value, error, onChange }: Props) {
 
   return (
     <div ref={box} className="relative scroll-mt-12">
-      <label className="grid grid-cols-[22px_minmax(0,1fr)] items-start">
-        <Icon name="pin" className="mt-px text-faint" />
+      <Fact icon="pin">
         <input
           ref={input}
           role="combobox"
@@ -134,7 +133,7 @@ export default function PlaceField({ value, error, onChange }: Props) {
           aria-describedby={error && `${id}-error`}
           placeholder="Add a location"
           autoComplete="off"
-          className="w-full rounded bg-transparent font-semibold placeholder:text-faint focus-visible:ring-offset-0 max-md:text-16 max-md:leading-[18px]"
+          className="w-full rounded bg-transparent font-semibold text-ink placeholder:text-faint focus-visible:ring-offset-0 max-md:text-16 max-md:leading-[18px]"
           value={value}
           onChange={(e) => {
             onChange(e.target.value);
@@ -144,19 +143,17 @@ export default function PlaceField({ value, error, onChange }: Props) {
           onKeyDown={onKeyDown}
           onBlur={() => setIsTyping(false)}
         />
-      </label>
-      <div className="pl-[22px]">
         {error && (
           <p id={`${id}-error`} className="text-now">
             {error}
           </p>
         )}
-        {!isTyping && detail && <p className="mt-0.5 text-muted">{detail}</p>}
+        {!isTyping && detail && <p className="mt-0.5">{detail}</p>}
         {!query && (
           <p className="mt-1.5 flex gap-4">
             <button
               type="button"
-              className={`${LINK} max-md:h-9`}
+              className={`${quietLink} max-md:h-9`}
               onClick={(e) => {
                 onChange("Online");
                 // The button is gone then. A tap does not need the keyboard of the phone.
@@ -169,13 +166,13 @@ export default function PlaceField({ value, error, onChange }: Props) {
               href={BOOK_A_ROOM}
               target="_blank"
               rel="noopener noreferrer"
-              className={`${LINK} max-md:h-9`}
+              className={`${quietLink} max-md:h-9`}
             >
               Book a room on 25Live
             </a>
           </p>
         )}
-      </div>
+      </Fact>
       {isOpen && (
         <div
           ref={list}

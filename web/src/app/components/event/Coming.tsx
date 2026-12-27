@@ -2,7 +2,7 @@ import { formatDay, formatStart } from "../../utils/calendarUtils";
 import { campusNow } from "../../utils/clock";
 import { endOf, saidYes, type Session } from "../../utils/session";
 import type { EventPage } from "../../utils/types";
-import { Fact } from "./Facts";
+import Fact from "../ui/Fact";
 import { deadlineOf, spotsOf } from "./signUp";
 
 /** How many go on this date. The page may be older than the answer of the person. */

@@ -3,7 +3,7 @@ import { useIsMobile } from "../../hooks/useIsMobile";
 import { formatStart } from "../../utils/calendarUtils";
 import { fromKey, timeOn } from "../../utils/days";
 import { daysOf, type PlanWhen } from "../../utils/plan";
-import { isToday, weekday } from "../calendar/DayNumber";
+import { DayOfWeek } from "../calendar/DayNumber";
 
 /** How high an hour is at least. */
 const HOUR = "[--hour:36px] md:[--hour:46px]";
@@ -89,30 +89,25 @@ export default function Hours({ when, label, ref, onKeyDown, children }: Props) 
         <div
           className={`flex min-w-0 flex-1 pl-[5px] ${isRoomy ? "gap-2 max-md:gap-1.5" : "gap-1"}`}
         >
-          {days.map((day) => {
-            const date = fromKey(day);
-            return (
+          {days.map((day) => (
+            <div
+              key={day}
+              data-day={day}
+              className={`flex flex-1 flex-col ${days.length <= WEEK ? "min-w-[40px]" : "min-w-[46px]"}`}
+            >
               <div
-                key={day}
-                data-day={day}
-                className={`flex flex-1 flex-col ${days.length <= WEEK ? "min-w-[40px]" : "min-w-[46px]"}`}
+                className={`${head} sticky top-0 z-[2] mb-[5px] flex-shrink-0 whitespace-nowrap bg-surface shadow-[-5px_0_0_rgb(var(--surface)),5px_0_0_rgb(var(--surface))]`}
               >
-                <p
-                  className={`${head} sticky top-0 z-[2] mb-[5px] flex-shrink-0 whitespace-nowrap bg-surface shadow-[-5px_0_0_rgb(var(--surface)),5px_0_0_rgb(var(--surface))] ${isToday(date) ? "text-now" : ""} ${isRoomy ? "max-xl:tracking-tight" : "leading-[18px]"}`}
-                >
-                  <b className="num text-20">{date.getDate()}</b>
-                  {isRoomy ? " " : <br />}
-                  <span className={isToday(date) ? "" : "text-muted"}>{weekday(date)}</span>
-                </p>
-                <div
-                  className="relative flex-1 border-t border-line"
-                  style={{ minHeight: `calc(${(end - start) / 60} * var(--hour))` }}
-                >
-                  {children(day)}
-                </div>
+                <DayOfWeek date={fromKey(day)} isUnder={!isRoomy} />
               </div>
-            );
-          })}
+              <div
+                className="relative flex-1 border-t border-line"
+                style={{ minHeight: `calc(${(end - start) / 60} * var(--hour))` }}
+              >
+                {children(day)}
+              </div>
+            </div>
+          ))}
         </div>
       </div>
     </div>

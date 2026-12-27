@@ -26,7 +26,7 @@ import HelpFacts from "./HelpFacts";
 import type { Size } from "./HostWeek";
 import PageBar from "./PageBar";
 import PageLink from "./PageLink";
-import Part from "./Part";
+import Part from "../ui/Part";
 import Sections from "./Sections";
 
 type Props = {
@@ -132,7 +132,7 @@ function Course({ course, event, day, size }: Omit<Props, "number"> & { course: 
           </>
         )}
       </div>
-      <div className={isPage ? "max-w-[520px]" : ""}>
+      <div className={`mt-[26px] empty:hidden ${isPage ? "max-w-[520px]" : ""}`}>
         <ComingHelp courseId={org_id} number={number} isOnce={help.length > 0} />
         {isPage && canManage && (
           <Button
@@ -146,7 +146,7 @@ function Course({ course, event, day, size }: Omit<Props, "number"> & { course: 
         )}
       </div>
       {(course.about || course.website) && (
-        <div className={isPage ? "max-w-[620px]" : ""}>
+        <div className={`mt-[26px] ${isPage ? "max-w-[620px]" : ""}`}>
           <Part title="About">
             <CourseAbout course={course} />
           </Part>

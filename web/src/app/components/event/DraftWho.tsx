@@ -9,10 +9,10 @@ import {
   minutesBefore,
   toInstant,
 } from "../../utils/when";
-import Icon from "../ui/Icon";
+import Fact from "../ui/Fact";
 import Switch from "../ui/Switch";
 import { INPUT } from "./DraftWhen";
-import { LINK } from "./Host";
+import { nameLink, quietLink } from "../ui/links";
 
 type Errors = { spots?: string; closes?: string; link?: string };
 type Props = {
@@ -81,7 +81,7 @@ function LastDay({ draft, error, onChange }: LastDayProps) {
       <p className="mt-2">
         <button
           type="button"
-          className={`${LINK} max-md:h-9`}
+          className={`${quietLink} max-md:h-9`}
           onClick={() => {
             setIsOpened(true);
             onChange({ closes: usualLastDay(draft) });
@@ -118,7 +118,7 @@ function LastDay({ draft, error, onChange }: LastDayProps) {
                 inputMode="numeric"
                 autoComplete="off"
                 aria-label="Days before each date"
-                className={`${INPUT} w-[48px] text-ink`}
+                className={`${INPUT} w-[48px]`}
                 value={date && daysBefore(when, date)}
                 onChange={(e) =>
                   type({
@@ -135,7 +135,7 @@ function LastDay({ draft, error, onChange }: LastDayProps) {
               {...field}
               type="date"
               aria-label="Deadline date"
-              className={`${INPUT} text-ink`}
+              className={INPUT}
               max={when.startDate}
               value={date}
               onChange={(e) => type({ date: e.target.value })}
@@ -145,14 +145,14 @@ function LastDay({ draft, error, onChange }: LastDayProps) {
             {...field}
             type="time"
             aria-label="Deadline time"
-            className={`${INPUT} text-ink`}
+            className={INPUT}
             value={time}
             onChange={(e) => type({ time: e.target.value })}
           />
           <button
             type="button"
             aria-label="Remove deadline"
-            className={`${LINK} max-md:h-9`}
+            className={`${quietLink} max-md:h-9`}
             onClick={() => {
               setIsOpened(false);
               onChange({ closes: null });
@@ -167,7 +167,7 @@ function LastDay({ draft, error, onChange }: LastDayProps) {
           <button
             type="button"
             aria-expanded={false}
-            className={`${INPUT} text-left text-ink hover:bg-fill-strong`}
+            className={`${INPUT} text-left hover:bg-fill-strong`}
             onClick={() => setIsOpened(true)}
           >
             {lastDayText(draft, clock)}
@@ -196,11 +196,9 @@ function Choice({ name, title, isChosen, onChoose, children }: ChoiceProps) {
     <div>
       <label className="grid cursor-pointer grid-cols-[24px_minmax(0,1fr)] py-[7px] max-md:py-2.5">
         <input type="radio" name={name} className={RADIO} checked={isChosen} onChange={onChoose} />
-        <span className={isChosen ? "font-semibold" : "font-medium text-muted"}>{title}</span>
+        <span className={isChosen ? "font-semibold text-ink" : "font-medium"}>{title}</span>
       </label>
-      {isChosen && children && (
-        <div className="-mt-[7px] pb-[7px] pl-6 text-13 text-muted">{children}</div>
-      )}
+      {isChosen && children && <div className="-mt-[7px] pb-[7px] pl-6 text-13">{children}</div>}
     </div>
   );
 }
@@ -221,86 +219,83 @@ export default function DraftWho({ draft, first, isNew, errors, onChange }: Prop
   });
 
   return (
-    <div className="grid grid-cols-[22px_minmax(0,1fr)] items-start">
-      <Icon name="people" className="mt-px text-faint" />
-      <div className="min-w-0">
-        <button
-          type="button"
-          aria-label={`Who can come: ${text}`}
-          aria-expanded={isOpened}
-          className="block rounded text-left font-semibold underline-offset-[3px] hover:underline"
-          onClick={() => setIsOpened(!isOpened)}
-        >
-          {text}
-        </button>
-        {isOpened && (
-          <>
-            <div
-              role="radiogroup"
-              aria-label="Who can come"
-              className="mt-1.5 border-t border-line pt-1.5"
-            >
-              <Choice {...choice("none")} title="No sign-up needed" />
-              <Choice {...choice("here")} title="Sign up on CMU Cal">
-                You'll see guests' names and emails.
-                <label className="mt-2 flex items-center gap-2">
-                  Spots
-                  <input
-                    {...describedBy(`${id}-spots`, errors.spots)}
-                    inputMode="numeric"
-                    autoComplete="off"
-                    aria-label="Number of spots"
-                    placeholder="No limit"
-                    className={`${INPUT} w-[72px] font-semibold text-ink placeholder:font-normal placeholder:text-faint max-md:w-[84px]`}
-                    value={spots}
-                    onChange={(e) => onChange({ spots: e.target.value })}
-                  />
-                  {spots.trim() && "with a waitlist"}
-                </label>
-                <Problem id={`${id}-spots`}>{errors.spots}</Problem>
-                <LastDay draft={draft} error={errors.closes} onChange={onChange} />
-              </Choice>
-              <Choice {...choice("elsewhere")} title="Sign up on another site">
+    <Fact icon="people">
+      <button
+        type="button"
+        aria-label={`Who can come: ${text}`}
+        aria-expanded={isOpened}
+        className={`${nameLink} block text-left font-semibold text-ink`}
+        onClick={() => setIsOpened(!isOpened)}
+      >
+        {text}
+      </button>
+      {isOpened && (
+        <>
+          <div
+            role="radiogroup"
+            aria-label="Who can come"
+            className="mt-1.5 border-t border-line pt-1.5"
+          >
+            <Choice {...choice("none")} title="No sign-up needed" />
+            <Choice {...choice("here")} title="Sign up on CMU Cal">
+              You'll see guests' names and emails.
+              <label className="mt-2 flex items-center gap-2">
+                Spots
                 <input
-                  {...describedBy(`${id}-link`, errors.link)}
-                  type="url"
+                  {...describedBy(`${id}-spots`, errors.spots)}
+                  inputMode="numeric"
                   autoComplete="off"
-                  aria-label="Link to sign up"
-                  placeholder="https://forms.gle/..."
-                  className={`${INPUT} mt-1 w-full text-ink placeholder:text-faint`}
-                  value={signUpLink}
-                  onChange={(e) => onChange({ signUpLink: e.target.value })}
+                  aria-label="Number of spots"
+                  placeholder="No limit"
+                  className={`${INPUT} w-[72px] font-semibold placeholder:font-normal placeholder:text-faint max-md:w-[84px]`}
+                  value={spots}
+                  onChange={(e) => onChange({ spots: e.target.value })}
                 />
-                <Problem id={`${id}-link`}>{errors.link}</Problem>
-              </Choice>
-            </div>
-            {first.signUp === "here" && signUp !== "here" && (
-              <p className="pb-1 text-13 text-muted">
-                You'll no longer see who signed up. You can't turn sign-ups back on while people are
-                going.
-              </p>
-            )}
-            <div className="mt-1.5 border-t border-line pt-2.5">
-              <Switch
-                label={
-                  <span>
-                    <b className="block font-semibold">Only people with the link</b>
-                    <span className="block text-13 text-muted">
-                      Not listed on CMU Cal
-                      {!isNew &&
-                        first.isListed &&
-                        !isListed &&
-                        ". Links you shared before stop working."}
-                    </span>
-                  </span>
-                }
-                checked={!isListed}
-                onChange={(on) => onChange({ isListed: !on })}
+                {spots.trim() && "with a waitlist"}
+              </label>
+              <Problem id={`${id}-spots`}>{errors.spots}</Problem>
+              <LastDay draft={draft} error={errors.closes} onChange={onChange} />
+            </Choice>
+            <Choice {...choice("elsewhere")} title="Sign up on another site">
+              <input
+                {...describedBy(`${id}-link`, errors.link)}
+                type="url"
+                autoComplete="off"
+                aria-label="Link to sign up"
+                placeholder="https://forms.gle/..."
+                className={`${INPUT} mt-1 w-full placeholder:text-faint`}
+                value={signUpLink}
+                onChange={(e) => onChange({ signUpLink: e.target.value })}
               />
-            </div>
-          </>
-        )}
-      </div>
-    </div>
+              <Problem id={`${id}-link`}>{errors.link}</Problem>
+            </Choice>
+          </div>
+          {first.signUp === "here" && signUp !== "here" && (
+            <p className="pb-1 text-13">
+              You'll no longer see who signed up. You can't turn sign-ups back on while people are
+              going.
+            </p>
+          )}
+          <div className="mt-1.5 border-t border-line pt-2.5">
+            <Switch
+              label={
+                <span>
+                  <b className="block font-semibold text-ink">Only people with the link</b>
+                  <span className="block text-13">
+                    Not listed on CMU Cal
+                    {!isNew &&
+                      first.isListed &&
+                      !isListed &&
+                      ". Links you shared before stop working."}
+                  </span>
+                </span>
+              }
+              checked={!isListed}
+              onChange={(on) => onChange({ isListed: !on })}
+            />
+          </div>
+        </>
+      )}
+    </Fact>
   );
 }

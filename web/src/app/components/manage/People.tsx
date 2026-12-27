@@ -4,15 +4,15 @@ import { useAuth } from "~/context/AuthContext";
 import { useToast } from "~/context/ToastContext";
 import { addPeople, removePerson, updatePerson } from "../../utils/api/organizations";
 import type { AdminInOrg } from "../../utils/types";
-import { LINK } from "../event/Host";
+import { quietLink } from "../ui/links";
 import FormModal from "../FormModal";
-import Part from "../host/Part";
+import Part from "../ui/Part";
 import Field, { inputClass } from "../ui/Field";
 import Icon from "../ui/Icon";
 import { MenuDivider, MenuItem, MenuItems } from "../ui/Menu";
+import { Rows } from "../ui/Row";
 import { failure, LAST_ADMIN, Rejected } from "./failure";
 import type { ManageProps } from "./ManagePanel";
-import Rows, { list } from "./Rows";
 
 /** What the API calls a manager can host, and an admin can change the page and its people too. */
 const ROLES = { admin: "Admin", manager: "Can host" };
@@ -50,7 +50,7 @@ export default function People({ host, people, canManage, onChange, onLeft }: Pr
           <button
             type="button"
             aria-label="Add people"
-            className={LINK}
+            className={quietLink}
             onClick={() => setIsAdding(true)}
           >
             Add
@@ -72,7 +72,7 @@ export default function People({ host, people, canManage, onChange, onLeft }: Pr
               <Menu>
                 <MenuButton
                   aria-label={`${person.name}: ${roleOf(person)}`}
-                  className={`${LINK} flex-shrink-0`}
+                  className={`${quietLink} flex-shrink-0`}
                 >
                   {roleOf(person)}
                 </MenuButton>
@@ -133,6 +133,9 @@ export default function People({ host, people, canManage, onChange, onLeft }: Pr
     </Part>
   );
 }
+
+/** "a, b and c" */
+const list = (items: string[]) => new Intl.ListFormat("en-GB").format(items);
 
 /** Andrew IDs separated by commas or spaces, with or without the address. */
 function parseAndrewIds(text: string) {

@@ -17,10 +17,12 @@ import {
   whoIsMissing,
 } from "../../utils/plan";
 import { type Clock, clockOf, toInstant } from "../../utils/when";
-import { LINK } from "../event/Host";
 import { useShareLink } from "../event/useShare";
 import Button from "../ui/Button";
 import Icon from "../ui/Icon";
+import { quietLink } from "../ui/links";
+import Part from "../ui/Part";
+import { Rows } from "../ui/Row";
 import FreeHours from "./FreeHours";
 import { ChangeDates, ChooseTime, DeletePlan, RemovePerson } from "./PlanDialogs";
 
@@ -49,13 +51,13 @@ function PersonRow({ person, time, when, onEdit, onRemove }: PersonProps) {
   if (isMissing) note = "Not free";
   if (!isKnown) note = time ? "No response yet" : "No response for some days";
   return (
-    <li className="flex min-h-[35px] items-center gap-3 max-md:min-h-11">
+    <li className="flex min-h-10 items-center gap-3 max-md:min-h-11">
       <span className={`min-w-0 flex-1 truncate ${isMissing ? "text-muted" : "font-semibold"}`}>
         {isYou ? "You" : name}
       </span>
       {note && <span className="flex-shrink-0 text-muted">{note}</span>}
       {isYou && (
-        <button type="button" className={LINK} onClick={onEdit}>
+        <button type="button" className={quietLink} onClick={onEdit}>
           Edit
         </button>
       )}
@@ -63,7 +65,7 @@ function PersonRow({ person, time, when, onEdit, onRemove }: PersonProps) {
         <Button
           variant="faint"
           size="icon"
-          className="-mr-2 !h-[30px] !w-[30px] max-md:!h-10 max-md:!w-10"
+          className="-mr-2"
           aria-label={`Remove ${name}`}
           onClick={onRemove}
         >
@@ -136,15 +138,14 @@ export default function Answers({ token, plan, reload, onEdit }: Props) {
       </div>
       <aside className="plan-aside">
         {people.length > 1 ? (
-          <>
-            <h2 className="title">Best times</h2>
+          <Part title="Best times">
             {best.length === 0 && (
-              <p className="mt-2 text-muted">
+              <p className="text-muted">
                 No time works for more than one person.
                 {isYours && " Try other dates."}
               </p>
             )}
-            <ul className="mt-3 divide-y divide-line border-y border-line empty:hidden">
+            <Rows>
               {best.map((time) => (
                 <li key={`${time.day}/${time.from}`} className="flex items-center gap-3">
                   <button
@@ -164,8 +165,8 @@ export default function Answers({ token, plan, reload, onEdit }: Props) {
                   </button>
                   {isYours && (
                     <Button
-                      variant="go"
-                      size="go"
+                      variant="outline"
+                      size="sm"
                       aria-label={`Choose ${dayOf(time.day)}, ${formatMinutes(time.from, time.to)}`}
                       onClick={() => {
                         setPicked(time);
@@ -177,15 +178,12 @@ export default function Answers({ token, plan, reload, onEdit }: Props) {
                   )}
                 </li>
               ))}
-            </ul>
-          </>
+            </Rows>
+          </Part>
         ) : (
-          <>
-            <h2 className="title">{isYours ? "Share the link" : "1 response so far"}</h2>
-            <p className="mt-1.5 text-muted">
-              The best times will appear here once more people respond.
-            </p>
-          </>
+          <Part title={isYours ? "Share the link" : "1 response so far"}>
+            <p className="text-muted">The best times will appear here once more people respond.</p>
+          </Part>
         )}
         {isYours && people.length < 2 && (
           <div className="mt-4 flex">
@@ -212,38 +210,37 @@ export default function Answers({ token, plan, reload, onEdit }: Props) {
             )}
           </>
         )}
-        <h3 className="heading mt-8">
-          {people.length === 1 ? "1 person" : `${people.length} people`}
-        </h3>
-        <ul className="mt-1.5 divide-y divide-line border-y border-line empty:hidden">
-          {people.map((person) => (
-            <PersonRow
-              key={person.id}
-              person={person}
-              time={looked}
-              when={plan}
-              onEdit={onEdit}
-              onRemove={isYours ? () => setDialog({ remove: person }) : undefined}
-            />
-          ))}
-        </ul>
+        <Part title={people.length === 1 ? "1 person" : `${people.length} people`}>
+          <Rows>
+            {people.map((person) => (
+              <PersonRow
+                key={person.id}
+                person={person}
+                time={looked}
+                when={plan}
+                onEdit={onEdit}
+                onRemove={isYours ? () => setDialog({ remove: person }) : undefined}
+              />
+            ))}
+          </Rows>
+        </Part>
         <p className="mt-4 flex flex-wrap gap-x-4 gap-y-3">
           {!people.some((person) => person.is_you) && (
-            <button type="button" className={LINK} onClick={onEdit}>
+            <button type="button" className={quietLink} onClick={onEdit}>
               Add your availability
             </button>
           )}
           {(people.length > 1 || !isYours) && (
-            <button type="button" className={LINK} onClick={share}>
+            <button type="button" className={quietLink} onClick={share}>
               {label}
             </button>
           )}
           {isYours && (
             <>
-              <button type="button" className={LINK} onClick={() => setDialog("dates")}>
+              <button type="button" className={quietLink} onClick={() => setDialog("dates")}>
                 Change dates
               </button>
-              <button type="button" className={LINK} onClick={() => setDialog("delete")}>
+              <button type="button" className={quietLink} onClick={() => setDialog("delete")}>
                 Delete
               </button>
             </>

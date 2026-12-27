@@ -11,6 +11,7 @@ import {
   type Repeat,
   untilOf,
 } from "../utils/recurrence";
+import Button from "./ui/Button";
 import Field, { inputClass } from "./ui/Field";
 
 const UNITS: Record<Frequency, string> = {
@@ -125,14 +126,12 @@ export default function RepeatFields({ repeat, startDate, onChange, error }: Pro
               {DAYS.map((name, i) => {
                 const on = custom.days.includes(i);
                 return (
-                  <button
+                  <Button
                     key={name}
-                    type="button"
+                    variant="chip"
+                    size="icon"
                     aria-label={name}
                     aria-pressed={on}
-                    className={`h-10 w-10 rounded-full text-14 font-medium transition-colors ${
-                      on ? "bg-ink text-surface" : "bg-fill text-ink hover:bg-fill-strong"
-                    }`}
                     onClick={() =>
                       setCustom({
                         days: on ? custom.days.filter((d) => d !== i) : [...custom.days, i],
@@ -140,7 +139,7 @@ export default function RepeatFields({ repeat, startDate, onChange, error }: Pro
                     }
                   >
                     {name[0]}
-                  </button>
+                  </Button>
                 );
               })}
             </div>

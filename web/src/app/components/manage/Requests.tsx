@@ -1,20 +1,20 @@
-import { type ReactNode, useCallback, useEffect, useState } from "react";
+import type { ReactNode } from "react";
 import { useCalendar } from "~/context/CalendarContext";
-import { useToast } from "~/context/ToastContext";
-import { decideClaim, getClaims, refusal } from "../../utils/api/claims";
+import { useResource } from "../../hooks/useResource";
+import { decideClaim, getClaims } from "../../utils/api/claims";
 import { acceptHosting, getHostRequests, removeHost } from "../../utils/api/events";
 import { formatDay } from "../../utils/calendarUtils";
 import { fromKey } from "../../utils/days";
-import Part from "../host/Part";
-import OpenLink from "../OpenLink";
-import Button from "../ui/Button";
+import type { Open } from "../../utils/open";
+import Part from "../ui/Part";
+import Row, { Rows } from "../ui/Row";
 import { LoadError } from "../ui/States";
-import Rows from "./Rows";
+import YesOrNo from "../YesOrNo";
 
-/** Something that waits for a yes or a no. */
 type Request = {
   key: string;
   title: ReactNode;
+  to?: Open;
   lines: [string, string];
   /** Whom or what the buttons are about, for screen readers. */
   about: string;
@@ -22,10 +22,10 @@ type Request = {
   answer: (isYes: boolean) => Promise<unknown>;
 };
 
-/** Those for one course or club, or without it everything that a site admin decides. */
-async function loadRequests(hostId?: number): Promise<Request[]> {
+/** Those for one course or club, or without its id everything that a site admin decides. */
+async function loadRequests(hostId: string): Promise<Request[]> {
   const [claims, hosting] = await Promise.all([getClaims(), getHostRequests()]);
-  const isHere = (id: number | null) => hostId === undefined || id === hostId;
+  const isHere = (id: number | null) => !hostId || String(id) === hostId;
   return [
     ...claims
       .filter(({ org_id }) => isHere(org_id))
@@ -33,16 +33,15 @@ async function loadRequests(hostId?: number): Promise<Request[]> {
         const who = name ?? email;
         return {
           key: `claim/${id}`,
-          title:
-            hostId === undefined ? (
-              <>
-                {host}
-                {org_id === null && <span className="font-normal text-muted"> (new club)</span>}
-              </>
-            ) : (
-              who
-            ),
-          lines: [note, hostId === undefined && name ? `${name}, ${email}` : email],
+          title: hostId ? (
+            who
+          ) : (
+            <>
+              {host}
+              {org_id === null && <span className="font-normal text-muted"> (new club)</span>}
+            </>
+          ),
+          lines: [note, !hostId && name ? `${name}, ${email}` : email],
           about: `${who} for ${host}`,
           yes: "Approve",
           answer: (isYes) => decideClaim(id, isYes),
@@ -53,14 +52,8 @@ async function loadRequests(hostId?: number): Promise<Request[]> {
       .filter(({ org_id, is_you }) => !is_you && isHere(org_id))
       .map(({ event_id: id, key, day, title, host }): Request => ({
         key: `host/${id}`,
-        title: (
-          <OpenLink
-            to={{ kind: "event", id, day, key }}
-            className="underline-offset-[3px] hover:underline"
-          >
-            {title}
-          </OpenLink>
-        ),
+        title,
+        to: { kind: "event", id, day, key },
         lines: [formatDay(fromKey(day)), `${host} invited you to co-host`],
         about: `co-hosting ${title}`,
         yes: "Accept",
@@ -76,72 +69,33 @@ type Props = {
 
 /** Who asks to run a course or club, to add a club, or to hold an event together. Takes no space when nobody does. */
 export default function Requests({ hostId }: Props) {
-  const [requests, setRequests] = useState<Request[]>([]);
-  const [failed, setFailed] = useState(false);
-  const [isBusy, setIsBusy] = useState(false);
-  const { refresh } = useCalendar();
-  const toast = useToast();
+  const { version } = useCalendar();
+  const {
+    data: requests = [],
+    error,
+    retry,
+  } = useResource(loadRequests, hostId === undefined ? "" : String(hostId), version);
 
-  const load = useCallback(async () => {
-    try {
-      setRequests(await loadRequests(hostId));
-      setFailed(false);
-    } catch (err) {
-      console.error("Failed to load requests:", err);
-      setFailed(true);
-    }
-  }, [hostId]);
-
-  useEffect(() => void load(), [load]);
-
-  const decide = async ({ answer }: Request, isYes: boolean) => {
-    setIsBusy(true);
-    try {
-      await answer(isYes);
-    } catch (err) {
-      toast({ message: refusal(err, "Couldn't save your response. Try again.").error });
-    }
-    await load();
-    refresh();
-    setIsBusy(false);
-  };
-
-  if (requests.length === 0 && !failed) return null;
+  if (requests.length === 0 && !error) return null;
   return (
     <Part title="Requests">
-      {failed && <LoadError onRetry={() => void load()}>Couldn't load requests.</LoadError>}
+      {error && <LoadError onRetry={retry}>Couldn't load requests.</LoadError>}
       <Rows>
-        {requests.map((request) => {
-          const { key, title, lines, about, yes } = request;
-          return (
-            <li key={key} className="flex flex-wrap items-center gap-x-4 gap-y-2.5 py-3">
-              <div className="min-w-0 flex-[1_1_12rem] break-words">
-                <p className="font-semibold">{title}</p>
-                <p>{lines[0]}</p>
-                <p className="text-muted">{lines[1]}</p>
-              </div>
-              <div className="flex gap-2 max-md:w-full max-md:[&>*]:flex-1">
-                <Button
-                  size="sm"
-                  variant="primary"
-                  aria-label={`${yes} ${about}`}
-                  disabled={isBusy}
-                  onClick={() => void decide(request, true)}
-                >
-                  {yes}
-                </Button>
-                <Button
-                  size="sm"
-                  aria-label={`Decline ${about}`}
-                  disabled={isBusy}
-                  onClick={() => void decide(request, false)}
-                >
-                  Decline
-                </Button>
-              </div>
-            </li>
-          );
-        })}
+        {requests.map(({ key, title, to, lines, about, yes, answer }) => (
+          <Row
+            key={key}
+            isFlush
+            title={title}
+            to={to}
+            below={<YesOrNo yes={yes} about={about} onAnswer={answer} />}
+          >
+            {lines.map((line) => (
+              <span key={line} className="block">
+                {line}
+              </span>
+            ))}
+          </Row>
+        ))}
       </Rows>
     </Part>
   );

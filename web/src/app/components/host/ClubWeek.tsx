@@ -55,7 +55,6 @@ export default function ClubWeek({ orgId, sunday, events, others }: Props) {
         return {
           name: dayName(day),
           date,
-          isToday: dayKey(date) === today,
           isPast: dayKey(date) < today,
           children: (
             <>

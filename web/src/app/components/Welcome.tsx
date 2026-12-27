@@ -8,6 +8,7 @@ import CampusPosters from "./CampusPosters";
 import LoginError, { useReturnTo } from "./LoginError";
 import SignedOutNav, { BrowseLinks } from "./SignedOutNav";
 import { buttonClass } from "./ui/Button";
+import { quietLink, textLink } from "./ui/links";
 
 /** What people see before they sign in: what the app is, and what is on this week. */
 export default function Welcome() {
@@ -39,10 +40,10 @@ export default function Welcome() {
           <LoginError className="mt-3" />
           <p className="mt-auto hidden pt-10 text-faint lg:block">
             Made by{" "}
-            <a href="https://scottylabs.org" className="underline underline-offset-2">
+            <a href="https://scottylabs.org" className={textLink}>
               ScottyLabs
             </a>
-            <Link href="/privacy" className="ml-4 underline underline-offset-2">
+            <Link href="/privacy" className={`${quietLink} ml-4`}>
               Privacy
             </Link>
           </p>

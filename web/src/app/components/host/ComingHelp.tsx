@@ -6,10 +6,10 @@ import { addDays, dayKey } from "../../utils/days";
 import { placeOf } from "../../utils/places";
 import { endOf, keyOf, startOf } from "../../utils/session";
 import { LoadError } from "../ui/States";
-import More from "./More";
-import Part from "./Part";
-import DateRow from "./DateRow";
-import { dayLabel } from "./dayLabel";
+import More from "../ui/More";
+import Part from "../ui/Part";
+import { DateMark } from "../calendar/DayNumber";
+import SessionRow from "../calendar/SessionRow";
 
 /** Big courses have dozens in a week. */
 const SHOWN = 4;
@@ -43,15 +43,17 @@ export default function ComingHelp({ courseId, number, isOnce = false }: Props) 
   return (
     <Part title={isOnce ? "Upcoming events" : "Upcoming office hours"}>
       <ul className="space-y-[3px]">
-        {coming.slice(0, isAll ? undefined : SHOWN).map((session) => (
-          <DateRow
+        {coming.slice(0, isAll ? undefined : SHOWN).map((session, i) => (
+          <SessionRow
             key={keyOf(session)}
-            session={session}
-            label={dayLabel(startOf(session))}
+            sessions={[session]}
+            when={
+              <DateMark date={startOf(session)} above={coming[i - 1] && startOf(coming[i - 1]!)} />
+            }
             title={formatBlockHours(startOf(session), endOf(session))}
           >
             {[session.title.replace(`${number} `, ""), placeOf(session.location).text].join(", ")}
-          </DateRow>
+          </SessionRow>
         ))}
       </ul>
       {!isAll && <More count={coming.length - SHOWN} onClick={() => setIsAll(true)} />}

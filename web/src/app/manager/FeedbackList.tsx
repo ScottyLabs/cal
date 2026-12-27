@@ -1,13 +1,14 @@
 import { useState } from "react";
 import Button from "@components/ui/Button";
-import Part from "@components/host/Part";
-import Rows from "@components/manage/Rows";
+import Part from "@components/ui/Part";
+import { Rows } from "@components/ui/Row";
 import { LoadError } from "@components/ui/States";
 import { useCalendar } from "~/context/CalendarContext";
 import { useToast } from "~/context/ToastContext";
 import { useResource } from "../hooks/useResource";
 import { finishFeedback, getFeedback } from "../utils/api/feedback";
 import { formatDay } from "../utils/calendarUtils";
+import { textLink } from "@components/ui/links";
 
 /** "event 5, Game night, 2027-01-12" as the report of a problem names it. */
 const EVENT = /^event (\d+), (.+), (\d{4}-\d\d-\d\d)$/;
@@ -16,7 +17,7 @@ function About({ page }: { page: string }) {
   const [, id, title, day] = EVENT.exec(page) ?? [];
   const href = id ? `/events/${id}?day=${day}` : page;
   return (
-    <a href={href} className="underline decoration-line-strong underline-offset-2">
+    <a href={href} className={textLink}>
       {title ?? page}
     </a>
   );

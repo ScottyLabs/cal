@@ -8,7 +8,10 @@ import type { EventPage, GuestList as Guests } from "../../utils/types";
 import { endOf } from "../../utils/session";
 import { LoadError } from "../ui/States";
 import { fileName, toCsv, toLines } from "./guests";
-import { LINK } from "./Host";
+import { quietLink } from "../ui/links";
+import More from "../ui/More";
+import Part from "../ui/Part";
+import { Rows } from "../ui/Row";
 import MessageGuests from "./MessageGuests";
 import type { EventData } from "./useEvent";
 
@@ -64,28 +67,20 @@ function Names({ guests }: Pick<Guests, "guests">) {
   const shown = isAll ? guests : guests.slice(0, SHOWN);
   return (
     <>
-      <ul className="divide-y divide-line border-y border-line">
+      <Rows>
         {shown.map(({ name, email }) => (
           <li key={email} className="flex items-center justify-between gap-3">
             <span className="min-w-0 truncate font-semibold">{name}</span>
             <a
               href={`mailto:${email}`}
-              className="min-w-0 truncate py-[7px] text-muted underline-offset-2 hover:text-ink hover:underline max-md:py-2.5"
+              className={`${quietLink} !block min-w-0 truncate py-[7px] max-md:py-2.5`}
             >
               {email}
             </a>
           </li>
         ))}
-      </ul>
-      {shown.length < guests.length && (
-        <button
-          type="button"
-          className="tap mt-2 rounded font-medium underline-offset-[3px] hover:underline"
-          onClick={() => setIsAll(true)}
-        >
-          Show {guests.length - shown.length} more
-        </button>
-      )}
+      </Rows>
+      <More count={guests.length - shown.length} onClick={() => setIsAll(true)} />
     </>
   );
 }
@@ -144,22 +139,21 @@ export default function GuestList({
         </div>
       )}
       {inLine.length > 0 && (
-        <>
-          <h3 className="mb-2 mt-5 font-semibold">Waitlist</h3>
+        <Part title="Waitlist">
           <Names guests={inLine} />
-        </>
+        </Part>
       )}
       {guests.length > 0 && (
         <p className="mt-5 flex flex-wrap gap-x-4 gap-y-2">
           {endOf(session) > campusNow() && (
             <MessageGuests session={session} guests={guests} hasEmail={hasEmail} />
           )}
-          <button type="button" className={LINK} onClick={() => void copy()}>
+          <button type="button" className={quietLink} onClick={() => void copy()}>
             Copy list
           </button>
           <button
             type="button"
-            className={LINK}
+            className={quietLink}
             onClick={() => download(fileName(session), toCsv(guests))}
           >
             Download list

@@ -13,6 +13,8 @@ const VARIANTS = {
   faint: "font-medium text-faint hover:bg-fill hover:text-ink",
   /** Is on, in the color of its host: see hostStyle. */
   host: "host-tint font-semibold hover:opacity-85",
+  /** A value in a form: black once it is chosen. */
+  chip: "bg-fill font-medium text-ink hover:bg-fill-strong aria-pressed:bg-ink aria-pressed:text-surface",
   /** Goes to an event. */
   go: "font-semibold text-ink shadow-outline hover:bg-ink hover:text-surface",
 };
@@ -23,7 +25,8 @@ const SIZES = {
   /** The main action of a panel or page. */
   lg: "h-[42px] rounded-control px-[15px] text-14 max-md:h-12 max-md:text-15",
   icon: "h-8 w-8 rounded-control max-md:h-10 max-md:w-10",
-  go: "h-[29px] rounded-full px-[13px] text-13 max-md:h-10 max-md:px-[17px] max-md:text-14",
+  /** Only for going to something. */
+  pill: "h-8 rounded-full px-[13px] text-13 max-md:h-10 max-md:px-[17px] max-md:text-14",
 };
 
 type Style = { variant?: keyof typeof VARIANTS; size?: keyof typeof SIZES };

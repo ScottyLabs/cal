@@ -1,4 +1,5 @@
 import { useSearchParams } from "next/navigation";
+import OneOf from "@components/ui/OneOf";
 import { isMapView } from "../utils/open";
 import { withMoment } from "./onCampus";
 
@@ -19,22 +20,12 @@ export default function ViewChoice() {
   };
 
   return (
-    <div
-      role="group"
-      aria-label="View"
-      className="ml-5 mr-auto flex gap-4 text-14 max-md:ml-3 max-md:gap-3 max-md:pr-2 max-md:text-15"
-    >
-      {Object.entries(VIEWS).map(([view, name]) => (
-        <button
-          key={view}
-          type="button"
-          aria-pressed={view === current}
-          className="tap h-8 rounded font-medium text-muted hover:text-ink aria-pressed:font-semibold aria-pressed:text-ink max-md:h-10"
-          onClick={() => show(view)}
-        >
-          {name}
-        </button>
-      ))}
-    </div>
+    <OneOf
+      label="View"
+      options={VIEWS}
+      value={current}
+      onChange={show}
+      className="ml-5 mr-auto gap-4 text-14 max-md:ml-3 max-md:gap-3 max-md:pr-2 max-md:text-15"
+    />
   );
 }

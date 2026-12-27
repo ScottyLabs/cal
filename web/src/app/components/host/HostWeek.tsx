@@ -1,6 +1,7 @@
 import type { CSSProperties, ReactNode } from "react";
 import "~/styles/host.css";
 import type { Span } from "../../utils/lanes";
+import { DayOfWeek } from "../calendar/DayNumber";
 
 export type Size = "panel" | "page";
 type WeekDay = {
@@ -8,7 +9,6 @@ type WeekDay = {
   name: string;
   /** Of one week, where the week is not every week. */
   date?: Date;
-  isToday?: boolean;
   isPast?: boolean;
   children: ReactNode;
 };
@@ -60,9 +60,9 @@ export default function HostWeek({ size, days, from, to, style }: Props) {
       }
     >
       <span />
-      {days.map(({ name, date, isToday }) => (
-        <span key={name} aria-hidden className={`week-day-name ${isToday ? "is-today" : ""}`}>
-          {name} {date && <b>{date.getDate()}</b>}
+      {days.map(({ name, date }) => (
+        <span key={name} aria-hidden className="week-day-name">
+          {date ? <DayOfWeek date={date} /> : name}
         </span>
       ))}
       <div aria-hidden className="week-hours">

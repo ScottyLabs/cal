@@ -18,14 +18,16 @@ import { ClubLogo, CourseNumber } from "./host/HostMark";
 import Sections from "./host/Sections";
 import ScanSchedule from "./ScanSchedule";
 import SetupEnd from "./SetupEnd";
-import SetupSheet, { Footer } from "./SetupSheet";
 import Button from "./ui/Button";
 import { SearchInput } from "./ui/Field";
 import Icon from "./ui/Icon";
+import PanelBody, { PanelFooter } from "./ui/PanelBody";
+import Row, { Rows } from "./ui/Row";
 import { Empty, LoadError, Skeleton } from "./ui/States";
 import { useSubscribe } from "./frame/Account";
 import GoogleAccess from "./GoogleAccess";
 import { connectGoogle } from "./useConnectGoogle";
+import { textLink } from "./ui/links";
 
 const CLUBS_SHOWN = 10;
 const ORDER: Question[] = ["courses", "clubs", "google"];
@@ -97,19 +99,19 @@ function CourseRow({ course, isOpen, onToggle }: CourseRowProps) {
 
 function ClubRow({ club: { id, name, logo, about, next } }: { club: ClubListing }) {
   return (
-    <li className="flex items-start gap-3 border-t border-line py-3">
-      <ClubLogo id={id} name={name} logo={logo} size={32} />
-      <div className="min-w-0 flex-1 break-words">
-        <p className="font-semibold">{name}</p>
-        {about && <p className="line-clamp-2 text-muted">{about}</p>}
-        {next && (
-          <p className="text-faint">
-            {`Next ${formatTimeRange(next.start_datetime, next.start_datetime, next.event_timezone, next.is_all_day)}`}
-          </p>
-        )}
-      </div>
-      <FollowButton orgId={id} name={name} />
-    </li>
+    <Row
+      isFlush
+      mark={<ClubLogo id={id} name={name} logo={logo} size={30} />}
+      title={name}
+      end={<FollowButton orgId={id} name={name} />}
+    >
+      {about && <span className="line-clamp-2">{about}</span>}
+      {next && (
+        <span className="block text-faint">
+          {`Next ${formatTimeRange(next.start_datetime, next.start_datetime, next.event_timezone, next.is_all_day)}`}
+        </span>
+      )}
+    </Row>
   );
 }
 
@@ -145,11 +147,13 @@ function ClubsStep() {
           ))}
         </div>
       )}
-      <ul className="mt-2">
-        {shown.map((club) => (
-          <ClubRow key={club.id} club={club} />
-        ))}
-      </ul>
+      <div className="mt-4">
+        <Rows>
+          {shown.map((club) => (
+            <ClubRow key={club.id} club={club} />
+          ))}
+        </Rows>
+      </div>
       {clubs && shown.length === 0 && <Empty>{`No clubs match "${query.trim()}"`}</Empty>}
     </>
   );
@@ -252,11 +256,7 @@ function Questions({ step }: { step: Question }) {
         <GoogleAccess />
         <p className="mt-6 border-t border-line pt-4 text-muted">
           Using Apple Calendar or Outlook?{" "}
-          <button
-            type="button"
-            className="tap relative rounded text-ink underline underline-offset-2"
-            onClick={subscribe}
-          >
+          <button type="button" className={textLink} onClick={subscribe}>
             Add to another calendar
           </button>
         </p>
@@ -265,45 +265,44 @@ function Questions({ step }: { step: Question }) {
   };
 
   const footer = (
-    <>
-      {isWarning && (
-        <p role="status" className="flex-shrink-0 border-t border-line px-5 pt-3 max-md:px-[18px]">
-          {`Choose a section for ${undecided.map(({ name }) => shortName(name)).join(", ")} to add classes to your calendar.`}
-        </p>
+    <PanelFooter
+      note={
+        isWarning &&
+        `Choose a section for ${undecided.map(({ name }) => shortName(name)).join(", ")} to add classes to your calendar.`
+      }
+      of={`${step} ${isWarning}`}
+    >
+      {index > 0 && (
+        <Button variant="outline" size="lg" onClick={() => back(ORDER[index - 1]!)}>
+          Back
+        </Button>
       )}
-      <Footer of={`${step} ${isWarning}`}>
-        {index > 0 && (
-          <Button variant="outline" size="lg" onClick={() => back(ORDER[index - 1]!)}>
-            Back
+      {step === "google" ? (
+        <>
+          <Button
+            variant={isGoogleConnected ? "primary" : "outline"}
+            size="lg"
+            className="flex-1"
+            onClick={finish}
+          >
+            {isGoogleConnected ? "Done" : "Not now"}
           </Button>
-        )}
-        {step === "google" ? (
-          <>
-            <Button
-              variant={isGoogleConnected ? "primary" : "outline"}
-              size="lg"
-              className="flex-1"
-              onClick={finish}
-            >
-              {isGoogleConnected ? "Done" : "Not now"}
+          {!isGoogleConnected && (
+            <Button variant="primary" size="lg" className="flex-1" onClick={connectGoogle}>
+              Connect
             </Button>
-            {!isGoogleConnected && (
-              <Button variant="primary" size="lg" className="flex-1" onClick={connectGoogle}>
-                Connect
-              </Button>
-            )}
-          </>
-        ) : (
-          <Button variant="primary" size="lg" className="flex-1" onClick={goOn}>
-            {isWarning ? "Continue anyway" : isOnlyCourses ? "Done" : "Next"}
-          </Button>
-        )}
-      </Footer>
-    </>
+          )}
+        </>
+      ) : (
+        <Button variant="primary" size="lg" className="flex-1" onClick={goOn}>
+          {isWarning ? "Continue anyway" : isOnlyCourses ? "Done" : "Next"}
+        </Button>
+      )}
+    </PanelFooter>
   );
 
   return (
-    <SetupSheet footer={footer}>
+    <PanelBody footer={footer}>
       <div className="flex h-8 items-center justify-between text-faint max-md:h-11">
         {isOnlyCourses ? term : `Step ${index + 1} of ${ORDER.length}`}
         {step !== "google" && (
@@ -321,7 +320,7 @@ function Questions({ step }: { step: Question }) {
       </h1>
       {HINTS[step] && <p className="mt-1 text-muted">{HINTS[step]}</p>}
       <div className="mt-4">{steps[step]}</div>
-    </SetupSheet>
+    </PanelBody>
   );
 }
 

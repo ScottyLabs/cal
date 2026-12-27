@@ -13,6 +13,7 @@ import ClubView from "../host/ClubView";
 import CourseView from "../host/CourseView";
 import ManagePanel from "../manage/ManagePanel";
 import Setup from "../Setup";
+import PanelBody from "../ui/PanelBody";
 import Panel from "./Panel";
 
 /** What is beside the page: what is open, or else the day. A phone shows only what is open, over the page. */
@@ -29,37 +30,49 @@ export default function OpenPanel() {
     case "course":
       return (
         <Panel key={open.number} label={open.number}>
-          <CourseView number={open.number} event={open.event} day={open.day} size="panel" />
+          <PanelBody>
+            <CourseView number={open.number} event={open.event} day={open.day} size="panel" />
+          </PanelBody>
         </Panel>
       );
     case "club":
       return (
         <Panel key={open.id} label="Club">
-          <ClubView id={open.id} size="panel" />
+          <PanelBody>
+            <ClubView id={open.id} size="panel" />
+          </PanelBody>
         </Panel>
       );
     case "manage":
       return (
         <Panel key={toParam(open)} label="Manage">
-          <ManagePanel id={open.id} />
+          <PanelBody>
+            <ManagePanel id={open.id} />
+          </PanelBody>
         </Panel>
       );
     case "event":
       return (
         <Panel key={open.id} label="Event">
-          <EventView id={open.id} day={open.day} linkKey={open.key ?? undefined} size="panel" />
+          <PanelBody>
+            <EventView id={open.id} day={open.day} linkKey={open.key ?? undefined} size="panel" />
+          </PanelBody>
         </Panel>
       );
     case "own":
       return (
         <Panel key={open.id} label="Event">
-          <OwnEvent />
+          <PanelBody>
+            <OwnEvent />
+          </PanelBody>
         </Panel>
       );
     case "free":
       return (
         <Panel key={toParam(open)} label="Free time">
-          <FreePanel day={open.day} start={open.start} end={open.end} />
+          <PanelBody>
+            <FreePanel day={open.day} start={open.start} end={open.end} />
+          </PanelBody>
         </Panel>
       );
     case "draft":

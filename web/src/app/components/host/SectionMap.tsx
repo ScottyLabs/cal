@@ -101,7 +101,6 @@ export default function SectionMap(props: Props) {
         return {
           name: dayName(day),
           date,
-          isToday: date && dayKey(date) === today,
           isPast: date && dayKey(date) < today,
           children: (
             <>

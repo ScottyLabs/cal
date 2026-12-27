@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useCalendar, useSessions } from "~/context/CalendarContext";
 import { useChooseSection } from "../../hooks/useChooseSection";
 import { useHostColor } from "../../hooks/useHostColor";
@@ -21,17 +21,18 @@ import {
   startOf,
   titleOf,
 } from "../../utils/session";
+import { DateMark } from "../calendar/DayNumber";
+import SessionRow from "../calendar/SessionRow";
 import { useSectionName } from "../calendar/useSectionName";
-import { LINK } from "../event/Host";
+import { quietLink } from "../ui/links";
 import Place from "../Place";
 import PlaceMap, { isOnMap } from "../place/PlaceMap";
 import Button from "../ui/Button";
-import Icon, { type IconName } from "../ui/Icon";
+import Fact from "../ui/Fact";
+import Icon from "../ui/Icon";
 import { Skeleton } from "../ui/States";
-import Part from "./Part";
-import DateRow from "./DateRow";
-import More from "./More";
-import { dayLabel } from "./dayLabel";
+import Part from "../ui/Part";
+import More from "../ui/More";
 
 const SHOWN = 6;
 const EXAM_SCHEDULE = "https://www.cmu.edu/hub/docs/final-exams.pdf";
@@ -41,15 +42,6 @@ const choicesOf = ([first, ...others]: Session[], nameOf: (session: Session) => 
   [nameOf(first!), placeText(first!.location), ...others.map(({ section }) => `or ${section}`)]
     .filter(Boolean)
     .join(", ");
-
-function Line({ icon, children }: { icon: IconName; children: ReactNode }) {
-  return (
-    <div className="grid grid-cols-[22px_minmax(0,1fr)] items-start">
-      <Icon name={icon} className="mt-px text-faint" />
-      <div className="min-w-0 break-words text-muted">{children}</div>
-    </div>
-  );
-}
 
 const nearest = (sessions: Session[], to: Session) =>
   [...sessions].sort(
@@ -128,23 +120,18 @@ export default function ClassMeeting({
   return (
     <>
       <div className="mb-4 grid gap-[11px]">
-        <Line icon="clock">
-          <b className="block font-semibold text-ink">{sectionName(session)}</b>
+        <Fact icon="clock" title={sectionName(session)}>
           {formatDay(startOf(session))}, {formatBlockHours(startOf(session), endOf(session))}
-        </Line>
-        <Line icon="pin">
-          <b className="font-semibold text-ink">
-            <Place place={place} isDrawn={isOnMap(place)} />
-          </b>
-        </Line>
+        </Fact>
+        <Fact icon="pin" title={<Place place={place} isDrawn={isOnMap(place)} />} />
         {!going && !isOver && (
-          <Line icon="fit">
+          <Fact icon="fit">
             {overlap ? (
               <span className="text-now">Overlaps {titleOf(overlap)}</span>
             ) : (
               "You're free"
             )}
-          </Line>
+          </Fact>
         )}
       </div>
       {!isOver && going && (
@@ -181,7 +168,11 @@ export default function ClassMeeting({
         </Button>
       )}
       {!isOver && going && !every && left && (
-        <button type="button" className={`${LINK} mt-2`} onClick={() => switchTo(left, session)}>
+        <button
+          type="button"
+          className={`${quietLink} mt-2`}
+          onClick={() => switchTo(left, session)}
+        >
           Back to {sectionName(left)}
         </button>
       )}
@@ -194,7 +185,7 @@ export default function ClassMeeting({
       {isFinal && (
         <p className="mt-2 text-faint">
           Source:{" "}
-          <a href={EXAM_SCHEDULE} target="_blank" rel="noopener noreferrer" className={LINK}>
+          <a href={EXAM_SCHEDULE} target="_blank" rel="noopener noreferrer" className={quietLink}>
             Final exam schedule
           </a>
         </p>
@@ -204,17 +195,22 @@ export default function ClassMeeting({
           <ul className="space-y-[3px]">
             {times
               .slice(0, isAll ? undefined : SHOWN)
-              .map(({ sessions: group, overlap: clash }) => (
-                <DateRow
+              .map(({ sessions: group, overlap: clash }, i) => (
+                <SessionRow
                   key={keyOf(group[0]!)}
-                  session={group[0]!}
-                  label={dayLabel(startOf(group[0]!))}
+                  sessions={group}
+                  when={
+                    <DateMark
+                      date={startOf(group[0]!)}
+                      above={times[i - 1] && startOf(times[i - 1]!.sessions[0]!)}
+                    />
+                  }
                   title={formatBlockHours(startOf(group[0]!), endOf(group[0]!))}
                   overlap={clash}
                   onGo={() => switchTo(group[0]!, going ? session : own)}
                 >
                   {choicesOf(group, sectionName)}
-                </DateRow>
+                </SessionRow>
               ))}
           </ul>
           {!isAll && <More count={times.length - SHOWN} onClick={() => setIsAll(true)} />}

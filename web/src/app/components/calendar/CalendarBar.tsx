@@ -2,14 +2,13 @@ import Link from "next/link";
 import { useOpen } from "../../hooks/useOpen";
 import { PhoneAccount } from "../frame/Account";
 import GlobalSearch from "../search/GlobalSearch";
+import Button, { buttonClass } from "../ui/Button";
 import Icon from "../ui/Icon";
 
 export type View = "day" | "week" | "month";
 const NAMES = { day: "Day", week: "Week", month: "Month" };
 
-export const CONTROL =
-  "flex h-8 flex-shrink-0 items-center justify-center rounded-control px-[11px] font-medium transition-colors hover:bg-fill";
-const SQUARE = `${CONTROL} w-8 !px-0 max-md:h-10 max-md:w-10`;
+const CONTROL = buttonClass({ variant: "quiet", size: "sm" });
 
 type Props = {
   /** "January", and "2027" beside it in gray. */
@@ -33,24 +32,20 @@ function Title({ title: [name, rest] }: Pick<Props, "title">) {
 }
 
 export function Arrows({ view, onStep }: Pick<Props, "view" | "onStep">) {
+  const arrow = "max-md:h-[19px] max-md:w-[19px]";
   return (
     <>
-      <button
-        type="button"
+      <Button
+        variant="quiet"
+        size="icon"
         aria-label={`Previous ${view}`}
-        className={SQUARE}
         onClick={() => onStep(-1)}
       >
-        <Icon name="left" className="max-md:h-[19px] max-md:w-[19px]" />
-      </button>
-      <button
-        type="button"
-        aria-label={`Next ${view}`}
-        className={SQUARE}
-        onClick={() => onStep(1)}
-      >
-        <Icon name="right" className="max-md:h-[19px] max-md:w-[19px]" />
-      </button>
+        <Icon name="left" className={arrow} />
+      </Button>
+      <Button variant="quiet" size="icon" aria-label={`Next ${view}`} onClick={() => onStep(1)}>
+        <Icon name="right" className={arrow} />
+      </Button>
     </>
   );
 }
@@ -88,19 +83,19 @@ export default function CalendarBar(props: Props) {
           className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 rotate-90 text-faint"
         />
       </span>
-      <button type="button" className={`${CONTROL} ${isToday ? "if-roomy" : ""}`} onClick={onToday}>
+      <Button variant="quiet" size="sm" className={isToday ? "if-roomy" : ""} onClick={onToday}>
         Today
-      </button>
+      </Button>
       <Arrows view={view} onStep={onStep} />
-      <button
-        type="button"
+      <Button
+        variant="primary"
         aria-label="Host an event"
-        className="ml-2 h-8 flex-shrink-0 rounded-control bg-ink px-[13px] font-semibold text-surface transition-opacity hover:opacity-85"
+        className="ml-2"
         onClick={() => show({ kind: "draft" })}
       >
         <span className="if-roomy">Host an event</span>
         <Icon name="plus" className="if-tight" />
-      </button>
+      </Button>
     </div>
   );
 }
@@ -121,20 +116,20 @@ export function PhoneBar({ title, view, isToday, onView, onStep, onToday }: Prop
         </button>
       </h1>
       {!isToday && (
-        <button type="button" className={`${CONTROL} max-md:h-10`} onClick={onToday}>
+        <Button variant="quiet" size="sm" onClick={onToday}>
           Today
-        </button>
+        </Button>
       )}
       {view === "month" && <Arrows view={view} onStep={onStep} />}
       <GlobalSearch />
-      <button
-        type="button"
+      <Button
+        variant="quiet"
+        size="icon"
         aria-label="Host an event"
-        className={SQUARE}
         onClick={() => show({ kind: "draft" })}
       >
         <Icon name="plus" size={19} />
-      </button>
+      </Button>
       <PhoneAccount />
     </div>
   );

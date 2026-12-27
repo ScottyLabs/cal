@@ -7,7 +7,7 @@ import { linkIdOf, openOf } from "../../utils/open";
 import { endOf, titleOf } from "../../utils/session";
 import PageLink from "../host/PageLink";
 import PlaceMap from "../place/PlaceMap";
-import Part from "../host/Part";
+import Part from "../ui/Part";
 import FeedbackModal from "../FeedbackModal";
 import Button from "../ui/Button";
 import About from "./About";
@@ -16,7 +16,7 @@ import { AlsoFrom, MoreDates, OtherTimes } from "./Dates";
 import Facts from "./Facts";
 import GuestList from "./GuestList";
 import HostRequest from "./HostRequest";
-import { LINK } from "./Host";
+import { quietLink } from "../ui/links";
 import type { EventData } from "./useEvent";
 import { useShare } from "./useShare";
 
@@ -53,13 +53,13 @@ function Links({ event: { session, page, isHosting }, size }: Props) {
   return (
     <div className="mt-[26px] flex flex-wrap gap-x-4 gap-y-2 max-md:gap-y-4">
       {hasPage(page) && (
-        <a href={page.source_url!} target="_blank" rel="noopener noreferrer" className={LINK}>
+        <a href={page.source_url!} target="_blank" rel="noopener noreferrer" className={quietLink}>
           {page.source_url!.includes("tartanconnect") ? "View on TartanConnect" : "View original"}
         </a>
       )}
       {page.is_linked && <span className="text-faint">From a linked calendar</span>}
       {size === "panel" && !isHosting && (
-        <button type="button" className={LINK} onClick={share}>
+        <button type="button" className={quietLink} onClick={share}>
           {label}
         </button>
       )}
@@ -68,7 +68,7 @@ function Links({ event: { session, page, isHosting }, size }: Props) {
           href={`/events/${linkIdOf({ id: session.event_id, key: session.key })}/print?day=${session.day}`}
           target="_blank"
           rel="noopener noreferrer"
-          className={LINK}
+          className={quietLink}
         >
           Print poster
         </a>
@@ -76,19 +76,19 @@ function Links({ event: { session, page, isHosting }, size }: Props) {
       {page.can_edit && !isHosting && (
         <button
           type="button"
-          className={LINK}
+          className={quietLink}
           onClick={() => void edit(session.event_id, session.day)}
         >
           Edit
         </button>
       )}
       {page.can_edit && (
-        <button type="button" className={LINK} onClick={() => void copy(session.event_id)}>
+        <button type="button" className={quietLink} onClick={() => void copy(session.event_id)}>
           Duplicate
         </button>
       )}
       {isSignedIn && !isHosting && (
-        <button type="button" className={LINK} onClick={() => setReporting(true)}>
+        <button type="button" className={quietLink} onClick={() => setReporting(true)}>
           Report a problem
         </button>
       )}

@@ -2,8 +2,10 @@ import type { ReactNode } from "react";
 import { useAuth } from "~/context/AuthContext";
 import { usePointing } from "@components/calendar/DayList";
 import { fullName } from "@components/calendar/names";
-import DateRow from "@components/host/DateRow";
+import DayRow from "@components/calendar/DayRow";
+import SessionRow from "@components/calendar/SessionRow";
 import Button from "@components/ui/Button";
+import Part from "@components/ui/Part";
 import { BUILDINGS } from "../utils/buildings";
 import { formatStart } from "../utils/calendarUtils";
 import { hostStyle } from "../utils/orgColors";
@@ -11,7 +13,6 @@ import { whereText } from "../utils/places";
 import { endOf, keyOf, startOf, titleOf } from "../utils/session";
 import type { Filter, Listed } from "./days";
 import { counted, type Group, type Placed } from "./onCampus";
-import { EventRow } from "./Row";
 
 /** "Wiegand Gym, until 9 PM" */
 function aboutOf({ session, building }: Placed) {
@@ -24,21 +25,21 @@ function aboutOf({ session, building }: Placed) {
 }
 
 const Rows = ({ events }: { events: Placed[] }) => (
-  <ul className="col-start-2 min-w-0">
+  <ul className="col-start-2 min-w-0 space-y-[3px]">
     {events.map((event) => (
-      <DateRow
+      <SessionRow
         key={keyOf(event.session)}
-        session={event.session}
+        sessions={[event.session]}
         title={event.session.kind === "help" ? fullName([event.session]) : titleOf(event.session)}
         overlap={event.overlap}
       >
         {aboutOf(event)}
-      </DateRow>
+      </SessionRow>
     ))}
   </ul>
 );
 
-const GROUP = "grid grid-cols-[46px_minmax(0,1fr)] border-t border-line py-[5px]";
+const GROUP = "grid grid-cols-[50px_minmax(0,1fr)] border-t border-line py-[5px]";
 
 type Props = {
   /** "7:10 PM" */
@@ -107,14 +108,13 @@ export default function PlaceList(props: Props) {
         </>
       )}
       {allDay.length > 0 && !only && (
-        <div className="mt-6">
-          <h3 className="pb-1.5 text-muted">{isToday ? "Happening now" : "All day"}</h3>
-          <ul className="border-t border-line">
-            {allDay.map((event) => (
-              <EventRow key={keyOf(event.session)} {...event} />
+        <Part title={isToday ? "Happening now" : "All day"}>
+          <ul className="space-y-[3px]">
+            {allDay.map(({ session, overlap }) => (
+              <DayRow key={keyOf(session)} sessions={[session]} time="" overlap={overlap} />
             ))}
           </ul>
-        </div>
+        </Part>
       )}
     </section>
   );

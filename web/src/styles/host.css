@@ -222,16 +222,12 @@ a.week-block:hover,
 }
 
 .week-large .week-day-name {
-  @apply pb-2 text-left leading-5 text-muted;
+  @apply pb-2 text-left;
 }
 
-.week-day-name b {
-  @apply block text-14 font-semibold text-ink;
-}
-
-.week-day-name.is-today,
-.week-day-name.is-today b {
-  @apply font-bold text-now;
+/* No room for its name beside it. */
+.week-large .day-of-week {
+  @apply flex-col gap-0 leading-[13px];
 }
 
 .week-large .week-hour {
@@ -294,12 +290,8 @@ a.week-block:hover,
     column-gap: 5px;
   }
 
-  .week-large .week-day-name {
-    @apply text-13;
-  }
-
-  .week-day-name b {
-    @apply inline text-13;
+  .week-large .day-of-week {
+    @apply flex-row gap-1.5 text-13;
   }
 
   .week-large .week-hour {

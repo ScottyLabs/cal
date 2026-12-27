@@ -2,12 +2,12 @@ import OpenLink from "@components/OpenLink";
 import { ClubLogo } from "@components/host/HostMark";
 import Poster from "@components/event/Poster";
 import PosterText from "@components/event/PosterText";
-import { posterOf } from "@components/event/times";
+import { lastDayOf, posterOf } from "@components/event/times";
 import { formatBlockHours, formatDay } from "../utils/calendarUtils";
 import { openOf } from "../utils/open";
 import { endOf, hasHours, hostNames, startOf } from "../utils/session";
 import type { Listed } from "./days";
-import { lastDayOf, Overlaps, Said } from "./Row";
+import { Overlaps, Said } from "./Row";
 
 export default function EventPoster({ session, overlap }: Listed) {
   const { title, host, host_id, logo } = session;

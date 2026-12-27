@@ -239,8 +239,8 @@ it("says how many fit on a page, in the week it is", async () => {
   await waitFor(() => expect(screen.getByText("3 of 4 fit your schedule")).toBeInTheDocument());
   expect(screen.getByText("2 of 2 fit your schedule")).toBeInTheDocument();
   expect(screen.getByText("Lec 2", { selector: "strong" })).toBeInTheDocument();
-  expect(screen.getByText("Wed").textContent).toBe("Wed 13");
-  expect(screen.getByText("Wed")).toHaveClass("is-today");
+  expect(screen.getByText("Wed").parentElement).toHaveTextContent("13Wed");
+  expect(screen.getByText("Wed").parentElement).toHaveClass("text-now");
 });
 
 it("offers a section whose time is not known yet", async () => {

@@ -52,7 +52,7 @@ const answer = (...updates: Update[]) =>
   vi.mocked(fetchUpdates).mockResolvedValue({ at: AT, updates });
 const show = () => render(<DayPanel />, { wrapper: Providers });
 const rows = async () => {
-  const part = (await screen.findByRole("heading", { name: "Updates" })).parentElement!;
+  const part = (await screen.findByRole("heading", { name: "Updates" })).closest("section")!;
   return within(part).getAllByRole("listitem");
 };
 

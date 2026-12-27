@@ -1,15 +1,16 @@
-import { useId, useState } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useCalendar } from "~/context/CalendarContext";
 import { useDraft } from "~/context/DraftContext";
 import type { EventType } from "../../types/EventType";
 import { tooOften } from "../../utils/api/api";
 import { deleteEvent } from "../../utils/api/events";
-import { onlyOn, people } from "../../utils/dates";
+import { people } from "../../utils/dates";
 import { sourceOf } from "../../utils/event";
 import FormModal from "../FormModal";
-import { LINK } from "./Host";
+import { quietLink } from "../ui/links";
 import HostMessage from "./HostMessage";
+import WhichDates from "./WhichDates";
 
 /** Takes the event down, or some of its dates. When people go to it that is canceling, and they hear of it. */
 export default function CancelEvent({ event }: { event: EventType }) {
@@ -20,14 +21,13 @@ export default function CancelEvent({ event }: { event: EventType }) {
   const { done } = useDraft();
   const { refresh } = useCalendar();
   const router = useRouter();
-  const name = useId();
   const count = only ? tells.date : tells.later;
   const verb = count > 0 ? "Cancel" : "Delete";
   const source = sourceOf(event);
 
   return (
     <p className="mt-4">
-      <button type="button" className={`${LINK} max-md:h-9`} onClick={() => setIsAsking(true)}>
+      <button type="button" className={`${quietLink} max-md:h-9`} onClick={() => setIsAsking(true)}>
         {tells.later > 0 ? "Cancel event" : "Delete event"}
       </button>
       {isAsking && (
@@ -50,25 +50,7 @@ export default function CancelEvent({ event }: { event: EventType }) {
             router.replace("/");
           }}
         >
-          {day && (
-            <div role="radiogroup" aria-label="Which dates" className="grid gap-2">
-              {[true, false].map((one) => (
-                <label
-                  key={String(one)}
-                  className="flex cursor-pointer items-center gap-2.5 rounded-control px-4 py-3 font-semibold shadow-outline has-[:checked]:shadow-[inset_0_0_0_1.5px_rgb(var(--ink))]"
-                >
-                  <input
-                    type="radio"
-                    name={name}
-                    className="h-4 w-4 flex-shrink-0 accent-ink"
-                    checked={only === one}
-                    onChange={() => setOnly(one)}
-                  />
-                  {one ? onlyOn(day) : "This and all later dates"}
-                </label>
-              ))}
-            </div>
-          )}
+          {day && <WhichDates day={day} only={only} onChange={setOnly} />}
           {count > 0 ? (
             <>
               <p className="text-muted">

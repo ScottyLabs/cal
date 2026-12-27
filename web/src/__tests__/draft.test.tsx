@@ -126,10 +126,17 @@ async function edit(changes: Partial<EventType> = {}) {
   await screen.findByRole("button", { name: "Save" });
 }
 
+/** Chooses which dates a change is for, and saves it. */
+async function saveFor(dates: RegExp) {
+  const dialog = within(await screen.findByRole("dialog", { name: "Save changes?" }));
+  fireEvent.click(dialog.getByRole("radio", { name: dates }));
+  fireEvent.click(dialog.getByRole("button", { name: "Save" }));
+}
+
 /** Of an event that repeats. */
 async function saveLater() {
   click("Save");
-  fireEvent.click(await screen.findByRole("button", { name: /^This and all later dates/ }));
+  await saveFor(/^This and all later dates/);
   await waitFor(() => expect(updateEvent).toHaveBeenCalled());
 }
 
@@ -668,10 +675,9 @@ describe("one date of a series", () => {
   const LATER = { from: "2027-01-14", only: false };
   const dialog = async (name: string) => within(await screen.findByRole("dialog", { name }));
   const choices = async () =>
-    (await dialog("Save changes to"))
-      .getAllByRole("button")
-      .filter((one) => /^(Only|This)/.test(one.textContent))
-      .map((one) => one.textContent);
+    (await dialog("Save changes?"))
+      .getAllByRole("radio")
+      .map((one) => one.closest("label")!.textContent);
   const write = (message: string) =>
     fireEvent.change(screen.getByRole("textbox", { name: /message/i }), {
       target: { value: message },
@@ -698,7 +704,7 @@ describe("one date of a series", () => {
     expect(updateEvent).not.toHaveBeenCalled();
     expect(screen.getByLabelText("40 people will be notified. Add a message:")).toBeInTheDocument();
     write("The kitchen opens later. ");
-    click(/^Only Thursday/);
+    await saveFor(/^Only Thursday/);
     await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/events/1?day=2027-01-14"));
     expect(updated()).toEqual({
       start_datetime: "2027-01-15T01:00:00.000Z",
@@ -720,20 +726,19 @@ describe("one date of a series", () => {
     ]);
     // Nobody goes, so there is nobody to tell.
     expect(screen.queryByRole("textbox", { name: /message/i })).not.toBeInTheDocument();
-    click(/^This and all later/);
+    await saveFor(/^This and all later/);
     await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/events/8?day=2027-01-14"));
     expect(updated()).toEqual({ title: "Hackathon", location: "Rangos", dates: LATER });
   });
 
-  it("says for each choice how many hear of it, when that is not the same", async () => {
+  it("says how many hear of the choice", async () => {
     await edit({ recurrence_rule: onThursdays, tells: { date: 1, later: 12 } });
     type("Location", "Rangos");
     click("Save");
-    expect(await choices()).toEqual([
-      "Only Thursday, January 14Rangos instead of DH 1212. 1 person will be notified.",
-      "This and all later datesRangos instead of DH 1212. 12 people will be notified.",
-    ]);
-    expect(screen.getByLabelText("Add a message:")).toBeInTheDocument();
+    await choices();
+    expect(screen.getByLabelText("1 person will be notified. Add a message:")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("radio", { name: /^This and all later/ }));
+    expect(screen.getByLabelText("12 people will be notified. Add a message:")).toBeInTheDocument();
   });
 
   it("does not ask for a message when nobody hears of the change", async () => {
@@ -751,8 +756,8 @@ describe("one date of a series", () => {
     toggle(/^Only people with the link/);
     click("Save");
     await choices();
-    expect(screen.getByRole("button", { name: /^Only Thursday/ })).toBeDisabled();
-    click(/^This and all later/);
+    expect(screen.getByRole("radio", { name: /^Only Thursday/ })).toBeDisabled();
+    await saveFor(/^This and all later/);
     await waitFor(() => expect(updateEvent).toHaveBeenCalled());
     expect(updated()).toEqual({ location: "Rangos", is_listed: false, dates: LATER });
   });
@@ -762,11 +767,11 @@ describe("one date of a series", () => {
     await edit({ recurrence_rule: onThursdays });
     type("Location", "Rangos");
     click("Save");
-    fireEvent.click((await dialog("Save changes to")).getByRole("button", { name: "Cancel" }));
+    fireEvent.click((await dialog("Save changes?")).getByRole("button", { name: "Cancel" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     expect(updateEvent).not.toHaveBeenCalled();
     click("Save");
-    fireEvent.click(await screen.findByRole("button", { name: /^Only Thursday/ }));
+    await saveFor(/^Only Thursday/);
     expect(await screen.findByRole("alert")).toHaveTextContent(/already has a date on that day/);
     expect(field("Location")).toHaveValue("Rangos");
   });

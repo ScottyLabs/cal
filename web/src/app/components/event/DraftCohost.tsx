@@ -9,7 +9,7 @@ import Modal from "../Modal";
 import Field, { inputClass } from "../ui/Field";
 import { LoadError } from "../ui/States";
 import { HostName } from "./DraftHosts";
-import { LINK } from "./Host";
+import { quietLink } from "../ui/links";
 
 /** Asks them, or takes the one that was there off. */
 export const saveCohost = (eventId: number, cohost?: Cohost | null) => {
@@ -114,7 +114,7 @@ export default function DraftCohost({ value, hostId, onChange }: Props) {
   const [isChoosing, setIsChoosing] = useState(false);
   if (value) {
     return (
-      <p className="mt-1.5 flex min-h-[30px] items-center gap-[7px]">
+      <p className="mt-1.5 flex min-h-8 items-center gap-[7px]">
         <span className="text-muted">with</span>
         <span className="flex min-w-0 items-center gap-[7px] font-semibold">
           {value.id === undefined ? value.name : <HostName id={value.id} name={value.name} />}
@@ -123,7 +123,7 @@ export default function DraftCohost({ value, hostId, onChange }: Props) {
         <button
           type="button"
           aria-label={`Remove ${value.name}`}
-          className={`${LINK} ml-auto flex-shrink-0`}
+          className={`${quietLink} ml-auto flex-shrink-0`}
           onClick={() => onChange(null)}
         >
           Remove
@@ -134,7 +134,7 @@ export default function DraftCohost({ value, hostId, onChange }: Props) {
   return (
     <>
       <p className="mt-1.5">
-        <button type="button" className={LINK} onClick={() => setIsChoosing(true)}>
+        <button type="button" className={quietLink} onClick={() => setIsChoosing(true)}>
           Add co-host
         </button>
       </p>

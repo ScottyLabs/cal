@@ -7,6 +7,7 @@ import { coursePath } from "../utils/api/organizations";
 import type { HostKind } from "../utils/types";
 import FormModal from "./FormModal";
 import Field, { inputClass } from "./ui/Field";
+import { textLink } from "./ui/links";
 
 type Props = {
   /** Who to run. Without it, the dialog adds a club. */
@@ -31,7 +32,7 @@ export default function ClaimDialog({ host, suggestion = "", onSent, onClose }: 
         {error}.{" "}
         <Link
           href={org.type === "COURSE" ? coursePath(org.name) : `/clubs/${org.id}`}
-          className="underline underline-offset-2"
+          className={textLink}
           onClick={onClose}
         >
           View page

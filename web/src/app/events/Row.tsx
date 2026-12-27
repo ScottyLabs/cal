@@ -1,14 +1,14 @@
-import type { ReactNode } from "react";
-import OpenLink from "@components/OpenLink";
 import { courseNumber, helpName } from "@components/calendar/names";
+import { lastDayOf } from "@components/event/times";
 import { ClubLogo, CourseNumber } from "@components/host/HostMark";
-import { formatBlockHours, formatDay } from "../utils/calendarUtils";
+import Row from "@components/ui/Row";
+import { formatBlockHours } from "../utils/calendarUtils";
 import { openOf } from "../utils/open";
 import { belongsTo, endOf, hasHours, nameOf, type Session, startOf } from "../utils/session";
 import type { Help, Listed } from "./days";
 
 export const ROWS =
-  "mb-[18px] grid grid-cols-[repeat(auto-fill,minmax(min(100%,210px),1fr))] gap-x-[22px] last:mb-0 max-md:grid-cols-1";
+  "mb-[18px] grid grid-cols-[repeat(auto-fill,minmax(min(100%,210px),1fr))] gap-x-[22px] last:mb-0 max-md:grid-cols-1 [&>li]:border-b [&>li]:border-line";
 
 /** What the person said to it, if anything. */
 export function Said({ session: { going, waiting } }: { session: Session }) {
@@ -24,38 +24,21 @@ export const Overlaps = ({ session }: { session: Session }) => (
   <span className="block text-now">Overlaps {nameOf(session)}</span>
 );
 
-/** Of an event that is not over on the day it starts. */
-export function lastDayOf(session: Session) {
-  const last = formatDay(new Date(endOf(session).getTime() - 1));
-  return !hasHours(session) && last !== formatDay(startOf(session)) ? last : undefined;
-}
-
-type RowProps = { session: Session; mark?: ReactNode; children: ReactNode };
-
-function Row({ session, mark, children }: RowProps) {
-  return (
-    <li className="border-b border-line">
-      <OpenLink
-        to={openOf(session)}
-        className="flex h-full items-center gap-[11px] rounded py-[7px] text-13 leading-[15px] text-muted hover:text-ink"
-      >
-        {mark}
-        <span className="min-w-0">{children}</span>
-      </OpenLink>
-    </li>
-  );
-}
-
 /** "15-122", "Office hours, 5 - 7 PM" */
 export function HelpRow({ session, more }: Help) {
   return (
-    <Row session={session}>
-      <CourseNumber
-        id={belongsTo(session)}
-        number={courseNumber(session)}
-        size={17}
-        className="block"
-      />
+    <Row
+      isFlush
+      to={openOf(session)}
+      title={
+        <CourseNumber
+          id={belongsTo(session)}
+          number={courseNumber(session)}
+          size={17}
+          className="block"
+        />
+      }
+    >
       <Said session={session} />
       {helpName([session])}, {formatBlockHours(startOf(session), endOf(session))}
       {more > 0 && `, ${more} more`}
@@ -65,13 +48,15 @@ export function HelpRow({ session, more }: Help) {
 
 /** An event without its poster. */
 export function EventRow({ session, overlap }: Listed) {
+  const { title, host_id, host, logo } = session;
   const lastDay = lastDayOf(session);
   return (
     <Row
-      session={session}
-      mark={<ClubLogo id={session.host_id} name={session.host} logo={session.logo} size={28} />}
+      isFlush
+      to={openOf(session)}
+      mark={<ClubLogo id={host_id} name={host} logo={logo} size={30} />}
+      title={<span className="line-clamp-2">{title}</span>}
     >
-      <span className="line-clamp-2 font-semibold text-ink">{session.title}</span>
       <Said session={session} />
       {hasHours(session) && formatBlockHours(startOf(session), endOf(session))}
       {!hasHours(session) && (lastDay ? `Until ${lastDay}` : "All day")}

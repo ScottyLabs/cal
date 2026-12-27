@@ -3,8 +3,8 @@ import type { Size } from "./HostWeek";
 
 type Props = { size: Size; label: string; children: ReactNode };
 
-/** A line of the key under a map, or a block of the column beside a large week. */
-export default function Fact({ size, label, children }: Props) {
+/** Something about a course under its name: a line of the key below a map, or a block of the column beside a large week. */
+export default function LabeledFact({ size, label, children }: Props) {
   if (size === "page") {
     return (
       <section>

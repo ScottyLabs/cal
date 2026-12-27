@@ -129,7 +129,7 @@ export default function Sidebar() {
             key={href}
             href={hrefFrom(pathname, href)}
             aria-current={placeOf(pathname) === href ? "page" : undefined}
-            className="flex h-[31px] items-center gap-2.5 rounded-control text-14 font-medium text-muted hover:text-ink aria-[current=page]:font-semibold aria-[current=page]:text-ink"
+            className="flex h-8 items-center gap-2.5 rounded-control text-14 font-medium text-muted hover:text-ink aria-[current=page]:font-semibold aria-[current=page]:text-ink"
           >
             <Icon name={icon} strokeWidth={placeOf(pathname) === href ? 2 : 1.5} />
             {label}

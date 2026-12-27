@@ -99,7 +99,11 @@ const list = () =>
     heading.getAttribute("aria-label") ?? heading.textContent,
     ...within(heading.parentElement!)
       .queryAllByRole("link")
-      .map((link) => link.querySelector(":scope > span:last-child")!.textContent),
+      .map((link) =>
+        [...link.querySelectorAll(":scope > span:not([aria-hidden])")]
+          .map((line) => line.textContent)
+          .join(""),
+      ),
   ]);
 const row = async (text: RegExp) =>
   (await screen.findByRole("link", { name: text })).closest("li")!;

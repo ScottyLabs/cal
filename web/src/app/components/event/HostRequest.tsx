@@ -1,51 +1,25 @@
-import { useState } from "react";
-import { useCalendar } from "~/context/CalendarContext";
-import { useToast } from "~/context/ToastContext";
 import { acceptHosting, removeHost } from "../../utils/api/events";
 import type { EventPage } from "../../utils/types";
-import Button from "../ui/Button";
+import YesOrNo from "../YesOrNo";
 
 type Props = { page: EventPage & { asked: NonNullable<EventPage["asked"]> } };
 
 /** Another host was asked to hold it too. Its people answer here. */
-export default function HostRequest({ page: { id, host, asked } }: Props) {
-  const { refresh } = useCalendar();
-  const toast = useToast();
-  const [isBusy, setIsBusy] = useState(false);
+export default function HostRequest({ page: { id, title, host, asked } }: Props) {
   if (!asked.can_answer) {
     return <p className="mt-4 text-muted">Waiting for {asked.name} to accept</p>;
   }
-
-  const answer = async (send: (eventId: number) => Promise<unknown>) => {
-    setIsBusy(true);
-    try {
-      await send(id);
-      refresh();
-    } catch (error) {
-      console.error("Failed to answer who hosts", id, error);
-      toast({ message: "Couldn't save your response. Try again." });
-    }
-    setIsBusy(false);
-  };
   return (
     <section aria-label="Co-host invite" className="mt-4 border-y border-line py-3">
-      <p>
+      <p className="mb-2">
         <b className="font-semibold">{host.name}</b> invited{" "}
         {asked.kind === "person" ? "you" : asked.name} to co-host this event.
       </p>
-      <div className="mt-2.5 flex gap-2 max-md:[&>*]:flex-1">
-        <Button
-          size="sm"
-          variant="primary"
-          disabled={isBusy}
-          onClick={() => void answer(acceptHosting)}
-        >
-          Accept
-        </Button>
-        <Button size="sm" disabled={isBusy} onClick={() => void answer(removeHost)}>
-          Decline
-        </Button>
-      </div>
+      <YesOrNo
+        yes="Accept"
+        about={`co-hosting ${title}`}
+        onAnswer={(isYes) => (isYes ? acceptHosting : removeHost)(id)}
+      />
     </section>
   );
 }
