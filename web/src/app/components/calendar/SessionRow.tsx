@@ -30,10 +30,13 @@ type Props = {
   onGo?: () => void;
   /** Off where the calendar would not show it afterwards. */
   canGo?: boolean;
+  /** On a day, which looks like the calendar: what is filled has no "Going". The keyboard keeps its place, and a way back. */
+  isOnDay?: boolean;
 };
 
 /** Something at a time, in any list: filled when the person goes. Pointing at it shows it on the calendar. */
-export default function SessionRow({ sessions, name, overlap, onGo, canGo = true, ...row }: Props) {
+export default function SessionRow(props: Props) {
+  const { sessions, name, overlap, onGo, canGo = true, isOnDay, ...row } = props;
   const { point, pointed, selected } = useCalendar();
   const colorOf = useHostColor();
   const session = sessions[0]!;
@@ -61,8 +64,7 @@ export default function SessionRow({ sessions, name, overlap, onGo, canGo = true
         canGo &&
         !canceled &&
         endOf(session) > campusNow() && (
-          // What the person goes to says so by its color. The keyboard keeps its place, and a way back.
-          <span className={going ? "sr-only focus-within:not-sr-only" : "contents"}>
+          <span className={going && isOnDay ? "sr-only focus-within:not-sr-only" : "contents"}>
             <GoButton
               session={session}
               name={name ?? (typeof title === "string" ? title : titleOf(session))}

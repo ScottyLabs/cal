@@ -55,6 +55,7 @@ export default function DayRow({ sessions, time, isSameTime, overlap }: Props) {
       name={isCourse ? fullName(sessions) : session.title}
       to={sessions.length > 1 ? { kind: "course", number } : openOf(session)}
       overlap={overlap}
+      isOnDay
       canGo={sessions.length === 1 && (kind === "help" || kind === "event")}
     >
       {about && <span className="block">{about.charAt(0).toUpperCase() + about.slice(1)}</span>}
