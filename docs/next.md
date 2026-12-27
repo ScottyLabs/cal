@@ -200,8 +200,7 @@ Any event can be printed: its poster on a full page, with a QR code that leads t
 
 ## 13. Find a time
 
-![Everyone's free time, and the best times](images/next-find-time.png)
-![In the form, and what someone sees who gets the link](images/next-find-time-steps.png)
+![Everyone's free time, and the best times](images/next-find-time.png) ![In the form, and what someone sees who gets the link](images/next-find-time-steps.png)
 
 **What people get.** When2meet that already knows your classes. Someone hosts an event, and in place of a time chooses "Find a time": how long, between which days and hours. They get a link. Whoever opens it finds their classes filled in, drags over other times that don't work, and is done. The page shows when everyone is free, as ink: the more people, the deeper. The host chooses a time, and it is an event like any other, on the calendar of everyone who answered.
 
