@@ -5,6 +5,9 @@ import { CoursesClubsResponse } from "../types";
 export const getSchedule = (id?: number) =>
   apiGet<CoursesClubsResponse>("/schedule", { params: { schedule_id: id } });
 
+/** They finished or skipped it, so nobody asks again. */
+export const finishSetup = (scheduleId: number) => apiDelete(`/schedules/${scheduleId}/setup`);
+
 export type ScheduleName = { id: number; name: string };
 
 /** One for each semester, newest first. */

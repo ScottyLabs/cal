@@ -15,7 +15,7 @@ import { useHasPanel } from "../hooks/useIsMobile";
 import { useOpen } from "../hooks/useOpen";
 import { useRemembered } from "../hooks/useRemembered";
 import { isMapView } from "../utils/open";
-import { useSetupStep } from "../utils/setup";
+import { useSetup } from "../utils/setup";
 import { type Filter, FILTERS, KIND_FILTERS } from "./days";
 import EventDays from "./EventDays";
 import MapView from "./MapView";
@@ -39,7 +39,7 @@ export default function EventsPage() {
   const { day } = useCalendar();
   const [aside, setAside] = useState<HTMLElement | null>(null);
   // What is open takes the place of what is on.
-  const step = useSetupStep();
+  const { step } = useSetup();
   const hasPanel = useHasPanel();
   const hasAside = hasPanel && isMap && !open && !step;
 

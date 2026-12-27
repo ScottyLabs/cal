@@ -11,7 +11,7 @@ import { useOpen } from "../../hooks/useOpen";
 import { useRemembered } from "../../hooks/useRemembered";
 import { dayName, formatDay, formatMonthDay, periodTitle } from "../../utils/calendarUtils";
 import { addDays, dayKey, daysFrom, fromKey, monthStart, startOfWeek } from "../../utils/days";
-import { useIsFilling } from "../../utils/setup";
+import { useIsFilling, useSetup } from "../../utils/setup";
 import { onMainCampus } from "../../utils/sections";
 import { endOf, isHeldBy, isVisible, keyOf, type Session, startOf } from "../../utils/session";
 import { LoadError } from "../ui/States";
@@ -69,7 +69,8 @@ function useDayInAddress(day: string) {
 /** The person's week, a day in order of time on phones, or a month. */
 export default function Calendar() {
   const { day: inView, goTo, host, selected } = useCalendar();
-  const { followed } = useSchedule();
+  const { followed, courses, loading: isStarting } = useSchedule();
+  const { step: setupStep, go: setUp } = useSetup();
   const { updates } = useUpdates();
   const { open, close } = useOpen();
   const isPhone = useIsMobile();
@@ -175,7 +176,7 @@ export default function Calendar() {
     );
   }
 
-  const nothing = isEmpty && !loading && !failed && (
+  const nothing = isEmpty && !loading && !isStarting && !failed && (
     <p className="mx-auto w-fit rounded-control bg-surface px-3 py-2 text-muted">
       No events this {isList ? "week" : view}
       {nextClass && (
@@ -185,6 +186,15 @@ export default function Calendar() {
           onClick={() => goTo(nextClass)}
         >
           Classes start {formatDay(nextClass)}
+        </button>
+      )}
+      {courses.length === 0 && !setupStep && (
+        <button
+          type="button"
+          className="ml-2 font-semibold text-ink underline underline-offset-2"
+          onClick={() => setUp("add")}
+        >
+          Add your courses
         </button>
       )}
     </p>

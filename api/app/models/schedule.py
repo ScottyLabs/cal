@@ -63,21 +63,25 @@ def list_schedules(db, user: User) -> list[Schedule]:
     return _mine(db, user).all()
 
 
-def current_schedule(db, user: User) -> tuple[Schedule, bool]:
-    """That of this semester, and whether it is new. It is made when it is first asked for: with what goes on from the one before."""
+def current_schedule(db, user: User) -> Schedule:
+    """That of this semester. It is made when it is first asked for: with what goes on from the one before."""
     semester = this_semester()
     of_now = _mine(db, user).options(WITH_HOSTS).filter(Schedule.semester == semester)
     if schedule := of_now.first():
-        return schedule, False
+        return schedule
     starts_to_write(db)
     # Two tabs can both ask for it.
     db.get(User, user.id, with_for_update={"key_share": True})
     if schedule := of_now.first():
-        return schedule, False
+        return schedule
 
     before = find_schedule(db, user)
     schedule = Schedule(
-        user_id=user.id, semester=semester, name=term_name(semester), schedule_orgs=[]
+        user_id=user.id,
+        semester=semester,
+        name=term_name(semester),
+        schedule_orgs=[],
+        setup="term" if before and before.schedule_orgs else "first",
     )
     db.add(schedule)
     db.flush()
@@ -93,4 +97,4 @@ def current_schedule(db, user: User) -> tuple[Schedule, bool]:
         schedule.feed_token = token
     db.commit()
     db.expire_all()
-    return find_schedule(db, user, schedule.id) or schedule, True
+    return find_schedule(db, user, schedule.id) or schedule

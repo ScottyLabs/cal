@@ -293,8 +293,8 @@ export type CoursesClubsResponse = {
   schedule_id?: number;
   /** "Spring 2027" */
   name?: string;
-  /** It was made just now, because the semester or the person is new. */
-  is_new?: boolean;
+  /** What to ask the person: all of setup, or the courses of a new semester. */
+  setup?: "first" | "term" | null;
 };
 
 /** What an import from a calendar link would add. */

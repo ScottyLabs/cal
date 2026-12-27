@@ -128,7 +128,7 @@ def sync():
     with one_sync(db, me().id):
         # The sync before may have made the calendar.
         user = db.get_one(User, me().id, populate_existing=True)
-        schedule, _ = current_schedule(db, user)
+        schedule = current_schedule(db, user)
         try:
             counts = sync_google_calendar(db, creds, user, schedule_going(db, schedule))
         finally:

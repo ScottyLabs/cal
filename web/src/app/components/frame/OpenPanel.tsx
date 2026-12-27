@@ -2,7 +2,7 @@
 
 import { useOpen } from "../../hooks/useOpen";
 import { useIsMobile } from "../../hooks/useIsMobile";
-import { useSetupStep } from "../../utils/setup";
+import { useSetup } from "../../utils/setup";
 import { toParam } from "../../utils/open";
 import DayPanel from "../calendar/DayPanel";
 import FreePanel from "../calendar/FreePanel";
@@ -19,7 +19,7 @@ import Panel from "./Panel";
 export default function OpenPanel() {
   const { open } = useOpen();
   const isMobile = useIsMobile();
-  const step = useSetupStep();
+  const { step } = useSetup();
 
   if (!open) {
     if (isMobile) return null;

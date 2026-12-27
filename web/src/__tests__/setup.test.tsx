@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import Frame from "../app/components/frame/Frame";
 import { memory } from "../app/hooks/useRemembered";
@@ -82,8 +82,8 @@ const directory = [
 ];
 
 let added: number[];
-/** The API makes the schedule of a semester when it is first asked for it. */
-let isNew: boolean;
+/** What the account still asks, until there are classes. */
+let asks: "first" | "term" | null;
 
 function InView() {
   const { day, host } = useCalendar();
@@ -119,7 +119,7 @@ const inView = (what: "Day" | "Host") => screen.getByRole("status", { name: what
 beforeEach(() => {
   vi.stubEnv("TZ", "America/New_York");
   vi.useFakeTimers({ now: new Date(`${TODAY}T17:00:00Z`), toFake: ["Date"] });
-  localStorage.clear();
+  sessionStorage.clear();
   memory.clear();
   vi.spyOn(console, "error").mockImplementation(() => undefined);
   added = [];
@@ -129,6 +129,7 @@ beforeEach(() => {
     return Promise.resolve({ data: {} });
   });
   vi.spyOn(api, "delete").mockImplementation((path) => {
+    if (path === "/schedules/5/setup") asks = null;
     added = added.filter((id) => id !== orgOf(path));
     return Promise.resolve({ data: {} });
   });
@@ -144,17 +145,17 @@ beforeEach(() => {
         }[path] ?? [],
     }),
   );
-  isNew = true;
+  asks = "first";
   vi.mocked(getSchedule)
     .mockReset()
     .mockImplementation(() => {
-      const is_new = isNew;
-      isNew = false;
+      const courses = added.flatMap((org) => offered.filter(({ org_id }) => org_id === org));
+      const hasClasses = courses.some(({ terms }) => terms.some(({ chosen }) => chosen.length > 0));
       return Promise.resolve({
         schedule_id: 5,
         name: "Spring 2027",
-        is_new,
-        courses: added.flatMap((org) => offered.filter(({ org_id }) => org_id === org)),
+        setup: hasClasses ? null : asks,
+        courses,
         clubs: directory
           .filter((listed) => added.includes(listed.id))
           .map(({ id: org_id, name, logo }) => ({ org_id, name, logo })),
@@ -176,27 +177,42 @@ const add = async (number: string) => {
   await screen.findByRole("button", { name: `Remove ${number}` });
 };
 
-it("never shows for someone who has a schedule, even an empty one", async () => {
-  isNew = false;
-  show();
+/** The same person on another device. */
+const elsewhere = () => {
+  sessionStorage.clear();
+  return show();
+};
+const isQuiet = async () => {
+  const { unmount } = elsewhere();
   await screen.findByRole("button", { name: "Schedule: Spring 2027" });
   await isOver();
+  unmount();
+};
+
+it("is there on every device until there are classes, which do not end it here", async () => {
+  await start();
+  await add("15-122");
+  cleanup();
+  elsewhere();
+  await heading("Add your courses");
+  await add("99-101");
+  press("Next");
+  press("Continue anyway");
+  await heading("Follow clubs");
+  cleanup();
+  await isQuiet();
 });
 
 it("stays away once skipped", async () => {
-  const { unmount } = show();
-  await heading("Add your courses");
+  await start();
   press("Skip setup");
   await isOver();
-  unmount();
-
-  show();
-  await screen.findByRole("button", { name: "Schedule: Spring 2027" });
-  await isOver();
+  cleanup();
+  await isQuiet();
 });
 
 it("asks someone who comes back in a new semester only for their courses", async () => {
-  added = [100];
+  [added, asks] = [[100], "term"];
   show();
   await heading("Add your courses");
   expect(screen.queryByText(/^Step/)).not.toBeInTheDocument();

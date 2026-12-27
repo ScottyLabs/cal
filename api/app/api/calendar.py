@@ -242,7 +242,7 @@ def put_going():
     db.get(User, me().id, with_for_update={"key_share": True})
     schedule_id = data.get("schedule_id")
     if schedule_id is None:
-        schedule, _ = current_schedule(db, me())
+        schedule = current_schedule(db, me())
     elif not (schedule := find_schedule(db, me(), schedule_id)):
         abort(404, "Schedule not found")
     ids = {change["event_id"] for change in changes}

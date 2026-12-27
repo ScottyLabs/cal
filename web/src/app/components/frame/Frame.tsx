@@ -5,7 +5,7 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { useIsMobile } from "../../hooks/useIsMobile";
 import { useOpen } from "../../hooks/useOpen";
 import { isMapView, isPlanPath, isScreenPath } from "../../utils/open";
-import { useSetupStep } from "../../utils/setup";
+import { useSetup } from "../../utils/setup";
 import Setup from "../Setup";
 import { AccountProvider } from "./Account";
 import OpenPanel from "./OpenPanel";
@@ -18,7 +18,7 @@ export default function Frame({ children }: { children: ReactNode }) {
   const isMobile = useIsMobile();
   const pathname = usePathname();
   const isPlan = isPlanPath(pathname);
-  const step = useSetupStep();
+  const { step } = useSetup();
   const isCovered = !!open && !isWide;
   const isMap = isMapView(pathname, useSearchParams());
   const hasPanel = isWide ? isPlan && !!step : !isMap || !!open || !!step;
