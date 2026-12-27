@@ -237,6 +237,10 @@ class User(Base):
     fname: Mapped[Optional[str]] = mapped_column(Text)
     lname: Mapped[Optional[str]] = mapped_column(Text)
     calendar_id: Mapped[Optional[str]] = mapped_column(Text)
+    # Set while their Google calendar is written, see one_sync.
+    syncing_since: Mapped[Optional[datetime.datetime]] = mapped_column(
+        DateTime(True), deferred=True
+    )
     # The emails that someone can turn off, see SWITCHES: what they go to tomorrow, their week, and how many come to what they host.
     email_reminders: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
     email_week: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))

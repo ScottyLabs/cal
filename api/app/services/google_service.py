@@ -3,9 +3,11 @@ import hashlib
 import json
 import logging
 from collections import defaultdict
+from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import datetime, time, timedelta, timezone
 from functools import partial
+from time import sleep
 from zoneinfo import ZoneInfo
 
 import requests
@@ -16,7 +18,7 @@ from google.oauth2.credentials import Credentials
 from google_auth_oauthlib.flow import Flow
 from googleapiclient.discovery import build
 from googleapiclient.errors import HttpError
-from sqlalchemy import select
+from sqlalchemy import or_, select, update
 from sqlalchemy.orm import selectinload
 
 from app.models.going import Going, day_of, going_occurrences
@@ -26,7 +28,13 @@ from app.models.google_event import (
     last_ends,
     save_google_event,
 )
-from app.models.models import Event, EventOccurrence, RecurrenceRule, SyncedEvent
+from app.models.models import (
+    Event,
+    EventOccurrence,
+    RecurrenceRule,
+    SyncedEvent,
+    User,
+)
 from app.models.recurrence_rule import get_rrule_from_db_rule
 from app.models.schedule_sections import for_other_calendars
 from app.models.user import update_user_calendar_id
@@ -333,17 +341,54 @@ class Change:
     row: SyncedEvent | None
 
 
+# A sync that takes longer was cut off, for example by a deploy.
+LONGEST_SYNC = timedelta(minutes=2)
+
+
+@contextmanager
+def one_sync(db, user_id: int):
+    """One after the other for each person, because two at once would add the same events. Not with a lock, which would keep a transaction open while Google answers."""
+    mine = User.id == user_id
+    while True:
+        since = datetime.now(timezone.utc)
+        is_free = or_(
+            User.syncing_since.is_(None), User.syncing_since < since - LONGEST_SYNC
+        )
+        began = db.execute(
+            update(User).where(mine, is_free).values(syncing_since=since),
+            execution_options={"synchronize_session": False},
+        )
+        db.commit()
+        if began.rowcount:
+            break
+        sleep(0.5)
+    try:
+        yield
+    finally:
+        db.rollback()
+        db.execute(
+            update(User)
+            .where(mine, User.syncing_since == since)
+            .values(syncing_since=None),
+            execution_options={"synchronize_session": False},
+        )
+        db.commit()
+
+
 def sync_google_calendar(db, credentials, user, going: Going) -> dict[str, int]:
     """Makes the CMUCal calendar equal to what the student goes to, except for what ended before today.
 
-    The caller locks the user, and commits also when this raises, so that what Google already did is remembered.
+    Call it in one_sync. The caller commits also when this raises, so that what Google already did is remembered.
     """
     service = build_calendar_service(credentials)
+    copies = google_copies(db, going)
+    db.commit()
     in_google = user.calendar_id and _events_in_calendar(service, user.calendar_id)
     if in_google is None:
         # Never made, deleted in Google, or another Google account is connected now.
+        calendar_id = _create_cmucal_calendar(service)
         delete_google_events_for_user(db, user.id)
-        update_user_calendar_id(user, _create_cmucal_calendar(service))
+        update_user_calendar_id(user, calendar_id)
         in_google = {}
 
     counts = {"added": 0, "updated": 0, "removed": 0}
@@ -364,7 +409,8 @@ def sync_google_calendar(db, credentials, user, going: Going) -> dict[str, int]:
                 db.delete(change.row)
             counts["removed"] += 1
 
-    changes = _google_changes(db, user.id, google_copies(db, going), in_google)
+    changes = _google_changes(db, user.id, copies, in_google)
+    db.commit()
     _send_changes(service, user.calendar_id, changes, record)
     return counts
 

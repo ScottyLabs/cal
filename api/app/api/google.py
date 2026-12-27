@@ -15,6 +15,7 @@ from app.services.google_service import (
     fetch_user_credentials,
     google_connection_expired,
     list_user_calendars,
+    one_sync,
     revoke_user_google_credentials,
     sync_google_calendar,
 )
@@ -116,18 +117,14 @@ def sync():
         abort(401, "Unauthorized")
 
     db = g.db
-    # One sync at a time for each student. key_share lets them save changes meanwhile.
-    user = db.get(
-        User,
-        me().id,
-        with_for_update={"key_share": True},
-        populate_existing=True,
-    )
-    schedule, _ = current_schedule(db, user)
-    try:
-        counts = sync_google_calendar(db, creds, user, schedule_going(db, schedule))
-    finally:
-        db.commit()
+    with one_sync(db, me().id):
+        # The sync before may have made the calendar.
+        user = db.get_one(User, me().id, populate_existing=True)
+        schedule, _ = current_schedule(db, user)
+        try:
+            counts = sync_google_calendar(db, creds, user, schedule_going(db, schedule))
+        finally:
+            db.commit()
     return jsonify(counts)
 
 

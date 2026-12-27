@@ -6,6 +6,7 @@ from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
 import pytest
+from flask import g
 from sqlalchemy.orm import sessionmaker
 
 from app.models.event_occurrence import build_occurrences
@@ -542,7 +543,7 @@ def test_a_sync_whose_answer_was_lost_adds_nothing_twice(
 class TestTwoAtOnce:
     @pytest.fixture
     def session_factory(self, engine):
-        """Really commits, because the lock has to be seen by another connection."""
+        """Really commits, because each has to see that the other one is on."""
         factory = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
         with factory() as session:
             before = {
@@ -563,6 +564,7 @@ class TestTwoAtOnce:
         batch = google._batch
 
         def slow_batch(*args):
+            assert not g.db.in_transaction()
             time.sleep(0.3)
             return batch(*args)
 
