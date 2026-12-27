@@ -133,7 +133,7 @@ def test_a_page_without_office_hours_or_of_another_semester(found):
     assert "Couldn't find office hours" in _says()
     for old in ("Fall 2026", "Summer 2026", "Fall 26", "F26", "Spring 2026"):
         found(semester=old)
-        assert f"still for {old}" in _says()
+        assert f"still shows {old}" in _says()
     for same in ("", "Spring 2027", "spring '27", "S27"):
         found(semester=same)
         assert course_page.read(PAGE)[0].name == "Office hours, Spring 2027"
