@@ -30,11 +30,10 @@ describe("placeOf, for places of imported events", () => {
     ["CUC Rangos 3", "CUC Rangos 3", "CUC-222A"],
   ])("%s is a room", (location, text, map) => {
     const building = map.split("-")[0];
-    expect(placeOf(location)).toEqual({
+    expect(placeOf(location)).toMatchObject({
       kind: "room",
       text,
       href: MAPS + map,
-      directions: `${MAPS}${building}?src=user&dst=${building}`,
       building,
     });
   });
@@ -57,11 +56,10 @@ describe("placeOf, for places of imported events", () => {
     ["DH 5211", "DH 5211", "DH"],
     ["GHC 4th floor", "GHC 4th floor", "GHC"],
   ])("%s is a building", (location, text, code) => {
-    expect(placeOf(location)).toEqual({
+    expect(placeOf(location)).toMatchObject({
       kind: "building",
       text,
       href: MAPS + code,
-      directions: `${MAPS}${code}?src=user&dst=${code}`,
       building: code,
     });
   });
@@ -123,13 +121,24 @@ describe("placeOf, for places of imported events", () => {
   });
 });
 
+it("leads to a door, to the building when that is open to everyone, and else to Google Maps", () => {
+  const directionsTo = (location: string) => placeOf(location).directions;
+  expect(directionsTo("GHC 4401")).toBe(
+    `${MAPS}40.443627,-79.944256?src=user&dst=40.443627,-79.944256`,
+  );
+  expect(directionsTo("CUC McConomy")).toBe(`${MAPS}CUC?src=user&dst=CUC`);
+  expect(directionsTo("Posner Center")).toBe(
+    "https://www.google.com/maps/dir/?api=1&travelmode=walking&destination=40.441505,-79.942463",
+  );
+});
+
 describe("Place", () => {
   it("links the room, and directions to its building", () => {
     render(<Place location="Doherty Hall 1211" />);
     expect(screen.getByRole("link", { name: "DH 1211" })).toHaveAttribute("href", `${MAPS}DH-1211`);
     expect(screen.getByRole("link", { name: "Directions to DH 1211" })).toHaveAttribute(
       "href",
-      `${MAPS}DH?src=user&dst=DH`,
+      `${MAPS}40.442297,-79.943899?src=user&dst=40.442297,-79.943899`,
     );
   });
 
