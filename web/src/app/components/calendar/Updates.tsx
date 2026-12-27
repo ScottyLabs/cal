@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { Fragment, type ReactNode, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useCalendar } from "~/context/CalendarContext";
 import { useToast } from "~/context/ToastContext";
@@ -55,7 +55,7 @@ function Moved({ change, date }: { change: Change & { kind: "moved" }; date: Upd
   );
 }
 
-/** What changed, in a line. What someone wrote comes after it. */
+/** What changed, in a line. */
 function Said({ change, update: { host, date } }: { change: Change; update: Update }) {
   const what = host?.kind === "course" ? "course" : host?.kind === "group" ? "page" : "club";
   switch (change.kind) {
@@ -203,8 +203,9 @@ function Row({ update, isSameDay }: { update: Update; isSameDay: boolean }) {
   const isThisMonth = start?.getMonth() === campusNow().getMonth();
   const isCanceled = changes.some(({ kind }) => kind === "canceled");
   const isCourse = host?.kind === "course";
-  const quotes = changes.flatMap(({ quote }) => (quote ? [quote] : []));
-  const isCut = !isAll && quotes.some((quote) => quote.length > LONG);
+  const isCut = !isAll && changes.some(({ quote = "" }) => quote.length > LONG);
+  const shortened = (quote: string) =>
+    isAll || quote.length <= LONG ? quote : `${quote.slice(0, LONG).trimEnd()}...`;
   return (
     <li className="contents">
       <span className="pt-[9px] leading-none">
@@ -239,12 +240,12 @@ function Row({ update, isSameDay }: { update: Update; isSameDay: boolean }) {
             </span>
             {changes.map((change, i) => (
               // Two messages have nothing else that tells them apart.
-              <Said key={`${change.kind}/${i}`} change={change} update={update} />
-            ))}
-            {quotes.map((quote, i) => (
-              <span key={`${i}/${quote}`} className="block whitespace-pre-line">
-                "{isAll || quote.length <= LONG ? quote : `${quote.slice(0, LONG).trimEnd()}...`}"
-              </span>
+              <Fragment key={`${change.kind}/${i}`}>
+                <Said change={change} update={update} />
+                {change.quote && (
+                  <span className="block whitespace-pre-line">"{shortened(change.quote)}"</span>
+                )}
+              </Fragment>
             ))}
           </span>
         </About>
@@ -258,8 +259,8 @@ function Row({ update, isSameDay }: { update: Update; isSameDay: boolean }) {
               Show all
             </button>
           )}
-          {changes.map((change) => (
-            <Buttons key={change.kind} change={change} update={update} />
+          {changes.map((change, i) => (
+            <Buttons key={`${change.kind}/${i}`} change={change} update={update} />
           ))}
         </div>
       </div>
