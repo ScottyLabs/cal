@@ -2,11 +2,19 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { drawWeek, HEIGHT, WEEK_INKS, weekOf, WIDTH } from "@components/week/weekPoster";
+import {
+  type Detail,
+  drawWeek,
+  HEIGHT,
+  WEEK_INKS,
+  weekOf,
+  WIDTH,
+} from "@components/week/weekPoster";
 import Button from "@components/ui/Button";
 import Icon from "@components/ui/Icon";
 import { LoadError } from "@components/ui/States";
 import Switch from "@components/ui/Switch";
+import { useAuth } from "~/context/AuthContext";
 import { useCalendar, useSessions } from "~/context/CalendarContext";
 import { useSchedule } from "~/context/ScheduleContext";
 import { useToast } from "~/context/ToastContext";
@@ -14,6 +22,12 @@ import { useRemembered } from "../hooks/useRemembered";
 import { periodTitle } from "../utils/calendarUtils";
 import { semesterName } from "../utils/sections";
 import { addDays, dayKey, daysFrom, fromKey, startOfWeek } from "../utils/days";
+
+const DETAILS: [Detail, string][] = [
+  ["all", "Everything"],
+  ["numbers", "Names only"],
+  ["none", "Only colors"],
+];
 
 function Option({ title, children }: { title: string; children: string }) {
   return (
@@ -46,10 +60,12 @@ async function send(canvas: HTMLCanvasElement) {
 export default function WeekPage() {
   const { day } = useCalendar();
   const { courses } = useSchedule();
+  const { user } = useAuth();
   const toast = useToast();
   const canvas = useRef<HTMLCanvasElement>(null);
   const [ink, setInk] = useRemembered("week.ink", 0);
-  const [names, setNames] = useRemembered("week.names", true);
+  const [detail, setDetail] = useRemembered<Detail>("week.detail", "all");
+  const [withName, setWithName] = useRemembered("week.name", true);
   const [withEvents, setWithEvents] = useRemembered("week.events", true);
   const [hasFont, setHasFont] = useState(false);
   const sunday = startOfWeek(fromKey(day || dayKey(new Date())));
@@ -70,6 +86,8 @@ export default function WeekPage() {
     )?.semester;
   const title = semester ? semesterName(semester) : periodTitle(sunday, addDays(sunday, 7))[0];
 
+  const name = withName ? user?.name : undefined;
+
   // A canvas does not wait for its font.
   useEffect(() => {
     void document.fonts.ready.then(() => setHasFont(true));
@@ -79,8 +97,8 @@ export default function WeekPage() {
     const context = canvas.current?.getContext("2d");
     if (!context || !hasFont || loading) return;
     const font = getComputedStyle(canvas.current!).fontFamily;
-    drawWeek(context, week, { title, ink, names, font });
-  }, [week, title, ink, names, hasFont, loading]);
+    drawWeek(context, week, { title, name, ink, detail, font });
+  }, [week, title, name, ink, detail, hasFont, loading]);
 
   const share = async () => {
     try {
@@ -118,13 +136,27 @@ export default function WeekPage() {
           <h1 className="narrow mb-[22px] text-40 font-bold leading-[42px] tracking-tighter max-md:mb-3 max-md:mt-[22px] max-md:text-28 max-md:leading-8">
             Share your week
           </h1>
-          <div className="border-t border-line">
-            <Switch
-              label={<Option title="Names">Course numbers and clubs</Option>}
-              checked={names}
-              onChange={setNames}
-            />
+          <div role="group" aria-label="Details" className="mb-4 flex gap-1">
+            {DETAILS.map(([value, label]) => (
+              <Button
+                key={value}
+                variant={detail === value ? "primary" : "quiet"}
+                aria-pressed={detail === value}
+                onClick={() => setDetail(value)}
+              >
+                {label}
+              </Button>
+            ))}
           </div>
+          {user?.name && (
+            <div className="border-t border-line">
+              <Switch
+                label={<Option title="Your name">{user.name}</Option>}
+                checked={withName}
+                onChange={setWithName}
+              />
+            </div>
+          )}
           <div className="border-t border-line">
             <Switch
               label={<Option title="Events">Club and campus events</Option>}

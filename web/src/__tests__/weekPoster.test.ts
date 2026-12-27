@@ -21,7 +21,13 @@ const session = (day: number, from: string, to: string, more: Partial<Session>):
   every: false,
   ...more,
 });
-const lecture = { kind: "class", host_id: 1, host: "15-122 Imperative", section: "Lec 1" } as const;
+const lecture = {
+  kind: "class",
+  host_id: 1,
+  host: "15-122 Imperative",
+  section: "Lec 1",
+  location: "GHC 4401",
+} as const;
 
 describe("the poster of a week", () => {
   it("has what the person goes to, by day, each course in one color", () => {
@@ -36,13 +42,16 @@ describe("the poster of a week", () => {
     );
     expect(week.days.map(({ name }) => name)).toEqual(["Mon", "Tue", "Wed", "Thu", "Fri"]);
     expect(week.days[1]!.blocks).toEqual([
-      { start: 660, end: 740, name: "15-122", ink: 0, lane: 0, lanes: 1 },
+      { start: 660, end: 740, name: "15-122", place: "GHC 4401", ink: 0, lane: 0, lanes: 1 },
     ]);
     expect(week.days[3]!.blocks).toMatchObject([
       { name: "15-122", ink: 0, lane: 0, lanes: 2 },
       { name: "KGB", ink: 1, lane: 1, lanes: 2 },
     ]);
     expect([week.from, week.to]).toEqual([540, 1020]);
+    expect(week.courses).toEqual([{ number: "15-122", name: "Imperative", ink: 0 }]);
+    // Twice 80 minutes.
+    expect(week.buildings).toEqual([{ place: "GHC 4401", ink: 0, minutes: 160 }]);
   });
 
   it("leaves out what is private, open or not at a time, and clubs when asked", () => {

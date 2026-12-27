@@ -65,8 +65,8 @@ export default function CalendarBar(props: Props) {
         <Title title={title} />
       </h1>
       {view === "week" && (
-        <Link href="/week" className={`${CONTROL} if-roomy`}>
-          Share your week
+        <Link href="/focus" className={`${CONTROL} if-roomy`}>
+          Focus
         </Link>
       )}
       <span className="relative flex-shrink-0">

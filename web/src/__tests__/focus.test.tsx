@@ -1,0 +1,113 @@
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { useRouter } from "next/navigation";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { campusOn, stopsOn, tonightOf } from "../app/components/focus/stops";
+import Providers from "../app/components/frame/Providers";
+import FocusPage from "../app/focus/page";
+import { fetchSessions } from "../app/utils/api/calendar";
+import type { Session } from "../app/utils/session";
+import { moonPath, moonPhase, sunHeight } from "../app/utils/sky";
+import { session } from "./hosts";
+
+vi.hoisted(() => (process.env.TZ = "America/New_York"));
+vi.mock("../app/utils/api/calendar");
+
+const DAY = "2027-01-12";
+const at = (time: string) => new Date(`${DAY}T${time}:00-05:00`);
+const lecture = session(1, `${DAY}T10:00`, { going: true, location: "GHC 4401" });
+const games = session(2, `${DAY}T19:00`, {
+  going: true,
+  kind: "event",
+  title: "Board Games",
+  host: "KGB",
+  location: "CUC Danforth Lounge",
+});
+
+describe("the sky", () => {
+  it("has the sun where it is over Pittsburgh", () => {
+    // At noon on the clock of the sun, on the shortest and the longest day.
+    expect(sunHeight(new Date("2026-12-21T17:18:00Z"))).toBeCloseTo(26.1, 0);
+    expect(sunHeight(new Date("2027-06-21T17:22:00Z"))).toBeCloseTo(73, 0);
+    // It sets at 5:15 PM that day.
+    expect(sunHeight(at("16:55"))).toBeGreaterThan(0);
+    expect(sunHeight(at("17:35"))).toBeLessThan(0);
+  });
+
+  it("has the moon as it is that night", () => {
+    // A new moon on January 7, a first quarter on the 15th, a full one on the 22nd.
+    expect(moonPhase(new Date("2027-01-07T20:25:00Z")) % 1).toBeCloseTo(0, 1);
+    expect(moonPhase(new Date("2027-01-15T20:35:00Z"))).toBeCloseTo(0.25, 1);
+    expect(moonPhase(new Date("2027-01-22T12:18:00Z"))).toBeCloseTo(0.5, 1);
+    // The right half is lit in the first quarter, the left one in the last.
+    expect(moonPath(0.25)).toContain("A1 1 0 0 1 0 1");
+    expect(moonPath(0.75)).toContain("A1 1 0 0 0 0 1");
+  });
+});
+
+it("stops where the person goes, once for what is at the same time", () => {
+  const other = session(3, `${DAY}T13:00`, { going: false });
+  const canceled = session(4, `${DAY}T14:00`, { going: true, canceled: true });
+  const review = { ...games, event_id: 5, title: "Review", start: `${DAY}T19:30:00-05:00` };
+  const tomorrow = session(6, "2027-01-13T10:00", { going: true });
+  const stops = stopsOn([games, tomorrow, review, canceled, other, lecture], DAY);
+  expect(stops.map(({ name, place }) => [name, place])).toEqual([
+    ["15-122", "GHC 4401"],
+    ["Board Games, Review", "CUC Danforth Lounge"],
+  ]);
+});
+
+it("shows someone without an account what is on campus, in one building after the other", () => {
+  const same = { ...games, event_id: 3, title: "Trivia", location: "GHC 4401" };
+  const unknown = session(4, `${DAY}T12:00`, { kind: "event", location: "TBA" });
+  const open = [games, same, unknown, lecture].map((one) => ({ ...one, going: false }));
+  expect(campusOn(open, DAY).map(({ name }) => name)).toEqual(["Board Games"]);
+});
+
+it("counts what is still on until the morning", () => {
+  const late = session(7, `${DAY}T23:00`, { kind: "event" });
+  const over = session(8, `${DAY}T12:00`, { kind: "event" });
+  const next = session(9, "2027-01-13T10:00", { kind: "event" });
+  expect(tonightOf([games, late, over, next, lecture], at("19:10"))).toEqual(["2", "7"]);
+});
+
+describe("the screen", () => {
+  const show = async (time: string, sessions: Session[] = [lecture, games]) => {
+    vi.useFakeTimers({ now: at(time), toFake: ["Date"] });
+    vi.mocked(fetchSessions).mockResolvedValue(sessions);
+    render(
+      <Providers>
+        <FocusPage />
+      </Providers>,
+    );
+    return screen.findByText(sessions.length > 0 ? "15-122" : "Free all day");
+  };
+  beforeEach(() => vi.mocked(fetchSessions).mockReset());
+  afterEach(() => void vi.useRealTimers());
+
+  it("says until when the person is free", async () => {
+    await show("11:20");
+    expect(screen.getByText("Free until 7 PM")).toBeInTheDocument();
+  });
+
+  it("says what is on, and what comes after it", async () => {
+    await show("10:20");
+    expect(screen.getByText("15-122 until 11 AM")).toBeInTheDocument();
+    expect(screen.getByText("Then Board Games, 7 PM")).toBeInTheDocument();
+  });
+
+  it("says that it is time to go ten minutes before, and not during something else", async () => {
+    await show("09:52", [lecture]).catch(() => undefined);
+    expect(await screen.findByText("8 min")).toBeInTheDocument();
+    cleanup();
+    const before = session(8, `${DAY}T09:00`, { going: true, host: "21-241 Matrices" });
+    await show("09:52", [before, lecture]);
+    expect(screen.getByText("21-241 until 10 AM")).toBeInTheDocument();
+    expect(screen.queryByText("8 min")).not.toBeInTheDocument();
+  });
+
+  it("is a poster on a day with nothing on it, and closes with Escape", async () => {
+    await show("12:00", []);
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(useRouter().push).toHaveBeenCalledWith("/");
+  });
+});
