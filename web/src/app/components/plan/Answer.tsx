@@ -1,9 +1,11 @@
 import { useState } from "react";
 import { useAuth } from "~/context/AuthContext";
 import { useGcalEvents } from "~/context/GCalEventsContext";
+import { useSchedule } from "~/context/ScheduleContext";
 import { ApiError } from "../../utils/api/api";
 import { deleteAnswer, type Plan, saveAnswer } from "../../utils/api/plans";
 import { type Busy, covers, daysOf, paint, type Span } from "../../utils/plan";
+import { isUndecided } from "../../utils/sections";
 import { hasHours, type Session } from "../../utils/session";
 import { setSetupStep, useSetupStep } from "../../utils/setup";
 import { clockOf } from "../../utils/when";
@@ -44,6 +46,7 @@ type Props = {
 export default function Answer({ token, plan, onDone, reload }: Props) {
   const { user, dbUser } = useAuth();
   const { gcalEvents } = useGcalEvents();
+  const { courses } = useSchedule();
   const isSettingUp = !!useSetupStep();
   const { marked, taken, has_classes: hasClasses } = plan.you;
   const [marks, setMarks] = useState<Busy>(marked ?? {});
@@ -78,6 +81,8 @@ export default function Answer({ token, plan, onDone, reload }: Props) {
     <b className="font-semibold text-ink">Your classes are filled in. </b>
   );
   const other = hasClasses ? "other " : "";
+  // The classes of a course are only known with its section.
+  const isMissing = courses.some(isUndecided);
 
   return (
     <>
@@ -94,13 +99,13 @@ export default function Answer({ token, plan, onDone, reload }: Props) {
           {filledIn}Drag over {other}times you can't make.
         </p>
         <p className="mt-2 flex flex-wrap gap-x-4 gap-y-3 empty:hidden">
-          {!hasClasses && (
+          {(!hasClasses || isMissing) && (
             <button
               type="button"
               className={LINK}
               onClick={() => user && setSetupStep(user.sub, "term")}
             >
-              Add your courses
+              {isMissing ? "Choose your sections" : "Add your courses"}
             </button>
           )}
           {google.length > 0 && (
