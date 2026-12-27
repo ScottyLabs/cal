@@ -190,6 +190,11 @@ def save(db: Session, run: AgentRun, found: tuple[list[dict], Feed]) -> None:
         )
         .values(missing_since=feed.made_at)
     )
+    db.execute(
+        update(Event)
+        .where(Event.source_url.in_(feed.urls), Event.missing_since.isnot(None))
+        .values(missing_since=None)
+    )
 
     def is_unsure(row: Event) -> bool:
         return row.source_url in unfiled or (
@@ -268,7 +273,6 @@ def build(
                 "topics": topics_of(post.tags),
                 "event_type": "CLUB",
                 "source_url": post.url,
-                "missing_since": None,
             }
         )
         listings.setdefault(identity(listing.event), listing)

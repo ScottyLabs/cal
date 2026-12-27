@@ -360,7 +360,11 @@ def save(db: Session, source: CalendarSource, feed: Feed) -> None:
             for entry in feed.entries
         ],
         Event.calendar_source_id == source.id,
-        (lambda event: event.ical_uid,),
+        # Some programs give an event another UID when it changes.
+        (
+            lambda event: event.ical_uid,
+            lambda event: (event.title, event.start_datetime),
+        ),
         whole=True,
         # It is theirs, so they can empty it.
         most_gone=math.inf,

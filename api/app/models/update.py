@@ -120,7 +120,10 @@ def load_news(db: Session, *which) -> list[News]:
                 Update.kind == "canceled",
             ),
         )
-        .outerjoin(Organization, Organization.id == Update.org_id)
+        .outerjoin(
+            Organization,
+            Organization.id == func.coalesce(Update.org_id, Cancellation.org_id),
+        )
         .outerjoin(Claim, Claim.id == Update.claim_id)
         .outerjoin(User, User.id == Claim.user_id)
         .outerjoin(

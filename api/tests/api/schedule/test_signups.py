@@ -5,6 +5,7 @@
 import re
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
+from threading import Barrier
 
 import pytest
 from icalendar import Calendar
@@ -15,6 +16,7 @@ from app.models.free_times import _going
 from app.models.going import schedule_going
 from app.models.models import (
     Admin,
+    CalendarSource,
     Course,
     Event,
     Organization,
@@ -22,9 +24,13 @@ from app.models.models import (
     User,
     UserSavedEvent,
 )
+from app.services.calendar_sync import import_calendar
 from app.services.google_service import google_copies
+from app.services.public_page import Page
 from app.services.save_events import Listing, sync
 
+from ...ical.test_reader import calendar
+from ...ical.test_reader import event as entry
 from ..conftest import ALICE, BOB, CAROL, SITE_ADMIN
 from .test_hosting import (
     FIRST,
@@ -454,6 +460,23 @@ class TestTwoAtOnce:
             assert answer.result().status_code == 204
 
         assert line(event_id) == ([1], [0])
+
+    def test_a_calendar_can_be_read_twice(
+        self, db, world, session_factory, monkeypatch
+    ):
+        text = calendar(*(entry(f"e{n}") for n in range(40)))
+        gate = Barrier(2)
+
+        def get(url):
+            gate.wait()
+            return Page(url, 200, "text/calendar", text)
+
+        monkeypatch.setattr("app.services.ical.get_public", get)
+        monkeypatch.setattr("app.services.calendar_sync.get_session", session_factory)
+        with ThreadPoolExecutor(2) as pool:
+            list(pool.map(import_calendar, [world["cs1"]] * 2))
+        source = db.get_one(CalendarSource, world["cs1"], populate_existing=True)
+        assert source.last_sync_status == "ok"
 
     def test_someone_can_answer_while_an_update_for_them_is_written(
         self, hosted, go, db

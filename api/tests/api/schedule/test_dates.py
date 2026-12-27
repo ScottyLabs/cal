@@ -313,6 +313,15 @@ def test_a_link_from_before_leads_to_the_series_that_goes_on(series, change, pag
     assert found() == (event_id, event_id, SOON.isoformat())
 
 
+def test_a_link_leads_on_when_its_series_is_gone(api, series, change, page):
+    event_id = series()
+    second = change(event_id, DATES[2], False, title="Chess")
+    third = change(second, DATES[4], False, title="Go")
+    for gone in (event_id, second):
+        assert api("DELETE", f"/events/{gone}", BOB).status_code == 204
+    assert page(event_id, DATES[4])["id"] == third
+
+
 def test_a_link_without_a_day_leads_to_the_next_date(db, series, change, page):
     start = at(SOON - 2 * WEEK)
     event_id = series(start=start)
@@ -338,6 +347,20 @@ def test_exceptions_belong_to_the_series_they_are_in(
     assert page(later, DATES[3])["date"]["location"] == "DH 1212"
 
 
+def test_what_is_before_a_date_that_moved_stays(series, change, cancel, starts):
+    event_id = series()
+    late = DATES[4] + timedelta(days=1)
+    change(event_id, DATES[1], True, **times(at(late)))
+    later = change(event_id, late, False, title="Chess")
+    assert starts(later) == shown(at(late), at(DATES[5]))
+    assert starts(event_id) == shown(*(at(DATES[n]) for n in (0, 2, 3, 4)))
+    # Nothing of the pattern is before the first date.
+    first = DATES[2] + timedelta(days=1)
+    change(event_id, DATES[0], True, **times(at(first)))
+    cancel(event_id, first, False)
+    assert starts(event_id) == shown(at(DATES[2]))
+
+
 def test_a_date_that_was_moved_past_the_others_stays_with_its_series(
     series, change, go, crossed_out, page
 ):
@@ -348,6 +371,14 @@ def test_a_date_that_was_moved_past_the_others_stays_with_its_series(
     change(event_id, DATES[2], False, title="Chess")
     assert crossed_out(ALICE) == []
     assert page(event_id, late)["title"] == "Board games"
+
+
+def test_who_goes_to_one_date_still_does_on_another_clock(series, go, edit, sessions):
+    event_id = series(start=at(SOON, 22))
+    go(CAROL, event_id, DATES[1])
+    edit(event_id, event_timezone="Asia/Qatar")
+    going = [day for day, (yes, _) in sessions(event_id, CAROL).items() if yes]
+    assert going == isos(DATES[1] + timedelta(days=1))
 
 
 def test_later_dates_on_another_day_of_the_week(series, change, go, starts, sessions):
@@ -481,6 +512,26 @@ def test_a_link_to_a_canceled_date_of_the_next_series(series, change, cancel, go
     cancel(later, DATES[3], True)
     answer = api("GET", f"/events/{event_id}/page?day={DATES[3]}").json
     assert answer["canceled"] == "Chess"
+
+
+def test_a_date_without_an_end_in_sight_is_not_the_last(db, hosted, cancel):
+    event_id = hosted(repeats={"frequency": "YEARLY"})
+    cancel(event_id, SOON, True)
+    assert db.query(Event).filter_by(id=event_id).count() == 1
+
+
+def test_a_canceled_date_is_on_again_in_the_later_series(
+    series, go, change, cancel, crossed_out, sessions
+):
+    event_id = series()
+    go(ALICE, event_id)
+    go(CAROL, event_id, DATES[3])
+    cancel(event_id, DATES[3], True)
+    later = change(event_id, DATES[2], False, title="Chess")
+    change(later, DATES[4], True, **times(at(DATES[3])))
+    assert crossed_out(ALICE) == []
+    # Carol said yes to the date that was canceled, and not to this one.
+    assert sessions(later, CAROL)[DATES[3].isoformat()] == (False, False)
 
 
 def test_a_canceled_date_stays_so_when_the_others_move(

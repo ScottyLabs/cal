@@ -244,6 +244,17 @@ def test_spots_for_people_who_go_every_week(hosted, sign_up, edit, post):
     assert post() == []
 
 
+def test_every_week_after_skipping_the_one_that_is_on(hosted, go, post):
+    start = at(TODAY - timedelta(days=1), 0, 5)
+    end = (start + timedelta(hours=47)).isoformat()
+    event_id = hosted(start=start, end_datetime=end, weekly=True, guest_list=True)
+    for change in ({"day": start.date(), "going": False}, {}):
+        assert go(A, event_id, guest_list=True, **change).status_code == 204
+    [message] = post()
+    later = TODAY - timedelta(days=1) + WEEK
+    assert f"{later:%a, %b} {later.day}, 12:05 AM" in text_of(message)
+
+
 def test_the_line_moves_with_its_date(hosted, sign_up, edit, post):
     event_id = hosted(guest_list=True, spots=1, weekly=True)
     sign_up(event_id, A, B, day=SOON)

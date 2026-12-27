@@ -18,19 +18,19 @@ from app.models.event_dates import (
     change_date,
     closes_for_first,
     end_before,
-    family,
     find_later,
     skip_date,
     split,
     usual_start,
 )
-from app.models.event_occurrence import Changes, build_occurrences
+from app.models.event_occurrence import Changes, build_occurrences, move_to_clock
 from app.models.event_page import (
     all_dates,
     event_page,
     find_date,
     second_to_dict,
 )
+from app.models.goes_on import ONLY_HERE, family, find_next
 from app.models.going import anyone_goes, day_key, day_of, load_answers
 from app.models.models import (
     CalendarSource,
@@ -72,15 +72,6 @@ from app.utils.date import (
 
 events_bp = Blueprint("events", __name__)
 
-# What an import knows nothing of.
-ONLY_HERE = {
-    "guest_list",
-    "spots",
-    "signup_closes",
-    "signup_url",
-    "is_listed",
-    "poster",
-}
 # What a person writes. The form sends others back unchanged, and those are skipped.
 FIELDS = ONLY_HERE | {
     "title",
@@ -501,6 +492,8 @@ def _change_all(db, event: Event, fields: dict[str, Any], data: dict) -> None:
         or data.get("repeats")
     ):
         keep_going(db, event)
+    if "event_timezone" in fields:
+        move_to_clock(db, event, fields["event_timezone"])
     for name, value in fields.items():
         setattr(event, name, value)
     if event.end_datetime < event.start_datetime:
@@ -533,7 +526,8 @@ def delete_event(event_id: int):
         if (skip_date if only else end_before)(db, event, shown):
             _mark_edited(event)
             event.last_updated_at = datetime.now(timezone.utc)
-            changes = _build_dates(db, event, message)
+            _flush(db)
+            changes = build_occurrences(db, [event_id], message)
             tell_changes(db, [event_id], changes, me(), message)
             db.commit()
             return "", 204
@@ -614,10 +608,13 @@ def get_event_page(event_id: int):
     """Everything the page of an event says, about its next date or the one on `day` (YYYY-MM-DD). When a host changed it from some date on, a link from before leads to the series that goes on. For a class section or a final exam, only its course: {"class_of": "15-122"}. For a date that was canceled, only that, see find_canceled."""
     db = g.db
     day = day_arg("day")
-    if not (event := find_shown(db, event_id)):
-        canceled = find_canceled(db, [event_id], day, key_arg()) or find_canceled(
-            db, [event_id], None, key_arg()
-        )
+    event, canceled = find_shown(db, event_id), None
+    if not event and day:
+        canceled = find_canceled(db, [event_id], day, key_arg())
+    if not event and not canceled and (next_id := find_next(db, event_id)):
+        event = find_shown(db, next_id)
+    if not event:
+        canceled = canceled or find_canceled(db, [event_id], None, key_arg())
         return jsonify(canceled) if canceled else abort(404, "Event not found")
     if event.is_class:
         return jsonify({"class_of": event.org.name.split(" ")[0]})

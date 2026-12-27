@@ -7,7 +7,7 @@ from datetime import datetime
 import pytest
 from sqlalchemy import update
 
-from app.models.models import Admin, Email, Update, User
+from app.models.models import Admin, Email, Event, Update, User
 from app.services.email import send_due
 from app.services.event_emails import mail_updates
 from app.services.updates import HOLD
@@ -204,6 +204,22 @@ def test_site_admins_answer_when_nobody_else_can(db, api, world, look, kinds):
     api("POST", f"/claims/{asked[0]}", SITE_ADMIN, approve=True)
     assert kinds(SITE_ADMIN) == [["claim"]]
     assert look(CAROL)["updates"] == []
+
+
+@pytest.mark.parametrize("path", ["", "/calendars/{cs1}"])
+def test_people_hear_when_a_club_or_its_calendar_goes(
+    db, api, world, hosted, go, look, later, path
+):
+    event_id = hosted(org_id=world["org1"])
+    db.get_one(Event, event_id).calendar_source_id = world["cs1"]
+    db.commit()
+    go(A, event_id)
+    gone = f"/organizations/{world['org1']}{path.format(**world)}"
+    assert api("DELETE", gone, BOB).status_code == 204
+    later()
+    [row] = look(A)["updates"]
+    assert (row["title"], row["changes"][0]["kind"]) == ("Board games", "canceled")
+    assert (row["host"] is None) == (path == "")
 
 
 def test_turning_email_on_sends_nothing_from_before(

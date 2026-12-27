@@ -9,7 +9,6 @@ from collections import defaultdict
 from collections.abc import Callable, Hashable, Iterable
 from dataclasses import dataclass
 from datetime import datetime, timezone
-from itertools import product
 from typing import NamedTuple
 from zoneinfo import ZoneInfo
 
@@ -20,11 +19,18 @@ from sqlalchemy.orm import Session, selectinload
 from app.models.cancellation import remember_canceled
 from app.models.dates import WEEKDAYS, dates_of
 from app.models.enums import FrequencyType
-from app.models.event_occurrence import Changes, build_occurrences
+from app.models.event_occurrence import (
+    Changes,
+    build_occurrences,
+    move_to_clock,
+    occurrences_of,
+)
+from app.models.goes_on import RUN_HERE, go_on_as, hand_over
 from app.models.models import (
     AgentRun,
     Category,
     Event,
+    EventOccurrence,
     EventOverride,
     GoingDate,
     GoingTitle,
@@ -71,6 +77,16 @@ class Repeats(NamedTuple):
     skip: frozenset[datetime] = frozenset()
     extra: frozenset[datetime] = frozenset()
     changes: frozenset[Change] = frozenset()
+
+
+class Rank(NamedTuple):
+    """Of a source, among those that can list the same event."""
+
+    # What its links begin with.
+    site: str
+    # Finds the events of the better sources, and those of the others.
+    better: ColumnElement[bool]
+    worse: ColumnElement[bool]
 
 
 @dataclass(eq=False)
@@ -129,11 +145,11 @@ def sync(
     most_gone: float | None = None,
     unsure: Callable[[Event], bool] = lambda row: False,
     no_event: Callable[[Event], bool] = lambda row: False,
-    rank: tuple[ColumnElement[bool], ColumnElement[bool]] | None = None,
+    rank: Rank | None = None,
 ) -> None:
     """Make the stored events of a source equal to `listings`.
 
-    `source` finds the stored ones, and `keys` say which of them a listing is. An event that is no longer listed is deleted if it was still to come, or always when a source lists the `whole` of something, like a semester. If more than `most_gone` are missing the list is taken for incomplete, and nothing is deleted. `unsure` is for a row that may still be listed, and stays. `no_event` is for one that is listed as something else, such as a sale, and goes also when it has started. `rank` finds the events of the sources that are better than this one, and of those that are worse. What several have is kept from the best, and who goes to another goes to that.
+    `source` finds the stored ones, and `keys` say which of them a listing is. An event that is no longer listed is deleted if it was still to come, or always when a source lists the `whole` of something, like a semester. If more than `most_gone` are missing the list is taken for incomplete, and nothing is deleted. `unsure` is for a row that may still be listed, and stays. `no_event` is for one that is listed as something else, such as a sale, and goes also when it has started. With a `rank`, what several sources have is kept from the best, and who goes to another goes to that. An event that is run here is better than any.
 
     The scraper has a `run`, and leaves alone what it did not add.
 
@@ -171,12 +187,19 @@ def sync(
     matched = match(listings, imported, keys)
     doubled = {}
     if rank:
-        theirs = _doubles(db, listed, rank[0])
-        doubled = _doubles(db, imported, rank[0])
-        edited = {listing for listing, row in matched.items() if row.user_edited}
-        listings = [x for x in listings if x.event not in theirs or x in edited]
+        run_here = set(db.scalars(select(Event.id).where(source, RUN_HERE)))
+        better = or_(rank.better, and_(rank.worse, RUN_HERE))
+        theirs = _doubles(db, listed, better)
+        doubled = _doubles(db, [r for r in imported if r.id not in run_here], better)
+        stay = {listing for listing, row in matched.items() if row.id in run_here}
+        left_out = {x for x in listings if x.event in theirs} - stay
+        listings = [x for x in listings if x not in left_out]
         matched = {x: row for x, row in matched.items() if x in set(listings)}
         _hand_over(db, doubled)
+        links = {theirs[x.event]: x.event.source_url for x in left_out}
+        was_here = Event.also_at.startswith(rank.site)
+        for row in db.scalars(select(Event).where(or_(Event.id.in_(links), was_here))):
+            row.also_at = links.get(row.id)
 
     now = datetime.now(timezone.utc)
     found = set(matched.values())
@@ -187,6 +210,10 @@ def sync(
         and (whole or row.start_datetime > now or no_event(row))
         and (row in doubled or not unsure(row))
     ]
+    for row in [row for row in gone if row.also_at and row not in doubled]:
+        # From now on it is that of the other site, which finds it by its link.
+        row.source_url, row.also_at = row.also_at, None
+        gone.remove(row)
     if most_gone is None:
         most_gone = max(25, (len(listings) + len(gone)) // 5)
     if len(gone) > most_gone:
@@ -204,7 +231,11 @@ def sync(
         if not row.user_edited
         and (listing.repeats or not row.recurrence_rules or not run)
     }
-    new = [listing for listing in listings if listing not in matched]
+    new = [
+        listing
+        for listing in listings
+        if listing not in matched and not _is_of_edited(listing.event, imported)
+    ]
     leaving = {*ours, *gone}
     # The database allows an event once, and some lists have one twice.
     staying = {identity(row) for row in stored if row not in leaving}
@@ -221,9 +252,14 @@ def sync(
             new.remove(listing)
         staying.add(identity(listing.event))
 
-    # What was no event and has started is not canceled.
+    # What goes on as another event is not canceled, and neither is what was no event and has started.
     canceled = remember_canceled(
-        db, [row.id for row in gone if whole or row.start_datetime > now]
+        db,
+        [
+            row.id
+            for row in gone
+            if row not in doubled and (whole or row.start_datetime > now)
+        ],
     )
     # Those who go to one week of another section see it on their calendar.
     classes = {row.id for row in gone if row.is_class}
@@ -244,6 +280,8 @@ def sync(
             log.info("Updated %s: %s", row.title, ", ".join(names))
         if "title" in names or "org_id" in names:
             keep_going(db, row)
+        if "event_timezone" in names:
+            move_to_clock(db, row, listing.fields["event_timezone"])
     # What someone said about one date of a class follows it. The new rule does not say when it was.
     said = select(GoingDate.event_id).where(
         GoingDate.event_id.in_([row.id for row in changed if row.is_class])
@@ -266,13 +304,17 @@ def sync(
     db.flush()
 
     if rank:
-        now_doubled = _doubles(db, db.scalars(select(Event).where(rank[1])), source)
+        others = db.scalars(select(Event).where(rank.worse, ~RUN_HERE))
+        now_doubled = _doubles(db, others, source)
         _hand_over(db, now_doubled)
+        for row, other in now_doubled.items():
+            db.get_one(Event, other).also_at = row.source_url
         db.execute(
             delete(Event).where(Event.id.in_([row.id for row in now_doubled])),
             execution_options={"synchronize_session": False},
         )
 
+    _go_on(db, changed, [listing.event for listing in new])
     followed = {date.event_id for date in class_dates}
     build = [
         event.id
@@ -322,8 +364,6 @@ def _doubles(
         stored[start].append((_words(title), id))
     doubles = {}
     for event in events:
-        if event.user_edited:
-            continue
         words = _words(event.title)
         for theirs, id in stored.get(event.start_datetime, ()):
             if len(words & theirs) > 1 and (words <= theirs or theirs <= words):
@@ -332,23 +372,50 @@ def _doubles(
 
 
 def _hand_over(db: Session, doubles: dict[Event, int]) -> None:
-    """Who goes to one of these goes to the other."""
-    tables = (UserSavedEvent, ()), (GoingDate, ("day", "going"))
-    for (event, other), (table, columns) in product(doubles.items(), tables):
-        own = [table.user_id, *(getattr(table, name) for name in columns)]
-        is_here = table.event_id == event.id
-        db.execute(
-            insert(table)
-            .from_select(
-                ["user_id", *columns, "event_id"],
-                select(*own, literal(other, BigInteger)).where(is_here),
+    for event, other in doubles.items():
+        keep_going(db, event)
+        hand_over(db, event, other)
+
+
+def _series_uid(event: Event) -> str:
+    """Google ends a series where someone changes "this and following events", and lists the rest as "abc_R20270205T170000@google.com"."""
+    return re.sub(r"_R\d{8}(T\d{6}Z?)?(?=@|$)", "", event.ical_uid or "")
+
+
+def _is_of_edited(event: Event, stored: list[Event]) -> bool:
+    """Whether it is the rest of a series that someone edited here, which has all of its dates still."""
+    if _series_uid(event) == (event.ical_uid or ""):
+        return False
+    before = [
+        row
+        for row in stored
+        if _series_uid(row) == _series_uid(event)
+        and row.start_datetime < event.start_datetime
+    ]
+    last = max(before, key=lambda row: row.start_datetime, default=None)
+    return last is not None and bool(last.user_edited)
+
+
+def _go_on(db: Session, changed: Iterable[Event], new: Iterable[Event]) -> None:
+    """Finds what a series that lost its last dates goes on as. Other calendars than that of Google give the rest a UID that says nothing, but not another title."""
+    now = datetime.now(timezone.utc)
+    series = [row for row in changed if row.recurrence_rules and not row.is_class]
+    for later in sorted(new, key=lambda event: event.start_datetime):
+        uid = _series_uid(later)
+        is_split = uid != (later.ical_uid or "")
+        for event in reversed(series):
+            same = _series_uid(event) == uid if is_split else event.title == later.title
+            if not same:
+                continue
+            left = {row["start_datetime"] for row in occurrences_of(event, now)}
+            dates = select(EventOccurrence.start_datetime).where(
+                EventOccurrence.event_id == event.id
             )
-            .on_conflict_do_nothing()
-        )
-        db.execute(
-            delete(table).where(is_here),
-            execution_options={"synchronize_session": False},
-        )
+            lost = {day for day in db.scalars(dates) if left and day > max(left)}
+            if lost and (is_split or later.start_datetime in lost):
+                go_on_as(db, event, later, min(lost), left)
+                series.append(later)
+                break
 
 
 def _blocked(ours: dict[Event, Listing], staying: set[tuple]) -> Event | None:
@@ -447,10 +514,10 @@ def keep_going(db: Session, event: Event) -> None:
     db.execute(
         insert(UserSavedEvent)
         .from_select(
-            ["user_id", "event_id"],
-            select(GoingTitle.user_id, literal(event.id, BigInteger)).where(
-                GoingTitle.org_id == event.org_id, GoingTitle.title == event.title
-            ),
+            ["user_id", "saved_at", "event_id"],
+            select(
+                GoingTitle.user_id, GoingTitle.saved_at, literal(event.id, BigInteger)
+            ).where(GoingTitle.org_id == event.org_id, GoingTitle.title == event.title),
         )
         .on_conflict_do_nothing()
     )

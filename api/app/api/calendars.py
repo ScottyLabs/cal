@@ -19,20 +19,16 @@ from app.services.ical import (
     SECRET_LINK_MESSAGE,
     is_secret_google_link,
 )
+from app.services.updates import tell_canceled
 from app.utils.auth import can_edit_category, is_org_member, me
 
 calendars_bp = Blueprint("calendars", __name__)
 
 
-def _find(db, org_id: int, source_id: int) -> CalendarSource:
+def _find(db, org_id: int, source_id: int, lock: bool = True) -> CalendarSource:
     # The lock keeps two changes of one calendar apart.
-    source = (
-        db.query(CalendarSource)
-        .filter_by(id=source_id, org_id=org_id)
-        .with_for_update()
-        .one_or_none()
-    )
-    if not source:
+    source = db.get(CalendarSource, source_id, with_for_update=lock or None)
+    if not source or source.org_id != org_id:
         abort(404, "Calendar not found")
     if not can_edit_category(db, org_id, source.category_id):
         abort(403)
@@ -165,7 +161,7 @@ def link_calendar(org_id: int):
 def get_calendar(org_id: int, source_id: int):
     """How the copy is going"""
     db = g.db
-    source = _find(db, org_id, source_id)
+    source = _find(db, org_id, source_id, lock=False)
     events = db.query(Event).filter_by(calendar_source_id=source_id).count()
     return jsonify({"status": source.last_sync_status, "events": events})
 
@@ -176,7 +172,7 @@ def unlink_calendar(org_id: int, source_id: int):
     db = g.db
     _find(db, org_id, source_id)
     events = select(Event.id).where(Event.calendar_source_id == source_id)
-    remember_canceled(db, db.scalars(events))
+    tell_canceled(db, remember_canceled(db, db.scalars(events)), me(), None)
     db.query(Event).filter_by(calendar_source_id=source_id).delete()
     db.query(CalendarSource).filter_by(id=source_id).delete()
     db.commit()

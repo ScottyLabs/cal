@@ -1,27 +1,24 @@
 """Changing or canceling some of the dates of an event that repeats: one of them, or one and all later ones."""
 
+from collections.abc import Collection
 from datetime import date, datetime, timedelta, timezone
 from itertools import takewhile
 from typing import Any
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import inspect, select, update
 from sqlalchemy.orm import Session
 
 from app.models.event_occurrence import dates_in_rule
 from app.models.event_page import signup_end
+from app.models.goes_on import copy_of, go_on_as
 from app.models.going import day_of
 from app.models.models import (
     Event,
-    EventHost,
     EventOccurrence,
     EventOverride,
-    EventPicture,
-    GoingDate,
     RecurrenceExdate,
+    RecurrenceRdate,
     RecurrenceRule,
-    Update,
-    UserSavedEvent,
 )
 from app.models.recurrence_rule import get_rrule_from_db_rule, recurrence_rule_to_dict
 from app.utils.date import infer_semester_from_datetime
@@ -106,10 +103,19 @@ def as_usual(event: Event, start: datetime, names: set[str]) -> None:
                 change.new_start = change.new_end = None
 
 
+def _is_only_date(event: Event) -> bool:
+    rule = event.recurrence_rules[0]
+    if rule.frequency and not rule.count and not rule.until:
+        return False
+    # The last ones can be too far away to be stored.
+    ends = [rule.until, *(added.rdate for added in rule.recurrence_rdates)]
+    last = max(filter(None, [datetime.now(timezone.utc), *ends]))
+    return len(dates_in_rule(event, last)) == 1
+
+
 def skip_date(db: Session, event: Event, shown: EventOccurrence) -> bool:
     """Leaves this date out. False if it is the only one."""
-    now = datetime.now(timezone.utc)
-    if len(dates_in_rule(event, now)) == 1:
+    if _is_only_date(event):
         return False
     rule = event.recurrence_rules[0]
     usual = usual_start(event, shown)
@@ -120,52 +126,69 @@ def skip_date(db: Session, event: Event, shown: EventOccurrence) -> bool:
     return True
 
 
-def _exceptions(rule: RecurrenceRule, start: datetime) -> list:
-    """Those of this date and the later ones."""
-    return [
-        *(x for x in rule.recurrence_exdates if x.exdate >= start),
-        *(x for x in rule.recurrence_rdates if x.rdate >= start),
-        *(x for x in rule.event_overrides if x.recurrence_date >= start),
-    ]
+def _earlier(event: Event, shown: EventOccurrence) -> dict[datetime, datetime]:
+    """{when it would be: when it is} of the dates that stay when this one and all later ones change: those that are before it, or would be."""
+    start = usual_start(event, shown)
+    return {
+        usual: row["start_datetime"]
+        for usual, row in dates_in_rule(event, datetime.now(timezone.utc))
+        if usual < start or row["start_datetime"] < shown.start_datetime
+    }
 
 
-def _end_before(event: Event, start: datetime) -> None:
+def _cut(
+    db: Session,
+    event: Event,
+    start: datetime,
+    earlier: Collection[datetime],
+    later: RecurrenceRule | None = None,
+) -> None:
+    """Ends the rule before `start`. What is different from there on goes to the `later` rule, or away. Those of the `earlier` dates that would come after it stay, one by one."""
     rule = event.recurrence_rules[0]
-    if not rule.frequency:
-        return
-    midnight = start.astimezone(ZoneInfo(event.event_timezone)).replace(
-        hour=0, minute=0, second=0, microsecond=0
-    )
-    rule.until, rule.count = midnight - timedelta(seconds=1), None
+    stay = {usual for usual in earlier if usual > start}
+    added = {date_.rdate for date_ in rule.recurrence_rdates}
+    for exception, at in [
+        *((x, x.exdate) for x in rule.recurrence_exdates),
+        *((x, x.rdate) for x in rule.recurrence_rdates),
+        *((x, x.recurrence_date) for x in rule.event_overrides),
+    ]:
+        if at < start or at in stay:
+            continue
+        if later:
+            exception.rrule_id = later.id
+        else:
+            db.delete(exception)
+    db.add_all(RecurrenceRdate(rrule_id=rule.id, rdate=at) for at in stay - added)
+    if later:
+        db.add_all(RecurrenceExdate(rrule_id=later.id, exdate=at) for at in stay)
+    if min(earlier) > start:
+        rule.frequency = rule.count = rule.until = None
+    elif rule.frequency:
+        midnight = start.astimezone(ZoneInfo(event.event_timezone)).replace(
+            hour=0, minute=0, second=0, microsecond=0
+        )
+        rule.until, rule.count = midnight - timedelta(seconds=1), None
 
 
 def end_before(db: Session, event: Event, shown: EventOccurrence) -> bool:
     """Leaves out this date and all later ones. False if there are no others."""
-    start = usual_start(event, shown)
-    if not _has_earlier(event, start):
-        return False
-    for exception in _exceptions(event.recurrence_rules[0], start):
-        db.delete(exception)
-    _end_before(event, start)
-    return True
-
-
-def _has_earlier(event: Event, start: datetime) -> bool:
-    now = datetime.now(timezone.utc)
-    return any(usual < start for usual, _ in dates_in_rule(event, now))
+    earlier = _earlier(event, shown)
+    if earlier:
+        _cut(db, event, usual_start(event, shown), earlier)
+    return bool(earlier)
 
 
 def split(db: Session, event: Event, shown: EventOccurrence) -> Event:
-    """Ends the series the day before this date, and gives another one that is the same from there on, with the same people. Without earlier dates it is the event itself."""
+    """Ends the series before this date, and gives another one that is the same from there on. Without earlier dates it is the event itself."""
     rule = event.recurrence_rules[0]
-    start = usual_start(event, shown)
+    start, earlier = usual_start(event, shown), _earlier(event, shown)
+    left = _pattern_from(event, start)
     from_here: dict[str, Any] = {
         "start_datetime": start,
         "end_datetime": start + (event.end_datetime - event.start_datetime),
-        "signup_closes": signup_end(event, start),
     }
-    left = _pattern_from(event, start)
-    if not _has_earlier(event, start):
+    if not earlier:
+        event.signup_closes = signup_end(event, start)
         for name, value in from_here.items():
             setattr(event, name, value)
         rule.start_datetime = start
@@ -173,84 +196,24 @@ def split(db: Session, event: Event, shown: EventOccurrence) -> Event:
         db.flush()
         return event
 
-    copied = {c.key: getattr(event, c.key) for c in inspect(Event).column_attrs}
     # An import would look for it in its list, and not find it.
-    not_listed = dict.fromkeys(("calendar_source_id", "agent_run_id", "ical_uid"))
+    not_listed = dict.fromkeys(
+        ("calendar_source_id", "agent_run_id", "ical_uid", "also_at")
+    )
     if event.calendar_source_id:
         not_listed["source_url"] = None
     semester = infer_semester_from_datetime(start)
-    changed = {**not_listed, **from_here, "semester": semester, "follows_id": event.id}
-    del copied["id"]
-    later = Event(**{**copied, **changed})
+    later = copy_of(event, **not_listed, **from_here, semester=semester)
     db.add(later)
     db.flush()
-
-    names = [c.key for c in inspect(RecurrenceRule).column_attrs]
-    pattern = {name: getattr(rule, name) for name in names if name != "id"}
-    pattern |= {"event_id": later.id, "start_datetime": start, **left}
-    later_rule = RecurrenceRule(**pattern)
+    later_rule = copy_of(rule, event_id=later.id, start_datetime=start, **left)
     db.add(later_rule)
     db.flush()
-    now = datetime.now(timezone.utc)
-    moved = [
-        row["start_datetime"]
-        for usual, row in dates_in_rule(event, now)
-        if usual >= start
-    ]
-    for exception in _exceptions(rule, start):
-        exception.rrule_id = later_rule.id
-    _end_before(event, start)
-    if picture := db.get(EventPicture, event.id):
-        db.add(EventPicture(event_id=later.id, jpeg=picture.jpeg))
-    if second := event.second:
-        names = [c.key for c in inspect(EventHost).column_attrs]
-        same = {name: getattr(second, name) for name in names}
-        db.add(EventHost(**{**same, "event_id": later.id}))
-    _move_people(db, event, later, moved)
+    go_on_as(db, event, later, shown.start_datetime, set(earlier.values()))
+    _cut(db, event, start, earlier, later_rule)
     db.flush()
     db.expire_all()
     return later
-
-
-def _move_people(
-    db: Session, event: Event, later: Event, starts: list[datetime]
-) -> None:
-    """With their answers about the dates that start then."""
-    days = {day_of(start, event.event_timezone) for start in starts}
-    db.execute(
-        update(EventOccurrence)
-        .where(
-            EventOccurrence.event_id == event.id,
-            EventOccurrence.start_datetime.in_(starts),
-        )
-        .values(event_id=later.id)
-    )
-    db.execute(
-        update(GoingDate)
-        .where(GoingDate.event_id == event.id, GoingDate.day.in_(days))
-        .values(event_id=later.id)
-    )
-    for saved in db.query(UserSavedEvent).filter_by(event_id=event.id):
-        db.add(
-            UserSavedEvent(
-                user_id=saved.user_id, event_id=later.id, saved_at=saved.saved_at
-            )
-        )
-    db.execute(
-        update(Update)
-        .where(Update.event_id == event.id, Update.start_datetime.in_(starts))
-        .values(event_id=later.id)
-    )
-
-
-def family(db: Session, event: Event) -> list[Event]:
-    """The event, and all series that go on with it."""
-    found = last = [event]
-    while last:
-        ids = [other.id for other in last]
-        last = list(db.scalars(select(Event).where(Event.follows_id.in_(ids))))
-        found = [*found, *last]
-    return found
 
 
 def find_later(

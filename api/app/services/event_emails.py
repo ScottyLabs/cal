@@ -93,17 +93,18 @@ def confirm(db: Session, event: Event, day: date | None, user: User) -> None:
     is_own = own_host_name(user.id) in [host.unique_name for host in hosts_of(event)]
     if not is_on() or not event.guest_list or is_own:
         return
-    shown = find_date(event, day)
     now = datetime.now(timezone.utc)
-    if not shown or shown.end_datetime < now:
-        return
-    dates = [shown]
     rule = event.recurrence_rules[0] if event.recurrence_rules else None
     if day is None and rule:
-        later = [
-            date_ for date_ in event.event_occurrences if date_.start_datetime > now
-        ]
-        dates = sorted(later, key=lambda date_: date_.start_datetime) or dates
+        # Without one that is on, which they can have skipped.
+        coming = [each for each in event.event_occurrences if each.start_datetime > now]
+        dates = sorted(coming, key=lambda each: each.start_datetime)
+    else:
+        found = find_date(event, day)
+        dates = [found] if found and found.end_datetime >= now else []
+    if not dates:
+        return
+    shown = dates[0]
 
     answers, place = _place_in_line(db, shown, user.id)
     since = answers[user.id].astimezone(timezone.utc).isoformat()

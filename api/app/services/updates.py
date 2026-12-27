@@ -237,7 +237,7 @@ def tell_changes(
 
 
 def _not_listed_again(db: Session, canceled: list[Cancellation]) -> list[Cancellation]:
-    """Without those that are still on: some sites give an event another number."""
+    """Forgets those that are still on: some sites give an event another number."""
     same = tuple_(
         EventOccurrence.org_id, EventOccurrence.title, EventOccurrence.start_datetime
     )
@@ -245,11 +245,13 @@ def _not_listed_again(db: Session, canceled: list[Cancellation]) -> list[Cancell
     still_on = {
         tuple(row) for row in db.execute(select(*same.clauses).where(same.in_(wanted)))
     }
-    return [
-        row
-        for row in canceled
-        if (row.org_id, row.title, row.start_datetime) not in still_on
-    ]
+    gone = []
+    for row in canceled:
+        if (row.org_id, row.title, row.start_datetime) in still_on:
+            db.delete(row)
+        else:
+            gone.append(row)
+    return gone
 
 
 def _tell_moved(
@@ -350,7 +352,6 @@ def tell_canceled(
             HOLD,
             event_id=first.event_id,
             start_datetime=first.start_datetime,
-            org_id=first.org_id,
             facts={"more": len(others), "quote": quote},
         )
 

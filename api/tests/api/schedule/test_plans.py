@@ -19,7 +19,7 @@ from app.models.models import (
 from app.models.schedule import this_semester
 
 from ..conftest import ALICE, BOB
-from .test_hosting import TODAY, api, at, host, student
+from .test_hosting import TODAY, api, at, host, hosted, student
 
 DAY = TODAY + timedelta(days=1)
 A, B = student(1), student(2)
@@ -149,6 +149,18 @@ def test_answers_only_what_is_new(api, plan, answer):
     assert ask() == 204
     answer(A)
     assert ask() == 200
+
+
+def test_what_you_hold_with_another_host_keeps_you_busy(api, hosted, plan, answer):
+    event_id = hosted(start=at(DAY, 12))
+    api("PUT", f"/events/{event_id}/host", BOB, andrew_id="alice")
+    answer(ALICE)
+    seen = api("GET", plan, ALICE).json
+    assert [person["busy"] for person in seen["people"]][1] == {}
+    api("POST", f"/events/{event_id}/host", ALICE)
+    # Someone who has the page open sees it too.
+    after = api("GET", f"{plan}?known={seen['version']}", ALICE)
+    assert after.json["people"][1]["busy"] == {DAY.isoformat(): [[720, 780]]}
 
 
 def test_only_who_asks_can_change_it(api, plan, answer):

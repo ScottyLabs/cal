@@ -1,5 +1,7 @@
 """Finding a time: an event that has none yet, and when the people with its link are free."""
 
+import hashlib
+import json
 import secrets
 from datetime import date, datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
@@ -26,7 +28,6 @@ from app.models.plan import (
     days_of,
     merged,
     open_plans,
-    version_of,
 )
 from app.services.updates import tell_time
 from app.utils.auth import current_user, me, public
@@ -142,10 +143,13 @@ def get_plan(token: str):
     user = current_user()
     if not user or plan.event_id:
         return jsonify(about(db, plan))
-    known = request.args.get("known")
-    if known and known == version_of(db, plan):
+    answer = {**about(db, plan), **answers_of(db, plan, user)}
+    # Of all that it says, because people get busy without answering again.
+    text = json.dumps(answer, sort_keys=True).encode()
+    version = hashlib.sha256(text).hexdigest()[:16]
+    if request.args.get("known") == version:
         return "", 204
-    return jsonify({**about(db, plan), **answers_of(db, plan, user)})
+    return jsonify({**answer, "version": version})
 
 
 @plans_bp.patch("/plans/<token>")
