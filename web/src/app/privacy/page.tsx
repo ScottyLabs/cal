@@ -47,6 +47,13 @@ export default function PrivacyPage() {
           disconnect at any time from the account menu.
         </p>
       </Part>
+      <Part title="Email">
+        <p>
+          We email you when you sign up for an event, when an event you're going to changes or is
+          canceled, and when its hosts write to their guests. Hosts also get the number of people
+          coming, and can turn that off. Reminders are off until you turn them on.
+        </p>
+      </Part>
       <Part title="Files you upload">
         <p>
           An AI service reads images of your schedule and of posters to fill in the details. PDFs

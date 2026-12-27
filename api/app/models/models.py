@@ -191,6 +191,10 @@ class User(Base):
     fname: Mapped[Optional[str]] = mapped_column(Text)
     lname: Mapped[Optional[str]] = mapped_column(Text)
     calendar_id: Mapped[Optional[str]] = mapped_column(Text)
+    # The emails that someone can turn off, see SWITCHES: what they go to tomorrow, their week, and how many come to what they host.
+    email_reminders: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
+    email_week: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
+    email_counts: Mapped[bool] = mapped_column(Boolean, server_default=text("true"))
 
     admins: Mapped[List["Admin"]] = relationship("Admin", back_populates="user")
     schedules: Mapped[List["Schedule"]] = relationship(
@@ -464,6 +468,12 @@ class Event(Base):
             ondelete="CASCADE",
             name="events_agent_run_id_fkey",
         ),
+        ForeignKeyConstraint(
+            ["follows_id"],
+            ["events.id"],
+            ondelete="SET NULL",
+            name="events_follows_id_fkey",
+        ),
         # Dedupe SOC events only
         UniqueConstraint(
             "org_id",
@@ -532,6 +542,8 @@ class Event(Base):
     is_listed: Mapped[bool] = mapped_column(Boolean, server_default=text("true"))
     # Which of the POSTERS the host picked. Without one it follows from the title.
     poster: Mapped[Optional[int]] = mapped_column(SmallInteger)
+    # The series that this one goes on with, since a host changed all of its later dates.
+    follows_id: Mapped[Optional[int]] = mapped_column(BigInteger, index=True)
     # In the address of the poster that the host uploaded: "1b3a2f-Xy12Ab_4", the color of its edge and a secret. Another picture has another one, so that each can be kept for good.
     picture: Mapped[Optional[str]] = mapped_column(Text)
 
@@ -651,6 +663,8 @@ class EventOccurrence(Base):
     end_datetime: Mapped[datetime.datetime] = mapped_column(DateTime(True))
     # When it would have been, for people who wanted to go before it moved.
     moved_from: Mapped[Optional[datetime.datetime]] = mapped_column(DateTime(True))
+    # What the host said about that.
+    moved_message: Mapped[Optional[str]] = mapped_column(Text)
     location: Mapped[str] = mapped_column(Text)
     is_all_day: Mapped[bool] = mapped_column(Boolean)
     user_edited: Mapped[Optional[list]] = mapped_column(ARRAY(BigInteger()))
@@ -1032,7 +1046,7 @@ class EventPicture(Base):
 
 
 class Cancellation(Base):
-    """A date that someone went to, of an event that was deleted since. They still see that it does not happen."""
+    """A date that someone wanted to go to, and that was canceled since. They still see that it does not happen."""
 
     __tablename__ = "cancellations"
     __table_args__ = (
@@ -1048,7 +1062,7 @@ class Cancellation(Base):
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
     user_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
-    # There is no such event any more, but links to it are around.
+    # There may be no such event any more, but links to it are around.
     event_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
     org_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
     host: Mapped[str] = mapped_column(Text, nullable=False)
@@ -1062,6 +1076,8 @@ class Cancellation(Base):
     )
     is_all_day: Mapped[bool] = mapped_column(Boolean, nullable=False)
     event_timezone: Mapped[str] = mapped_column(Text, nullable=False)
+    # What the host said about it.
+    message: Mapped[Optional[str]] = mapped_column(Text)
 
 
 class Claim(Base):
@@ -1115,3 +1131,42 @@ class Claim(Base):
     )
     decided_by: Mapped[Optional[int]] = mapped_column(BigInteger)
     decided_at: Mapped[Optional[datetime.datetime]] = mapped_column(DateTime(True))
+
+
+class Email(Base):
+    """One email to one person, written in the same transaction as what it is about. services/email.py sends it."""
+
+    __tablename__ = "emails"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["user_id"], ["users.id"], ondelete="CASCADE", name="emails_user_id_fkey"
+        ),
+        UniqueConstraint("key", name="emails_key_key"),
+        Index("emails_next_try_idx", "next_try"),
+        Index("emails_event_id_idx", "event_id"),
+        Index("emails_user_id_idx", "user_id"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
+    # What it says and to whom, so that nothing goes twice: "claim:12:approved".
+    key: Mapped[str] = mapped_column(Text)
+    kind: Mapped[str] = mapped_column(Text)
+    # Only ever a person: nothing goes to a mailbox of the team.
+    user_id: Mapped[int] = mapped_column(BigInteger)
+    subject: Mapped[str] = mapped_column(Text)
+    # Empty once it is sent or given up.
+    text: Mapped[str] = mapped_column(Text)
+    html: Mapped[str] = mapped_column(Text)
+    ics: Mapped[Optional[str]] = mapped_column(Text)
+    # There may be no such event any more.
+    event_id: Mapped[Optional[int]] = mapped_column(BigInteger)
+    # What the next email about this event has to know, such as the time before it moved.
+    facts: Mapped[dict] = mapped_column(JSONB, server_default=literal_column("'{}'"))
+    created_at: Mapped[datetime.datetime] = mapped_column(
+        DateTime(True), server_default=func.now()
+    )
+    # Nothing when it is sent or given up.
+    next_try: Mapped[Optional[datetime.datetime]] = mapped_column(DateTime(True))
+    attempts: Mapped[int] = mapped_column(Integer, server_default=literal_column("0"))
+    sent_at: Mapped[Optional[datetime.datetime]] = mapped_column(DateTime(True))
+    error: Mapped[Optional[str]] = mapped_column(Text)

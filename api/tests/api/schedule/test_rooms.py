@@ -50,7 +50,11 @@ def test_nobody_gets_a_room_without_signing_in(app, client, db, course, bearer):
             public.append(rule.endpoint)
         else:
             # These are for who has the link, and this is not one.
-            by_link = rule.endpoint in ("feeds.get_feed", "events.get_picture")
+            by_link = rule.endpoint in (
+                "feeds.get_feed",
+                "events.get_picture",
+                "emails.unsubscribe",
+            )
             expected = 404 if by_link else 401
             assert response.status_code == expected, rule.rule
     assert {

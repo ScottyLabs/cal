@@ -36,7 +36,7 @@ function RepeatOption({ repeat, first, startDate, error, onChange }: RepeatProps
         }}
       />
       {!isOn && first.choice !== "none" && (
-        <p className="-mt-2 pb-2.5 text-13 text-muted">Only the first date will be kept.</p>
+        <p className="-mt-2 pb-2.5 text-13 text-muted">Later dates will be removed.</p>
       )}
       {isOn && (isChanging || error) && (
         <div className="pb-3">

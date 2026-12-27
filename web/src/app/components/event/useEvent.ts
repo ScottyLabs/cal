@@ -69,7 +69,9 @@ export function useEvent(id: number, day?: string) {
     week ? dayKey(addDays(week, 7)) : "",
   );
 
-  const isShown = (session?: Session) => session?.event_id === id && session.day === shownDay;
+  // A link from before a series was changed leads to the one that goes on with it.
+  const shownId = page?.id ?? id;
+  const isShown = (session?: Session) => session?.event_id === shownId && session.day === shownDay;
   const found = sessions.find(isShown) ?? (isShown(selected) ? selected : undefined);
   // The calendar forgets some events that the person no longer goes to.
   const last = useRef<Session>(undefined);

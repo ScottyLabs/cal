@@ -45,8 +45,8 @@ def find_date(event: Event, day: date | None) -> EventOccurrence | None:
     )
 
 
-def signup_end(event: Event, shown: EventOccurrence) -> datetime | None:
-    """When the sign-ups for this date close, on the clock of the event."""
+def signup_end(event: Event, start: datetime) -> datetime | None:
+    """When the sign-ups for the date that starts then close, on the clock of the event."""
     if not event.signup_closes:
         return None
     tz = ZoneInfo(event.event_timezone)
@@ -55,7 +55,7 @@ def signup_end(event: Event, shown: EventOccurrence) -> datetime | None:
         # It can start on a day that is not one of its dates.
         first = next(iter(get_rrule_from_db_rule(event.recurrence_rules[0], tz)), first)
     before = first.astimezone(tz) - event.signup_closes.astimezone(tz)
-    return shown.start_datetime.astimezone(tz) - before
+    return start.astimezone(tz) - before
 
 
 def _all_dates(db: Session, event: Event) -> list[EventOccurrence]:
@@ -84,6 +84,7 @@ def _date_to_dict(occurrence: EventOccurrence) -> dict:
         "end": occurrence.end_datetime.isoformat(),
         "location": occurrence.location,
         "moved_from": occurrence.moved_from and occurrence.moved_from.isoformat(),
+        "moved_message": occurrence.moved_message,
     }
 
 
@@ -111,7 +112,7 @@ def event_page(
     in_line = who_goes(db, event, day)
     people = in_line[: event.spots]
     newcomers = count_newcomers(db, set(people), event.org_id, shown.start_datetime)
-    closes = signup_end(event, shown)
+    closes = signup_end(event, shown.start_datetime)
 
     def count(number: int) -> int | None:
         return number if runs or number >= MIN_COUNT else None

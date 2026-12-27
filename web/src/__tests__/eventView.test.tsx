@@ -6,7 +6,7 @@ import OpenPanel from "../app/components/frame/OpenPanel";
 import EventView from "../app/components/event/EventView";
 import { EventRow } from "../app/events/Row";
 import { fetchSessions, saveGoing } from "../app/utils/api/calendar";
-import { fetchEventPage, fetchGuests } from "../app/utils/api/events";
+import { emailGuests, fetchEventPage, fetchGuests } from "../app/utils/api/events";
 import { fetchWalks } from "../app/utils/api/places";
 import { getOrgSummary } from "../app/utils/api/organizations";
 import type { Session } from "../app/utils/session";
@@ -271,6 +271,28 @@ describe("an event", () => {
     );
     await waitFor(() => expect(useRouter().replace).toHaveBeenCalledWith("/courses/15-122"));
   });
+});
+
+it("that moved says from when, and what the host said about it", async () => {
+  const moved = { moved_from: at(6, 12), moved_message: "The kitchen opens later." };
+  has({ ...games, moved_from: moved.moved_from });
+  isAbout({ date: { ...date(6), ...moved } });
+  await openPanel();
+  expect(screen.getByText("Moved from 12 PM")).toBeInTheDocument();
+  expect(await screen.findByText('"The kitchen opens later."')).toBeInTheDocument();
+});
+
+it("that goes on as another event is that one, also from an old link", async () => {
+  has({ ...games, event_id: 8, going: true });
+  isAbout({ id: 8, date: date(6, 8), next_dates: [date(6, 8)] });
+  await openPanel();
+  // With the answer that the calendar has, about the event it is now.
+  await screen.findByText("22 going");
+  expect(await screen.findByRole("button", { name: "Going" })).toBeInTheDocument();
+  click("Going");
+  await waitFor(() =>
+    expect(saved()).toEqual([[{ event_id: 8, day: "2027-02-06", going: false }]]),
+  );
 });
 
 describe("where it is", () => {
@@ -607,6 +629,7 @@ describe("a guest list", () => {
     });
     vi.mocked(fetchGuests).mockResolvedValue({
       day: "2027-02-06",
+      has_email: true,
       guests: guests(count, waiting),
     });
   };
@@ -681,6 +704,61 @@ describe("a guest list", () => {
     vi.unstubAllGlobals();
   });
 
+  describe("can be written to", () => {
+    const write = async (message: string) => {
+      click("Email guests");
+      fireEvent.change(await screen.findByLabelText("Message"), { target: { value: message } });
+    };
+
+    it("everyone who has a spot", async () => {
+      vi.mocked(emailGuests).mockResolvedValue({ sent: 40 });
+      isHosted(40, 6);
+      await openPanel();
+      await list();
+      await write(" ");
+      expect(screen.getByText(/^Goes to 40 people, with your name/)).toBeInTheDocument();
+      expect(button("Send")).toBeDisabled();
+      fireEvent.change(screen.getByLabelText("Message"), { target: { value: "Bring a mug " } });
+      click("Send");
+      expect(await screen.findByText("Sent to 40 people")).toBeInTheDocument();
+      expect(emailGuests).toHaveBeenCalledWith(5, {
+        day: "2027-02-06",
+        message: "Bring a mug",
+        waiting: false,
+        can_reply: false,
+      });
+    });
+
+    it("and those who wait, who can then answer me", async () => {
+      vi.mocked(emailGuests).mockRejectedValue(new ApiError(429));
+      isHosted(40, 6);
+      await openPanel();
+      await list();
+      await write("Bring a mug");
+      fireEvent.click(screen.getByRole("checkbox", { name: "Also to 6 people on the waitlist" }));
+      fireEvent.click(screen.getByRole("checkbox", { name: "Replies go to your email" }));
+      expect(screen.getByText(/^Goes to 46 people/)).toBeInTheDocument();
+      click("Send");
+      expect(await screen.findByText(/3 times a day/)).toBeInTheDocument();
+      expect(vi.mocked(emailGuests).mock.lastCall![1]).toMatchObject({
+        waiting: true,
+        can_reply: true,
+      });
+    });
+
+    it.each([
+      ["emails are not set up", { has_email: false }],
+      ["nobody but me signed up", { guests: [{ ...guests(1)[0]!, email: "test@andrew.cmu.edu" }] }],
+    ])("but not when %s", async (_, more) => {
+      isHosted(3);
+      const found = { day: "2027-02-06", has_email: true, guests: guests(3), ...more };
+      vi.mocked(fetchGuests).mockResolvedValue(found);
+      await openPanel();
+      await list();
+      expect(screen.queryByRole("button", { name: "Email guests" })).not.toBeInTheDocument();
+    });
+  });
+
   it("is not shown to a site admin, who may not see it", async () => {
     isAbout({ guest_list: true, can_edit: true });
     vi.mocked(fetchGuests).mockRejectedValue(new ApiError(403));
@@ -715,6 +793,7 @@ describe("the page of an event", () => {
       canceled: "Game Night",
       host: "Board Game Club",
       day: "2027-02-04",
+      message: "The room flooded.",
     });
     await openPage();
     expect(
@@ -723,6 +802,7 @@ describe("the page of an event", () => {
       ),
     ).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Game Night" })).toBeInTheDocument();
+    expect(screen.getByText('"The room flooded."')).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /go/i })).not.toBeInTheDocument();
   });
 
