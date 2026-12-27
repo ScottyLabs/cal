@@ -21,7 +21,7 @@ function urlWith(param: string | null) {
 
 /**
  * What is open beside the page, kept in the address: a reload keeps it, Back closes it, and a link to it can be sent.
- * A wide page has no panel, so `show` goes to the page of what it is given.
+ * A wide page has no panel, so `show` goes to the page of what it is given. Only managing a course or club opens beside its page.
  */
 export function useOpen() {
   const param = useSearchParams().get(PARAM);
@@ -35,7 +35,7 @@ export function useOpen() {
       const go = () => {
         const path = pathOf(next);
         // Without signing in there is no panel either.
-        if (!isSignedIn || isWidePath(window.location.pathname)) {
+        if (!isSignedIn || (next.kind !== "manage" && isWidePath(window.location.pathname))) {
           if (path) router.push(path);
           else router.push(`/?${PARAM}=${toParam(next)}`);
           return;
@@ -68,5 +68,6 @@ export function useOpen() {
     [],
   );
 
-  return { open, isWide: isWidePath(pathname), show, replace, close };
+  const isWide = open?.kind !== "manage" && isWidePath(pathname);
+  return { open, isWide, show, replace, close };
 }

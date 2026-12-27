@@ -476,7 +476,7 @@ def test_a_request_goes_to_those_who_can_decide_it(ask, world, post):
         "alice asked to manage Org One",
     )
     assert '"president"' in text_of(message)
-    assert "https://cal.test/manager" in text_of(message)
+    assert "?open=manage-" in text_of(message)
 
 
 def test_a_request_that_only_site_admins_can_decide_is_no_email(ask, world, post, db):

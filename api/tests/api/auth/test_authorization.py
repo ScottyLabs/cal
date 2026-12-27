@@ -29,7 +29,6 @@ PUBLIC = {
     "/api/feeds/<token>.ics",
     "/api/google/authorize",
     "/api/google/oauth/callback",
-    "/api/organizations/<int:org_id>",
     "/api/organizations/<int:org_id>/summary",
     "/api/pictures/<int:event_id>/<picture>",
     "/api/places",
@@ -48,8 +47,6 @@ PRIVILEGED_ROUTES = [
     ("DELETE", "/api/events/{ev1}/picture", None),
     ("GET", "/api/events/{ev1}/guests", None),
     ("PATCH", "/api/organizations/{org1}", {}),
-    ("POST", "/api/organizations/{org1}/categories", {"name": "x"}),
-    ("DELETE", "/api/organizations/{org1}/categories/{cat1}", None),
     ("DELETE", "/api/organizations/{org1}", None),
     ("GET", "/api/organizations/{org1}/people", None),
     ("POST", "/api/organizations/{org1}/people", {"emails": [ALICE["email"]]}),
@@ -59,7 +56,6 @@ PRIVILEGED_ROUTES = [
     ("POST", "/api/organizations/{org1}/calendars", LINK),
     ("POST", "/api/organizations/{org1}/calendars/preview", LINK),
     ("GET", "/api/organizations/{org1}/calendars/{cs1}", None),
-    ("PATCH", "/api/organizations/{org1}/calendars/{cs1}", {"active": False}),
     ("DELETE", "/api/organizations/{org1}/calendars/{cs1}", None),
     ("GET", "/api/organizations/{org1}/free-times?start=2027-01-31&minutes=60", None),
     ("GET", "/api/feedback", None),
@@ -157,7 +153,6 @@ def test_org_admin_can_manage_own_org(client, world, db, bearer):
     h = bearer(**BOB)
     for method, path, body, status in (
         ("PATCH", "/api/events/{ev1}", {"title": "Renamed"}, 200),
-        ("PATCH", "/api/organizations/{org1}/calendars/{cs1}", {"active": False}, 200),
         ("GET", "/api/organizations/{org1}/people", None, 200),
         (
             "POST",
@@ -171,7 +166,6 @@ def test_org_admin_can_manage_own_org(client, world, db, bearer):
         assert response.status_code == status, (path, response.get_json())
     db.expire_all()
     assert db.get(Event, world["ev1"]) is None
-    assert db.get(CalendarSource, world["cs1"]).active is False
     assert db.query(Admin).filter_by(user_id=world["alice"], org_id=world["org1"]).one()
 
 
@@ -225,7 +219,6 @@ def test_scoped_admin_limited_to_their_category(client, world, db, bearer):
             "/api/organizations/{org1}/people/{carol}",
             {"category_id": None, "role": "manager"},
         ),
-        ("POST", "/api/organizations/{org1}/categories", {"name": "x"}),
         ("DELETE", "/api/organizations/{org1}", None),
     ]:
         resp = _call(client, world, method, path, body, h)

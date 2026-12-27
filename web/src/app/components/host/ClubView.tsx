@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import { notFound, useRouter } from "next/navigation";
+import { useAuth } from "~/context/AuthContext";
 import { useCalendar, useOpenHost } from "~/context/CalendarContext";
 import { useIsMobile } from "../../hooks/useIsMobile";
 import { useOpen } from "../../hooks/useOpen";
@@ -30,7 +31,7 @@ function titleSize({ length }: string) {
 }
 
 function Club({ org, size }: { org: OrgSummary; size: Size }) {
-  const { org_id, name, type, logo, tags, yours } = org;
+  const { org_id, name, type, logo, tags, yours, followers } = org;
   const { goTo } = useCalendar();
   const isMobile = useIsMobile();
   const isPage = size === "page";
@@ -48,7 +49,7 @@ function Club({ org, size }: { org: OrgSummary; size: Size }) {
   const follow = !(isPerson && yours) && <FollowButton orgId={org_id} name={name} primary />;
   const status = !isPerson && (
     <div className="mt-[26px]">
-      <HostStatus host={org} kind={type === "CLUB" ? "club" : "group"} />
+      <HostStatus host={org} kind={type === "CLUB" ? "club" : "group"} isPage={isPage} />
     </div>
   );
 
@@ -65,7 +66,14 @@ function Club({ org, size }: { org: OrgSummary; size: Size }) {
               isLarge
             />
           )}
-          <h1 className={`host-title min-w-0 ${titleSize(name)}`}>{name}</h1>
+          <div className="min-w-0">
+            <h1 className={`host-title ${titleSize(name)}`}>{name}</h1>
+            {followers !== null && (
+              <p className="mt-2 text-muted">
+                {followers === 1 ? "1 follower" : `${followers} followers`}
+              </p>
+            )}
+          </div>
           {follow && <div className="host-follow max-md:w-full">{follow}</div>}
         </header>
         <ClubPage org={org} />
@@ -116,15 +124,18 @@ function Loading({ size }: { size: Size }) {
 
 /** A club, a campus group, a department, or a person who hosts. */
 export default function ClubView({ id, size }: Props) {
-  const { data: org, error, retry } = useResource(getOrgSummary, String(id));
+  const isPage = size === "page";
+  const { version } = useCalendar();
+  // Beside its page someone can change what is on it.
+  const { data: org, error, retry } = useResource(getOrgSummary, String(id), isPage ? version : 0);
+  const { dbUser } = useAuth();
   const { replace } = useOpen();
   const router = useRouter();
-  const isPage = size === "page";
   const isCourse = org?.type === "COURSE";
 
   useEffect(() => {
     if (!isCourse) return;
-    if (isPage) router.replace(coursePath(org.name));
+    if (isPage) router.replace(coursePath(org.name) + window.location.search);
     else replace({ kind: "course", number: shortName(org.name) });
   }, [isCourse, isPage, org, router, replace]);
 
@@ -138,10 +149,11 @@ export default function ClubView({ id, size }: Props) {
     </>
   );
   if (!isPage) return content;
+  const canManage = org && org.type !== "PERSON" && (org.yours || dbUser?.is_site_admin);
   return (
     <div className="host-page">
       <div className="host-inner">
-        <PageBar list="Clubs" />
+        <PageBar list="Clubs" manages={canManage ? id : undefined} />
         {content}
       </div>
     </div>

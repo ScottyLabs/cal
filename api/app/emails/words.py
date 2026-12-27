@@ -158,6 +158,11 @@ def host_url(host: Organization) -> str:
     return web_url(f"/clubs/{host.id}")
 
 
+def manage_url(host: Organization) -> str:
+    """Its page, with what its people can change open beside it."""
+    return f"{host_url(host)}?open=manage-{host.id}"
+
+
 def directions_url(building: Place) -> str:
     """To a door, because the way inside is only for people who are signed in to CMU Maps. Where it knows no way at all, Google Maps does."""
     if door := building.door:

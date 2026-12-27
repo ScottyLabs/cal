@@ -1,7 +1,8 @@
-import { apiDelete, apiGet, apiPatch, apiPost } from "./api";
+import { apiDelete, apiGet, apiPost } from "./api";
 import type { CalendarImport, CalendarPreview, CalendarSourceType } from "../types";
 
-export type NewCalendar = { url: string; category_id: number; reading?: string | null };
+/** Without a category, its events go into the first one of the host. */
+export type NewCalendar = { url: string; category_id?: number; reading?: string | null };
 
 export const getCalendars = (orgId: number) =>
   apiGet<CalendarSourceType[]>(`/organizations/${orgId}/calendars`);
@@ -10,15 +11,12 @@ export const getCalendars = (orgId: number) =>
 export const previewCalendar = (orgId: number, calendar: NewCalendar) =>
   apiPost<CalendarPreview>(`/organizations/${orgId}/calendars/preview`, calendar);
 
-/** Starts copying its events, see `getImport`. */
+/** Starts copying its events, see `getImport`. One that is linked already is read again. */
 export const linkCalendar = (orgId: number, calendar: NewCalendar) =>
   apiPost<{ id: number }>(`/organizations/${orgId}/calendars`, calendar);
 
 export const getImport = (orgId: number, id: number) =>
   apiGet<CalendarImport>(`/organizations/${orgId}/calendars/${id}`);
-
-export const showCalendar = (orgId: number, id: number, active: boolean) =>
-  apiPatch(`/organizations/${orgId}/calendars/${id}`, { active });
 
 export const unlinkCalendar = (orgId: number, id: number) =>
   apiDelete(`/organizations/${orgId}/calendars/${id}`);

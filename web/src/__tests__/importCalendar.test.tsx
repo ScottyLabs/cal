@@ -8,18 +8,13 @@ import Providers from "../app/components/frame/Providers";
 vi.mock("../app/utils/api/calendar");
 vi.mock("../app/utils/api/linkedCalendars");
 
-const category = {
-  id: 5,
-  name: "Meetings",
-  org_id: "2",
-  organization_name: "ScottyLabs",
-};
+const host = { id: 2, name: "ScottyLabs" };
 const LINK = "https://calendar.google.com/calendar/ical/x/public/basic.ics";
 
 function findEvents(link: string, isCourse = false) {
   render(
     <Providers>
-      <ModalEventLink categories={[category]} isCourse={isCourse} onClose={vi.fn()} />
+      <ModalEventLink host={host} isCourse={isCourse} onClose={vi.fn()} />
     </Providers>,
   );
   fireEvent.change(screen.getByLabelText(/link$/), { target: { value: link } });
@@ -60,8 +55,8 @@ it("shows what a calendar holds, imports it, and says how many events came in", 
     await act(() => vi.advanceTimersByTimeAsync(1000));
   }
 
-  expect(screen.getByText(/^12 events added to/)).toBeInTheDocument();
-  expect(linkCalendar).toHaveBeenCalledWith(2, { url: LINK, category_id: 5 });
+  expect(screen.getByText(/^12 events added to ScottyLabs/)).toBeInTheDocument();
+  expect(linkCalendar).toHaveBeenCalledWith(2, { url: LINK, reading: undefined });
   expect(getImport).toHaveBeenCalledWith(2, 3);
 });
 

@@ -61,7 +61,7 @@ def test_nobody_gets_a_room_without_signing_in(app, client, db, course, bearer):
             assert response.status_code == expected, rule.rule
     assert {
         "campus.course",
-        "organizations.get_organization",
+        "organizations.get_summary",
         "organizations.get_summary",
         "search.search",
     } <= set(public)

@@ -1,4 +1,4 @@
-"""What the manager page relies on."""
+"""What managing a page relies on."""
 
 import pytest
 
@@ -174,21 +174,6 @@ def test_unlinking_a_calendar_removes_its_events(client, world, bearer, db, sync
 
     assert db.query(Event).count() == before
     assert _sources(db, world) == 0
-
-
-def test_removing_a_category_removes_its_events_links_and_people(
-    client, world, bearer, db
-):
-    path = f"/api/organizations/{world['org1']}/categories/{world['cat1']}"
-    assert client.delete(path, headers=bearer(**BOB)).status_code == 204
-
-    assert [e.id for e in db.query(Event).filter_by(org_id=world["org1"])] == [
-        world["ev1b"]
-    ]
-    assert db.query(CalendarSource).filter_by(org_id=world["org1"]).count() == 0
-    assert [a.user_id for a in db.query(Admin).filter_by(org_id=world["org1"])] == [
-        world["bob"]
-    ]
 
 
 def test_deleting_an_org_removes_everything_in_it(client, world, bearer, db):

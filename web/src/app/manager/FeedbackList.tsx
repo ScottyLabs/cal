@@ -1,12 +1,13 @@
 import { useState } from "react";
 import Button from "@components/ui/Button";
-import { useRecountRequests } from "@components/frame/Account";
+import { useAccountReload } from "@components/frame/Account";
+import Part from "@components/host/Part";
+import Rows from "@components/manage/Rows";
 import { LoadError } from "@components/ui/States";
 import { useToast } from "~/context/ToastContext";
 import { useResource } from "../hooks/useResource";
 import { finishFeedback, getFeedback } from "../utils/api/feedback";
 import { formatDay } from "../utils/calendarUtils";
-import { Rows } from "./parts";
 
 /** "event 5, Game night, 2027-01-12" as the report of a problem names it. */
 const EVENT = /^event (\d+), (.+), (\d{4}-\d\d-\d\d)$/;
@@ -26,14 +27,14 @@ export default function FeedbackList() {
   const { data, error, retry } = useResource(getFeedback, "");
   const [done, setDone] = useState<number[]>([]);
   const toast = useToast();
-  const recount = useRecountRequests();
+  const reloadAccount = useAccountReload();
   const shown = data?.filter(({ id }) => !done.includes(id)) ?? [];
 
   const finish = async (id: number) => {
     setDone((prev) => [...prev, id]);
     try {
       await finishFeedback(id);
-      recount();
+      reloadAccount();
     } catch (err) {
       console.error("Failed to finish the feedback:", err);
       setDone((prev) => prev.filter((other) => other !== id));
@@ -43,8 +44,7 @@ export default function FeedbackList() {
 
   if (shown.length === 0 && !error) return null;
   return (
-    <section className="mb-10 max-w-3xl">
-      <h2 className="heading mb-2.5">Feedback</h2>
+    <Part title="Feedback">
       {error && <LoadError onRetry={retry}>Couldn't load feedback.</LoadError>}
       <Rows>
         {shown.map(({ id, message, page, sent, name, email }) => (
@@ -68,6 +68,6 @@ export default function FeedbackList() {
           </li>
         ))}
       </Rows>
-    </section>
+    </Part>
   );
 }

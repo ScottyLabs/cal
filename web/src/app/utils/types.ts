@@ -10,8 +10,11 @@ export interface Org {
 
 export interface AdminInOrg {
   user_id: number;
+  /** Their Andrew ID when CMU did not give us one. */
+  name: string;
   andrew_id: string;
   role: string;
+  /** The only part of its events that they can edit, or null for all. */
   category_id: number | null;
 }
 
@@ -45,45 +48,12 @@ export interface EventPayloadType {
 /** For which dates of an event that repeats a change is, and what the host says to those who go. */
 export type ChangeOfDates = { dates?: Dates; message?: string };
 
-export interface EventOccurrence {
-  id: number;
-  title: string;
-  description: string | null;
-  start_datetime: string;
-  end_datetime: string;
-  location: string;
-  is_all_day: boolean;
-  event_timezone: string;
-  /** From TartanConnect, a linked calendar or another site. */
-  is_imported: boolean;
-  /** From the Schedule of Classes, and not to be changed here. */
-  is_class: boolean;
-  recurrence: string;
-  event_id: number;
-  org_id: number;
-  category_id: number;
-}
-
-export interface Category {
-  id: number;
-  name: string;
-}
-
+/** Where someone can put an event. Without a category, it goes into the first one of the host. */
 export interface CategoryOrg {
-  id: number;
-  name: string;
+  id?: number;
+  name?: string;
   org_id: string;
   organization_name: string;
-}
-
-/** Everything of a club, for the people who run it. */
-export interface Organization {
-  org_id: number;
-  name: string;
-  categories: Category[];
-  events: Record<string, EventOccurrence[]>;
-  description: string | null;
-  website: string | null;
 }
 
 /** A course or club in a schedule. */
@@ -140,6 +110,8 @@ export interface Series {
   more_dates: number;
   /** The days it is on in most weeks. "13:00", or null when the time varies. */
   usual_days: { day: Weekday; time: string | null }[];
+  /** Who comes to the next date, for the people who host it. */
+  people?: { going: number; waiting: number; spots: number | null; is_listed: boolean };
 }
 
 export type HostKind = "club" | "course" | "group";
@@ -170,8 +142,10 @@ export interface OrgSummary extends HostStanding {
   is_open: boolean;
   logo: string | null;
   upcoming: Series[];
-  // Only filled when nothing is upcoming.
+  /** Only filled when nothing is upcoming, or for its own people. */
   past: Series[];
+  /** For its own people. */
+  followers: number | null;
 }
 
 export interface SectionMeeting {
