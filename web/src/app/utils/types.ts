@@ -216,13 +216,41 @@ export interface HelpHours {
   location: string;
 }
 
+/** A final exam that is still to come. */
+export interface FinalExam {
+  semester: string;
+  /** "Pittsburgh, Pennsylvania" */
+  campus: string;
+  /** Those it is for, or none when it is for everyone in the course. */
+  sections: string[];
+  start: string;
+  end: string;
+  /** "TEP 1403", when it is known and the person is signed in. */
+  room: string | null;
+}
+
+/** From CMU Courses. What it does not say is empty. */
+export interface CourseAbout {
+  /** "9 or 12 units" */
+  units: string;
+  description: string;
+  /** "15-112 or 02-120" */
+  prerequisites: string;
+  corequisites: string;
+  /** The courses among those that have a page here. */
+  known: string[];
+}
+
 export interface CourseSummary extends HostStanding {
   website: string | null;
+  about: CourseAbout | null;
   org_id: number;
   number: string;
   name: string;
   last_offered: string | null;
   terms: Pick<CourseTerm, "semester" | "sections">[];
+  /** Soonest first. */
+  exams: FinalExam[];
   help: HelpHours[];
 }
 

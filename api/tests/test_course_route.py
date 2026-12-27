@@ -182,3 +182,21 @@ def test_a_course_says_when_there_is_help_in_a_normal_week(
     ]
     assert (help[0]["start"], help[0]["end"]) == ("14:00", "16:00")
     assert help[0]["timezone"] == "America/New_York"
+
+
+def test_a_course_says_what_it_is_about(client, db, add_course, org_factory):
+    db.flush()
+    assert client.get("/api/courses/15122").get_json()["about"] is None
+    other = org_factory(name="15-112 Fundamentals", type="COURSE")
+    db.add(Course(course_number="15112", course_name="Fundamentals", org_id=other.id))
+    about = {
+        "units": "12 units",
+        "description": "Programs that are right.",
+        "prerequisites": "15-112 or 02-120",
+        "corequisites": "21-127",
+    }
+    db.query(Course).filter_by(course_number="15122").one().about = about
+    db.flush()
+    # Only one of the others has a page here.
+    course = client.get("/api/courses/15122").get_json()
+    assert course["about"] == {**about, "known": ["15-112"]}

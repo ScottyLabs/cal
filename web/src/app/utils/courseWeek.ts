@@ -5,7 +5,7 @@ import { groupBy } from "./helpers";
 import { meet, merged, type Span } from "./lanes";
 import { byCampus } from "./sections";
 import { hasHours, nameOf, type Session } from "./session";
-import type { ClassSection, Course, HelpHours, SectionMeeting, Weekday } from "./types";
+import type { ClassSection, Course, FinalExam, HelpHours, SectionMeeting, Weekday } from "./types";
 
 const DAY_NAMES = {
   SU: "Sun",
@@ -89,6 +89,12 @@ export const timesOf = (section: ClassSection) =>
   meetingsOf(section)
     .map(({ days, hours }) => `${days} ${hours}`)
     .join(", ");
+
+/** "Mon, May 3, 1 - 4 PM", on the clock of the campus, like its classes. */
+export function examTime({ start, end }: FinalExam, { timezone }: CourseWeek) {
+  const { start: from, end: to } = timeIn(timezone, start, end);
+  return `${dayjs(start).tz(timezone).format("ddd, MMM D")}, ${formatMinutes(from, to)}`;
+}
 
 /** "Jan 12 - Mar 5" when the sections of a campus do not all run as long, as with minis. */
 export function datesOf(section: ClassSection, week: CourseWeek) {

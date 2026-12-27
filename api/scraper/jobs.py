@@ -17,7 +17,9 @@ from scraper import (
     academic_dates,
     campus,
     classes,
+    course_info,
     course_sites,
+    final_exams,
     sasc,
     tartanconnect,
     university,
@@ -59,6 +61,13 @@ JOBS = {
         Job("university", university.read, university.save),
         Job("academic-dates", academic_dates.read, academic_dates.save),
         Job("course-sites", course_sites.read, course_sites.save),
+        Job("final-exams", final_exams.read, final_exams.save),
+        Job(
+            "course-info",
+            course_info.read,
+            course_info.save,
+            every=timedelta(weeks=1),
+        ),
         # The last one, because it takes the longest.
         Job("campus", campus.read, campus.save, every=timedelta(weeks=1)),
     )

@@ -32,7 +32,7 @@ The app draws time well. This stage lets it draw **place**, lets a host run a wh
 | 4 | Changing one date, canceling | Built |  |
 | 5 | Email | Built, waits for its settings | the `sl-cal` group, see below |
 | 6 | A club's page, run in place | Designed |  |
-| 7 | Courses: finals and what it is about | Designed | the exam schedule, by March 1 |
+| 7 | Courses: finals and what it is about | Built | the exam schedule, by March 1 |
 | 8 | Weekly email | Designed | 5, and a yes from devops |
 | 9 | Focus: your day as a living poster | Live soon |  |
 | 10 | Share your week, with names, times and places | Live soon |  |
@@ -165,8 +165,9 @@ In this order. 3 and 4 come before email because they decide what there is to sa
 
 ## 7. Courses
 
-- **Finals.** The exam schedule is a PDF that the university posts by March 1. A daily job reads it. A final is an event of the course, drawn like a class and named "Final exam", in your week once your section is.
+- **Finals.** The exam schedule is a PDF that the university posts by March 1. A daily job reads it. A final is an event of the course, drawn like a class and named "Final exam", in your week once your section is. Its room is only for people who are signed in, as with classes. A canceled exam and one to take home are left out.
 - **What it is about.** Units, description and prerequisites from CMU Courses, in the same "About" that a club has, with a link there.
+- **When the schedule is there,** compare a page of it with the calendar. The reading was checked with the PDFs of 2022 to 2026, and the next one can look different.
 
 **Replaces** nothing, and adds no new kind of thing.
 

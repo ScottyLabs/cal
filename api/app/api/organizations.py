@@ -4,7 +4,7 @@ import re
 from datetime import datetime, timedelta, timezone
 
 from flask import Blueprint, abort, g, jsonify, request
-from sqlalchemy import func, or_, select
+from sqlalchemy import or_, select
 
 from app.api.request import body, day_arg
 from app.models.cancellation import remember_canceled
@@ -19,7 +19,7 @@ from app.models.models import (
     Organization,
     RecurrenceRule,
 )
-from app.models.schedule_sections import SOC_SOURCE_URL
+from app.models.schedule_sections import IS_CLASS
 from app.models.series import group_series
 from app.models.topics import is_for_everyone
 from app.utils.auth import (
@@ -66,7 +66,7 @@ def get_organization(org_id: int):
             Event.event_timezone,
             Category.name,
             or_(Event.source_url.isnot(None), Event.calendar_source_id.isnot(None)),
-            func.coalesce(Event.source_url == SOC_SOURCE_URL, False),
+            IS_CLASS,
         )
         .join(Event, EventOccurrence.event_id == Event.id)
         .join(Category, Event.category_id == Category.id)

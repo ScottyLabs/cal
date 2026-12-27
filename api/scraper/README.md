@@ -1,6 +1,6 @@
 # Scraper
 
-Reads what others list about campus and makes our database say the same. In production the API runs it every hour (`app/services/scraping.py`), and each source is read once a day, `campus` once a week.
+Reads what others list about campus and makes our database say the same. In production the API runs it every hour (`app/services/scraping.py`), and each source is read once a day, `campus` and `course-info` once a week.
 
 | Source | What | From |
 | -- | -- | -- |
@@ -10,6 +10,8 @@ Reads what others list about campus and makes our database say the same. In prod
 | `university` | Concerts, plays, home games and workshops | https://events.cmu.edu |
 | `academic-dates` | Breaks, deadlines and finals | https://events.cmu.edu |
 | `course-sites` | Links the websites of large courses, whose office hours the calendar sync then reads | `course_sites.py` |
+| `final-exams` | When and where the final exam of each section is | The PDF at https://www.cmu.edu/hub/docs/final-exams.pdf |
+| `course-info` | Units, descriptions and requirements of courses | The API of https://cmucourses.com |
 | `campus` | Buildings, rooms and how far it is between them | https://cmumaps.com |
 
 Run it from `api/`, with `SUPABASE_DB_URL` set:
@@ -28,6 +30,7 @@ uv run python -m scraper classes              # change it
 - If many events are missing at once, the list is taken for incomplete and none are deleted.
 - What a manager edited is left alone.
 - `campus` asks for one walk at a time, for ten minutes each week, first those we do not have and then the oldest. The doors that `web/src/app/utils/buildings.ts` lists are found the same way.
+- `final-exams` reads the text of a PDF that people make by hand. It does nothing while the PDF only says when the schedule will be posted, or has a semester that is not in `CALENDARS`. It refuses one of which it cannot read more than 1 in 50 lines, or cannot find the sections of more than 1 in 10. The sections of an exam are in the title of its event, see `schedule_sections.py`.
 
 To add a source, write a file with `read` and `save` and add it to `JOBS`.
 

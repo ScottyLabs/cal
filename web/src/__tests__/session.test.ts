@@ -1,15 +1,19 @@
 import { describe, expect, test } from "vitest";
 import {
   isVisible,
+  nameOf,
   onSameDay,
   otherTimes,
   overlapOf,
   startOf,
   endOf,
+  titleOf,
   type Session,
   type Visibility,
   withChange,
 } from "~/app/utils/session";
+import { fullName } from "~/app/components/calendar/names";
+import { sectionName } from "~/app/utils/sections";
 
 const PITTSBURGH = "Pittsburgh, Pennsylvania";
 let id = 0;
@@ -187,4 +191,49 @@ test("an all-day event is on its own days wherever the person is", () => {
   );
   expect(startOf(event)).toEqual(new Date(2027, 1, 10));
   expect(endOf(event)).toEqual(new Date(2027, 1, 12));
+});
+
+describe("a final exam", () => {
+  const exam = section("Final exam", 3, 13, { repeats: null, title: "15122 Final exam Lec 1" });
+  const mine = { ...exam, ...going };
+  const other = section("Final exam", 3, 13, { repeats: null, title: "15122 Final exam Lec 2" });
+  const recitation = section("A", 3, 13);
+  const math = section("Final exam", 3, 13, { ...going, host: "21-241 Matrices", host_id: 2 });
+
+  test("is called one everywhere", () => {
+    expect([titleOf(exam), nameOf(exam)]).toEqual(["15-122 Final exam", "15-122 Final exam"]);
+    expect(nameOf(recitation)).toBe("15-122");
+    expect(fullName([exam, other])).toBe("15-122 Final exam");
+    expect(fullName([recitation, section("B", 3, 13)])).toBe("15-122 A, B");
+    expect(sectionName("Final exam", true)).toBe("Final exam");
+  });
+
+  test("is not another time for a section, or for the exam of another one", () => {
+    expect(otherTimes(mine, [mine, other, recitation], NOW)).toEqual([]);
+    expect(otherTimes(recitation, [mine, other, recitation], NOW)).toEqual([]);
+  });
+
+  test("overlaps another one like anything else", () => {
+    expect(overlapOf(mine, [mine, math])).toBe(math);
+  });
+
+  test("of another section is only there while the course is open", () => {
+    const view = { followed: new Set([1]), campuses: new Set([PITTSBURGH]) };
+    expect(isVisible(mine, view)).toBe(true);
+    expect(isVisible(other, { ...view, selected: mine })).toBe(false);
+    expect(isVisible(other, { ...view, host: 1 })).toBe(true);
+  });
+
+  test("can be left without leaving the class", () => {
+    const lecture = section("A", 3, 9, going);
+    const change = { event_id: mine.event_id, day: mine.day, going: false };
+    expect(withChange([mine, lecture, other], mine, change).map((s) => s.going)).toEqual([
+      false,
+      true,
+      false,
+    ]);
+    // Another section says nothing about it until the calendar is loaded again.
+    const choice = { event_id: recitation.event_id, going: true };
+    expect(withChange([mine, recitation], recitation, choice)[0]).toEqual(mine);
+  });
 });

@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session, contains_eager, selectinload
 
 from app.models.going import day_of, load_answers
 from app.models.models import Cancellation, Event, EventOccurrence
-from app.models.schedule_sections import SOC_SOURCE_URL
+from app.models.schedule_sections import IS_CLASS
 
 
 def cancel(
@@ -55,7 +55,7 @@ def remember_canceled(
             EventOccurrence.event_id.in_(ids),
             EventOccurrence.end_datetime > now,
             # People go to a class by their section.
-            Event.source_url.is_distinct_from(SOC_SOURCE_URL),
+            ~IS_CLASS,
         )
         .order_by(EventOccurrence.start_datetime)
     )
