@@ -77,13 +77,13 @@ export default function OpenPanel() {
       );
     case "day":
       return (
-        <Panel label="Updates">
+        <Panel key="day" label="Updates">
           <DayPanel />
         </Panel>
       );
     case "draft":
       return (
-        <Panel label="Host an event">
+        <Panel key="draft" label="Host an event">
           <DraftPanel />
         </Panel>
       );

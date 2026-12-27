@@ -9,7 +9,7 @@ type Props = {
 export default function PanelBody({ children, footer }: Props) {
   return (
     <div className="flex h-full flex-col">
-      <div className="relative no-scrollbar min-h-0 flex-1 overflow-y-auto px-5 pb-7 pt-[17px] max-md:px-[18px] max-md:pb-10">
+      <div className="relative no-scrollbar min-h-0 flex-1 scroll-pt-14 overflow-y-auto px-5 pb-7 pt-[17px] max-md:px-[18px] max-md:pb-10">
         {children}
       </div>
       {footer}

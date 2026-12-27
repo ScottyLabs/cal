@@ -128,7 +128,7 @@ export default function PlaceField({ value, error, onChange, onDone }: Props) {
   });
 
   return (
-    <div ref={box} className="relative scroll-mt-12">
+    <div ref={box} className="relative">
       <input
         autoFocus={!error}
         role="combobox"
