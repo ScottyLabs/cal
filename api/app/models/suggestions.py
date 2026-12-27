@@ -1,0 +1,356 @@
+"""A few coming events for one person. Each fits their free time, and has a place and one true reason. Setup ends with them, and the weekly email has them too."""
+
+import re
+from collections.abc import Iterable
+from dataclasses import dataclass
+from datetime import datetime, time, timedelta, timezone
+
+from sqlalchemy import func, or_, select
+from sqlalchemy.orm import Session, contains_eager
+
+from app.models.event_page import MIN_COUNT, signup_end
+from app.models.going import (
+    EVERY_TIME,
+    Going,
+    day_of,
+    going_occurrences,
+    load_answers,
+    load_going,
+    repeats_by_title,
+    schedule_going,
+)
+from app.models.models import (
+    CalendarSource,
+    Event,
+    EventOccurrence,
+    Organization,
+    Schedule,
+    User,
+)
+from app.models.schedule import find_schedule
+from app.models.schedule_sections import CLASS_SOURCES, IS_CLASS, SOC_SOURCE_URL
+from app.models.topics import interests, is_for_everyone, topics_of
+from app.utils.auth import listed_for
+from app.utils.date import DEFAULT_TZ
+
+MOST = 3
+TWO_WEEKS = timedelta(days=14)
+# What says no end is on for at least so long.
+SHORTEST = timedelta(hours=1)
+LONGEST = timedelta(hours=8)
+# Longer titles do not fit on a poster.
+LONGEST_TITLE = 70
+
+NO_PLACE = re.compile(
+    r"^\W*$|^(see|private location|virtual|online|remote|zoom|n/?a|none|unknown)\b|\btb[ad]\b|to be (determined|announced)|https?://",
+    re.IGNORECASE,
+)
+# On calendars because someone has to do something by then, or because a room is taken.
+NOT_FOR_GUESTS = re.compile(
+    r"\b(registration|register|roster|fees?|dues|deadline|due|applications?|auditions?|mandatory|required|hold|elections?|officers?|e-?board|canceled|cancelled)\b",
+    re.IGNORECASE,
+)
+COSTS = re.compile(
+    r"\$ ?\d|universitytickets|ticketmaster|\b(buy|purchase) tickets?\b", re.IGNORECASE
+)
+# People come to these for the club, not for the evening.
+FOR_THE_CLUB = re.compile(r"\b(practice|rehearsal|training)\b", re.IGNORECASE)
+MEETING = re.compile(r"\bmeeting\b", re.IGNORECASE)
+UNDERGRADUATE_HOST = re.compile(r"\b(First[ -]Year|Undergraduate)\b")
+GRADUATE_HOST = re.compile(r"\b(Tepper|Masters?|MBA|MSBA|MS|Graduate)\b")
+# Where someone looks for a club, such as a fair.
+OF_MANY_CLUBS = re.compile(r"\bstudent organizations\b", re.IGNORECASE)
+# Only for people who follow the host: nobody wants to be told of these because of something else.
+PRIVATE_MATTERS = {
+    "Religious/Spiritual",
+    "Religious and Spiritual",
+    "Political/Advocacy",
+}
+
+
+@dataclass
+class Person:
+    """What is known of them: what they follow and what they go to."""
+
+    user: User
+    schedule: Schedule | None
+    going: Going
+    # All that they go to, over or to come.
+    dates: list[EventOccurrence]
+
+
+def load_person(db: Session, user: User) -> Person:
+    schedule = find_schedule(db, user)
+    going = schedule_going(db, schedule) if schedule else load_going(db, user.id, set())
+    return Person(user, schedule, going, going_occurrences(db, going))
+
+
+@dataclass
+class OpenDate:
+    date: EventOccurrence
+    # How many people said yes.
+    count: int
+
+
+@dataclass
+class Suggestion:
+    date: EventOccurrence
+    reason: str
+
+
+def _is_open(date: EventOccurrence, now: datetime) -> bool:
+    """Whether a guest could just come."""
+    event, length = date.event, date.end_datetime - date.start_datetime
+    closes = signup_end(event, date.start_datetime)
+    about = f"{date.title}\n{date.description or ''}"
+    return (
+        length <= LONGEST
+        and len(date.title) <= LONGEST_TITLE
+        and not NO_PLACE.search(date.location.strip())
+        and not NOT_FOR_GUESTS.search(date.title)
+        and not COSTS.search(about)
+        and not (date.description or "").startswith("Members only.")
+        and not (closes and closes <= now)
+    )
+
+
+def open_dates(db: Session, first: datetime, last: datetime) -> list[OpenDate]:
+    """What starts from `first` up to `last` and could be for someone."""
+    now = datetime.now(timezone.utc)
+    found = db.scalars(
+        select(EventOccurrence)
+        .join(EventOccurrence.event)
+        .join(Event.org)
+        .outerjoin(CalendarSource, Event.calendar_source_id == CalendarSource.id)
+        .where(
+            or_(Event.calendar_source_id.is_(None), CalendarSource.active),
+            listed_for(),
+            ~IS_CLASS,
+            Organization.type.in_(("CLUB", "GROUP", "COURSE")),
+            ~EventOccurrence.is_all_day,
+            EventOccurrence.start_datetime >= max(first, now),
+            EventOccurrence.start_datetime < last,
+        )
+        .options(
+            contains_eager(EventOccurrence.event).contains_eager(Event.org),
+            contains_eager(EventOccurrence.event).selectinload(Event.recurrence_rules),
+        )
+        .order_by(EventOccurrence.start_datetime, EventOccurrence.id)
+    )
+    dates = [date for date in found if _is_open(date, now)]
+    in_line = load_answers(db, {date.event_id for date in dates})
+    counted = [
+        OpenDate(
+            date,
+            len(in_line(date.event_id, _day(date) if _repeats(date) else None)),
+        )
+        for date in dates
+    ]
+    return [
+        open_
+        for open_ in counted
+        if not open_.date.event.spots or open_.count < open_.date.event.spots
+    ]
+
+
+def _repeats(date: EventOccurrence) -> bool:
+    return bool(date.event.recurrence_rules)
+
+
+def _day(date: EventOccurrence):
+    return day_of(date.start_datetime, date.event.event_timezone)
+
+
+def _hours(date: EventOccurrence) -> tuple[datetime, datetime]:
+    start = date.start_datetime
+    return start, max(date.end_datetime, start + SHORTEST)
+
+
+def _overlap(one: EventOccurrence, other: EventOccurrence) -> bool:
+    (start, end), (from_, to) = _hours(one), _hours(other)
+    return start < to and from_ < end
+
+
+class _Ties:
+    """What an event can have in common with someone."""
+
+    def __init__(self, db: Session, person: Person) -> None:
+        now = datetime.now(timezone.utc)
+        hosts = (
+            [link.org for link in person.schedule.schedule_orgs]
+            if person.schedule
+            else []
+        )
+        # {org id: number}
+        self.courses = {
+            org.id: org.name.split(" ")[0] for org in hosts if org.type == "COURSE"
+        }
+        self.follows = {org.id for org in hosts if org.type != "COURSE"}
+
+        since = dict(
+            db.execute(
+                select(EVERY_TIME.c.event_id, EVERY_TIME.c.since).where(
+                    EVERY_TIME.c.user_id == person.user.id
+                )
+            ).tuples()
+        )
+        chosen = [
+            date
+            for date in person.dates
+            if date.event.source_url not in CLASS_SOURCES
+            and date.event.org.type in ("CLUB", "GROUP")
+        ]
+        # Whoever starts to go every week was not there in the weeks before.
+        self.been = {
+            date.event.org_id
+            for date in chosen
+            if date.end_datetime < now
+            and date.end_datetime > since.get(date.event_id, date.start_datetime)
+        }
+
+        # {interest: what it is known from}
+        self.likes: dict[str, str] = {}
+        for host in [*hosts, *(date.event.org for date in chosen)]:
+            name = self.courses.get(host.id, host.name)
+            for interest in interests(host):
+                self.likes.setdefault(interest, name)
+
+        levels = [int(number[3:]) for number in self.courses.values()]
+        graduate = sum(level >= 600 for level in levels)
+        # Without courses nobody knows.
+        self.is_graduate = graduate * 2 > len(levels) if levels else None
+
+    def may_come(self, event: Event) -> bool:
+        audience = (event.description or "").split("\n")[0].lower()
+        if re.match(r"(for|open to|the audience)\b", audience):
+            if re.search(r"\bundergraduate", audience):
+                return self.is_graduate is False
+            if re.search(r"\bgraduate", audience):
+                return self.is_graduate is True
+            return True
+        host = event.org
+        if "Grad-focused" in (host.tags or []) or GRADUATE_HOST.search(host.name):
+            return self.is_graduate is True
+        return not (self.is_graduate and UNDERGRADUATE_HOST.search(host.name))
+
+    def reasons(self, open_: OpenDate) -> list[tuple[float, str]]:
+        """What speaks for it, and how much. All of them are true, and the first one is said."""
+        event = open_.date.event
+        host = event.org
+        found = []
+        if host.type == "COURSE":
+            number = self.courses.get(host.id)
+            return [(6, f"From your {number} course staff")] if number else []
+        if host.id in self.been:
+            found.append((5, f"You've been to {host.name} before"))
+        if host.id in self.follows:
+            found.append((4, f"You follow {host.name}"))
+
+        topics = topics_of(event.description, event.source_url, host.name)
+        is_private = not PRIVATE_MATTERS.isdisjoint([*topics, *(host.tags or [])])
+        if not found and (is_private or FOR_THE_CLUB.search(event.title)):
+            return []
+        shared = next((i for i in interests(host, topics) if i in self.likes), None)
+        if shared:
+            found.append((3, f"{shared}, like {self.likes[shared]}"))
+        if open_.count >= MIN_COUNT:
+            found.append(
+                (min(3, 1.5 + open_.count / 20), f"{open_.count} people are going")
+            )
+        if host.type == "GROUP" and OF_MANY_CLUBS.search(event.description or ""):
+            found.append((3, "Meet many clubs at once"))
+        if "Free Food" in topics:
+            found.append((1.5, "Free food"))
+        if is_for_everyone(event.description):
+            found.append((1, "Open to everyone"))
+        return sorted(found, key=lambda reason: -reason[0])
+
+    def is_new_to(self, event: Event) -> bool:
+        return event.org_id not in self.been | self.follows
+
+
+def suggest(
+    db: Session,
+    person: Person,
+    dates: Iterable[OpenDate],
+    most: int = MOST,
+    seen: Iterable[tuple[int, str]] = (),
+) -> list[Suggestion]:
+    """The best of `dates`, from open_dates, the best first: at most one of each host, and never two at the same time. `seen`: (org id, title) of what they were told of lately."""
+    ties = _Ties(db, person)
+    seen = set(seen)
+    busy = [
+        date
+        for date in person.dates
+        if not date.is_all_day
+        and date.end_datetime - date.start_datetime < timedelta(days=1)
+    ]
+    said = {event_id for event_id, _ in person.going.dates}
+
+    rated = []
+    for open_ in dates:
+        date, event = open_.date, open_.date.event
+        if (
+            event.id in person.going.series
+            or event.id in said
+            or (event.org_id, date.title) in seen
+            or not ties.may_come(event)
+        ):
+            continue
+        reasons = ties.reasons(open_)
+        if not reasons or any(_overlap(date, other) for other in busy):
+            continue
+        # The help of a course is there every week, and people find it when they need it.
+        if event.org.type == "COURSE" and (
+            _repeats(date) or repeats_by_title(db, event)
+        ):
+            continue
+        rated.append((sum(weight for weight, _ in reasons), date, reasons[0][1]))
+    if not rated:
+        return []
+
+    start = min(date.start_datetime for _, date, _ in rated)
+
+    def worth(row: tuple[float, EventOccurrence, str]) -> float:
+        score, date, _ = row
+        # Less fun for someone who knows nobody there.
+        if MEETING.search(date.title) and ties.is_new_to(date.event):
+            score -= 2
+        days = (date.start_datetime - start) / timedelta(days=1)
+        return score + 0.5 * bool(date.event.picture) - days / 10
+
+    chosen: list[Suggestion] = []
+    for _, date, reason in sorted(rated, key=worth, reverse=True):
+        if len(chosen) < most and not any(
+            date.org_id == other.date.org_id or _overlap(date, other.date)
+            for other in chosen
+        ):
+            chosen.append(Suggestion(date, reason))
+    return chosen
+
+
+def first_weeks(db: Session, person: Person) -> tuple[datetime, datetime]:
+    """The first two weeks that someone who joins now is on campus. Before the semester, those begin with their first class."""
+    now = datetime.now(timezone.utc)
+    begins = min(
+        (
+            date.start_datetime
+            for date in person.dates
+            if date.event.source_url == SOC_SOURCE_URL
+        ),
+        default=None,
+    )
+    if begins is None and person.schedule:
+        begins = db.scalar(
+            select(func.min(Event.start_datetime)).where(
+                Event.source_url == SOC_SOURCE_URL,
+                Event.semester == person.schedule.semester,
+                Event.location.startswith("Pittsburgh"),
+            )
+        )
+    if begins is None or begins < now:
+        return now, now + TWO_WEEKS
+    # In the week before, people are there already.
+    first = now if begins - now < timedelta(days=7) else begins
+    morning = datetime.combine(first.astimezone(DEFAULT_TZ), time(), DEFAULT_TZ)
+    return morning, begins + TWO_WEEKS
