@@ -13,6 +13,7 @@ import AboutClub from "./AboutClub";
 import Calendars from "./Calendars";
 import DeleteClub from "./DeleteClub";
 import { isSyncing } from "./links";
+import Logo from "./Logo";
 import People from "./People";
 import Requests from "./Requests";
 
@@ -100,6 +101,7 @@ export default function ManagePanel({ id }: { id: number }) {
         }}
       />
       {canManage && isClub && <AboutClub {...parts} />}
+      {canManage && isClub && <Logo {...parts} />}
       {canManage && isClub && <DeleteClub {...parts} />}
     </>
   );

@@ -73,6 +73,7 @@ def create_app():
         from app.api.me import me_bp
         from app.api.organizations import orgs_bp
         from app.api.people import people_bp
+        from app.api.pictures import pictures_bp
         from app.api.places import places_bp
         from app.api.request import say_why
         from app.api.scans import scans_bp
@@ -119,6 +120,7 @@ def create_app():
             me_bp,
             orgs_bp,
             people_bp,
+            pictures_bp,
             places_bp,
             scans_bp,
             schedules_bp,

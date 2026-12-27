@@ -99,6 +99,9 @@ export const apiPost = async <T>(path: string, body: unknown) =>
 export const apiPatch = async <T>(path: string, body: unknown) =>
   (await api.patch<T>(path, body)).data;
 
+export const putJpeg = async (path: string, jpeg: Blob, params?: Record<string, string>) =>
+  api.put(path, jpeg, { params, headers: { "Content-Type": "image/jpeg" } });
+
 export async function apiDelete(path: string, body?: unknown) {
   await api.delete(path, { data: body });
 }

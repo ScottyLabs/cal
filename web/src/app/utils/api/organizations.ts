@@ -1,4 +1,4 @@
-import { api, apiGet, apiPost, apiPatch, apiDelete } from "./api";
+import { api, apiGet, apiPost, apiPatch, apiDelete, putJpeg } from "./api";
 import { AdminInOrg, ClubListing, CourseDirectory, CourseSummary, Org, OrgSummary } from "../types";
 
 export const getClubDirectory = () => apiGet<ClubListing[]>("/clubs");
@@ -105,5 +105,9 @@ export const updatePerson = (
 
 export const removePerson = (orgId: number, userId: number) =>
   apiDelete(`/organizations/${orgId}/people/${userId}`);
+
+/** From `toLogo`. */
+export const saveLogo = (orgId: number, jpeg: Blob) =>
+  putJpeg(`/organizations/${orgId}/logo`, jpeg);
 
 export const deleteOrganization = (orgId: number) => apiDelete(`/organizations/${orgId}`);

@@ -70,7 +70,7 @@ const at = (day: number, hour: number) => new Date(2027, 0, day, 0, hour * 60);
 
 /** What the calendar and the menus do. */
 function Page() {
-  const { start, place, edit, block } = useDraft();
+  const { start, place, edit, copy, block } = useDraft();
   return (
     <>
       <button onClick={() => start()}>Host</button>
@@ -78,6 +78,7 @@ function Page() {
       <button onClick={() => place({ start: at(14, 18), end: at(14, 19.5) })}>Drag Thursday</button>
       <button onClick={() => place({ start: at(15, 20), end: at(15, 21) })}>Drag Friday</button>
       <button onClick={() => void edit(1, "2027-01-14")}>Edit GBM</button>
+      <button onClick={() => void copy(1, "2026-11-19")}>Use GBM again</button>
       <OpenLink to={{ kind: "club", id: 9 }}>Another club</OpenLink>
       <output data-testid="block">
         {block && `${block.title || "New event"} ${block.start.toString().slice(0, 21)}`}
@@ -390,6 +391,39 @@ describe("a new event", () => {
     await open("Host");
     await screen.findByRole("button", { name: /Origami Club$/ });
     expect(screen.getByRole("button", { name: "You" })).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("is another one again, with the same poster, in the first week to come", async () => {
+    const picture = "1/1b3a2f-x";
+    vi.mocked(fetchEvent).mockResolvedValue({
+      ...gbm,
+      start_datetime: "2026-11-19T23:00:00.000Z",
+      end_datetime: "2026-11-20T00:00:00.000Z",
+      recurrence_rule: { ...onThursdays, until: "2026-12-04T04:59:59.000Z" },
+      guest_list: true,
+      spots: 20,
+      signup_closes: "2026-11-18T22:00:00.000Z",
+      picture,
+    });
+    await open("Use GBM again");
+    fireEvent.click(await screen.findByRole("button", { name: "Publish" }));
+    await waitFor(() => expect(savePicture).toHaveBeenCalledWith(7, picture));
+    expect(updateEvent).not.toHaveBeenCalled();
+    const [first, again] = [new Date("2026-11-19T23:00:00Z"), new Date(created().start_datetime)];
+    expect(again.getTime()).toBeGreaterThan(Date.now());
+    const weeks = (again.getTime() - first.getTime()) / (7 * 24 * 3600_000);
+    expect(Number.isInteger(weeks)).toBe(true);
+    const later = (time: string) =>
+      new Date(Date.parse(time) + weeks * 7 * 24 * 3600_000).toISOString();
+    expect(created()).toMatchObject({
+      title: "GBM",
+      org_id: "2",
+      category_id: 5,
+      guest_list: true,
+      spots: 20,
+      signup_closes: later("2026-11-18T22:00:00.000Z"),
+      repeats: { until: later("2026-12-04T04:59:59.000Z") },
+    });
   });
 
   it("goes past midnight", async () => {

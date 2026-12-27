@@ -8,6 +8,7 @@ from bs4 import BeautifulSoup, Tag
 from sqlalchemy.orm import Session
 
 from app.models.models import Admin, Organization
+from app.models.picture import is_uploaded
 
 log = logging.getLogger(__name__)
 
@@ -171,7 +172,7 @@ def match_orgs(names: dict[str, str], orgs: list[tuple]) -> dict[str, int]:
 def save_groups(db: Session, groups: list[dict]) -> None:
     """Groups that students run become clubs, the others campus groups.
 
-    An org that exists is updated in place, so its followers and events stay. One with an admin belongs to its managers: only what they left empty is filled in, and the logo is kept up to date. Nothing is ever deleted.
+    An org that exists is updated in place, so its followers and events stay. One with an admin belongs to its managers: only what they left empty is filled in, and the logo is kept up to date until they upload another. Nothing is ever deleted.
     """
     group_orgs = build_group_orgs(groups)
     for group in groups:
@@ -200,6 +201,7 @@ def save_groups(db: Session, groups: list[dict]) -> None:
             or (
                 value
                 and value != getattr(org, field)
+                and not (field == "logo_url" and is_uploaded(org.logo_url))
                 and not (
                     org.id in managed
                     and field not in ("type", "logo_url")

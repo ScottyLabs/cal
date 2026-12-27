@@ -57,17 +57,15 @@ export default function Requests({ hostId, onDecided }: Props) {
           return (
             <li key={claim.id} className="flex flex-wrap items-center gap-x-4 gap-y-2.5 py-3">
               <div className="min-w-0 flex-[1_1_12rem] break-words">
-                {hostId === undefined && (
-                  <p className="font-semibold">
-                    {claim.host}
-                    {claim.org_id === null && (
-                      <span className="font-normal text-muted"> (new club)</span>
-                    )}
-                  </p>
-                )}
+                <p className="font-semibold">
+                  {hostId === undefined ? claim.host : who}
+                  {claim.org_id === null && (
+                    <span className="font-normal text-muted"> (new club)</span>
+                  )}
+                </p>
                 <p>{claim.note}</p>
                 <p className="text-muted">
-                  {claim.name && `${claim.name}, `}
+                  {hostId === undefined && claim.name && `${claim.name}, `}
                   {claim.email}
                 </p>
               </div>

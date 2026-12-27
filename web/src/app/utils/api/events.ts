@@ -1,10 +1,10 @@
-import { api, apiGet, apiPost, apiPatch, apiDelete } from "./api";
+import { api, apiGet, apiPost, apiPatch, apiDelete, putJpeg } from "./api";
 import type { CanceledPage, ChangeOfDates } from "../types";
 import { EventPayloadType, CreateEventResponse, ClassPage, EventPage, GuestList } from "../types";
 import { EventType } from "../../types/EventType";
 import type { ListedEvent } from "../event";
 import type { Flyer } from "../flyer";
-import { paperOf } from "../poster";
+import { paperOf, pictureUrl } from "../poster";
 
 /** As it is edited. One that repeats is as on `day` (YYYY-MM-DD), and as if that was its first date. */
 export const fetchEvent = (eventId: number, day?: string) =>
@@ -49,13 +49,12 @@ export const scanFlyer = async (jpeg: Blob) =>
 export const updateEvent = (eventId: number, changes: Partial<EventPayloadType> & ChangeOfDates) =>
   apiPatch<EventType>(`/events/${eventId}`, changes);
 
-/** Its poster, from the draft. Null takes it away. */
+/** Its poster, from the draft: a new one, or that of the event which is used again. Null takes it away. */
 export const savePicture = async (eventId: number, picture: string | null) => {
   const path = `/events/${eventId}/picture`;
   if (!picture) return api.delete(path);
-  const jpeg = await (await fetch(picture)).blob();
-  const params = { paper: paperOf(picture).slice(1) };
-  return api.put(path, jpeg, { params, headers: { "Content-Type": "image/jpeg" } });
+  const jpeg = await (await fetch(pictureUrl(picture))).blob();
+  return putJpeg(path, jpeg, { paper: paperOf(picture).slice(1) });
 };
 
 /** All of it, or only some dates. */

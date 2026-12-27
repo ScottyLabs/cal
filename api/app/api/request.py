@@ -49,7 +49,11 @@ def small_body(largest: int) -> bytes:
     return request.get_data(cache=False)
 
 
-def jpeg_body(largest: int) -> bytes:
+# The web app makes pictures smaller before it sends them.
+MAX_PICTURE = 700_000
+
+
+def jpeg_body(largest: int = MAX_PICTURE) -> bytes:
     jpeg = small_body(largest)
     if not jpeg.startswith(b"\xff\xd8\xff"):
         abort(400, "Body must be a JPEG")

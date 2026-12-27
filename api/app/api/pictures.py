@@ -1,0 +1,55 @@
+"""The posters and logos that people uploaded."""
+
+from flask import Blueprint, Response, abort, g, jsonify
+from sqlalchemy import select
+
+from app.api.organizations import find_org
+from app.api.request import for_a_while, jpeg_body
+from app.emails.words import api_url
+from app.models.models import Event, EventPicture, Logo, Organization
+from app.models.picture import new_secret
+from app.utils.auth import can_manage_org, public
+
+pictures_bp = Blueprint("pictures", __name__)
+
+
+def _send(jpeg: bytes | None) -> Response:
+    if not jpeg:
+        abort(404, "Picture not found")
+    response = for_a_while(Response(jpeg, mimetype="image/jpeg"), 365 * 24 * 3600)
+    # It is only ever a picture, whatever is in it.
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["Content-Security-Policy"] = "default-src 'none'"
+    return response
+
+
+@pictures_bp.get("/pictures/<int:event_id>/<picture>")
+@public
+def get_picture(event_id: int, picture: str):
+    jpeg = select(EventPicture.jpeg).join(Event, Event.id == EventPicture.event_id)
+    return _send(
+        g.db.scalar(jpeg.where(Event.id == event_id, Event.picture == picture))
+    )
+
+
+@pictures_bp.get("/logos/<int:org_id>/<secret>")
+@public
+def get_logo(org_id: int, secret: str):
+    jpeg = select(Logo.jpeg).join(Organization, Organization.id == Logo.org_id)
+    is_latest = Organization.logo_url.endswith(f"/{org_id}/{secret}", autoescape=True)
+    return _send(g.db.scalar(jpeg.where(Organization.id == org_id, is_latest)))
+
+
+@pictures_bp.put("/organizations/<int:org_id>/logo")
+def put_logo(org_id: int):
+    """A JPEG in the body. An import leaves it alone."""
+    db = g.db
+    if not can_manage_org(db, org_id):
+        abort(403)
+    org = find_org(db, org_id)
+    if org.type in ("COURSE", "PERSON"):
+        abort(400, "Only a club has a logo")
+    db.merge(Logo(org_id=org_id, jpeg=jpeg_body()))
+    org.logo_url = api_url(f"/logos/{org_id}/{new_secret()}")
+    db.commit()
+    return jsonify({"logo": org.logo_url})
