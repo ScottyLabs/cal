@@ -43,10 +43,12 @@ type Props = {
   exams?: FinalExam[];
   /** Office hours and tutoring of a normal week, where the course is all there is to see. */
   help?: HelpHours[];
+  /** The button above it asks for a section already. */
+  isAskedAbove?: boolean;
 };
 
 /** Every section of a course, as weeks to choose in: one for each semester, and for another campus when asked. */
-export default function Sections({ orgId, terms, size, exams, help }: Props) {
+export default function Sections({ orgId, terms, size, exams, help, isAskedAbove }: Props) {
   const { chosenIn } = useChooseSection(orgId);
   // The same ones as long as the course is the same, because an open slot is one of them.
   const byTerm = useMemo(
@@ -81,6 +83,7 @@ export default function Sections({ orgId, terms, size, exams, help }: Props) {
             )}
             help={index === 0 && week === main ? help : undefined}
             canLeave={terms.length > 1 && week === main}
+            isAskedAbove={isAskedAbove}
           />
         );
       }),
@@ -111,9 +114,11 @@ type WeekProps = {
   help?: HelpHours[];
   /** With several semesters, a course can be taken in one and not in the other. */
   canLeave: boolean;
+  isAskedAbove?: boolean;
 };
 
-function Week({ orgId, semester, week, size, name, exams, help, canLeave }: WeekProps) {
+function Week(props: WeekProps) {
+  const { orgId, semester, week, size, name, exams, help, canLeave, isAskedAbove } = props;
   const { isSignedIn } = useAuth();
   const { courses } = useSchedule();
   const { day, ranges, point } = useCalendar();
@@ -175,10 +180,11 @@ function Week({ orgId, semester, week, size, name, exams, help, canLeave }: Week
   const untimed = choices.flatMap(({ sections }) =>
     sections.filter(({ meetings }) => meetings.length === 0),
   );
-  const isOpen =
-    isSignedIn &&
-    choices.some(({ sections }) => !sections.some((section) => chosen.includes(section.name)));
-  const title = name ?? (isOpen ? "Choose your section" : "All sections");
+  const isUndecided = ({ sections, isChoice }: Kind) =>
+    isChoice && !sections.some((section) => chosen.includes(section.name));
+  const isOpen = isSignedIn && week.kinds.some(isUndecided);
+  const ask = isAskedAbove ? undefined : "Choose your section";
+  const title = name ?? (isOpen ? ask : "All sections");
   const about = when ?? (name ? undefined : semesterName(semester));
   // The hours are on the clock of the campus, which can be another one than that of the person looking.
   const note = [about, otherZone(week.timezone)].filter(Boolean).join(", ");
@@ -289,19 +295,21 @@ function Week({ orgId, semester, week, size, name, exams, help, canLeave }: Week
               </p>
             );
           })}
-          {week.kinds.map((kind) => (
-            <KindFact
-              key={kind.name}
-              size={size}
-              kind={kind}
-              week={week}
-              chosen={chosen}
-              overlaps={overlaps}
-              instead={insteadOf(kind)}
-            />
-          ))}
-          {exams && <ExamFact size={size} exams={exams} week={week} chosen={chosen} />}
+          {week.kinds
+            .filter((kind) => !(isAskedAbove && isUndecided(kind)))
+            .map((kind) => (
+              <KindFact
+                key={kind.name}
+                size={size}
+                kind={kind}
+                week={week}
+                chosen={chosen}
+                overlaps={overlaps}
+                instead={insteadOf(kind)}
+              />
+            ))}
           {help && <HelpFacts size={size} help={help} />}
+          {exams && <ExamFact size={size} exams={exams} week={week} chosen={chosen} />}
         </div>
       </div>
       {isOpen && count("Lecture") > 1 && count("Recitation") > 1 && (

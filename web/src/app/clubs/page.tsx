@@ -2,6 +2,7 @@
 
 import { useDeferredValue } from "react";
 import { useSchedule } from "~/context/ScheduleContext";
+import AddClub from "@components/AddClub";
 import Filters from "@components/list/Filters";
 import ListPage from "@components/list/ListPage";
 import ListSection from "@components/list/ListSection";
@@ -27,6 +28,7 @@ export default function ClubsPage() {
       title="Clubs"
       search={{ label: "Search clubs", placeholder: "Search clubs", term, onChange: setTerm }}
       filters={<Filters label="Category" options={KIND_OPTIONS} value={kind} onChange={setKind} />}
+      action={<AddClub term={shown.term.trim()} />}
       view={view}
       hasTimes
     >

@@ -112,7 +112,7 @@ describe("who runs a host", () => {
 
 describe("adding a club", () => {
   const open = async () => {
-    render(<AddClub term="Robotics" />);
+    render(<AddClub term="Robotics" />, { wrapper: Providers });
     fireEvent.click(button("Add a club"));
     await screen.findByRole("dialog", { name: "Add a club" });
     expect(screen.getByRole("textbox", { name: "Club name" })).toHaveValue("Robotics");
