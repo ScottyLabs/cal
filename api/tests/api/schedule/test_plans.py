@@ -107,11 +107,10 @@ def test_only_you_see_what_is_in_your_way(api, host, lecture, plan, answer, busy
     assert [p["has_classes"] for p in seen.get_json()["people"]] == [False, True]
 
     you = api("GET", plan, ALICE).get_json()["you"]
-    # In no order.
-    assert {s["title"] for s in you["taken"][DAY.isoformat()]} == {
+    assert [s["title"] for s in you["taken"][DAY.isoformat()]] == [
         "15-122",
         "Board games",
-    }
+    ]
     assert you["marked"] == {DAY.isoformat(): [[660, 720], [900, 930]]}
 
 
