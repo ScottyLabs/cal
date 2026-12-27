@@ -1,10 +1,9 @@
-"""A student with a schedule of courses. Runs on Postgres, unlike most of tests/api."""
+"""A student with a schedule of courses."""
 
 from datetime import datetime, timedelta, timezone
 from itertools import chain, count
 
 import pytest
-from sqlalchemy.orm import sessionmaker
 
 from app.models.models import Category, Event, Schedule, ScheduleOrg
 from app.models.schedule import this_semester
@@ -15,19 +14,6 @@ from ..conftest import ALICE, BOB
 NOW = datetime.now(timezone.utc).replace(hour=15, minute=0, second=0, microsecond=0)
 PITTSBURGH = "Pittsburgh, Pennsylvania"
 DOHA = "Doha, Qatar"
-
-
-@pytest.fixture
-def session_factory(engine):
-    with engine.connect() as connection:
-        transaction = connection.begin()
-        yield sessionmaker(
-            bind=connection,
-            autoflush=False,
-            expire_on_commit=False,
-            join_transaction_mode="create_savepoint",
-        )
-        transaction.rollback()
 
 
 @pytest.fixture

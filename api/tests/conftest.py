@@ -15,7 +15,7 @@ os.environ.setdefault("PROJECT_ADMIN_GROUP", "/projects/cal/admins")
 
 
 import pytest
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import sessionmaker
 
 from app import create_app
 from app.services.db import init_db
@@ -35,7 +35,6 @@ def client(app):
     return app.test_client()
 
 
-# ---------- DB Engine (session-wide) ----------
 @pytest.fixture(scope="session")
 def engine(app):
     if os.environ["SUPABASE_DB_URL"] == NO_DATABASE:
@@ -44,19 +43,24 @@ def engine(app):
     return engine
 
 
-# ---------- DB Session (per test, rolled back) ----------
 @pytest.fixture
-def db(engine):
-    connection = engine.connect()
-    transaction = connection.begin()
-    session = Session(bind=connection)
-
-    try:
-        yield session
-    finally:
-        session.close()
+def session_factory(engine):
+    """Makes sessions on one connection to the migrated database, rolled back after the test."""
+    with engine.connect() as connection:
+        transaction = connection.begin()
+        yield sessionmaker(
+            bind=connection,
+            autoflush=False,
+            expire_on_commit=False,
+            join_transaction_mode="create_savepoint",
+        )
         transaction.rollback()
-        connection.close()
+
+
+@pytest.fixture
+def db(session_factory):
+    with session_factory() as session:
+        yield session
 
 
 from tests.factories.admin_factory import *
