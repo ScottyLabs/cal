@@ -9,14 +9,14 @@
 }
 
 .print-actions {
-  @apply fixed right-4 top-4;
+  @apply fixed right-4 top-4 z-10;
 }
 
 .print-sheet {
   container-type: inline-size;
   aspect-ratio: 8.5 / 11;
   print-color-adjust: exact;
-  @apply relative h-full max-h-full flex-shrink-0 overflow-hidden max-md:h-auto max-md:w-full;
+  @apply relative h-full max-h-full flex-shrink-0 overflow-hidden max-md:h-auto max-md:w-full max-md:self-start;
 }
 
 .print-art {
