@@ -32,6 +32,9 @@ dependencies = [
   "urllib3",
   "beautifulsoup4",
 
+  # The schedule that SIO prints
+  "pypdf",
+
   # Calendar / time
   "icalendar",
   "python-dateutil",

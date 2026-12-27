@@ -26,11 +26,15 @@ def day_arg(name: str) -> date | None:
     return day
 
 
-def jpeg_body(largest: int) -> bytes:
-    """The picture that is the body, of at most this many bytes."""
+def small_body(largest: int) -> bytes:
+    """The file that is the body, of at most this many bytes."""
     if (request.content_length or 0) > largest:
-        abort(413, "The picture is too large")
-    jpeg = request.get_data(cache=False)
+        abort(413, "The file is too large")
+    return request.get_data(cache=False)
+
+
+def jpeg_body(largest: int) -> bytes:
+    jpeg = small_body(largest)
     if not jpeg.startswith(b"\xff\xd8\xff"):
         abort(400, "Body must be a JPEG")
     return jpeg

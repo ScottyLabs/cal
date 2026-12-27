@@ -1,7 +1,11 @@
-"""Someone's classes from a picture of their schedule, as SIO, Stellic or anything else shows it."""
+"""Someone's classes from a picture of their schedule, as SIO, Stellic or anything else shows it, or from the PDF that SIO prints."""
 
+import io
 import re
 from typing import NamedTuple
+
+from pypdf import PdfReader
+from pypdf.errors import PyPdfError
 
 from app.models.going import choose_section
 from app.models.models import Course, Schedule
@@ -41,6 +45,7 @@ SCHEMA = {
     "additionalProperties": False,
 }
 MAX_COURSES = 20
+MAX_PAGES = 5
 
 
 class OtherSemester(Exception):
@@ -67,6 +72,26 @@ def read(jpeg: bytes) -> Seen:
                 str(label) for label in (labels if isinstance(labels, list) else [])
             )
     return Seen(str(answer.get("semester") or "").strip(), courses)
+
+
+def read_pdf(pdf: bytes) -> Seen:
+    """What SIO prints is text, which needs no AI. What it plans or has a waitlist for is in other parts of it."""
+    try:
+        pages = PdfReader(io.BytesIO(pdf)).pages
+        text = "\n".join(page.extract_text() for page in pages[:MAX_PAGES])
+    except (PyPdfError, ValueError, KeyError, RecursionError):
+        return Seen("", {})
+    official = re.search(
+        r"Official Schedule\s*for\s+(\w+ \d{4})(.*?)(?=\n\s*(?:Waitlist|Official)|\Z)",
+        text,
+        re.S,
+    )
+    if not official:
+        return Seen("", {})
+    courses: dict[str, list[str]] = {}
+    for number, label in re.findall(r"^\s*(\d{5}) (\w{1,3})\s*$", official[2], re.M):
+        courses.setdefault(number, []).append(label)
+    return Seen(official[1], dict(list(courses.items())[:MAX_COURSES]))
 
 
 def add(db, schedule: Schedule, seen: Seen) -> dict[str, list[str]]:

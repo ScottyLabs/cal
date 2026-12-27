@@ -206,7 +206,9 @@ export default function Setup({ step }: { step: SetupStep }) {
       <CourseSearch autoFocus />
       <div className="mb-4 mt-2">
         {courses.length === 0 && (
-          <p className="mb-2 text-muted">Or add them all from a screenshot of SIO.</p>
+          <p className="mb-2 text-muted">
+            Or add them all from SIO, with a screenshot or its Print page as a PDF.
+          </p>
         )}
         <ScanSchedule />
       </div>

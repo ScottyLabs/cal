@@ -50,7 +50,8 @@ export default function PrivacyPage() {
       <Part title="Pictures you upload">
         <p>
           A picture of your schedule or of a poster is read by an AI service to fill in the details.
-          Your schedule is not kept. An event poster is kept with its event, and anyone can see it.
+          We don't keep your schedule, and we read a PDF without AI. An event poster is kept with
+          its event, and anyone can see it.
         </p>
       </Part>
       <Part title="Page views">

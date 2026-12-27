@@ -3,19 +3,23 @@ import { ApiError } from "../utils/api/api";
 import toJpeg from "../utils/toJpeg";
 import Button from "./ui/Button";
 
+const PDF = "application/pdf";
+
 type Props = {
   /** What the picture is of. */
   label: string;
   /** Reads the picture, and returns what to say about it. */
-  scan: (jpeg: Blob, isGone: () => boolean) => Promise<string>;
+  scan: (file: Blob, isGone: () => boolean) => Promise<string>;
   /** What to say when the API refuses, by status. A null is for its own words. */
   reasons: Record<number, string | null>;
   otherwise: string;
+  /** Whether it can also be a PDF, which is sent as it is. */
+  withPdf?: boolean;
   children: ReactNode;
 };
 
-/** Takes a picture to read something from. What it says shows under the button. */
-export default function ScanButton({ label, scan, reasons, otherwise, children }: Props) {
+/** Takes a file to read something from. What it says shows under the button. */
+export default function ScanButton({ label, scan, reasons, otherwise, withPdf, children }: Props) {
   const input = useRef<HTMLInputElement>(null);
   const [isScanning, setIsScanning] = useState(false);
   const [note, setNote] = useState<{ text: string; isProblem?: boolean }>();
@@ -31,7 +35,7 @@ export default function ScanButton({ label, scan, reasons, otherwise, children }
   const read = async (file: File): Promise<typeof note> => {
     let jpeg: Blob;
     try {
-      jpeg = await toJpeg(file);
+      jpeg = withPdf && file.type === PDF ? file : await toJpeg(file);
     } catch (error) {
       console.error("Failed to open the picture", error);
       return { text: "Couldn't open this file. Try a JPEG or PNG.", isProblem: true };
@@ -63,7 +67,7 @@ export default function ScanButton({ label, scan, reasons, otherwise, children }
       <input
         ref={input}
         type="file"
-        accept="image/*"
+        accept={withPdf ? `image/*,${PDF}` : "image/*"}
         aria-label={label}
         className="hidden"
         onChange={(e) => void onChange(e)}
