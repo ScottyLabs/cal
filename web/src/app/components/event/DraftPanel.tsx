@@ -25,6 +25,7 @@ import DraftWhen from "./DraftWhen";
 import { LINK } from "./Host";
 import Poster from "./Poster";
 import PosterMark from "./PosterMark";
+import ScanFlyer from "./ScanFlyer";
 
 const EXISTS = "This event already exists, with the same name, time and location.";
 
@@ -152,13 +153,16 @@ function DraftForm({ draft, first, event }: FormProps) {
             }
           />
         </div>
-        <Button
-          variant="outline"
-          className="flex-shrink-0 whitespace-nowrap"
-          onClick={() => change({ poster: anotherPoster(poster) })}
-        >
-          Shuffle poster
-        </Button>
+        <div className="flex min-w-0 flex-col items-start gap-2">
+          <Button
+            variant="outline"
+            className="whitespace-nowrap"
+            onClick={() => change({ poster: anotherPoster(poster) })}
+          >
+            Shuffle poster
+          </Button>
+          {isNew && <ScanFlyer draft={draft} />}
+        </div>
       </div>
       <input
         aria-label="Event name"
