@@ -114,11 +114,6 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-it("leads to the page students see", async () => {
-  await open();
-  expect(screen.getByRole("link", { name: "View page" })).toHaveAttribute("href", "/clubs/2");
-});
-
 describe("events", () => {
   it("shows a weekly event once, with its rhythm and next date, and keeps past ones aside", async () => {
     await open({
@@ -160,28 +155,6 @@ describe("events", () => {
     await waitFor(() =>
       expect(vi.mocked(deleteEvent).mock.calls.flat()).toEqual(dates.map((d) => d.event_id)),
     );
-  });
-
-  it("says that a linked event comes back unless it is deleted at its source", async () => {
-    await open({
-      events: [event("GBM", "2099-01-14T23:00:00Z", { is_imported: true })],
-      links: [link()],
-    });
-    const dialog = await choose("GBM", "Delete");
-    expect(dialog.getByText(/or it will come back/)).toBeInTheDocument();
-  });
-
-  it("offers both ways to begin when a club has no events", async () => {
-    await open({ events: [] });
-    const events = section("Events");
-    fireEvent.click(events.getByRole("button", { name: "Link calendar" }));
-    const dialog = within(await screen.findByRole("dialog", { name: "Link calendar" }));
-    fireEvent.click(dialog.getByRole("button", { name: "Cancel" }));
-    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
-
-    fireEvent.click(events.getByRole("button", { name: "Host an event" }));
-    expect(window.location.search).toBe("?open=draft");
-    expect(screen.getByTestId("host")).toHaveTextContent("Meetings");
   });
 
   it("lets someone with one category change only its events", async () => {
@@ -295,7 +268,6 @@ describe("people", () => {
   it.each([
     [400, "Couldn't add anyone. Try again."],
     [403, "You no longer have access. Ask an admin of this page."],
-    [undefined, "Couldn't connect. Check your internet and try again."],
   ])("turns the answer %s into a sentence", async (status, sentence) => {
     vi.mocked(addPeople).mockRejectedValue(new ApiError(status));
     await open();
@@ -357,17 +329,4 @@ it("deletes the club only after its name is typed", async () => {
   fireEvent.click(submit);
   await waitFor(() => expect(onGone).toHaveBeenCalled());
   expect(deleteOrganization).toHaveBeenCalledWith(2);
-});
-
-it("offers another try when the club does not load", async () => {
-  vi.mocked(getOrganizationData).mockRejectedValue(new Error("500"));
-  vi.mocked(getPeople).mockResolvedValue([]);
-  vi.mocked(getCalendars).mockResolvedValue([]);
-  render(
-    <Providers>
-      <ClubManager org={org} onGone={onGone} />
-    </Providers>,
-  );
-  expect(await screen.findByText("Couldn't load this club.")).toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
 });

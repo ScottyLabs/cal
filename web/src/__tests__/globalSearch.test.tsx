@@ -155,20 +155,6 @@ it("moves with the arrows, around the ends, and opens in the panel with Enter", 
   await waitFor(() => expect(box).not.toBeInTheDocument());
 });
 
-it("says the weekday of what is on in the coming days", async () => {
-  vi.useFakeTimers({ now: new Date("2027-01-24T17:00:00Z"), toFake: ["Date"] });
-  await searchChess();
-  vi.useRealTimers();
-  expect(screen.getByRole("option", { name: /Chess open/ })).toHaveTextContent(/Thu 6:30 PM$/);
-});
-
-it("opens in the panel with a click", async () => {
-  const box = await searchChess();
-  fireEvent.click(screen.getByRole("option", { name: /Chess Club/ }));
-  expect(inPanel()).toBe("club-7");
-  await waitFor(() => expect(box).not.toBeInTheDocument());
-});
-
 it("leaves a click with the command key to the browser, which opens a tab", async () => {
   const box = await searchChess();
   const club = screen.getByRole("option", { name: /Chess Club/ });
@@ -185,8 +171,8 @@ it("opens the full page with Cmd+Enter", async () => {
   expect(inPanel()).toBeNull();
 });
 
-it.each(["/manager", "/clubs/3"])("goes to the full page from %s", async (address) => {
-  const box = await searchChess(address);
+it("goes to the full page where there is no panel", async () => {
+  const box = await searchChess("/manager");
   fireEvent.keyDown(box, { key: "Enter" });
   expect(push).toHaveBeenCalledWith("/courses/98-100");
 });

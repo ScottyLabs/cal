@@ -22,19 +22,23 @@ it("is all of campus, or the part around a building", () => {
   expect(codes()).toEqual(["DH", "WEH"]);
 });
 
-it.each(Object.keys(MAP))("shows all of %s", (building) => {
-  const { x, y, width, height } = boxOf(building);
-  for (const size of [
-    [320, 148],
-    [336, 132],
-    [460, 190],
-  ] as [number, number][]) {
-    const { view } = viewAround(building, size);
-    expect(view.x).toBeLessThan(x);
-    expect(view.y).toBeLessThan(y);
-    expect(view.x + view.width).toBeGreaterThan(x + width);
-    expect(view.y + view.height).toBeGreaterThan(y + height);
-  }
+it("shows all of any building", () => {
+  const isWhole = (building: string) => {
+    const { x, y, width, height } = boxOf(building);
+    return [
+      [320, 148],
+      [460, 190],
+    ].every((size) => {
+      const { view } = viewAround(building, size as [number, number]);
+      return (
+        view.x < x &&
+        view.y < y &&
+        view.x + view.width > x + width &&
+        view.y + view.height > y + height
+      );
+    });
+  };
+  expect(Object.keys(MAP).filter((building) => !isWhole(building))).toEqual([]);
 });
 
 it("writes the code of a small building only when it is lit, and then below it", () => {

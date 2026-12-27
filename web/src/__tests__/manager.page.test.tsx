@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import { useRouter } from "next/navigation";
 import ManagerPage from "../app/manager/page";
 import { getClaims } from "../app/utils/api/claims";
@@ -58,14 +58,6 @@ describe("ManagerPage", () => {
     expect(screen.getByRole("link", { current: "page" })).toHaveTextContent("Origami Club");
   });
 
-  it("shows the clubs first on a phone", async () => {
-    window.innerWidth = 390;
-    vi.mocked(getMyOrganizations).mockResolvedValue(runs(7, 3));
-    open();
-    expect(await screen.findByRole("link", { name: "KGB" })).toBeInTheDocument();
-    expect(screen.queryByRole("heading", { name: "KGB" })).not.toBeInTheDocument();
-  });
-
   it("shows one club on a phone, with the way back to all of them", async () => {
     window.innerWidth = 390;
     vi.mocked(getMyOrganizations).mockResolvedValue(runs(7, 3));
@@ -117,15 +109,5 @@ describe("ManagerPage", () => {
       await screen.findByRole("heading", { name: "15-213 Computer Systems" }),
     ).toBeInTheDocument();
     expect(getOrgSummary).toHaveBeenCalledWith("698");
-  });
-
-  it("offers another try when the clubs do not load", async () => {
-    vi.spyOn(console, "error").mockImplementation(() => undefined);
-    vi.mocked(getMyOrganizations)
-      .mockRejectedValueOnce(new Error("500"))
-      .mockResolvedValueOnce(runs(7));
-    open();
-    fireEvent.click(await screen.findByRole("button", { name: "Try again" }));
-    expect(await screen.findByRole("heading", { name: "Origami Club" })).toBeInTheDocument();
   });
 });

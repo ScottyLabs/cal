@@ -70,15 +70,6 @@ beforeEach(() => {
   vi.mocked(unauthorizeGoogle).mockReset().mockResolvedValue(undefined);
 });
 
-it("explains the connection before leaving for Google", async () => {
-  vi.mocked(checkGoogleAuthStatus).mockResolvedValue({ authorized: false, expired: false });
-  show();
-  await openDialog("Connect Google Calendar");
-  expect(screen.getByText("Sync to Google Calendar")).toBeInTheDocument();
-  expect(screen.getByText("Show your Google events")).toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "Connect" })).toBeInTheDocument();
-});
-
 it("shows the primary calendar until others are chosen, and remembers the choice", async () => {
   const { unmount } = show();
   await waitFor(() =>

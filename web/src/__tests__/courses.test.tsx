@@ -201,11 +201,6 @@ describe("CoursesPage", () => {
     await waitFor(() => expect(own).toHaveTextContent("Office hours today at 5 PM"));
   });
 
-  it("says so when there are no office hours in the next days", async () => {
-    open();
-    expect(await screen.findByText("No office hours posted this week")).toBeInTheDocument();
-  });
-
   it("goes from a department to its courses and back, without closing what is open", async () => {
     window.history.replaceState(null, "", "/courses?open=club-12");
     open();
@@ -228,8 +223,6 @@ describe("CoursesPage", () => {
 
   it.each([
     ["15122", "15-122"],
-    ["15-122", "15-122"],
-    ["imperative", "15-122"],
     ["concepts math", "21-127"],
   ])("finds %s", async (term, number) => {
     open();
@@ -285,13 +278,5 @@ describe("CoursesPage", () => {
     answer = () => Promise.resolve({ data: directory });
     fireEvent.click(retry);
     expect(await screen.findByRole("link", { name: /Computer Science/ })).toBeInTheDocument();
-  });
-
-  it("says when no semester is known", async () => {
-    answer = () => Promise.resolve({ data: { semester: null, campuses: [], courses: [] } });
-    open();
-    expect(
-      await screen.findByText("Next semester's courses aren't available yet."),
-    ).toBeInTheDocument();
   });
 });

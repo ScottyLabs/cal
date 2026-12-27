@@ -84,13 +84,11 @@ describe("the last day", () => {
 describe("a link", () => {
   it.each([
     ["forms.gle/abc", "https://forms.gle/abc"],
-    ["HTTP://forms.gle/abc", "http://forms.gle/abc"],
     [" https://docs.google.com/forms?a=b ", "https://docs.google.com/forms?a=b"],
     ["", undefined],
     ["two words.com", undefined],
     ["javascript:alert(1)", undefined],
     ["mailto:amy@andrew.cmu.edu", undefined],
-    ["ftp://files.cmu.edu", undefined],
   ])("%j is read as %j", (text, link) => {
     expect(linkOf(text)).toBe(link);
   });

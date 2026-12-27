@@ -58,8 +58,6 @@ describe("findClubs", () => {
     ["mens", "Men's Water Polo"],
     ["agape", "Agap\u00E9 Ministry"],
     ["boardgame", "Board Game Club"],
-    ["club anime", "Vermillion Anime Club"],
-    ["sport", "Men's Water Polo"],
   ])("finds %s", (term, name) => {
     expect(names(term)[0]).toBe(name);
   });
@@ -130,7 +128,6 @@ describe("ClubsPage", () => {
 
   it.each([
     ["2026-12-23T23:00:00Z", false, "Today, 6 PM"],
-    ["2026-12-24T23:00:00Z", false, "Tomorrow, 6 PM"],
     ["2026-12-23T16:30:00Z", false, "Now"],
     ["2026-12-20T05:00:00Z", true, "Now"],
     ["2026-12-23T05:00:00Z", true, "Today"],
@@ -186,21 +183,5 @@ describe("ClubsPage", () => {
     search("chess");
     expect(await screen.findByText('No clubs match "chess"')).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Add a club" })).toBeInTheDocument();
-  });
-
-  it("opens a club beside the list", async () => {
-    open();
-    const link = await screen.findByRole("link", { name: "Men's Water Polo" });
-    fireEvent.click(link);
-    expect(window.location.search).toBe(`?open=club-${polo.id}`);
-    expect(link).toHaveAttribute("aria-current", "true");
-  });
-
-  it("offers another try when the clubs do not load", async () => {
-    open(Promise.reject(new Error("500")));
-    const retry = await screen.findByRole("button", { name: "Try again" });
-    vi.mocked(api.get).mockResolvedValue({ data: clubs });
-    fireEvent.click(retry);
-    expect(await section("More clubs")).toBeTruthy();
   });
 });

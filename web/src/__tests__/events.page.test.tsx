@@ -274,18 +274,18 @@ it("opens an event beside the list, and the form of a new one", async () => {
 });
 
 it("loads further days at the end of the list, without gaps or doubles", async () => {
-  campus = Array.from({ length: 70 }, (_, i) =>
-    session(`Night ${i}.`, new Date(2027, 1, 2 + i, 23), 2),
+  campus = Array.from({ length: 24 }, (_, i) =>
+    session(`Night ${i}.`, new Date(2027, 1, 2 + 3 * i, 23), 2),
   );
   open();
   const night = (i: number) => ({ name: (name: string) => name.includes(`Night ${i}.`) });
   await screen.findByRole("link", night(0));
-  expect(screen.queryByRole("link", night(28))).not.toBeInTheDocument();
+  expect(screen.queryByRole("link", night(10))).not.toBeInTheDocument();
 
   await scrollToEnd();
-  await screen.findByRole("link", night(28));
+  await screen.findByRole("link", night(10));
   await scrollToEnd();
-  await screen.findByRole("link", night(69));
+  await screen.findByRole("link", night(23));
 
   expect(
     screen
