@@ -30,7 +30,7 @@ The app draws time well. This stage lets it draw **place**, lets a host run a wh
 | 2 | Campus map | Designed | 1 |
 | 3 | Sign-ups | Built |  |
 | 4 | Changing one date, canceling | Designed |  |
-| 5 | Email | Designed | the `sl-cal` group, see below |
+| 5 | Email | The API is built, all but the message to guests | the `sl-cal` group, see below |
 | 6 | A club's page, run in place | Designed |  |
 | 7 | Courses: finals and what it is about | Designed | the exam schedule, by March 1 |
 | 8 | Weekly email | Designed | 5, and a yes from devops |
@@ -136,7 +136,7 @@ In this order. 3 and 4 come before email because they decide what there is to sa
 
 **The look.** An email is a small poster. One thing is large: the event's own poster, the new time, the dates of the week. The rest is two sizes of text on white. The poster and the map are pictures from our own site, so that Archivo shows in every app. Text uses Helvetica or Arial, because Gmail loads no fonts. Colors have to survive an app that turns them dark by itself.
 
-**Replaces** the settings dialog that would come next: there is one place, "Email" in the account menu, with two switches.
+**Replaces** the settings dialog that would come next: there is one place, "Email" in the account menu, with two switches, and a third for people who host.
 
 **How**
 

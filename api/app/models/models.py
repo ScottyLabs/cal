@@ -191,6 +191,10 @@ class User(Base):
     fname: Mapped[Optional[str]] = mapped_column(Text)
     lname: Mapped[Optional[str]] = mapped_column(Text)
     calendar_id: Mapped[Optional[str]] = mapped_column(Text)
+    # The emails that someone can turn off, see SWITCHES: what they go to tomorrow, their week, and how many come to what they host.
+    email_reminders: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
+    email_week: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
+    email_counts: Mapped[bool] = mapped_column(Boolean, server_default=text("true"))
 
     admins: Mapped[List["Admin"]] = relationship("Admin", back_populates="user")
     schedules: Mapped[List["Schedule"]] = relationship(
@@ -1115,3 +1119,43 @@ class Claim(Base):
     )
     decided_by: Mapped[Optional[int]] = mapped_column(BigInteger)
     decided_at: Mapped[Optional[datetime.datetime]] = mapped_column(DateTime(True))
+
+
+class Email(Base):
+    """One email to one person, written in the same transaction as what it is about. services/email.py sends it."""
+
+    __tablename__ = "emails"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["user_id"], ["users.id"], ondelete="CASCADE", name="emails_user_id_fkey"
+        ),
+        UniqueConstraint("key", name="emails_key_key"),
+        Index("emails_next_try_idx", "next_try"),
+        Index("emails_event_id_idx", "event_id"),
+        Index("emails_user_id_idx", "user_id"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
+    # What it says and to whom, so that nothing goes twice: "claim:12:approved".
+    key: Mapped[str] = mapped_column(Text)
+    kind: Mapped[str] = mapped_column(Text)
+    user_id: Mapped[Optional[int]] = mapped_column(BigInteger)
+    # For a mailbox that is not a user.
+    address: Mapped[Optional[str]] = mapped_column(Text)
+    subject: Mapped[str] = mapped_column(Text)
+    # Empty once it is sent or given up.
+    text: Mapped[str] = mapped_column(Text)
+    html: Mapped[str] = mapped_column(Text)
+    ics: Mapped[Optional[str]] = mapped_column(Text)
+    # There may be no such event any more.
+    event_id: Mapped[Optional[int]] = mapped_column(BigInteger)
+    # What the next email about this event has to know, such as the time before it moved.
+    facts: Mapped[dict] = mapped_column(JSONB, server_default=literal_column("'{}'"))
+    created_at: Mapped[datetime.datetime] = mapped_column(
+        DateTime(True), server_default=func.now()
+    )
+    # Nothing when it is sent or given up.
+    next_try: Mapped[Optional[datetime.datetime]] = mapped_column(DateTime(True))
+    attempts: Mapped[int] = mapped_column(Integer, server_default=literal_column("0"))
+    sent_at: Mapped[Optional[datetime.datetime]] = mapped_column(DateTime(True))
+    error: Mapped[Optional[str]] = mapped_column(Text)

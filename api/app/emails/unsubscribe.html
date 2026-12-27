@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>{{ title }}</title>
+<style>
+:root { color-scheme: light dark; --canvas: #ececee; --sheet: #ffffff; --ink: #16171a; --muted: #5b5d66; }
+@media (prefers-color-scheme: dark) { :root { --canvas: #0b0c0e; --sheet: #15161a; --ink: #f1f1f3; --muted: #a4a6b0; } }
+body { margin: 0; padding: 24px 12px; background: var(--canvas); color: var(--ink); font: 14px/20px "Helvetica Neue", Helvetica, Arial, sans-serif; }
+main { max-width: 416px; margin: 0 auto; padding: 32px; border-radius: 10px; background: var(--sheet); }
+h1 { margin: 0; font-size: 24px; line-height: 28px; letter-spacing: -0.4px; }
+p { margin: 8px 0 0; color: var(--muted); }
+button { margin-top: 20px; padding: 12px 20px; border: 0; border-radius: 7px; background: var(--ink); color: var(--sheet); font: inherit; font-weight: bold; cursor: pointer; }
+</style>
+</head>
+<body>
+<main>
+<h1>{{ title }}</h1>
+{% if text %}
+<p>{{ text }}</p>
+{% endif %}
+{% if button %}
+<form method="post"><button>{{ button }}</button></form>
+{% endif %}
+</main>
+</body>
+</html>

@@ -11,8 +11,9 @@ from app.models.going import day_of, who_goes
 from app.models.models import Cancellation, EventOccurrence
 
 
-def remember_canceled(db: Session, event_ids: Iterable[int]) -> None:
+def remember_canceled(db: Session, event_ids: Iterable[int]) -> list[Cancellation]:
     """Call it before these are deleted. Everyone who goes keeps the dates to come, as canceled."""
+    canceled = []
     now = datetime.now(timezone.utc)
     dates = db.scalars(
         select(EventOccurrence)
@@ -25,7 +26,7 @@ def remember_canceled(db: Session, event_ids: Iterable[int]) -> None:
     for date in dates:
         event = date.event
         day = day_of(date.start_datetime, event.event_timezone)
-        db.add_all(
+        canceled += [
             Cancellation(
                 user_id=user_id,
                 event_id=event.id,
@@ -39,7 +40,9 @@ def remember_canceled(db: Session, event_ids: Iterable[int]) -> None:
                 event_timezone=event.event_timezone,
             )
             for user_id in who_goes(db, event, day)
-        )
+        ]
+    db.add_all(canceled)
+    return canceled
 
 
 def canceled_sessions(

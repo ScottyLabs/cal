@@ -33,6 +33,7 @@ from app.models.schedule_sections import (
     section_of,
 )
 from app.models.topics import topics_of
+from app.services.event_emails import forget_unsent, tell_signed_up
 from app.utils.auth import listed_for, me, public
 from app.utils.date import DEFAULT_TZ, parse_day
 
@@ -277,5 +278,9 @@ def put_going():
             except ValueError as error:
                 abort(400, str(error))
         db.flush()
+        if change["going"]:
+            tell_signed_up(db, event, day, me())
+        else:
+            forget_unsent(db, event, day, me().id)
     db.commit()
     return "", 204

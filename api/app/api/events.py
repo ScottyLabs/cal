@@ -12,7 +12,7 @@ from sqlalchemy.exc import IntegrityError
 from app.api.request import body, day_arg, for_a_while, jpeg_body
 from app.models.cancellation import find_canceled, remember_canceled
 from app.models.enums import FrequencyType
-from app.models.event_occurrence import build_occurrences
+from app.models.event_occurrence import Move, build_occurrences
 from app.models.event_page import event_page, find_date
 from app.models.going import anyone_goes, day_of, who_goes
 from app.models.models import (
@@ -34,6 +34,7 @@ from app.models.recurrence_rule import (
 )
 from app.models.schedule_sections import SOC_SOURCE_URL
 from app.models.user import name_of
+from app.services.event_emails import tell_canceled, tell_moved
 from app.services.save_events import keep_going
 from app.utils.auth import (
     can_edit_category,
@@ -73,6 +74,7 @@ FIELDS = ONLY_HERE | {
 }
 REQUIRED = ("title", "start_datetime", "end_datetime", "event_timezone", "location")
 MAX_LENGTHS = {"title": 200, "location": 200, "description": 5000, "signup_url": 500}
+MAX_MESSAGE = 500
 PATTERN = ("count", "until", "by_day", "by_month_day", "by_month")
 MAX_TIMES = 200
 MAX_SPOTS = 2000
@@ -124,6 +126,16 @@ def _checked(data: dict) -> dict[str, Any]:
     if fields.get("title") == "":
         abort(400, "An event needs a title")
     return fields
+
+
+def _message(data: dict) -> str | None:
+    """What the host tells the people who go, in the email about a change."""
+    message = data.get("message")
+    if message is None:
+        return None
+    if not isinstance(message, str) or len(message) > MAX_MESSAGE:
+        abort(400, f"message must be text of at most {MAX_MESSAGE} characters")
+    return message.strip() or None
 
 
 def _check_signup(event: Event) -> None:
@@ -250,11 +262,12 @@ def _flush(db) -> None:
         abort(409, "This event already exists")
 
 
-def _build_dates(db, event: Event) -> None:
+def _build_dates(db, event: Event) -> list[Move]:
     _flush(db)
-    build_occurrences(db, [event.id])
+    moves = build_occurrences(db, [event.id])
     if not db.query(EventOccurrence.id).filter_by(event_id=event.id).first():
         abort(400, "The event would have no dates")
+    return moves
 
 
 # ---- The routes
@@ -317,9 +330,10 @@ def get_event(event_id: int):
 
 @events_bp.patch("/events/<int:event_id>")
 def update_event(event_id: int):
-    """Any of the FIELDS, and `repeats`: a pattern, or null for an event that no longer repeats."""
+    """Any of the FIELDS, and `repeats`: a pattern, or null for an event that no longer repeats. When it moves, everyone who goes gets an email, with the `message`."""
     db = g.db
     data = body()
+    message = _message(data)
     # The lock keeps someone from going while a guest list is turned on.
     event = _find_edited(db, event_id, lock=True)
 
@@ -365,18 +379,22 @@ def update_event(event_id: int):
     if is_own or fields.keys() - ONLY_HERE or "repeats" in data:
         event.user_edited = sorted({*(event.user_edited or []), me().id})
     event.last_updated_at = datetime.now(timezone.utc)
-    _build_dates(db, event)
+    moves = _build_dates(db, event)
+    tell_moved(db, [event_id], moves, me(), message)
     db.commit()
     return jsonify(event.as_dict())
 
 
 @events_bp.delete("/events/<int:event_id>")
 def delete_event(event_id: int):
+    """Everyone who goes gets an email, with the `message` if the body has one."""
     db = g.db
+    message = _message(body()) if request.content_length else None
     _find_edited(db, event_id)
-    remember_canceled(db, [event_id])
+    canceled = remember_canceled(db, [event_id])
     # The database deletes everything about it.
     db.query(Event).filter_by(id=event_id).delete()
+    tell_canceled(db, canceled, me(), message)
     db.commit()
     return "", 204
 

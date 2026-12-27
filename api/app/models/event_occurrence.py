@@ -4,6 +4,7 @@ from collections import defaultdict
 from collections.abc import Iterable
 from datetime import date, datetime, timedelta, timezone
 from itertools import takewhile
+from typing import NamedTuple
 from zoneinfo import ZoneInfo
 
 from sqlalchemy import insert, or_
@@ -24,8 +25,19 @@ from app.models.recurrence_rule import get_rrule_from_db_rule
 HORIZON = timedelta(days=180)
 
 
-def build_occurrences(db, event_ids: Iterable[int]) -> None:
-    """Store the dates of these events again, after they changed."""
+class Move(NamedTuple):
+    """A date that is at another time or place now."""
+
+    event_id: int
+    was: datetime
+    was_end: datetime
+    was_place: str
+    start: datetime
+    place: str
+
+
+def build_occurrences(db, event_ids: Iterable[int]) -> list[Move]:
+    """Store the dates of these events again, after they changed. Gives those that moved while someone wanted to go."""
     ids = list(event_ids)
     db.flush()
     events = (
@@ -47,7 +59,7 @@ def build_occurrences(db, event_ids: Iterable[int]) -> None:
     now = datetime.now(timezone.utc)
     rows = [row for event in events for row in occurrences_of(event, now)]
     _move_answers(db, events, rows)
-    _mark_moved(db, events, rows, now)
+    moves = _mark_moved(db, events, rows, now)
     db.query(EventOccurrence).filter(EventOccurrence.event_id.in_(ids)).delete(
         synchronize_session=False
     )
@@ -57,6 +69,7 @@ def build_occurrences(db, event_ids: Iterable[int]) -> None:
         for rule in event.recurrence_rules:
             rule.last_generated_at = now
     db.flush()
+    return moves
 
 
 def _move_answers(db, events: list[Event], rows: list[dict]) -> None:
@@ -124,7 +137,7 @@ def _move_answers(db, events: list[Event], rows: list[dict]) -> None:
     db.flush()
 
 
-def _mark_moved(db, events: list[Event], rows: list[dict], now: datetime) -> None:
+def _mark_moved(db, events: list[Event], rows: list[dict], now: datetime) -> list[Move]:
     """Says of the next dates when they would have been, where someone wanted to go. A host who only corrects a new event has told nobody yet."""
     soon = now + timedelta(days=14)
     before = defaultdict(list)
@@ -136,18 +149,34 @@ def _mark_moved(db, events: list[Event], rows: list[dict], now: datetime) -> Non
     for row in rows:
         if row["event_id"] in told:
             after[row["event_id"]].append(row)
+    moves = []
+
+    def move(old: EventOccurrence, row: dict) -> None:
+        moves.append(
+            Move(
+                old.event_id,
+                old.start_datetime,
+                old.end_datetime,
+                old.location,
+                row["start_datetime"],
+                row["location"],
+            )
+        )
+
     for id_, dates in after.items():
-        stays = {date_.start_datetime: date_.moved_from for date_ in before[id_]}
+        stays = {date_.start_datetime: date_ for date_ in before[id_]}
         starts = {row["start_datetime"] for row in dates}
         left = [date_ for date_ in before[id_] if date_.start_datetime not in starts]
         for row in dates:
             start = row["start_datetime"]
             if start in stays:
-                row["moved_from"] = stays[start]
+                row["moved_from"] = stays[start].moved_from
+                if stays[start].location != row["location"]:
+                    move(stays[start], row)
+                continue
+            if start < now:
                 continue
             is_once = len(before[id_]) == 1 and len(dates) == 1
-            if start < now or not (is_once or start < soon):
-                continue
             near = [
                 date_
                 for date_ in left
@@ -156,9 +185,12 @@ def _mark_moved(db, events: list[Event], rows: list[dict], now: datetime) -> Non
             if near:
                 old = min(near, key=lambda d: abs(d.start_datetime - start))
                 left.remove(old)
+                move(old, row)
                 first = old.moved_from or old.start_datetime
                 # Back where it was is not moved.
-                row["moved_from"] = None if first == start else first
+                if first != start and (is_once or start < soon):
+                    row["moved_from"] = first
+    return moves
 
 
 def _moved(old: set[date], new: set[date]) -> dict[date, date]:

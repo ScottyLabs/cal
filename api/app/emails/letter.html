@@ -1,0 +1,112 @@
+{#- Tables and inline styles, because Outlook and Gmail know little else. The classes are only for phones and for apps that know dark mode: each has the colors of design.md. -#}
+{%- set font = "font-family:Helvetica Neue,Helvetica,Arial,sans-serif;" -%}
+{%- macro line(style, class="ink", space=0) -%}
+<tr><td class="{{ class }}" style="{{ font }}{{ style }}padding:{{ space }}px 0 0;">{{ caller() }}</td></tr>
+{%- endmacro -%}
+<!DOCTYPE html>
+<html lang="en" xmlns:o="urn:schemas-microsoft-com:office:office">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="x-apple-disable-message-reformatting">
+<meta name="format-detection" content="telephone=no,date=no,address=no,email=no,url=no">
+<meta name="color-scheme" content="light dark">
+<meta name="supported-color-schemes" content="light dark">
+<title>{{ letter.subject }}</title>
+<!--[if mso]><xml><o:OfficeDocumentSettings><o:PixelsPerInch>96</o:PixelsPerInch></o:OfficeDocumentSettings></xml><![endif]-->
+<style>
+:root { color-scheme: light dark; supported-color-schemes: light dark; }
+a { color: inherit; }
+@media (max-width: 480px) {
+  .edge { padding: 0 !important; }
+  .sheet { padding: 28px 20px 32px !important; border-radius: 0 !important; }
+}
+@media (prefers-color-scheme: dark) {
+  .canvas { background: #0b0c0e !important; }
+  .sheet { background: #15161a !important; }
+  .ink { color: #f1f1f3 !important; }
+  .muted { color: #a4a6b0 !important; }
+  .faint { color: #8b8d98 !important; }
+  .rule { border-color: #2c2e35 !important; }
+  .main { background: #f1f1f3 !important; border-color: #f1f1f3 !important; }
+  .main a { color: #15161a !important; }
+  .other { border-color: #4a4d57 !important; }
+  .other a { color: #f1f1f3 !important; }
+}
+[data-ogsb] .main { background: #f1f1f3 !important; }
+[data-ogsc] .main a { color: #15161a !important; }
+</style>
+</head>
+<body class="canvas" style="margin:0;padding:0;background:#ececee;-webkit-text-size-adjust:100%;">
+<div style="display:none;max-height:0;overflow:hidden;mso-hide:all;">{{ letter.preview }}</div>
+<table role="presentation" class="canvas" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#ececee;">
+<tr><td class="edge" align="center" style="padding:24px 12px;">
+<!--[if mso]><table role="presentation" width="480" cellpadding="0" cellspacing="0" border="0"><tr><td><![endif]-->
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:480px;">
+<tr><td class="sheet" align="left" bgcolor="#ffffff" style="background:#ffffff;border-radius:10px;padding:32px 32px 36px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+{% if letter.about %}
+{% call line("font-size:14px;line-height:20px;color:#5b5d66;", "muted") %}{{ letter.about }}{% endcall %}
+
+{% endif %}
+{% if letter.title %}
+{% call line("font-size:24px;line-height:28px;font-weight:bold;letter-spacing:-0.4px;color:#16171a;") %}{{ letter.title }}{% endcall %}
+
+{% endif %}
+{% if letter.crossed_out %}
+{% call line("font-size:%dpx;line-height:%dpx;font-weight:bold;letter-spacing:-1px;color:#686a73;text-decoration:line-through;" % (letter.size * 0.44, letter.size * 0.5), "faint", 12) %}<s>{{ letter.crossed_out }}</s>{% endcall %}
+
+{% endif %}
+{% if letter.large %}
+{% call line("font-size:%dpx;line-height:%dpx;font-weight:bold;letter-spacing:%.1fpx;color:#16171a;" % (letter.size, letter.size * 1.05, letter.size * -0.035), space=4) %}{{ letter.large }}{% endcall %}
+
+{% endif %}
+{% if letter.poster %}
+<tr><td class="ink" style="{{ font }}font-size:20px;line-height:26px;font-weight:bold;color:#16171a;padding:16px 0 0;"><img src="{{ letter.poster.url }}" alt="{{ letter.poster.alt }}" width="250" style="display:block;width:250px;max-width:100%;height:auto;border:0;border-radius:4px;"></td></tr>
+{% endif %}
+{% for fact in letter.facts %}
+{% if loop.first %}
+{% call line("font-size:15px;line-height:21px;font-weight:bold;color:#16171a;", space=16) %}{{ fact }}{% endcall %}
+
+{% else %}
+{% call line("font-size:14px;line-height:20px;color:#5b5d66;", "muted") %}{{ fact }}{% endcall %}
+
+{% endif %}
+{% endfor %}
+{% if letter.map %}
+<tr><td class="muted" style="{{ font }}font-size:14px;line-height:20px;color:#5b5d66;padding:12px 0 0;"><img src="{{ letter.map.url }}" alt="{{ letter.map.alt }}" width="416" style="display:block;width:100%;max-width:416px;height:auto;border:0;"></td></tr>
+{% endif %}
+{% if letter.rows %}
+<tr><td style="padding:16px 0 0;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+{% for row in letter.rows %}
+<tr><td class="faint rule" width="92" valign="top" style="{{ font }}font-size:14px;line-height:20px;color:#686a73;border-top:1px solid #dcdde1;padding:10px 12px 10px 0;">{{ row.time }}</td><td class="muted rule" valign="top" style="{{ font }}font-size:14px;line-height:20px;color:#5b5d66;border-top:1px solid #dcdde1;padding:10px 0;"><a class="ink" href="{{ row.title.url }}" style="color:#16171a;font-weight:bold;text-decoration:none;">{{ row.title.text }}</a><br>{{ row.detail }}</td></tr>
+{% endfor %}
+</table></td></tr>
+{% endif %}
+{% if letter.quote %}
+{% call line("font-size:15px;line-height:22px;color:#16171a;", space=20) %}"{{ letter.quote[0]|e|replace("\n", "<br>"|safe) }}"{% endcall %}
+
+{% call line("font-size:14px;line-height:20px;color:#5b5d66;", "muted", 4) %}{{ letter.quote[1] }}{% endcall %}
+
+{% endif %}
+{% if letter.text %}
+{% call line("font-size:14px;line-height:20px;color:#5b5d66;", "muted", 16) %}{{ letter.text }}{% if letter.link %} <a class="ink" href="{{ letter.link.url }}" style="color:#16171a;text-decoration:underline;">{{ letter.link.text }}</a>{% endif %}{% endcall %}
+
+{% endif %}
+{% if letter.buttons %}
+<tr><td style="padding:12px 0 0;">
+{% for button in letter.buttons %}
+{% set main = loop.first %}
+<table role="presentation" align="left" cellpadding="0" cellspacing="0" border="0"><tr><td style="padding:8px 8px 0 0;"><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td class="{{ 'main' if main else 'other' }}" {% if main %}bgcolor="#16171a" {% endif %}style="{% if main %}background:#16171a;border:1px solid #16171a;{% else %}border:1px solid #c3c5cc;{% endif %}border-radius:7px;mso-padding-alt:11px 19px;"><a href="{{ button.url }}" style="{{ font }}display:inline-block;padding:11px 19px;font-size:14px;line-height:18px;font-weight:bold;text-decoration:none;color:{{ '#ffffff' if main else '#16171a' }};">{{ button.text }}</a></td></tr></table></td></tr></table>
+{% endfor %}
+</td></tr>
+{% endif %}
+<tr><td style="padding:28px 0 0;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td class="faint rule" style="{{ font }}font-size:12px;line-height:18px;color:#686a73;border-top:1px solid #dcdde1;padding:12px 0 0;">{{ letter.why }}{% if letter.unsubscribe %}<br><a class="faint" href="{{ letter.unsubscribe }}" style="color:#686a73;text-decoration:underline;">Unsubscribe</a>{% endif %}</td></tr></table></td></tr>
+</table>
+</td></tr>
+</table>
+<!--[if mso]></td></tr></table><![endif]-->
+</td></tr>
+</table>
+</body>
+</html>
