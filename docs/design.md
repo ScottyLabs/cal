@@ -90,6 +90,8 @@ And so can campus (`/screen`), for a television in a hallway: what is on now and
 
 Campus at any hour is the second view of Events (`/events?view=map`). The time is the largest thing on it, and dragging along the day, drawn as bars, lights up buildings as things start and lets them go dark as they end. The eight buildings with the most on that day have an ink of their own (`INKS` in `utils/orgColors.ts`), any other that is lit is black, and the list beside the map has their codes in the same inks.
 
+An event that has no time yet has its days drawn as ink: the more people are free, the deeper, and only the times with everyone are solid. It is the navy of the map. What someone marks as busy is gray, darker than the classes that were there already.
+
 ## Layout
 
 - **Computer:** sidebar, main sheet, side panel. The sheets touch, with a thin line between them. Opening something fills the side panel, and the calendar stays in view.
@@ -162,7 +164,7 @@ Colors, sizes and corners are Tailwind classes. The config replaces the defaults
 - `ui/Field`, `ui/Menu`, `ui/Switch`, `Modal`, `FormModal`: forms, menus and dialogs. On a phone a dialog comes up from the bottom.
 - `ui/States`: `Empty`, `LoadError`, `Skeleton`. `useToast()` is only for what the screen does not already show, such as an undo.
 - `host/Part`, `host/DateRow`, `event/Facts`: a part of a panel, one date in a list, and when, where and who.
-- `event/Poster`, `courses/CourseWeek`, `host/HostWeek`, `place/CampusMap`: the four things we draw. A building on the map is lit in the color of what is in it.
+- `event/Poster`, `courses/CourseWeek`, `host/HostWeek`, `place/CampusMap`, `plan/FreeHours`: the five things we draw. A building on the map is lit in the color of what is in it.
 - `list/ListPage`: the title, search and filters of a list. `frame/Panel`: what is open beside the calendar.
 - `OpenLink` and `useOpen()`: opens a course, club or event beside what the person is doing.
 - `useSessions(start, end)`, `useCalendar()`: what is on, and going to it. The rules about one event are in `utils/session.ts`.

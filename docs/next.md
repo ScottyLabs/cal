@@ -38,6 +38,7 @@ The app draws time well. This stage lets it draw **place**, lets a host run a wh
 | 10 | Share your week, with names, times and places | Live soon |  |
 | 11 | Setup ends with somewhere to go | Designed |  |
 | 12 | Posters for real walls | Built |  |
+| 13 | Find a time | Built |  |
 
 In this order. 3 and 4 come before email because they decide what there is to say.
 
@@ -192,6 +193,32 @@ The last step of setup shows three real events of the next seven days that fit t
 Any event can be printed: its poster on a full page, with a QR code that leads to the event. What hangs on a wall on campus then leads back to the calendar, where it can be right when the paper is not.
 
 **Replaces** nothing on screen but a menu item next to "Copy link", for the host only.
+
+## 13. Find a time
+
+![Everyone's free time, and the best times](images/next-find-time.png)
+![In the form, and what someone sees who gets the link](images/next-find-time-steps.png)
+
+**What people get.** When2meet that already knows your classes. Someone hosts an event, and in place of a time chooses "Find a time": how long, between which days and hours. They get a link. Whoever opens it finds their classes filled in, drags over other times that don't work, and is done. The page shows when everyone is free, as ink: the more people, the deeper. The host chooses a time, and it is an event like any other, on the calendar of everyone who answered.
+
+**Where it lives.** It is not a feature of its own but an event that has no time yet. "Pick a time" and "Find a time" are the two ways to fill in When.
+
+**Replaces** when2meet, and the group chat about it.
+
+**How**
+
+- `plans`: a random token, title, place, description, length, days, hours, who made it, and the event once there is one. It becomes an event that is only for people with the link, with everyone who answered going.
+- `plan_answers`: who, and only what they dragged. Classes and events are read from their schedule each time, so an answer stays right when a class changes. The engine is `free_times.py`, which hosts use already.
+- From their own Google Calendar only the times count, not what is in them, and only if the person says so. The browser knows those events and the API does not, so they are saved as times that don't work.
+- People with the link see names and when each is free, never what is in the way. They are told that before they answer.
+- Blocks next to each other with as many people free are one block. The best times are those with everyone, then with the fewest missing, soonest first, never in the middle of the night.
+- Someone without an account signs in and adds their classes in setup, which is beside the page, so they see them arrive in it. On a phone the page comes after it. Without classes they drag everything themselves, and the page says so beside their name.
+- Changes of the others show within seconds, without a reload. The page asks whether there is another version, and mostly gets an empty answer.
+- When days or hours are added, the page says who has not seen them yet.
+
+## Later: your semester as a poster
+
+In the week of finals, the buildings of a semester, the hours in each, the clubs. **Everything it needs is kept already, so do not delete it:** the classes of past semesters with their dates, one schedule for each semester with its sections, answers to past events, and past events themselves (imports only delete what was still to come). Rooms of classes are kept from spring 2027 on.
 
 ## Waiting for people
 

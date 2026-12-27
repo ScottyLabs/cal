@@ -17,6 +17,8 @@ import {
 } from "../../utils/plan";
 import Hours, { boxOf, moveFocus } from "./Hours";
 
+/** With more days than this, their hours are as short as on the calendar. */
+const ROOMY = 5;
 /** The navy of the campus map. */
 const NAVY = 5;
 /** Shorter blocks, in minutes, are too low for their hours, or for a large number. */
@@ -49,9 +51,13 @@ export default function FreeHours({ when, people, chosen, onChoose, onPoint }: P
     depth(free) === 100
       ? { background: "var(--host)", color: "var(--on-host)" }
       : { background: `color-mix(in oklab, var(--host) ${depth(free)}%, rgb(var(--surface)))` };
+  const hours = ({ from, to }: Time) => {
+    const text = formatMinutes(from, to);
+    return days.length > ROOMY ? text.replaceAll(/ [AP]M/g, "") : text;
+  };
   const count = (free: number) => (free === all ? `All ${all}` : free);
   const said = ({ free, ...time }: Block) =>
-    `${formatDay(fromKey(time.day))}, ${formatMinutes(time.from, time.to)}, ${free.length === all ? "everyone" : `${free.length} of ${all}`} free`;
+    `${formatDay(fromKey(time.day))}, ${hours(time)}, ${free.length === all ? "everyone" : `${free.length} of ${all}`} free`;
 
   const keyOf = ({ day, from }: Time) => `${day}/${from}`;
   const keys = new Set([...blocks.values()].flat().map(keyOf));
@@ -100,9 +106,9 @@ export default function FreeHours({ when, people, chosen, onChoose, onPoint }: P
                           >
                             {count(free.length)}
                           </span>
-                          {isAll && to - from >= WITH_HOURS && days.length <= 7 && (
+                          {isAll && to - from >= WITH_HOURS && (
                             <span className="mt-[3px] whitespace-nowrap text-12 leading-4 max-md:hidden">
-                              {formatMinutes(from, to)}
+                              {hours(block)}
                             </span>
                           )}
                         </>
@@ -110,7 +116,16 @@ export default function FreeHours({ when, people, chosen, onChoose, onPoint }: P
                   </button>
                 );
               })}
-              {here && <Chosen when={when} time={here} look={look} count={count} people={people} />}
+              {here && (
+                <Chosen
+                  when={when}
+                  time={here}
+                  look={look}
+                  count={count}
+                  hours={hours}
+                  people={people}
+                />
+              )}
             </>
           );
         }}
@@ -125,9 +140,10 @@ type ChosenProps = {
   people: Person[];
   look: (free: number) => CSSProperties;
   count: (free: number) => string | number;
+  hours: (time: Time) => string;
 };
 
-function Chosen({ when, time, people, look, count }: ChosenProps) {
+function Chosen({ when, time, people, look, count, hours }: ChosenProps) {
   const free = freeAt(people, time).length;
   const isLarge = time.to - time.from >= LARGE;
   return (
@@ -142,9 +158,7 @@ function Chosen({ when, time, people, look, count }: ChosenProps) {
         {count(free)}
       </p>
       {time.to - time.from >= WITH_HOURS && (
-        <p className="mt-[3px] whitespace-nowrap text-12 leading-4 max-md:hidden">
-          {formatMinutes(time.from, time.to)}
-        </p>
+        <p className="mt-[3px] whitespace-nowrap text-12 leading-4 max-md:hidden">{hours(time)}</p>
       )}
     </div>
   );
