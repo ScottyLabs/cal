@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { useCalendar } from "~/context/CalendarContext";
 import type { EventPage } from "../../utils/types";
 import { hasPage } from "../../utils/event";
-import { placeOf } from "../../utils/places";
+import { whereOf } from "../../utils/places";
 import { endOf, type Session } from "../../utils/session";
 import Place from "../Place";
 import { isOnMap } from "../place/PlaceMap";
@@ -48,7 +48,7 @@ export default function Facts({ session, sessions, page, isHosting, isPage }: Pr
   const moved = movedFrom(session);
   const isWeekly = session.repeats === "weekly";
   const isOver = endOf(session) < new Date();
-  const place = placeOf(session.location, session.campus);
+  const place = whereOf(session);
   const fit = isOver || !sessions ? undefined : fitOf(session, sessions);
 
   return (
@@ -73,8 +73,7 @@ export default function Facts({ session, sessions, page, isHosting, isPage }: Pr
         ) : (
           <b className="font-semibold text-ink">
             <Place
-              location={session.location}
-              campus={session.campus}
+              place={place}
               sourceUrl={page && hasPage(page) ? page.source_url! : undefined}
               isDrawn={isOnMap(place)}
             />

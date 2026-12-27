@@ -29,7 +29,6 @@ from app.models.models import (
 )
 from app.models.schedule import find_schedule
 from app.models.schedule_sections import CLASS_SOURCES, IS_CLASS, SOC_SOURCE_URL
-from app.models.topics import interests, is_for_everyone, topics_of
 from app.utils.auth import listed_for
 from app.utils.date import DEFAULT_TZ
 
@@ -60,12 +59,41 @@ UNDERGRADUATE_HOST = re.compile(r"\b(First[ -]Year|Undergraduate)\b")
 GRADUATE_HOST = re.compile(r"\b(Tepper|Masters?|MBA|MSBA|MS|Graduate)\b")
 # Where someone looks for a club, such as a fair.
 OF_MANY_CLUBS = re.compile(r"\bstudent organizations\b", re.IGNORECASE)
+# What the tags of a club, the topics of an event and the department of a course have in common. Left out is what says little, such as "Social".
+INTERESTS = {
+    "Games": {"Gaming"},
+    "Dance": {"Dance", "Dance-focused"},
+    "Music": {"Music", "Music-focused", "57"},
+    "Theater": {"Performance", "Performance/Artistic", "54"},
+    "Art": {"Art", "Maker Activities", "60"},
+    "Sports": {
+        "Sports",
+        "Sports and Recreation",
+        "Club Sports/Recreation",
+        "Martial Arts",
+    },
+    "Technology": {"Technology", "Engineering", "Hackathon"},
+    "Sustainability": {"Sustainability"},
+    "Community service": {"Community Engagement", "Civic Engagement", "Philanthropy"},
+    "Careers": {"Career Recruiting", "Networking", "Professional"},
+}
 # Only for people who follow the host: nobody wants to be told of these because of something else.
 PRIVATE_MATTERS = {
     "Religious/Spiritual",
     "Religious and Spiritual",
     "Political/Advocacy",
 }
+
+
+def interests(host: Organization, topics: Iterable[str] = ()) -> list[str]:
+    """What a host is about. A club says it better than its events, which have all kinds of topics."""
+    if host.type == "COURSE":
+        words = {host.name[:2]}
+    elif host.type == "CLUB":
+        words = set(host.tags or [])
+    else:
+        words = set(topics)
+    return [name for name, of in INTERESTS.items() if not of.isdisjoint(words)]
 
 
 @dataclass
@@ -102,6 +130,16 @@ def is_for_guests(title: str) -> bool:
     return not NOT_FOR_GUESTS.search(title)
 
 
+def is_for_everyone(audience: str | None) -> bool:
+    """Not only for members."""
+    return audience == "Open to everyone." or "No membership" in (audience or "")
+
+
+def _has_place(event: Event, date: EventOccurrence) -> bool:
+    places = date.location, event.place_in_text or ""
+    return any(not NO_PLACE.search(place.strip()) for place in places)
+
+
 def _is_open(date: EventOccurrence, now: datetime) -> bool:
     """Whether a guest could just come."""
     event, length = date.event, date.end_datetime - date.start_datetime
@@ -110,10 +148,10 @@ def _is_open(date: EventOccurrence, now: datetime) -> bool:
     return (
         length <= LONGEST
         and len(date.title) <= LONGEST_TITLE
-        and not NO_PLACE.search(date.location.strip())
+        and _has_place(event, date)
         and is_for_guests(date.title)
         and not COSTS.search(about)
-        and not (date.description or "").startswith("Members only.")
+        and not (event.audience or "").startswith("Members only.")
         and not (closes and closes <= now)
     )
 
@@ -230,7 +268,7 @@ class _Ties:
         self.is_graduate = graduate * 2 > len(levels) if levels else None
 
     def may_come(self, event: Event) -> bool:
-        audience = (event.description or "").split("\n")[0].lower()
+        audience = (event.audience or "").lower()
         if re.match(r"(for|open to|the audience)\b", audience):
             if re.search(r"\bundergraduate", audience):
                 return self.is_graduate is False
@@ -255,7 +293,7 @@ class _Ties:
         if host.id in self.follows:
             found.append((4, f"You follow {host.name}"))
 
-        topics = topics_of(event.description, event.source_url, host.name)
+        topics = event.topics or []
         is_private = not PRIVATE_MATTERS.isdisjoint([*topics, *(host.tags or [])])
         if not found and (is_private or FOR_THE_CLUB.search(event.title)):
             return []
@@ -270,9 +308,9 @@ class _Ties:
             found.append((3, "Meet many clubs at once"))
         if "Free Food" in topics:
             found.append((1.5, "Free food"))
-        if is_for_everyone(event.description):
+        if is_for_everyone(event.audience):
             # "Open to everyone", "Open to all students" or "Open to graduate students".
-            found.append((1, (event.description or "").split(".")[0]))
+            found.append((1, (event.audience or "").split(".")[0]))
         return sorted(found, key=lambda reason: -reason[0])
 
     def is_new_to(self, event: Event) -> bool:

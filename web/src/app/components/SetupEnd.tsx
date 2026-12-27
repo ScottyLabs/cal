@@ -10,7 +10,7 @@ import { fetchSuggested, type Suggested } from "../utils/api/calendar";
 import { formatBlockHours, formatDay } from "../utils/calendarUtils";
 import { addDays, dayKey, daysFrom, fromKey, startOfWeek } from "../utils/days";
 import { openOf } from "../utils/open";
-import { placeText } from "../utils/places";
+import { whereText } from "../utils/places";
 import { endOf, keyOf, overlapOf, startOf } from "../utils/session";
 import { setSetupStep, useIsFilling } from "../utils/setup";
 import type { Club, Course } from "../utils/types";
@@ -91,7 +91,7 @@ function Event({ session }: { session: Suggested }) {
           {session.title}
         </OpenLink>
         <p className="mt-0.5">{`${formatDay(start)}, ${formatBlockHours(start, end)}`}</p>
-        <p className="line-clamp-1">{placeText(session.location)}</p>
+        <p className="line-clamp-1">{whereText(session)}</p>
         <p className="mb-2 text-faint">{session.reason}</p>
         <span className="mt-auto">
           <GoButton session={session} name={session.title} />

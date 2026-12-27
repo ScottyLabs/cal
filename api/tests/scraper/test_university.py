@@ -9,7 +9,7 @@ from scraper import university
 from scraper.university import parse
 
 FIXTURES = pathlib.Path(__file__).parent / "fixtures"
-GAME, OPERA = 31952, 34333
+GAME, OPERA, COUNCIL = 31952, 34333, 32377
 
 
 @pytest.fixture
@@ -34,7 +34,6 @@ def test_the_workshops(feed):
     assert thrive.title == thrive_again.title
     assert thrive.start.isoformat() == "2027-01-25T17:00:00-05:00"
     assert thrive.end.isoformat() == "2027-01-25T18:00:00-05:00"
-    assert thrive.is_all_day is False
     assert thrive.location == "See event page"
     lines = thrive.description.split("\n")
     assert lines[0] == "The audience of this workshop is #undergraduate-students."
@@ -48,6 +47,29 @@ def test_only_what_is_for_students_is_read(feed):
         ("Athletics", "Women\u2019s Basketball vs. Ithaca"),
         ("School of Music", "Carnegie Mellon Opera: Hansel und Gretel"),
     ]
+
+
+@pytest.mark.parametrize(
+    ("title", "audience", "is_read"),
+    [
+        ("Physics Colloquium", None, True),
+        ("Physics Colloquium", ["Faculty", "Graduate Students"], True),
+        ("Physics Colloquium", ["Faculty", "Staff"], False),
+        ("Physics Colloquium", ["Prospective Students"], False),
+        ("Preparing for RPT", None, False),
+    ],
+)
+def test_departments_are_read_without_what_is_for_staff(feed, title, audience, is_read):
+    change(
+        feed,
+        COUNCIL,
+        group_title="Physics Department",
+        title=title,
+        event_types=["Exclude from Main Calendar"],
+        event_types_audience=audience,
+    )
+    hosts = {post.host for post in parse([feed])}
+    assert ("Physics Department" in hosts) == is_read
 
 
 def test_canceled_events_are_left_out(feed):

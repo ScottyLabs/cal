@@ -8,6 +8,7 @@ from bs4 import BeautifulSoup, Tag
 from sqlalchemy.orm import Session
 
 from app.models.models import Admin, Organization
+from scraper.text import clean, fix_encoding
 
 log = logging.getLogger(__name__)
 
@@ -32,11 +33,6 @@ RENAMED = {
 }
 
 _MISSION_ID = re.compile(r"^club_(\d+)$")
-_PRIVATE = r"zoom\.us|meet\.google|teams\.microsoft|passcode|password|\S+@\S+\.\w+"
-_PRIVATE_ASIDE = re.compile(rf"\s*\([^()]*(?:{_PRIVATE})[^()]*\)", re.IGNORECASE)
-_PRIVATE_SENTENCE = re.compile(_PRIVATE, re.IGNORECASE)
-# Some missions were pasted with a break after every 80 or so characters.
-_WRAPPED = re.compile(r"(?<=[^\n]{55}[^\s.!?:;])\n(?=[a-z])")
 
 
 def group_url(group_id: str) -> str:
@@ -79,14 +75,6 @@ def parse_groups(html: str) -> list[dict]:
     return list(groups.values())
 
 
-def fix_encoding(text: str) -> str:
-    """TartanConnect stores some text as UTF-8 read as Windows-1252."""
-    try:
-        return text.encode("cp1252").decode()
-    except UnicodeError:
-        return text
-
-
 def clean_name(name: str) -> str:
     return re.sub(r'^"([^"]*)"$', r"\1", fix_encoding(name))
 
@@ -94,13 +82,8 @@ def clean_name(name: str) -> str:
 def clean_mission(html: str) -> str | None:
     """The mission as plain text with its paragraphs, without meeting links and email addresses."""
     text = re.sub(r"<br\s*/?>|</p>|</li>", "\n", re.sub(r"\s+", " ", unescape(html)))
-    text = unescape(re.sub(r"</?[a-z][^>]*>", "", text)).replace("\xa0", " ")
-    lines = []
-    for line in fix_encoding(text).split("\n"):
-        sentences = re.split(r"(?<=[.!?])\s+", _PRIVATE_ASIDE.sub("", line.strip()))
-        lines.append(" ".join(s for s in sentences if not _PRIVATE_SENTENCE.search(s)))
-    text = _WRAPPED.sub(" ", "\n".join(" ".join(line.split()) for line in lines))
-    return re.sub(r"\n{3,}", "\n\n", text).strip() or None
+    text = unescape(re.sub(r"</?[a-z][^>]*>", "", text))
+    return clean(text, with_addresses=False)
 
 
 def name_key(name: str) -> str:

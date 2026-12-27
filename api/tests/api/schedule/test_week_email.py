@@ -41,7 +41,7 @@ def sunday(db, read, monkeypatch):
 @pytest.fixture
 def going(db, alice, held, go, api):
     """Alice, who asked for the email and has something in her week."""
-    event = held("Dinner", host="Cooks", start=at(FRIDAY, 18), description=None)
+    event = held("Dinner", host="Cooks", start=at(FRIDAY, 18), audience=None)
     go(ALICE, event.id)
     db.query(User).filter_by(id=alice.id).update({"email_week": True})
     db.commit()
@@ -72,9 +72,9 @@ def test_what_is_new_from_their_clubs(db, going, held, follow, sunday):
         ("New night", recent),
         ("Old night", recent - timedelta(days=7)),
     ):
-        event = held(title, start=at(FRIDAY, 20), description=None)
+        event = held(title, start=at(FRIDAY, 20), audience=None)
         db.query(Event).filter_by(id=event.id).update({"created_at": created})
-    other = held("Not mine", host="Other", start=at(FRIDAY, 12), description=None)
+    other = held("Not mine", host="Other", start=at(FRIDAY, 12), audience=None)
     db.query(Event).filter_by(id=other.id).update({"created_at": recent})
     db.commit()
     follow(event.org_id)

@@ -1,8 +1,16 @@
 import pathlib
+from datetime import datetime, timedelta
 
 import pytest
 
-from scraper.tartanconnect import build, describe, parse_feed, parse_location
+from scraper.tartanconnect import (
+    audience_of,
+    build,
+    parse_feed,
+    parse_location,
+    topics_of,
+)
+from scraper.text import is_event
 
 # Real events, saved Dec 27 2026: Origami Club posted the same meeting twice, and one is only a hold.
 FEED = (pathlib.Path(__file__).parent / "fixtures" / "tartanconnect.ics").read_text()
@@ -24,6 +32,10 @@ def test_what_an_event_says(feed):
     assert sing.end.isoformat() == "2026-10-24T20:30:00-04:00"
     assert sing.location == "Cohon University Center Wiegand Gymnasium"
     assert sing.tags == ["Entertainment", "Competition", "Music", "Will be recorded"]
+    assert sing.description.endswith("a variety of free programs and services.")
+    # It has the link of an online meeting.
+    gathering = posts["1936397"].description
+    assert "Connect with us" in gathering and "tinyurl" not in gathering
     # Wellness is the kind of the event and a tag of it.
     assert posts["1936397"].tags.count("Wellness") == 1
     assert feed.made_at.isoformat() == "2026-12-23T14:11:11+00:00"
@@ -32,6 +44,26 @@ def test_what_an_event_says(feed):
 def test_a_tag_can_have_commas(feed):
     [tags] = [post.tags for post in feed.posts if "Diversity" in str(post.tags)]
     assert "Diversity, Equity, Inclusion & Belonging" in tags
+
+
+@pytest.mark.parametrize(
+    ("title", "hours", "expected"),
+    [
+        ("HOLD for MCC Workshop", 1, False),
+        ("Rutgers Bhangra Roster + AP Fees", 5, False),
+        ("Investment Competition - Registration Deadline", 0, False),
+        ("[ABA] 2026-2027 MERCH", 15, False),
+        ("Winter FAIR 2027 (Student Organization Registration)", 176, False),
+        ("Pink Party T-Shirts: Claim Yours", 196, False),
+        # An evening, not a sale of many days.
+        ("Scotty Saturday 2026 (Attendee Registration)", 5, True),
+        ("Household Bake Sale", 3, True),
+        ("Winter Welcome 2027", 300, True),
+    ],
+)
+def test_fees_sales_and_deadlines_are_no_events(title, hours, expected):
+    start = datetime(2027, 1, 11)
+    assert is_event(title, start, start + timedelta(hours=hours)) == expected
 
 
 def test_a_hold_is_no_event_but_still_listed(feed):
@@ -57,7 +89,7 @@ def test_a_hold_is_no_event_but_still_listed(feed):
         ("Posner Hall A35, United States", "Posner Hall A35"),
         (
             "5000 Forbes Avenue, Carnegie Mellon University, Pittsburgh, PA 15213, United States",
-            "N/A",
+            "TBD",
         ),
         # Off campus the address is needed.
         (
@@ -80,7 +112,7 @@ def test_an_event_posted_twice_is_one(feed):
 
 
 @pytest.mark.parametrize(
-    ("tags", "text"),
+    ("tags", "audience", "topics"),
     [
         (
             [
@@ -88,24 +120,27 @@ def test_an_event_posted_twice_is_one(feed):
                 "Open to Non-Members",
                 "All Students (Undergraduate and Graduate)",
             ],
-            "Open to all students. No membership required.\nFitness",
+            "Open to all students. No membership required.",
+            ["Fitness"],
         ),
-        (["Social", "Open to Non-Members"], "Open to everyone.\nSocial"),
-        (["Club Members Only", "Graduate Students"], "Members only."),
+        (["Social", "Open to Non-Members"], "Open to everyone.", ["Social"]),
+        (["Club Members Only", "Graduate Students"], "Members only.", []),
         (
             [
                 "Undergraduate Students",
                 "Diversity, Equity, Inclusion & Belonging",
                 "Sports / Recreation",
+                "Will not be recorded",
             ],
-            "For undergraduates.\nDiversity and inclusion, Sports and Recreation",
+            "For undergraduates.",
+            ["Diversity and inclusion", "Sports and Recreation"],
         ),
-        (["Undergraduate Students", "Graduate Students"], "For all students."),
-        ([], None),
+        (["Undergraduate Students", "Graduate Students"], "For all students.", []),
+        ([], None, []),
     ],
 )
-def test_a_description_says_who_can_come(tags, text):
-    assert describe(tags) == text
+def test_who_can_come_and_the_topics(tags, audience, topics):
+    assert (audience_of(tags), topics_of(tags)) == (audience, topics)
 
 
 def test_an_empty_feed_is_refused():

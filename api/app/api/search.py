@@ -176,6 +176,8 @@ def find_events(db, patterns: list[str]):
                     EventOccurrence.title,
                     Organization.name,
                     func.nullif(EventOccurrence.location, PRIVATE_LOCATION),
+                    Event.place_in_text,
+                    func.array_to_string(Event.topics, " "),
                     Event.description,
                 ),
                 patterns,

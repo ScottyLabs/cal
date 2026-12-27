@@ -201,6 +201,12 @@ describe("an event", () => {
     expect(await screen.findByText(text)).toBeInTheDocument();
   });
 
+  it("says who can come and the topics, also without a description", async () => {
+    isAbout({ description: null, audience: "Open to everyone.", topics: ["Music", "Art"] });
+    await openPanel();
+    expect(await screen.findByText(/Open to everyone\.\s+Music, Art/)).toBeInTheDocument();
+  });
+
   it("leaves out a count that the API does not give", async () => {
     isAbout({ going: null, first_time: null });
     await openPanel();

@@ -57,6 +57,8 @@ class Entry(NamedTuple):
     uid: str
     fields: dict
     repeats: Repeats | None
+    # Its page, if it has one.
+    url: str = ""
 
 
 class Feed(NamedTuple):
@@ -208,7 +210,8 @@ def _read_event(uid: str, components: list[Component], zone: ZoneInfo) -> Entry 
         "event_timezone": zone.key,
     }
     changed = [c for c in components if "RECURRENCE-ID" in c]
-    return Entry(uid, fields, _read_repeats(base, changed, start, zone))
+    repeats = _read_repeats(base, changed, start, zone)
+    return Entry(uid, fields, repeats, _text(base, "URL"))
 
 
 def _read_repeats(
