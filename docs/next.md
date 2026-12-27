@@ -75,7 +75,7 @@ In this order. 3 and 4 come before email because they decide what there is to sa
 **How**
 
 - `/events?view=map`, from the same data as the list (`useSessions`). Up to eight buildings get an ink of their own, by how much is on that day, so they keep it while the time moves. The rules are in `events/onCampus.ts`.
-- Things without a known building are listed last, as "Somewhere else". Never guess a place.
+- Things without a known building are listed last, as "Other locations". Never guess a place.
 - A slider for the keyboard and screen readers, in steps of 10 minutes. On a phone the map is on top and the list below.
 
 ## 3. Sign-ups
@@ -164,7 +164,7 @@ In this order. 3 and 4 come before email because they decide what there is to sa
 - `manage/ManagePanel` opens with `?open=manage-ID` beside the page of the club or course. Old links to `/manager` lead there. There are fewer controls than before: a calendar is linked, synced or removed, and a person is an admin or can host. Categories are no longer made here. Those that are there still work.
 - `event_hosts`: the second host is asked, unless the same person runs both. Its people can then edit the event and see who signed up. Who holds an event is decided in `models/hosts.py`, who may change it in `utils/auth.py`, and in the web app in `utils/session.ts`.
 - The logo uses the same upload as posters (`useUpload`), and has a table of its own. TartanConnect no longer changes one that was uploaded.
-- "Use again" opens the form with everything from the event, a week or more later.
+- "Duplicate" opens the form with everything from the event, a week or more later.
 
 ## 7. Courses
 

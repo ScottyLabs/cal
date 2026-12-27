@@ -33,7 +33,7 @@ class News(NamedTuple):
     # The date it is about, unless it is canceled.
     shown: EventOccurrence | None
     canceled: Cancellation | None
-    # Of a canceled event, or who is asked.
+    # Of a canceled event, if it is still there, or who is asked.
     org: Organization | None
     claim: Claim | None
     # Who wrote the claim.
@@ -167,7 +167,7 @@ def load_open_claims(db: Session, reader: User) -> list[News]:
 
 def _change_to_dict(news: News) -> dict[str, Any]:
     update, org, claim = news.update, news.org, news.claim
-    said = ("was", "was_place", "later", "more", "by")
+    said = ("was", "was_place", "later", "more", "events", "by")
     change = {
         "kind": update.kind,
         **{name: update.facts[name] for name in said if name in update.facts},

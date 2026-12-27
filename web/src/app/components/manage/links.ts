@@ -18,16 +18,16 @@ function ago(at: Date, now: Date) {
   return minutes < 24 * 60 ? `${Math.floor(minutes / 60)} hr ago` : formatDay(at);
 }
 
-/** "171 events, checked 20 min ago", or why it has none. */
+/** "171 events, synced 20 min ago", or why it has none. */
 export function linkStatus(link: CalendarSourceType, now = new Date()): string {
   const { event_count: count, last_fetched_at: fetched } = link;
   if (isSyncing(link)) return "Syncing...";
   if (!link.active) return "Turned off";
-  const checked = fetched && `checked ${ago(new Date(fetched), now)}`;
+  const synced = fetched && `synced ${ago(new Date(fetched), now)}`;
   if (link.last_sync_status === "error") {
     const reason = link.last_error ?? "The last sync failed.";
-    return checked ? `${reason} Last ${checked}.` : reason;
+    return synced ? `${reason} Last ${synced}.` : reason;
   }
   const events = count ? `${count} event${count === 1 ? "" : "s"}` : "No events found";
-  return checked ? `${events}, ${checked}` : events;
+  return synced ? `${events}, ${synced}` : events;
 }

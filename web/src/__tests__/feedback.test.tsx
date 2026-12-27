@@ -50,6 +50,6 @@ it("takes off what is done, and puts it back when that fails", async () => {
 
   post.mockRejectedValueOnce(new Error("Network Error"));
   fireEvent.click(done()[0]!);
-  expect(await screen.findByText("Couldn't save. Try again.")).toBeInTheDocument();
+  expect(await screen.findByText("Couldn't save your change. Try again.")).toBeInTheDocument();
   expect(screen.getByText("Nice colors")).toBeInTheDocument();
 });

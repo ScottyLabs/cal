@@ -69,12 +69,12 @@ export default function CancelEvent({ event }: { event: EventType }) {
           {count > 0 ? (
             <>
               <p className="text-muted">
-                {`${people(count)} ${count === 1 ? "is" : "are"} ${isSignUp ? "signed up" : "going"}. We'll tell them, and it stays crossed out on their calendar.`}
+                {`${people(count)} ${count === 1 ? "is" : "are"} ${isSignUp ? "signed up" : "going"}. They'll be notified and see it as canceled on their calendar.`}
               </p>
               <HostMessage value={message} onChange={setMessage} />
             </>
           ) : (
-            <p className="text-muted">It will be removed. This can't be undone.</p>
+            <p className="text-muted">This can't be undone.</p>
           )}
           {source && !day && (
             <p>{`This event comes from ${source}. Delete it there too, or it will come back.`}</p>

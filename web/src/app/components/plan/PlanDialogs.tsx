@@ -29,7 +29,7 @@ export function ChooseTime({ plan, time, ...props }: Props & { plan: Plan; time:
     >
       <p>
         {all > 1
-          ? `${plan.title} will be added to the calendars of the ${all} people who answered.`
+          ? `${plan.title} will be added to the calendars of the ${all} people who responded.`
           : `${plan.title} will be added to your calendar.`}
       </p>
       {missing.length > 0 && <p className="text-muted">{whoIsMissing(missing)}</p>}
@@ -66,10 +66,10 @@ export function RemovePerson({ person, ...props }: Props & { person: Person }) {
       title={`Remove ${person.name}?`}
       submit="Remove"
       danger
-      onFail={() => "Couldn't remove them. Try again."}
+      onFail={() => `Couldn't remove ${person.name}. Try again.`}
       {...props}
     >
-      <p>They can answer again with the link.</p>
+      <p>They can respond again with the link.</p>
     </FormModal>
   );
 }
@@ -80,10 +80,10 @@ export function DeletePlan({ plan, ...props }: Props & { plan: Plan }) {
       title={`Delete ${plan.title}?`}
       submit="Delete"
       danger
-      onFail={() => "Couldn't delete it. Try again."}
+      onFail={() => `Couldn't delete ${plan.title}. Try again.`}
       {...props}
     >
-      <p>The link will stop working, and all answers will be deleted.</p>
+      <p>The link will stop working, and all responses will be deleted.</p>
     </FormModal>
   );
 }

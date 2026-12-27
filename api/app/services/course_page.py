@@ -79,7 +79,7 @@ class OtherSemester(ICalFetchError):
     def __init__(self, semester: str):
         self.semester = semester
         super().__init__(
-            f"This page is still for {semester}. Its office hours show up once it is updated."
+            f"This page still shows {semester}. Its office hours will appear once it's updated."
         )
 
 
@@ -102,7 +102,7 @@ def read(
     term = upcoming_term(datetime.now(DEFAULT_TZ).date())
     semester = str(answer.get("semester") or "").strip()
     if not semester and not is_checked:
-        raise ICalFetchError("This page doesn't say which semester it is for.")
+        raise ICalFetchError("This page doesn't say which semester it's for.")
     if semester and not _is_same_term(semester, term):
         raise OtherSemester(semester)
     entries = _written(answer.get("office_hours"), term)
@@ -112,7 +112,7 @@ def read(
             entries += _in_calendar(calendars[number - 1])
     if not entries:
         raise ICalFetchError(
-            "Couldn't find office hours on this page. If they are on another page, link that one."
+            "Couldn't find office hours on this page. If they're on another page, link that one."
         )
     return Feed(f"{TITLE}, {term}", entries, set(), set(), lines), known
 

@@ -71,8 +71,8 @@ export default function Answer({ token, plan, onDone, reload }: Props) {
       const isFull = error instanceof ApiError && !!error.answer?.error?.includes("answered");
       setStatus({
         problem: isFull
-          ? "50 people have answered already, which is the most a link can have."
-          : "Couldn't save your times. Try again.",
+          ? "This link has reached its limit of 50 responses."
+          : "Couldn't save your availability. Try again.",
       });
     }
   };
@@ -130,7 +130,7 @@ export default function Answer({ token, plan, onDone, reload }: Props) {
             disabled={status === "saving"}
             onClick={() => void send(() => saveAnswer(token, marks))}
           >
-            {hasAnswered ? "Save" : "Share when I'm free"}
+            {hasAnswered ? "Save" : "Share availability"}
           </Button>
           {hasAnswered && (
             <Button variant="outline" size="lg" onClick={onDone}>
@@ -145,7 +145,7 @@ export default function Answer({ token, plan, onDone, reload }: Props) {
         )}
         {!hasAnswered && (
           <p className="mt-2 text-faint">
-            People with this link see your name and when you're free, not your classes.
+            People with this link can see your name and when you're free, but not your classes.
           </p>
         )}
         {hasAnswered && dbUser && (
@@ -154,12 +154,12 @@ export default function Answer({ token, plan, onDone, reload }: Props) {
             className={`${LINK} mt-4`}
             onClick={() => void send(() => deleteAnswer(token, dbUser.id))}
           >
-            Remove my answer
+            Remove my response
           </button>
         )}
         {!hasAnswered && others > 0 && (
           <button type="button" className={`${LINK} mt-5`} onClick={onDone}>
-            {others === 1 ? "See 1 answer" : `See ${others} answers`}
+            {others === 1 ? "See 1 response" : `See ${others} responses`}
           </button>
         )}
       </aside>

@@ -22,7 +22,7 @@ from app.models.models import (
 )
 from app.models.series import group_series
 from app.models.suggestions import is_for_everyone
-from app.services.updates import tell_canceled
+from app.services.updates import tell_taken_down
 from app.utils.auth import (
     ORG_ROLES,
     can_manage_org,
@@ -84,12 +84,16 @@ def delete_organization(org_id: int):
     db = g.db
     if not can_manage_org(db, org_id):
         abort(403)
-    if is_imported(find_org(db, org_id)) and not is_site_admin():
+    comes_back = is_imported(find_org(db, org_id))
+    if comes_back and not is_site_admin():
         abort(403, "Only a site admin can delete a page that is imported")
     events = db.scalars(select(Event.id).where(Event.org_id == org_id))
-    tell_canceled(db, remember_canceled(db, events), me(), None)
+    canceled = remember_canceled(db, events)
     # The database deletes everything in the org; the session would try to null its keys instead.
     db.query(Organization).filter_by(id=org_id).delete()
+    # The next import adds its events again. Site admins mostly clean up, while its own people mean it.
+    if not comes_back:
+        tell_taken_down(db, canceled, me(), is_sure=not is_site_admin())
     db.commit()
     return "", 204
 

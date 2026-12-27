@@ -41,7 +41,7 @@ export default function Answer({ event: { session, page, loading } }: { event: E
   const place = page?.you?.waiting ?? spots?.waiting;
   let ask = "Go";
   if (link) ask = "Add to calendar";
-  if (isSignUp) ask = spots?.isFull ? "Join the waitlist" : "Sign up";
+  if (isSignUp) ask = spots?.isFull ? "Join waitlist" : "Sign up";
   let label = ask;
   // "Sign in to sign up" is a riddle.
   if (!isSignedIn) {
@@ -111,8 +111,8 @@ export default function Answer({ event: { session, page, loading } }: { event: E
         >
           <p>
             {waiting
-              ? "If you change your mind, you'll be last in line."
-              : `${session.title} is full. If you change your mind, you'll be on the waitlist.`}
+              ? "If you join again, you'll be last in line."
+              : `${session.title} is full. If you sign up again, you'll join the waitlist.`}
           </p>
         </FormModal>
       )}

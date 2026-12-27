@@ -125,8 +125,8 @@ def _write(
         rows=[_row(shown) for shown in new],
         posters_title="Events when you're free",
         posters=[_poster(one) for one in found],
-        buttons=[Link("Open your calendar", web_url("/", day=monday.isoformat()))],
-        why="You get this because you turned on the weekly email.",
+        buttons=[Link("View your calendar", web_url("/", day=monday.isoformat()))],
+        why="You're receiving this because you turned on the weekly email.",
         unsubscribe=unsubscribe_url(person.user.id, "week"),
     )
     return letter, {"suggested": [[one.date.org_id, one.date.title] for one in found]}

@@ -87,7 +87,7 @@ function Links({ event: { session, page, isHosting }, size }: Props) {
           className={LINK}
           onClick={() => void copy(session.event_id, session.day)}
         >
-          Use again
+          Duplicate
         </button>
       )}
       {isSignedIn && !isHosting && (

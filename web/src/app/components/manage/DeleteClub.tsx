@@ -38,13 +38,13 @@ export default function DeleteClub({ host: { org_id, name, source }, onChange }:
           }}
         >
           <p>
-            This deletes the page with its events and linked calendars. Anyone going will see
+            This deletes the page, its events and its linked calendars. Anyone going will see
             upcoming events as canceled. This can't be undone.
           </p>
           {source && (
             <p>
-              This club is on {source}, so a new page is added within a day, without its people and
-              followers.
+              This club is still on {source}, so a new page will be added within a day, without its
+              admins and followers.
             </p>
           )}
           <Field label={`Type ${name} to confirm`}>

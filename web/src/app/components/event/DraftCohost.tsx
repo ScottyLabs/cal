@@ -54,10 +54,10 @@ function Choose({ hostId, onChoose, onClose }: ChooseProps) {
   const isAndrewId = /^[a-z][a-z0-9]{2,7}$/.test(andrewId);
 
   return (
-    <Modal show title="Add another host" onClose={onClose}>
+    <Modal show title="Add co-host" onClose={onClose}>
       <Field
         label="Club, course or Andrew ID"
-        hint="Once they accept, the event is on both pages. They can edit it and see who signed up."
+        hint="Once they accept, the event appears on both pages, and they can edit it and see who signed up."
       >
         {(control) => (
           <input
@@ -94,7 +94,7 @@ function Choose({ hostId, onChoose, onClose }: ChooseProps) {
               className={ROW}
               onClick={() => onChoose({ andrewId, name: andrewId })}
             >
-              Ask the person with the Andrew ID {andrewId}
+              Invite {andrewId}
             </button>
           </li>
         )}
@@ -119,7 +119,7 @@ export default function DraftCohost({ value, hostId, onChange }: Props) {
         <span className="flex min-w-0 items-center gap-[7px] font-semibold">
           {value.id === undefined ? value.name : <HostName id={value.id} name={value.name} />}
         </span>
-        {value.agreed === false && <span className="text-faint">Not accepted yet</span>}
+        {value.agreed === false && <span className="text-faint">Invite pending</span>}
         <button
           type="button"
           aria-label={`Remove ${value.name}`}
@@ -135,7 +135,7 @@ export default function DraftCohost({ value, hostId, onChange }: Props) {
     <>
       <p className="mt-1.5">
         <button type="button" className={LINK} onClick={() => setIsChoosing(true)}>
-          Add another host
+          Add co-host
         </button>
       </p>
       {isChoosing && (

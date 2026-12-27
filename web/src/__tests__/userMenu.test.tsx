@@ -75,7 +75,7 @@ it("keeps the message after a failure, then says that it is sent and closes", as
   post.mockRejectedValueOnce(new Error("Network Error"));
   fireEvent.click(send);
   expect(send).toBeDisabled();
-  expect(await screen.findByText("Couldn't send it. Try again.")).toBeInTheDocument();
+  expect(await screen.findByText("Couldn't send your feedback. Try again.")).toBeInTheDocument();
   expect(screen.getByRole("textbox")).toHaveValue("Room is wrong");
 
   post.mockResolvedValueOnce({ data: {} });
@@ -89,7 +89,7 @@ describe("which emails I get", () => {
   const mine = { reminders: false, counts: true, is_on: true };
   const get = vi.spyOn(api, "get");
   const patch = vi.spyOn(api, "patch");
-  const reminders = () => screen.findByRole("switch", { name: /^Tomorrow's events/ });
+  const reminders = () => screen.findByRole("switch", { name: /^Event reminders/ });
 
   function open(hasEmail: boolean) {
     render(

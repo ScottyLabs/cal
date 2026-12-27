@@ -53,7 +53,7 @@ function EditAbout({
       title="About your club"
       submit="Save"
       disabled={!isLink}
-      onFail={failure("Couldn't save. Try again.")}
+      onFail={failure("Couldn't save your changes. Try again.")}
       onClose={onClose}
       onSubmit={async () => {
         await updateOrganization(host.org_id, {

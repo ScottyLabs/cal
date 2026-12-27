@@ -111,7 +111,11 @@ describe("the words", () => {
   });
 
   it("are the same for the same thing", () => {
-    expect(saying(/\b(coming up|room TBA|ask again|^stop syncing|select a host)\b/i)).toEqual([]);
+    expect(
+      saying(
+        /\b(coming up|room TBA|ask again|another host|your answers?|answers yet|use again|^stop syncing|select a host)\b/i,
+      ),
+    ).toEqual([]);
     // Whoever goes still sees it, as canceled.
     expect(saying(/\bremoved from (everyone's|the) calendar\b/i)).toEqual([]);
   });

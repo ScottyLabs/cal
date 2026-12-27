@@ -300,7 +300,7 @@ class _Ties:
         found = []
         for host in hosts_of(event):
             if number := self.courses.get(host.id):
-                return [(6, f"From your {number} course staff")]
+                return [(6, f"Hosted by {number} course staff")]
         hosts = [host for host in hosts_of(event) if host.type != "COURSE"]
         if not hosts:
             return []
@@ -317,14 +317,14 @@ class _Ties:
         about = [name for host in hosts for name in interests(host, topics)]
         shared = next((name for name in about if name in self.likes), None)
         if shared:
-            found.append((3, f"{shared}, like {self.likes[shared]}"))
+            found.append((3, f"Similar to {self.likes[shared]}"))
         if open_.count >= MIN_COUNT:
             found.append(
                 (min(3, 1.5 + open_.count / 20), f"{open_.count} people are going")
             )
         is_of_campus = any(host.type == "GROUP" for host in hosts)
         if is_of_campus and OF_MANY_CLUBS.search(event.description or ""):
-            found.append((3, "Meet many clubs at once"))
+            found.append((3, "Meet lots of clubs"))
         if "Free Food" in topics:
             found.append((1.5, "Free food"))
         if is_for_everyone(event.audience):

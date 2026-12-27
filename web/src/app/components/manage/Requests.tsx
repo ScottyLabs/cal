@@ -61,8 +61,8 @@ async function loadRequests(hostId?: number): Promise<Request[]> {
             {title}
           </OpenLink>
         ),
-        lines: [formatDay(fromKey(day)), `${host} asked you to host this with them`],
-        about: `hosting ${title}`,
+        lines: [formatDay(fromKey(day)), `${host} invited you to co-host`],
+        about: `co-hosting ${title}`,
         yes: "Accept",
         answer: (isYes) => (isYes ? acceptHosting(id) : removeHost(id)),
       })),
@@ -99,7 +99,7 @@ export default function Requests({ hostId }: Props) {
     try {
       await answer(isYes);
     } catch (err) {
-      toast({ message: refusal(err, "Couldn't save your answer. Try again.").error });
+      toast({ message: refusal(err, "Couldn't save your response. Try again.").error });
     }
     await load();
     refresh();

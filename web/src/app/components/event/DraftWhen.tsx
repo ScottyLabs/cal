@@ -63,7 +63,10 @@ function OwnPlans() {
   const own = data.filter(({ is_yours: isYours }) => isYours);
   if (own.length === 0) return null;
   return (
-    <ul aria-label="Still open" className="mt-3 divide-y divide-line border-y border-line">
+    <ul
+      aria-label="Events without a time"
+      className="mt-3 divide-y divide-line border-y border-line"
+    >
       {own.map(({ token, title, answers }) => (
         <li key={token}>
           <Link
@@ -72,7 +75,9 @@ function OwnPlans() {
           >
             <span className="min-w-0 flex-1 truncate font-semibold">{title}</span>
             <span className="flex-shrink-0 text-muted">
-              {answers === 0 ? "No answers yet" : `${answers} answer${answers === 1 ? "" : "s"}`}
+              {answers === 0
+                ? "No responses yet"
+                : `${answers} response${answers === 1 ? "" : "s"}`}
             </span>
           </Link>
         </li>

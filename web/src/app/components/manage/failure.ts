@@ -1,7 +1,6 @@
 import { statusOf } from "../../utils/api/api";
 
-export const LAST_ADMIN =
-  "Every page needs at least one admin with full access. Make someone else an admin first.";
+export const LAST_ADMIN = "A page needs at least one admin. Make someone else an admin first.";
 
 /** Thrown with the sentence to show. */
 export class Rejected extends Error {}

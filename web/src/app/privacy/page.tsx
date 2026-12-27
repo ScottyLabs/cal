@@ -32,12 +32,12 @@ export default function PrivacyPage() {
         </p>
         <p>
           When you sign up for an event on CMU Cal, its hosts see your name and email. We tell you
-          before you do.
+          before you sign up.
         </p>
         <p>If you host an event under your own name, anyone can see your name on it.</p>
         <p>
-          If you share when you're free to find a time, people with that link see your name and
-          those times, but not your classes or events.
+          If you respond to a "Find a time" link, people with that link can see your name and when
+          you're free, but not your classes or events.
         </p>
         <p>
           Clubs can see when their followers are free, as rounded numbers and only with 10 or more
@@ -48,16 +48,17 @@ export default function PrivacyPage() {
         <p>
           If you connect Google Calendar, we add a CMU Cal calendar to your account and keep it up
           to date. Events from your other calendars are only shown to you and never stored. If you
-          add them when you share when you're free, we store when you're busy, but not what the
+          add them to a "Find a time" response, we store the times you're busy, but not what the
           events are. You can disconnect at any time from the account menu.
         </p>
       </Part>
       <Part title="Email">
         <p>
-          We email you when you sign up for an event, when an event you're going to changes or is
-          canceled, when its hosts write to their guests, and when a time is chosen that you
-          answered for. Hosts also get the number of people coming, and can turn that off. Reminders
-          are off until you turn them on.
+          We email you when you sign up for an event, when an event you're going to is moved or
+          canceled, when its hosts send a message, and when a time is chosen for an event you
+          responded to. We also email you about requests to manage a page and invites to co-host.
+          Hosts get the number of sign-ups the evening before, and can turn that off. Reminders are
+          off until you turn them on.
         </p>
       </Part>
       <Part title="Files you upload">

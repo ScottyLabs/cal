@@ -404,8 +404,8 @@ describe("a sign-up", () => {
 
   it.each([
     [23, 0, "23 of 40 spots taken", "Sign up"],
-    [40, 0, "Full", "Join the waitlist"],
-    [40, 6, "Full, 6 on the waitlist", "Join the waitlist"],
+    [40, 0, "Full", "Join waitlist"],
+    [40, 6, "Full, 6 on the waitlist", "Join waitlist"],
   ])("with %i of 40 taken and %i waiting says so", async (taken, waiting, text, label) => {
     has(listed);
     isFor40(taken, waiting);
@@ -442,7 +442,7 @@ describe("a sign-up", () => {
     await openPanel();
     await screen.findByText("Full, 2 on the waitlist");
     vi.mocked(saveGoing).mockReturnValue(new Promise(() => undefined));
-    click("Join the waitlist");
+    click("Join waitlist");
     expect(button("On the waitlist, 3rd in line")).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByText("Full, 3 on the waitlist")).toBeInTheDocument();
     expect(screen.queryByText(/will see your name/)).not.toBeInTheDocument();
@@ -477,9 +477,9 @@ describe("a sign-up", () => {
     click("On the waitlist, 2nd in line");
     // It asks first, because the place in line would be gone.
     expect(saveGoing).not.toHaveBeenCalled();
-    expect(screen.getByText("If you change your mind, you'll be last in line.")).toBeVisible();
+    expect(screen.getByText("If you join again, you'll be last in line.")).toBeVisible();
     click("Leave waitlist");
-    expect(await screen.findByRole("button", { name: "Join the waitlist" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Join waitlist" })).toBeInTheDocument();
     expect(await screen.findByText("Couldn't save your change")).toBeInTheDocument();
     expect(button("On the waitlist, 2nd in line")).toBeInTheDocument();
   });
@@ -562,7 +562,7 @@ describe("a sign-up", () => {
     Object.assign(useAuth(), { isSignedIn: false });
     isFor40(40, 3, { you: null });
     await openPage();
-    click("Sign in to join the waitlist");
+    click("Sign in to join waitlist");
     expect(useAuth().signIn).toHaveBeenCalled();
     expect(saveGoing).not.toHaveBeenCalled();
   });
@@ -690,7 +690,7 @@ describe("a guest list", () => {
       await openPanel();
       await list();
       await write(" ");
-      expect(screen.getByText(/^Goes to 40 people, with your name/)).toBeInTheDocument();
+      expect(screen.getByText(/^40 people will see this in CMU Cal/)).toBeInTheDocument();
       expect(button("Send")).toBeDisabled();
       fireEvent.change(screen.getByLabelText("Message"), { target: { value: "Bring a mug " } });
       click("Send");
@@ -709,8 +709,8 @@ describe("a guest list", () => {
       await openPanel();
       await list();
       await write("Bring a mug");
-      fireEvent.click(screen.getByRole("checkbox", { name: "Also to 6 people on the waitlist" }));
-      fireEvent.click(screen.getByRole("checkbox", { name: "Replies go to your email" }));
+      fireEvent.click(screen.getByRole("checkbox", { name: "Include 6 people on the waitlist" }));
+      fireEvent.click(screen.getByRole("checkbox", { name: "Let guests reply to you by email" }));
       expect(screen.getByText(/^Goes to 46 people/)).toBeInTheDocument();
       click("Send");
       expect(await screen.findByText(/3 times a day/)).toBeInTheDocument();

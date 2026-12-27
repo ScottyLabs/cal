@@ -73,7 +73,7 @@ export default function PlaceList(props: Props) {
   return (
     <section aria-label="On the map">
       <div className="flex items-start gap-2">
-        <h2 className="title mr-auto min-w-0">On at {time}</h2>
+        <h2 className="title mr-auto min-w-0">Happening at {time}</h2>
         {only && (
           <Button variant="outline" size="sm" className="-my-1" onClick={onAll}>
             Show all
@@ -97,7 +97,7 @@ export default function PlaceList(props: Props) {
                       {building}
                     </h3>
                   ) : (
-                    <h3 className="col-span-2 pb-0.5 pt-1.5 text-muted">Somewhere else</h3>
+                    <h3 className="col-span-2 pb-0.5 pt-1.5 text-muted">Other locations</h3>
                   )}
                   <Rows events={own} />
                 </li>

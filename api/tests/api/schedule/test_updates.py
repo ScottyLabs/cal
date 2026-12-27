@@ -10,7 +10,7 @@ from sqlalchemy import update
 from app.models.models import Admin, Email, Event, Update, User
 from app.services.email import send_due
 from app.services.event_emails import mail_updates
-from app.services.updates import HOLD
+from app.services.updates import HOLD, KEPT, forget_seen
 from app.utils.date import DEFAULT_TZ
 
 from ..conftest import ALICE, BOB, CAROL, SITE_ADMIN
@@ -167,6 +167,21 @@ def test_what_was_seen_is_gone_the_next_time(hosted, go, edit, look, kinds, see,
     later()
     [change] = look(A)["updates"][0]["changes"]
     assert time(change["was"]) == "21:00"
+
+
+def test_only_what_was_seen_long_ago_is_deleted(db, hosted, go, edit, look, see, later):
+    event_id = hosted()
+    for user in (A, B, C):
+        go(user, event_id)
+    edit(event_id, **times(at(SOON, 20)))
+    later()
+    for user in (A, B):
+        see(user, look(user))
+    first = db.query(Update).filter(Update.seen_at.isnot(None)).first()
+    first.seen_at -= KEPT
+    db.commit()
+    forget_seen(db)
+    assert db.query(Update).count() == 2
 
 
 def test_a_request_stays_until_anyone_answers_it(

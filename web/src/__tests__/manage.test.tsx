@@ -135,7 +135,7 @@ it("answers another host for this club only", async () => {
   ];
   vi.mocked(getHostRequests).mockResolvedValue(requests);
   await open({ people: [person(1, "me", "manager", null)] });
-  fireEvent.click(await screen.findByRole("button", { name: "Accept hosting Gala" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Accept co-hosting Gala" }));
   expect(acceptHosting).toHaveBeenCalledWith(8);
   expect(screen.queryByText("Ball")).not.toBeInTheDocument();
 });
@@ -151,8 +151,8 @@ describe("calendars", () => {
       ],
     });
     expect(rows("Calendars")).toEqual([
-      "origami@andrew.cmu.edu3 events, checked 20 min ago",
-      "a.edu/a.icsThis calendar is private. Last checked 20 min ago.",
+      "origami@andrew.cmu.edu3 events, synced 20 min ago",
+      "a.edu/a.icsThis calendar is private. Last synced 20 min ago.",
       "a.edu/b.icsTurned off",
     ]);
   });

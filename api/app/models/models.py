@@ -1438,7 +1438,7 @@ class Update(Base):
     event_id: Mapped[Optional[int]] = mapped_column(BigInteger)
     # The date of the event, which it follows when that moves. Nothing for a request to host all of it.
     start_datetime: Mapped[Optional[datetime.datetime]] = mapped_column(DateTime(True))
-    # Who is asked.
+    # Who is asked. Not the host of a canceled event, because this is deleted with it.
     org_id: Mapped[Optional[int]] = mapped_column(BigInteger)
     claim_id: Mapped[Optional[int]] = mapped_column(BigInteger)
     facts: Mapped[dict] = mapped_column(JSONB, server_default=literal_column("'{}'"))

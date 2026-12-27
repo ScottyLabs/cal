@@ -44,7 +44,7 @@ import PosterMark from "./PosterMark";
 import SaveDates, { hasToAsk } from "./SaveDates";
 import UploadPoster from "./UploadPoster";
 
-const TAKEN = "This event is already on that day. Choose another one.";
+const TAKEN = "This event already has a date on that day. Choose another day.";
 const EXISTS = "An event with this name, time and location already exists.";
 
 /** The API says no to these for a reason that the person can do something about. */
@@ -141,9 +141,9 @@ function DraftForm({ draft, first, event }: FormProps) {
       if (JSON.stringify(cohost ?? null) !== JSON.stringify(first.cohost ?? null)) {
         await saveCohost(id, cohost).catch((error) => {
           console.error("Failed to save the second host", error);
-          let what = "the other host is still on it. Edit the event to try again.";
-          if (cohost) what = `we couldn't ask ${cohost.name}. Edit the event to try again.`;
-          if (statusOf(error) === 429) what = "you've asked 10 hosts today. Try again tomorrow.";
+          let what = "we couldn't remove the co-host. Edit the event to try again.";
+          if (cohost) what = `we couldn't invite ${cohost.name}. Edit the event to try again.`;
+          if (statusOf(error) === 429) what = "you've invited 10 hosts today. Try again tomorrow.";
           toast({ message: `Event saved, but ${what}` });
         });
       }
@@ -295,7 +295,7 @@ function DraftForm({ draft, first, event }: FormProps) {
       </div>
       {draft.find && (
         <p className="mt-2 text-faint">
-          People with the link see your name and when you're free, not your classes.
+          People with the link can see your name and when you're free, but not your classes.
         </p>
       )}
       {isNew && !host && !draft.find && (

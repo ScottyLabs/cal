@@ -316,7 +316,7 @@ it("adds the courses of a screenshot, and names those it did not find", async ()
 
 it.each([
   [409, "This is your Fall 2026 schedule. Upload the one for Spring 2027."],
-  [429, "We're still reading your last one. Try again in a minute."],
+  [429, "We're still working on your last request. Try again in a minute."],
 ])("says why the API did not take a screenshot: %i", async (status, error) => {
   vi.mocked(toJpeg).mockResolvedValue(new Blob());
   vi.spyOn(api, "post").mockRejectedValue(new ApiError(status, { error }));

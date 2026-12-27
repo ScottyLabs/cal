@@ -97,7 +97,7 @@ const apply = (sessions: Session[], steps: Step[]) =>
 function reasonOf(error: unknown) {
   const said = error instanceof ApiError && error.status === 409 ? error.answer?.error : undefined;
   if (said?.includes("closed")) return "Sign-ups for this event are closed";
-  if (said?.includes("one date")) return "Sign up for one date of this event at a time";
+  if (said?.includes("one date")) return "You can only sign up for one date at a time";
 }
 
 /** The calendar has the day in its address, so that a reload and a bookmark keep it. */
