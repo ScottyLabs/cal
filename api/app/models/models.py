@@ -1088,6 +1088,22 @@ class AcademicDate(Base):
     note: Mapped[Optional[str]] = mapped_column(Text)
 
 
+class ClassDays(Base):
+    """When a campus has classes in a semester, see AcademicCalendar in scraper/semester.py."""
+
+    __tablename__ = "class_days"
+
+    semester: Mapped[str] = mapped_column(Text, primary_key=True)
+    campus: Mapped[str] = mapped_column(Text, primary_key=True)
+    first_day: Mapped[datetime.date] = mapped_column(Date)
+    last_day: Mapped[datetime.date] = mapped_column(Date)
+    early_mini_end: Mapped[datetime.date] = mapped_column(Date)
+    late_mini_start: Mapped[datetime.date] = mapped_column(Date)
+    no_class: Mapped[list[datetime.date]] = mapped_column(ARRAY(Date))
+    no_daytime_class: Mapped[list[datetime.date]] = mapped_column(ARRAY(Date))
+    heinz_no_class: Mapped[list[datetime.date]] = mapped_column(ARRAY(Date))
+
+
 class Place(Base):
     """Where on campus an event can be: a building, a room or a lawn. From CMU Maps."""
 

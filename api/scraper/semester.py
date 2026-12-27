@@ -1,6 +1,14 @@
 import re
+from collections import defaultdict
 from dataclasses import dataclass
 from datetime import date, time, timedelta
+from time import monotonic
+from typing import Any
+
+from sqlalchemy import select
+
+from app.models.models import ClassDays
+from app.services.db import get_session
 
 # Classes from 5 pm on still meet on Democracy Day.
 EVENING = time(17)
@@ -8,7 +16,7 @@ EVENING = time(17)
 HEINZ_PREFIXES = ("90", "91", "92", "93", "94", "95")
 
 
-def _days(first: date, last: date) -> frozenset[date]:
+def days_between(first: date, last: date) -> frozenset[date]:
     return frozenset(first + timedelta(n) for n in range((last - first).days + 1))
 
 
@@ -44,118 +52,63 @@ class AcademicCalendar:
         return days
 
 
-# Every campus not listed follows Pittsburgh. A break runs through the weekend before classes resume. Sources, linked from https://www.cmu.edu/hub/calendar/:
-# - Pittsburgh: https://www.cmu.edu/hub/calendar/docs/2627-academic-calendar.pdf and 2728-academic-calendar.pdf
-# - Heinz: https://www.heinz.cmu.edu/heinz-shared/_files/img/current-students/heinz-college-academic-calendar-summary-2026-2027.pdf
-# - Qatar: https://www.qatar.cmu.edu/wp-content/uploads/2026/08/CMUQ-2026-2027-Academic-Calendar_19Aug2026.pdf
-# - Rwanda: https://www.africa.engineering.cmu.edu/_files/documents/academics/academic-calendar-list-view.pdf
 PITTSBURGH = "Pittsburgh, Pennsylvania"
-CALENDARS = {
-    "Fall_26": {
-        PITTSBURGH: AcademicCalendar(
-            first_day=date(2026, 8, 24),
-            last_day=date(2026, 12, 4),
-            early_mini_end=date(2026, 10, 9),
-            late_mini_start=date(2026, 10, 19),
-            no_class=frozenset({date(2026, 9, 7)})  # Labor Day
-            | _days(date(2026, 10, 12), date(2026, 10, 18))  # Fall Break
-            | _days(date(2026, 11, 25), date(2026, 11, 29)),  # Thanksgiving
-            no_daytime_class=frozenset({date(2026, 11, 3)}),  # Democracy Day
-            heinz_no_class=frozenset({date(2026, 10, 9)}),
-        ),
-        "Doha, Qatar": AcademicCalendar(
-            first_day=date(2026, 8, 23),
-            last_day=date(2026, 12, 3),
-            early_mini_end=date(2026, 10, 8),
-            late_mini_start=date(2026, 10, 18),
-            no_class=_days(date(2026, 9, 13), date(2026, 9, 14))
-            | _days(date(2026, 10, 11), date(2026, 10, 17))  # Fall Break
-            # Break, then Day for Community Engagement
-            | _days(date(2026, 11, 11), date(2026, 11, 14)),
-        ),
-        "Kigali, Rwanda": AcademicCalendar(
-            first_day=date(2026, 8, 24),
-            last_day=date(2026, 12, 4),
-            early_mini_end=date(2026, 10, 9),
-            late_mini_start=date(2026, 10, 19),
-            no_class=_days(date(2026, 10, 12), date(2026, 10, 18))  # Fall Break
-            | _days(date(2026, 11, 25), date(2026, 11, 29)),  # Thanksgiving
-        ),
-    },
-    "Spring_27": {
-        PITTSBURGH: AcademicCalendar(
-            first_day=date(2027, 1, 19),
-            last_day=date(2027, 4, 30),
-            early_mini_end=date(2027, 3, 5),
-            late_mini_start=date(2027, 3, 15),
-            no_class=_days(date(2027, 3, 8), date(2027, 3, 14))  # Spring Break
-            | _days(date(2027, 4, 15), date(2027, 4, 18)),  # Spring Carnival
-            heinz_no_class=frozenset({date(2027, 3, 5)}),
-        ),
-        "Doha, Qatar": AcademicCalendar(
-            first_day=date(2027, 1, 10),
-            last_day=date(2027, 4, 22),
-            early_mini_end=date(2027, 2, 25),
-            late_mini_start=date(2027, 2, 28),
-            # National Sports Day, then a break
-            no_class=_days(date(2027, 2, 9), date(2027, 2, 13))
-            | _days(date(2027, 3, 7), date(2027, 3, 13))  # Eid al-Fitr
-            | _days(date(2027, 4, 4), date(2027, 4, 5)),
-        ),
-        "Kigali, Rwanda": AcademicCalendar(
-            first_day=date(2027, 1, 18),
-            last_day=date(2027, 4, 30),
-            early_mini_end=date(2027, 3, 5),
-            late_mini_start=date(2027, 3, 8),
-            no_class=frozenset(
-                {
-                    date(2027, 2, 1),  # National Heroes' Day
-                    date(2027, 3, 10),  # Eid al-Fitr (to be confirmed)
-                    date(2027, 3, 12),  # Career fair
-                    date(2027, 3, 26),  # Good Friday
-                    date(2027, 3, 29),  # Easter Monday
-                }
-            )
-            | _days(date(2027, 4, 7), date(2027, 4, 13)),  # Genocide memorial week
-        ),
-    },
-    # Heinz, Qatar and Rwanda have not published these yet (December 2026).
-    "Fall_27": {
-        PITTSBURGH: AcademicCalendar(
-            first_day=date(2027, 8, 23),
-            last_day=date(2027, 12, 3),
-            early_mini_end=date(2027, 10, 8),
-            late_mini_start=date(2027, 10, 18),
-            no_class=frozenset({date(2027, 9, 6)})  # Labor Day
-            | _days(date(2027, 10, 11), date(2027, 10, 17))  # Fall Break
-            | _days(date(2027, 11, 24), date(2027, 11, 28)),  # Thanksgiving
-            no_daytime_class=frozenset({date(2027, 11, 2)}),  # Democracy Day
-        ),
-    },
-    "Spring_28": {
-        PITTSBURGH: AcademicCalendar(
-            first_day=date(2028, 1, 18),
-            last_day=date(2028, 4, 28),
-            early_mini_end=date(2028, 3, 3),
-            late_mini_start=date(2028, 3, 13),
-            no_class=_days(date(2028, 3, 6), date(2028, 3, 12))  # Spring Break
-            | _days(date(2028, 4, 6), date(2028, 4, 9)),  # Spring Carnival
-        ),
-    },
-}
-# The campuses with days of their own.
-CAMPUSES = {PITTSBURGH, "Doha, Qatar", "Kigali, Rwanda"}
+DOHA = "Doha, Qatar"
+KIGALI = "Kigali, Rwanda"
+# For what class_days.py refuses, like {"Fall_28": {KIGALI: AcademicCalendar(...)}}. It comes before what was read.
+TYPED_IN: dict[str, dict[str, AcademicCalendar]] = {}
+
+# Seconds until another process looks again.
+_KEEP = 3600
+_kept: tuple[float, dict[str, dict[str, AcademicCalendar]]] | None = None
+
+
+def calendars() -> dict[str, dict[str, AcademicCalendar]]:
+    """{"Fall_26": {campus: its calendar}}, in order. A campus without one follows Pittsburgh."""
+    global _kept
+    if not _kept or _kept[0] < monotonic():
+        _kept = monotonic() + _KEEP, _load()
+    return _kept[1]
+
+
+def forget() -> None:
+    global _kept
+    _kept = None
+
+
+def _load() -> dict[str, dict[str, AcademicCalendar]]:
+    found = defaultdict(dict)
+    with get_session() as db:
+        for row in db.execute(select(ClassDays.__table__)).mappings():
+            values: dict[str, Any] = {
+                k: frozenset(v) if isinstance(v, list) else v for k, v in row.items()
+            }
+            label, campus = values.pop("semester"), values.pop("campus")
+            found[label][campus] = AcademicCalendar(**values)
+    for label, campuses in TYPED_IN.items():
+        found[label] |= campuses
+    return {
+        label: found[label]
+        for label in sorted(found, key=in_order)
+        if PITTSBURGH in found[label]
+    }
+
+
+def in_order(label: str) -> tuple[str, bool]:
+    """ "Fall_26" is before "Spring_27"."""
+    return label[-2:], label.startswith("Fall")
+
+
+def label_of(day: date) -> str:
+    return f"{'Fall' if day.month > 6 else 'Spring'}_{day:%y}"
 
 
 def get_academic_calendar(
     semester_label: str, location: str = PITTSBURGH
 ) -> AcademicCalendar:
-    campuses = CALENDARS.get(semester_label)
+    campuses = calendars().get(semester_label)
     if campuses is None:
-        raise ValueError(
-            f"No academic calendar for {semester_label}: add its dates to "
-            "CALENDARS from https://www.cmu.edu/hub/calendar/"
-        )
+        raise ValueError(f"No academic calendar for {semester_label}")
     return campuses.get(location, campuses[PITTSBURGH])
 
 
@@ -168,30 +121,27 @@ def upcoming_term(today: date) -> str:
 
 
 def terms_ahead(today: date) -> list[str]:
-    """The labels of the semesters in CALENDARS that are not over."""
+    """The labels of the semesters that are not over."""
     terms = [
         label
-        for label, campuses in CALENDARS.items()
+        for label, campuses in calendars().items()
         if today <= campuses[PITTSBURGH].last_day
     ]
     if not terms:
-        raise RuntimeError("CALENDARS ends here: add the dates of the next semesters")
+        raise RuntimeError("The dates of the next semesters are not known")
     return terms
 
 
 def what_is_missing(today: date) -> list[str]:
-    """What someone has to add to CALENDARS, two months before it is needed."""
-    soon = today + timedelta(days=60)
-    missing = []
-    if all(campuses[PITTSBURGH].last_day < soon for campuses in CALENDARS.values()):
-        missing.append("the next semesters")
-    for label, campuses in CALENDARS.items():
-        first, last = campuses[PITTSBURGH].first_day, campuses[PITTSBURGH].last_day
-        if today <= last and first <= soon:
-            missing += [
-                f"{label} in {campus}" for campus in sorted(CAMPUSES - campuses.keys())
-            ]
-    return missing
+    """What we should have by now. Pittsburgh posts its dates before the classes of a semester, the others in the June before the year."""
+    needed = [(label_of(today + timedelta(days=180)), PITTSBURGH)]
+    needed += [(label_of(today + timedelta(days=14)), name) for name in (DOHA, KIGALI)]
+    known = calendars()
+    return [
+        f"{label} in {campus}"
+        for label, campus in needed
+        if campus not in known.get(label, {})
+    ]
 
 
 def has_begun(semester_label: str, today: date) -> bool:

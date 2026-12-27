@@ -30,7 +30,7 @@ from app.models.schedule_sections import (
 )
 from app.services.save_events import Listing, ensure_categories, sync
 from app.utils.date import DEFAULT_TZ
-from scraper.semester import CALENDARS, PITTSBURGH
+from scraper.semester import calendars, get_academic_calendar
 from scraper.web import fetch
 
 log = logging.getLogger(__name__)
@@ -72,7 +72,7 @@ def read(today: date) -> list[Exam]:
 
 
 def parse(text: str) -> list[Exam]:
-    """Nothing before the schedule is posted, and for a semester that is not in CALENDARS."""
+    """Nothing before the schedule is posted, and for a semester whose class days are not known."""
     text = unicodedata.normalize("NFKC", text).replace("\u2010", "-")
     lines = [" ".join(line.split()) for line in text.splitlines()]
     # A line that has only a part of an exam counts too, as one that cannot be read.
@@ -88,7 +88,7 @@ def parse(text: str) -> list[Exam]:
         return []
 
     rows = [_ROW.fullmatch(line) for line in lines]
-    by_semester = {label: _exams(rows, label) for label in CALENDARS}
+    by_semester = {label: _exams(rows, label) for label in calendars()}
     semester = max(by_semester, key=lambda label: len(by_semester[label]))
     found = by_semester[semester]
     if not found and any(rows):
@@ -106,7 +106,7 @@ def parse(text: str) -> list[Exam]:
 
 def _exams(rows: list[re.Match | None], semester: str) -> list[Exam | None]:
     """The rows that are in the finals of this semester. None for one that says that there is no exam to be at."""
-    last_day = CALENDARS[semester][PITTSBURGH].last_day
+    last_day = get_academic_calendar(semester).last_day
     exams = []
     for row in rows:
         if not row:

@@ -67,7 +67,7 @@ def read(today: date) -> list[Section]:
     """The classes of every semester that is not over and has been posted."""
     sections = []
     if missing := what_is_missing(today):
-        log.error("Add to CALENDARS in semester.py: %s", ", ".join(missing))
+        log.error("The class days are not known: %s", ", ".join(missing))
     for semester in terms_ahead(today):
         html = fetch(PAGES[semester.split("_")[0]]).text
         posted = semester_of(html)
