@@ -36,7 +36,6 @@ export function sessionOf(series: Series, org: OrgSummary, sessions: Session[] =
         org: org.name,
         org_type: org.type ?? undefined,
         logo: org.logo,
-        source_url: series.source_url ?? undefined,
       }),
       day: series.day,
       repeats: series.repeats,

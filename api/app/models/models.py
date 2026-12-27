@@ -156,7 +156,10 @@ class Course(Base):
 
 class User(Base):
     __tablename__ = "users"
-    __table_args__ = (UniqueConstraint("oidc_sub", name="users_oidc_sub_key"),)
+    __table_args__ = (
+        UniqueConstraint("oidc_sub", name="users_oidc_sub_key"),
+        UniqueConstraint("andrew_id", name="users_andrew_id_key"),
+    )
 
     id: Mapped[int] = mapped_column(
         BigInteger,
@@ -178,6 +181,8 @@ class User(Base):
     clerk_id: Mapped[Optional[str]] = mapped_column(Text)
     # Keycloak `sub` claim, set on the user's first Keycloak login.
     oidc_sub: Mapped[Optional[str]] = mapped_column(Text)
+    # Set at sign-in. `email` can be an alias like first.last@cmu.edu.
+    andrew_id: Mapped[Optional[str]] = mapped_column(Text)
     fname: Mapped[Optional[str]] = mapped_column(Text)
     lname: Mapped[Optional[str]] = mapped_column(Text)
     calendar_id: Mapped[Optional[str]] = mapped_column(Text)

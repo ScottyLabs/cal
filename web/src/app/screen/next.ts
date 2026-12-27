@@ -45,18 +45,23 @@ function toRow({ id, title, host, is_help, location, ...times }: NextEvent, now:
   };
 }
 
-/** What a screen shows: things that someone can walk to, soonest first, and each of them once. */
+/** What a screen shows: things that someone can walk to, soonest first, and each of them once. Those whose place is not known fill what is left. */
 export function nextRows(events: NextEvent[], now: Date): Row[] {
   const known = new Set<string>();
   const open = events.filter((event) => {
-    const { kind } = placeOf(event.location);
     const key = event.is_help ? courseNumber(event) : `${event.host}/${event.title}`;
-    const isHere = kind === "room" || kind === "building" || kind === "text";
-    if (!isHere || new Date(event.end) <= now || known.has(key)) return false;
+    const isOnline = placeOf(event.location).kind === "online";
+    if (isOnline || new Date(event.end) <= now || known.has(key)) return false;
     known.add(key);
     return true;
   });
-  const others = open.filter(({ is_help }) => !is_help).slice(0, ROWS);
+  const isKnown = ({ location }: NextEvent) =>
+    !["unknown", "source"].includes(placeOf(location).kind);
+  const campus = open.filter(({ is_help }) => !is_help);
+  const others = [...campus.filter(isKnown), ...campus.filter((event) => !isKnown(event))].slice(
+    0,
+    ROWS,
+  );
   const help = open.filter(({ is_help }) => is_help).slice(0, Math.max(HELP, ROWS - others.length));
   return [...help, ...others.slice(0, ROWS - help.length)]
     .sort((a, b) => Date.parse(a.start) - Date.parse(b.start))

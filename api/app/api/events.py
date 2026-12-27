@@ -1,11 +1,13 @@
 """One event: its page, and what the people who run its host do with it."""
 
-from datetime import datetime, timedelta, timezone
+import re
+from datetime import date, datetime, timedelta, timezone
 from typing import Any
 from zoneinfo import ZoneInfo
 
 from flask import Blueprint, abort, g, jsonify
 from sqlalchemy import or_
+from sqlalchemy.exc import IntegrityError
 
 from app.api.request import body, day_arg
 from app.models.enums import FrequencyType
@@ -29,6 +31,7 @@ from app.models.recurrence_rule import (
 )
 from app.models.schedule_sections import SOC_SOURCE_URL
 from app.models.user import name_of
+from app.services.save_events import keep_going
 from app.utils.auth import (
     can_edit_category,
     current_user,
@@ -100,11 +103,46 @@ def _checked(data: dict) -> dict[str, Any]:
     return fields
 
 
+def _is_pattern(repeats: dict) -> bool:
+    """Whether it has days that exist. The search for a February 30 only ends in the year 9999."""
+    frequency, by_day = repeats["frequency"], repeats.get("by_day")
+    month: Any = repeats.get("by_month")
+    day: Any = repeats.get("by_month_day")
+    if by_day is not None:
+        if day or month or not isinstance(by_day, list) or not by_day:
+            return False
+        days = {"WEEKLY": r"%s", "MONTHLY": r"(-1|[1-4])%s"}.get(frequency)
+        return days is not None and all(
+            re.fullmatch(days % "(MO|TU|WE|TH|FR|SA|SU)", str(code)) for code in by_day
+        )
+    if month is None and day is None:
+        return True
+    if frequency == "MONTHLY":
+        return month is None and type(day) is int and 1 <= day <= 31
+    if frequency != "YEARLY":
+        return False
+    try:
+        # A leap year, for February 29.
+        date(2024, month, day)
+    except (TypeError, ValueError):
+        return False
+    return True
+
+
 def _check_repeats(repeats, start: datetime) -> None:
     if not isinstance(repeats, dict) or (
         repeats.get("frequency") not in FrequencyType.__members__
     ):
         abort(400, "Invalid recurrence frequency")
+    interval, until = repeats.get("interval"), repeats.get("until")
+    if not (interval is None or type(interval) is int and 1 <= interval <= 366):
+        abort(400, "interval must be a number from 1 to 366")
+    if not _is_pattern(repeats):
+        abort(400, "An event cannot repeat in that way")
+    try:
+        ensure_aware_datetime(until or "2000-01-01")
+    except (AttributeError, TypeError, ValueError):
+        abort(400, "Invalid until")
     count = repeats.get("count")
     if count is not None and not (isinstance(count, int) and 1 <= count <= MAX_TIMES):
         abort(400, f"An event can repeat 1 to {MAX_TIMES} times")
@@ -169,8 +207,18 @@ def _save_repeats(db, event: Event, rule: RecurrenceRule, repeats: dict) -> None
     )
 
 
+def _flush(db) -> None:
+    try:
+        db.flush()
+    except IntegrityError as error:
+        if "events_unique_soc" not in str(error.orig):
+            raise
+        db.rollback()
+        abort(409, "This event already exists")
+
+
 def _build_dates(db, event: Event) -> None:
-    db.flush()
+    _flush(db)
     build_occurrences(db, [event.id])
     if not db.query(EventOccurrence.id).filter_by(event_id=event.id).first():
         abort(400, "The event would have no dates")
@@ -208,7 +256,7 @@ def create_event():
         user_edited=[me().id],
     )
     db.add(event)
-    db.flush()
+    _flush(db)
     if repeats:
         _save_repeats(db, event, RecurrenceRule(event_id=event.id), repeats)
     _build_dates(db, event)
@@ -217,13 +265,14 @@ def create_event():
 
 
 @events_bp.get("/events/<int:event_id>")
-@public
 def get_event(event_id: int):
-    """The event as it is edited"""
+    """The event as it is edited, for the people who can"""
     db = g.db
     event = db.get(Event, event_id)
     if not event:
         abort(404, "Event not found")
+    if not can_edit_category(db, event.org_id, event.category_id):
+        abort(403)
     rule = db.query(RecurrenceRule).filter_by(event_id=event_id).first()
     return jsonify(
         {
@@ -231,8 +280,6 @@ def get_event(event_id: int):
             "org": event.org.name,
             "org_type": event.org.type,
             "recurrence_rule": rule and recurrence_rule_to_dict(rule),
-            "user_is_admin": current_user() is not None
-            and can_edit_category(db, event.org_id, event.category_id),
         }
     )
 
@@ -251,7 +298,10 @@ def update_event(event_id: int):
 
     before = event.as_dict()
     fields = {
-        name: value for name, value in _checked(data).items() if value != before[name]
+        name: value
+        for name, value in _checked(data).items()
+        # An empty description is the same as none.
+        if (value or None if name == "description" else value) != before[name]
     }
     if "category_id" in fields:
         _check_category(db, event.org_id, fields["category_id"])
@@ -260,6 +310,11 @@ def update_event(event_id: int):
             abort(400, "A class has no guest list")
         if anyone_goes(db, event):
             abort(409, "People already go, and were not told of a guest list")
+    is_own = event.source_url is None and event.calendar_source_id is None
+    if not event.recurrence_rules and (
+        "title" in fields or fields.get("guest_list") or data.get("repeats")
+    ):
+        keep_going(db, event)
     for name, value in fields.items():
         setattr(event, name, value)
     if event.end_datetime < event.start_datetime:
@@ -280,8 +335,9 @@ def update_event(event_id: int):
         _check_repeats(repeats, event.start_datetime)
         _save_repeats(db, event, rule or RecurrenceRule(event_id=event_id), repeats)
 
-    # An import leaves alone what a person has edited.
-    event.user_edited = sorted({*(event.user_edited or []), me().id})
+    # An import leaves alone what a person has edited. It knows nothing of posters and guest lists.
+    if is_own or fields.keys() - {"poster", "guest_list"} or "repeats" in data:
+        event.user_edited = sorted({*(event.user_edited or []), me().id})
     event.last_updated_at = datetime.now(timezone.utc)
     _build_dates(db, event)
     db.commit()
@@ -327,14 +383,15 @@ def get_event_page(event_id: int):
     event = _find_shown(db, event_id)
     if event.source_url == SOC_SOURCE_URL:
         return jsonify({"class_of": event.org.name.split(" ")[0]})
-    date = find_date(event, day)
-    if not date:
+    shown = find_date(event, day)
+    if not shown:
         abort(404, "The event is not on that day")
     user = current_user()
     can_edit = user is not None and can_edit_category(
         db, event.org_id, event.category_id
     )
-    return jsonify(event_page(db, event, date, user, can_edit))
+    runs = runs_category(db, event.org_id, event.category_id)
+    return jsonify(event_page(db, event, shown, user, can_edit, runs))
 
 
 @events_bp.get("/events/<int:event_id>/guests")
@@ -347,10 +404,10 @@ def get_guests(event_id: int):
         abort(403)
     if not event.guest_list:
         abort(404, "The event has no guest list")
-    date = find_date(event, day)
-    if not date:
+    shown = find_date(event, day)
+    if not shown:
         abort(404, "The event is not on that day")
-    day = day_of(date.start_datetime, event.event_timezone)
+    day = day_of(shown.start_datetime, event.event_timezone)
     guests = db.query(User).filter(User.id.in_(who_goes(db, event, day)))
     return jsonify(
         {

@@ -106,5 +106,3 @@ export function useAuth(): AuthContextValue {
   }
   return ctx;
 }
-
-/** Renders children only when signed in. */

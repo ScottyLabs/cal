@@ -126,7 +126,8 @@ def test_the_directory_is_of_the_semester_that_is_on_or_comes_next(
     directory, add_course
 ):
     add_course("15122 A", ENDED, ["MO"], semester="Fall_26")
-    assert directory() == {"semester": None, "campuses": [], "courses": []}
+    # Between two semesters, until the next one is posted.
+    assert directory()["semester"] == "Fall_26"
 
     later = FIRST_DAY + timedelta(weeks=20)
     add_course("15122 A", SOON, ["MO"], semester="Fall_27", start_datetime=later)

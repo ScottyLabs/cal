@@ -4,7 +4,7 @@ import { beforeEach, expect, it, vi } from "vitest";
 import { useConnectGoogle } from "../app/components/useConnectGoogle";
 import {
   checkGoogleAuthStatus,
-  fetchBulkEventsFromCalendars,
+  fetchGoogleEvents,
   listGoogleCalendars,
   unauthorizeGoogle,
 } from "../app/utils/api/googleCalendar";
@@ -15,7 +15,7 @@ import Providers from "../app/components/frame/Providers";
 
 vi.mock("../app/utils/api/googleCalendar", () => ({
   checkGoogleAuthStatus: vi.fn(),
-  fetchBulkEventsFromCalendars: vi.fn(),
+  fetchGoogleEvents: vi.fn(),
   listGoogleCalendars: vi.fn(),
   unauthorizeGoogle: vi.fn(),
 }));
@@ -56,17 +56,18 @@ beforeEach(() => {
     calendar("Holidays", { accessRole: "reader" }),
     calendar("me@andrew.cmu.edu", { primary: true, accessRole: "owner" }),
   ]);
-  vi.mocked(fetchBulkEventsFromCalendars).mockImplementation((ids) =>
-    Promise.resolve(
-      ids.map((id) => ({
+  vi.mocked(fetchGoogleEvents).mockImplementation((ids) =>
+    Promise.resolve({
+      events: ids.map((id) => ({
         title: `from ${id}`,
         start: "2027-01-20",
         end: "2027-01-21",
         calendarId: id,
       })),
-    ),
+      failed: 0,
+    }),
   );
-  vi.mocked(unauthorizeGoogle).mockReset().mockResolvedValue({});
+  vi.mocked(unauthorizeGoogle).mockReset().mockResolvedValue(undefined);
 });
 
 it("explains the connection before leaving for Google", async () => {
@@ -94,6 +95,20 @@ it("shows the primary calendar until others are chosen, and remembers the choice
   unmount();
   show();
   await waitFor(() => expect(screen.getByTestId("events")).toHaveTextContent(/^from Holidays$/));
+});
+
+it("shows the primary one when those chosen before are of another account", async () => {
+  localStorage.setItem("googleCalendars:test-sub", JSON.stringify(["someone-else@cmu.edu"]));
+  show();
+  await waitFor(() =>
+    expect(screen.getByTestId("events")).toHaveTextContent(/^from me@andrew.cmu.edu$/),
+  );
+});
+
+it("says so when a calendar is missing", async () => {
+  vi.mocked(fetchGoogleEvents).mockResolvedValue({ events: [], failed: 1 });
+  show();
+  expect(await screen.findByText("Couldn't load some of your Google events")).toBeInTheDocument();
 });
 
 it("opens the choice of calendars on the way back from Google, once", async () => {

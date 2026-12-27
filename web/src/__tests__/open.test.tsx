@@ -47,6 +47,16 @@ test("opening keeps the rest of the address, and closing goes back over all that
   expect(result.current.open).toBeNull();
 });
 
+test("closing after a shared link closes, whatever was opened after it", () => {
+  window.history.replaceState(null, "", "/?open=club-12");
+  const { result } = renderHook(useOpen);
+  act(() => result.current.show({ kind: "event", id: 5 }));
+  act(() => result.current.show({ kind: "event", id: 6 }));
+  act(() => result.current.close());
+  expect(result.current.open).toBeNull();
+  expect(window.location.search).toBe("");
+});
+
 test("closing what a shared link opened stays on the page", () => {
   window.history.replaceState(null, "", "/?open=club-12");
   const { result } = renderHook(useOpen);

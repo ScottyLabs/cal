@@ -153,4 +153,6 @@ def bulk_events():
     creds = fetch_user_credentials()
     if not creds:
         abort(401, "Unauthorized")
-    return jsonify(fetch_events_for_calendars(creds, calendar_ids))
+    events, failed = fetch_events_for_calendars(creds, calendar_ids)
+    # How many calendars could not be read, whose events are then missing.
+    return jsonify({"events": events, "failed": failed})

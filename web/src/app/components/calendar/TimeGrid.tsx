@@ -6,7 +6,7 @@ import { useNow } from "../../hooks/useNow";
 import { useOpen } from "../../hooks/useOpen";
 import { formatStart } from "../../utils/calendarUtils";
 import { dayKey, minutesOn, timeOn } from "../../utils/days";
-import { keyOf, type Session } from "../../utils/session";
+import { hasHours, keyOf, type Session, startOf } from "../../utils/session";
 import { DatesRow } from "./AcademicDates";
 import DayColumn from "./DayColumn";
 import DayHead from "./DayHead";
@@ -19,6 +19,8 @@ import { useZone } from "./useZone";
 const HOURS = Array.from({ length: 23 }, (_, i) => i + 1);
 /** Most classes are after 8. */
 const FIRST_HOUR = 7.65;
+/** Earlier than this is a late night, not a class. */
+const DAWN = 4 * 60;
 /** So near an hour, the time in red takes the place of its name. */
 const NEAR = 18;
 
@@ -53,6 +55,21 @@ export default function TimeGrid({ days, shown, all, isLoading, onDay }: Props) 
   useLayoutEffect(() => {
     scroller.current!.scrollTop = FIRST_HOUR * HOUR;
   }, []);
+
+  // At home over break, a class of 9 AM can be at 6. Its week begins there.
+  const earliest = Math.min(
+    ...days.flatMap((day) =>
+      shown
+        .filter((session) => session.going && hasHours(session))
+        .map((session) => minutesOn(day, startOf(session)))
+        .filter((minutes) => minutes >= DAWN && minutes < 24 * 60),
+    ),
+  );
+  useEffect(() => {
+    const top = (earliest / 60) * HOUR - NEAR;
+    if (!isLoading && top < scroller.current!.scrollTop) scroller.current!.scrollTop = top;
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- only for another week, not while someone scrolls
+  }, [isLoading, first]);
 
   // A row of all-day events pushes the hours down. They stay where they were to the eye.
   useLayoutEffect(() => {

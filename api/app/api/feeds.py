@@ -1,6 +1,7 @@
 """A schedule for other calendar apps, which ask for it again every few hours."""
 
 from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
 
 from flask import Blueprint, abort, g
 from icalendar import Calendar, Event
@@ -9,7 +10,6 @@ from app.models.going import going_occurrences, schedule_going
 from app.models.models import EventOccurrence, Schedule
 from app.models.schedule_sections import for_other_calendars
 from app.utils.auth import public
-from app.utils.date import DEFAULT_TZ
 
 feeds_bp = Blueprint("feeds", __name__)
 
@@ -52,9 +52,10 @@ def _to_ical(date: EventOccurrence) -> Event:
     event.add("uid", f"{date.event_id}-{start:%Y%m%dT%H%M}@cal.scottylabs.org")
     event.add("dtstamp", date.event_saved_at)
     if date.is_all_day:
-        # On the clock of the campus, or the day can be another one. The end is the day after the last one.
-        first = date.start_datetime.astimezone(DEFAULT_TZ).date()
-        end = date.end_datetime.astimezone(DEFAULT_TZ).date()
+        # On its own clock, or the day can be another one. The end is the day after the last one.
+        zone = ZoneInfo(date.event.event_timezone)
+        first = date.start_datetime.astimezone(zone).date()
+        end = date.end_datetime.astimezone(zone).date()
         event.add("dtstart", first)
         event.add("dtend", max(end, first + timedelta(days=1)))
     else:

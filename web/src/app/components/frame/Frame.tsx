@@ -19,6 +19,7 @@ export default function Frame({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const isHome = pathname === "/";
   const step = useSetupStep();
+  const isCovered = !!open && !isWide;
 
   if (isScreenPath(pathname)) return children;
   return (
@@ -31,8 +32,12 @@ export default function Frame({ children }: { children: ReactNode }) {
             </main>
           ) : (
             <>
-              <main className="relative min-h-0 flex-1 overflow-y-auto">{children}</main>
-              <PhoneTabs />
+              <main inert={isCovered} className="relative min-h-0 flex-1 overflow-y-auto">
+                {children}
+              </main>
+              <div inert={isCovered}>
+                <PhoneTabs />
+              </div>
             </>
           )}
           {open && !isWide && (

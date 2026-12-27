@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { ApiError } from "../app/utils/api/api";
 import ClubManager from "../app/manager/ClubManager";
 import { useDraft } from "../context/DraftContext";
 import { deleteEvent } from "../app/utils/api/events";
@@ -34,7 +35,7 @@ const event = (title: string, start: string, more: Partial<EventOccurrence> = {}
     event_timezone: "America/New_York",
     location: "DH 1212",
     is_all_day: false,
-    source_url: null,
+    is_imported: false,
     recurrence: "ONETIME",
     org_id: 2,
     category_id: 5,
@@ -156,7 +157,7 @@ describe("events", () => {
 
   it("says that a linked event comes back unless it is deleted at its source", async () => {
     await open({
-      events: [event("GBM", "2099-01-14T23:00:00Z", { source_url: FEED })],
+      events: [event("GBM", "2099-01-14T23:00:00Z", { is_imported: true })],
       links: [link()],
     });
     const dialog = await choose("GBM", "Remove");
@@ -226,9 +227,9 @@ describe("calendar links", () => {
   });
 
   it("reads a calendar again when asked, and says why it cannot", async () => {
-    vi.mocked(linkCalendar).mockRejectedValue({
-      response: { status: 400, data: { error: "That is a secret address." } },
-    });
+    vi.mocked(linkCalendar).mockRejectedValue(
+      new ApiError(400, { error: "That is a secret address." }),
+    );
     await open({ links: [link()] });
     fireEvent.click(screen.getByRole("button", { name: "Options for origami@andrew.cmu.edu" }));
     fireEvent.click(await screen.findByRole("menuitem", { name: "Sync now" }));
@@ -267,11 +268,11 @@ describe("people", () => {
   });
 
   it.each([
-    ["400 BAD REQUEST", "Couldn't add anyone. Try again."],
-    ["403 FORBIDDEN", "You no longer have access. Ask an admin of this page."],
-    ["Network Error", "Couldn't connect. Check your internet and try again."],
-  ])("turns %s into a sentence", async (message, sentence) => {
-    vi.mocked(addPeople).mockRejectedValue(new Error(message));
+    [400, "Couldn't add anyone. Try again."],
+    [403, "You no longer have access. Ask an admin of this page."],
+    [undefined, "Couldn't connect. Check your internet and try again."],
+  ])("turns the answer %s into a sentence", async (status, sentence) => {
+    vi.mocked(addPeople).mockRejectedValue(new ApiError(status));
     await open();
     await add("acarnegi");
     expect(await screen.findByRole("alert")).toHaveTextContent(sentence);

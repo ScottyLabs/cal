@@ -1,39 +1,36 @@
 """Reads a calendar from its link, as Google, Outlook and Apple publish it."""
 
-import ipaddress
 import logging
 import math
 import re
-import socket
 from datetime import date, datetime, time, timedelta, timezone
-from itertools import takewhile
+from itertools import islice, takewhile
 from typing import Any, NamedTuple
-from urllib.parse import urljoin, urlsplit
 from zoneinfo import ZoneInfo
 
-import requests
 from dateutil.rrule import rrulestr
 from icalendar import Calendar
 from icalendar import Event as Component
-from requests.exceptions import HTTPError, RequestException, Timeout
 from sqlalchemy.orm import Session
 
 from app.errors.ical import ICalFetchError
 from app.models.enums import FrequencyType
 from app.models.event_occurrence import HORIZON
 from app.models.models import CalendarSource, Event
+from app.services.public_page import TooLarge, TooSlow, Unreachable, get_public
 from app.services.save_events import Change, Listing, Repeats, in_order, sync
 from app.utils.date import DEFAULT_TZ, infer_semester_from_datetime
 
 log = logging.getLogger(__name__)
 
-MAX_REDIRECTS = 5
 # What was over before this is not worth showing.
 RECENT = timedelta(days=365)
 # Each date of an event is stored, so of one that began longer ago only the recent ones are.
 MAX_AGE = timedelta(days=5 * 365)
 SECRET_LINK_MESSAGE = "This is a secret link that gives access to a private calendar. Make the calendar public and use its public link."
 MAX_COUNT = 1000
+# As many days as the oldest event can have.
+MAX_DATES = 40 * 366
 # The parts of a rule that Repeats has, and all that are read.
 SIMPLE_RULE = {
     *("FREQ", "INTERVAL", "COUNT", "UNTIL", "WKST"),
@@ -65,50 +62,29 @@ def is_secret_google_link(url: str) -> bool:
 # ---- Getting it
 
 
-def _is_internal(host: str | None) -> bool:
-    """Whether a host leads into our own network, which a pasted link must not reach."""
-    try:
-        addresses = socket.getaddrinfo(host, None)
-    except OSError:
-        return False  # The request will fail and say so.
-    return any(
-        not ipaddress.ip_address(address[4][0]).is_global for address in addresses
-    )
-
-
-def _get_public(url: str) -> requests.Response:
-    for _ in range(MAX_REDIRECTS):
-        if _is_internal(urlsplit(url).hostname):
-            break
-        response = requests.get(url, timeout=30, allow_redirects=False)
-        if not response.is_redirect:
-            return response
-        url = urljoin(url, response.headers["Location"])
-    raise RequestException("The link leads to an internal address or nowhere.")
-
-
 def fetch(url: str) -> str:
     """The text behind a link, or an ICalFetchError that says to a person why not."""
     try:
-        response = _get_public(re.sub(r"^webcal://", "https://", url.strip()))
-        response.raise_for_status()
-    except HTTPError as error:
-        if response.status_code in (401, 403, 404):
-            raise ICalFetchError(
-                "This calendar is private or the link is wrong. In Google Calendar settings, turn on Make available to public."
-            ) from None
-        raise ICalFetchError(
-            "The calendar's website isn't responding. Try again in a few minutes."
-        ) from None
-    except Timeout:
+        page = get_public(re.sub(r"^webcal://", "https://", url.strip()))
+    except TooSlow:
         raise ICalFetchError(
             "The calendar's website took too long to respond. Try again in a few minutes."
         ) from None
-    except RequestException:
+    except TooLarge:
+        raise ICalFetchError("This calendar is too large to import.") from None
+    except Unreachable:
         raise ICalFetchError("Couldn't reach this link. Check it for typos.") from None
-    if "text/html" in (response.headers.get("Content-Type") or "").lower():
+    if page.status in (401, 403, 404):
+        raise ICalFetchError(
+            "This calendar is private or the link is wrong. In Google Calendar settings, turn on Make available to public."
+        )
+    if page.status >= 400:
+        raise ICalFetchError(
+            "The calendar's website isn't responding. Try again in a few minutes."
+        )
+    if "text/html" in page.content_type:
         raise ICalFetchError("This link opens a web page, not a calendar.")
-    return response.text
+    return page.text
 
 
 # ---- Reading it
@@ -254,6 +230,8 @@ def _read_repeats(
     [frequency] = rule["FREQ"]
     if frequency not in FrequencyType.__members__ or not rule.keys() <= RULE:
         raise ValueError(f"it repeats in a way we do not have: {rule.to_ical()}")
+    if rule.get("INTERVAL", [1])[0] < 1:
+        raise ValueError("it repeats every 0 weeks")
     count = rule.get("COUNT", [None])[0]
     now = datetime.now(timezone.utc)
     if (
@@ -261,6 +239,8 @@ def _read_repeats(
         and all(len(rule.get(key, [])) < 2 for key in ("BYMONTH", "BYMONTHDAY"))
         and start > now - MAX_AGE
         and (count or 0) <= MAX_COUNT
+        # Which weeks "every two weeks" is depends on the first day of a week, and ours is Monday.
+        and (rule.get("INTERVAL", [1])[0] == 1 or rule.get("WKST", ["MO"])[0] == "MO")
     ):
         return repeats._replace(
             frequency=frequency,
@@ -279,7 +259,9 @@ def _read_repeats(
     )
     last = min(until or now + HORIZON, now + HORIZON)
     coming = {
-        day for day in takewhile(lambda day: day <= last, dates) if day > now - RECENT
+        day
+        for day in islice(takewhile(lambda day: day <= last, dates), MAX_DATES)
+        if day > now - RECENT
     }
     if not coming:
         return repeats._replace(count=1, extra=extra)

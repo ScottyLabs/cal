@@ -1,5 +1,6 @@
 import { useToast } from "~/context/ToastContext";
 import { useResource } from "../../hooks/useResource";
+import { statusOf } from "../../utils/api/api";
 import { fetchGuests } from "../../utils/api/events";
 import type { GuestList as Guests } from "../../utils/types";
 import Part from "../host/Part";
@@ -14,7 +15,7 @@ const load = async (key: string): Promise<Guests | undefined> => {
   try {
     return await fetchGuests(Number(id), day);
   } catch (error) {
-    if ((error as Error).message.startsWith("403")) return undefined;
+    if (statusOf(error) === 403) return undefined;
     throw error;
   }
 };

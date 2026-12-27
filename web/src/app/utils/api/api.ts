@@ -1,9 +1,9 @@
-// src/lib/api.ts
 import axios, {
-  AxiosError,
-  AxiosInstance,
-  AxiosRequestConfig,
-  InternalAxiosRequestConfig,
+  type AxiosError,
+  type AxiosInstance,
+  type AxiosRequestConfig,
+  type InternalAxiosRequestConfig,
+  isAxiosError,
 } from "axios";
 
 import { clearAccessToken, getAccessToken } from "./token";
@@ -67,84 +67,38 @@ function withBearer(instance: AxiosInstance): void {
   });
 }
 
-// Components also call the global axios with absolute API URLs.
+/** The API said no, or it could not be reached. Then there is no status. */
+export class ApiError extends Error {
+  constructor(
+    readonly status?: number,
+    readonly answer?: { error?: string },
+    options?: ErrorOptions,
+  ) {
+    super(status ? `The API answered ${status}` : "No answer from the API", options);
+  }
+}
+
+export const statusOf = (error: unknown) => (error instanceof ApiError ? error.status : undefined);
+
+/** What the API finds wrong with the link of a calendar, in words for people. Not all of its other answers are. */
+export const linkProblem = (error: unknown) =>
+  error instanceof ApiError && error.status === 400 ? error.answer?.error : undefined;
+
 withBearer(api);
-withBearer(axios);
+api.interceptors.response.use(undefined, (error: unknown) => {
+  if (!isAxiosError<{ error?: string }>(error)) throw error;
+  throw new ApiError(error.response?.status, error.response?.data, { cause: error });
+});
 
-/** GET helper that returns typed data T (res.data) */
-export async function apiGet<T>(path: string, config?: AxiosRequestConfig): Promise<T> {
-  try {
-    // console.log(path);
-    const res = await api.get<T>(path, config);
-    return res.data;
-  } catch (err) {
-    const e = err as AxiosError;
-    const status = e.response?.status ?? "";
-    const statusText = e.response?.statusText ?? e.message;
-    throw new Error(`${status} ${statusText}`.trim(), { cause: err });
-  }
-}
+export const apiGet = async <T>(path: string, config?: AxiosRequestConfig) =>
+  (await api.get<T>(path, config)).data;
 
-export async function apiPost<T, B = unknown>(
-  path: string,
-  body: B,
-  config?: AxiosRequestConfig,
-): Promise<T> {
-  try {
-    const res = await api.post<T>(path, body, config);
-    return res.data;
-  } catch (err) {
-    const e = err as AxiosError;
-    const status = e.response?.status ?? "";
-    const statusText = e.response?.statusText ?? e.message;
-    throw new Error(`${status} ${statusText}`.trim(), { cause: err });
-  }
-}
+export const apiPost = async <T>(path: string, body: unknown) =>
+  (await api.post<T>(path, body)).data;
 
-// new helper when you need HTTP status too
-export async function apiPostWithStatus<T, B = unknown>(
-  path: string,
-  body: B,
-  config?: AxiosRequestConfig,
-): Promise<{ data: T; status: number }> {
-  const res = await api.post<T>(path, body, config);
-  return { data: res.data, status: res.status };
-}
+export const apiPatch = async <T>(path: string, body: unknown) =>
+  (await api.patch<T>(path, body)).data;
 
-export async function apiPatch<T, B = unknown>(
-  path: string,
-  body: B,
-  config?: AxiosRequestConfig,
-): Promise<T> {
-  try {
-    const res = await api.patch<T>(path, body, config);
-    return res.data;
-  } catch (err) {
-    const e = err as AxiosError;
-    const status = e.response?.status ?? "";
-    const statusText = e.response?.statusText ?? e.message;
-    throw new Error(`${status} ${statusText}`.trim(), { cause: err });
-  }
-}
-
-export async function apiDelete<T = unknown>(
-  path: string,
-  config?: AxiosRequestConfig,
-): Promise<T> {
-  try {
-    const res = await api.delete<T>(path, config);
-    return res.data;
-  } catch (err) {
-    const e = err as AxiosError<{ message?: string; error?: string }>;
-    const status = e.response?.status;
-    const statusText = e.response?.statusText;
-    const data = e.response?.data;
-    const serverMsg = data?.message || data?.error;
-
-    const parts = [status ? String(status) : undefined, statusText, serverMsg ?? e.message].filter(
-      Boolean,
-    );
-
-    throw new Error(parts.join(" - "), { cause: err });
-  }
+export async function apiDelete(path: string) {
+  await api.delete(path);
 }

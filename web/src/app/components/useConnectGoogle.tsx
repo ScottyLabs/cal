@@ -2,11 +2,12 @@
 
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { useGcalEvents } from "~/context/GCalEventsContext";
+import { useAuth } from "~/context/AuthContext";
 import { useToast } from "~/context/ToastContext";
 import { API_BASE_URL } from "../utils/api/api";
 import {
   checkGoogleAuthStatus,
-  fetchBulkEventsFromCalendars,
+  fetchGoogleEvents,
   listGoogleCalendars,
   unauthorizeGoogle,
 } from "../utils/api/googleCalendar";
@@ -19,6 +20,7 @@ import { LoadError, Skeleton } from "./ui/States";
 
 type Connection = "loading" | "none" | "expired" | "connected" | "failed";
 
+/** Which calendars each person of this browser shows. */
 const SHOWN_CALENDARS = "googleCalendars";
 
 /** Leaves for Google's consent screen, which returns to this page. */
@@ -34,6 +36,7 @@ const rank = ({ primary, accessRole }: CalendarFields) =>
 export function useConnectGoogle() {
   const { setGcalEvents, setIsGoogleConnected } = useGcalEvents();
   const toast = useToast();
+  const shownKey = `${SHOWN_CALENDARS}:${useAuth().user?.sub ?? ""}`;
   const [connection, setConnection] = useState<Connection>("loading");
   const [calendars, setCalendars] = useState<CalendarFields[]>([]);
   const [shownIds, setShownIds] = useState<string[]>([]);
@@ -52,13 +55,12 @@ export function useConnectGoogle() {
         return why;
       }
       const others = (await listGoogleCalendars()).sort((a, b) => rank(a) - rank(b));
-      const saved = localStorage.getItem(SHOWN_CALENDARS);
+      const saved = JSON.parse(localStorage.getItem(shownKey) ?? "null") as string[] | null;
+      const known = saved?.filter((id) => others.some((other) => other.id === id));
       setCalendars(others);
-      setShownIds(
-        saved
-          ? (JSON.parse(saved) as string[]).filter((id) => others.some((other) => other.id === id))
-          : others.filter(({ primary }) => primary).map(({ id }) => id),
-      );
+      // None of those chosen before are there in another Google account.
+      const isOther = !known || (known.length === 0 && saved!.length > 0);
+      setShownIds(isOther ? others.filter(({ primary }) => primary).map(({ id }) => id) : known);
       setConnection("connected");
       return "connected";
     } catch (error) {
@@ -66,7 +68,7 @@ export function useConnectGoogle() {
       setConnection("failed");
       return "failed";
     }
-  }, [setIsGoogleConnected]);
+  }, [setIsGoogleConnected, shownKey]);
 
   useEffect(() => {
     const url = new URL(window.location.href);
@@ -92,9 +94,16 @@ export function useConnectGoogle() {
     let current = true;
     const show = () => {
       if (shownIds.length === 0) return setGcalEvents([]);
-      fetchBulkEventsFromCalendars(shownIds)
-        .then((events) => {
-          if (current) setGcalEvents(events.map(ownSession));
+      fetchGoogleEvents(shownIds)
+        .then(({ events, failed }) => {
+          if (!current) return;
+          setGcalEvents(events.map(ownSession));
+          if (failed > 0) {
+            toast({
+              message: "Couldn't load some of your Google events",
+              action: { label: "Try again", onClick: show },
+            });
+          }
         })
         .catch(() => {
           if (!current) return;
@@ -112,7 +121,7 @@ export function useConnectGoogle() {
 
   const toggle = (id: string) => {
     const next = shownIds.includes(id) ? shownIds.filter((x) => x !== id) : [...shownIds, id];
-    localStorage.setItem(SHOWN_CALENDARS, JSON.stringify(next));
+    localStorage.setItem(shownKey, JSON.stringify(next));
     setShownIds(next);
   };
 
@@ -121,7 +130,7 @@ export function useConnectGoogle() {
     setNotice(null);
     try {
       await unauthorizeGoogle();
-      localStorage.removeItem(SHOWN_CALENDARS);
+      localStorage.removeItem(shownKey);
       setIsGoogleConnected(false);
       setGcalEvents([]);
       setConnection("none");

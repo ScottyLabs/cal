@@ -16,7 +16,6 @@ export type EventType = {
   source_url?: string;
   description?: string;
   event_type?: string;
-  user_is_admin?: boolean;
   guest_list?: boolean;
   poster?: number | null;
   recurrence_rule?: RecurrenceRule | null; // these two only from fetchEvent

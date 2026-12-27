@@ -1,4 +1,4 @@
-import { apiDelete, apiGet, apiPatch, apiPost, apiPostWithStatus } from "./api";
+import { apiDelete, apiGet, apiPatch, apiPost } from "./api";
 import type { CalendarImport, CalendarPreview, CalendarSourceType } from "../types";
 
 export type NewCalendar = { url: string; category_id: number };
@@ -8,10 +8,7 @@ export const getCalendars = (orgId: number) =>
 
 /** What linking it would copy, without copying it. */
 export const previewCalendar = (orgId: number, calendar: NewCalendar) =>
-  apiPostWithStatus<CalendarPreview, NewCalendar>(
-    `/organizations/${orgId}/calendars/preview`,
-    calendar,
-  );
+  apiPost<CalendarPreview>(`/organizations/${orgId}/calendars/preview`, calendar);
 
 /** Starts copying its events, see `getImport`. */
 export const linkCalendar = (orgId: number, calendar: NewCalendar) =>

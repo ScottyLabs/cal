@@ -130,8 +130,14 @@ def is_current(sections: list[Section]) -> bool:
 
 
 def current_semester(db) -> str | None:
-    """The semester that is on, or else the next one."""
+    """The semester that is on, or else the next one. Until that is posted, the last one."""
     ends_at = func.greatest(Event.end_datetime, RecurrenceRule.until)
+    last = (
+        select(Event.semester)
+        .where(Event.source_url == SOC_SOURCE_URL)
+        .order_by(Event.start_datetime.desc())
+        .limit(1)
+    )
     return db.scalar(
         select(Event.semester)
         .outerjoin(Event.recurrence_rules)
@@ -141,7 +147,7 @@ def current_semester(db) -> str | None:
         .group_by(Event.semester)
         .order_by(func.min(Event.start_datetime))
         .limit(1)
-    )
+    ) or db.scalar(last)
 
 
 @dataclass

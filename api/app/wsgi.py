@@ -6,13 +6,26 @@ port is read at startup rather than hardcoded.
 """
 
 import os
+import re
 
 from gunicorn.app.base import BaseApplication
 from gunicorn.config import Config
+from gunicorn.glogging import Logger
 
 from app import create_app
 from app.services.calendar_sync import start_syncing
 from app.services.scraping import start_scraping
+
+
+class AccessLog(Logger):
+    """Without what an address keeps secret: the link to a schedule, the codes of a sign-in."""
+
+    def atoms(self, resp, req, environ, request_time):
+        atoms = super().atoms(resp, req, environ, request_time)
+        path = re.sub(r"/feeds/[^/]+", "/feeds/***", environ.get("PATH_INFO", ""))
+        atoms["r"] = f"{environ.get('REQUEST_METHOD')} {path}"
+        atoms["f"] = "-"
+        return atoms
 
 
 class StandaloneApplication(BaseApplication):
@@ -42,6 +55,7 @@ def main():
         # Kennel waits 10 seconds for the old version to stop. If it takes longer, the deploy fails and the old version comes back.
         "graceful_timeout": 6,
         "accesslog": "-",
+        "logger_class": AccessLog,
         "errorlog": "-",
         # In the workers, because threads of this process do not survive the fork.
         "post_worker_init": lambda worker: (start_syncing(), start_scraping()),

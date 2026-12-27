@@ -98,7 +98,6 @@ def _to_dict(
         "is_all_day": row.is_all_day,
         "event_timezone": row.event_timezone,
         "location": row.location,
-        "source_url": row.source_url,
         "poster": row.poster,
         "repeats": repeats.get(row.event_id),
         "more_dates": more_dates,

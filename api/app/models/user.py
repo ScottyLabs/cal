@@ -1,5 +1,5 @@
 # app/models/user.py
-from sqlalchemy import func
+from sqlalchemy import func, or_
 
 from app.models.models import User
 
@@ -7,14 +7,24 @@ from app.models.models import User
 def name_of(user: User) -> str:
     """Their name, or their Andrew ID when CMU did not give us one."""
     names = [name for name in (user.fname, user.lname) if name]
-    return " ".join(names) or user.email.split("@")[0]
+    return " ".join(names) or andrew_id_of(user)
+
+
+def andrew_id_of(user: User) -> str:
+    return user.andrew_id or user.email.split("@")[0]
 
 
 def get_user_by_email(db, email: str):
+    """Also someone who signed in with an alias, by their Andrew ID. A person can have an older account that they never signed in to since."""
+    email = email.strip().lower()
+    name, _, domain = email.partition("@")
+    is_theirs = func.lower(func.trim(User.email)) == email
+    if domain == "andrew.cmu.edu":
+        is_theirs = or_(is_theirs, User.andrew_id == name)
     return (
         db.query(User)
-        .filter(func.lower(func.trim(User.email)) == email.strip().lower())
-        .order_by(User.created_at.asc(), User.id.asc())
+        .filter(is_theirs)
+        .order_by(User.oidc_sub.is_(None), User.created_at.asc(), User.id.asc())
         .first()
     )
 

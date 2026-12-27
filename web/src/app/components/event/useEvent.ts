@@ -2,13 +2,12 @@ import { useRef } from "react";
 import { useCalendar, useSessions } from "~/context/CalendarContext";
 import { useAuth } from "~/context/AuthContext";
 import { useResource } from "../../hooks/useResource";
+import { statusOf } from "../../utils/api/api";
 import { fetchEventPage } from "../../utils/api/events";
 import { getOrgSummary } from "../../utils/api/organizations";
 import { addDays, dayKey, fromKey, startOfWeek } from "../../utils/days";
 import { onSameDay, type Session } from "../../utils/session";
 import type { EventPage, OrgSummary } from "../../utils/types";
-
-const isMissing = (error: Error) => error.message.startsWith("404");
 
 /** An event that moved to another day is shown there. */
 const loadPage = async (key: string) => {
@@ -16,7 +15,7 @@ const loadPage = async (key: string) => {
   try {
     return await fetchEventPage(Number(id), day || undefined);
   } catch (error) {
-    if (day && isMissing(error as Error)) return fetchEventPage(Number(id));
+    if (day && statusOf(error) === 404) return fetchEventPage(Number(id));
     throw error;
   }
 };

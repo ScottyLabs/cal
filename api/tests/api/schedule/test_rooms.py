@@ -56,7 +56,6 @@ def test_nobody_gets_a_room_without_signing_in(app, client, db, course, bearer):
         "campus.course",
         "organizations.get_organization",
         "organizations.get_summary",
-        "events.get_event",
         "search.search",
     } <= set(public)
 
@@ -74,9 +73,7 @@ def test_public_answers_still_name_the_campus(client, db, course):
     assert (a["location"], b["location"]) == (PITTSBURGH, PITTSBURGH)
     assert a["meetings"][0]["room"] is None
 
-    details = client.get(f"/api/events/{event.id}").get_json()
-    assert details["location"] == PITTSBURGH
-    assert "room" not in details
+    assert client.get(f"/api/events/{event.id}").status_code == 401
 
 
 def test_the_room_is_the_place_on_the_calendar(course, schedule, calendar):

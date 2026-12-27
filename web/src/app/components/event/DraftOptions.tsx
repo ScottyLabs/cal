@@ -100,6 +100,11 @@ export default function DraftOptions({ draft, first, errors, hostName, onChange 
           checked={guestList}
           onChange={(on) => onChange({ guestList: on })}
         />
+        {first.guestList && !guestList && (
+          <p className="-mt-2 pb-2.5 text-13 text-muted">
+            You'll lose the list, and can't turn it back on while people are going.
+          </p>
+        )}
       </div>
       <div className={`${ROW} py-2.5`}>
         <textarea

@@ -53,7 +53,12 @@ def get_organization(org_id: int):
     )
     events = {name: [] for _, name in categories}
     rows = (
-        db.query(EventOccurrence, Event.event_timezone, Category.name)
+        db.query(
+            EventOccurrence,
+            Event.event_timezone,
+            Category.name,
+            or_(Event.source_url.isnot(None), Event.calendar_source_id.isnot(None)),
+        )
         .join(Event, EventOccurrence.event_id == Event.id)
         .join(Category, Event.category_id == Category.id)
         .outerjoin(CalendarSource, Event.calendar_source_id == CalendarSource.id)
@@ -63,7 +68,7 @@ def get_organization(org_id: int):
         )
         .order_by(EventOccurrence.start_datetime, EventOccurrence.id)
     )
-    for date, event_timezone, category in rows:
+    for date, event_timezone, category, is_imported in rows:
         events[category].append(
             {
                 "id": date.id,
@@ -74,7 +79,7 @@ def get_organization(org_id: int):
                 "location": date.location,
                 "is_all_day": date.is_all_day,
                 "event_timezone": event_timezone,
-                "source_url": date.source_url,
+                "is_imported": is_imported,
                 "recurrence": date.recurrence.name if date.recurrence else None,
                 "event_id": date.event_id,
                 "org_id": date.org_id,
@@ -121,7 +126,6 @@ def get_summary(org_id: int):
             EventOccurrence.is_all_day,
             EventOccurrence.location,
             Event.event_timezone,
-            Event.source_url,
             Event.guest_list,
             Event.poster,
             RecurrenceRule.frequency,

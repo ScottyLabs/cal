@@ -17,6 +17,7 @@ import Providers from "../app/components/frame/Providers";
 vi.mock("../app/utils/api/calendar");
 vi.mock("../app/utils/api/schedules");
 
+const PITTSBURGH = "Pittsburgh, Pennsylvania";
 const COURSE = "15-122 Principles of Imperative Computation";
 
 function session(id: number, start: Date, more: Partial<Session> = {}): Session {
@@ -127,7 +128,9 @@ beforeEach(() => {
         terms: [
           {
             semester: "Spring_27",
-            sections: [{ is_lecture: true, first_day: "2027-01-11" }],
+            sections: [
+              { name: "Lec", is_lecture: true, first_day: "2027-01-11", location: PITTSBURGH },
+            ],
             chosen: [],
           },
         ],
@@ -311,7 +314,19 @@ it("goes from an empty week to the first day of classes", async () => {
   vi.mocked(getSchedule).mockResolvedValue({
     schedule_id: 1,
     courses: [
-      { org_id: 1, name: COURSE, terms: [{ sections: [{ first_day: "2027-03-08" }] }] as never },
+      {
+        org_id: 1,
+        name: COURSE,
+        terms: [
+          {
+            sections: [
+              { name: "A", first_day: "2027-02-28", location: "Doha, Qatar" },
+              { name: "B", first_day: "2027-03-08", location: PITTSBURGH },
+            ],
+            chosen: [],
+          },
+        ] as never,
+      },
     ],
     clubs: [],
   });

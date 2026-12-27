@@ -21,7 +21,7 @@ export default function DraftFollowers({ times, start, end }: Props) {
     <Fact icon="people">
       {free !== undefined && (
         <b className="block font-semibold text-ink">
-          {free} of {times.followers} followers are free
+          About {free} of {times.followers} followers are free
         </b>
       )}
       <span className="max-md:hidden">Shading shows when followers are busy.</span>

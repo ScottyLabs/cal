@@ -94,11 +94,7 @@ it("keeps the message after a failure, then says that it is sent and closes", as
   post.mockResolvedValueOnce({ data: {} });
   fireEvent.click(send);
   expect(await screen.findByText("Thanks for the feedback")).toBeInTheDocument();
-  expect(post).toHaveBeenLastCalledWith(
-    "/feedback",
-    { message: "Room is wrong", page: "/" },
-    undefined,
-  );
+  expect(post).toHaveBeenLastCalledWith("/feedback", { message: "Room is wrong", page: "/" });
   await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
 });
 

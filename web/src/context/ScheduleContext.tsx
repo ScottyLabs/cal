@@ -55,15 +55,18 @@ export const ScheduleProvider = ({ children }: { children: ReactNode }) => {
   // "schedule/org" of what was removed here, which `loaded` can still hold.
   const [removed, setRemoved] = useState<string[]>([]);
   const chosen = useRef<number | null>(null);
+  const shownId = useRef<number | null>(null);
   const latest = useRef<Promise<Loaded | undefined>>(undefined);
 
   const load = useCallback((): Promise<Loaded | undefined> => {
     const id = chosen.current;
     setLoadFailed(false);
-    const request: Promise<Loaded | undefined> = fetchSchedule(id).then(
+    // The one that is shown, also when another tab has gone on to another.
+    const request: Promise<Loaded | undefined> = fetchSchedule(id ?? shownId.current).then(
       ({ courses, clubs, schedule_id }) => {
         // Only the last answer counts, whichever comes first.
         if (latest.current !== request) return latest.current;
+        shownId.current = schedule_id ?? null;
         const next = { chosenId: id, id: schedule_id ?? null, courses, clubs };
         setLoaded(next);
         return next;
@@ -180,6 +183,8 @@ export const ScheduleProvider = ({ children }: { children: ReactNode }) => {
     await removal;
     // The calendar can have been loaded while the course or club was still in the schedule.
     await load();
+    // It can come back by itself, when a section of it is chosen.
+    putBack();
   };
 
   return (

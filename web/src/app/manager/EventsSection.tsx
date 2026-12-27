@@ -56,7 +56,6 @@ export default function EventsSection({
       org_id: String(next.org_id),
       org: org.name,
       org_type: org.type,
-      source_url: next.source_url ?? undefined,
     });
     const category =
       data.categories.length > 1 && data.categories.find((c) => c.id === next.category_id)?.name;
@@ -149,9 +148,6 @@ export default function EventsSection({
     );
   };
 
-  const isLinked =
-    removal !== null && data.links.some((link) => link.url === removal.event.next.source_url);
-
   return (
     <Section
       title="Events"
@@ -223,9 +219,10 @@ export default function EventsSection({
           }}
         >
           <p>{removal.what} will be removed from everyone's calendar. This can't be undone.</p>
-          {isLinked && (
+          {removal.event.next.is_imported && (
             <p>
-              This event syncs from a linked calendar. Delete it there too, or it will come back.
+              This event comes from TartanConnect or a linked calendar. Delete it there too, or it
+              will come back.
             </p>
           )}
         </FormModal>

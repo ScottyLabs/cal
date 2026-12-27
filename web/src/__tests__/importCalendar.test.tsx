@@ -1,6 +1,6 @@
 import { beforeEach, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { AxiosError, type AxiosResponse } from "axios";
+import { ApiError } from "../app/utils/api/api";
 import ModalEventLink from "../app/components/ModalEventLink";
 import { getImport, linkCalendar, previewCalendar } from "../app/utils/api/linkedCalendars";
 import Providers from "../app/components/frame/Providers";
@@ -33,8 +33,11 @@ beforeEach(() => {
 
 it("shows what a calendar holds, imports it, and says how many events came in", async () => {
   vi.mocked(previewCalendar).mockResolvedValue({
-    status: 200,
-    data: { name: "Origami", events: 12, too_old: 2, unreadable: 1, titles: ["GBM", "Paper fair"] },
+    name: "Origami",
+    events: 12,
+    too_old: 2,
+    unreadable: 1,
+    titles: ["GBM", "Paper fair"],
   });
   vi.mocked(linkCalendar).mockResolvedValue({ id: 3 });
   vi.mocked(getImport)
@@ -54,10 +57,8 @@ it("shows what a calendar holds, imports it, and says how many events came in", 
 });
 
 it("says why a calendar cannot be read, and keeps the link", async () => {
-  const response = { status: 400, data: { error: "That calendar is private." } } as AxiosResponse;
-  vi.mocked(previewCalendar).mockRejectedValue(
-    new AxiosError("400", undefined, undefined, undefined, response),
-  );
+  const refused = new ApiError(400, { error: "That calendar is private." });
+  vi.mocked(previewCalendar).mockRejectedValue(refused);
   findEvents(LINK);
 
   await waitFor(() =>

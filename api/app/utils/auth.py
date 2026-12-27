@@ -169,6 +169,7 @@ def resolve_user(db, claims: dict) -> User:
     sub = claims["sub"]
     user = db.query(User).filter(User.oidc_sub == sub).one_or_none()
     if user is not None:
+        _learn_andrew_id(db, user, claims)
         return user
 
     emails = _linkable_emails(claims)
@@ -221,7 +222,38 @@ def resolve_user(db, claims: dict) -> User:
         user = db.query(User).filter(User.oidc_sub == sub).one_or_none()
         if user is None:
             raise
+    _learn_andrew_id(db, user, claims)
     return user
+
+
+def _learn_andrew_id(db, user: User, claims: dict) -> None:
+    """Clubs add people by their Andrew ID. Before it was known here, someone with an alias got a second account for that, whose access is theirs."""
+    andrew_id = _andrew_id(claims)
+    if not andrew_id or user.andrew_id == andrew_id:
+        return
+    try:
+        user.andrew_id = andrew_id
+        runs = {
+            org_id for (org_id,) in db.query(Admin.org_id).filter_by(user_id=user.id)
+        }
+        for access in (
+            db.query(Admin)
+            .join(User, User.id == Admin.user_id)
+            .filter(
+                User.id != user.id,
+                User.oidc_sub.is_(None),
+                func.lower(func.trim(User.email)) == f"{andrew_id}@{ANDREW_DOMAIN}",
+            )
+        ):
+            if access.org_id in runs:
+                db.delete(access)
+            else:
+                access.user_id = user.id
+        db.commit()
+    except IntegrityError:
+        # Another request just did the same, or the ID belongs to another account.
+        db.rollback()
+        log.warning("Could not save the Andrew ID of users.id=%s", user.id)
 
 
 def public(view):
@@ -346,14 +378,14 @@ def is_org_member(db, org_id) -> bool:
 def can_manage_org(db, org_id) -> bool:
     """Org-wide control: its admins, categories, and deleting it.
 
-    Site admin, or an admin/manager of the org whose scope is not narrowed to
-    one category. A category-scoped admin cannot manage other admins, which
-    would otherwise let them widen their own scope.
+    Site admin, or an admin of the whole org. A manager, or an admin of one
+    category, edits events and linked calendars, and could otherwise widen
+    their own access.
     """
     if is_site_admin():
         return True
     admin = org_admin_record(db, org_id)
-    return admin is not None and admin.role in ORG_ROLES and admin.category_id is None
+    return admin is not None and admin.role == "admin" and admin.category_id is None
 
 
 def can_edit_category(db, org_id, category_id) -> bool:

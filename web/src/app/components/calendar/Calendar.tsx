@@ -9,6 +9,7 @@ import { useOpen } from "../../hooks/useOpen";
 import { useRemembered } from "../../hooks/useRemembered";
 import { dayName, formatDay, formatMonthDay, periodTitle } from "../../utils/calendarUtils";
 import { addDays, dayKey, daysFrom, fromKey, monthStart, startOfWeek } from "../../utils/days";
+import { onMainCampus } from "../../utils/sections";
 import { belongsTo, endOf, isVisible, keyOf, type Session, startOf } from "../../utils/session";
 import { LoadError } from "../ui/States";
 import { DatesOfDay } from "./AcademicDates";
@@ -26,7 +27,13 @@ function useNextClass(day: Date): Date | undefined {
   const { courses } = useSchedule();
   const after = dayKey(day);
   const first = courses
-    .flatMap(({ terms }) => terms.flatMap(({ sections }) => sections.map((s) => s.first_day)))
+    .flatMap(({ terms }) =>
+      terms.flatMap(({ sections, chosen }) => {
+        const own = sections.filter(({ name }) => chosen.includes(name));
+        return own.length > 0 ? own : onMainCampus(sections);
+      }),
+    )
+    .map(({ first_day }) => first_day)
     .filter((date) => date > after)
     .sort()[0];
   return first ? fromKey(first) : undefined;

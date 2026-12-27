@@ -91,7 +91,14 @@ export default function CoursesPage() {
       {data && isList && data.courses.length > 0 && (
         <ListSection className="pb-10 pt-1.5 max-md:pb-[30px]">
           {found.length === 0 && (
-            <Empty>{`No courses in ${semester} match "${shownTerm.trim()}"`}</Empty>
+            <Empty>
+              {[
+                `No courses in ${department ? `department ${department}` : semester}`,
+                shownTerm.trim() && `match "${shownTerm.trim()}"`,
+              ]
+                .filter(Boolean)
+                .join(" ")}
+            </Empty>
           )}
           <LongList view={view} items={found}>
             {(course) => (

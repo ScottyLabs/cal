@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { AxiosError, type AxiosResponse } from "axios";
 import { useRouter } from "next/navigation";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ApiError } from "../app/utils/api/api";
 import OpenPanel from "../app/components/frame/OpenPanel";
 import OpenLink from "../app/components/OpenLink";
 import type { EventType } from "../app/types/EventType";
@@ -110,8 +110,7 @@ async function edit(changes: Partial<EventType> = {}) {
   await screen.findByRole("button", { name: "Save" });
 }
 
-const refuse = (status: number) =>
-  new AxiosError(String(status), undefined, undefined, undefined, { status } as AxiosResponse);
+const refuse = (status: number, error?: string) => new ApiError(status, { error });
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -139,7 +138,7 @@ describe("a new event", () => {
     type("Location", "Morewood kitchen");
     click("Publish");
 
-    await waitFor(() => expect(router.push).toHaveBeenCalledWith("/events/7"));
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/events/7"));
     expect(created()).toEqual({
       title: "Dumpling night",
       description: "",
@@ -172,7 +171,7 @@ describe("a new event", () => {
     expect(screen.getByText(/Only ScottyLabs admins can see the list/)).toBeInTheDocument();
     click("Publish");
 
-    await waitFor(() => expect(router.push).toHaveBeenCalledWith("/events/7?day=2027-01-14"));
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/events/7?day=2027-01-14"));
     expect(created()).toMatchObject({
       org_id: "2",
       category_id: 6,
@@ -279,8 +278,11 @@ describe("a new event", () => {
   it.each([
     [500, "Couldn't publish the event. Try again."],
     [429, "You've reached the limit of 10 events a day. Try again tomorrow."],
+    [409, "This event already exists, with the same name, time and location."],
   ])("keeps what was written when the API answers %i", async (status, message) => {
-    vi.mocked(createEvent).mockRejectedValue(refuse(status));
+    vi.mocked(createEvent).mockRejectedValue(
+      refuse(status, status === 409 ? "This event already exists" : "No"),
+    );
     await open("Drag Thursday");
     type("Event name", "GBM");
     click("Publish");
@@ -330,7 +332,7 @@ describe("an event that is there", () => {
     await edit({ end_datetime: "2027-01-16T00:00:00.000Z" });
     type("Event name", "Hackathon");
     click("Save");
-    await waitFor(() => expect(router.push).toHaveBeenCalledWith("/events/1"));
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/events/1"));
     expect(updated()).toEqual({
       title: "Hackathon",
       description: "",
@@ -352,6 +354,25 @@ describe("an event that is there", () => {
     click("Save");
     await waitFor(() => expect(updateEvent).toHaveBeenCalled());
     expect(updated().repeats).toEqual({ ...weekly, by_day: ["FR"] });
+  });
+
+  it("keeps a meeting without an end going when its time changes", async () => {
+    await edit({ recurrence_rule: { ...onThursdays, until: null } });
+    expect(screen.getByText("Every Thursday")).toBeInTheDocument();
+    click(/^Thursday, January 14/);
+    type("Start time", "19:00");
+    click("Save");
+    await waitFor(() => expect(updateEvent).toHaveBeenCalled());
+    expect(updated().repeats).toEqual({ ...weekly, until: null });
+  });
+
+  it("says what a change does to an event from elsewhere", async () => {
+    await edit({ source_url: "https://tartanconnect.cmu.edu/rsvp?id=1" });
+    expect(screen.getByText(/comes from TartanConnect.*no longer updates/)).toBeInTheDocument();
+    click("Delete event");
+    expect(
+      await screen.findByText(/Delete it there too, or it will come back/),
+    ).toBeInTheDocument();
   });
 
   it("stops repeating", async () => {
@@ -413,7 +434,7 @@ describe("when followers are free", () => {
   it("is said to someone who hosts for a club, with better times to choose", async () => {
     vi.mocked(getFreeTimes).mockResolvedValue(everyoneBut(12));
     await open("Host for Social");
-    expect(await screen.findByText("38 of 50 followers are free")).toBeInTheDocument();
+    expect(await screen.findByText("About 38 of 50 followers are free")).toBeInTheDocument();
     expect(getFreeTimes).toHaveBeenCalledWith(2, "2027-01-10", 60);
     expect(button(/, 6 PM, 38 free$/)).toHaveLength(3);
 

@@ -7,13 +7,6 @@ export const listGoogleCalendars = () => apiGet<CalendarFields[]>("/google/calen
 
 export const unauthorizeGoogle = () => apiDelete("/google/unauthorize");
 
-export const fetchBulkEventsFromCalendars = async (calendarIds: string[]): Promise<GCalEvent[]> => {
-  try {
-    return await apiPost<GCalEvent[], { calendarIds: string[] }>("/google/calendar/events/bulk", {
-      calendarIds: calendarIds,
-    });
-  } catch (error) {
-    console.error("Failed to fetch events from calendars:", error);
-    throw error;
-  }
-};
+/** `failed`: how many of the calendars could not be read. */
+export const fetchGoogleEvents = (calendarIds: string[]) =>
+  apiPost<{ events: GCalEvent[]; failed: number }>("/google/calendar/events/bulk", { calendarIds });

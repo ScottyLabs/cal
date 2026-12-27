@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useSchedule } from "~/context/ScheduleContext";
 import { useAuth } from "~/context/AuthContext";
 import { useSessions } from "~/context/CalendarContext";
 import { formatBlockHours } from "../../utils/calendarUtils";
@@ -66,13 +67,17 @@ function Span({ org, upcoming }: { org: OrgSummary; upcoming: Series[] }) {
 /** What a club holds next, or what it held lately when nothing is planned. */
 export default function ComingUp({ org }: { org: OrgSummary }) {
   const [isAll, setIsAll] = useState(false);
+  const { followed } = useSchedule();
   const shown = org.upcoming.slice(0, isAll ? undefined : SHOWN);
   return (
     <>
       <Part title="Coming up">
         {shown.length === 0 && (
           <p className="text-14 leading-5 text-muted">
-            No upcoming events. Follow to get new ones on your calendar.
+            No upcoming events.
+            {!followed.has(org.org_id) &&
+              org.type !== "PERSON" &&
+              " Follow to get new ones on your calendar."}
           </p>
         )}
         <ul className="space-y-[3px]">

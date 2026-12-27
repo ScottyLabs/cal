@@ -120,10 +120,8 @@ def test_cannot_touch_someone_elses_schedule(client, world, bearer, db):
     assert resp.get_json().get("schedule_id") != sid
 
 
-def test_event_detail_admin_flag_comes_from_the_token(client, world, bearer):
+def test_an_event_is_read_as_it_is_edited_only_by_who_can(client, world, bearer):
     path = f"/api/events/{world['ev1']}?user_id={world['bob']}"
-    assert client.get(path).get_json()["user_is_admin"] is False
-    assert (
-        client.get(path, headers=bearer(**ALICE)).get_json()["user_is_admin"] is False
-    )
-    assert client.get(path, headers=bearer(**BOB)).get_json()["user_is_admin"] is True
+    assert client.get(path).status_code == 401
+    assert client.get(path, headers=bearer(**ALICE)).status_code == 403
+    assert client.get(path, headers=bearer(**BOB)).status_code == 200

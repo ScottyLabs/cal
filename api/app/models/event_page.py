@@ -24,6 +24,11 @@ MIN_COUNT = 3
 KINDS = {"COURSE": "course", "CLUB": "club", "PERSON": "person"}
 
 
+def public_source(event: Event) -> str | None:
+    """Where it comes from. The link of a calendar is only for the people who run it."""
+    return None if event.calendar_source_id else event.source_url
+
+
 def find_date(event: Event, day: date | None) -> EventOccurrence | None:
     """The one on this day, or without a day the next one, or the last if all are over. An event with one date can have moved since someone shared its day."""
     dates = sorted(event.event_occurrences, key=lambda o: (o.start_datetime, o.id))
@@ -72,8 +77,9 @@ def event_page(
     shown: EventOccurrence,
     user: User | None,
     can_edit: bool,
+    runs: bool,
 ) -> dict:
-    """`shown`: the date it is about, from find_date."""
+    """`shown`: the date it is about, from find_date. `runs`: whether they are one of its hosts, and not only a site admin."""
     now = datetime.now(timezone.utc)
     dates = _all_dates(db, event)
     day = day_of(shown.start_datetime, event.event_timezone)
@@ -90,7 +96,7 @@ def event_page(
     newcomers = count_newcomers(db, people, event.org_id, shown.start_datetime)
 
     def count(number: int) -> int | None:
-        return number if can_edit or number >= MIN_COUNT else None
+        return number if runs or number >= MIN_COUNT else None
 
     you = None
     if user:
@@ -109,7 +115,7 @@ def event_page(
             "kind": KINDS.get(host.type, "group"),
             "course_number": host.name.split(" ")[0] if host.type == "COURSE" else None,
         },
-        "source_url": event.source_url,
+        "source_url": public_source(event),
         "all_day": event.is_all_day,
         "timezone": event.event_timezone,
         "repeats": repeats,

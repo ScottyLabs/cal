@@ -1,8 +1,8 @@
 "use client";
 
 import { type FormEvent, useEffect, useState } from "react";
-import { isAxiosError } from "axios";
 import { useCalendar } from "~/context/CalendarContext";
+import { linkProblem } from "../utils/api/api";
 import { getImport, linkCalendar, previewCalendar } from "../utils/api/linkedCalendars";
 import { feedUrl } from "../utils/calendarLink";
 import type { CalendarPreview, CategoryOrg } from "../utils/types";
@@ -26,12 +26,6 @@ type Step =
 
 const count = (events: number) => `${events} ${events === 1 ? "event" : "events"}`;
 
-// The API words its 400s for people.
-const reason = (err: unknown, otherwise: string) =>
-  isAxiosError<{ error?: string }>(err) && err.response?.status === 400
-    ? (err.response.data.error ?? otherwise)
-    : otherwise;
-
 /** Copies the events of a public calendar: paste a link, see what is in it, import. */
 export default function ModalEventLink({ categories, selectedCategory, onClose }: Props) {
   const [category, setCategory] = useState(selectedCategory ?? defaultCategory(categories));
@@ -48,7 +42,7 @@ export default function ModalEventLink({ categories, selectedCategory, onClose }
     if (!category || !link.trim()) return;
     setStep({ name: "checking" });
     try {
-      const { data: found } = await previewCalendar(Number(category.org_id), calendar());
+      const found = await previewCalendar(Number(category.org_id), calendar());
       setStep(
         found.events
           ? { name: "found", found }
@@ -56,7 +50,10 @@ export default function ModalEventLink({ categories, selectedCategory, onClose }
       );
     } catch (err) {
       console.error("Failed to read the calendar:", err);
-      setStep({ name: "link", error: reason(err, "Couldn't load this calendar. Try again.") });
+      setStep({
+        name: "link",
+        error: linkProblem(err) ?? "Couldn't load this calendar. Try again.",
+      });
     }
   };
 

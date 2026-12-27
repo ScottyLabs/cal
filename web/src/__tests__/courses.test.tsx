@@ -218,7 +218,7 @@ describe("CoursesPage", () => {
     await waitFor(() => expect(numbers()).toEqual(["15-150"]));
     search("mathematics");
     expect(
-      await screen.findByText('No courses in Spring 2027 match "mathematics"'),
+      await screen.findByText('No courses in department 15 match "mathematics"'),
     ).toBeInTheDocument();
     search("");
     fireEvent.click(screen.getByRole("link", { name: "All departments" }));
