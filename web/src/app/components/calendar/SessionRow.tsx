@@ -64,7 +64,9 @@ export default function SessionRow(props: Props) {
         canGo &&
         !canceled &&
         endOf(session) > campusNow() && (
-          <span className={going && isOnDay ? "sr-only focus-within:not-sr-only" : "contents"}>
+          <span
+            className={going && isOnDay ? "sr-only has-[:focus-visible]:not-sr-only" : "contents"}
+          >
             <GoButton
               session={session}
               name={name ?? (typeof title === "string" ? title : titleOf(session))}
