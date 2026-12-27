@@ -522,12 +522,6 @@ class Event(Base):
             ondelete="CASCADE",
             name="events_agent_run_id_fkey",
         ),
-        ForeignKeyConstraint(
-            ["follows_id"],
-            ["events.id"],
-            ondelete="SET NULL",
-            name="events_follows_id_fkey",
-        ),
         CheckConstraint("kind IN ('class', 'exam', 'event')", name="events_kind_check"),
         # Dedupe SOC events only
         UniqueConstraint(
@@ -589,6 +583,8 @@ class Event(Base):
     kind: Mapped[str] = mapped_column(Text, server_default=text("'event'"))
     # When the first list was made that no longer had it. One list can be wrong, the next one decides.
     missing_since: Mapped[Optional[datetime.datetime]] = mapped_column(DateTime(True))
+    # Its link on another site that lists it too, which has it when this one drops it.
+    also_at: Mapped[Optional[str]] = mapped_column(Text)
     event_type: Mapped[Optional[str]] = mapped_column(Text)
     last_updated_at: Mapped[datetime.datetime] = mapped_column(
         DateTime(True), server_default=text("now()")
@@ -606,7 +602,7 @@ class Event(Base):
     is_listed: Mapped[bool] = mapped_column(Boolean, server_default=text("true"))
     # Which of the POSTERS the host picked. Without one it follows from the title.
     poster: Mapped[Optional[int]] = mapped_column(SmallInteger)
-    # The series that this one goes on with, since a host changed all of its later dates.
+    # The first event that this one goes on with, see models/goes_on.py. There may be no such event any more, but links to it are around.
     follows_id: Mapped[Optional[int]] = mapped_column(BigInteger, index=True)
     # In the address of the poster that the host uploaded: "1b3a2f-Xy12Ab_4", the color of its edge and a secret. Another picture has another one, so that each can be kept for good.
     picture: Mapped[Optional[str]] = mapped_column(Text)
@@ -1442,7 +1438,7 @@ class Update(Base):
     event_id: Mapped[Optional[int]] = mapped_column(BigInteger)
     # The date of the event, which it follows when that moves. Nothing for a request to host all of it.
     start_datetime: Mapped[Optional[datetime.datetime]] = mapped_column(DateTime(True))
-    # Of a canceled event, or who is asked.
+    # Who is asked.
     org_id: Mapped[Optional[int]] = mapped_column(BigInteger)
     claim_id: Mapped[Optional[int]] = mapped_column(BigInteger)
     facts: Mapped[dict] = mapped_column(JSONB, server_default=literal_column("'{}'"))

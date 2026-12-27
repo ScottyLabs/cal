@@ -187,3 +187,25 @@ def test_a_person_has_a_page_only_with_a_listed_event(api, hosted, page, edit):
     assert api("GET", path).status_code == 200
     api("DELETE", f"/events/{event_id}", BOB)
     assert api("GET", path).status_code == 404
+
+
+@pytest.mark.parametrize(
+    ("answer", "is_person"), [("POST", False), ("POST", True), ("DELETE", False)]
+)
+def test_one_answer_is_for_the_later_dates_too(api, together, page, answer, is_person):
+    event_id = together(agreed=answer == "DELETE", weekly=True)
+    if is_person:
+        api("PUT", f"/events/{event_id}/host", BOB, andrew_id="alice")
+    later = api(
+        "PATCH",
+        f"/events/{event_id}",
+        BOB,
+        title="Ball",
+        dates={"from": (DAY + WEEK).isoformat(), "only": False},
+    ).json["id"]
+    asked = [row["title"] for row in api("GET", "/me/updates", ALICE).json["updates"]]
+    assert asked == (["Gala", "Ball"] if answer == "POST" else [])
+    assert api(answer, f"/events/{event_id}/host", ALICE).status_code == 204
+    is_held = [page(id_)["cohost"] is not None for id_ in (event_id, later)]
+    assert is_held == [answer == "POST"] * 2
+    assert api("GET", "/me/updates", ALICE).json["updates"] == []

@@ -9,10 +9,11 @@ from app.models.models import (
     GoingDate,
     GoingTitle,
     Organization,
+    Update,
     UserSavedEvent,
 )
 from app.utils.date import DEFAULT_TZ, infer_semester_from_datetime
-from scraper import tartanconnect
+from scraper import tartanconnect, university
 from scraper.tartanconnect import Feed, Post, group_url
 
 NOON = datetime.now(DEFAULT_TZ).replace(hour=12, minute=0, second=0, microsecond=0)
@@ -156,6 +157,17 @@ def test_an_event_is_gone_when_two_feeds_lack_it(db, run, stored):
     assert ids() == {link(1), link(4)}
 
 
+def test_an_edited_event_that_was_missing_once_is_back(db, run, stored):
+    others = [listing(2, days=8)]
+    run(listing(1), *others)
+    stored(1).user_edited = [1]
+    db.flush()
+    run(*others, made=1)
+    run(listing(1), *others, made=2)
+    run(*others, made=3)
+    assert stored(1)
+
+
 def test_a_sale_that_is_on_goes_once_it_is_known_to_be_none(db, run, stored, go):
     run(listing(1, "Merch", days=-1), listing(2, "Show", days=-1))
     db.query(EventOccurrence).update({"end_datetime": NOON + timedelta(days=90)})
@@ -198,6 +210,65 @@ def test_who_goes_every_time_still_goes_to_a_date_that_gets_a_title_of_its_own(
 
     saved = db.query(UserSavedEvent.user_id, UserSavedEvent.event_id).all()
     assert saved == [(student.id, event.id)]
+
+
+@pytest.fixture
+def campus(db, agent_run):
+    """The calendar of the university, which is better than TartanConnect. It lists the same event under a longer name."""
+
+    def campus(*days):
+        listed = [listing(1, days=30), *(listing(n, days=n) for n in days)]
+        posts = [
+            university.Post(
+                "Student Affairs",
+                f"Swing {post.title} Night" if post.id != "1" else "Concert",
+                post.start,
+                post.end,
+                post.location,
+                None,
+                f"https://events.cmu.edu/event/{post.id}",
+            )
+            for post in listed
+        ]
+        university.save(db, agent_run("university"), posts)
+        db.expire_all()
+
+    return campus
+
+
+def test_who_goes_every_time_goes_to_the_date_that_a_better_site_has(
+    db, run, stored, campus, student
+):
+    weeks = [listing(n, "Swing Night", days=n) for n in (7, 14, 21)]
+    run(*weeks)
+    org_id = stored(7).org_id
+    db.add(GoingTitle(user_id=student.id, org_id=org_id, title="Swing Night"))
+    db.flush()
+    campus(14)
+    [saved] = db.query(UserSavedEvent)
+    there = db.get_one(Event, saved.event_id)
+    assert there.title == "Swing Practice Night"
+
+    # That site takes it down, and the club still has it.
+    campus()
+    run(*weeks, made=1)
+    assert stored(14).id == there.id
+    assert {event.title for event in db.query(Event)} == {"Concert", "Swing Night"}
+    assert db.query(Cancellation).count() == db.query(Update).count() == 0
+
+
+def test_an_event_that_is_run_here_stays_whoever_else_lists_it(
+    db, run, stored, campus, go, goes_to
+):
+    run(listing(14, "Swing Night", days=14))
+    event = stored(14)
+    # Nobody edited what TartanConnect says.
+    event.guest_list, event.spots = True, 1
+    id = go(event)
+    campus(14)
+    run(listing(14, "Swing Night", days=14), made=1)
+    assert stored(14).id == id and goes_to() == {id}
+    assert db.query(Event).count() == 2
 
 
 @pytest.fixture

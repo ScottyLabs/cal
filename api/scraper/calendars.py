@@ -106,6 +106,10 @@ def save(name: str, db: Session, run: AgentRun, entries: list[ical.Entry]) -> No
             for entry in entries
         ],
         Event.source_url.startswith(calendar.site),
-        (lambda event: event.ical_uid, identity),
+        (
+            lambda event: event.ical_uid,
+            identity,
+            lambda event: (event.source_url, event.start_datetime),
+        ),
         rank=rank(calendar.site),
     )

@@ -36,8 +36,8 @@ uv run python -m scraper classes              # change it
 - If many events are missing at once, the list is taken for incomplete and none are deleted.
 - The feed of TartanConnect can be days old, and lacks some events that are still on. An event is deleted when two different feeds in a row lack it (`missing_since`).
 - `robots.txt` of TartanConnect disallows `/mobile_ws/` and `/upload/`. The scraper reads neither. The addresses of logos, which are under `/upload/`, are on the list of groups, and the browser of each visitor loads the picture from there.
-- What two sources have is shown once (`rank.py`): that of https://events.cmu.edu before that of TartanConnect, and both before the iCal feeds. Who goes to the one that is left out goes to the other.
-- Fees, holds, sales, deadlines and registrations are left out (`is_event()` in `text.py`), and what the university marks as only for staff or applicants.
+- What two sources have is shown once (`rank.py`): that of https://events.cmu.edu before that of TartanConnect, and both before the iCal feeds. Who goes to the one that is left out goes to the other. One that a host edited or takes sign-ups for comes before all of them. When a site drops an event that another still lists, it goes on as that of the other (`also_at`).
+- Fees, holds, sales, deadlines and registrations are left out (`is_event()` in `text.py`), on TartanConnect also when they have begun, and what the university marks as only for staff or applicants.
 - An event whose source gives no end is stored with its start as the end, and shown without one.
 - Where a source hides the place or has none, `app/services/place_in_text.py` looks for one in the title and the description. It is stored apart, in `place_in_text`, and the website marks it "From the description". It finds nothing when the text names two places or somebody's home.
 - Descriptions lose the sentences with the link or the password of an online meeting (`clean()` in `text.py`).

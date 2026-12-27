@@ -241,6 +241,18 @@ def _mark_moved(
             row["moved_message"] = message or date_.moved_message
 
 
+def move_to_clock(db, event: Event, zone: str) -> None:
+    """Call it before the event gets another timezone: the days of the answers are on its clock."""
+    days = {
+        day_of(date_.start_datetime, event.event_timezone): day_of(
+            date_.start_datetime, zone
+        )
+        for date_ in event.event_occurrences
+    }
+    answers = db.query(GoingDate).filter_by(event_id=event.id)
+    _set_days(db, {answer: days.get(answer.day, answer.day) for answer in answers})
+
+
 def _move_answers(
     db,
     event: Event,
@@ -260,20 +272,19 @@ def _move_answers(
         # What was said about an event with one date is true on any day.
         if repeated:
             [day] = {day_of(row["start_datetime"], zone) for row in new}
-            for answer in answers:
-                if days.get(answer.day) == day:
-                    _set_day(db, answer, day)
-                else:
-                    db.delete(answer)
+            _set_days(db, {a: day if days.get(a.day) == day else None for a in answers})
         return
     if repeated:
-        for answer in answers:
-            _set_day(db, answer, days.get(answer.day, answer.day))
+        # An answer about a date that was canceled is there in case that comes back, but not for another one that moves there.
+        moved = {new_day for day, new_day in days.items() if day != new_day}
+        _set_days(
+            db,
+            {a: days.get(a.day, None if a.day in moved else a.day) for a in answers},
+        )
         return
     day = next(iter(days.values()))
     said = {answer.user_id for answer in answers}
-    for answer in answers:
-        _set_day(db, answer, day)
+    _set_days(db, dict.fromkeys(answers, day))
     for saved in db.query(UserSavedEvent).filter_by(event_id=event.id):
         if saved.user_id not in said:
             db.add(
@@ -299,13 +310,13 @@ def _moved(old: set[date], new: set[date]) -> dict[date, date]:
     return left
 
 
-def _set_day(db, answer: GoingDate, day: date) -> None:
-    """In place of the row, because the day is in its key and others move at the same time."""
-    if answer.day == day:
-        return
-    db.delete(answer)
+def _set_days(db, days: dict[GoingDate, date | None]) -> None:
+    """The new day of each answer, or None if it is about nothing any more. All leave their day first, because it is in the key and they can trade places."""
+    changed = {answer: day for answer, day in days.items() if answer.day != day}
+    for answer in changed:
+        db.delete(answer)
     db.flush()
-    db.merge(
+    db.add_all(
         GoingDate(
             user_id=answer.user_id,
             event_id=answer.event_id,
@@ -313,7 +324,10 @@ def _set_day(db, answer: GoingDate, day: date) -> None:
             going=answer.going,
             answered_at=answer.answered_at,
         )
+        for answer, day in changed.items()
+        if day
     )
+    db.flush()
 
 
 def occurrences_of(event: Event, now: datetime) -> list[dict]:

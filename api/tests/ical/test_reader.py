@@ -6,7 +6,14 @@ from zoneinfo import ZoneInfo
 import pytest
 
 from app.errors.ical import ICalFetchError
-from app.models.models import Event, EventOccurrence, UserSavedEvent
+from app.models.models import (
+    Cancellation,
+    Event,
+    EventOccurrence,
+    GoingDate,
+    Update,
+    UserSavedEvent,
+)
 from app.services import ical
 
 NY = ZoneInfo("America/New_York")
@@ -62,6 +69,43 @@ def test_an_event_that_stops_repeating_has_one_date(link, dates):
         == 5
     )
     assert dates(link(calendar(event("a", TODAY)))["a"]) == [TODAY]
+
+
+@pytest.mark.parametrize("uid", ["a_R{}@google.com", "a_R{}Z@google.com", "b"])
+def test_this_and_following_events(db, link, user_factory, uid):
+    """The rest of a series is an event of its own then, but not to those who go."""
+    days = [TODAY + timedelta(days=1, weeks=n) for n in range(6)]
+    rule = "RRULE:FREQ=WEEKLY;COUNT={}"
+    first = link(calendar(event("a@google.com", days[0], rule.format(6), title="GBM")))
+    event_id, user = first["a@google.com"].id, user_factory().id
+    db.add(UserSavedEvent(user_id=user, event_id=event_id))
+    day = days[4].date()
+    db.add(GoingDate(user_id=user, event_id=event_id, day=day, going=False))
+    db.flush()
+    new = uid.format(stamp(days[2]))
+    # Only Google says what it was when the time is another one too.
+    start = days[2] + timedelta(hours=new != "b")
+    text = calendar(
+        event("a@google.com", days[0], rule.format(2), title="GBM"),
+        event(new, start, rule.format(4), "LOCATION:DH 1212", title="GBM"),
+    )
+    later = link(text)[new]
+    db.flush()
+    assert {saved.event_id for saved in db.query(UserSavedEvent)} == {
+        event_id,
+        later.id,
+    }
+    assert db.query(GoingDate).one().event_id == later.id
+    assert [update.kind for update in db.query(Update)] == ["moved"] * (new != "b")
+    assert (later.follows_id, db.query(Cancellation).count()) == (event_id, 0)
+
+    if new == "b":
+        return
+    # What someone changed here stays as it is, and is not there twice.
+    db.get_one(Event, later.id).user_edited = [user]
+    db.flush()
+    third = event(f"a_R{stamp(days[4])}@google.com", days[4], title="GBM")
+    assert len(link(text.replace("END:VCALENDAR", f"{third}\nEND:VCALENDAR"))) == 2
 
 
 def test_reading_the_same_again_writes_nothing(db, link):

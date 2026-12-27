@@ -9,6 +9,7 @@ from sqlalchemy import and_, exists, or_, select
 from app.api.events import find_edited
 from app.api.organizations import find_org
 from app.api.request import body
+from app.models.goes_on import family
 from app.models.going import day_of
 from app.models.limits import HOSTS_ASKED_A_DAY, count_action
 from app.models.models import (
@@ -90,13 +91,21 @@ def _find_second(db, event_id: int) -> EventHost:
     return second
 
 
+def _and_later(db, second: EventHost) -> list[EventHost]:
+    """The same host of each series that goes on with the event: one answer is for all of them."""
+    hosts = [event.second for event in family(db, second.event)]
+    who = second.org_id, second.andrew_id
+    return [host for host in hosts if host and (host.org_id, host.andrew_id) == who]
+
+
 @hosts_bp.post("/events/<int:event_id>/host")
 def agree(event_id: int):
     db = g.db
     second = _find_second(db, event_id)
     if not can_answer_for(db, second):
         abort(403)
-    _agree(db, second)
+    for each in _and_later(db, second):
+        _agree(db, each)
     if second.org_id == second.event.org_id:
         abort(409, "This is the host of the event already")
     db.commit()
@@ -110,7 +119,8 @@ def leave(event_id: int):
     second = _find_second(db, event_id)
     if not can_answer_for(db, second) and not can_edit_event(db, second.event):
         abort(403)
-    db.delete(second)
+    for each in _and_later(db, second):
+        db.delete(each)
     db.commit()
     return "", 204
 
