@@ -19,6 +19,10 @@ Events that you post on TartanConnect show up by themselves within a day. For ev
 
 Post an event in one place only. An event on TartanConnect that is also in a linked calendar can show up twice.
 
+## For courses
+
+Course staff get access the same way, from the page of the course. Then select **Link calendar** and paste the page that lists your office hours, or the calendar you keep them in. Check the times and import them. When you change the page, CMU Cal follows within a few hours, also next semester. Office hours are left out on days without classes.
+
 ## Share the work
 
 Under **People**, add others by their Andrew ID. A **manager** can edit events and linked calendars. An **admin** can also add people and delete the page. Before you graduate, make the next president an admin.

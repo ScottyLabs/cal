@@ -123,6 +123,7 @@ def test_only_what_is_over_for_a_year_is_too_old(link):
         "events": 1,
         "too_old": 2,
         "unreadable": 0,
+        "lines": (),
         "titles": ["STILL"],
     }
     assert link(text).keys() == {"still"}
@@ -276,3 +277,18 @@ def test_an_event_without_a_title_or_place(link):
 def test_what_is_not_a_calendar(text):
     with pytest.raises(ICalFetchError, match="isn't a calendar"):
         ical.read(text)
+
+
+def test_a_series_that_ended_long_ago_is_over():
+    """Also one that ends after a number of times, or with an old extra date."""
+    long_ago = TODAY - timedelta(days=800)
+    feed = ical.read(
+        calendar(
+            event("counted", long_ago, "RRULE:FREQ=WEEKLY;COUNT=10"),
+            event("extra", long_ago, "RDATE;TZID=America/New_York:" + stamp(long_ago)),
+            event("many", long_ago, "RRULE:FREQ=WEEKLY;COUNT=300"),
+            event("endless", long_ago, "RRULE:FREQ=WEEKLY"),
+        )
+    )
+    assert feed.too_old == {"counted", "extra"}
+    assert {entry.uid for entry in feed.entries} == {"many", "endless"}

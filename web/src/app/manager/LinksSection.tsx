@@ -34,7 +34,11 @@ export default function LinksSection({
   return (
     <Section
       title="Linked calendars"
-      hint="Import events from Google Calendar, Outlook or any .ics link. Syncs every few hours."
+      hint={
+        org.type === "COURSE"
+          ? "Import office hours from your course website, or events from a calendar. Syncs every few hours."
+          : "Import events from Google Calendar, Outlook or any .ics link. Syncs every few hours."
+      }
       action={
         onAdd && (
           <Button size="sm" onClick={onAdd}>
