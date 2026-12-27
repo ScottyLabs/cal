@@ -13,6 +13,7 @@ import { getMyOrganizations, getOrgSummary } from "../utils/api/organizations";
 import type { Org } from "../utils/types";
 import ClubList from "./ClubList";
 import ClubManager, { ClubSkeleton } from "./ClubManager";
+import FeedbackList from "./FeedbackList";
 import Requests from "./Requests";
 
 export default function ManagerPage() {
@@ -92,6 +93,7 @@ export default function ManagerPage() {
           }}
         />
       )}
+      {!isDetail && dbUser?.is_site_admin && <FeedbackList />}
       <div className={hasList ? "md:grid md:grid-cols-[220px_minmax(0,1fr)] md:gap-11" : ""}>
         {hasList && !isDetail && <ClubList clubs={clubs} selectedId={club?.id} />}
         {(!hasList || !isMobile || isDetail) && (

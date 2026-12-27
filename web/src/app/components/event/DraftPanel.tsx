@@ -6,9 +6,10 @@ import { useRouter } from "next/navigation";
 import { useCalendar } from "~/context/CalendarContext";
 import { useDraft } from "~/context/DraftContext";
 import { useSchedule } from "~/context/ScheduleContext";
+import { useToast } from "~/context/ToastContext";
 import type { EventType } from "../../types/EventType";
 import { ApiError } from "../../utils/api/api";
-import { createEvent, deleteEvent, updateEvent } from "../../utils/api/events";
+import { createEvent, deleteEvent, savePicture, updateEvent } from "../../utils/api/events";
 import { fromKey } from "../../utils/days";
 import { sourceOf } from "../../utils/event";
 import { check, type Draft, isTimed, posterOf, toCreate, toUpdate } from "../../utils/draft";
@@ -19,13 +20,13 @@ import Button from "../ui/Button";
 import Icon from "../ui/Icon";
 import { MAIN } from "./Answer";
 import DraftFollowers from "./DraftFollowers";
-import DraftHosts, { HostName } from "./DraftHosts";
+import DraftHosts, { CategoryChoice, HostName } from "./DraftHosts";
 import DraftOptions from "./DraftOptions";
 import DraftWhen from "./DraftWhen";
 import { LINK } from "./Host";
 import Poster from "./Poster";
 import PosterMark from "./PosterMark";
-import ScanFlyer from "./ScanFlyer";
+import UploadPoster from "./UploadPoster";
 
 const EXISTS = "This event already exists, with the same name, time and location.";
 
@@ -93,6 +94,7 @@ function DraftForm({ draft, first, event }: FormProps) {
   const { change, done, block, freeTimes } = useDraft();
   const { refresh, goTo } = useCalendar();
   const { clubs } = useSchedule();
+  const toast = useToast();
   const router = useRouter();
   const form = useRef<HTMLFormElement>(null);
   const [showErrors, setShowErrors] = useState(false);
@@ -122,6 +124,13 @@ function DraftForm({ draft, first, event }: FormProps) {
     try {
       const id = event?.id ?? (await createEvent(toCreate(draft))).event_id;
       if (event) await updateEvent(id, toUpdate(draft, first));
+      if ((draft.picture ?? null) !== (first.picture ?? null)) {
+        // The event itself is saved by now.
+        await savePicture(id, draft.picture ?? null).catch((error) => {
+          console.error("Failed to save the poster", error);
+          toast({ message: "Couldn't upload your poster. Edit the event to try again." });
+        });
+      }
       done();
       refresh();
       const repeats = draft.repeat?.choice !== "none";
@@ -138,7 +147,9 @@ function DraftForm({ draft, first, event }: FormProps) {
 
   // Until it has a time, its poster keeps the one that it began with.
   const poster = posterOf(
-    isTimed(draft) ? draft : { ...first, title: draft.title, poster: draft.poster },
+    isTimed(draft)
+      ? draft
+      : { ...first, title: draft.title, poster: draft.poster, picture: draft.picture },
   );
 
   return (
@@ -155,14 +166,16 @@ function DraftForm({ draft, first, event }: FormProps) {
           />
         </div>
         <div className="flex min-w-0 flex-col items-start gap-2">
+          <UploadPoster draft={draft} isNew={isNew} />
           <Button
             variant="outline"
             className="whitespace-nowrap"
-            onClick={() => change({ poster: anotherPoster(poster) })}
+            onClick={() =>
+              change(draft.picture ? { picture: null } : { poster: anotherPoster(poster) })
+            }
           >
-            Shuffle poster
+            {draft.picture ? "Remove poster" : "Shuffle poster"}
           </Button>
-          {isNew && <ScanFlyer draft={draft} />}
         </div>
       </div>
       <textarea
@@ -188,9 +201,15 @@ function DraftForm({ draft, first, event }: FormProps) {
         <DraftHosts value={draft.category} onChange={(category) => change({ category })} />
       ) : (
         host && (
-          <p className="flex h-[30px] items-center gap-[7px] pt-1.5 font-semibold">
-            <HostName {...host} />
-          </p>
+          <>
+            <p className="flex h-[30px] items-center gap-[7px] pt-1.5 font-semibold">
+              <HostName {...host} />
+            </p>
+            <CategoryChoice
+              value={draft.category?.id ?? Number(event.category_id)}
+              onChange={(category) => change({ category })}
+            />
+          </>
         )
       )}
       {event?.recurrence_rule && <p className="mt-2 text-muted">Changes apply to every date.</p>}

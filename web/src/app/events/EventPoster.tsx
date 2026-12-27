@@ -1,6 +1,7 @@
 import OpenLink from "@components/OpenLink";
 import { ClubLogo } from "@components/host/HostMark";
 import Poster from "@components/event/Poster";
+import PosterText from "@components/event/PosterText";
 import { posterOf } from "@components/event/times";
 import { formatBlockHours, formatDay } from "../utils/calendarUtils";
 import { openOf } from "../utils/open";
@@ -23,11 +24,16 @@ export default function EventPoster({ session, overlap }: Listed) {
           event={posterOf(session)}
           mark={<ClubLogo id={host_id} name={host} logo={logo} size={25} />}
         />
-        <span className="mt-[7px] block break-words text-13 leading-4 text-muted">
-          <span className="sr-only">
-            {title}, {formatDay(start)}
-            {isTimed && `, ${formatBlockHours(start, end)}`},{" "}
-          </span>
+        {session.picture && <PosterText session={session} />}
+        <span
+          className={`block break-words text-13 leading-4 text-muted ${session.picture ? "" : "mt-[7px]"}`}
+        >
+          {!session.picture && (
+            <span className="sr-only">
+              {title}, {formatDay(start)}
+              {isTimed && `, ${formatBlockHours(start, end)}`},{" "}
+            </span>
+          )}
           {session.going && <Going />}
           {host}
           {lastDay && <span className="block">Until {lastDay}</span>}

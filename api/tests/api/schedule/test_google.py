@@ -17,7 +17,6 @@ from app.models.models import (
     GoingTitle,
     Organization,
     RecurrenceExdate,
-    Schedule,
     SyncedEvent,
     User,
     UserSavedEvent,
@@ -52,12 +51,10 @@ def sync(client, google, bearer, db):
     """Syncs and answers (added, updated, removed)."""
     connect(client)
 
-    def post(schedule_id=None, status=200, changed=False):
+    def post(status=200):
         db.commit()
         response = client.post(
             "/api/google/sync",
-            json={"changed": changed}
-            | ({"schedule_id": schedule_id} if schedule_id else {}),
             headers=bearer(**ALICE),
         )
         assert response.status_code == status, response.get_json()
@@ -149,12 +146,12 @@ def test_sections_are_synced_and_follow_the_choice(
     schedule_id = schedule(org)
     choose(schedule_id, org, "A")
 
-    assert sync(schedule_id) == (2, 0, 0)
+    assert sync() == (2, 0, 0)
     assert {e["summary"] for e in google.events} == {"15-122 Lec 1", "15-122 A"}
     assert all(e["recurrence"][0].endswith("BYDAY=TU") for e in google.events)
 
     choose(schedule_id, org, "B")
-    assert sync(schedule_id) == (1, 0, 1)
+    assert sync() == (1, 0, 1)
     assert {e["summary"] for e in google.events} == {"15-122 Lec 1", "15-122 B"}
 
 
@@ -466,24 +463,18 @@ def test_an_early_copy_of_a_deleted_event_is_removed(
     assert google.events == []
 
 
-def test_google_has_the_schedule_that_was_changed_last(
+def test_google_has_the_schedule_of_this_semester(
     add_course, build, schedule, choose, sync, google, db
 ):
     org = add_course("A", "B")
     for event in db.query(Event).all():
         build(event)
-    fall, spring = schedule(org), schedule(org)
-    choose(fall, org, "A")
-    choose(spring, org, "B")
+    now, other = schedule(org), schedule(org)
+    choose(now, org, "A")
+    choose(other, org, "B")
 
-    assert sync(fall) == (1, 0, 0)
-    # Only looked at.
-    assert sync(spring) == (0, 0, 0)
-    assert sync(spring, changed=True) == (1, 0, 1)
-    assert sync(fall) == (0, 0, 0)
-
-    db.query(Schedule).filter_by(id=spring).delete()
-    assert sync(fall) == (1, 0, 1)
+    assert sync() == (1, 0, 0)
+    assert {e["summary"] for e in google.events} == {"15-122 A"}
 
 
 def test_a_calendar_that_is_switched_off_leaves_google(

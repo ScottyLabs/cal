@@ -15,3 +15,9 @@ def topics_of(description: str | None, source_url: str | None, host: str) -> lis
         last = description.split("\n")[-1]
         return [] if last.endswith(".") else last.split(", ")
     return HOSTS.get(host, [])
+
+
+def is_for_everyone(description: str | None) -> bool:
+    """TartanConnect says of an event whether one has to be a member, see describe()."""
+    first = (description or "").split("\n")[0]
+    return "No membership required." in first or first == "Open to everyone."

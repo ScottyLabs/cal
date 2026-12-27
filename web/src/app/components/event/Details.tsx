@@ -53,6 +53,7 @@ function Links({ event: { session, page, isHosting }, size }: Props) {
           {page.source_url!.includes("tartanconnect") ? "View on TartanConnect" : "View original"}
         </a>
       )}
+      {page.is_linked && <span className="text-faint">From a linked calendar</span>}
       {size === "panel" && !isHosting && (
         <button type="button" className={LINK} onClick={share}>
           {label}
@@ -108,7 +109,7 @@ export default function Details({ event, size }: Props) {
           sessions={sessions}
           page={page}
           isHosting={isHosting}
-          withTime={!isPage}
+          isPage={isPage}
         />
       </div>
       {isHosting ? <HostActions event={event} /> : !isOver && <Answer session={session} />}

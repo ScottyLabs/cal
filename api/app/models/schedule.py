@@ -1,16 +1,86 @@
+from datetime import datetime, timedelta, timezone
+
 from sqlalchemy.orm import selectinload
 
 from app.models.models import Schedule, ScheduleOrg, User
+from app.utils.date import DEFAULT_TZ
+from scraper.semester import upcoming_term
+
+# People choose courses for the next semester from its registration on.
+REGISTRATION = timedelta(days=60)
+# From the last class to the last exam.
+FINALS = timedelta(days=14)
+
+
+def term_name(semester: str) -> str:
+    """ "Spring 2027" for "Spring_27"."""
+    return semester.replace("_", " 20")
+
+
+def this_semester() -> str:
+    """The one that is on, until its finals are over, and then the next one."""
+    today = datetime.now(DEFAULT_TZ).date()
+    return upcoming_term(today - FINALS).replace(" 20", "_")
+
+
+def _goes_on(link: ScheduleOrg, semester: str) -> bool:
+    """Clubs do. A course does when a section was chosen for this semester, or when it was followed since registration and none was chosen for another."""
+    if link.org.type != "COURSE":
+        return True
+    if link.sections:
+        return bool(link.sections.get(semester))
+    return link.created_at > datetime.now(timezone.utc) - REGISTRATION
+
+
+def _mine(db, user: User):
+    return (
+        db.query(Schedule)
+        .filter(Schedule.user_id == user.id, Schedule.semester.isnot(None))
+        .order_by(Schedule.id.desc())
+        .options(selectinload(Schedule.schedule_orgs).joinedload(ScheduleOrg.org))
+    )
 
 
 def find_schedule(db, user: User, schedule_id: int | None = None) -> Schedule | None:
-    """One of the person's schedules, or their first."""
-    schedules = (
-        db.query(Schedule)
-        .filter(Schedule.user_id == user.id)
-        .order_by(Schedule.id)
-        .options(selectinload(Schedule.schedule_orgs).joinedload(ScheduleOrg.org))
-    )
+    """One of the person's schedules, or their newest."""
+    schedules = _mine(db, user)
     if schedule_id is not None:
         schedules = schedules.filter(Schedule.id == schedule_id)
     return schedules.first()
+
+
+def list_schedules(db, user: User) -> list[Schedule]:
+    """Newest first"""
+    return _mine(db, user).all()
+
+
+def current_schedule(db, user: User) -> tuple[Schedule, bool]:
+    """That of this semester, and whether it is new. It is made when it is first asked for: with what goes on from the one before."""
+    semester = this_semester()
+    of_now = _mine(db, user).filter(Schedule.semester == semester)
+    if schedule := of_now.first():
+        return schedule, False
+    # Two tabs can both ask for it.
+    db.get(User, user.id, with_for_update=True)
+    if schedule := of_now.first():
+        return schedule, False
+
+    before = find_schedule(db, user)
+    schedule = Schedule(
+        user_id=user.id, semester=semester, name=term_name(semester), schedule_orgs=[]
+    )
+    db.add(schedule)
+    db.flush()
+    if before:
+        schedule.schedule_orgs = [
+            ScheduleOrg(org_id=link.org_id, sections=link.sections)
+            for link in before.schedule_orgs
+            if _goes_on(link, semester)
+        ]
+        # Other calendar apps go on with it by themselves.
+        token, before.feed_token = before.feed_token, None
+        db.flush()
+        schedule.feed_token = token
+    db.commit()
+    db.expire_all()
+    return find_schedule(db, user, schedule.id) or schedule, True

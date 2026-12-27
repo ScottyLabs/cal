@@ -20,20 +20,21 @@ def managed_org_ids():
 def host_standing(db, org_id: int, source: str | None) -> dict:
     """Who keeps a host's page right, and what the caller has to do with it. `source` is where its information comes from."""
     user = current_user()
+    last = (
+        user
+        and db.execute(
+            select(Claim.status, Claim.decided_at)
+            .where(Claim.user_id == user.id, Claim.org_id == org_id)
+            .order_by(Claim.id.desc())
+            .limit(1)
+        ).first()
+    )
     return {
         "managed": db.scalar(
             select(exists(managed_org_ids().where(Admin.org_id == org_id)))
         ),
         "source": source,
         "yours": org_admin_record(db, org_id) is not None,
-        "claimed": user is not None
-        and db.scalar(
-            select(
-                exists().where(
-                    Claim.user_id == user.id,
-                    Claim.org_id == org_id,
-                    Claim.status == "pending",
-                )
-            )
-        ),
+        "claimed": bool(last and last.status == "pending"),
+        "declined": bool(last and last.status == "declined"),
     }

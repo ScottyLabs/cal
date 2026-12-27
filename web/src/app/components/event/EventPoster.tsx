@@ -4,6 +4,7 @@ import { openOf, pathOf } from "../../utils/open";
 import { hasHours, type Session, startOf } from "../../utils/session";
 import { ClubLogo } from "../host/HostMark";
 import Poster from "./Poster";
+import PosterText from "./PosterText";
 import { posterOf } from "./times";
 
 type Props = {
@@ -29,6 +30,7 @@ export default function EventPoster({ session, withHost = false }: Props) {
         mark={<ClubLogo id={host_id} name={host} logo={logo} size={26} />}
         className="transition-transform duration-200 group-hover:-translate-y-[3px]"
       />
+      {session.picture && <PosterText session={session} />}
       {withHost && <span className="mt-[7px] block truncate text-13 text-muted">{host}</span>}
     </Link>
   );

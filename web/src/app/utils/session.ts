@@ -36,6 +36,9 @@ export type Session = {
   guest_list?: boolean;
   /** See PosterEvent. */
   poster?: number | null;
+  picture?: string | null;
+  /** When it would have been, for people who knew that. */
+  moved_from?: string | null;
   /** Of a class: "Lec 1" or "A". */
   section?: string;
   semester?: string;

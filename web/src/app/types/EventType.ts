@@ -18,6 +18,7 @@ export type EventType = {
   event_type?: string;
   guest_list?: boolean;
   poster?: number | null;
+  picture?: string | null;
   recurrence_rule?: RecurrenceRule | null; // these two only from fetchEvent
   calendar_source_id?: number | null;
 };

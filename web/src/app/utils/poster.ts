@@ -6,7 +6,16 @@ export type PosterEvent = {
   allDay: boolean;
   /** The one that the host picked, below POSTERS. Without one it follows from the title. */
   poster?: number | null;
+  /** The one that the host uploaded: where the API has it, or itself as a data URL while it is not saved. */
+  picture?: string | null;
 };
+
+/** The flat ink around a picture: the color of its edge, which the API and a data URL both name. */
+export const paperOf = (picture: string) =>
+  `#${/(?:paper=|\/)([0-9a-f]{6})/.exec(picture.slice(0, 60))?.[1] ?? "16171a"}`;
+
+export const pictureUrl = (picture: string) =>
+  picture.startsWith("data:") ? picture : `${process.env.NEXT_PUBLIC_API_URL}/pictures/${picture}`;
 
 export const POSTER_WIDTH = 400;
 const KINDS = ["week", "clock", "date", "sky"] as const;

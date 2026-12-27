@@ -1,7 +1,8 @@
 import { useSyncExternalStore } from "react";
 import { useAuth } from "~/context/AuthContext";
 
-const STEPS = ["courses", "clubs", "google"] as const;
+/** "term" is for someone who comes back in a new semester, and only has to add courses. */
+const STEPS = ["courses", "clubs", "google", "term"] as const;
 export type SetupStep = (typeof STEPS)[number];
 
 // Where each person of this browser is in their setup, so that it survives the trip to Google. "done" keeps it from coming back.
@@ -18,11 +19,6 @@ const subscribe = (listener: () => void) => {
 export function setSetupStep(user: string, step: SetupStep | "done") {
   localStorage.setItem(key(user), step);
   listeners.forEach((listener) => listener());
-}
-
-/** Unless this person was here before and has since deleted their last schedule. */
-export function startSetup(user: string) {
-  if (!localStorage.getItem(key(user))) setSetupStep(user, STEPS[0]);
 }
 
 /** The step to show, or null for everyone who is not setting up. */

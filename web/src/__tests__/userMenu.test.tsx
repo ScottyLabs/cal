@@ -106,8 +106,8 @@ it("says how many people wait for an answer", async () => {
       </ToastProvider>
     </ThemeProvider>,
   );
-  fireEvent.click(screen.getByRole("button", { name: "Account, 2 requests to review" }));
+  fireEvent.click(screen.getByRole("button", { name: "Account, 2 to review" }));
   expect(
-    await screen.findByRole("menuitem", { name: /^Manage clubs and courses.*2 requests/ }),
+    await screen.findByRole("menuitem", { name: /^Manage clubs and courses.*2 to review/ }),
   ).toHaveAttribute("href", "/manager");
 });

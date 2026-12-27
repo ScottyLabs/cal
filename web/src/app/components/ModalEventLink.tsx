@@ -93,7 +93,9 @@ export default function ModalEventLink({ categories, selectedCategory, isCourse,
     return () => clearInterval(timer);
   }, [step, category, refresh]);
 
-  const place = category && `${category.organization_name}, ${category.name}`;
+  const isOnly = categories.filter(({ org_id }) => org_id === category?.org_id).length === 1;
+  const place =
+    category && [category.organization_name, ...(isOnly ? [] : [category.name])].join(", ");
   const enteringLink = step.name === "link" || step.name === "checking";
   const linkError =
     step.name === "link" && showErrors

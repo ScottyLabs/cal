@@ -6,6 +6,7 @@ import { useAuth } from "~/context/AuthContext";
 import { useDraft } from "~/context/DraftContext";
 import { useIsMobile } from "../../hooks/useIsMobile";
 import { useResource } from "../../hooks/useResource";
+import { getFeedback } from "../../utils/api/feedback";
 import { getClaims } from "../../utils/api/claims";
 import { getMyOrganizations } from "../../utils/api/organizations";
 import { MenuItems } from "../ui/Menu";
@@ -17,13 +18,16 @@ type AccountContextType = {
   schedules: Schedules;
   google: ReturnType<typeof useConnectGoogle>;
   canManage: boolean;
-  /** How many people wait for an answer to run a club or course. */
+  /** How many people wait for an answer: to run a club or course, and for site admins to their feedback. */
   requests: number;
   /** After one was answered. */
   recount: () => void;
 };
 
-const loadClaims = async (key: string) => (key ? getClaims() : []);
+const WAITING = { "": [], some: [getClaims], all: [getClaims, getFeedback] };
+
+const countWaiting = async (which: string) =>
+  (await Promise.all(WAITING[which as keyof typeof WAITING].map((get) => get()))).flat().length;
 
 /** Null for someone who is not signed in. */
 const AccountContext = createContext<AccountContextType | null>(null);
@@ -35,8 +39,10 @@ export function AccountProvider({ children }: { children: ReactNode }) {
   const google = useConnectGoogle();
   const [runsSome, setRunsSome] = useState(false);
   const canManage = runsSome || dbUser?.is_site_admin === true;
-  const { data: claims, retry: recount } = useResource(loadClaims, canManage ? "claims" : "");
-  const requests = claims?.length ?? 0;
+  const { data: requests = 0, retry: recount } = useResource(
+    countWaiting,
+    dbUser?.is_site_admin ? "all" : canManage ? "some" : "",
+  );
 
   useEffect(() => {
     getMyOrganizations()
@@ -71,13 +77,13 @@ export function Account() {
   const { schedules, google, canManage, requests } = account;
   return (
     <div className="mt-auto flex items-center justify-between gap-3 pb-1.5 pt-5 text-12 text-faint">
-      {!schedules.isLoading && (
+      {schedules.term && (
         <Menu>
           <MenuButton
-            aria-label={schedules.name && `Schedule: ${schedules.name}`}
+            aria-label={`Schedule: ${schedules.term}`}
             className="min-w-0 truncate rounded hover:text-ink"
           >
-            {schedules.name ?? "Schedules"}
+            {schedules.term}
           </MenuButton>
           <MenuItems align="start">
             <div className="w-56">{schedules.items}</div>

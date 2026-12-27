@@ -1,14 +1,15 @@
 """One event: its page, and what the people who run its host do with it."""
 
 import re
+import secrets
 from datetime import date, datetime, timedelta, timezone
 from typing import Any
 
-from flask import Blueprint, abort, g, jsonify
-from sqlalchemy import or_
+from flask import Blueprint, Response, abort, g, jsonify, request
+from sqlalchemy import or_, select
 from sqlalchemy.exc import IntegrityError
 
-from app.api.request import body, day_arg
+from app.api.request import body, day_arg, for_a_while, jpeg_body
 from app.models.cancellation import find_canceled, remember_canceled
 from app.models.enums import FrequencyType
 from app.models.event_occurrence import build_occurrences
@@ -19,11 +20,13 @@ from app.models.models import (
     Category,
     Event,
     EventOccurrence,
+    EventPicture,
     Organization,
     RecurrenceRule,
     User,
 )
 from app.models.organization import default_category_id, own_host
+from app.models.picture import picture_path
 from app.models.recurrence_rule import (
     move_recurrence,
     recurrence_rule_to_dict,
@@ -69,6 +72,8 @@ MAX_AGE = timedelta(days=5 * 365)
 OWN_EVENTS_PER_DAY = 10
 # As many as the web app can draw: utils/poster.ts.
 POSTERS = 32
+# The web app makes them smaller before it sends them.
+MAX_PICTURE = 700_000
 
 
 # ---- What someone wrote
@@ -278,6 +283,7 @@ def get_event(event_id: int):
     return jsonify(
         {
             **event.as_dict(),
+            "picture": picture_path(event_id, event.picture),
             "org": event.org.name,
             "org_type": event.org.type,
             "recurrence_rule": rule and recurrence_rule_to_dict(rule),
@@ -357,6 +363,48 @@ def _find_edited(db, event_id: int, lock: bool = False) -> Event:
     if event.source_url == SOC_SOURCE_URL:
         abort(400, "Classes come from the Schedule of Classes")
     return event
+
+
+@events_bp.put("/events/<int:event_id>/picture")
+def put_picture(event_id: int):
+    """Its poster, as a JPEG in the body. `paper` is the color of its edge, for what is around it. An import leaves it alone."""
+    db = g.db
+    event = _find_edited(db, event_id)
+    paper = request.args.get("paper", "")
+    if not re.fullmatch(r"[0-9a-f]{6}", paper):
+        abort(400, "paper must be a color, like 1b3a2f")
+    jpeg = jpeg_body(MAX_PICTURE)
+    db.merge(EventPicture(event_id=event_id, jpeg=jpeg))
+    event.picture = f"{paper}-{secrets.token_urlsafe(6)}"
+    db.commit()
+    return jsonify({"picture": picture_path(event_id, event.picture)})
+
+
+@events_bp.delete("/events/<int:event_id>/picture")
+def delete_picture(event_id: int):
+    db = g.db
+    event = _find_edited(db, event_id)
+    event.picture = None
+    db.query(EventPicture).filter_by(event_id=event_id).delete()
+    db.commit()
+    return "", 204
+
+
+@events_bp.get("/pictures/<int:event_id>/<picture>")
+@public
+def get_picture(event_id: int, picture: str):
+    jpeg = g.db.scalar(
+        select(EventPicture.jpeg)
+        .join(Event, Event.id == EventPicture.event_id)
+        .where(Event.id == event_id, Event.picture == picture)
+    )
+    if not jpeg:
+        abort(404, "Picture not found")
+    response = for_a_while(Response(jpeg, mimetype="image/jpeg"), 365 * 24 * 3600)
+    # It is only ever a picture, whatever is in it.
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["Content-Security-Policy"] = "default-src 'none'"
+    return response
 
 
 def _find_shown(db, event_id: int) -> Event:

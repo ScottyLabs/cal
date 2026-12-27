@@ -30,6 +30,7 @@ export type ListedEvent = Pick<
   | "org_type"
   | "source_url"
   | "poster"
+  | "picture"
 > & { /** Of the club that holds it. */ logo?: string | null };
 
 /** An event of a search or a list, until the calendar has loaded its week and knows more. */
@@ -51,6 +52,7 @@ export function toSession(event: ListedEvent): Session {
     host: event.org ?? "",
     logo: event.logo,
     poster: event.poster,
+    picture: event.picture,
     kind: section ? "class" : isCourse ? "help" : "event",
     repeats: null,
     going: false,

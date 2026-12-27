@@ -6,9 +6,9 @@ from collections.abc import Callable
 from datetime import date
 from typing import TypeVar
 
-from flask import Blueprint, abort, g, jsonify, request
+from flask import Blueprint, abort, g, jsonify
 
-from app.api.request import one_at_a_time
+from app.api.request import jpeg_body, one_at_a_time
 from app.models.schedule import find_schedule
 from app.services import class_schedule
 from app.services.ai import Unavailable
@@ -22,7 +22,6 @@ scans_bp = Blueprint("scans", __name__)
 
 # The web app makes them smaller before it sends them.
 MAX_BYTES = 3 * 1024 * 1024
-JPEG = b"\xff\xd8\xff"
 
 # The money for this is shared by everyone. Counted by each worker, so it is a bit more than this.
 A_DAY = 20
@@ -39,11 +38,7 @@ def _count(user_id: int) -> int:
 
 def _read(reader: Callable[[bytes], T]) -> T:
     """What `reader` finds in the JPEG that is the body. It is not kept."""
-    if (request.content_length or 0) > MAX_BYTES:
-        abort(413, "The picture is too large")
-    jpeg = request.get_data(cache=False)
-    if not jpeg.startswith(JPEG):
-        abort(400, "Body must be a JPEG")
+    jpeg = jpeg_body(MAX_BYTES)
     if _count(me().id) > A_DAY:
         abort(429, f"You can scan {A_DAY} pictures a day")
     try:

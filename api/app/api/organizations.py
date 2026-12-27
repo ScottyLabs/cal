@@ -20,6 +20,7 @@ from app.models.models import (
 )
 from app.models.schedule_sections import SOC_SOURCE_URL
 from app.models.series import group_series
+from app.models.topics import is_for_everyone
 from app.utils.auth import (
     ORG_ROLES,
     can_manage_org,
@@ -153,9 +154,11 @@ def get_summary(org_id: int):
             EventOccurrence.end_datetime,
             EventOccurrence.is_all_day,
             EventOccurrence.location,
+            EventOccurrence.description,
             Event.event_timezone,
             Event.guest_list,
             Event.poster,
+            Event.picture,
             RecurrenceRule.frequency,
             RecurrenceRule.interval,
         )
@@ -183,6 +186,7 @@ def get_summary(org_id: int):
             "join_url": org.join_url,
             **host_standing(db, org_id, "TartanConnect" if on_tartanconnect else None),
             "logo": org.logo_url,
+            "is_open": any(is_for_everyone(row.description) for row in rows),
             "upcoming": upcoming,
             "past": [] if upcoming else past,
         }

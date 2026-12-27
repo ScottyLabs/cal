@@ -1,7 +1,6 @@
 """What someone follows: the courses, with their sections, and the clubs."""
 
 import secrets
-from datetime import datetime
 
 from flask import Blueprint, abort, g, jsonify, request
 from sqlalchemy.dialects.postgresql import insert
@@ -12,12 +11,15 @@ from app.models.going import (
     choose_section,
     forget_class_dates,
 )
-from app.models.models import Schedule, ScheduleOrg, User
-from app.models.schedule import find_schedule
+from app.models.models import Schedule, ScheduleOrg
+from app.models.schedule import (
+    current_schedule,
+    find_schedule,
+    list_schedules,
+    term_name,
+)
 from app.models.schedule_sections import schedule_sections
 from app.utils.auth import me
-from app.utils.date import DEFAULT_TZ
-from scraper.semester import upcoming_term
 
 schedules_bp = Blueprint("schedules", __name__)
 
@@ -30,48 +32,26 @@ def _find(db, schedule_id: int) -> Schedule:
     return schedule
 
 
-def _name() -> str:
-    name = body().get("name")
-    if not isinstance(name, str) or not name.strip():
-        abort(400, "Missing name")
-    return name.strip()
-
-
-@schedules_bp.get("/term")
-def get_term():
-    """The term a new schedule is for, as in "Spring 2027", for its name"""
-    return jsonify({"name": upcoming_term(datetime.now(DEFAULT_TZ).date())})
-
-
 @schedules_bp.get("/schedules")
 def get_schedules():
-    mine = g.db.query(Schedule).filter_by(user_id=me().id)
-    return jsonify([{"id": s.id, "name": s.name} for s in mine.order_by(Schedule.id)])
-
-
-@schedules_bp.post("/schedules")
-def create_schedule():
-    """With `first`, only for someone who has none. Two tabs can both ask for that one."""
-    db = g.db
-    name = _name()
-    if body().get("first"):
-        db.get(User, me().id, with_for_update=True)
-        if existing := find_schedule(db, me()):
-            return jsonify({"id": existing.id, "name": existing.name})
-    schedule = Schedule(user_id=me().id, name=name)
-    db.add(schedule)
-    db.commit()
-    return jsonify({"id": schedule.id, "name": schedule.name}), 201
+    """One for each semester, newest first"""
+    return jsonify(
+        [
+            {"id": s.id, "name": term_name(s.semester or "")}
+            for s in list_schedules(g.db, me())
+        ]
+    )
 
 
 @schedules_bp.get("/schedule")
 def get_schedule():
-    """The one with `schedule_id`, or else the first: the web app remembers one that can be gone."""
+    """The one with `schedule_id`, or else that of this semester. `is_new` says that it was just made."""
     db = g.db
     schedule_id = request.args.get("schedule_id", type=int)
-    schedule = find_schedule(db, me(), schedule_id) or find_schedule(db, me())
+    schedule = find_schedule(db, me(), schedule_id) if schedule_id else None
+    is_new = False
     if not schedule:
-        return jsonify({"courses": [], "clubs": []})
+        schedule, is_new = current_schedule(db, me())
     _, terms_by_org = schedule_sections(db, schedule)
     courses, clubs = [], []
     for org in (link.org for link in schedule.schedule_orgs):
@@ -80,34 +60,15 @@ def get_schedule():
             courses.append({**host, "terms": terms_by_org[org.id]})
         else:
             clubs.append({**host, "logo": org.logo_url})
-    return jsonify({"courses": courses, "clubs": clubs, "schedule_id": schedule.id})
-
-
-@schedules_bp.patch("/schedules/<int:schedule_id>")
-def rename_schedule(schedule_id: int):
-    db = g.db
-    schedule = _find(db, schedule_id)
-    schedule.name = _name()
-    db.commit()
-    return jsonify({"id": schedule.id, "name": schedule.name})
-
-
-@schedules_bp.delete("/schedules/<int:schedule_id>")
-def delete_schedule(schedule_id: int):
-    db = g.db
-    schedule = _find(db, schedule_id)
-    others = {
-        org_id
-        for (org_id,) in db.query(ScheduleOrg.org_id)
-        .join(Schedule)
-        .filter(Schedule.user_id == schedule.user_id, Schedule.id != schedule.id)
-    }
-    for link in schedule.schedule_orgs:
-        if link.org_id not in others:
-            forget_class_dates(db, schedule.user_id, link.org_id)
-    db.delete(schedule)
-    db.commit()
-    return "", 204
+    return jsonify(
+        {
+            "courses": courses,
+            "clubs": clubs,
+            "schedule_id": schedule.id,
+            "name": term_name(schedule.semester or ""),
+            "is_new": is_new,
+        }
+    )
 
 
 @schedules_bp.put("/schedules/<int:schedule_id>/organizations/<int:org_id>")

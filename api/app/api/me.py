@@ -1,10 +1,13 @@
 """The person who is signed in."""
 
+from datetime import datetime, timezone
+
 from flask import Blueprint, abort, g, jsonify
 from sqlalchemy import or_
 
 from app.api.request import body
-from app.models.models import Admin, Category, Feedback, Organization
+from app.models.models import Admin, Category, Feedback, Organization, User
+from app.models.user import name_of
 from app.utils.auth import ORG_ROLES, is_site_admin, me
 
 me_bp = Blueprint("me", __name__)
@@ -69,6 +72,45 @@ def get_my_categories():
             for category, name in rows.order_by(Organization.name, Category.id)
         ]
     )
+
+
+@me_bp.get("/feedback")
+def get_feedback():
+    """What people sent that nobody has dealt with, newest first. For site admins."""
+    if not is_site_admin():
+        abort(403)
+    rows = (
+        g.db.query(Feedback, User)
+        .join(User, User.id == Feedback.user_id)
+        .filter(Feedback.done_at.is_(None))
+        .order_by(Feedback.id.desc())
+    )
+    return jsonify(
+        [
+            {
+                "id": feedback.id,
+                "message": feedback.message,
+                "page": feedback.page,
+                "sent": feedback.created_at.isoformat(),
+                "name": name_of(user),
+                "email": user.email,
+            }
+            for feedback, user in rows
+        ]
+    )
+
+
+@me_bp.post("/feedback/<int:feedback_id>/done")
+def finish_feedback(feedback_id: int):
+    if not is_site_admin():
+        abort(403)
+    db = g.db
+    feedback = db.get(Feedback, feedback_id)
+    if not feedback:
+        abort(404, "Feedback not found")
+    feedback.done_at = datetime.now(timezone.utc)
+    db.commit()
+    return "", 204
 
 
 @me_bp.post("/feedback")

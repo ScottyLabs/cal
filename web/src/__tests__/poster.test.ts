@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { anotherPoster, posterStyle, sizeOf } from "../app/utils/poster";
+import { anotherPoster, paperOf, posterStyle, sizeOf } from "../app/utils/poster";
 
 const event = {
   title: "Board Games",
@@ -31,3 +31,9 @@ it.each([
     "xxl",
   ],
 ])("sets %s in size %s", (title, size) => expect(sizeOf(title)).toBe(size));
+
+it("puts a picture on the color of its own edge", () => {
+  expect(paperOf("190213/1b3a2f-Xy12Ab_4")).toBe("#1b3a2f");
+  expect(paperOf("data:image/jpeg;paper=fff6e0;base64,AAAA")).toBe("#fff6e0");
+  expect(paperOf("data:image/jpeg;base64,AAAA")).toBe("#16171a");
+});

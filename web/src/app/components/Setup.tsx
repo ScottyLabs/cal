@@ -32,11 +32,13 @@ const TITLES = {
   courses: "Add your courses",
   clubs: "Find your clubs",
   google: "Connect Google Calendar",
+  term: "Add your courses",
 };
 const HINTS = {
   courses: "Choose your sections to see classes on your calendar.",
   clubs: "Follow clubs to see their meetings and events.",
   google: "",
+  term: "Your clubs are still here. Choose your sections to see classes on your calendar.",
 };
 
 type CourseRowProps = { course: Course; isOpen: boolean; onToggle: () => void };
@@ -147,10 +149,10 @@ function ClubsStep() {
   );
 }
 
-/** What a new user does first, beside their calendar: courses, clubs, then Google Calendar. */
+/** What a new user does first, beside their calendar: courses, clubs, then Google Calendar. In a new semester it is only the courses. */
 export default function Setup({ step }: { step: SetupStep }) {
   const { user } = useAuth();
-  const { courses } = useSchedule();
+  const { courses, term } = useSchedule();
   const { day } = useCalendar();
   const { isGoogleConnected } = useGcalEvents();
   const show = useShowClasses();
@@ -159,8 +161,10 @@ export default function Setup({ step }: { step: SetupStep }) {
   const [openId, setOpenId] = useState<number>();
   const [isWarned, setIsWarned] = useState(false);
   const subscribe = useSubscribe();
-  const undecided = step === "courses" ? courses.filter(isUndecided) : [];
-  const open = step === "courses" && courses.find((course) => course.org_id === openId);
+  const isNewTerm = step === "term";
+  const hasCourses = step === "courses" || isNewTerm;
+  const undecided = hasCourses ? courses.filter(isUndecided) : [];
+  const open = hasCourses && courses.find((course) => course.org_id === openId);
   const index = ORDER.indexOf(step);
   useOpenHost(open ? open.org_id : undefined);
 
@@ -194,32 +198,34 @@ export default function Setup({ step }: { step: SetupStep }) {
     if (undecided.length > 0 && !isWarned) {
       setIsWarned(true);
       setOpenId(undecided[0]!.org_id);
-    } else go(ORDER[index + 1]!);
+    } else go(isNewTerm ? "done" : ORDER[index + 1]!);
   };
 
+  const addCourses = (
+    <>
+      <CourseSearch autoFocus />
+      <div className="mb-4 mt-2">
+        {courses.length === 0 && (
+          <p className="mb-2 text-muted">Or add them all from a screenshot of SIO.</p>
+        )}
+        <ScanSchedule />
+      </div>
+      <ul>
+        {/* The one just added is next to the search box. */}
+        {[...courses].reverse().map((course) => (
+          <CourseRow
+            key={course.org_id}
+            course={course}
+            isOpen={course === open}
+            onToggle={() => setOpenId(course === open ? undefined : course.org_id)}
+          />
+        ))}
+      </ul>
+    </>
+  );
   const steps: Record<SetupStep, ReactNode> = {
-    courses: (
-      <>
-        <CourseSearch autoFocus />
-        <div className="mb-4 mt-2">
-          {courses.length === 0 && (
-            <p className="mb-2 text-muted">Or add them all from a screenshot of SIO.</p>
-          )}
-          <ScanSchedule />
-        </div>
-        <ul>
-          {/* The one just added is next to the search box. */}
-          {[...courses].reverse().map((course) => (
-            <CourseRow
-              key={course.org_id}
-              course={course}
-              isOpen={course === open}
-              onToggle={() => setOpenId(course === open ? undefined : course.org_id)}
-            />
-          ))}
-        </ul>
-      </>
-    ),
+    courses: addCourses,
+    term: addCourses,
     clubs: <ClubsStep />,
     google: isGoogleConnected ? (
       <p>Google Calendar is connected.</p>
@@ -244,10 +250,10 @@ export default function Setup({ step }: { step: SetupStep }) {
     <div className="flex h-full flex-col">
       <div className="relative no-scrollbar min-h-0 flex-1 overflow-y-auto px-5 pb-5 pt-3.5 max-md:px-[18px]">
         <div className="flex h-8 items-center justify-between text-faint max-md:h-11">
-          Step {index + 1} of {ORDER.length}
+          {isNewTerm ? term : `Step ${index + 1} of ${ORDER.length}`}
           {step !== "google" && (
             <Button variant="faint" size="sm" className="-mr-[11px]" onClick={() => go("done")}>
-              Skip setup
+              {isNewTerm ? "Not now" : "Skip setup"}
             </Button>
           )}
         </div>
@@ -290,7 +296,7 @@ export default function Setup({ step }: { step: SetupStep }) {
           </>
         ) : (
           <Button variant="primary" size="lg" className="flex-1" onClick={goOn}>
-            {isWarning ? "Continue anyway" : "Next"}
+            {isWarning ? "Continue anyway" : isNewTerm ? "Done" : "Next"}
           </Button>
         )}
       </div>

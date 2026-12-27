@@ -1,10 +1,9 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import FirstSchedule from "../app/components/FirstSchedule";
 import Frame from "../app/components/frame/Frame";
 import { memory } from "../app/hooks/useRemembered";
 import { api, ApiError } from "../app/utils/api/api";
-import { createFirstSchedule, getSchedule, getTerm } from "../app/utils/api/schedules";
+import { getSchedule } from "../app/utils/api/schedules";
 import toJpeg from "../app/utils/toJpeg";
 import type { ClassSection, ClubListing, Course } from "../app/utils/types";
 import { useCalendar } from "../context/CalendarContext";
@@ -13,8 +12,6 @@ import Providers from "../app/components/frame/Providers";
 vi.mock("../app/utils/api/schedules", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   getSchedule: vi.fn(),
-  getTerm: vi.fn(),
-  createFirstSchedule: vi.fn(),
   listSchedules: () => Promise.resolve([{ id: 5, name: "Spring 2027" }]),
 }));
 
@@ -85,6 +82,8 @@ const directory = [
 ];
 
 let added: number[];
+/** The API makes the schedule of a semester when it is first asked for it. */
+let isNew: boolean;
 
 function InView() {
   const { day, host } = useCalendar();
@@ -98,7 +97,6 @@ function InView() {
 const show = () =>
   render(
     <Providers>
-      <FirstSchedule />
       <Frame>
         <InView />
       </Frame>
@@ -146,22 +144,22 @@ beforeEach(() => {
         }[path] ?? [],
     }),
   );
-  vi.mocked(getTerm).mockReset().mockResolvedValue({ name: "Spring 2027" });
-  vi.mocked(createFirstSchedule)
-    .mockReset()
-    .mockImplementation((name) => Promise.resolve({ id: 5, name }));
-  // No schedule until one is asked for by id.
+  isNew = true;
   vi.mocked(getSchedule)
     .mockReset()
-    .mockImplementation((id) =>
-      Promise.resolve({
+    .mockImplementation(() => {
+      const is_new = isNew;
+      isNew = false;
+      return Promise.resolve({
+        schedule_id: 5,
+        name: "Spring 2027",
+        is_new,
         courses: added.flatMap((org) => offered.filter(({ org_id }) => org_id === org)),
         clubs: directory
           .filter((listed) => added.includes(listed.id))
           .map(({ id: org_id, name, logo }) => ({ org_id, name, logo })),
-        ...(id && { schedule_id: Number(id) }),
-      }),
-    );
+      });
+    });
 });
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -171,7 +169,6 @@ afterEach(() => {
 const start = async () => {
   show();
   await heading("Add your courses");
-  await waitFor(() => expect(getSchedule).toHaveBeenLastCalledWith(5));
 };
 const add = async (number: string) => {
   fireEvent.change(screen.getByRole("combobox"), { target: { value: number } });
@@ -179,45 +176,33 @@ const add = async (number: string) => {
   await screen.findByRole("button", { name: `Unfollow ${number}` });
 };
 
-it("gives a new user one schedule named after the term, and starts the setup", async () => {
-  show();
-  await heading("Add your courses");
-  expect(createFirstSchedule).toHaveBeenCalledExactlyOnceWith("Spring 2027");
-});
-
 it("never shows for someone who has a schedule, even an empty one", async () => {
-  vi.mocked(getSchedule).mockResolvedValue({ courses: [], clubs: [], schedule_id: 5 });
+  isNew = false;
   show();
   await screen.findByRole("button", { name: "Schedule: Spring 2027" });
   await isOver();
-  expect(createFirstSchedule).not.toHaveBeenCalled();
 });
 
-it("makes no schedule when the current one failed to load", async () => {
-  vi.mocked(getSchedule).mockRejectedValue(new Error("500"));
-  show();
-  await waitFor(() => expect(getSchedule).toHaveBeenCalled());
-  await screen.findByRole("button", { name: "Schedules" });
-  expect(getTerm).not.toHaveBeenCalled();
-});
-
-it("leaves creating a schedule to the person when it fails", async () => {
-  vi.mocked(createFirstSchedule).mockRejectedValue(new Error("500"));
-  show();
-  await waitFor(() => expect(createFirstSchedule).toHaveBeenCalled());
-  await isOver();
-});
-
-it("stays away once skipped, even after the last schedule is deleted", async () => {
+it("stays away once skipped", async () => {
   const { unmount } = show();
   await heading("Add your courses");
   press("Skip setup");
   await isOver();
   unmount();
 
-  localStorage.removeItem("scheduleId");
   show();
-  await waitFor(() => expect(createFirstSchedule).toHaveBeenCalledTimes(2));
+  await screen.findByRole("button", { name: "Schedule: Spring 2027" });
+  await isOver();
+});
+
+it("asks someone who comes back in a new semester only for their courses", async () => {
+  added = [100];
+  show();
+  await heading("Add your courses");
+  expect(screen.queryByText(/^Step/)).not.toBeInTheDocument();
+  expect(screen.getByText(/^Your clubs are still here/)).toBeInTheDocument();
+  await add("99-101");
+  press("Done");
   await isOver();
 });
 

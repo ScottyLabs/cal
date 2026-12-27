@@ -1,7 +1,7 @@
 import pytest
 
 from app.models.models import Feedback
-from tests.api.conftest import ALICE
+from tests.api.conftest import ALICE, SITE_ADMIN
 
 URL = "/api/feedback"
 
@@ -44,3 +44,19 @@ def test_feedback_requires_a_token(client, world):
     resp = client.post(URL, json={"message": "Room is wrong", "page": "/"})
 
     assert resp.status_code == 401
+
+
+def test_site_admins_read_feedback_and_finish_it(client, world, bearer):
+    sent = {"message": "Wrong room", "page": "/events/5"}
+    client.post("/api/feedback", json=sent, headers=bearer(**ALICE))
+    assert client.get("/api/feedback", headers=bearer(**ALICE)).status_code == 403
+
+    admin = {"headers": bearer(**SITE_ADMIN)}
+    [found] = client.get("/api/feedback", **admin).get_json()
+    assert (found["message"], found["page"]) == ("Wrong room", "/events/5")
+    assert found["email"] == ALICE["email"]
+
+    path = f"/api/feedback/{found['id']}/done"
+    assert client.post(path, headers=bearer(**ALICE)).status_code == 403
+    assert client.post(path, **admin).status_code == 204
+    assert client.get("/api/feedback", **admin).get_json() == []

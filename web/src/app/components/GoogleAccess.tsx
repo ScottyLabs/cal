@@ -13,7 +13,10 @@ export default function GoogleAccess() {
         <dt className="font-semibold">Show your Google events</dt>
         <dd className="mt-0.5 text-muted">
           See events from the calendars you choose next to your classes. Only you can see them, and
-          they are never stored.
+          they are never stored.{" "}
+          <a href="/privacy" target="_blank" className="underline underline-offset-2">
+            Privacy
+          </a>
         </dd>
       </div>
     </dl>

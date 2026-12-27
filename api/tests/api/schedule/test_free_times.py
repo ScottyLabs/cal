@@ -36,7 +36,7 @@ def follow(db, club, user_factory):
         people = []
         for _ in range(n):
             user = user_factory(email=f"{id(sections)}{len(people)}@andrew.cmu.edu")
-            schedule = Schedule(user_id=user.id, name="Spring")
+            schedule = Schedule(user_id=user.id, semester="Spring_27")
             db.add(schedule)
             db.flush()
             db.add(ScheduleOrg(schedule_id=schedule.id, org_id=club.id))

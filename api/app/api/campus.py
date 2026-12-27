@@ -21,6 +21,7 @@ from app.models.models import (
     Organization,
     RecurrenceRule,
 )
+from app.models.picture import picture_path
 from app.models.schedule_sections import (
     DAYS,
     SOC_SOURCE_URL,
@@ -71,6 +72,7 @@ def campus_week():
             EventOccurrence.location,
             Event.event_timezone,
             Event.poster,
+            Event.picture,
             Organization.id.label("org_id"),
             Organization.name.label("org"),
             Organization.type.label("org_type"),
@@ -116,6 +118,7 @@ def campus_week():
                         "org_type": o.org_type,
                         "logo": o.logo_url,
                         "poster": o.poster,
+                        "picture": picture_path(o.id, o.picture),
                     }
                     for o in shown
                 ],
@@ -211,7 +214,7 @@ def counts():
 @campus_bp.get("/clubs")
 @public
 def clubs():
-    """Every club with what it is and its next event: first those with something scheduled, soonest first, then the rest by name"""
+    """Every club with what it is and its next event: first those with something scheduled, soonest first, then by name those that met in the last year, then the rest"""
     db = g.db
     now = datetime.now(timezone.utc)
     today = datetime.combine(now.astimezone(DEFAULT_TZ), time(), DEFAULT_TZ)
@@ -276,13 +279,22 @@ def clubs():
             Organization.id.in_(managed_org_ids()).label("managed"),
         ).filter(Organization.type == "CLUB")
     ]
-    found.sort(
-        key=lambda club: (
-            club["next"] is None,
-            club["next"]["start_datetime"] if club["next"] else "",
-            club["name"].casefold(),
-        )
+    last_met = dict(
+        db.query(EventOccurrence.org_id, func.max(EventOccurrence.start_datetime))
+        .filter(EventOccurrence.start_datetime < now)
+        .group_by(EventOccurrence.org_id)
+        .tuples()
     )
+
+    def order(club: dict[str, Any]) -> tuple:
+        if club["next"]:
+            return (0, club["next"]["start_datetime"], club["name"].casefold())
+        met = last_met.get(club["id"])
+        # Those that met this year come before those that may be gone.
+        is_active = met is not None and met > now - timedelta(days=365)
+        return (1 if is_active else 2, "", club["name"].casefold())
+
+    found.sort(key=order)
     return jsonify(found)
 
 

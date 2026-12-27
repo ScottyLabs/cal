@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { signInUrl } from "~/context/AuthContext";
 import { useSharedLink } from "../hooks/useSharedLink";
@@ -41,6 +42,9 @@ export default function Welcome() {
             <a href="https://scottylabs.org" className="underline underline-offset-2">
               ScottyLabs
             </a>
+            <Link href="/privacy" className="ml-4 underline underline-offset-2">
+              Privacy
+            </Link>
           </p>
         </section>
         <CampusPosters />

@@ -26,7 +26,21 @@ export const loadEvent = cache(
 );
 
 /** On the clocks where it is, because the one of the server is somewhere else. */
-export function posterOf({ title, date, all_day, timezone, poster }: EventPage): PosterEvent {
+export function posterOf({
+  title,
+  date,
+  all_day,
+  timezone,
+  poster,
+  picture,
+}: EventPage): PosterEvent {
   const there = (iso: string) => new Date(dayjs(iso).tz(timezone).format("YYYY-MM-DDTHH:mm:ss"));
-  return { title, start: there(date.start), end: there(date.end), allDay: all_day, poster };
+  return {
+    title,
+    start: there(date.start),
+    end: there(date.end),
+    allDay: all_day,
+    poster,
+    picture,
+  };
 }

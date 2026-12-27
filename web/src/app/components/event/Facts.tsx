@@ -7,7 +7,7 @@ import { endOf, type Session } from "../../utils/session";
 import Place from "../Place";
 import Icon, { type IconName } from "../ui/Icon";
 import { fitOf } from "./fit";
-import { timesOf } from "./times";
+import { movedFrom, timesOf } from "./times";
 
 export function Fact({ icon, children }: { icon: IconName; children: ReactNode }) {
   return (
@@ -30,14 +30,16 @@ type Props = {
   sessions?: Session[];
   page?: EventPage;
   isHosting: boolean;
-  /** On a page the day and time are its title. */
-  withTime: boolean;
+  /** Its title is the day and time, unless the host made the poster. */
+  isPage: boolean;
 };
 
 /** When and where, how many go, and what else the person has then. */
-export default function Facts({ session, sessions, page, isHosting, withTime }: Props) {
+export default function Facts({ session, sessions, page, isHosting, isPage }: Props) {
   const { point } = useCalendar();
   const [day, hours] = timesOf(session);
+  const withTime = !isPage || !!session.picture;
+  const moved = movedFrom(session);
   const isWeekly = session.repeats === "weekly";
   const isOver = endOf(session) < new Date();
   const isPlaceKnown = placeOf(session.location, session.campus).kind !== "unknown";
@@ -51,9 +53,15 @@ export default function Facts({ session, sessions, page, isHosting, withTime }: 
           <b className="block font-semibold text-ink">{day}</b>
           {hours}
           {isWeekly && ", every week"}
+          {moved && <span className="block text-now">{moved}</span>}
         </Fact>
       )}
-      {!withTime && isWeekly && <Fact icon="clock">Every week</Fact>}
+      {!withTime && (isWeekly || moved) && (
+        <Fact icon="clock">
+          {isWeekly && "Every week"}
+          {moved && <span className="block text-now">{moved}</span>}
+        </Fact>
+      )}
       <Fact icon="pin">
         {isPlaceKnown ? (
           <b className="font-semibold text-ink">
@@ -76,7 +84,7 @@ export default function Facts({ session, sessions, page, isHosting, withTime }: 
       )}
       {isHosting
         ? // A page has that at its top.
-          withTime && <Fact icon="fit">You're hosting</Fact>
+          !isPage && <Fact icon="fit">You're hosting</Fact>
         : fit && (
             <Fact icon="fit">
               <span

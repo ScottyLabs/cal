@@ -14,6 +14,11 @@
   @apply absolute inset-0 h-full w-full;
 }
 
+/* All of it shows, whatever its shape. */
+.poster-picture {
+  @apply absolute inset-0 h-full w-full object-contain;
+}
+
 .poster-title {
   inset: 5.5cqw 6cqw auto 6.5cqw;
   font-size: 15.5cqw;

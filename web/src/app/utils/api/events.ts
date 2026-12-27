@@ -4,6 +4,7 @@ import { EventPayloadType, CreateEventResponse, ClassPage, EventPage, GuestList 
 import { EventType } from "../../types/EventType";
 import type { ListedEvent } from "../event";
 import type { Flyer } from "../flyer";
+import { paperOf } from "../poster";
 
 export const fetchEvent = (eventId: number) => apiGet<EventType>(`/events/${eventId}`);
 
@@ -45,5 +46,14 @@ export const scanFlyer = async (jpeg: Blob) =>
 /** Only what is in it changes. */
 export const updateEvent = (eventId: number, changes: Partial<EventPayloadType>) =>
   apiPatch<EventType>(`/events/${eventId}`, changes);
+
+/** Its poster, from the draft. Null takes it away. */
+export const savePicture = async (eventId: number, picture: string | null) => {
+  const path = `/events/${eventId}/picture`;
+  if (!picture) return api.delete(path);
+  const jpeg = await (await fetch(picture)).blob();
+  const params = { paper: paperOf(picture).slice(1) };
+  return api.put(path, jpeg, { params, headers: { "Content-Type": "image/jpeg" } });
+};
 
 export const deleteEvent = (eventId: number) => apiDelete(`/events/${eventId}`);

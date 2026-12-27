@@ -1,4 +1,4 @@
-import { formatBlockHours, formatLongDay, formatStart } from "../../utils/calendarUtils";
+import { formatBlockHours, formatDay, formatLongDay, formatStart } from "../../utils/calendarUtils";
 import { zoneName } from "../../utils/dateService";
 import type { PosterEvent } from "../../utils/poster";
 import { endOf, hasHours, type Session, startOf } from "../../utils/session";
@@ -26,4 +26,14 @@ export const posterOf = (session: Session): PosterEvent => ({
   end: endOf(session),
   allDay: !hasHours(session),
   poster: session.poster,
+  picture: session.picture,
 });
+
+/** "Moved from 5 PM", or with its day when that is another one. */
+export function movedFrom(session: Session) {
+  if (!session.moved_from || endOf(session) < new Date()) return undefined;
+  const [before, start] = [new Date(session.moved_from), startOf(session)];
+  const time = hasHours(session) ? formatStart(before) : "";
+  const day = formatDay(before) === formatDay(start) ? "" : formatDay(before);
+  return `Moved from ${[day, time].filter(Boolean).join(", ")}`;
+}

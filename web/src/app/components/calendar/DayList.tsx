@@ -13,6 +13,9 @@ import type { Free } from "./free";
 import { fullName } from "./names";
 import { useZone } from "./useZone";
 
+/** Further ahead, how long it is still says nothing that its time does not. */
+const SOON = 180;
+
 export const ROWS = "relative grid grid-cols-[50px_minmax(0,1fr)] gap-y-[3px]";
 
 /** A list that points at the calendar, until it is gone. */
@@ -81,7 +84,9 @@ export default function DayList({ day, sessions }: { day: Date; sessions: Sessio
         {underWay.map(toRow)}
         {isToday && isSomething && (
           <li className="col-span-2 my-[5px] flex items-center gap-2 text-12 font-semibold leading-[14px] text-now after:h-[1.5px] after:flex-1 after:bg-now">
-            {next ? `${fullName([next.session])} in ${formatLength(next.minutes)}` : "Now"}
+            {next && next.minutes <= SOON
+              ? `${fullName([next.session])} in ${formatLength(next.minutes)}`
+              : "Now"}
           </li>
         )}
         {coming.map(toRow)}

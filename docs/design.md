@@ -80,7 +80,7 @@ Every course and club has a home, and it is the same page for both: the name as 
 
 ## Posters
 
-An event without a picture gets a poster made from its own day and time, in one of eight pairs of flat ink. There are four kinds: the week with its hours marked, a clock showing when and how long, the date, and the sky at that hour. The title is at the top, the date and time at the bottom, the host in the corner. A host cannot use a picture of their own yet.
+A host can upload a poster. It is shown whole at any shape, on flat ink in the color of its own edge, with the title and time below it. An event without one gets a poster made from its own day and time, in one of eight pairs of flat ink. There are four kinds: the week with its hours marked, a clock showing when and how long, the date, and the sky at that hour. The title is at the top, the date and time at the bottom, the host in the corner.
 
 Your own week can be a poster too (`/week`), to save and share. It has the same flat ink, and names can be turned off. Events of a personal Google Calendar are never on it.
 

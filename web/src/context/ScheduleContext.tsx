@@ -15,17 +15,18 @@ import { Course, Club } from "~/app/utils/types";
 import { chooseSection, getSchedule } from "~/app/utils/api/schedules";
 import { FollowedColors } from "~/app/hooks/useHostColor";
 import { assignOrgColors, savedColors, saveColors } from "~/app/utils/orgColors";
+import { setSetupStep } from "~/app/utils/setup";
 import { addOrgToSchedule, removeOrgFromSchedule, shortName } from "~/app/utils/api/organizations";
 
-/** What `currentScheduleId` is after the last schedule was deleted. */
-const NO_SCHEDULE = -1;
-
 type Orgs = { courses: Course[]; clubs: Club[] };
-type Loaded = Orgs & { chosenId: number | null; id: number | null };
+type Loaded = Orgs & { chosenId: number | null; id: number | null; name?: string };
 
 type ScheduleContextType = Orgs & {
   currentScheduleId: number | null;
-  setCurrentScheduleId: (id: number | null) => void;
+  /** "Spring 2027" */
+  term?: string;
+  /** Shows the schedule of another semester, until the app is opened again. */
+  setCurrentScheduleId: (id: number) => void;
   loading: boolean;
   failed: boolean;
   /** Fetches the current schedule again, showing the old one until the new one is in place. */
@@ -41,13 +42,9 @@ export const ScheduleContext = createContext<ScheduleContextType | null>(null);
 
 const NO_ORGS: Orgs = { courses: [], clubs: [] };
 
-function fetchSchedule(chosenId: number | null) {
-  const id = chosenId ?? Number(localStorage.getItem("scheduleId"));
-  return getSchedule(id || undefined);
-}
-
 export const ScheduleProvider = ({ children }: { children: ReactNode }) => {
-  const { isSignedIn, signIn } = useAuth();
+  const { user, isSignedIn, signIn } = useAuth();
+  const userId = user?.sub;
   const toast = useToast();
   const [chosenId, setChosenId] = useState<number | null>(null);
   const [loaded, setLoaded] = useState<Loaded>();
@@ -55,19 +52,18 @@ export const ScheduleProvider = ({ children }: { children: ReactNode }) => {
   // "schedule/org" of what was removed here, which `loaded` can still hold.
   const [removed, setRemoved] = useState<string[]>([]);
   const chosen = useRef<number | null>(null);
-  const shownId = useRef<number | null>(null);
   const latest = useRef<Promise<Loaded | undefined>>(undefined);
 
   const load = useCallback((): Promise<Loaded | undefined> => {
     const id = chosen.current;
     setLoadFailed(false);
-    // The one that is shown, also when another tab has gone on to another.
-    const request: Promise<Loaded | undefined> = fetchSchedule(id ?? shownId.current).then(
-      ({ courses, clubs, schedule_id }) => {
+    const request: Promise<Loaded | undefined> = getSchedule(id ?? undefined).then(
+      ({ courses, clubs, schedule_id, name, is_new }) => {
+        // Only the answer that made it says so, whether or not it is the last one.
+        if (is_new && userId) setSetupStep(userId, clubs.length > 0 ? "term" : "courses");
         // Only the last answer counts, whichever comes first.
         if (latest.current !== request) return latest.current;
-        shownId.current = schedule_id ?? null;
-        const next = { chosenId: id, id: schedule_id ?? null, courses, clubs };
+        const next = { chosenId: id, id: schedule_id ?? null, name, courses, clubs };
         setLoaded(next);
         return next;
       },
@@ -84,15 +80,15 @@ export const ScheduleProvider = ({ children }: { children: ReactNode }) => {
     );
     latest.current = request;
     return request;
-  }, [toast]);
+  }, [toast, userId]);
 
   useEffect(() => {
-    if (isSignedIn && chosenId !== NO_SCHEDULE) void load();
+    if (isSignedIn) void load();
   }, [isSignedIn, chosenId, load]);
 
   const schedule = loaded?.chosenId === chosenId ? loaded : undefined;
   const failed = loadFailed && !schedule;
-  const loading = isSignedIn && !schedule && !failed && chosenId !== NO_SCHEDULE;
+  const loading = isSignedIn && !schedule && !failed;
   const currentScheduleId = schedule ? schedule.id : chosenId;
   const { courses, clubs } = useMemo(() => {
     if (!schedule) return NO_ORGS;
@@ -100,8 +96,7 @@ export const ScheduleProvider = ({ children }: { children: ReactNode }) => {
     return { courses: schedule.courses.filter(kept), clubs: schedule.clubs.filter(kept) };
   }, [schedule, removed]);
 
-  const setCurrentScheduleId = useCallback((id: number | null) => {
-    if (id !== null) localStorage.setItem("scheduleId", String(id));
+  const setCurrentScheduleId = useCallback((id: number) => {
     chosen.current = id;
     setChosenId(id);
   }, []);
@@ -127,12 +122,7 @@ export const ScheduleProvider = ({ children }: { children: ReactNode }) => {
 
   const follow = async (orgId: number) => {
     if (!isSignedIn) return signIn();
-    if (loading || failed) return;
-    // Someone who deleted their last schedule needs a new one first.
-    if (!schedule?.id) {
-      window.dispatchEvent(new Event("createSchedule"));
-      return;
-    }
+    if (!schedule?.id) return;
     try {
       await addOrgToSchedule(schedule.id, orgId);
     } catch {
@@ -193,6 +183,7 @@ export const ScheduleProvider = ({ children }: { children: ReactNode }) => {
         courses,
         clubs,
         currentScheduleId,
+        term: schedule?.name,
         setCurrentScheduleId,
         loading,
         failed,

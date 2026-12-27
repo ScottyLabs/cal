@@ -3,7 +3,7 @@
 from collections import defaultdict
 from datetime import date, datetime, time, timedelta
 
-from sqlalchemy import or_, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session, load_only
 
 from app.models.going import EVERY_TIME, HAS_RULE, Going, day_of
@@ -31,12 +31,15 @@ MIN_FOLLOWERS = 10
 
 
 def _followers(db: Session, org_id: int) -> dict[int, Schedule]:
-    """The newest schedule of each person that has this host in it, by user id."""
+    """The newest schedule of each person who follows this host, by user id."""
+    newest = select(func.max(Schedule.id)).where(Schedule.semester.isnot(None))
     schedules = db.scalars(
         select(Schedule)
         .join(ScheduleOrg, ScheduleOrg.schedule_id == Schedule.id)
-        .where(ScheduleOrg.org_id == org_id)
-        .order_by(Schedule.id)
+        .where(
+            ScheduleOrg.org_id == org_id,
+            Schedule.id.in_(newest.group_by(Schedule.user_id)),
+        )
     )
     return {schedule.user_id: schedule for schedule in schedules}
 

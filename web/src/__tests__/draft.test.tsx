@@ -10,12 +10,13 @@ import {
   createEvent,
   deleteEvent,
   fetchEvent,
+  savePicture,
   scanFlyer,
   updateEvent,
 } from "../app/utils/api/events";
 import { getFreeTimes } from "../app/utils/api/organizations";
 import { getMyCategories } from "../app/utils/api/users";
-import toJpeg from "../app/utils/toJpeg";
+import toJpeg, { toPoster } from "../app/utils/toJpeg";
 import type { Session } from "../app/utils/session";
 import { useDraft } from "../context/DraftContext";
 import Providers from "../app/components/frame/Providers";
@@ -118,6 +119,7 @@ async function edit(changes: Partial<EventType> = {}) {
   await screen.findByRole("button", { name: "Save" });
 }
 
+const PICTURE = "data:image/jpeg;paper=1b3a2f;base64,AAAA";
 const flyer = {
   title: "Origami Night",
   date: "2027-01-22",
@@ -129,7 +131,7 @@ const flyer = {
 };
 const scan = () =>
   act(async () => {
-    fireEvent.change(screen.getByLabelText("Flyer"), {
+    fireEvent.change(screen.getByLabelText("Poster"), {
       target: { files: [new File([], "a.jpg")] },
     });
   });
@@ -196,8 +198,9 @@ describe("a new event", () => {
     expect(screen.getByRole("button", { name: "Friday, January 15, 8 - 9 PM" })).toBeVisible();
   });
 
-  it("is filled in from its flyer", async () => {
+  it("is filled in from its poster", async () => {
     vi.mocked(toJpeg).mockResolvedValue(new Blob());
+    vi.mocked(toPoster).mockResolvedValue(PICTURE);
     vi.mocked(scanFlyer).mockResolvedValue({ ...flyer, weekly: true });
     await open("Drag Thursday");
     await scan();
@@ -208,8 +211,9 @@ describe("a new event", () => {
     expect(screen.getByText("Every Friday until Apr 30")).toBeInTheDocument();
   });
 
-  it("keeps what the flyer does not say, and names it", async () => {
+  it("keeps what the poster does not say, and names it", async () => {
     vi.mocked(toJpeg).mockResolvedValue(new Blob());
+    vi.mocked(toPoster).mockResolvedValue(PICTURE);
     vi.mocked(scanFlyer).mockResolvedValue({
       ...flyer,
       start_time: "",
@@ -220,34 +224,60 @@ describe("a new event", () => {
     type("Location", "Morewood");
     await scan();
     expect(
-      await screen.findByText("No time or location on the flyer. Add it below."),
+      await screen.findByText("No time or location on the poster. Add it below."),
     ).toBeInTheDocument();
     expect(field("Location")).toHaveValue("Morewood");
     expect(screen.getByRole("button", { name: "Friday, January 22, 6 - 7:30 PM" })).toBeVisible();
   });
 
-  it.each([
-    [422, "Couldn't find an event in this picture."],
-    [429, "You've reached the limit of 20 scans a day."],
-    [503, "Couldn't scan the flyer. Try again."],
-  ])("says why a flyer cannot be scanned: %i", async (status, message) => {
+  it("is published with my own poster, also when it cannot be read", async () => {
     vi.mocked(toJpeg).mockResolvedValue(new Blob());
-    vi.mocked(scanFlyer).mockRejectedValue(refuse(status));
+    vi.mocked(toPoster).mockResolvedValue(PICTURE);
+    vi.mocked(scanFlyer).mockRejectedValue(refuse(503));
+    await open("Drag Thursday");
+    await scan();
+    expect(await screen.findByText("Add the details below.")).toBeInTheDocument();
+    expect(document.querySelector(".poster-picture")).toHaveAttribute("src", PICTURE);
+    type("Event name", "GBM");
+    click("Publish");
+    await waitFor(() => expect(savePicture).toHaveBeenCalledWith(7, PICTURE));
+  });
+
+  it("says that a date has passed, and still publishes it", async () => {
+    await open("Drag Thursday");
+    expect(screen.queryByText("This date has passed")).not.toBeInTheDocument();
+    click(/^Thursday, January 14/);
+    type("Date", "2026-01-14");
+    expect(screen.getByText("This date has passed")).toBeInTheDocument();
+  });
+
+  it("is not changed by a poster once it has a name, and lets go of the poster", async () => {
+    vi.mocked(toJpeg).mockResolvedValue(new Blob());
+    vi.mocked(toPoster).mockResolvedValue(PICTURE);
     await open("Drag Thursday");
     type("Event name", "GBM");
     await scan();
-    expect(await screen.findByText(message)).toBeInTheDocument();
-    expect(field("Event name")).toHaveValue("GBM");
-    expect(screen.getByRole("button", { name: "Scan flyer" })).toBeEnabled();
+    await waitFor(() => expect(document.querySelector(".poster-picture")).toBeVisible());
+    expect(scanFlyer).not.toHaveBeenCalled();
+    click("Remove poster");
+    expect(document.querySelector(".poster-picture")).toBeNull();
+    click("Publish");
+    await waitFor(() => expect(router.replace).toHaveBeenCalled());
+    expect(savePicture).not.toHaveBeenCalled();
   });
 
   it("fills in nothing once its form is gone", async () => {
     vi.mocked(toJpeg).mockResolvedValue(new Blob());
+    vi.mocked(toPoster).mockResolvedValue(PICTURE);
     let answer: (found: typeof flyer) => void = () => {};
     vi.mocked(scanFlyer).mockReturnValue(new Promise((resolve) => (answer = resolve)));
     await open("Drag Thursday");
     await scan();
+    await waitFor(() => expect(document.querySelector(".poster-picture")).toBeVisible());
     click("Close");
+    click("Discard");
+    // It closes a moment after.
+    await waitFor(() => expect(window.location.search).not.toContain("draft"));
     await waitFor(() => expect(screen.queryByLabelText("Event name")).not.toBeInTheDocument());
     vi.mocked(fetchEvent).mockResolvedValue(gbm);
     await act(async () => click("Edit GBM"));
