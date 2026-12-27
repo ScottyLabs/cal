@@ -22,6 +22,10 @@ secretspec run -P dev -p openbao -- uv run alembic revision --autogenerate -m "<
 
 Apply it with `deno task migrate`. To undo the latest one, ask the tech lead, then run the command above with `alembic downgrade -1`.
 
+## The database is far away
+
+Every query is a trip of about 20 ms, so load what a page needs with joins, once. `tests/api/schedule/test_trips.py` has a highest number for the pages that people wait for. A GET runs without a transaction and cannot save anything, unless it calls `starts_to_write()` first. Nothing waits for another site with a transaction open.
+
 ## Scraped data
 
 Classes, clubs and campus events are read every day, see the [scraper](scraper/README.md).

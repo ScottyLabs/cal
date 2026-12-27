@@ -1,8 +1,8 @@
 from datetime import datetime, timedelta, timezone
 
-from sqlalchemy.orm import selectinload
+from sqlalchemy.orm import joinedload
 
-from app.models.models import Schedule, ScheduleOrg, User
+from app.models.models import Course, Organization, Schedule, ScheduleOrg, User
 from app.services.db import starts_to_write
 from app.utils.date import DEFAULT_TZ
 from scraper.semester import upcoming_term
@@ -33,18 +33,26 @@ def _goes_on(link: ScheduleOrg, semester: str) -> bool:
     return link.created_at > datetime.now(timezone.utc) - REGISTRATION
 
 
+# What schedule_sections needs, in the same query.
+WITH_HOSTS = (
+    joinedload(Schedule.schedule_orgs)
+    .joinedload(ScheduleOrg.org)
+    .joinedload(Organization.courses)
+    .load_only(Course.org_id, Course.untimed)
+)
+
+
 def _mine(db, user: User):
     return (
         db.query(Schedule)
         .filter(Schedule.user_id == user.id, Schedule.semester.isnot(None))
         .order_by(Schedule.id.desc())
-        .options(selectinload(Schedule.schedule_orgs).joinedload(ScheduleOrg.org))
     )
 
 
 def find_schedule(db, user: User, schedule_id: int | None = None) -> Schedule | None:
     """One of the person's schedules, or their newest."""
-    schedules = _mine(db, user)
+    schedules = _mine(db, user).options(WITH_HOSTS)
     if schedule_id is not None:
         schedules = schedules.filter(Schedule.id == schedule_id)
     return schedules.first()
@@ -58,7 +66,7 @@ def list_schedules(db, user: User) -> list[Schedule]:
 def current_schedule(db, user: User) -> tuple[Schedule, bool]:
     """That of this semester, and whether it is new. It is made when it is first asked for: with what goes on from the one before."""
     semester = this_semester()
-    of_now = _mine(db, user).filter(Schedule.semester == semester)
+    of_now = _mine(db, user).options(WITH_HOSTS).filter(Schedule.semester == semester)
     if schedule := of_now.first():
         return schedule, False
     starts_to_write(db)

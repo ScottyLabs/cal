@@ -6,6 +6,7 @@ from flask import Blueprint, abort, g
 
 from app.models.going import going_occurrences, schedule_going
 from app.models.models import Schedule
+from app.models.schedule import WITH_HOSTS
 from app.services.calendar_file import calendar_file
 from app.utils.auth import public
 
@@ -21,12 +22,14 @@ REFRESH = timedelta(hours=4)
 def get_feed(token: str):
     """What the student goes to. An app cannot sign in, so knowing the token is enough."""
     db = g.db
-    schedule = db.query(Schedule).filter_by(feed_token=token).first()
+    schedule = (
+        db.query(Schedule).options(WITH_HOSTS).filter_by(feed_token=token).first()
+    )
     if not schedule:
         abort(404, "This calendar link was turned off")
     since = datetime.now(timezone.utc) - KEEP
-    dates = going_occurrences(db, schedule_going(db, schedule))
-    calendar = calendar_file(date for date in dates if date.end_datetime > since)
+    dates = going_occurrences(db, schedule_going(db, schedule), since)
+    calendar = calendar_file(dates)
     calendar.add("x-wr-calname", "CMU Cal")
     calendar.add("refresh-interval", REFRESH, parameters={"VALUE": "DURATION"})
     # For Outlook, which has its own name for it.

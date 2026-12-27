@@ -23,14 +23,16 @@ from app.models.models import (
 )
 from app.models.picture import picture_path
 from app.models.schedule_sections import (
+    CLASS_SOURCES,
     DAYS,
     IS_CLASS,
     SOC_SOURCE_URL,
+    class_events,
     current_semester,
     exam_sections,
-    final_exams,
     group_sections,
     is_current,
+    split_exams,
 )
 from app.models.series import weekly_hours
 from app.utils.about import first_sentence
@@ -456,14 +458,8 @@ def course(number: str):
     if not course:
         abort(404, "Course not found")
 
-    events = (
-        db.query(Event)
-        .filter(Event.org_id == course.org_id, Event.source_url == SOC_SOURCE_URL)
-        .options(joinedload(Event.recurrence_rules))
-        .order_by(Event.start_datetime, Event.id)
-        .all()
-    )
-    exams = final_exams(db, [course.org_id])[course.org_id]
+    found = split_exams(class_events(db, [course.org_id], CLASS_SOURCES))
+    events, exams = (by_org[course.org_id] for by_org in found)
     terms = group_sections(events, course.untimed)
     current = {
         semester: sections

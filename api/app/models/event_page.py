@@ -5,12 +5,13 @@ from zoneinfo import ZoneInfo
 
 from sqlalchemy import or_
 from sqlalchemy.orm import Session, contains_eager
+from sqlalchemy.orm.attributes import set_committed_value
 
 from app.models.going import (
     count_newcomers,
     day_of,
     how_days_repeat,
-    load_going,
+    said_by,
     same_title,
     stands_alone,
     who_goes,
@@ -58,9 +59,9 @@ def signup_end(event: Event, start: datetime) -> datetime | None:
     return start.astimezone(tz) - before
 
 
-def _all_dates(db: Session, event: Event) -> list[EventOccurrence]:
-    """Those of the event and, for a meeting that is posted date by date, of the others."""
-    return (
+def all_dates(db: Session, event: Event) -> list[EventOccurrence]:
+    """Those of the event and, for a meeting that is posted date by date, of the others. The event then has its own."""
+    dates = (
         db.query(EventOccurrence)
         .join(EventOccurrence.event)
         .outerjoin(CalendarSource, Event.calendar_source_id == CalendarSource.id)
@@ -72,6 +73,9 @@ def _all_dates(db: Session, event: Event) -> list[EventOccurrence]:
         .order_by(EventOccurrence.start_datetime, EventOccurrence.id)
         .all()
     )
+    own = [date_ for date_ in dates if date_.event_id == event.id]
+    set_committed_value(event, "event_occurrences", own)
+    return dates
 
 
 def _date_to_dict(occurrence: EventOccurrence) -> dict:
@@ -91,14 +95,14 @@ def _date_to_dict(occurrence: EventOccurrence) -> dict:
 def event_page(
     db: Session,
     event: Event,
+    dates: list[EventOccurrence],
     shown: EventOccurrence,
     user: User | None,
     can_edit: bool,
     runs: bool,
 ) -> dict:
-    """`shown`: the date it is about, from find_date. `runs`: whether they are one of its hosts, and not only a site admin."""
+    """`dates`: from all_dates. `shown`: the one it is about, from find_date. `runs`: whether they are one of its hosts, and not only a site admin."""
     now = datetime.now(timezone.utc)
-    dates = _all_dates(db, event)
     day = day_of(shown.start_datetime, event.event_timezone)
     rule = event.recurrence_rules[0] if event.recurrence_rules else None
     repeats = (
@@ -119,7 +123,9 @@ def event_page(
 
     you = None
     if user:
-        going = load_going(db, user.id, set())
+        going, limited = said_by(db, user.id, set(), event.id)
+        if limited and user.id in in_line[event.spots :]:
+            going.wait({(event.id, day if rule else None)})
         each = going.by_title if repeats and not rule else going.series
         you = {
             "going": going.on(event.id, day),

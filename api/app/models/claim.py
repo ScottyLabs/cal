@@ -1,7 +1,7 @@
 from sqlalchemy import exists, select
 
 from app.models.models import Admin, Claim, User
-from app.utils.auth import ORG_ROLES, current_user, org_admin_record
+from app.utils.auth import ORG_ROLES, current_user
 
 
 def runs_whole_org():
@@ -20,21 +20,24 @@ def managed_org_ids():
 def host_standing(db, org_id: int, source: str | None) -> dict:
     """Who keeps a host's page right, and what the caller has to do with it. `source` is where its information comes from."""
     user = current_user()
+    user_id = user and user.id
     last = (
-        user
-        and db.execute(
-            select(Claim.status, Claim.decided_at)
-            .where(Claim.user_id == user.id, Claim.org_id == org_id)
-            .order_by(Claim.id.desc())
-            .limit(1)
-        ).first()
+        select(Claim.status)
+        .where(Claim.user_id == user_id, Claim.org_id == org_id)
+        .order_by(Claim.id.desc())
+        .limit(1)
     )
+    managed, yours, status = db.execute(
+        select(
+            exists(managed_org_ids().where(Admin.org_id == org_id)),
+            exists().where(Admin.user_id == user_id, Admin.org_id == org_id),
+            last.scalar_subquery(),
+        )
+    ).one()
     return {
-        "managed": db.scalar(
-            select(exists(managed_org_ids().where(Admin.org_id == org_id)))
-        ),
+        "managed": managed,
         "source": source,
-        "yours": org_admin_record(db, org_id) is not None,
-        "claimed": bool(last and last.status == "pending"),
-        "declined": bool(last and last.status == "declined"),
+        "yours": yours,
+        "claimed": status == "pending",
+        "declined": status == "declined",
     }

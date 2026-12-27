@@ -4,6 +4,7 @@ from datetime import date, datetime, time, timezone
 
 from flask import Blueprint, abort, g, jsonify, request
 from sqlalchemy import and_, or_, select
+from sqlalchemy.orm import joinedload
 
 from app.api.request import body, day_arg, for_a_while, short_list
 from app.models.cancellation import canceled_sessions
@@ -89,7 +90,8 @@ def get_calendar():
         for link in (schedule.schedule_orgs if schedule else [])
         if link.org.type == "COURSE"
     }
-    course = db.get(Organization, request.args.get("course_id", 0, type=int))
+    course_id = request.args.get("course_id", type=int)
+    course = db.get(Organization, course_id) if course_id else None
     if course and course.type == "COURSE":
         courses[course.name.split(" ")[0]] = course.id
     known = going.event_ids | {event_id for event_id, _ in going.waiting}
@@ -245,19 +247,28 @@ def put_going():
         schedule, _ = current_schedule(db, me())
     elif not (schedule := find_schedule(db, me(), schedule_id)):
         abort(404, "Schedule not found")
+    ids = {change["event_id"] for change in changes}
     # Two people can want the last spot, so they come one after the other. Always in the same order, or each could wait for the other.
     db.execute(
         select(Event.id)
         .where(
-            Event.id.in_([change["event_id"] for change in changes]),
+            Event.id.in_(ids),
             Event.spots.isnot(None),
         )
         .order_by(Event.id)
         .with_for_update()
     ).all()
+    # This lock keeps a guest list from being turned on meanwhile.
+    events = {
+        event.id: event
+        for event in db.query(Event)
+        .options(joinedload(Event.recurrence_rules))
+        .filter(Event.id.in_(ids))
+        .order_by(Event.id)
+        .with_for_update(read=True, of=Event)
+    }
     for change in changes:
-        # The lock keeps a guest list from being turned on meanwhile.
-        event = db.get(Event, change["event_id"], with_for_update={"read": True})
+        event = events.get(change["event_id"])
         if not event:
             abort(404, "Event not found")
         if (
