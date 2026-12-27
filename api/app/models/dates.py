@@ -84,14 +84,26 @@ def dates_of(
         in_term.append(Event.start_datetime < last)
     # A class that moved has a row for each date that says so. Those without that are from before classes were worked out.
     is_stored = or_(~Event.is_class, EventOccurrence.moved_from.isnot(None))
+    # Found first, or the database goes through the dates of every event on campus: it does not put so many joins in order.
+    found_first = (
+        with_second(select(Event.id).join(Event.org))
+        .where(*which)
+        .cte("found")
+        .prefix_with("MATERIALIZED")
+    )
     query = (
-        with_second(select(Event, EventOccurrence).join(Event.org))
+        with_second(
+            select(Event, EventOccurrence)
+            .select_from(found_first)
+            .join(Event, Event.id == found_first.c.id)
+            .join(Event.org)
+        )
         .outerjoin(Event.recurrence_rules)
         .outerjoin(
             EventOccurrence,
             and_(EventOccurrence.event_id == Event.id, during, is_stored),
         )
-        .where(*which, or_(EventOccurrence.id.isnot(None), and_(*in_term)))
+        .where(or_(EventOccurrence.id.isnot(None), and_(*in_term)))
         .options(
             contains_eager(Event.org),
             joinedload(Event.second).joinedload(EventHost.org),
