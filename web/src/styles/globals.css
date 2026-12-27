@@ -212,7 +212,7 @@
     border-style: dashed;
   }
 
-  .host-full {
+  .session.host-full {
     border-width: 3px;
   }
 

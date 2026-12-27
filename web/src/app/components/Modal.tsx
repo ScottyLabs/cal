@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { type ReactNode, useEffect, useRef } from "react";
 import { Dialog, DialogBackdrop, DialogPanel, DialogTitle } from "@headlessui/react";
 import Button from "./ui/Button";
 import Icon from "./ui/Icon";
@@ -12,13 +12,29 @@ type ModalProps = {
   footer?: ReactNode;
 };
 
+/** A menu gives the keyboard back to its button when it closes, a moment after the dialog that it opened had it. */
+const MENU_CLOSED = 50;
+
 /** A dialog in the middle of the screen, or a sheet from the bottom on phones. */
 export default function Modal({ show, onClose, title, children, footer }: ModalProps) {
+  const panel = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!show) return;
+    const timer = setTimeout(() => {
+      if (!panel.current?.contains(document.activeElement)) panel.current?.focus();
+    }, MENU_CLOSED);
+    return () => clearTimeout(timer);
+  }, [show]);
+
   return (
     <Dialog open={show} onClose={onClose} className="relative z-50">
       <DialogBackdrop className="fixed inset-0 bg-scrim" />
       <div className="fixed inset-0 flex items-end justify-center md:items-center md:p-4">
-        <DialogPanel className="relative flex max-h-[92dvh] w-full flex-col rounded-t-sheet bg-surface pb-[env(safe-area-inset-bottom)] text-ink shadow-float md:max-w-[440px] md:rounded-sheet">
+        <DialogPanel
+          ref={panel}
+          tabIndex={-1}
+          className="relative flex max-h-[92dvh] w-full flex-col rounded-t-sheet bg-surface pb-[env(safe-area-inset-bottom)] text-ink shadow-float outline-none focus-visible:ring-0 focus-visible:ring-offset-0 md:max-w-[440px] md:rounded-sheet"
+        >
           <DialogTitle className="title flex-shrink-0 break-words px-5 pb-1 pr-14 pt-[17px]">
             {title}
           </DialogTitle>
