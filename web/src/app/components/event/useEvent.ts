@@ -5,9 +5,10 @@ import { useResource } from "../../hooks/useResource";
 import { statusOf } from "../../utils/api/api";
 import { fetchEventPage } from "../../utils/api/events";
 import { getOrgSummary } from "../../utils/api/organizations";
+import { campusNow } from "../../utils/clock";
 import { addDays, dayKey, fromKey, startOfWeek } from "../../utils/days";
 import { fromLinkId, linkIdOf } from "../../utils/open";
-import { onSameDay, type Session } from "../../utils/session";
+import { endOf, onSameDay, type Session } from "../../utils/session";
 import type { EventPage, OrgSummary } from "../../utils/types";
 
 /** An event that moved to another day is shown there. */
@@ -15,7 +16,12 @@ const loadPage = async (key: string) => {
   const [linkId, day] = key.split("/");
   const event = fromLinkId(linkId!)!;
   try {
-    return await fetchEventPage(event, day || undefined);
+    const page = await fetchEventPage(event, day || undefined);
+    if (!("canceled" in page)) return page;
+    // Its other dates may still be on.
+    const next = await fetchEventPage(event).catch(() => undefined);
+    const date = next && "date" in next ? next.date : undefined;
+    return { ...page, next: date && endOf(date) > campusNow() ? date : undefined };
   } catch (error) {
     if (day && statusOf(error) === 404) return fetchEventPage(event);
     throw error;

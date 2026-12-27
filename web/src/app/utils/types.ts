@@ -420,6 +420,8 @@ export type CanceledPage = {
   day: string;
   /** What the host said about it, for those who wanted to go. */
   message: string | null;
+  /** The next date that is still on, which `useEvent` looks up. */
+  next?: EventDate;
 };
 
 export interface GuestList {

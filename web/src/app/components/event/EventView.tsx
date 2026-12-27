@@ -191,6 +191,14 @@ export default function EventView({ id, day, linkKey, size }: Props) {
         {canceled.message && (
           <p className="mt-3 whitespace-pre-line break-words">"{canceled.message}"</p>
         )}
+        {canceled.next && (
+          <OpenLink
+            to={{ kind: "event", id: canceled.next.event_id, day: canceled.next.day, key: canceled.next.key }}
+            className="tap mt-4 inline-block rounded font-semibold underline underline-offset-2"
+          >
+            Next: {formatLongDay(fromKey(canceled.next.day))}
+          </OpenLink>
+        )}
       </div>
     );
   }

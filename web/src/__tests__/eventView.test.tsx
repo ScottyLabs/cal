@@ -747,13 +747,17 @@ describe("the page of an event", () => {
   });
 
   it("says that it is canceled, to whoever has an old link", async () => {
-    vi.mocked(fetchEventPage).mockResolvedValue({
-      canceled: "Game Night",
-      host: "Board Game Club",
-      day: "2027-02-04",
-      message: "The room flooded.",
-    });
-    await openPage();
+    vi.mocked(fetchEventPage).mockImplementation(async (_, day) =>
+      day
+        ? {
+            canceled: "Game Night",
+            host: "Board Game Club",
+            day: "2027-02-04",
+            message: "The room flooded.",
+          }
+        : page,
+    );
+    await openPage("2027-02-04");
     expect(
       await screen.findByText(
         "This event was canceled. It was scheduled for Thursday, February 4.",
@@ -761,6 +765,7 @@ describe("the page of an event", () => {
     ).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Game Night" })).toBeInTheDocument();
     expect(screen.getByText('"The room flooded."')).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Next: Saturday, February 6" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /go/i })).not.toBeInTheDocument();
   });
 
