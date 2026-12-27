@@ -22,6 +22,14 @@ export const chooseSection = (
   section: string | null,
 ) => api.put(`/schedules/${scheduleId}/organizations/${orgId}/section`, { semester, section });
 
+/** Adds the courses in a screenshot, with their sections. The picture is not kept. */
+export const scanSchedule = async (id: number, jpeg: Blob) =>
+  (
+    await api.post<{ added: string[]; missing: string[] }>(`/schedules/${id}/scan`, jpeg, {
+      headers: { "Content-Type": "image/jpeg" },
+    })
+  ).data;
+
 export const renameSchedule = (id: number, name: string) =>
   apiPatch<ScheduleName>(`/schedules/${id}`, { name });
 

@@ -67,12 +67,12 @@ def create_app():
         from app.api.claims import claims_bp
         from app.api.events import events_bp
         from app.api.feeds import feeds_bp
-        from app.api.flyers import flyers_bp
         from app.api.google import google_bp
         from app.api.me import me_bp
         from app.api.organizations import orgs_bp
         from app.api.people import people_bp
         from app.api.request import say_why
+        from app.api.scans import scans_bp
         from app.api.schedules import schedules_bp
         from app.api.search import search_bp
 
@@ -108,11 +108,11 @@ def create_app():
             claims_bp,
             events_bp,
             feeds_bp,
-            flyers_bp,
             google_bp,
             me_bp,
             orgs_bp,
             people_bp,
+            scans_bp,
             schedules_bp,
             search_bp,
         ):

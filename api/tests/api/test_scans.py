@@ -3,7 +3,7 @@ import json
 import pytest
 import requests
 
-from app.api import flyers
+from app.api import scans
 from app.services import ai
 
 JPEG = b"\xff\xd8\xff\xe0 a picture"
@@ -23,7 +23,7 @@ def gateway(monkeypatch):
     """Answers with `says`, and keeps what it was asked."""
     monkeypatch.setenv("LITELLM_BASE_URL", "https://ai.test/")
     monkeypatch.setenv("LITELLM_API_KEY", "secret")
-    monkeypatch.setattr(flyers, "_today", flyers._today)
+    monkeypatch.setattr(scans, "_today", scans._today)
 
     class Gateway:
         says: dict | str = SAYS
@@ -76,7 +76,7 @@ def test_a_picture_of_something_else(gateway, scan):
 
 def test_only_pictures(gateway, scan):
     assert scan(b"%PDF-1.7").status_code == 400
-    assert scan(JPEG + b"0" * flyers.MAX_BYTES).status_code == 413
+    assert scan(JPEG + b"0" * scans.MAX_BYTES).status_code == 413
     assert gateway.asked == []
 
 
@@ -93,7 +93,7 @@ def test_without_a_key(gateway, scan, monkeypatch):
 
 
 def test_so_many_a_day(gateway, scan, monkeypatch):
-    monkeypatch.setattr(flyers, "A_DAY", 1)
+    monkeypatch.setattr(scans, "A_DAY", 1)
     assert [scan().status_code, scan().status_code] == [200, 429]
     assert len(gateway.asked) == 1
 

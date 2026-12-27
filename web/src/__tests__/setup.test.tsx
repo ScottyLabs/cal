@@ -3,8 +3,9 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import FirstSchedule from "../app/components/FirstSchedule";
 import Frame from "../app/components/frame/Frame";
 import { memory } from "../app/hooks/useRemembered";
-import { api } from "../app/utils/api/api";
+import { api, ApiError } from "../app/utils/api/api";
 import { createSchedule, getSchedule, getTerm } from "../app/utils/api/schedules";
+import toJpeg from "../app/utils/toJpeg";
 import type { ClassSection, ClubListing, Course } from "../app/utils/types";
 import { useCalendar } from "../context/CalendarContext";
 import Providers from "../app/components/frame/Providers";
@@ -16,6 +17,8 @@ vi.mock("../app/utils/api/schedules", async (importOriginal) => ({
   createSchedule: vi.fn(),
   listSchedules: () => Promise.resolve([{ id: 5, name: "Spring 2027" }]),
 }));
+
+vi.mock("../app/utils/toJpeg");
 
 const TODAY = "2026-12-23";
 const FIRST_CLASS = "2027-01-12";
@@ -278,6 +281,35 @@ it("offers other calendar apps besides Google", async () => {
   await heading("Connect Google Calendar");
   press("Add your schedule");
   expect(await screen.findByRole("link", { name: "Apple Calendar" })).toBeInTheDocument();
+});
+
+it("adds the courses of a screenshot, and names those it did not find", async () => {
+  vi.mocked(toJpeg).mockResolvedValue(new Blob());
+  const post = vi.spyOn(api, "post").mockImplementation(() => {
+    added = [1, 3];
+    return Promise.resolve({ data: { added: ["15-122", "99-101"], missing: ["15-999"] } });
+  });
+  await start();
+  const input = screen.getByLabelText("Screenshot of your schedule");
+  fireEvent.change(input, { target: { files: [new File([], "sio.png")] } });
+  expect(
+    await screen.findByText(
+      "Added 2 courses. Check your sections. Couldn't find 15-999 this semester.",
+    ),
+  ).toBeInTheDocument();
+  expect(post.mock.lastCall![0]).toBe("/schedules/5/scan");
+  expect(screen.getByRole("button", { name: "Unfollow 15-122" })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Unfollow 99-101" })).toBeInTheDocument();
+});
+
+it("says that a screenshot is of another semester", async () => {
+  vi.mocked(toJpeg).mockResolvedValue(new Blob());
+  const error = "This schedule is for Fall 2026. Scan the one for Spring 2027.";
+  vi.spyOn(api, "post").mockRejectedValue(new ApiError(409, { error }));
+  await start();
+  const input = screen.getByLabelText("Screenshot of your schedule");
+  fireEvent.change(input, { target: { files: [new File([], "sio.png")] } });
+  expect(await screen.findByText(error)).toBeInTheDocument();
 });
 
 it("asks nothing about a course with one section, and lets go of a wrong one", async () => {
