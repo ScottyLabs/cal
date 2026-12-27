@@ -653,7 +653,7 @@ def test_who_goes_or_hosts_has_an_unlisted_event(
     scoped = db.get(Admin, (world["carol"], world["org1"]))
     scoped.category_id = world["cat1b"]
     db.commit()
-    assert sessions(first, BOB) == {day: (False, False)}
+    assert sessions(first, BOB) == {day: (True, False)}
     assert sessions(first, CAROL) == sessions(first, ALICE) == {}
     names = api("GET", f"/organizations/{world['org1']}/summary", BOB).text
     assert '"One"' in names

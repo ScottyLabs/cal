@@ -5,7 +5,7 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { useIsMobile } from "../../hooks/useIsMobile";
 import { useOpen } from "../../hooks/useOpen";
 import { isMapView, isPlanPath, isScreenPath } from "../../utils/open";
-import { useSetupStep } from "../../utils/setup";
+import { useSetup } from "../../utils/setup";
 import Setup from "../Setup";
 import { AccountProvider } from "./Account";
 import OpenPanel from "./OpenPanel";
@@ -18,7 +18,8 @@ export default function Frame({ children }: { children: ReactNode }) {
   const isMobile = useIsMobile();
   const pathname = usePathname();
   const isPlan = isPlanPath(pathname);
-  const step = useSetupStep();
+  const { step } = useSetup();
+  const isSetup = !!step && (pathname === "/" || isPlan);
   const isCovered = !!open && !isWide;
   const isMap = isMapView(pathname, useSearchParams());
   const hasPanel = isWide ? isPlan && !!step : !isMap || !!open || !!step;
@@ -28,19 +29,24 @@ export default function Frame({ children }: { children: ReactNode }) {
     <AccountProvider>
       {isMobile ? (
         <div className="flex h-full flex-col bg-surface">
-          {step && (pathname === "/" || isPlan) ? (
+          {/* Hours that were marked are still there after adding courses. */}
+          {(!isSetup || isPlan) && (
+            <main
+              hidden={isSetup}
+              inert={isCovered}
+              className="relative min-h-0 flex-1 overflow-y-auto"
+            >
+              {children}
+            </main>
+          )}
+          {isSetup ? (
             <main className="min-h-0 flex-1">
               <Setup step={step} />
             </main>
           ) : (
-            <>
-              <main inert={isCovered} className="relative min-h-0 flex-1 overflow-y-auto">
-                {children}
-              </main>
-              <div inert={isCovered}>
-                <PhoneTabs />
-              </div>
-            </>
+            <div inert={isCovered}>
+              <PhoneTabs />
+            </div>
           )}
           {open && !isWide && (
             <div className="panel-over fixed inset-0 z-30 bg-surface">

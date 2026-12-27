@@ -619,6 +619,7 @@ describe("a guest list", () => {
       taken: count,
       waiting,
       first_time: 11,
+      you: { ...page.you!, hosting: true },
       ...changes,
     });
     vi.mocked(fetchGuests).mockResolvedValue({
@@ -721,24 +722,13 @@ describe("a guest list", () => {
         can_reply: true,
       });
     });
-
-    it("but not when nobody but me signed up", async () => {
-      isHosted(3);
-      const me = { ...guests(1)[0]!, email: "test@andrew.cmu.edu" };
-      const found = { day: "2027-02-06", has_email: true, guests: [me] };
-      vi.mocked(fetchGuests).mockResolvedValue(found);
-      await openPanel();
-      await list();
-      expect(screen.queryByRole("button", { name: "Message guests" })).not.toBeInTheDocument();
-    });
   });
 
   it("is not shown to a site admin, who may not see it", async () => {
     isAbout({ guest_list: true, can_edit: true });
-    vi.mocked(fetchGuests).mockRejectedValue(new ApiError(403));
     await openPanel();
     await screen.findByText("About");
-    await waitFor(() => expect(fetchGuests).toHaveBeenCalled());
+    expect(fetchGuests).not.toHaveBeenCalled();
     expect(screen.queryByRole("region", { name: "Guest list" })).not.toBeInTheDocument();
   });
 });
@@ -814,6 +804,22 @@ describe("the page of an event", () => {
     expect(screen.getByText("Hosted by you")).toBeInTheDocument();
     expect(button("Edit")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Go" })).not.toBeInTheDocument();
+  });
+
+  it("of my club is for its host: I take no spot, and it is in my week when I want", async () => {
+    has({ ...games, repeats: null, guest_list: true, hosting: true });
+    const you = { ...page.you!, hosting: true };
+    isAbout({ guest_list: true, spots: 1, taken: 1, repeats: null, can_edit: true, you });
+    vi.mocked(fetchGuests).mockResolvedValue({ day: "2027-02-06", has_email: true, guests: [] });
+    await openPage();
+    await screen.findByRole("region", { name: "Guest list" });
+    expect(button("Edit")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^(Sign up|Join the waitlist)$/ })).toBeNull();
+    expect(screen.queryByText("We play games. All are welcome!")).not.toBeInTheDocument();
+    click("Add to your calendar");
+    await waitFor(() =>
+      expect(saved()).toEqual([[{ event_id: 5, day: "2027-02-06", going: true }]]),
+    );
   });
 
   it("of an event by two names both, once the second has accepted", async () => {

@@ -26,11 +26,13 @@ from sqlalchemy import (
     union,
     union_all,
 )
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from app.models.dates import dates_of
 from app.models.hosts import HELD, held_by
 from app.models.models import (
+    Admin,
     Event,
     EventOccurrence,
     GoingDate,
@@ -52,6 +54,7 @@ from app.models.schedule_sections import (
     section_of,
     untimed_sections,
 )
+from app.utils.auth import ORG_ROLES, is_run_by_admin
 
 
 def day_of(start: datetime, tz: str) -> date:
@@ -75,6 +78,8 @@ class Going:
     dates: dict[tuple[int, date | None], bool]
     # Those they said yes to when all spots were taken. They do not go there yet.
     waiting: set[tuple[int, date | None]] = field(default_factory=set)
+    # What they run, each with the only category of it that is theirs, if it is not all.
+    runs: dict[int, int | None] = field(default_factory=dict)
 
     def wait(self, dates: set[tuple[int, date | None]]) -> None:
         self.waiting |= dates
@@ -152,11 +157,20 @@ def said_by(
             answers("date", GoingDate.day, GoingDate.going, HAS_RULE)
             .join(GoingDate, GoingDate.event_id == Event.id)
             .where(GoingDate.user_id == user_id),
+            select(
+                literal_column("'runs'", Text),
+                Admin.org_id,
+                Admin.category_id,
+                *NO_DATE,
+            ).where(Admin.user_id == user_id, Admin.role.in_(ORG_ROLES)),
         )
     ).all()
     ids = defaultdict(set)
-    dates = {}
+    dates, runs = {}, {}
     for why, id_, spots, day, is_going, repeats in found:
+        if why == "runs":
+            runs[id_] = spots
+            continue
         if why == "date":
             dates[id_, day if repeats else None] = is_going
         else:
@@ -164,7 +178,7 @@ def said_by(
         if spots is not None:
             ids["limited"].add(id_)
     series = section_events | ids["added"] | ids["title"] | ids["own"]
-    going = Going(series, ids["title"], dates)
+    going = Going(series, ids["title"], dates, runs=runs)
     return going, ids["limited"] & going.event_ids - ids["own"]
 
 
@@ -248,22 +262,50 @@ EVERY_TIME = union_all(
 ).subquery()
 
 
+def _is_guest(user_id):
+    """Whoever holds the event is there without a spot, and on no list of who comes. In a query with an Event."""
+    return ~exists().where(Admin.user_id == user_id, is_run_by_admin()).correlate(
+        Event, user_id.table
+    )
+
+
+def go_as_host(db: Session, user_id: int, event: Event) -> None:
+    """Whoever puts on an event for a club goes to it, every time. The others who run the club only see that it is on: they can be many, with an event every day."""
+    db.execute(
+        insert(UserSavedEvent)
+        .values(user_id=user_id, event_id=event.id)
+        .on_conflict_do_nothing()
+    )
+
+
 def anyone_goes(db: Session, event: Event) -> bool:
-    """On any date, over or to come."""
-    every_time = select(EVERY_TIME.c.user_id).where(EVERY_TIME.c.event_id == event.id)
-    once = select(GoingDate.user_id).where(
-        GoingDate.event_id == event.id, GoingDate.going
+    """Any guest, on any date, over or to come."""
+    every_time = (
+        select(EVERY_TIME.c.user_id)
+        .join(Event, Event.id == EVERY_TIME.c.event_id)
+        .where(Event.id == event.id, _is_guest(EVERY_TIME.c.user_id))
+    )
+    once = (
+        select(GoingDate.user_id)
+        .join(Event, Event.id == GoingDate.event_id)
+        .where(Event.id == event.id, GoingDate.going, _is_guest(GoingDate.user_id))
     )
     return any(db.scalar(some.limit(1)) is not None for some in (every_time, once))
 
 
-def load_answers(db: Session, event_ids: Iterable[int]):
-    """A function from an event, not a class section, and a day to {user id: since when} for everyone who said yes to that, in the order they did. The day is None for an event with one date."""
+def load_answers(db: Session, event_ids: Iterable[int], with_hosts: bool = False):
+    """A function from an event, not a class section, and a day to {user id: since when} for every guest who said yes to that, in the order they did. The day is None for an event with one date."""
     ids = list(event_ids)
+
+    def said_yes(user_id):
+        return true() if with_hosts else _is_guest(user_id)
+
     every_time, said = defaultdict(dict), defaultdict(dict)
     for user_id, event_id, since, day, going, repeats in db.execute(
         union_all(
-            select(*EVERY_TIME.c, *NO_DATE).where(EVERY_TIME.c.event_id.in_(ids)),
+            select(*EVERY_TIME.c, *NO_DATE)
+            .join(Event, Event.id == EVERY_TIME.c.event_id)
+            .where(Event.id.in_(ids), said_yes(EVERY_TIME.c.user_id)),
             select(
                 GoingDate.user_id,
                 GoingDate.event_id,
@@ -273,7 +315,7 @@ def load_answers(db: Session, event_ids: Iterable[int]):
                 HAS_RULE,
             )
             .join(Event, Event.id == GoingDate.event_id)
-            .where(GoingDate.event_id.in_(ids)),
+            .where(Event.id.in_(ids), said_yes(GoingDate.user_id)),
         )
     ):
         if going is None:
@@ -290,7 +332,7 @@ def load_answers(db: Session, event_ids: Iterable[int]):
 
 
 def who_goes(db: Session, event: Event, day: date) -> list[int]:
-    """The ids of the users who said yes to an event, not a class section, on this day, in the order they did. The first `spots` of them are in, and the others wait."""
+    """The ids of the guests who said yes to an event, not a class section, on this day, in the order they did. The first `spots` of them are in, and the others wait."""
     in_line = load_answers(db, [event.id])
     return list(in_line(event.id, day if event.recurrence_rules else None))
 

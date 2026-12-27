@@ -6,6 +6,7 @@ import { formatBlockHours, formatDay } from "../../utils/calendarUtils";
 import { dayKey, fromKey, minutesOn, shareOfWeek, timeOn } from "../../utils/days";
 import { keyOf, type Session } from "../../utils/session";
 import OpenLink from "../OpenLink";
+import { Skeleton } from "../ui/States";
 import { type Free, freeOn } from "./free";
 import { down } from "./hours";
 import { isOpenHelp, layoutDay } from "./placement";
@@ -18,6 +19,29 @@ const between = ({ start, end }: Free) => ({ top: down(start), height: down(end 
 const LANE = 6;
 const GAP = 3;
 const HALF_HOUR = 30;
+
+/** Until it is known what is on: shapes like the classes of a week, from Sunday. */
+const LOADING: Free[][] = [
+  [],
+  [
+    { start: 600, end: 680 },
+    { start: 780, end: 830 },
+  ],
+  [
+    { start: 570, end: 650 },
+    { start: 840, end: 920 },
+  ],
+  [
+    { start: 600, end: 680 },
+    { start: 780, end: 830 },
+  ],
+  [
+    { start: 570, end: 650 },
+    { start: 840, end: 920 },
+  ],
+  [{ start: 660, end: 710 }],
+  [],
+];
 
 function FreeTime({ day, free }: { day: Date; free: Free }) {
   const hours = formatBlockHours(timeOn(day, free.start), timeOn(day, free.end));
@@ -69,7 +93,16 @@ export default function DayColumn({ day, now, shown, all, isLoading, most, onDay
   );
 
   return (
-    <div role="group" aria-label={formatDay(day)} className="day-column">
+    <div role="group" aria-label={formatDay(day)} aria-busy={isLoading} className="day-column">
+      {isLoading && shown.length === 0 && (
+        <div className="arrives">
+          {(LOADING[day.getDay()] ?? []).map(({ start, end }) => (
+            <div key={start} className="absolute left-px right-0.5" style={between({ start, end })}>
+              <Skeleton className="h-full !bg-fill" />
+            </div>
+          ))}
+        </div>
+      )}
       {freeTimes && <Shading times={freeTimes} day={day} />}
       {isWriting && (
         // A click moves the event being written there. The keyboard has the fields of its form.

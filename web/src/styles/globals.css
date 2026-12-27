@@ -170,6 +170,11 @@
     }
   }
 
+  /* What stands for something on its way only shows when that takes a moment. */
+  .arrives {
+    animation: arrives 0.2s 0.2s backwards;
+  }
+
   .toast {
     animation: toast 0.25s cubic-bezier(0.2, 0.8, 0.2, 1);
   }
@@ -191,6 +196,12 @@
 
   .compressed {
     font-stretch: 72%;
+  }
+}
+
+@keyframes arrives {
+  from {
+    opacity: 0;
   }
 }
 

@@ -3,11 +3,13 @@ import { type CourseWeek, datesOf, dayName, type Slot, timesOf } from "../../uti
 import { formatMinutes } from "../../utils/dateService";
 import { haveLectures, sectionName } from "../../utils/sections";
 import Button from "../ui/Button";
+import type { IsYours } from "./SectionMap";
 
 type Props = {
   slot: Slot;
   week: CourseWeek;
   chosen: string[];
+  isGoing: IsYours;
   overlaps: Map<string, string[]>;
   /** The block it was opened from, on a page. There it floats beside it, because the week is higher than the screen. */
   beside?: HTMLElement;
@@ -31,7 +33,7 @@ function placeUnder(block: HTMLElement): CSSProperties {
 
 /** The sections that meet at one time, to choose from, with what each overlaps said first. */
 export default function SlotOptions(props: Props) {
-  const { slot, week, chosen, overlaps, beside, onChoose, onClose } = props;
+  const { slot, week, chosen, isGoing, overlaps, beside, onChoose, onClose } = props;
   const hasLectures = haveLectures(week.slots.flatMap(({ sections }) => sections));
   const box = useRef<HTMLDivElement>(null);
   const { day, start, end, sections } = slot;
@@ -84,6 +86,7 @@ export default function SlotOptions(props: Props) {
             meetings.length > 1 || meetings[0]!.days.length > 1 ? timesOf(section) : undefined,
             datesOf(section, week),
             rooms.join(", "),
+            !isYours && isGoing(name, slot) ? "only this week" : undefined,
           ].filter(Boolean);
           return (
             <li key={name} className="flex items-center gap-3 py-1">

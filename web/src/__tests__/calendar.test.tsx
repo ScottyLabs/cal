@@ -483,7 +483,7 @@ it("is a list of one day under its week on phones", async () => {
   expect(week().getByRole("heading")).toHaveTextContent("Today Feb 2");
   expect(week().queryByRole("button", { name: "Today" })).not.toBeInTheDocument();
   press("Host an event");
-  expect(window.location.search).toBe("?open=draft");
+  expect(window.location.search).toBe("?view=day&open=draft");
 });
 
 it("follows a finger: the list by a day, the strip by a week, and neither when it scrolls", async () => {

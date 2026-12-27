@@ -10,7 +10,7 @@ from app.api.events import find_edited
 from app.api.organizations import find_org
 from app.api.request import body
 from app.models.goes_on import family
-from app.models.going import day_of
+from app.models.going import day_of, go_as_host
 from app.models.limits import count_action
 from app.models.models import (
     Admin,
@@ -27,6 +27,7 @@ from app.utils.auth import (
     can_open,
     is_site_admin,
     me,
+    org_admin_record,
 )
 
 hosts_bp = Blueprint("hosts", __name__)
@@ -106,6 +107,9 @@ def agree(event_id: int):
         abort(403)
     for each in _and_later(db, second):
         _agree(db, each)
+        # Whoever accepts for a club is there. For themselves they are anyway.
+        if not each.andrew_id and org_admin_record(db, each.org_id):
+            go_as_host(db, me().id, each.event)
     if second.org_id == second.event.org_id:
         abort(409, "This is the host of the event already")
     for each in _and_later(db, second):

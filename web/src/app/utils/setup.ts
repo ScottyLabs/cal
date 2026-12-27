@@ -1,17 +1,24 @@
-import { useSyncExternalStore } from "react";
+import { useEffect, useRef, useSyncExternalStore } from "react";
+import { usePathname } from "next/navigation";
 import { useAuth } from "~/context/AuthContext";
+import { useSchedule } from "~/context/ScheduleContext";
+import { finishSetup } from "./api/schedules";
+import { isPlanPath } from "./open";
 
 /** "term" is for someone who comes back in a new semester, and only has to add courses. */
 const STEPS = ["courses", "clubs", "google", "term"] as const;
-type Question = (typeof STEPS)[number];
+/** "add" is for someone who asked for it, beside the page they are on. */
+export type Question = (typeof STEPS)[number] | "add";
 /** "welcome" is its end. */
 export type SetupStep = Question | "welcome";
 
-// Where each person of this browser is in their setup, so that it survives the trip to Google. "done" keeps it from coming back.
+// The account knows whether to ask. Where they are in it is only for this tab, so that it survives the trip to Google. "done" keeps it from coming back while that is saved.
 const key = (user: string) => `setup:${user}`;
 const listeners = new Set<() => void>();
 const notify = () => listeners.forEach((listener) => listener());
 
+/** The path of the page beside which they add courses. */
+let adding = "";
 /** Who is being welcomed. That is once, so a reload ends it. */
 let welcomed = "";
 let isFilling = false;
@@ -25,9 +32,14 @@ const subscribe = (listener: () => void) => {
   };
 };
 
-export function setSetupStep(user: string, step: SetupStep | "done") {
+function add(path: string) {
+  adding = path;
+  notify();
+}
+
+function save(user: string, step: Exclude<SetupStep, "add"> | "done") {
   const isEnd = step === "welcome";
-  localStorage.setItem(key(user), isEnd ? "done" : step);
+  sessionStorage.setItem(key(user), isEnd ? "done" : step);
   welcomed = isEnd ? user : "";
   isFilling = isEnd;
   notify();
@@ -38,16 +50,85 @@ export function setSetupStep(user: string, step: SetupStep | "done") {
   }, FILLING);
 }
 
-/** The step to show, or null for everyone who is not setting up. */
-export function useSetupStep(): SetupStep | null {
+/** Kept with each entry of the history: its step, or null before someone asked for one, and how many steps are before it. */
+type Entry = { step: SetupStep | null; before: number };
+const entry = () => (window.history.state as { setup?: Entry } | null)?.setup;
+const withEntry = (setup: Entry) => ({ ...(window.history.state as object | null), setup });
+
+/** Back goes to `from`, and not out of the app. */
+function remember(from: SetupStep | null, to: SetupStep) {
+  const before = entry()?.before ?? 0;
+  window.history.replaceState(withEntry({ step: from, before }), "");
+  window.history.pushState(withEntry({ step: to, before: before + 1 }), "");
+}
+
+/** The step to show, or null for everyone who is not setting up, and a way to another step. */
+export function useSetup() {
   const user = useAuth().user?.sub ?? "";
+  const pathname = usePathname();
+  const { currentScheduleId, setup } = useSchedule();
+  const isAdding = useSyncExternalStore(
+    subscribe,
+    () => adding === pathname,
+    () => false,
+  );
   const saved = useSyncExternalStore(
     subscribe,
-    () => (user && welcomed === user ? "welcome" : localStorage.getItem(key(user))),
+    () => (user && welcomed === user ? "welcome" : sessionStorage.getItem(key(user))),
     () => null,
   );
-  if (saved === "welcome") return saved;
-  return STEPS.find((step) => step === saved) ?? null;
+  const first = setup && (setup === "first" ? "courses" : "term");
+  let step: SetupStep | null = STEPS.find((one) => one === (saved ?? first)) ?? null;
+  if (saved === "welcome") step = saved;
+  // A friend asked a question there, which comes first.
+  if (isPlanPath(pathname)) step = null;
+  if (isAdding) step = "add";
+
+  const stay = (at: SetupStep | null) => {
+    if (at === "add") add(pathname);
+    else if (isAdding) add("");
+    else if (at) save(user, at);
+  };
+  const go = (next: SetupStep | "done") => {
+    const isEnd = next === "welcome" || next === "done";
+    if (!isEnd) {
+      remember(step, next);
+      return stay(next);
+    }
+    const steps = entry()?.before ?? 0;
+    // It is over, so Back is not for its steps any more.
+    if (steps > 0) window.history.go(-steps);
+    if (isAdding) return add("");
+    save(user, next);
+    if (!currentScheduleId) return;
+    finishSetup(currentScheduleId).catch((error: unknown) => {
+      // They are asked again the next time.
+      console.error("Failed to save that setup is done", error);
+    });
+  };
+  /** To the one before, as with the Back of the browser. After the trip to Google that is another page. */
+  const back = (to: SetupStep) => {
+    if (entry()?.before) window.history.back();
+    else stay(to);
+  };
+  return { step, go, stay, back };
+}
+
+/** Follows the browser back and forth while a step is shown. */
+export function useBackInSetup(stay: (at: SetupStep | null) => void) {
+  const latest = useRef(stay);
+  useEffect(() => {
+    latest.current = stay;
+  });
+  // The same listener all along: Next draws the page again in its own, and one that is added or removed by that is not called.
+  useEffect(() => {
+    const onBack = () => {
+      const at = entry();
+      if (at) latest.current(at.step);
+    };
+    window.addEventListener("popstate", onBack);
+    return () => window.removeEventListener("popstate", onBack);
+  }, []);
 }
 
 /** Whether the week of someone who just finished is filling in. */

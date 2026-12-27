@@ -41,6 +41,7 @@ const sessionOf = (page: EventPage): Session =>
     every: page.you?.every ?? false,
     waiting: !!page.you?.waiting,
     guest_list: page.guest_list,
+    hosting: page.you?.hosting,
     poster: page.poster,
     picture: page.picture,
     ...(page.host.kind === "course" && { course_id: page.host.id }),
@@ -56,8 +57,10 @@ export type EventData = {
   loading: boolean;
   /** Of a club or campus group. */
   host?: OrgSummary;
-  /** The person holds it under their own name. */
+  /** The person is one of those who hold it. */
   isHosting: boolean;
+  /** Under their own name. */
+  isOwn: boolean;
 };
 
 /** One date of an event: at once from the calendar when it is there, and then with what only its page has. */
@@ -100,7 +103,8 @@ export function useEvent(id: number, day?: string, key?: string) {
     page,
     loading: !data && !error,
     host,
-    isHosting: !!page?.you?.hosting,
+    isHosting: page ? !!page.you?.hosting : !!session.hosting,
+    isOwn: !!page?.you?.hosting && page.host.kind === "person",
   };
   return {
     event,

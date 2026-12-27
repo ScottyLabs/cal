@@ -455,6 +455,8 @@ class Schedule(Base):
     semester: Mapped[Optional[str]] = mapped_column(Text)
     # In the address of its feed, for other calendar apps. Whoever has it can read the schedule. It goes on to the schedule of the next semester.
     feed_token: Mapped[Optional[str]] = mapped_column(Text, unique=True)
+    # What to ask the person until they finish or skip it: "first" for all of setup, "term" for the courses of a new semester.
+    setup: Mapped[Optional[str]] = mapped_column(Text)
 
     user: Mapped["User"] = relationship("User", back_populates="schedules")
     schedule_orgs: Mapped[List["ScheduleOrg"]] = relationship(

@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { Component, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import CourseView from "../app/components/host/CourseView";
+import { useOpen } from "../app/hooks/useOpen";
 import { api, ApiError } from "../app/utils/api/api";
 import { getSchedule } from "../app/utils/api/schedules";
 import type { Change, Session } from "../app/utils/session";
@@ -20,6 +21,7 @@ vi.mock("../app/utils/api/schedules", async (importOriginal) => ({
 const sections = [
   section("Lec 1", [meets(["TU", "TH"], "09:00", "10:00")]),
   section("Lec 2", [meets(["TU", "TH"], "11:00", "12:00")]),
+  section("Lec 3", [meets(["TH"], "15:00", "16:00")]),
 ];
 const summary = courseOf({
   terms: [{ semester: "Spring_27", sections }],
@@ -158,51 +160,56 @@ it("lists the next office hours when none repeat, to go to one", async () => {
   ]);
 });
 
-it("goes to another section for one week, instead of the own one", async () => {
+it("goes to another section for one week, to a third one, and back, and shows where they go", async () => {
   sessions = [
     lecture(11, "2027-02-02T09:00", "Lec 1"),
     lecture(12, "2027-02-02T11:00", "Lec 2", true),
     lecture(11, "2027-02-04T09:00", "Lec 1"),
     lecture(12, "2027-02-04T11:00", "Lec 2", true),
+    lecture(13, "2027-02-04T15:00", "Lec 3"),
   ];
-  show({ event: 11, day: "2027-02-04" });
-  expect(await screen.findByText("Instead of Lecture 2, Thu, Feb 4, 11 AM")).toBeInTheDocument();
-  expect(screen.getByText("You're free")).toBeInTheDocument();
-  expect(screen.queryByRole("button", { name: "Following 15-122" })).not.toBeInTheDocument();
+  window.history.replaceState(null, "", "/?open=15-122.12.2027-02-04");
+  function Opened() {
+    const { open } = useOpen();
+    return open?.kind === "course" && <CourseView size="panel" {...open} />;
+  }
+  render(<Opened />, { wrapper: Providers });
+  const button = (name: string) => screen.findByRole("button", { name });
+  const drawn = () =>
+    [...document.querySelectorAll(".week-block.is-yours")].map((block) => block.textContent);
+  await button("Going");
+  expect(drawn()).toEqual(["L2", "L2"]);
 
-  fireEvent.click(screen.getByRole("button", { name: "Switch for this week" }));
-  const going = await screen.findByRole("button", { name: "Going" });
-  await waitFor(() => expect(put).toHaveBeenCalledTimes(1));
-  fireEvent.click(going);
-  await waitFor(() => expect(put).toHaveBeenCalledTimes(2));
-  expect(put.mock.calls.map(([, body]) => (body as { changes: unknown }).changes)).toEqual([
+  fireEvent.click(await button("Go to 9 - 10 AM, Thu, Feb 4"));
+  await button("Back to Lecture 2");
+  expect(await button("Going")).toHaveFocus();
+  expect(window.location.search).toBe("?open=15-122.11.2027-02-04");
+  expect(drawn()).toEqual(["L2", "L1"]);
+  expect(screen.getByText(/^This week:/)).toHaveTextContent("This week: Lec 1, Thu 9 - 10 AM");
+
+  fireEvent.click(await button("Go to 3 - 4 PM, Thu, Feb 4"));
+  await screen.findByText("Lecture 3");
+  fireEvent.click(await button("Back to Lecture 2"));
+  await waitFor(() => expect(drawn()).toEqual(["L2", "L2"]));
+  expect(screen.queryByRole("button", { name: /^Back to/ })).not.toBeInTheDocument();
+
+  await waitFor(() => expect(put).toHaveBeenCalledTimes(3));
+  const changes = put.mock.calls.map(([, body]) => (body as { changes: Change[] }).changes);
+  expect(changes.map((both) => both.map(({ event_id, going }) => [event_id, going]))).toEqual([
     [
-      { event_id: 12, day: "2027-02-04", going: false },
-      { event_id: 11, day: "2027-02-04", going: true },
+      [12, false],
+      [11, true],
     ],
     [
-      { event_id: 11, day: "2027-02-04", going: false },
-      { event_id: 12, day: "2027-02-04", going: true },
+      [11, false],
+      [13, true],
+    ],
+    [
+      [13, false],
+      [12, true],
     ],
   ]);
-});
-
-it("goes back to the own section after a week in another one", async () => {
-  const [other, own] = [
-    lecture(11, "2027-02-04T09:00", "Lec 1"),
-    lecture(12, "2027-02-04T11:00", "Lec 2", true),
-  ];
-  sessions = [
-    { ...other, going: true },
-    { ...own, going: false },
-  ];
-  show({ event: 12, day: "2027-02-04" });
-  fireEvent.click(await screen.findByRole("button", { name: "Switch for this week" }));
-  await waitFor(() => expect(put).toHaveBeenCalled());
-  expect((put.mock.calls[0]![1] as { changes: unknown }).changes).toEqual([
-    { event_id: 11, day: "2027-02-04", going: false },
-    { event_id: 12, day: "2027-02-04", going: true },
-  ]);
+  expect(new Set(changes.flat().map(({ day }) => day))).toEqual(new Set(["2027-02-04"]));
 });
 
 it("says what a class overlaps, and offers it as the section where there is none", async () => {

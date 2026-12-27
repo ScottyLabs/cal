@@ -1,8 +1,6 @@
 "use client";
 
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { usePathname } from "next/navigation";
-import { useAuth } from "~/context/AuthContext";
 import { useCalendar, useOpenHost } from "~/context/CalendarContext";
 import { useGcalEvents } from "~/context/GCalEventsContext";
 import { useSchedule } from "~/context/ScheduleContext";
@@ -10,10 +8,9 @@ import { useClubs } from "../hooks/useClubs";
 import { useShowClasses } from "../hooks/useShowClasses";
 import { shortName } from "../utils/api/organizations";
 import { formatTimeRange } from "../utils/dateService";
-import { isPlanPath } from "../utils/open";
 import { findOrgs, toOption } from "../utils/orgSearch";
 import { choiceOf, hasChoice, isUndecided } from "../utils/sections";
-import { setSetupStep, type SetupStep } from "../utils/setup";
+import { type Question, type SetupStep, useBackInSetup, useSetup } from "../utils/setup";
 import type { ClubListing, Course } from "../utils/types";
 import CourseSearch from "./CourseSearch";
 import FollowButton from "./FollowButton";
@@ -21,7 +18,7 @@ import { ClubLogo, CourseNumber } from "./host/HostMark";
 import Sections from "./host/Sections";
 import ScanSchedule from "./ScanSchedule";
 import SetupEnd from "./SetupEnd";
-import SetupSheet, { FOOTER } from "./SetupSheet";
+import SetupSheet, { Footer } from "./SetupSheet";
 import Button from "./ui/Button";
 import { SearchInput } from "./ui/Field";
 import Icon from "./ui/Icon";
@@ -31,19 +28,20 @@ import GoogleAccess from "./GoogleAccess";
 import { connectGoogle } from "./useConnectGoogle";
 
 const CLUBS_SHOWN = 10;
-type Question = Exclude<SetupStep, "welcome">;
 const ORDER: Question[] = ["courses", "clubs", "google"];
 const TITLES = {
   courses: "Add your courses",
   clubs: "Follow clubs",
   google: "Connect Google Calendar",
   term: "Add your courses",
+  add: "Add your courses",
 };
 const HINTS = {
   courses: "Choose your sections to see classes on your calendar.",
   clubs: "See their meetings and events on your calendar.",
   google: "",
   term: "Choose your sections to see classes on your calendar.",
+  add: "Choose your sections to see classes on your calendar.",
 };
 
 const chosenOf = (terms: Course["terms"]) =>
@@ -158,7 +156,8 @@ function ClubsStep() {
 }
 
 function Questions({ step }: { step: Question }) {
-  const { user } = useAuth();
+  const { go, stay, back } = useSetup();
+  useBackInSetup(stay);
   const { courses, term } = useSchedule();
   const { day } = useCalendar();
   const { isGoogleConnected } = useGcalEvents();
@@ -168,12 +167,18 @@ function Questions({ step }: { step: Question }) {
   const [openId, setOpenId] = useState<number>();
   const [isWarned, setIsWarned] = useState(false);
   const subscribe = useSubscribe();
-  const isNewTerm = step === "term";
-  const hasCourses = step === "courses" || isNewTerm;
+  const isOnlyCourses = step === "term" || step === "add";
+  const hasCourses = step === "courses" || isOnlyCourses;
   const undecided = hasCourses ? courses.filter(isUndecided) : [];
   const open = hasCourses && courses.find((course) => course.org_id === openId);
   const index = ORDER.indexOf(step);
   useOpenHost(open ? open.org_id : undefined);
+
+  // Classes that they add are no reason to stop here.
+  useEffect(() => {
+    if (step !== "add") stay(step);
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- once it is shown
+  }, []);
 
   // A course that was just added shows its classes, which can be weeks away, and what there is to choose.
   const isReady = day !== "";
@@ -197,13 +202,10 @@ function Questions({ step }: { step: Question }) {
     if (step === "google") heading.current?.focus();
   }, [step]);
 
-  const pathname = usePathname();
-  const go = (next: SetupStep | "done") => setSetupStep(user!.sub, next);
   const finish = () => {
     // Back to a week with classes, for those who looked around meanwhile.
     show(courses.flatMap(({ terms }) => chosenOf(terms)));
-    // Someone who came to say when they are free goes on with that.
-    go(isPlanPath(pathname) ? "done" : "welcome");
+    go("welcome");
   };
   // Without a section none of its classes are on the calendar, which is easy to miss.
   const isWarning = isWarned && undecided.length > 0;
@@ -211,7 +213,7 @@ function Questions({ step }: { step: Question }) {
     if (undecided.length > 0 && !isWarned) {
       setIsWarned(true);
       setOpenId(undecided[0]!.org_id);
-    } else go(isNewTerm ? "done" : ORDER[index + 1]!);
+    } else go(isOnlyCourses ? "done" : ORDER[index + 1]!);
   };
 
   const addCourses = (
@@ -241,6 +243,7 @@ function Questions({ step }: { step: Question }) {
   const steps: Record<Question, ReactNode> = {
     courses: addCourses,
     term: addCourses,
+    add: addCourses,
     clubs: <ClubsStep />,
     google: isGoogleConnected ? (
       <p>Google Calendar is connected.</p>
@@ -268,9 +271,9 @@ function Questions({ step }: { step: Question }) {
           {`Choose a section for ${undecided.map(({ name }) => shortName(name)).join(", ")} to add classes to your calendar.`}
         </p>
       )}
-      <div className={FOOTER}>
+      <Footer of={`${step} ${isWarning}`}>
         {index > 0 && (
-          <Button variant="outline" size="lg" onClick={() => go(ORDER[index - 1]!)}>
+          <Button variant="outline" size="lg" onClick={() => back(ORDER[index - 1]!)}>
             Back
           </Button>
         )}
@@ -292,20 +295,20 @@ function Questions({ step }: { step: Question }) {
           </>
         ) : (
           <Button variant="primary" size="lg" className="flex-1" onClick={goOn}>
-            {isWarning ? "Continue anyway" : isNewTerm ? "Done" : "Next"}
+            {isWarning ? "Continue anyway" : isOnlyCourses ? "Done" : "Next"}
           </Button>
         )}
-      </div>
+      </Footer>
     </>
   );
 
   return (
     <SetupSheet footer={footer}>
       <div className="flex h-8 items-center justify-between text-faint max-md:h-11">
-        {isNewTerm ? term : `Step ${index + 1} of ${ORDER.length}`}
+        {isOnlyCourses ? term : `Step ${index + 1} of ${ORDER.length}`}
         {step !== "google" && (
           <Button variant="faint" size="sm" className="-mr-[11px]" onClick={() => go("done")}>
-            {isNewTerm ? "Not now" : "Skip setup"}
+            {isOnlyCourses ? "Not now" : "Skip setup"}
           </Button>
         )}
       </div>

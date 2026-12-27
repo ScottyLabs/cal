@@ -11,15 +11,15 @@ import {
 } from "react";
 import { useAuth } from "~/context/AuthContext";
 import { useToast } from "~/context/ToastContext";
-import { Course, Club } from "~/app/utils/types";
+import type { Club, Course, CoursesClubsResponse } from "~/app/utils/types";
 import { chooseSection, getSchedule } from "~/app/utils/api/schedules";
 import { FollowedColors } from "~/app/hooks/useHostColor";
 import { assignOrgColors, savedColors, saveColors } from "~/app/utils/orgColors";
-import { setSetupStep } from "~/app/utils/setup";
 import { addOrgToSchedule, removeOrgFromSchedule, shortName } from "~/app/utils/api/organizations";
 
 type Orgs = { courses: Course[]; clubs: Club[] };
-type Loaded = Orgs & { chosenId: number | null; id: number | null; name?: string };
+type Setup = NonNullable<CoursesClubsResponse["setup"]> | null;
+type Loaded = Orgs & { chosenId: number | null; id: number | null; name?: string; setup: Setup };
 
 type ScheduleContextType = Orgs & {
   currentScheduleId: number | null;
@@ -27,6 +27,12 @@ type ScheduleContextType = Orgs & {
   term?: string;
   /** Shows the schedule of another semester, until the app is opened again. */
   setCurrentScheduleId: (id: number) => void;
+  /** The one that was chosen here, or null for that of this semester, which the API knows. Nobody has to wait for `currentScheduleId` to ask about it. */
+  chosenId: number | null;
+  /** Another number each time that the same schedule was loaded again, for what else follows from it. */
+  version: number;
+  /** What the account still asks them, see useSetup. */
+  setup: Setup;
   loading: boolean;
   failed: boolean;
   /** Fetches the current schedule again, showing the old one until the new one is in place. */
@@ -43,8 +49,7 @@ export const ScheduleContext = createContext<ScheduleContextType | null>(null);
 const NO_ORGS: Orgs = { courses: [], clubs: [] };
 
 export const ScheduleProvider = ({ children }: { children: ReactNode }) => {
-  const { user, isSignedIn, signIn } = useAuth();
-  const userId = user?.sub;
+  const { isSignedIn, signIn } = useAuth();
   const toast = useToast();
   const [chosenId, setChosenId] = useState<number | null>(null);
   const [loaded, setLoaded] = useState<Loaded>();
@@ -53,24 +58,30 @@ export const ScheduleProvider = ({ children }: { children: ReactNode }) => {
   const [removed, setRemoved] = useState<string[]>([]);
   const chosen = useRef<number | null>(null);
   const latest = useRef<Promise<Loaded | undefined>>(undefined);
+  const [version, setVersion] = useState(0);
+  const answered = useRef(new Set<number | null>());
 
   const load = useCallback((): Promise<Loaded | undefined> => {
     const id = chosen.current;
+    const onAnswer = () => {
+      if (answered.current.has(id)) setVersion((n) => n + 1);
+      answered.current.add(id);
+    };
     setLoadFailed(false);
     const request: Promise<Loaded | undefined> = getSchedule(id ?? undefined).then(
-      ({ courses, clubs, schedule_id, name, is_new }) => {
-        // Only the answer that made it says so, whether or not it is the last one.
-        if (is_new && userId) setSetupStep(userId, clubs.length > 0 ? "term" : "courses");
+      ({ courses, clubs, schedule_id, name, setup = null }) => {
         // Only the last answer counts, whichever comes first.
         if (latest.current !== request) return latest.current;
-        const next = { chosenId: id, id: schedule_id ?? null, name, courses, clubs };
+        const next = { chosenId: id, id: schedule_id ?? null, name, courses, clubs, setup };
         setLoaded(next);
+        onAnswer();
         return next;
       },
       (error) => {
         if (latest.current !== request) return latest.current;
         console.error("Failed to load the schedule", error);
         setLoadFailed(true);
+        onAnswer();
         toast({
           message: "Couldn't load your schedule",
           action: { label: "Try again", onClick: () => void load() },
@@ -80,7 +91,7 @@ export const ScheduleProvider = ({ children }: { children: ReactNode }) => {
     );
     latest.current = request;
     return request;
-  }, [toast, userId]);
+  }, [toast]);
 
   useEffect(() => {
     if (isSignedIn) void load();
@@ -185,6 +196,9 @@ export const ScheduleProvider = ({ children }: { children: ReactNode }) => {
         currentScheduleId,
         term: schedule?.name,
         setCurrentScheduleId,
+        chosenId,
+        version,
+        setup: schedule?.setup ?? null,
         loading,
         failed,
         reloadSchedule,

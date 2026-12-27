@@ -18,14 +18,16 @@ import HostWeek, { BusyTimes, hoursAround, placeAt, type Size } from "./HostWeek
 
 const WEEKEND = new Set(["SU", "SA"]);
 
+/** Whether the person is in a section at that time. */
+export type IsYours = (name: string, at: OnDay) => boolean;
+
 type Props = {
   orgId: number;
   week: CourseWeek;
   size: Size;
   /** The Sunday of the week to draw, on a page. */
   sunday?: Date;
-  /** Names of the sections the person is in. */
-  chosen: string[];
+  isYours: IsYours;
   /** The courses each section overlaps, by its name. */
   overlaps: Map<string, string[]>;
   help: OnDay[];
@@ -41,10 +43,11 @@ type Props = {
 };
 
 /** "L1" and "A B +22" on a map, "Lec 1" and "A, B, C" where there is room. */
-function label({ sections }: Slot, chosen: string[], size: Size, lanes: number) {
+function label(slot: Slot, isYours: IsYours, size: Size, lanes: number) {
+  const { sections } = slot;
   const isLarge = size === "page";
   const short = (name: string) => (isLarge ? name : name.replace(/^Lec ?/, "L"));
-  const yours = sections.find(({ name }) => chosen.includes(name));
+  const yours = sections.find(({ name }) => isYours(name, slot));
   if (yours) return short(yours.name);
   const names = sections.map(({ name }) => short(name));
   const separator = isLarge ? ", " : " ";
@@ -112,7 +115,7 @@ export default function SectionMap(props: Props) {
                     key={`${slot.start} ${slot.sections[0]!.name}`}
                     {...props}
                     slot={slot}
-                    text={label(slot, props.chosen, size, lanes)}
+                    text={label(slot, props.isYours, size, lanes)}
                     style={placeAt(slot, from, {
                       "--lane": lane,
                       "--lanes": lanes,
@@ -148,7 +151,7 @@ function Block({
   style,
   week,
   size,
-  chosen,
+  isYours: isIn,
   overlaps,
   asked,
   asks,
@@ -156,7 +159,7 @@ function Block({
   onPoint,
 }: BlockProps) {
   const { sections } = slot;
-  const isYours = sections.some(({ name }) => chosen.includes(name));
+  const isYours = sections.some(({ name }) => isIn(name, slot));
   const isTaken = !isYours && sections.every(({ name }) => overlaps.get(name)!.length > 0);
   const className = `week-block ${isYours ? "is-yours" : ""} ${isTaken ? "is-taken" : ""}`;
   const content = <span className={size === "page" ? "num" : ""}>{text}</span>;

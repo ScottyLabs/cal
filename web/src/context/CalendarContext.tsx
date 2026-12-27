@@ -22,6 +22,7 @@ import { ApiError } from "~/app/utils/api/api";
 import { addDays, dayKey, fromKey } from "~/app/utils/days";
 import {
   type Change,
+  isSignUp,
   saidYes,
   keyOf,
   type Session,
@@ -69,6 +70,8 @@ type CalendarContextType = {
   pointed: string[];
   /** Breaks, deadlines and finals that matter to the person. */
   academicDates: AcademicDate[];
+  /** They are on their way, and with them the height of what is above a day. */
+  isWaitingForDates: boolean;
   /** Highlights these on the calendar, or nothing. */
   point: (...sessions: Session[]) => void;
 };
@@ -119,8 +122,9 @@ const mapSessions = (
   );
 
 export function CalendarProvider({ children }: { children: ReactNode }) {
-  const { courses, clubs, followed, currentScheduleId, loading, failed, reloadSchedule } =
-    useSchedule();
+  const schedule = useSchedule();
+  const { courses, clubs, followed, currentScheduleId, chosenId, loading, reloadSchedule } =
+    schedule;
   const { isGoogleConnected, gcalEvents } = useGcalEvents();
   const { isSignedIn, signIn } = useAuth();
   const toast = useToast();
@@ -129,17 +133,17 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
   const [day, setDay] = useState("");
   const [host, setHost] = useState<number>();
   const [pointed, setPointed] = useState<string[]>([]);
-  // The last request for each range. A change empties it, so that an answer from before it is thrown away.
-  const requests = useRef<Record<string, object>>({});
+  // What each range is asked with, until the answer. A change empties it, so that an answer from before it is thrown away.
+  const requests = useRef<Record<string, { about: string }>>({});
   const saving = useRef(Promise.resolve());
   const lastSave = useRef(0);
   const [saves, setSaves] = useState(0);
-  const [allDates, setAllDates] = useState<AcademicDate[]>([]);
-  const academicDates = useMemo(() => datesFor(courses, allDates), [courses, allDates]);
-  const ready = isSignedIn && !loading && !failed;
-  const hasSchedule = ready && !!currentScheduleId;
+  const [allDates, setAllDates] = useState<AcademicDate[]>();
+  const academicDates = useMemo(() => datesFor(courses, allDates ?? []), [courses, allDates]);
+  const hasSchedule = isSignedIn && !loading && !!currentScheduleId;
   // A course that is open but not followed shows its sections too.
-  const visited = isSignedIn && host !== undefined && !followed.has(host) ? host : undefined;
+  const isVisited = isSignedIn && !loading && host !== undefined && !followed.has(host);
+  const visited = isVisited ? host : undefined;
 
   useEffect(() => {
     setDay(dayInAddress() ?? dayKey(new Date()));
@@ -150,20 +154,25 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
     if (!isSignedIn) return;
     fetchAcademicDates()
       .then(setAllDates)
-      .catch((error) => console.error("Failed to load the academic calendar", error));
+      .catch((error) => {
+        console.error("Failed to load the academic calendar", error);
+        setAllDates([]);
+      });
   }, [isSignedIn]);
 
   // Another schedule has other answers.
   useEffect(() => {
     setRanges({});
-  }, [currentScheduleId]);
+  }, [chosenId]);
 
   // Every change gives a new `load`, which every open list and calendar then calls.
   const load = useCallback(
     async (start: string, end: string) => {
-      if (isSignedIn && !ready) return;
       const key = `${start}/${end}`;
-      const request = (requests.current[key] = {});
+      const about = [isSignedIn, chosenId, schedule.version, saves, visited].join();
+      // The calendar, the day beside it and a page can want the same days.
+      if (requests.current[key]?.about === about) return;
+      const request = (requests.current[key] = { about });
       let range: Range;
       try {
         // A day more on both sides, for people who are not in Pittsburgh's timezone.
@@ -171,7 +180,7 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
         const days = { start: dayKey(from), end: dayKey(to) };
         range = {
           sessions: isSignedIn
-            ? await fetchSessions({ schedule_id: currentScheduleId, ...days, course_id: visited })
+            ? await fetchSessions({ schedule_id: chosenId, ...days, course_id: visited })
             : await fetchCampusSessions(days),
         };
       } catch (error) {
@@ -179,6 +188,7 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
         range = { failed: true };
       }
       if (requests.current[key] !== request) return;
+      delete requests.current[key];
       // Without a connection, what is there already stays.
       setRanges((prev) => ({
         ...prev,
@@ -186,7 +196,7 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
       }));
     },
     // oxlint-disable-next-line react-hooks/exhaustive-deps -- a change of any of them asks again
-    [isSignedIn, ready, currentScheduleId, courses, clubs, saves, visited, reloadSchedule],
+    [isSignedIn, chosenId, schedule.version, saves, visited],
   );
 
   useEffect(() => {
@@ -203,7 +213,7 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
   const go = async (...steps: Step[]) => {
     if (!isSignedIn) return signIn();
     const signUp = steps.find(
-      ({ session, going, guest_list }) => going && session.guest_list && !guest_list,
+      ({ session, going, guest_list }) => going && isSignUp(session) && !guest_list,
     );
     if (signUp) return show(openOf(signUp.session));
     requests.current = {};
@@ -286,6 +296,7 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
         setHost,
         pointed,
         academicDates,
+        isWaitingForDates: isSignedIn && !allDates,
         point,
       }}
     >

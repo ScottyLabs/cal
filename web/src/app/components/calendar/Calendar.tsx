@@ -8,12 +8,13 @@ import { useUpdates } from "~/context/UpdatesContext";
 import "~/styles/calendar.css";
 import { useHasPanel, useIsMobile } from "../../hooks/useIsMobile";
 import { useOpen } from "../../hooks/useOpen";
-import { useRemembered } from "../../hooks/useRemembered";
+import { memory } from "../../hooks/useRemembered";
 import { dayName, formatDay, formatMonthDay, periodTitle } from "../../utils/calendarUtils";
 import { addDays, dayKey, daysFrom, fromKey, monthStart, startOfWeek } from "../../utils/days";
-import { useIsFilling } from "../../utils/setup";
+import { useIsFilling, useSetup } from "../../utils/setup";
 import { onMainCampus } from "../../utils/sections";
 import { endOf, isHeldBy, isVisible, keyOf, type Session, startOf } from "../../utils/session";
+import { CALENDAR_VIEW } from "../frame/places";
 import { LoadError } from "../ui/States";
 import { DatesOfDay } from "./AcademicDates";
 import CalendarBar, { PhoneBar, type View } from "./CalendarBar";
@@ -66,15 +67,32 @@ function useDayInAddress(day: string) {
   }, [day, params]);
 }
 
+/** In the address, so that Back goes from a month to the week it came from, and from a day to its month. */
+function useView() {
+  const param = useSearchParams().get("view");
+  const view: View = param === "day" || param === "month" ? param : "week";
+  useEffect(() => {
+    memory.set(CALENDAR_VIEW, view);
+  }, [view]);
+  const setView = (next: View) => {
+    const url = new URL(window.location.href);
+    if (next === "week") url.searchParams.delete("view");
+    else url.searchParams.set("view", next);
+    window.history.pushState(null, "", url);
+  };
+  return [view, setView] as const;
+}
+
 /** The person's week, a day in order of time on phones, or a month. */
 export default function Calendar() {
-  const { day: inView, goTo, host, selected } = useCalendar();
-  const { followed } = useSchedule();
+  const { day: inView, goTo, host, selected, isWaitingForDates } = useCalendar();
+  const { followed, courses, loading: isStarting } = useSchedule();
+  const { step: setupStep, go: setUp } = useSetup();
   const { updates } = useUpdates();
   const { open, close } = useOpen();
   const isPhone = useIsMobile();
   const hasPanel = useHasPanel();
-  const [chosen, setView] = useRemembered<View>("calendar.view", "week");
+  const [chosen, setView] = useView();
   const view = isPhone && chosen === "week" ? "day" : chosen;
   // Without a panel to say what is on, the day itself does.
   const isList = view === "day" && !hasPanel;
@@ -169,13 +187,13 @@ export default function Calendar() {
         days={view === "day" ? [day] : days}
         shown={shown}
         all={sessions}
-        isLoading={loading}
+        isLoading={loading || isWaitingForDates}
         onDay={showDay}
       />
     );
   }
 
-  const nothing = isEmpty && !loading && !failed && (
+  const nothing = isEmpty && !loading && !isStarting && !failed && (
     <p className="mx-auto w-fit rounded-control bg-surface px-3 py-2 text-muted">
       No events this {isList ? "week" : view}
       {nextClass && (
@@ -185,6 +203,15 @@ export default function Calendar() {
           onClick={() => goTo(nextClass)}
         >
           Classes start {formatDay(nextClass)}
+        </button>
+      )}
+      {courses.length === 0 && !setupStep && (
+        <button
+          type="button"
+          className="ml-2 font-semibold text-ink underline underline-offset-2"
+          onClick={() => setUp("add")}
+        >
+          Add your courses
         </button>
       )}
     </p>

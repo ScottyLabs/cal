@@ -217,7 +217,7 @@ Any event can be printed: its poster on a full page, with a QR code that leads t
 - From their own Google Calendar only the times count, not what is in them, and only if the person says so. The browser knows those events and the API does not, so they are saved as times that don't work.
 - People with the link see names and when each is free, never what is in the way. They are told that before they answer.
 - Blocks next to each other with as many people free are one block. The best times are those with everyone, then with the fewest missing, soonest first, never in the middle of the night.
-- Someone without an account signs in and adds their classes in setup, which is beside the page, so they see them arrive in it. On a phone the page comes after it. Without classes they drag everything themselves, and the page says so beside their name.
+- Someone without an account signs in and is asked right away. "Add your courses" opens beside the hours, on a phone over them, and then their classes are filled in. Setup waits until they come to their calendar. Without classes they drag everything themselves, and the page says so beside their name.
 - Changes of the others show within seconds, without a reload. The page asks whether there is another version, and mostly gets an empty answer.
 - Whoever made or answered one finds it again in the search, by its name or before typing anything. Their own are also in the form, below "Find a time". There is no list of them anywhere else, and once there is a time it is on the calendar.
 - When days or hours are added, the page says who has not seen them yet.

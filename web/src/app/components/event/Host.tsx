@@ -11,10 +11,10 @@ export const LINK =
 type Props = { event: EventData; size: "panel" | "page" };
 
 /** Who holds it: one host, or two together. */
-export default function Host({ event: { session, isHosting }, size }: Props) {
+export default function Host({ event: { session, isOwn }, size }: Props) {
   const isPage = size === "page";
   const { host_id, host, logo, cohost } = session;
-  const isYou = isHosting && !cohost;
+  const isYou = isOwn && !cohost;
   if (isYou && !isPage) return null;
 
   const style = isPage ? "gap-[9px] text-15 leading-[18px]" : "";

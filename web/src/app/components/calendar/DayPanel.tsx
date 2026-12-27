@@ -24,11 +24,20 @@ export function RowsLoading() {
 
 /** The day in view, hour by hour. */
 export default function DayPanel() {
-  const { day } = useCalendar();
+  const { day, isWaitingForDates } = useCalendar();
   const { sessions, loading, failed, retry } = useWeek(day);
   const { updates } = useUpdates();
   const now = useNow();
-  if (!day || !updates) return null;
+  if (!day || !updates || isWaitingForDates) {
+    // What is above the day moves it, so nothing of it is there yet.
+    return (
+      <section aria-label="Day" aria-busy className="arrives px-5 pt-5">
+        <Skeleton className="h-5 w-28" />
+        <Skeleton className="mb-5 mt-2 h-3.5 w-40" />
+        <RowsLoading />
+      </section>
+    );
+  }
   const date = fromKey(day);
   const name = dayName(date, now);
   const longDay = formatLongDay(date);

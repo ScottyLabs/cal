@@ -25,7 +25,7 @@ from app.emails.words import (
 )
 from app.models.event_page import find_date
 from app.models.going import day_key, load_answers
-from app.models.hosts import host_names, hosts_of
+from app.models.hosts import host_names
 from app.models.models import (
     Cancellation,
     Claim,
@@ -37,7 +37,6 @@ from app.models.models import (
     Update,
     User,
 )
-from app.models.organization import own_host_name
 from app.models.recurrence_rule import how_it_repeats
 from app.models.update import News, load_news, same_place
 from app.models.user import name_of
@@ -89,9 +88,7 @@ def _glance(shown: EventOccurrence) -> str:
 
 def confirm(db: Session, event: Event, day: date | None, user: User) -> None:
     """Call it after someone said yes, for the whole event without a `day`. Whoever says it again was told before."""
-    # Who holds an event under their own name is there anyway.
-    is_own = own_host_name(user.id) in [host.unique_name for host in hosts_of(event)]
-    if not is_on() or not event.guest_list or is_own:
+    if not is_on() or not event.guest_list:
         return
     now = datetime.now(timezone.utc)
     rule = event.recurrence_rules[0] if event.recurrence_rules else None
@@ -107,6 +104,9 @@ def confirm(db: Session, event: Event, day: date | None, user: User) -> None:
     shown = dates[0]
 
     answers, place = _place_in_line(db, shown, user.id)
+    if user.id not in answers:
+        # They hold it.
+        return
     since = answers[user.id].astimezone(timezone.utc).isoformat()
     if place >= 0:
         letter = _waiting(shown, place)

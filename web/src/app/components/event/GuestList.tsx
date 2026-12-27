@@ -2,7 +2,6 @@ import { useState } from "react";
 import { useCalendar } from "~/context/CalendarContext";
 import { useToast } from "~/context/ToastContext";
 import { useResource } from "../../hooks/useResource";
-import { statusOf } from "../../utils/api/api";
 import { fetchGuests } from "../../utils/api/events";
 import type { EventPage, GuestList as Guests } from "../../utils/types";
 import { endOf } from "../../utils/session";
@@ -12,15 +11,9 @@ import { LINK } from "./Host";
 import MessageGuests from "./MessageGuests";
 import type { EventData } from "./useEvent";
 
-/** Nothing for site admins, who can edit the event but do not see who comes. */
-const load = async (key: string): Promise<Guests | undefined> => {
+const load = (key: string): Promise<Guests> => {
   const [id, day] = key.split("/");
-  try {
-    return await fetchGuests(Number(id), day);
-  } catch (error) {
-    if (statusOf(error) === 403) return undefined;
-    throw error;
-  }
+  return fetchGuests(Number(id), day);
 };
 
 function download(name: string, text: string) {

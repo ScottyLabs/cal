@@ -7,7 +7,7 @@ import { deleteAnswer, type Plan, saveAnswer } from "../../utils/api/plans";
 import { type Busy, covers, daysOf, paint, type Span } from "../../utils/plan";
 import { isUndecided } from "../../utils/sections";
 import { hasHours, type Session } from "../../utils/session";
-import { setSetupStep, useSetupStep } from "../../utils/setup";
+import { useSetup } from "../../utils/setup";
 import { clockOf } from "../../utils/when";
 import { LINK } from "../event/Host";
 import Button from "../ui/Button";
@@ -44,10 +44,11 @@ type Props = {
 
 /** Someone says when they are free: their classes are filled in, and they mark what else is in the way. */
 export default function Answer({ token, plan, onDone, reload }: Props) {
-  const { user, dbUser } = useAuth();
+  const { dbUser } = useAuth();
   const { gcalEvents } = useGcalEvents();
   const { courses } = useSchedule();
-  const isSettingUp = !!useSetupStep();
+  const { step, go: setUp } = useSetup();
+  const isSettingUp = !!step;
   const { marked, taken, has_classes: hasClasses } = plan.you;
   const [marks, setMarks] = useState<Busy>(marked ?? {});
   const [status, setStatus] = useState<"open" | "saving" | { problem: string }>("open");
@@ -100,11 +101,7 @@ export default function Answer({ token, plan, onDone, reload }: Props) {
         </p>
         <p className="mt-2 flex flex-wrap gap-x-4 gap-y-3 empty:hidden">
           {(!hasClasses || isMissing) && (
-            <button
-              type="button"
-              className={LINK}
-              onClick={() => user && setSetupStep(user.sub, "term")}
-            >
+            <button type="button" className={LINK} onClick={() => setUp("add")}>
               {isMissing ? "Choose your sections" : "Add your courses"}
             </button>
           )}

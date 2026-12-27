@@ -122,7 +122,7 @@ it("has seen what was on the screen for a moment, and nothing under something el
   expect(await rows()).toHaveLength(3);
 });
 
-it("is answered right there, and keeps what was seen in this visit", async () => {
+it("is answered right there", async () => {
   const post = vi.spyOn(api, "post").mockResolvedValue({ data: {} });
   answer(asked);
   show();
@@ -131,5 +131,4 @@ it("is answered right there, and keeps what was seen in this visit", async () =>
   fireEvent.click(screen.getByRole("button", { name: "Approve Ada Lee for KGB" }));
   await waitFor(() => expect(screen.queryByText("Updates")).not.toBeInTheDocument());
   expect(post).toHaveBeenCalledWith("/claims/7", { approve: true });
-  expect(fetchUpdates).toHaveBeenLastCalledWith(AT);
 });

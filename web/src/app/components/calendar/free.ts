@@ -6,6 +6,7 @@ import {
   hasHours,
   isLecture,
   overlapOf,
+  ownFirst,
   sameThing,
   type Session,
   startOf,
@@ -67,7 +68,7 @@ export function fitting(sessions: Session[], day: Date, free: Free, followed: Se
     return start >= from && end <= to && isOption(session, sessions);
   });
   // One of the sections at a time is enough.
-  return groupBy(found, (session) =>
+  return groupBy(ownFirst(found), (session) =>
     session.kind === "class"
       ? [session.host_id, isLecture(session), session.start].join()
       : `${session.event_id}/${session.start}`,

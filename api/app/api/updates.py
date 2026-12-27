@@ -1,14 +1,15 @@
-"""What changed for someone since they last looked."""
+"""What changed for someone, for as long as it is news."""
 
-from datetime import datetime, timezone
+from datetime import date, datetime, time, timedelta, timezone
 
-from flask import Blueprint, abort, g, jsonify, request
+from flask import Blueprint, abort, g, jsonify
 from sqlalchemy import or_, update
 
 from app.api.request import body, short_list
 from app.models.models import Update
 from app.models.update import ASKS, load_news, load_open_claims, news_to_dicts
 from app.utils.auth import is_site_admin, me
+from app.utils.date import DEFAULT_TZ, today
 
 updates_bp = Blueprint("updates", __name__)
 
@@ -23,18 +24,32 @@ def _time(text) -> datetime:
     return at if at.tzinfo else abort(400, "The time needs a timezone")
 
 
+def is_news(seen_at: datetime | None, start: datetime | None, now: date) -> bool:
+    """Until it was seen, and through that day. What was on that day or the next is news until it is over."""
+    if not seen_at:
+        return True
+    seen = seen_at.astimezone(DEFAULT_TZ).date()
+    if seen == now or not start:
+        return seen == now
+    return start.astimezone(DEFAULT_TZ).date() <= seen + timedelta(days=1)
+
+
 @updates_bp.get("/me/updates")
 def get_updates():
-    """The changes of what the caller goes to, runs or asked for, soonest first, one for each date of an event. `at` is the time of this answer. With the first one of a visit as `since`, what was seen in that visit is still there. The next visit is without it."""
-    now = datetime.now(timezone.utc)
-    since = request.args.get("since")
-    is_new = Update.seen_at.is_(None)
-    news = load_news(
+    """The changes of what the caller goes to, runs or asked for, soonest first, one for each date of an event. `at` is the time of this answer."""
+    now, day = datetime.now(timezone.utc), today()
+    yesterday = datetime.combine(day - timedelta(days=1), time(), DEFAULT_TZ)
+    found = load_news(
         g.db,
         Update.user_id == me().id,
         Update.ready_at <= now,
-        or_(is_new, Update.seen_at >= _time(since)) if since else is_new,
+        or_(Update.seen_at.is_(None), Update.seen_at >= yesterday),
     )
+    news = [
+        one
+        for one in found
+        if is_news(one.update.seen_at, one.date and one.date.start_datetime, day)
+    ]
     if is_site_admin():
         news += load_open_claims(g.db, me())
     return jsonify({"at": now.isoformat(), "updates": news_to_dicts(news)})

@@ -1,9 +1,11 @@
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useCalendar, useSessions } from "~/context/CalendarContext";
 import { useChooseSection } from "../../hooks/useChooseSection";
 import { useHostColor } from "../../hooks/useHostColor";
+import { useOpen } from "../../hooks/useOpen";
 import { formatBlockHours, formatDay, formatStart } from "../../utils/calendarUtils";
 import { addDays, dayKey, fromKey, startOfWeek } from "../../utils/days";
+import { openOf } from "../../utils/open";
 import { hostStyle } from "../../utils/orgColors";
 import { placeOf, placeText } from "../../utils/places";
 import { isLecture as isLectureName } from "../../utils/sections";
@@ -72,7 +74,19 @@ export default function ClassMeeting({
   const { sessions, loading } = useSessions(dayKey(week), dayKey(addDays(week, 7)));
   const [isAll, setIsAll] = useState(false);
   const sectionName = useSectionName();
+  const { replace } = useOpen();
+  const answer = useRef<HTMLButtonElement>(null);
+  const hasSwitched = useRef(false);
   const session = sessions.find((other) => other.event_id === event && other.day === day);
+
+  // Their place in the list is gone once they go to what was there.
+  useEffect(() => {
+    if (!hasSwitched.current) return;
+    hasSwitched.current = false;
+    answer.current?.focus({ preventScroll: true });
+    // With all that is above it.
+    answer.current?.scrollIntoView?.({ block: "end" });
+  }, [event, day]);
 
   if (loading) return <Skeleton className="mt-1 h-24" />;
   if (!session?.section) return null;
@@ -99,7 +113,16 @@ export default function ClassMeeting({
   // Also on the way back to their own section, from one that is only for this week.
   const isSwap = !going && !!own && (!every || !own.every);
   const times = otherTimes(session, sessions);
+  /** Goes there in place of `from`, and shows it. */
+  const switchTo = (to: Session, from?: Session) => {
+    hasSwitched.current = to !== session;
+    void go(...(from ? [{ session: from, going: false }] : []), { session: to, going: true });
+    replace(openOf(to));
+  };
   const place = placeOf(location, campus);
+  let label = isSwap ? "Switch for this week" : "Go";
+  if (isSwap && every) label = `Back to ${sectionName(session)}`;
+  if (!hasChosen) label = "Choose this section";
 
   return (
     <>
@@ -125,6 +148,7 @@ export default function ClassMeeting({
       </div>
       {!isOver && going && (
         <Button
+          ref={answer}
           variant="host"
           size="lg"
           className="w-full"
@@ -143,16 +167,22 @@ export default function ClassMeeting({
       )}
       {!isOver && !going && (
         <Button
+          ref={answer}
           variant="primary"
           size="lg"
           className="w-full"
           onClick={() => {
             if (!hasChosen) return choose(semester, section);
-            void go(...(isSwap ? [{ session: own, going: false }] : []), { session, going: true });
+            switchTo(session, isSwap ? own : undefined);
           }}
         >
-          {hasChosen ? (isSwap ? "Switch for this week" : "Go") : "Choose this section"}
+          {label}
         </Button>
+      )}
+      {!isOver && going && !every && left && (
+        <button type="button" className={`${LINK} mt-2`} onClick={() => switchTo(left, session)}>
+          Back to {sectionName(left)}
+        </button>
       )}
       {!isOver && isSwap && (
         <p className="mt-2 text-faint">
@@ -180,7 +210,7 @@ export default function ClassMeeting({
                   label={dayLabel(startOf(group[0]!))}
                   title={formatBlockHours(startOf(group[0]!), endOf(group[0]!))}
                   overlap={clash}
-                  insteadOf={going ? session : own}
+                  onGo={() => switchTo(group[0]!, going ? session : own)}
                 >
                   {choicesOf(group, sectionName)}
                 </DateRow>

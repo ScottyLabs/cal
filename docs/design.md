@@ -74,11 +74,11 @@ Text has a contrast of at least 4.5 to 1, also in the color of a course. Only wh
 
 - **A course is its number**, in condensed type and its own color. It never gets an icon or a tile.
 - **A club is its logo.** Without one, its first letter on its color.
-- **A course drawn large is its week**: every section, Monday to Friday, yours solid and the rest light. Use it on the course pages, never as a small icon.
+- **A course drawn large is its week**: every section, Monday to Friday, yours solid and the rest light. Use it on the course pages, never as a small icon. Where it is one week, it is that week as it is: another section for this week is solid, and the usual one is an outline.
 
 Every course and club has a home, and it is the same page for both: the name as large as it goes, everything it holds in one week, and your own week in gray behind it. That page answers "can I be part of this?" at a glance, so it says what fits: "11 of 14 fit your schedule".
 
-Its own people run it on the same page. Under each poster they see how many are going, after the last one is an empty poster for the next event, and **Manage** opens beside it.
+Its own people run it on the same page. Under each poster they see how many are going, after the last one is an empty poster for the next event, and **Manage** opens beside it. An event has for them what they do with it: copy its link, edit it, who is coming, the other dates. The map and what else the club holds are there to win guests.
 
 ## Posters
 
@@ -99,8 +99,9 @@ An event that has no time yet has its days drawn as ink: the more people are fre
 - **Computer:** sidebar, main sheet, side panel. The sheets touch, with a thin line between them. Opening something fills the side panel, and the calendar stays in view.
 - **Tablet, below 1100px:** the page gets all the room beside the sidebar. What is opened lies over it, and a day is a list like on a phone.
 - **Phone:** one day as a list in order of time, with the week above it. Tabs at the bottom. Opening something covers the screen.
-- **Updates** are above the day, or above the week or month where no day is beside it, and only when there are some: what changed for the person since they last looked. A row is like one of the day, in the same columns, with its date in place of the time: the number, and under it the weekday, or the month when it is another one. Then the host, the title and what changed, the old time crossed out and the new one beside it. "Moved" and "Canceled" are red, nothing else is. A request has its two buttons right there. There is no bell, no number and no list of old ones.
+- **Updates** are above the day, or above the week or month where no day is beside it, and only when there are some: what changed for the person. Each stays through the day that they saw it, and when it is about that day or the next, until that is over. A row is like one of the day, in the same columns, with its date in place of the time: the number, and under it the weekday, or the month when it is another one. Then the host, the title and what changed, the old time crossed out and the new one beside it. "Moved" and "Canceled" are red, nothing else is. A request has its two buttons right there. There is no bell, no number and no list of old ones.
 - What the university says about a day, such as a break or a deadline, is plain text under its date. A thin line shows how long a break goes on. It is not an event: no color, no box, nothing to go to.
+- What is on its way has quiet gray shapes where it will be, and only when that takes a moment. Nothing moves once it is drawn.
 - Lists are divided by thin lines. Shadows only on things that float: search, menus, messages.
 - Corners: 4px on blocks and posters (`rounded`), 7px on controls (`rounded-control`), 10px on sheets, menus and dialogs (`rounded-sheet`). "Go" is a pill and a logo is a rounded square. There are no others.
 - On a phone, anything to tap has 40px of room. A word gets it with `tap`.

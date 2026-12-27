@@ -12,7 +12,7 @@ import { addDays, dayKey, daysFrom, fromKey, startOfWeek } from "../utils/days";
 import { openOf } from "../utils/open";
 import { whereText } from "../utils/places";
 import { endOf, keyOf, overlapOf, startOf } from "../utils/session";
-import { setSetupStep, useIsFilling } from "../utils/setup";
+import { useIsFilling, useSetup } from "../utils/setup";
 import type { Club, Course } from "../utils/types";
 import { EmailSwitches, useMyEmails } from "./EmailSettings";
 import { weekday } from "./calendar/DayNumber";
@@ -23,7 +23,7 @@ import PosterMark from "./event/PosterMark";
 import { posterOf } from "./event/times";
 import GoButton from "./GoButton";
 import OpenLink from "./OpenLink";
-import SetupSheet, { FOOTER } from "./SetupSheet";
+import SetupSheet, { Footer } from "./SetupSheet";
 import Button from "./ui/Button";
 
 const SHOWN = 3;
@@ -145,6 +145,7 @@ function WeeklyEmail() {
 /** The end of setup, once: what they have, while their week fills in beside it, and somewhere to go. */
 export default function SetupEnd() {
   const { user } = useAuth();
+  const { go } = useSetup();
   const { courses, clubs } = useSchedule();
   const isMobile = useIsMobile();
   const heading = useRef<HTMLHeadingElement>(null);
@@ -153,16 +154,11 @@ export default function SetupEnd() {
   return (
     <SetupSheet
       footer={
-        <div className={FOOTER}>
-          <Button
-            variant="primary"
-            size="lg"
-            className="flex-1"
-            onClick={() => setSetupStep(user!.sub, "done")}
-          >
+        <Footer of="welcome">
+          <Button variant="primary" size="lg" className="flex-1" onClick={() => go("done")}>
             Get started
           </Button>
-        </div>
+        </Footer>
       }
     >
       <h1

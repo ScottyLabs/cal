@@ -44,6 +44,8 @@ export type Session = {
   topics?: string[];
   /** Going is signing up, and the host sees who goes. */
   guest_list?: boolean;
+  /** The person is one of those who hold it. They take no spot and are not on the guest list. */
+  hosting?: boolean;
   /** See PosterEvent. */
   poster?: number | null;
   picture?: string | null;
@@ -144,6 +146,9 @@ export const overlapOf = (session: Session, sessions: Session[]) =>
       overlap(session, other),
   );
 
+/** Whether going is signing up for them. */
+export const isSignUp = ({ guest_list, hosting }: Session) => !!guest_list && !hosting;
+
 /** Whether the person goes, or waits for a spot. */
 export const saidYes = ({ going, waiting }: Session) => going || !!waiting;
 
@@ -154,6 +159,10 @@ export function nameOf(session: Session) {
     ? shortName(session.host)
     : session.title;
 }
+
+/** Their own section comes first among those at one time, also in a week in which they left it. */
+export const ownFirst = (sessions: Session[]) =>
+  [...sessions].sort((a, b) => Number(b.every) - Number(a.every));
 
 /** When else the same thing happens: what fits first, then the nearest. Sections that meet at the same time are together. */
 export function otherTimes(session: Session, sessions: Session[], now = new Date()) {
@@ -166,7 +175,7 @@ export function otherTimes(session: Session, sessions: Session[], now = new Date
       sameThing(session, other) &&
       endOf(other) > now,
   );
-  return groupBy(others, ({ start, end }) => `${start}/${end}`)
+  return groupBy(ownFirst(others), ({ start, end }) => `${start}/${end}`)
     .map((group) => ({ sessions: group, overlap: overlapOf(group[0]!, sessions) }))
     .sort(
       (a, b) =>
@@ -194,7 +203,7 @@ export function isVisible(session: Session, { followed, host, campuses, selected
   if (session.kind === "class" && campuses?.size && !campuses.has(session.campus)) return false;
   if (isHeldBy(session, host)) return true;
   if (selected && (keyOf(selected) === keyOf(session) || sameThing(selected, session))) return true;
-  return session.kind !== "class" && isFollowed(session, followed);
+  return session.kind !== "class" && (!!session.hosting || isFollowed(session, followed));
 }
 
 /** A change to what the person goes to. `key` is that of the session. Without a day it is about every date. `guest_list`: they were told that the host will see their name, without which the API refuses to sign them up. */

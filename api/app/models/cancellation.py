@@ -69,7 +69,7 @@ def remember_canceled(
         )
         .order_by(EventOccurrence.start_datetime)
     )
-    goers = load_answers(db, ids)
+    goers = load_answers(db, ids, with_hosts=True)
     canceled = []
     for shown in dates:
         event = shown.event

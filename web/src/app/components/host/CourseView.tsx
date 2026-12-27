@@ -3,13 +3,14 @@
 import { useEffect, type ReactNode } from "react";
 import { notFound } from "next/navigation";
 import { useAuth } from "~/context/AuthContext";
-import { useCalendar, useOpenHost } from "~/context/CalendarContext";
+import { useCalendar, useOpenHost, useSessions } from "~/context/CalendarContext";
 import { useDraft } from "~/context/DraftContext";
 import { useSchedule } from "~/context/ScheduleContext";
 import { useIsMobile } from "../../hooks/useIsMobile";
 import { useResource } from "../../hooks/useResource";
 import { useShowClasses } from "../../hooks/useShowClasses";
 import { getCourse } from "../../utils/api/organizations";
+import { addDays, dayKey, startOfWeek } from "../../utils/days";
 import { semesterName } from "../../utils/sections";
 import type { CourseSummary } from "../../utils/types";
 import FollowButton from "../FollowButton";
@@ -108,9 +109,7 @@ function Course({ course, event, day, size }: Omit<Props, "number"> & { course: 
   return (
     <>
       <Heading size={size} number={number} name={name} follow={follow} />
-      {hasMeeting && (
-        <ClassMeeting key={`${event} ${day}`} orgId={org_id} event={event} day={day} />
-      )}
+      {hasMeeting && <ClassMeeting orgId={org_id} event={event} day={day} />}
       {!isPage && (
         <>
           {!(hasMeeting && followed.has(org_id)) && <div className="mt-2">{follow}</div>}
@@ -186,6 +185,10 @@ export default function CourseView({ number, event, day, size }: Props) {
     // Beside its page someone can change what is on it.
     size === "page" ? version : 0,
   );
+
+  // Its week is asked for with it, and is there when it is drawn.
+  const week = startOfWeek(new Date());
+  useSessions(size === "page" ? dayKey(week) : "", dayKey(addDays(week, 7)));
 
   if (error === "missing" && size === "page") notFound();
   return (

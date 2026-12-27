@@ -9,6 +9,7 @@ import { isOnMap } from "../place/PlaceMap";
 import Icon, { type IconName } from "../ui/Icon";
 import Coming from "./Coming";
 import { fitOf } from "./fit";
+import { LINK } from "./Host";
 import { movedFrom, timesOf } from "./times";
 
 export function Fact({ icon, children }: { icon: IconName; children: ReactNode }) {
@@ -45,18 +46,35 @@ function Meeting({ page: { meeting_url: url } }: { page: EventPage }) {
   );
 }
 
+/** Those who run a club choose which of its events are in their own week. */
+function InWeek({ session }: { session: Session }) {
+  const { go } = useCalendar();
+  const { going, every, repeats } = session;
+  return (
+    <button
+      type="button"
+      className={`${LINK} !flex w-fit`}
+      onClick={() => void go({ session, going: !going, every: going ? every : !!repeats })}
+    >
+      {going ? "Remove from your calendar" : "Add to your calendar"}
+    </button>
+  );
+}
+
 type Props = {
   session: Session;
   /** What else is on that week, once that is known. */
   sessions?: Session[];
   page?: EventPage;
   isHosting: boolean;
+  /** Under their own name, so that it is always in their week. */
+  isOwn: boolean;
   /** Its title is the day and time, unless the host made the poster. */
   isPage: boolean;
 };
 
 /** When and where, how many go, and what else the person has then. */
-export default function Facts({ session, sessions, page, isHosting, isPage }: Props) {
+export default function Facts({ session, sessions, page, isHosting, isOwn, isPage }: Props) {
   const { point } = useCalendar();
   const [day, hours] = timesOf(session);
   const withTime = !isPage || !!session.picture;
@@ -97,20 +115,23 @@ export default function Facts({ session, sessions, page, isHosting, isPage }: Pr
         {page?.has_meeting && <Meeting page={page} />}
       </Fact>
       {page && <Coming page={page} session={session} />}
-      {isHosting
-        ? // A page has that at its top.
-          !isPage && <Fact icon="fit">You're hosting</Fact>
-        : fit && (
-            <Fact icon="fit">
-              <span
-                className={fit.overlap ? "text-now" : ""}
-                onMouseEnter={() => fit.overlap && point(fit.overlap)}
-                onMouseLeave={() => point()}
-              >
-                {fit.text}
-              </span>
-            </Fact>
-          )}
+      {isHosting && (
+        <Fact icon="fit">
+          You're hosting
+          {page && !isOwn && !isOver && <InWeek session={session} />}
+        </Fact>
+      )}
+      {!isHosting && fit && (
+        <Fact icon="fit">
+          <span
+            className={fit.overlap ? "text-now" : ""}
+            onMouseEnter={() => fit.overlap && point(fit.overlap)}
+            onMouseLeave={() => point()}
+          >
+            {fit.text}
+          </span>
+        </Fact>
+      )}
     </>
   );
 }

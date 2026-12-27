@@ -30,10 +30,10 @@ def open_app(client, bearer, alice):
 def test_a_new_person_gets_one(open_app, semester, client, bearer):
     semester("Spring_27")
     first = open_app()
-    assert (first["is_new"], first["courses"], first["clubs"]) == (True, [], [])
+    assert (first["courses"], first["clubs"]) == ([], [])
     # A second tab gets the same one.
     again = open_app()
-    assert (again["is_new"], again["schedule_id"]) == (False, first["schedule_id"])
+    assert again["schedule_id"] == first["schedule_id"]
     listed = client.get("/api/schedules", headers=bearer(**ALICE)).get_json()
     assert listed == [{"id": first["schedule_id"], "name": "Spring 2027"}]
 
@@ -62,7 +62,6 @@ def test_clubs_go_on_and_old_courses_do_not(
 
     semester("Spring_27")
     spring = open_app()
-    assert spring["is_new"]
     assert [c["org_id"] for c in spring["clubs"]] == [club.id]
     # Chosen in the registration for spring, which was before fall ended.
     assert [c["org_id"] for c in spring["courses"]] == [new.id]
@@ -72,6 +71,31 @@ def test_clubs_go_on_and_old_courses_do_not(
     assert (now.feed_token, db.get(Schedule, fall).feed_token) == ("secret", None)
     # The one before is still there to look at.
     assert len(open_app(fall)["courses"]) == 3
+
+
+def test_setup_asks_until_there_are_classes_or_it_is_skipped(
+    open_app, semester, client, bearer, add_course
+):
+    semester("Spring_27")
+    course = add_course("A", "B")
+    first = open_app()
+    base = f"/api/schedules/{first['schedule_id']}"
+    path = f"{base}/organizations/{course.id}"
+
+    def choose(section):
+        body = {"semester": "Spring_27", "section": section}
+        client.put(f"{path}/section", headers=bearer(**ALICE), json=body)
+
+    # On any device, also with a course that still needs a section.
+    client.put(path, headers=bearer(**ALICE))
+    assert (first["setup"], open_app()["setup"]) == ("first", "first")
+    choose("A")
+    assert open_app()["setup"] is None
+    choose(None)
+    assert client.delete(f"{base}/setup", headers=bearer(**ALICE)).status_code == 204
+    assert open_app()["setup"] is None
+    semester("Fall_27")
+    assert open_app()["setup"] == "term"
 
 
 @pytest.mark.parametrize(

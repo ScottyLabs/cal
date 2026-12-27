@@ -293,8 +293,8 @@ export type CoursesClubsResponse = {
   schedule_id?: number;
   /** "Spring 2027" */
   name?: string;
-  /** It was made just now, because the semester or the person is new. */
-  is_new?: boolean;
+  /** What to ask the person: all of setup, or the courses of a new semester. */
+  setup?: "first" | "term" | null;
 };
 
 /** What an import from a calendar link would add. */
@@ -401,7 +401,7 @@ export interface EventPage {
   you: {
     going: boolean;
     every: boolean;
-    /** They hold it under their own name. */
+    /** They are one of those who hold it. Site admins are not. */
     hosting: boolean;
     /** Their place in line, from 1. Null when they are in, or never signed up. */
     waiting: number | null;
