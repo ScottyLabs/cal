@@ -38,14 +38,15 @@ const hash = (text: string) =>
 
 const POSTERS = KINDS.length * INKS.length;
 
-/** The same title always gets the same poster, so that a weekly event is known by it. */
-const seedOf = ({ title, poster }: PosterEvent) => poster ?? hash(title) % POSTERS;
+/** Which of all posters it is. The same title always gets the same one, so that a weekly event is known by it. */
+export const posterNumber = ({ title, poster }: Pick<PosterEvent, "title" | "poster">) =>
+  poster ?? hash(title) % POSTERS;
 
 /** Each time another picture in other inks, until all were shown. */
-export const anotherPoster = (event: PosterEvent) => (seedOf(event) + 5) % POSTERS;
+export const anotherPoster = (event: PosterEvent) => (posterNumber(event) + 5) % POSTERS;
 
 export function posterStyle(event: PosterEvent) {
-  const seed = seedOf(event);
+  const seed = posterNumber(event);
   // An event without hours has nothing to show on a clock or in the sky.
   const kind: Kind = event.allDay ? "date" : KINDS[seed % KINDS.length]!;
   const [paper, text, shape] = INKS[(seed >>> 2) % INKS.length]!;

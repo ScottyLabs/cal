@@ -65,6 +65,13 @@
   @apply absolute z-10 flex justify-between font-bold tracking-tight;
 }
 
+/* A way to somewhere, in the type of the poster. */
+.focus-words button {
+  text-decoration: underline 0.06em;
+  text-underline-offset: 0.16em;
+  @apply rounded font-bold tracking-tight;
+}
+
 /* As wide as the screen, or as high as the sky lets it be. Its feet are behind the buildings. */
 .focus-time {
   left: 2.2vw;

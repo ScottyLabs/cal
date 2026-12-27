@@ -7,6 +7,7 @@ from typing import Any
 from sqlalchemy import exists, or_, select
 from sqlalchemy.orm import Session, contains_eager, selectinload
 
+from app.models.event_page import host_to_dict
 from app.models.going import day_of, load_answers
 from app.models.hosts import host_names
 from app.models.models import (
@@ -39,6 +40,7 @@ def cancel(
             event_timezone=event.event_timezone,
             message=message,
             link_key=event.key,
+            poster=event.poster,
         )
         for user_id in user_ids
     ]
@@ -106,6 +108,7 @@ def canceled_sessions(
             "host_id": row.org_id,
             "host": row.host,
             "logo": logo,
+            "poster": row.poster,
             "kind": "event",
             "repeats": None,
             "going": False,
@@ -118,8 +121,8 @@ def canceled_sessions(
 
 def find_canceled(
     db: Session, event_ids: Iterable[int], day: date | None, key: str | None
-) -> dict[str, str | None] | None:
-    """What to say to someone with an old link: about this day, or without one about the first. One that was not listed needs its `key`, but not from those who wanted to go or held it. Only they get the message too."""
+) -> dict[str, Any] | None:
+    """What to say to someone with an old link, with what its poster is drawn from: about this day, or without one about the first. One that was not listed needs its `key`, but not from those who wanted to go or held it. Only they get the message too."""
     user = current_user()
     user_id = user and user.id
     runs = exists().where(
@@ -129,14 +132,15 @@ def find_canceled(
     )
     is_theirs = or_(Cancellation.user_id == user_id, runs)
     found_rows = db.execute(
-        select(Cancellation, is_theirs)
+        select(Cancellation, is_theirs, Organization)
+        .outerjoin(Organization, Organization.id == Cancellation.org_id)
         .where(Cancellation.event_id.in_(event_ids))
         .distinct(Cancellation.start_datetime)
         .order_by(Cancellation.start_datetime, is_theirs.desc())
     )
     told = {
-        row: theirs
-        for row, theirs in found_rows
+        row: (theirs, org)
+        for row, theirs, org in found_rows
         if theirs or row.link_key is None or has_key(row.link_key, key)
     }
     rows = list(told)
@@ -144,9 +148,18 @@ def find_canceled(
     found = day if day else min(days, default=None)
     if not found or not (row := days.get(found)):
         return None
+    theirs, org = told[row]
     return {
         "canceled": row.title,
         "host": row.host,
+        # Its page, which has what else it holds.
+        "org": host_to_dict(org) if org and org.type != "PERSON" else None,
         "day": found.isoformat(),
-        "message": row.message if told[row] else None,
+        "start": row.start_datetime.isoformat(),
+        "end": row.end_datetime.isoformat(),
+        "all_day": row.is_all_day,
+        "timezone": row.event_timezone,
+        "poster": row.poster,
+        "is_listed": row.link_key is None,
+        "message": row.message if theirs else None,
     }

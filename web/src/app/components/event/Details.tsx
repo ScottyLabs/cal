@@ -1,8 +1,11 @@
+import { useSchedule } from "~/context/ScheduleContext";
 import { hasPage, plainText } from "../../utils/event";
 import type { EventPage } from "../../utils/types";
-import PlaceMap from "../place/PlaceMap";
+import { whereOf } from "../../utils/places";
+import PlaceMap, { isOnMap } from "../place/PlaceMap";
 import { quietLink } from "../ui/links";
 import Part from "../ui/Part";
+import { Skeleton } from "../ui/States";
 import About from "./About";
 import Actions from "./Actions";
 import { AlsoFrom, MoreDates, OtherTimes } from "./Dates";
@@ -34,13 +37,51 @@ const inShort = (text: string) =>
     .slice(0, 2)
     .join(" ");
 
-/** All that is known of an event, but its title and host, in one order for everyone. Who holds it also has its guests, right after what they do with it. */
+/** All that is known of an event, but its title and host, in one order for everyone. Who holds it also has its guests, right after what they do with it. Each part waits for those above it, so that nothing moves once it is there. */
 export default function Details({ event, size }: Props) {
   const { session, sessions, page, host, isHosting, isOwn } = event;
+  // With it is known whether there is something to say about how it fits.
+  const { loading: isStarting } = useSchedule();
   const isPage = size === "page";
   const isHelp = session.kind === "help";
   const kind = [page?.audience, page?.topics?.join(", ")].filter(Boolean).join("\n");
   const about = [plainText(page?.description ?? ""), kind].filter(Boolean).join("\n\n");
+  // Under the map is the walk from what the person goes to before it.
+  const isMapDone = !event.isWeekLoading || !isOnMap(whereOf(session));
+
+  const more = isMapDone && (
+    <>
+      {about && (
+        <Part title="About">
+          <About text={about} isPage={isPage} />
+        </Part>
+      )}
+      {!event.isHostLoading && (
+        <>
+          {isPage && !isHosting && host?.description && (
+            <Part title={host.name}>
+              <About text={inShort(host.description)} isPage />
+            </Part>
+          )}
+          {isHelp && sessions && <OtherTimes session={session} sessions={sessions} />}
+          {page && !isHelp && <MoreDates page={page} />}
+          {host ? (
+            <AlsoFrom title={session.title} host={host}>
+              {page && <Source page={page} />}
+            </AlsoFrom>
+          ) : (
+            page && <Source page={page} />
+          )}
+        </>
+      )}
+    </>
+  );
+  const rest = (
+    <>
+      <PlaceMap session={session} sessions={sessions} isPage={isPage} />
+      {more}
+    </>
+  );
 
   return (
     <>
@@ -54,29 +95,27 @@ export default function Details({ event, size }: Props) {
         <Facts
           session={session}
           sessions={sessions}
+          isWeekLoading={event.isWeekLoading}
           page={page}
           isHosting={isHosting}
           isOwn={isOwn}
           isPage={isPage}
         />
       </div>
-      <Actions event={event} size={size} />
-      {isHosting && page?.guest_list && <GuestList event={event} page={page} />}
-      <PlaceMap session={session} sessions={sessions} isPage={isPage} />
-      {about && (
-        <Part title="About">
-          <About text={about} isPage={isPage} />
-        </Part>
+      {event.loading || isStarting ? (
+        <Skeleton className="arrives mt-[18px] h-[42px] max-md:h-12" />
+      ) : (
+        <>
+          <Actions event={event} size={size} />
+          {isHosting && page?.guest_list ? (
+            <GuestList event={event} page={page}>
+              {rest}
+            </GuestList>
+          ) : (
+            rest
+          )}
+        </>
       )}
-      {isPage && !isHosting && host?.description && (
-        <Part title={host.name}>
-          <About text={inShort(host.description)} isPage />
-        </Part>
-      )}
-      {isHelp && sessions && <OtherTimes session={session} sessions={sessions} />}
-      {page && !isHelp && <MoreDates page={page} />}
-      {host && <AlsoFrom session={session} host={host} />}
-      {page && <Source page={page} />}
     </>
   );
 }

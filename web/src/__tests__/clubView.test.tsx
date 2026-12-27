@@ -8,7 +8,7 @@ import type { Session } from "../app/utils/session";
 import type { OrgSummary, Series } from "../app/utils/types";
 import { useAuth } from "../context/AuthContext";
 import { useCalendar } from "../context/CalendarContext";
-import { clubOf, series, session as classSession, sessionOf } from "./hosts";
+import { clubOf, series, session as classSession, sessionOf, WITH_CLASSES } from "./hosts";
 import Providers from "../app/components/frame/Providers";
 
 vi.hoisted(() => vi.stubEnv("TZ", "America/New_York"));
@@ -130,7 +130,7 @@ describe("what comes up", () => {
 
   it.each([
     ["Sign up for", false],
-    ["Going to", true],
+    ["Signed up for", true],
   ])(
     "leads to the event for a guest list, where nothing is lost by mistake: %s",
     async (name, going) => {
@@ -183,6 +183,7 @@ describe("the page", () => {
       section: "A",
       going: true,
     });
+    vi.mocked(getSchedule).mockResolvedValue(WITH_CLASSES);
     open(clubOf({ upcoming: [folding] }), { size: "page", held: [sessionOf(folding), other] });
     const poster = await screen.findByRole("link", { name: "Folding, Mon, Dec 28, 5 PM" });
     const item = poster.closest("li")!;

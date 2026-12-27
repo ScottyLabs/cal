@@ -43,17 +43,15 @@ type Props = {
   onPoint: (slot?: Slot) => void;
 };
 
-/** "L1" and "A,B +22" on a map, "Lec 1" and "A, B, C" where there is room. */
-function label(slot: Slot, isYours: IsYours, size: Size, lanes: number) {
+/** "Lec 1" and "A, B, C", or where there is less room "L1" and "A,B,C". At most so many `most`, then "A,B +22". */
+function label(slot: Slot, isYours: IsYours, most: number, isShort: boolean) {
   const { sections } = slot;
-  const isLarge = size === "page";
-  const short = (name: string) => (isLarge ? name : name.replace(/^Lec ?/, "L"));
+  const short = (name: string) => (isShort ? name.replace(/^Lec ?/, "L") : name);
   const yours = sections.find(({ name }) => isYours(name, slot));
   if (yours) return short(yours.name);
   const names = sections.map(({ name }) => short(name));
   // Without a comma "E EE" reads as one word.
-  const separator = isLarge ? ", " : ",";
-  const most = Math.max(1, Math.floor((isLarge ? 6 : 3) / lanes));
+  const separator = isShort ? "," : ", ";
   if (names.length <= most) return names.join(separator);
   const shown = names.slice(0, most - 1);
   return `${shown.join(separator)} +${names.length - shown.length}`.trim();
@@ -116,7 +114,7 @@ export default function SectionMap(props: Props) {
                     key={`${slot.start} ${slot.sections[0]!.name}`}
                     {...props}
                     slot={slot}
-                    text={label(slot, props.isYours, size, lanes)}
+                    most={Math.max(1, Math.floor((size === "page" ? 6 : 3) / lanes))}
                     style={placeAt(slot, from, {
                       "--lane": lane,
                       "--lanes": lanes,
@@ -144,11 +142,16 @@ export default function SectionMap(props: Props) {
   );
 }
 
-type BlockProps = Props & { slot: Slot; text: string; style: CSSProperties };
+type BlockProps = Props & {
+  slot: Slot;
+  /** How many sections it names. */
+  most: number;
+  style: CSSProperties;
+};
 
 function Block({
   slot,
-  text,
+  most,
   style,
   week,
   size,
@@ -163,7 +166,16 @@ function Block({
   const isYours = sections.some(({ name }) => isIn(name, slot));
   const isTaken = !isYours && sections.every(({ name }) => overlaps.get(name)!.length > 0);
   const className = `week-block ${isYours ? "is-yours" : ""} ${isTaken ? "is-taken" : ""}`;
-  const content = <span className={size === "page" ? "num" : ""}>{text}</span>;
+  const short = label(slot, isIn, most, true);
+  const content =
+    size === "page" ? (
+      <span className="week-label num">
+        <span className="week-names">{label(slot, isIn, most, false)}</span>
+        <span className="week-short">{short}</span>
+      </span>
+    ) : (
+      <span>{short}</span>
+    );
   const kind = week.kinds.find((other) => other.sections.includes(sections[0]!))!;
   const title = fullLabel(
     slot,

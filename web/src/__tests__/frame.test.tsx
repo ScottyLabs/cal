@@ -50,7 +50,7 @@ it.each([390, 1280])("has one menu with everything, %i wide", async (width) => {
   expect(await menu()).toEqual([
     "Share your week",
     "Connect Google Calendar",
-    "Apple, Outlook and others",
+    "Add to another calendar",
     "OOrigami Club",
     "15-122",
     "Theme System",

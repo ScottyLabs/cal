@@ -78,8 +78,7 @@ function Club({ org, size }: { org: OrgSummary; size: Size }) {
           </div>
           {follow && <div className="host-follow max-md:w-full">{follow}</div>}
         </header>
-        <ClubPage org={org} />
-        {status}
+        <ClubPage org={org} status={status} />
       </>
     );
   }
@@ -93,17 +92,28 @@ function Club({ org, size }: { org: OrgSummary; size: Size }) {
       <PageLink to={{ kind: "club", id: org_id }}>
         {type === "CLUB" ? "View club page" : "View page"}
       </PageLink>
-      <div className="mt-[26px]">
-        <ComingUp org={org} upcoming={org.upcoming} />
-        {!next && <NoEvents org={org} />}
-        <Lately past={org.past} />
-      </div>
-      {hasAbout(org) && (
-        <Part title="About">
-          <About org={org} />
-        </Part>
+      {next ? (
+        <div className="mt-[26px]">
+          <ComingUp org={org} upcoming={org.upcoming}>
+            <Lately past={org.past} />
+            {hasAbout(org) && (
+              <Part title="About">
+                <About org={org} />
+              </Part>
+            )}
+            {status}
+          </ComingUp>
+        </div>
+      ) : (
+        <div className="mt-[22px]">
+          {!isPerson && <About org={org} lead="panel" />}
+          <div className="mt-[26px] first:mt-0">
+            <NoEvents org={org} />
+          </div>
+          <Lately past={org.past} />
+          {status}
+        </div>
       )}
-      {status}
     </>
   );
 }

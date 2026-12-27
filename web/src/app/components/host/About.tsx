@@ -1,10 +1,12 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { type ReactNode, useCallback, useState } from "react";
 import { namesOf } from "../../clubs/search";
 import type { CourseSummary, OrgSummary } from "../../utils/types";
 import OpenLink from "../OpenLink";
+import { buttonClass } from "../ui/Button";
 import { quietLink, textLink } from "../ui/links";
+import type { Size } from "./HostWeek";
 
 /** Text that is folded after some lines. */
 function Folded({ text }: { text: string }) {
@@ -27,7 +29,7 @@ function Folded({ text }: { text: string }) {
         <button
           type="button"
           aria-expanded={isOpen}
-          className={`${quietLink} mt-1`}
+          className={`${quietLink} mt-1 text-14 leading-5`}
           onClick={() => setIsOpen(!isOpen)}
         >
           {isOpen ? "Show less" : "Show more"}
@@ -37,31 +39,56 @@ function Folded({ text }: { text: string }) {
   );
 }
 
+type Props = {
+  org: OrgSummary;
+  /** The first thing there is to read, because nothing is planned: on a page large. */
+  lead?: Size;
+  /** After its links: what its people can do. */
+  children?: ReactNode;
+};
+
 /** What a club says about itself, and where to read more. */
-export default function About({ org }: { org: OrgSummary }) {
+export default function About({ org, lead, children }: Props) {
   const { description, website, type, tags, is_open } = org;
   // Campus groups and departments are not something to join.
   const joinUrl = type === "CLUB" && org.join_url;
 
+  const links = [
+    ...(joinUrl ? [["Join on TartanConnect", joinUrl]] : []),
+    ...(website ? [["Website", website]] : []),
+  ];
+  const isLarge = lead === "page";
+
   return (
     <div className="text-14 leading-5 text-muted">
       {is_open && <p className="mb-2 font-semibold text-ink">Open to non-members</p>}
-      {description && <Folded text={description} />}
-      {(website || joinUrl) && (
-        <p className="mt-2 flex flex-wrap gap-x-4 gap-y-2">
-          {website && (
-            <a href={website} target="_blank" rel="noopener noreferrer" className={quietLink}>
-              Website
+      <div
+        className={`${lead ? "text-ink" : ""} ${isLarge ? "text-20 leading-[29px] max-md:text-17 max-md:leading-[25px]" : ""}`}
+      >
+        {description && <Folded text={description} />}
+        {!description && lead && <p className="text-faint">No description yet</p>}
+      </div>
+      {(links.length > 0 || children) && (
+        <div className={`flex flex-wrap ${lead ? "mt-5 gap-2" : "mt-2 gap-x-4 gap-y-2"}`}>
+          {links.map(([name, href]) => (
+            <a
+              key={name}
+              href={href}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={lead ? buttonClass({ variant: "outline" }) : quietLink}
+            >
+              {name}
             </a>
-          )}
-          {joinUrl && (
-            <a href={joinUrl} target="_blank" rel="noopener noreferrer" className={quietLink}>
-              Join on TartanConnect
-            </a>
-          )}
+          ))}
+          {children}
+        </div>
+      )}
+      {tags.length > 0 && (
+        <p className={`text-faint first:mt-0 ${lead ? "mt-5" : "mt-3"}`}>
+          {namesOf(tags).join(", ")}
         </p>
       )}
-      {tags.length > 0 && <p className="mt-3 text-faint first:mt-0">{namesOf(tags).join(", ")}</p>}
     </div>
   );
 }

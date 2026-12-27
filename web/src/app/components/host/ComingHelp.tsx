@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { useSessions } from "~/context/CalendarContext";
 import { formatBlockHours } from "../../utils/calendarUtils";
 import { campusNow } from "../../utils/clock";
@@ -21,6 +21,9 @@ type Props = {
   number: string;
   /** Those of a normal week, which the week above has. */
   help: HelpHours[];
+  isPage: boolean;
+  /** What comes after it, which waits until it is known whether there are any. */
+  children: ReactNode;
 };
 
 /** Whether the course holds it as an event, and not as office hours or as what the week has already. */
@@ -28,10 +31,10 @@ export const isCourseEvent = (event: { title: string }, help: HelpHours[]) =>
   !isOfficeHours(event) && !help.some(({ title }) => title === event.title);
 
 /** The office hours of the next seven days, to go to one of them. Where there are usual ones, others in four weeks. */
-export default function ComingHelp({ courseId, number, help }: Props) {
+export default function ComingHelp({ courseId, number, help, isPage, children }: Props) {
   const [isAll, setIsAll] = useState(false);
   const now = campusNow();
-  const { sessions, failed, retry } = useSessions(
+  const { sessions, loading, failed, retry } = useSessions(
     dayKey(now),
     dayKey(addDays(now, help.length > 0 ? 28 : 7)),
   );
@@ -46,25 +49,40 @@ export default function ComingHelp({ courseId, number, help }: Props) {
     )
     .sort((a, b) => a.start.localeCompare(b.start));
 
-  if (failed) return <LoadError onRetry={retry}>Couldn't load office hours.</LoadError>;
-  if (coming.length === 0) return null;
+  if (loading) return null;
   return (
-    <Part title="Upcoming office hours">
-      <ul className="space-y-[3px]">
-        {coming.slice(0, isAll ? undefined : SHOWN).map((session, i) => (
-          <SessionRow
-            key={keyOf(session)}
-            sessions={[session]}
-            when={
-              <DateMark date={startOf(session)} above={coming[i - 1] && startOf(coming[i - 1]!)} />
-            }
-            title={formatBlockHours(startOf(session), endOf(session))}
-          >
-            {[session.title.replace(`${number} `, ""), placeOf(session.location).text].join(", ")}
-          </SessionRow>
-        ))}
-      </ul>
-      {!isAll && <More count={coming.length - SHOWN} onClick={() => setIsAll(true)} />}
-    </Part>
+    <>
+      {(failed || coming.length > 0) && (
+        <div className={`mt-[26px] ${isPage ? "max-w-[520px]" : ""}`}>
+          {failed ? (
+            <LoadError onRetry={retry}>Couldn't load office hours.</LoadError>
+          ) : (
+            <Part title="Upcoming office hours">
+              <ul className="space-y-[3px]">
+                {coming.slice(0, isAll ? undefined : SHOWN).map((session, i) => (
+                  <SessionRow
+                    key={keyOf(session)}
+                    sessions={[session]}
+                    when={
+                      <DateMark
+                        date={startOf(session)}
+                        above={coming[i - 1] && startOf(coming[i - 1]!)}
+                      />
+                    }
+                    title={formatBlockHours(startOf(session), endOf(session))}
+                  >
+                    {[session.title.replace(`${number} `, ""), placeOf(session.location).text].join(
+                      ", ",
+                    )}
+                  </SessionRow>
+                ))}
+              </ul>
+              {!isAll && <More count={coming.length - SHOWN} onClick={() => setIsAll(true)} />}
+            </Part>
+          )}
+        </div>
+      )}
+      {children}
+    </>
   );
 }

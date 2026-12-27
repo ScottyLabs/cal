@@ -11,3 +11,6 @@ export function logoSources(logo: string, isLarge: boolean) {
   const urls = isLarge ? [largeLogo(logo), logo] : [logo];
   return urls.flatMap((url) => [file(url), url]);
 }
+
+/** The first letter of a club, in place of a logo. */
+export const initialOf = (name: string) => name.replace(/^(CMU|The|Carnegie Mellon) /, "")[0] ?? "";

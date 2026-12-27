@@ -1,6 +1,8 @@
 import type { ReactNode } from "react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { pictureFrom } from "~/server/linkPicture";
+import { logoSources } from "../../utils/logo";
 import { fetchPublic, previewOf } from "../../utils/shared";
 import type { OrgSummary } from "../../utils/types";
 
@@ -12,7 +14,11 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const { id } = await params;
   if (!isOrgId(id)) notFound();
   const org = await fetchPublic<OrgSummary>(`/organizations/${id}/summary`);
-  return org ? previewOf(org.name, org.description, org.logo) : { title: "Club" };
+  if (!org) return { title: "Club" };
+  const { name, description: about, logo } = org;
+  // Its poster is asked for next, and needs it soon.
+  if (logo) void pictureFrom(logoSources(logo, true)[0]!);
+  return previewOf({ title: name, about, picture: `/clubs/${id}/poster`, alt: name });
 }
 
 export default async function ClubLayout({ children, params }: Params & { children: ReactNode }) {

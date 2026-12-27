@@ -167,7 +167,7 @@ export default function SearchPanel({ onClose }: { onClose: () => void }) {
                 if (!e.metaKey && !e.ctrlKey) onClose();
               },
               className:
-                "flex items-center gap-3 rounded-control px-3.5 py-2 aria-selected:bg-fill-strong",
+                "flex items-center gap-3 rounded-control px-3.5 py-2 max-md:min-h-10 aria-selected:bg-fill-strong",
             };
             const end = <span className="ml-auto flex-shrink-0 text-muted">{note}</span>;
             if (!("to" in option)) {

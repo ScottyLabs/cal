@@ -2,6 +2,7 @@ import { Fragment, useEffect } from "react";
 import { useCalendar } from "~/context/CalendarContext";
 import { useSchedule } from "~/context/ScheduleContext";
 import "~/styles/calendar.css";
+import { useKnowsWhenFree } from "../../hooks/useKnowsWhenFree";
 import { useNow } from "../../hooks/useNow";
 import { useWalks } from "../../hooks/useWalks";
 import { CAMPUS_TIME } from "../../utils/clock";
@@ -31,7 +32,7 @@ function FreeRow({ day, free: { start, end } }: { day: Date; free: Free }) {
     <li className="md:sr-only md:focus-within:not-sr-only">
       <OpenLink
         to={{ kind: "free", day: dayKey(day), start, end }}
-        className="free-row ml-[50px] flex min-h-9 items-center rounded px-2.5 font-semibold"
+        className="free-row ml-[50px] flex min-h-9 items-center rounded px-2.5 max-md:min-h-10 font-semibold"
       >
         <span className="-ml-1 bg-surface px-1">
           Free {formatBlockHours(timeOn(day, start), timeOn(day, end))}
@@ -76,7 +77,8 @@ type Props = {
 
 /** A day in order of time, with a red line at now. */
 export default function DayList({ day, sessions, isOwn = false }: Props) {
-  const { followed, courses } = useSchedule();
+  const { followed } = useSchedule();
+  const knowsWhenFree = useKnowsWhenFree();
   const now = useNow();
   const walks = useWalks(sessions.some(({ going }) => going));
   const { isToday, allDay, underWay, coming, next } = agendaOf(
@@ -95,8 +97,7 @@ export default function DayList({ day, sessions, isOwn = false }: Props) {
       const { start, end } = entry;
       const free = { day, free: { start, end } };
       if (!isOwn) return <FreeRow key={`free/${start}`} {...free} />;
-      // Without their classes nobody knows when they are free.
-      if (courses.length === 0) return null;
+      if (!knowsWhenFree) return null;
       const isAll = list.length + underWay.length === 1;
       return <OwnFreeRow key={`free/${start}`} {...free} sessions={sessions} isAll={isAll} />;
     }

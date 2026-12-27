@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { useSessions } from "~/context/CalendarContext";
 import { useAuth } from "~/context/AuthContext";
 import { formatBlockHours, formatDay } from "../../utils/calendarUtils";
@@ -77,44 +77,58 @@ const sessionOf = (series: Series, host: OrgSummary): Session =>
     every: false,
   });
 
+type AlsoProps = {
+  /** The title of the one that is shown. */
+  title: string;
+  host: OrgSummary;
+  /** What comes after it, which waits for it. */
+  children?: ReactNode;
+};
+
 /** What else its host has planned. */
-export function AlsoFrom({ session, host }: { session: Session; host: OrgSummary }) {
+export function AlsoFrom({ title: shown, host, children }: AlsoProps) {
   const { isSignedIn } = useAuth();
   const today = campusNow();
   const until = addDays(today, DAYS);
   const { sessions, loading } = useSessions(dayKey(today), dayKey(until));
   const planned = host.upcoming
-    .filter(({ title }) => title !== session.title)
+    .filter(({ title }) => title !== shown)
     .map((series) => sessionOf(series, host))
     .filter((other) => startOf(other) < until)
     .slice(0, SHOWN);
-  if (planned.length === 0 || (isSignedIn && loading)) return null;
+  if (isSignedIn && loading && planned.length > 0) return null;
 
   return (
-    <Part title={`More from ${host.name}`}>
-      <ul className="space-y-[3px]">
-        {planned.map((series, i) => {
-          const other =
-            sessions.find((s) => s.event_id === series.event_id && s.day === series.day) ?? series;
-          return (
-            <SessionRow
-              key={keyOf(other)}
-              sessions={[other]}
-              when={
-                <DateMark
-                  date={startOf(other)}
-                  above={planned[i - 1] && startOf(planned[i - 1]!)}
-                />
-              }
-              overlap={overlapOf(other, sessions)}
-            >
-              {hours(other)}
-              {other.repeats === "weekly" && ", every week"}
-            </SessionRow>
-          );
-        })}
-      </ul>
-    </Part>
+    <>
+      {planned.length > 0 && (
+        <Part title={`More from ${host.name}`}>
+          <ul className="space-y-[3px]">
+            {planned.map((series, i) => {
+              const other =
+                sessions.find((s) => s.event_id === series.event_id && s.day === series.day) ??
+                series;
+              return (
+                <SessionRow
+                  key={keyOf(other)}
+                  sessions={[other]}
+                  when={
+                    <DateMark
+                      date={startOf(other)}
+                      above={planned[i - 1] && startOf(planned[i - 1]!)}
+                    />
+                  }
+                  overlap={overlapOf(other, sessions)}
+                >
+                  {hours(other)}
+                  {other.repeats === "weekly" && ", every week"}
+                </SessionRow>
+              );
+            })}
+          </ul>
+        </Part>
+      )}
+      {children}
+    </>
   );
 }
 

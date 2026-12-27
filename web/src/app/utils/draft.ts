@@ -4,7 +4,7 @@ import { CLOCK, onCampus } from "./clock";
 import { fromKey } from "./days";
 import { linkOf } from "./links";
 import type { createPlan } from "./api/plans";
-import type { PosterEvent } from "./poster";
+import { type PosterEvent, posterNumber } from "./poster";
 import { type PlanWhen, whenProblem } from "./plan";
 import {
   DAYS,
@@ -108,7 +108,8 @@ export function draftOf(event: EventType): Draft {
       : null,
     signUpLink: event.signup_url ?? "",
     isListed: event.is_listed ?? true,
-    poster: event.poster,
+    // Another name does not give it another poster: people know it by the one it has.
+    poster: event.poster ?? posterNumber({ title: event.title }),
     picture: event.picture,
     cohost: event.cohost && cohostOf(event.cohost),
   };
@@ -345,8 +346,10 @@ export function toUpdate(draft: Draft, first: Draft): Parameters<typeof updateEv
   });
   const before = allOf(first);
   const now = Object.entries(allOf(draft));
+  const isRenamed = draft.title.trim() !== first.title.trim();
   return {
     ...Object.fromEntries(now.filter(([name, value]) => value !== before[name])),
+    ...(isRenamed && { poster: draft.poster }),
     // The API refuses to end sign-ups while there are spots, which someone else can have added meanwhile.
     ...(first.signUp === "here" && draft.signUp !== "here" && { spots: null, signup_closes: null }),
     // What was kept over a reload is the same without being the same object.

@@ -1,4 +1,4 @@
-import type { CSSProperties } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { formatStart } from "../../utils/calendarUtils";
 import { instantOf } from "../../utils/clock";
 import { moonPath, moonPhase, sunHeight } from "../../utils/sky";
@@ -65,10 +65,12 @@ type Props = {
   shape: number;
   /** In place of what is said about the day, for someone without a schedule here or while it is not known. */
   title?: string;
+  /** What to say while nobody knows whether they are free. */
+  ask?: ReactNode;
 };
 
 /** The day as a poster that draws itself. What the person goes to stands on the horizon as its building, and the sun is over the time it is. */
-export default function Horizon({ now, stops, tomorrow, tonight, shape, title }: Props) {
+export default function Horizon({ now, stops, tomorrow, tonight, shape, title, ask }: Props) {
   const sky = skyOf(now);
   const isNight = sky === "night";
   const height = sunAt(now);
@@ -92,8 +94,9 @@ export default function Horizon({ now, stops, tomorrow, tonight, shape, title }:
   // Here the sun gets up to 73 degrees in summer. The moon has a place of its own.
   const up = isNight ? 38 : height * 0.75 + (height > 0 ? 4 : 0);
 
-  let words = stops.length > 0 ? "Done for today" : "Free all day";
+  let words: ReactNode = stops.length > 0 ? "Done for today" : "Free all day";
   if (next) words = `Free until ${formatStart(next.start)}`;
+  if (ask) words = ask;
   if (current) words = `${current.name} until ${formatStart(current.end)}`;
 
   const [paper, time, text, light, building] = sky === "day" ? DAYS[now.getDay()]! : INKS[sky];
@@ -111,7 +114,7 @@ export default function Horizon({ now, stops, tomorrow, tonight, shape, title }:
     <main className="focus" style={style}>
       <p className="focus-words">
         <b>{title ?? words}</b>
-        {title === undefined && later && (current || !next) && (
+        {title === undefined && later && (current || ask || !next) && (
           <span>
             {next ? "Next" : "Tomorrow"}: {later.name}, {formatStart(later.start)}
           </span>

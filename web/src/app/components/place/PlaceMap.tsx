@@ -4,7 +4,8 @@ import { MAP } from "../../utils/campusMap";
 import { campusNow } from "../../utils/clock";
 import { type Place, whereOf } from "../../utils/places";
 import { belongsTo, endOf, nameOf, type Session } from "../../utils/session";
-import { walkTo } from "../../utils/walk";
+import { walkFrom, walkTo } from "../../utils/walk";
+import { Skeleton } from "../ui/States";
 import CampusMap from "./CampusMap";
 
 export const isOnMap = ({ building }: Place) => !!building && building in MAP;
@@ -25,7 +26,8 @@ export default function PlaceMap({ session, sessions = NONE, isPage }: Props) {
   const walks = useWalks(!isOver && sessions.some(({ going }) => going));
   const color = useHostColor()(belongsTo(session));
   const building = place.building;
-  const walk = isOver ? undefined : walkTo(session, sessions, walks);
+  const walk = isOver || !walks ? undefined : walkTo(session, sessions, walks);
+  const isWalkLoading = !isOver && !walks && !!walkFrom(session, sessions);
 
   if (!building || !isOnMap(place)) return null;
   return (
@@ -47,6 +49,7 @@ export default function PlaceMap({ session, sessions = NONE, isPage }: Props) {
           className="!mt-0 block w-full"
         />
       </a>
+      {isWalkLoading && <Skeleton className="mb-0.5 mt-2.5 h-3.5 w-2/3" />}
       {walk && (
         <p className={`mt-2 break-words ${walk.isTooFar ? "text-now" : "text-muted"}`}>
           <b className={`font-semibold ${walk.isTooFar ? "" : "text-ink"}`}>

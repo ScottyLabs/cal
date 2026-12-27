@@ -40,11 +40,11 @@ export default function GoButton({ session, name, onGo }: Props) {
     return (
       <OpenLink
         to={openOf(session)}
-        aria-label={`${going ? "Going to" : "Sign up for"} ${name}, ${when}`}
+        aria-label={`${going ? "Signed up" : "Sign up"} for ${name}, ${when}`}
         className={buttonClass(look)}
         style={hostStyle(color)}
       >
-        {going ? "Going" : "Sign up"}
+        {going ? "Signed up" : "Sign up"}
       </OpenLink>
     );
   }

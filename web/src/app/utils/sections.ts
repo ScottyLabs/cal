@@ -45,13 +45,21 @@ export const hasChoice = (terms: CourseTerm[]) =>
 
 export const isUndecided = ({ terms }: Course) => terms.some(({ needs }) => needs);
 
+/** What is left to choose: "lecture", or "section" while that is all of them. */
+export const missingKind = ({ needs, chosen }: Pick<CourseTerm, "needs" | "chosen">) =>
+  needs === "section" && chosen.some(isLecture) ? "recitation" : needs;
+
+/** "Choose your lecture", said wherever a course has its sections. */
+export const askFor = (term: Pick<CourseTerm, "needs" | "chosen">) =>
+  `Choose your ${missingKind(term)}`;
+
 /** "Lecture 2, Recitation B", or what is left to choose. */
 export function choiceOf({ terms }: Course) {
   if (terms.length === 0) return "Not offered this semester";
   const term = terms.find(({ chosen, needs }) => needs || chosen.length > 0);
   if (!term) return "Classes hidden";
   return term.needs
-    ? `Choose a ${term.needs}`
+    ? askFor(term)
     : term.sections
         .filter(({ name }) => term.chosen.includes(name))
         .map((section) => sectionName(section.name, haveLectures(term.sections)) + timeTba(section))

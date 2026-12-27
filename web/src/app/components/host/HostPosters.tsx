@@ -1,7 +1,8 @@
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { useAuth } from "~/context/AuthContext";
 import { useSessions } from "~/context/CalendarContext";
 import { useDraft } from "~/context/DraftContext";
+import { useKnowsWhenFree } from "../../hooks/useKnowsWhenFree";
 import { addDays, dayKey } from "../../utils/days";
 import { rhythmOf } from "../../utils/meetings";
 import { whereText } from "../../utils/places";
@@ -31,13 +32,14 @@ function countOf({ people }: Series) {
   return count.charAt(0).toUpperCase() + count.slice(1);
 }
 
-/** Whether it fits. `sessions`: what else is on then. */
-function Fit({ session, sessions }: { session: Session; sessions: Session[] }) {
+/** Whether it fits. `sessions`: what else is on then. Nothing for what has no hours, or for someone of whom nobody knows when they are free. */
+function fitText(session: Session, sessions: Session[], knowsWhenFree: boolean): ReactNode {
   if (session.going) return "You're going";
   if (session.waiting) return "On the waitlist";
   if (!hasHours(session)) return null;
   const overlap = overlapOf(session, sessions);
-  return overlap ? <span className="text-now">Overlaps {titleOf(overlap)}</span> : "You're free";
+  if (overlap) return <span className="text-now">Overlaps {titleOf(overlap)}</span>;
+  return knowsWhenFree ? "You're free" : null;
 }
 
 type SpanProps = {
@@ -49,6 +51,7 @@ type SpanProps = {
 /** Those of the same weeks. Under each: whether it fits, how many go, how often and where. The next one has its "Go" there too. */
 function Span({ org, upcoming, isNext }: SpanProps) {
   const { isSignedIn } = useAuth();
+  const knowsWhenFree = useKnowsWhenFree();
   const start = nextDay(upcoming[0]!);
   const { sessions, loading, failed } = useSessions(dayKey(start), dayKey(addDays(start, SPAN)));
   return upcoming.map((series, index) => {
@@ -66,20 +69,22 @@ function Span({ org, upcoming, isNext }: SpanProps) {
     // The calendar leaves out tutoring for a course the person does not follow.
     const hasGo = isFirst && (!isSignedIn || sessions.includes(session));
     // "Going" is on the button then.
-    const fit = isSignedIn && !failed && !(hasGo && session.going) && (
-      <div className={isFirst ? "font-semibold text-ink" : ""}>
-        {loading ? (
-          <Skeleton className="my-0.5 h-3 w-20" />
-        ) : (
-          <Fit session={session} sessions={sessions} />
-        )}
-      </div>
+    const isSaid = isSignedIn && !failed && !(hasGo && session.going);
+    const text = loading ? (
+      <Skeleton className="my-[3px] h-3 w-20" />
+    ) : (
+      fitText(session, sessions, knowsWhenFree)
+    );
+    const fit = isSaid && text && (
+      <div className={isFirst ? "font-semibold text-ink" : ""}>{text}</div>
     );
     return (
       <li key={`${series.event_id}/${series.start_datetime}`} className="min-w-0">
         <EventPoster session={session} />
         <div className="mt-2 break-words text-13 leading-[18px] text-muted">
-          <div className="flex items-center gap-2">
+          <div
+            className={`flex items-center gap-2 ${hasGo || (isFirst && loading) ? "min-h-8 max-md:min-h-10" : ""}`}
+          >
             <div className="min-w-0 flex-1">
               {isFirst && fit}
               {count && <p className={isFirst ? "" : "font-semibold text-ink"}>{count}</p>}
@@ -89,6 +94,8 @@ function Span({ org, upcoming, isNext }: SpanProps) {
             {hasGo && <GoButton session={session} name={session.title} />}
           </div>
           {(count || fit) && about}
+          {/* Its line stays, or the posters below would move up. */}
+          {isSignedIn && !fit && <div aria-hidden className="h-[18px]" />}
         </div>
       </li>
     );

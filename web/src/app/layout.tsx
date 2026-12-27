@@ -14,6 +14,7 @@ import { NONCE } from "~/server/policy";
 import { archivo } from "./fonts/archivo";
 import { LOGO_FILES } from "./utils/logo";
 import { pageTitle } from "./utils/pageTitle";
+import { previewOf } from "./utils/shared";
 
 // Signed-in state comes from the session cookie, so nothing here may be prerendered at build time.
 export const dynamic = "force-dynamic";
@@ -21,15 +22,15 @@ export const dynamic = "force-dynamic";
 const description =
   "Classes, office hours, clubs and events at Carnegie Mellon, all in one calendar.";
 
-export const metadata: Metadata = {
+/** Not a constant: that would have the address of where the app was built. */
+export const generateMetadata = (): Metadata => ({
+  ...previewOf({ title: "CMU Cal", about: description, picture: "/poster", alt: "CMU Cal" }),
   title: pageTitle("CMU Cal"),
-  description,
-  openGraph: { type: "website", siteName: "CMU Cal", title: "CMU Cal", description },
   icons: {
     icon: [{ url: "/favicon.ico", sizes: "48x48" }, "/logo.svg"],
     apple: "/apple-touch-icon.png",
   },
-};
+});
 
 // --canvas in globals.css
 export const viewport: Viewport = {

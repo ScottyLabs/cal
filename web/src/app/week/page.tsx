@@ -1,22 +1,25 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { type Detail, drawWeek, HEIGHT, PAPERS, weekOf, WIDTH } from "@components/week/weekPoster";
 import Button, { buttonClass } from "@components/ui/Button";
 import Icon from "@components/ui/Icon";
 import OneOf from "@components/ui/OneOf";
-import { LoadError } from "@components/ui/States";
+import { Empty, LoadError } from "@components/ui/States";
 import Switch from "@components/ui/Switch";
 import { useAuth } from "~/context/AuthContext";
 import { useCalendar, useSessions } from "~/context/CalendarContext";
 import { useToast } from "~/context/ToastContext";
 import { useHostColor } from "../hooks/useHostColor";
+import { useKnowsWhenFree } from "../hooks/useKnowsWhenFree";
 import { useRemembered } from "../hooks/useRemembered";
 import { formatLongDay } from "../utils/calendarUtils";
 import { campusNow } from "../utils/clock";
 import { addDays, dayKey, daysFrom, fromKey, startOfWeek } from "../utils/days";
 import { onPaper, PALETTE } from "../utils/orgColors";
+import { askForCourses } from "../utils/setup";
 
 const DETAILS: Record<Detail, string> = {
   all: "Everything",
@@ -54,11 +57,19 @@ async function send(canvas: HTMLCanvasElement) {
   URL.revokeObjectURL(link.href);
 }
 
+const Heading = () => (
+  <h1 className="narrow mb-[22px] text-40 font-bold md:-mt-2 leading-[42px] tracking-tighter max-md:mb-3 max-md:mt-[22px] max-md:text-28 max-md:leading-8">
+    Share your week
+  </h1>
+);
+
 /** The week that the calendar shows, as a poster to save or send. */
 export default function WeekPage() {
   const { day } = useCalendar();
   const { user } = useAuth();
   const toast = useToast();
+  const router = useRouter();
+  const knowsWhenFree = useKnowsWhenFree();
   const canvas = useRef<HTMLCanvasElement>(null);
   const [paper, setPaper] = useRemembered("week.paper", 0);
   const [detail, setDetail] = useRemembered<Detail>("week.detail", "all");
@@ -77,7 +88,12 @@ export default function WeekPage() {
     () => weekOf(daysFrom(fromKey(start), 7), sessions, withEvents),
     [start, sessions, withEvents],
   );
-  const title = `Week of ${formatLongDay(addDays(sunday, 1)).replace("Monday, ", "")}`;
+  const hasSunday = week.days[0]?.name === "Sun";
+  const title = `Week of ${formatLongDay(addDays(sunday, hasSunday ? 0 : 1)).replace(/^\w+, /, "")}`;
+  const hasSomething = useMemo(
+    () => weekOf(daysFrom(fromKey(start), 7), sessions, true).days.some(({ blocks }) => blocks[0]),
+    [start, sessions],
+  );
   const colorOf = useHostColor();
 
   const name = withName ? user?.name : undefined;
@@ -107,6 +123,29 @@ export default function WeekPage() {
     }
   };
 
+  let nothing: ReactNode;
+  if (failed) nothing = <LoadError onRetry={retry}>Couldn't load your week.</LoadError>;
+  else if (!loading && !hasSomething) {
+    nothing = (
+      <Empty
+        action={
+          !knowsWhenFree && (
+            <Button
+              onClick={() => {
+                askForCourses("/");
+                router.push("/");
+              }}
+            >
+              Add your courses
+            </Button>
+          )
+        }
+      >
+        Nothing on your calendar this week
+      </Empty>
+    );
+  }
+
   return (
     <div className="relative flex h-full flex-col px-10 max-md:block max-md:overflow-y-auto max-md:px-[18px]">
       <div className="-mx-3 flex h-[60px] flex-shrink-0 items-center max-md:h-14">
@@ -115,77 +154,81 @@ export default function WeekPage() {
           Calendar
         </Link>
       </div>
-      {failed && <LoadError onRetry={retry}>Couldn't load your week.</LoadError>}
-      <div className="flex min-h-0 flex-1 justify-center gap-16 pb-10 max-lg:gap-8 max-md:block max-md:pb-7">
-        <div className="flex min-w-0 justify-center">
-          <canvas
-            ref={canvas}
-            width={WIDTH}
-            height={HEIGHT}
-            role="img"
-            aria-label="Poster of your week"
-            className="aspect-[4/5] max-h-full max-w-full self-start rounded bg-fill"
-          />
+      {nothing ? (
+        <div className="mx-auto w-full max-w-[460px] pt-3">
+          <Heading />
+          {nothing}
         </div>
-        <div className="flex w-[300px] flex-shrink-0 flex-col max-lg:w-[240px] max-md:w-auto">
-          <h1 className="narrow mb-[22px] text-40 font-bold md:-mt-2 leading-[42px] tracking-tighter max-md:mb-3 max-md:mt-[22px] max-md:text-28 max-md:leading-8">
-            Share your week
-          </h1>
-          <OneOf
-            label="Details"
-            options={DETAILS}
-            value={detail}
-            onChange={setDetail}
-            className="mb-2.5 gap-4"
-          />
-          {user?.name && (
-            <div className="border-t border-line">
-              <Switch
-                label={<Option title="Your name">{user.name}</Option>}
-                checked={withName}
-                onChange={setWithName}
-              />
-            </div>
-          )}
-          <div className="border-t border-line">
-            <Switch
-              label={<Option title="Events">Club and campus events</Option>}
-              checked={withEvents}
-              onChange={setWithEvents}
+      ) : (
+        <div className="flex min-h-0 flex-1 justify-center gap-16 pb-10 max-lg:gap-8 max-md:block max-md:pb-7">
+          <div className="flex min-w-0 justify-center">
+            <canvas
+              ref={canvas}
+              width={WIDTH}
+              height={HEIGHT}
+              role="img"
+              aria-label="Poster of your week"
+              className="aspect-[4/5] max-h-full max-w-full self-start rounded bg-fill"
             />
           </div>
-          <div role="group" aria-label="Color" className="flex gap-2 border-t border-line pt-4">
-            {PAPERS.map(([color], index) => (
-              <button
-                key={color}
-                type="button"
-                aria-label={`Color ${index + 1}`}
-                aria-pressed={index === paper}
-                className="flex h-[52px] flex-1 items-end justify-center gap-[3px] rounded pb-[9px] shadow-outline ring-ink ring-offset-2 ring-offset-surface aria-pressed:ring-2"
-                style={{ background: color }}
-                onClick={() => setPaper(index)}
-              >
-                {[PALETTE[0], PALETTE[2], PALETTE[5]].map((ink, bar) => (
-                  <span
-                    key={ink}
-                    className={`w-[7px] ${bar === 1 ? "h-[25px]" : "h-4"}`}
-                    style={{ background: onPaper(ink, color) }}
-                  />
-                ))}
-              </button>
-            ))}
+          <div className="flex w-[300px] flex-shrink-0 flex-col max-lg:w-[240px] max-md:w-auto">
+            <Heading />
+            <OneOf
+              label="Details"
+              options={DETAILS}
+              value={detail}
+              onChange={setDetail}
+              className="mb-2.5 gap-4"
+            />
+            {user?.name && (
+              <div className="border-t border-line">
+                <Switch
+                  label={<Option title="Your name">{user.name}</Option>}
+                  checked={withName}
+                  onChange={setWithName}
+                />
+              </div>
+            )}
+            <div className="border-t border-line">
+              <Switch
+                label={<Option title="Events">Club and campus events</Option>}
+                checked={withEvents}
+                onChange={setWithEvents}
+              />
+            </div>
+            <div role="group" aria-label="Color" className="flex gap-2 border-t border-line pt-4">
+              {PAPERS.map(([color], index) => (
+                <button
+                  key={color}
+                  type="button"
+                  aria-label={`Color ${index + 1}`}
+                  aria-pressed={index === paper}
+                  className="flex h-[52px] flex-1 items-end justify-center gap-[3px] rounded pb-[9px] shadow-outline ring-ink ring-offset-2 ring-offset-surface aria-pressed:ring-2"
+                  style={{ background: color }}
+                  onClick={() => setPaper(index)}
+                >
+                  {[PALETTE[0], PALETTE[2], PALETTE[5]].map((ink, bar) => (
+                    <span
+                      key={ink}
+                      className={`w-[7px] ${bar === 1 ? "h-[25px]" : "h-4"}`}
+                      style={{ background: onPaper(ink, color) }}
+                    />
+                  ))}
+                </button>
+              ))}
+            </div>
+            <Button
+              variant="primary"
+              size="lg"
+              className="mt-[18px]"
+              disabled={loading}
+              onClick={() => void share()}
+            >
+              {verb === "share" ? "Share image" : "Save image"}
+            </Button>
           </div>
-          <Button
-            variant="primary"
-            size="lg"
-            className="mt-[18px]"
-            disabled={loading || failed}
-            onClick={() => void share()}
-          >
-            {verb === "share" ? "Share image" : "Save image"}
-          </Button>
         </div>
-      </div>
+      )}
     </div>
   );
 }

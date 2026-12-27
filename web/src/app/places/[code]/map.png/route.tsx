@@ -1,12 +1,12 @@
-import { readFile } from "node:fs/promises";
-import { join } from "node:path";
-import { ImageResponse } from "next/og";
 import { codeSpot, viewAround } from "@components/place/drawing";
 import { MAP } from "../../../utils/campusMap";
+import { noPicture, pictureOf, shared } from "~/server/linkPicture";
 
 /** Twice as large as an email shows it. */
 const [WIDTH, HEIGHT] = [864, 360];
 const CODE = 28;
+/** In seconds. */
+const WEEK = 604_800;
 // Of the app in light mode, where an email client may or may not turn them dark.
 const [GROUND, WALLS, NAMES, LIT] = ["#f3f3f3", "#dcdcdc", "#5b5d66", "#c41230"];
 
@@ -15,7 +15,7 @@ type Context = { params: Promise<{ code: string }> };
 /** Our drawing of campus around a building, for emails. */
 export async function GET(_: Request, { params }: Context) {
   const { code } = await params;
-  if (!(code in MAP)) return new Response("Not found", { status: 404 });
+  if (!(code in MAP)) return noPicture();
   const { view, scale } = viewAround(code, [WIDTH / 2, HEIGHT / 2]);
   const pixels = 2 / scale;
   const size = CODE / pixels;
@@ -30,8 +30,7 @@ export async function GET(_: Request, { params }: Context) {
       const isInside = x > CODE * 2 && x < WIDTH - CODE * 2 && y > CODE && y < HEIGHT - CODE;
       return isInside && (largest >= size || other === code);
     });
-  const font = await readFile(join(process.cwd(), "src/app/fonts/Archivo-Poster.ttf"));
-  return new ImageResponse(
+  return pictureOf(
     <div
       style={{
         display: "flex",
@@ -69,11 +68,6 @@ export async function GET(_: Request, { params }: Context) {
         </div>
       ))}
     </div>,
-    {
-      width: WIDTH,
-      height: HEIGHT,
-      fonts: [{ name: "Archivo", data: font, weight: 800 }],
-      headers: { "Cache-Control": "public, max-age=604800" },
-    },
+    { width: WIDTH, height: HEIGHT, cache: shared(WEEK) },
   );
 }

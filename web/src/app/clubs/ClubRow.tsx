@@ -33,7 +33,7 @@ export default function ClubRow({ club: { id, name, logo, next, about }, isOpen 
         className="min-w-0 break-words rounded text-13 leading-4 after:absolute after:inset-0 max-md:text-14 max-md:leading-[18px]"
       >
         <span
-          className={`block text-14 font-semibold leading-[17px] ${followed.has(id) ? "pr-[74px]" : "pr-[58px]"} max-md:text-15 max-md:leading-[19px] ${isOpen ? "underline underline-offset-[3px]" : ""}`}
+          className={`line-clamp-3 text-14 font-semibold leading-[17px] ${followed.has(id) ? "pr-[74px]" : "pr-[58px]"} max-md:text-15 max-md:leading-[19px] ${isOpen ? "underline underline-offset-[3px]" : ""}`}
         >
           {name}
         </span>

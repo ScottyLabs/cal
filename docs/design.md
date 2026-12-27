@@ -23,14 +23,14 @@ The same four everywhere: the week, the day, a course page, the phone.
 
 | Drawn as | Means |
 | -- | -- |
-| Filled | in your week, also in every list, where "Going" at its end takes it out again. For an event with sign-ups it opens the event, because a spot can be lost. Only on the wall of events, where a poster has its own colors, it is the word "Going" |
+| Filled | in your week, also in every list, where "Going" at its end takes it out again. For an event with sign-ups it says "Signed up" and opens the event, because a spot can be lost. Only on the wall of events, where a poster has its own colors, it is the word "Going" |
 | Outlined | open to you |
-| Bracket at the side of the day | drop in at any point, such as office hours. Label it with the course number and "OH" |
+| Bracket at the side of the day | drop in at any point, such as office hours. Label it with the course number and "OH". On the page of the course it is "OH", or "Help" when there is more, and in a narrow week only the number |
 | Hatched | your free time. Clicking it lists everything that fits. Beside the list of events it has words in it, so there it is an outline of dashes |
 
 - **Go** fills an outline in. That is the one moment that gets an animation of its own. When setup is finished, the whole week fills in the same way, once, in the order of its days, beside "Welcome to CMU Cal".
 - Selected is the full color. What does not matter right now fades, it does not disappear.
-- Red is now, and a clash. A clash also says so in words: "Overlaps 15-122 Lec 2". So does a walk that there is no time for: "12 min walk to TEP, 10 min break". A walk with enough time is never red.
+- Red is now, a clash, what changed for someone, what went wrong, and what cannot be undone. Nothing else is. A clash also says so in words: "Overlaps 15-122 Lec 2". So does a walk that there is no time for: "12 min walk to TEP, 10 min break". A walk with enough time is never red.
 
 ## Type
 
@@ -49,7 +49,7 @@ Archivo, one variable font. Figures always line up in columns (`tabular-nums`).
 | 24 | `title` | the title of a page, a panel or a dialog |
 | 28, 40 | `text-28`, `text-40` | numbers that lead: a course, a date |
 
-The name of a host on its own page, the text on a poster and the time on the campus map are as large as they fit. Nothing else is outside this list.
+The titles of the front page, of a host, of Find a time and of a page that is not there, the text on a poster and the time on the campus map are as large as they fit. Nothing else is outside this list.
 
 - **Weights:** 400 for text, 500 for controls, 600 for names, 700 for titles and numbers. Posters use 800.
 - **Widths:** normal for text, `narrow` (88%) for titles and times, `num` or `condensed` (78%) for course numbers and dates, `compressed` (72%) for the largest numbers.
@@ -64,7 +64,8 @@ The name of a host on its own page, the text on a poster and the time on the cam
 | ink | `#16171a` | `#f1f1f3` | text, the one main button |
 | ink 2 | `#5b5d66` | `#a4a6b0` | secondary text |
 | ink 3 | `#686a73` | `#8b8d98` | times, counts, hints |
-| red | `#ba102c` | `#f35460` | now, a clash |
+| red | `#ba102c` | `#f6626d` | see [States](#states) |
+| red on the color of a host | `#a60e28` | `#ffa4aa` | the same in a filled row |
 
 Courses and clubs take one of eight colors and keep it everywhere: `#0077ba` `#007f82` `#e0a100` `#00803d` `#4b5fa8` `#d42a39` `#719f94` `#941120`. In your week it is 22% color on the sheet (38% in dark) with dark text of the same hue. Selected, it is the full color with white text, or ink on `#e0a100` and `#719f94`.
 
@@ -78,20 +79,23 @@ Text has a contrast of at least 4.5 to 1, also in the color of a course. Only wh
 
 Every course and club has a home, with its name as large as it goes. That page answers "can I be part of this?" at a glance, so it says what fits.
 
-- **A club begins with its next events**, as posters. Under each: "You're free" or what it overlaps, how often and where. The next one has its "Go" there too. Below them is the week of the next event, with your own in gray behind it, only with the hours that are used, and only when it holds three things or one is in the way of something of yours. Beside them is what the club is, its tags last. With nothing planned it says so in a sentence, and then what it did before. Its panel has the same order.
+- **A club begins with its next events**, as posters. Under each: "You're free" or what it overlaps, how often and where. The next one has its "Go" there too. Below them is the week of the next event, with your own in gray behind it, only with the hours that are used, and only when it holds three things or one is in the way of something of yours. Beside them is what the club is, its tags last. Its panel has the same order.
+- **A club with nothing planned begins with who it is**, which is most of them: what it says of itself, large, how to join and its website. Then that nothing is planned, in a sentence, and what it did before. Beside it are up to three clubs that are like it. One that says nothing of itself says so.
 - **A course begins with its week**, because there the week is the answer: "11 of 14 fit your schedule". Office hours come before finals. Its events are posters below.
 
 Its own people run it on the same page. Under each poster they see how many are going, after the last one is an empty poster for the next event, and **Manage** opens beside it.
 
-An event is the same in the panel and on its page, and in the same order for everyone: its poster with title and host, when, where with the way there, who comes and whether it fits, one row of things to do, the map, what it is about, its other dates, what else its host holds, and last where it comes from. The row has one main button: "Go", or for who holds it "Copy link". After it are "Edit" for who can, and a menu with everything else. Who holds it has the number and names of the guests right under the row. An invite to co-host takes the place of "Go" until it is answered.
+An event is the same in the panel and on its page, and in the same order for everyone: its poster with title and host, when, where with the way there, who comes and whether it fits, one row of things to do, the map, what it is about, its other dates, what else its host holds, and last where it comes from. One that was canceled has the same place and order: its poster, faded, with the title crossed out, and that it was canceled where the time would be. The row has one main button: "Go", or for who holds it "Copy link". After it are "Edit" for who can, and a menu with everything else. Who holds it has the number and names of the guests right under the row. An invite to co-host takes the place of "Go" until it is answered.
 
 Hosting an event looks like the event it will be: the poster with the name and host beside it, then one line each for when, where, who, how often and what about, with the same icons. A line says how it is and opens in place, one at a time. What is wrong opens by itself, and nothing is lost when a line closes. The button that publishes stays in sight, under a sentence about who sees it.
 
 ## Posters
 
-A host can upload a poster. It is shown whole at any shape, on flat ink in the color of its own edge, with the title and time below it. An event without one gets a poster made from its own day and time, in one of eight pairs of flat ink. There are four kinds: the week with its hours marked, a clock showing when and how long, the date, and the sky at that hour. The title is at the top, the date and time at the bottom, the host in the corner.
+A host can upload a poster. It is shown whole at any shape, on flat ink in the color of its own edge, with the title and time below it. An event without one gets a poster made from its own day and time, in one of eight pairs of flat ink. There are four kinds: the week with its hours marked, a clock showing when and how long, the date, and the sky at that hour. The title is at the top, the date and time at the bottom, the host in the corner. It stays the same when the event gets another name.
 
-Your own week can be a poster too (`/week`), to save and share: your name, which week it is, each class with its time and room, the courses in full, and along the lower edge the buildings you are in, each as wide as the hours you spend there. Each course and club has the color it has in the app, a little lighter or darker where that would be lost on the paper. There are five papers, and text has its 4.5 to 1 on all of them. Where a class shares its hour, the building goes before the number gets small. How much it says is up to you. Events of a personal Google Calendar are never on it, nor another section that you go to only this week.
+**Every link is a poster too**, in the shape that chats show, about a quarter as wide as it is drawn: an event its own, a course its number over its week, a club its logo on its color with what is next, a time to find its title and days, and everything else the front page. They are in `preview/LinkPosters.tsx` and drawn by `server/linkPicture.tsx`. One of a link that only some people have is not kept on the way.
+
+Your own week can be a poster too (`/week`), to save and share: your name, which week it is, each class with its time and room, the courses in full, and along the lower edge the buildings you are in, each as wide as the hours you spend there. Each course and club has the color it has in the app, a little lighter or darker where that would be lost on the paper. There are five papers, and text has its 4.5 to 1 on all of them. Where there is little room, the place goes first and then the time, never the place alone. Without anything on it there is no poster. A week starts on Sunday, also here. Only the email of Sunday evening is about the seven days from Monday. How much it says is up to you. Events of a personal Google Calendar are never on it, nor another section that you go to only this week.
 
 And your day (`/focus`), for a screen beside your work. What you go to stands on the horizon as its building, as wide as it is long. The sun is over the time it is, as high as it is over Pittsburgh at that moment. At night it is the moon in its phase, and each star is an event that is still on. Every day of the week has its own inks. It is quiet until ten minutes before you have to be somewhere. Then the color of that course or club opens from its building and fills the screen. The buildings are in `skyline/buildings.ts`: the ones people know from outside have a drawing of their own.
 
@@ -107,14 +111,14 @@ An event that has no time yet has its days drawn as ink: the more people are fre
 - **The sidebar** has the four places, then your courses and clubs, which scroll, then who you are. Clubs that you manage come first. Nothing in it is a number that does not help to choose.
 - **One menu** has all that is about the person: under their name at the foot of the sidebar, and at the top right on a phone. Its groups are the semesters, your week, what you manage, settings, and leaving. What belongs to a page is on that page and not in the menu.
 - **What fills the screen is opened from what it enlarges**: Focus from the bar of the calendar, on a phone from today, and the screen for a hallway from the map.
-- **Beside all events is your own day**: only what you go to, and how many events fit between. It is the day at the top of the list, and follows as you scroll. Without courses it asks for them, because then nobody knows when you are free.
+- **Beside all events is your own day**: only what you go to, and how many events fit between. It is the day at the top of the list, and follows as you scroll. Without classes or a Google Calendar it asks for them, because then nobody knows when you are free. Then nothing in the app says "You're free" (`useKnowsWhenFree`), and Focus asks too. Signed out there is no such panel: the wall has the room, under one line about what signing in adds.
 - Filters that answer two questions, whose and what kind, stand 30px apart. One of each can be on, and pressing it again turns it off.
 - **Tablet, below 1100px:** the page gets all the room beside the sidebar. What is opened lies over it, and a day is a list like on a phone.
 - **Phone:** one day as a list in order of time, with the week above it. Tabs at the bottom. Opening something covers the screen.
 - **Times are those of campus**, for everyone. A class at 9 AM is at 9 AM also for someone who is home over break, and today is the day it is in Pittsburgh. Someone whose own clock is another one reads "Pittsburgh time" once beside a list, and "EST" in the corner of the week and after the time of an event. In Doha and Kigali it is their clock.
-- **Updates** are above the day on the calendar, and only when there are some: what changed for the person. A request comes first. There are three at most, then "2 more". A week or month without a day beside it has the word "Updates" in its bar, which opens the day with them. Each stays through the day that they saw it, and when it is about that day or the next, until that is over. A row is like one of the day, in the same columns, with its date in place of the time. Then the host, the title and what changed, the old time crossed out and the new one beside it. "Moved" and "Canceled" are red, nothing else is. A request has its two answers right there. There is no bell, no number and no list of old ones.
+- **Updates** are above the day on the calendar, and only when there are some: what changed for the person. A request comes first. There are three at most, then "2 more". A week or month without a day beside it has the word "Updates" in its bar, which opens the day with them. Each stays through the day that they saw it, and when it is about that day or the next, until that is over. A row is like one of the day, in the same columns, with its date in place of the time. Then the host, the title and what changed, the old time crossed out and the new one beside it. "Moved" and "Canceled" are red. A request has its two answers right there. There is no bell, no number and no list of old ones.
 - What the university says about a day, such as a break or a deadline, is plain text under its date. A thin line shows how long a break goes on. It is not an event: no color, no box, nothing to go to.
-- What is on its way has quiet gray shapes where it will be, and only when that takes a moment. Nothing moves once it is drawn.
+- What is on its way has quiet gray shapes where it will be, and only when that takes a moment. Nothing moves once it is drawn: what comes below something that is not there yet waits for it.
 - **A day is its number, then its weekday**: beside it where there is room, under it where there is not. "22 Fri", never "Fri 22". In a list of dates it stands in the column of the time, with the month under it when that is another one, and once for several rows of one day.
 - **A row is the same in every list**: the time, date or building in a column of 50px, the mark, the title, its lines, and at the end the one thing to do with it. Rows in order of time fill when pointed at. Others are divided by thin lines.
 - A panel scrolls, and its main action can stay in sight below, under a thin line.
@@ -125,7 +129,7 @@ An event that has no time yet has its days drawn as ink: the more people are fre
 - Whether something is for one date or all later ones is chosen first and saved with a button.
 - Shadows only on things that float: search, menus, messages.
 - Corners: 4px on blocks and posters (`rounded`), 7px on controls (`rounded-control`), 10px on sheets, menus and dialogs (`rounded-sheet`). "Go" is a pill and a logo is a rounded square. There are no others.
-- On a phone, anything to tap has 40px of room. A word gets it with `tap`.
+- On a phone, anything to tap has 40px of room. A word gets it with `tap`, and a class of 50 minutes in the week of a course is that high. At 320px everything that someone needs is still there.
 - Things travel. A poster moves from the wall to its page, and the small week of a course grows into the large one. Nothing moves only to look alive. 0.15 to 0.5 seconds, and none of it with reduced motion.
 
 ## Words

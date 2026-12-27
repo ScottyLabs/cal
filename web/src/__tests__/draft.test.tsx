@@ -580,7 +580,7 @@ describe("a new event", () => {
     await open("Drag Thursday");
     expect(await screen.findByText("Same time as Water Polo")).toBeInTheDocument();
     await act(async () => click("Drag Friday"));
-    expect(screen.getByText("No other events at this time")).toBeInTheDocument();
+    expect(screen.getByText("No other events on campus at this time")).toBeInTheDocument();
   });
 
   it.each([
@@ -641,7 +641,8 @@ describe("an event that is there", () => {
     click("Save");
     await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/events/1"));
     // Someone else can have changed the rest meanwhile.
-    expect(updated()).toEqual({ title: "Hackathon" });
+    // The poster that people know it by stays.
+    expect(updated()).toEqual({ title: "Hackathon", poster: expect.any(Number) as number });
   });
 
   it("moves the days that it is on", async () => {
@@ -759,7 +760,7 @@ describe("one date of a series", () => {
     expect(screen.queryByRole("textbox", { name: /message/i })).not.toBeInTheDocument();
     await saveFor(/^This and all later/);
     await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/events/8?day=2027-01-14"));
-    expect(updated()).toEqual({ title: "Hackathon", location: "Rangos", dates: LATER });
+    expect(updated()).toMatchObject({ title: "Hackathon", location: "Rangos", dates: LATER });
   });
 
   it("says how many hear of the choice", async () => {

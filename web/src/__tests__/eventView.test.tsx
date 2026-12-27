@@ -22,12 +22,18 @@ import type { RecurrenceRule } from "../app/utils/recurrence";
 import type { EventPage, OrgSummary } from "../app/utils/types";
 import { useAuth } from "../context/AuthContext";
 import { useCalendar } from "../context/CalendarContext";
+import { getSchedule } from "../app/utils/api/schedules";
+import { canceledOf, WITH_CLASSES } from "./hosts";
 import Providers from "../app/components/frame/Providers";
 
 // Formats of times are made once, when their file is loaded.
 vi.hoisted(() => (process.env.TZ = "America/New_York"));
 vi.mock("../app/utils/api/calendar");
 vi.mock("../app/utils/api/events");
+vi.mock("../app/utils/api/schedules", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../app/utils/api/schedules")>()),
+  getSchedule: vi.fn(),
+}));
 vi.mock("../app/utils/api/organizations", async (original) => ({
   ...(await original<object>()),
   getOrgSummary: vi.fn(),
@@ -169,6 +175,7 @@ beforeEach(() => {
   // Fetched once for all tests.
   vi.mocked(fetchWalks).mockResolvedValue({ WEH: { DH: 300 }, TEP: { DH: 930 } });
   vi.mocked(saveGoing).mockResolvedValue({} as never);
+  vi.mocked(getSchedule).mockResolvedValue(WITH_CLASSES);
 });
 
 describe("an event", () => {
@@ -201,6 +208,13 @@ describe("an event", () => {
     has(games, lecture);
     await openPanel();
     expect(await screen.findByText("Overlaps 15-122 Lec 1")).toBeInTheDocument();
+  });
+
+  it("does not call someone free of whom it knows no classes", async () => {
+    vi.mocked(getSchedule).mockResolvedValue({ schedule_id: 1, courses: [], clubs: [] });
+    await openPanel();
+    expect(await screen.findByText("More from Board Game Club")).toBeInTheDocument();
+    expect(screen.queryByText(/You're free/)).not.toBeInTheDocument();
   });
 
   it.each([
@@ -242,6 +256,7 @@ describe("an event", () => {
 
   it("has its other dates, and what else its club holds", async () => {
     await openPanel();
+    await screen.findByText("More dates");
     const dates = section("More dates").getAllByRole("link");
     expect(dates.map((link) => link.textContent)).toEqual(["Sat, Feb 13", "Sat, Feb 20"]);
     await screen.findByText("More from Board Game Club");
@@ -436,7 +451,7 @@ describe("a sign-up", () => {
     vi.mocked(fetchEventPage).mockReturnValue(new Promise(() => undefined));
     await openPanel();
     // It can be full, or closed.
-    expect(button("Sign up")).toBeDisabled();
+    expect(screen.queryByRole("button", { name: /Sign up|waitlist/ })).not.toBeInTheDocument();
   });
 
   it("takes a spot at once, and gives it back", async () => {
@@ -553,7 +568,7 @@ describe("a sign-up", () => {
     });
     await openPanel();
     await screen.findByText("23 of 40 spots taken");
-    click("every week");
+    click("Every week");
     await waitFor(() => expect(saved()).toEqual([[expect.objectContaining({ going: false })]]));
     expect(saved()[0]![0]).not.toHaveProperty("day");
   });
@@ -568,7 +583,7 @@ describe("a sign-up", () => {
     expect(link).toHaveAttribute("rel", "noopener noreferrer");
     // Nobody here sees a name.
     expect(screen.queryByText(/will see your name/)).not.toBeInTheDocument();
-    click("Add to calendar");
+    click("Go");
     expect(button("Going")).toHaveAttribute("aria-pressed", "true");
     await waitFor(() =>
       expect(saved()).toEqual([[{ event_id: 5, day: "2027-02-06", going: true }]]),
@@ -579,7 +594,7 @@ describe("a sign-up", () => {
     Object.assign(useAuth(), { isSignedIn: false });
     isFor40(40, 3, { you: null });
     await openPage();
-    click("Sign in to join waitlist");
+    click("Sign in to join the waitlist");
     expect(useAuth().signIn).toHaveBeenCalled();
     expect(saveGoing).not.toHaveBeenCalled();
   });
@@ -689,7 +704,7 @@ describe("a guest list", () => {
     isHosted(1, 1);
     await openPanel();
     await list();
-    click("Guest list");
+    click("Guest list options");
     expect(await screen.findByRole("menuitem", { name: "Download list" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("menuitem", { name: "Copy list" }));
     expect(writeText).toHaveBeenCalledWith(
@@ -765,12 +780,12 @@ describe("the page of an event", () => {
   it("says that it is canceled, to whoever has an old link", async () => {
     vi.mocked(fetchEventPage).mockImplementation(async (_, day) =>
       day
-        ? {
+        ? canceledOf({
             canceled: "Game Night",
             host: "Board Game Club",
             day: "2027-02-04",
             message: "The room flooded.",
-          }
+          })
         : page,
     );
     await openPage("2027-02-04");
@@ -781,7 +796,9 @@ describe("the page of an event", () => {
     ).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Game Night" })).toBeInTheDocument();
     expect(screen.getByText('"The room flooded."')).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Next: Saturday, February 6" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "Next date: Saturday, February 6" }),
+    ).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /go/i })).not.toBeInTheDocument();
   });
 

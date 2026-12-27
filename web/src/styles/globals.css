@@ -12,6 +12,8 @@
     --muted: 91 93 102;
     --faint: 104 106 115;
     --now: 186 16 44;
+    /* The same on the color of a host, or on a gray one. */
+    --now-on-tint: 166 14 40;
     /* A host's color is mixed into the sheet, and its text into black or white. */
     --tint: 22%;
     --outline: 50%;
@@ -30,7 +32,8 @@
     --ink: 241 241 243;
     --muted: 164 166 176;
     --faint: 139 141 152;
-    --now: 243 84 96;
+    --now: 246 98 109;
+    --now-on-tint: 255 164 170;
     --tint: 38%;
     --outline: 78%;
     --toward: #ffffff;
@@ -102,6 +105,7 @@
   .host-tint {
     background: color-mix(in oklab, var(--host) var(--tint), rgb(var(--surface)));
     color: color-mix(in oklab, var(--host) var(--host-text), var(--toward));
+    --now: var(--now-on-tint);
   }
 
   .host-full {
@@ -117,6 +121,17 @@
   .tap::before {
     content: "";
     @apply absolute -inset-x-2 -inset-y-1.5 max-md:-inset-y-3;
+  }
+
+  /* On the narrowest phones only its icon, until someone searches. */
+  @media (max-width: 359px) {
+    .search-folds:not(:focus-within):not(:has(input:not(:placeholder-shown))) {
+      @apply w-10 min-w-0 flex-shrink-0;
+
+      input {
+        @apply bg-transparent pr-0 placeholder:text-transparent;
+      }
+    }
   }
 
   .no-scrollbar {

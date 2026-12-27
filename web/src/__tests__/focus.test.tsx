@@ -6,10 +6,15 @@ import Providers from "../app/components/frame/Providers";
 import FocusPage from "../app/focus/page";
 import { fetchSessions } from "../app/utils/api/calendar";
 import { moonPath, moonPhase, sunHeight } from "../app/utils/sky";
-import { session } from "./hosts";
+import { getSchedule } from "../app/utils/api/schedules";
+import { session, WITH_CLASSES } from "./hosts";
 
 vi.hoisted(() => (process.env.TZ = "America/New_York"));
 vi.mock("../app/utils/api/calendar");
+vi.mock("../app/utils/api/schedules", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../app/utils/api/schedules")>()),
+  getSchedule: vi.fn(),
+}));
 
 const DAY = "2027-01-12";
 const at = (time: string) => new Date(`${DAY}T${time}:00-05:00`);
@@ -86,12 +91,22 @@ describe("the screen", () => {
     );
     return screen.findByText(text);
   };
-  beforeEach(() => void vi.mocked(fetchSessions).mockReset());
+  beforeEach(() => {
+    vi.mocked(fetchSessions).mockReset();
+    vi.mocked(getSchedule).mockResolvedValue(WITH_CLASSES);
+  });
   afterEach(() => void vi.useRealTimers());
 
   it("says until when the person is free", async () => {
     await show("11:20");
     expect(screen.getByText("Free until 7 PM")).toBeInTheDocument();
+  });
+
+  it("asks for courses before it calls anyone free", async () => {
+    vi.mocked(getSchedule).mockResolvedValue({ schedule_id: 1, courses: [], clubs: [] });
+    await show("11:20", [games], "Add your courses");
+    expect(screen.getByText("Next: Board Games, 7 PM")).toBeInTheDocument();
+    expect(screen.queryByText(/Free/)).not.toBeInTheDocument();
   });
 
   it("says what is on, and what comes after it", async () => {

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { useSchedule } from "~/context/ScheduleContext";
 import { useAuth } from "~/context/AuthContext";
 import { useSessions } from "~/context/CalendarContext";
@@ -73,19 +73,36 @@ function Span({ org, upcoming }: { org: OrgSummary; upcoming: Series[] }) {
   });
 }
 
+type Props = {
+  org: OrgSummary;
+  upcoming: Series[];
+  /** What comes after it, which waits until its rows are as high as they will be. */
+  children?: ReactNode;
+};
+
 /** What a course or club holds next, in a panel. */
-export default function ComingUp({ org, upcoming }: { org: OrgSummary; upcoming: Series[] }) {
+export default function ComingUp({ org, upcoming, children }: Props) {
   const [isAll, setIsAll] = useState(false);
-  if (upcoming.length === 0) return null;
+  const spans = inSpans(upcoming.slice(0, SHOWN), SPAN);
+  const start = spans[0] && nextDay(spans[0][0]!);
+  // Its first rows ask for the same dates.
+  const { loading } = useSessions(
+    start ? dayKey(start) : "",
+    start ? dayKey(addDays(start, SPAN)) : "",
+  );
+  if (!start) return children;
   return (
-    <Part title="Upcoming events" note={<CampusTime />}>
-      <ul className="space-y-[3px]">
-        {inSpans(upcoming.slice(0, isAll ? undefined : SHOWN), SPAN).map((span) => (
-          <Span key={span[0]!.event_id} org={org} upcoming={span} />
-        ))}
-      </ul>
-      {!isAll && <More count={upcoming.length - SHOWN} onClick={() => setIsAll(true)} />}
-    </Part>
+    <>
+      <Part title="Upcoming events" note={<CampusTime />}>
+        <ul className="space-y-[3px]">
+          {inSpans(upcoming.slice(0, isAll ? undefined : SHOWN), SPAN).map((span) => (
+            <Span key={span[0]!.event_id} org={org} upcoming={span} />
+          ))}
+        </ul>
+        {!isAll && <More count={upcoming.length - SHOWN} onClick={() => setIsAll(true)} />}
+      </Part>
+      {!loading && children}
+    </>
   );
 }
 

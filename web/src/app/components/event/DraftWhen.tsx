@@ -62,7 +62,7 @@ function Others({ draft, eventId }: { draft: Draft; eventId?: number }) {
   return (
     <p>
       {same.length === 0
-        ? "No other events at this time"
+        ? "No other events on campus at this time"
         : `Same time as ${same[0]!.title}${same.length > 1 ? ` and ${same.length - 1} more` : ""}`}
     </p>
   );

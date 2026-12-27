@@ -15,9 +15,12 @@ const json = (body: unknown, status = 200) =>
 const club = (id = "4") => clubMetadata({ params: Promise.resolve({ id }) });
 const course = (number = "15-122") => courseMetadata({ params: Promise.resolve({ number }) });
 
-beforeEach(() => void answer.mockReset());
+beforeEach(() => {
+  vi.stubEnv("APP_URL", "https://cal.test");
+  answer.mockReset();
+});
 
-it("names a club where its link is shared, with a short text and its logo", async () => {
+it("names a club where its link is shared, with a short text and its poster", async () => {
   json(
     clubOf({ description: "We  fold\n\npaper. ".repeat(40), logo: "https://x.example/s2_a.png" }),
   );
@@ -25,7 +28,7 @@ it("names a club where its link is shared, with a short text and its logo", asyn
   expect(title).toBe("Origami Club");
   expect(description).toMatch(/^We fold paper\. We fold .*\.\.\.$/);
   expect(description!.length).toBeLessThan(205);
-  expect(openGraph).toMatchObject({ title, description, images: ["https://x.example/s3_a.png"] });
+  expect(openGraph).toMatchObject({ title, description, images: [{ url: "/clubs/4/poster" }] });
 });
 
 it("names a course where its link is shared", async () => {

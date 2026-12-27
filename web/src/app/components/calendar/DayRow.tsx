@@ -1,4 +1,4 @@
-import { formatStart } from "../../utils/calendarUtils";
+import { formatStart, unbroken } from "../../utils/calendarUtils";
 import { openOf } from "../../utils/open";
 import { whereOf, whereText } from "../../utils/places";
 import { belongsTo, hasHours, hostNames, type Session, startOf } from "../../utils/session";
@@ -58,7 +58,9 @@ export default function DayRow({ sessions, time, isSameTime, overlap }: Props) {
       isOnDay
       canGo={sessions.length === 1 && (kind === "help" || kind === "event")}
     >
-      {about && <span className="block">{about.charAt(0).toUpperCase() + about.slice(1)}</span>}
+      {about && (
+        <span className="block">{unbroken(about.charAt(0).toUpperCase() + about.slice(1))}</span>
+      )}
       {place && (
         // The mark at its end has to stay in view.
         <span className={`block ${whereOf(session).isInText ? "" : "truncate"}`}>{place}</span>

@@ -24,8 +24,8 @@ export type Walk = {
   isTooFar: boolean;
 };
 
-/** The walk to `session` from where the person is before it. Nothing when any of it is not certain. */
-export function walkTo(session: Session, sessions: Session[], walks: Walks): Walk | undefined {
+/** What the person goes to not long before `session`, in another building. */
+export function walkFrom(session: Session, sessions: Session[]) {
   const end = buildingOf(session);
   if (!end || !hasHours(session)) return undefined;
   const from = sessions
@@ -50,8 +50,14 @@ export function walkTo(session: Session, sessions: Session[], walks: Walks): Wal
 
   // Below zero while the one before is still on.
   const gap = Math.floor((startOf(session).getTime() - endOf(from).getTime()) / MINUTE);
-  const meters = walks[start]?.[end];
-  if (gap < 0 || gap > RECENT || meters === undefined) return undefined;
+  return gap < 0 || gap > RECENT ? undefined : { from, start, end, gap };
+}
+
+/** The walk to `session` from where the person is before it. Nothing when any of it is not certain. */
+export function walkTo(session: Session, sessions: Session[], walks: Walks): Walk | undefined {
+  const way = walkFrom(session, sessions);
+  const meters = way && walks[way.start]?.[way.end];
+  if (!way || meters === undefined) return undefined;
   const minutes = Math.ceil(meters / PACE);
-  return { from, start, end, minutes, gap, isTooFar: session.kind !== "help" && minutes > gap };
+  return { ...way, minutes, isTooFar: session.kind !== "help" && minutes > way.gap };
 }

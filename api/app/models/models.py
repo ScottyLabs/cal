@@ -1267,6 +1267,8 @@ class Cancellation(Base):
     message: Mapped[Optional[str]] = mapped_column(Text)
     # The key of the event, if it was not listed.
     link_key: Mapped[Optional[str]] = mapped_column(Text)
+    # Which of our posters it had. One that the host uploaded is gone with the event.
+    poster: Mapped[Optional[int]] = mapped_column(SmallInteger)
 
 
 class Plan(Base):

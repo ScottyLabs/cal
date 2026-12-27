@@ -91,10 +91,8 @@ export default function ManagePanel({ id }: { id: number }) {
   const isAddedHere = host.type === "CLUB" && !host.source;
   const canDelete = dbUser.is_site_admin || (canManage && isAddedHere);
 
-  return (
+  const rest = (
     <>
-      <h2 className="title break-words pr-8">Manage {shortName(host.name)}</h2>
-      {hasAll && <Requests hostId={id} />}
       <Calendars {...parts} />
       <People
         {...parts}
@@ -106,6 +104,12 @@ export default function ManagePanel({ id }: { id: number }) {
       {canManage && isClub && <AboutClub {...parts} />}
       {canManage && isClub && <Logo {...parts} />}
       {canDelete && isClub && <DeleteClub {...parts} />}
+    </>
+  );
+  return (
+    <>
+      <h2 className="title break-words pr-8">Manage {shortName(host.name)}</h2>
+      {hasAll ? <Requests hostId={id}>{rest}</Requests> : rest}
     </>
   );
 }

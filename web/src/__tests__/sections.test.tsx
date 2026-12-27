@@ -102,7 +102,7 @@ it("has one button for each time, reached once, that says when it is and what it
 
 it("chooses at once where there is nothing to say first", async () => {
   await show([term([...lectures, ...recitations], { chosen: ["Lec 1"], needs: "section" })]);
-  expect(screen.getByText("No section chosen")).toBeInTheDocument();
+  expect(screen.getByText("Choose your recitation", { selector: "p" })).toBeInTheDocument();
 
   fireEvent.click(button(/^Lecture 2/));
   fireEvent.click(button(/^Recitation K/));
@@ -114,7 +114,7 @@ it("chooses at once where there is nothing to say first", async () => {
     ["/schedules/7/organizations/3/section", { semester: "Spring_27", section: "K" }],
   ]);
   expect(screen.getByText("GHC 4401")).toBeInTheDocument();
-  expect(screen.queryByText("No section chosen")).not.toBeInTheDocument();
+  expect(screen.queryByText("Choose your recitation", { selector: "p" })).not.toBeInTheDocument();
 });
 
 it("says what a section overlaps before it is chosen, and works with the keyboard", async () => {
@@ -173,7 +173,7 @@ it("does not offer the lecture that everyone has, and says when it is", async ()
   await show([term([section("Lec", [meets(["MO"], "08:00", "08:50")]), ...recitations])]);
   expect(screen.queryByRole("button", { name: /^Lec/ })).not.toBeInTheDocument();
   expect(screen.getByRole("heading", { name: "Lecture" }).parentElement).toHaveTextContent(
-    "Lec, Mon 8 - 8:50 AM",
+    "Mon 8 - 8:50 AM",
   );
 });
 

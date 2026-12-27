@@ -10,8 +10,9 @@ const config = {
   output: "standalone",
   poweredByHeader: false,
   outputFileTracingIncludes: {
-    "/events/\\[id\\]/poster": ["./src/app/fonts/Archivo-Poster.ttf"],
-    "/places/\\[code\\]/map.png": ["./src/app/fonts/Archivo-Poster.ttf"],
+    // Each route that ends like one of these, see src/server/linkPicture.tsx.
+    "/poster": ["./src/app/fonts/Archivo-Poster.ttf"],
+    "/map.png": ["./src/app/fonts/Archivo-Poster.ttf"],
   },
   // What each page may load is in src/server/policy.ts.
   headers: async () => [

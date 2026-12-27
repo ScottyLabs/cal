@@ -3,6 +3,7 @@
 import { useDeferredValue, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
+import { useAuth } from "~/context/AuthContext";
 import { useCalendar } from "~/context/CalendarContext";
 import { useSchedule } from "~/context/ScheduleContext";
 import HostEventButton from "@components/HostEventButton";
@@ -11,16 +12,19 @@ import ListSection from "@components/list/ListSection";
 import { buttonClass } from "@components/ui/Button";
 import { Empty } from "@components/ui/States";
 import { useHasPanel, useIsMobile } from "../hooks/useIsMobile";
+import { useKnowsWhenFree } from "../hooks/useKnowsWhenFree";
 import { useOpen } from "../hooks/useOpen";
 import { useRemembered } from "../hooks/useRemembered";
 import { dayKey } from "../utils/days";
 import { campusNow } from "../utils/clock";
 import { isMapView } from "../utils/open";
 import { useSetup } from "../utils/setup";
+import AskForCourses from "./AskForCourses";
 import { ALL, type Filter } from "./days";
 import EventDays from "./EventDays";
 import EventFilters from "./EventFilters";
 import MapView from "./MapView";
+import SignInLine from "./SignInLine";
 import ViewChoice from "./ViewChoice";
 import YourDay from "./YourDay";
 
@@ -33,6 +37,8 @@ export default function EventsPage() {
   const [term, setTerm] = useRemembered("events.term", "");
   const [filter, setFilter] = useRemembered<Filter>("events.filter", ALL);
   const { courses, clubs, loading, failed } = useSchedule();
+  const knowsWhenFree = useKnowsWhenFree();
+  const { isSignedIn } = useAuth();
   // Typing stays fast while the list follows.
   const shown = { term: useDeferredValue(term), filter: useDeferredValue(filter) };
   const { whose = "", what = "" } = shown.filter;
@@ -48,25 +54,34 @@ export default function EventsPage() {
   const hasPanel = useHasPanel();
   const isNarrow = useIsMobile(ROOM);
   const isBeside = isMap ? !isNarrow : hasPanel;
-  // What is open takes its place, or lies over it.
-  const hasAside = isBeside && !(hasPanel && (open || step));
+  const isAsked = whose === "fits" && !loading && !failed && !knowsWhenFree;
+  const hasDay = isSignedIn && !isAsked;
+  // Without a day of theirs to show, the list gets the room. What is open takes its place, or lies over it.
+  const hasAside = isBeside && (isMap || hasDay) && !(hasPanel && (open || step));
   const isPhone = useIsMobile();
 
-  const nothing = isEmpty && (
-    <Empty
-      action={
-        <Link href={`/${whose}`} className={buttonClass({ variant: "primary" })}>
-          {`Browse ${whose}`}
-        </Link>
-      }
-    >
-      {`Follow ${whose} to see their ${whose === "courses" ? "office hours" : "events"} here.`}
-    </Empty>
+  const nothing = isAsked ? (
+    <AskForCourses />
+  ) : (
+    isEmpty && (
+      <Empty
+        action={
+          <Link href={`/${whose}`} className={buttonClass({ variant: "primary" })}>
+            {`Browse ${whose}`}
+          </Link>
+        }
+      >
+        {`Follow ${whose} to see their ${whose === "courses" ? "office hours" : "events"} here.`}
+      </Empty>
+    )
   );
   const list = nothing ? (
     <ListSection>{nothing}</ListSection>
   ) : (
-    <EventDays {...shown} onAll={() => setFilter(ALL)} onReach={isBeside ? setTop : undefined} />
+    <>
+      {!isSignedIn && <SignInLine className="px-[22px] py-3.5 max-md:px-[18px]" />}
+      <EventDays {...shown} onAll={() => setFilter(ALL)} onReach={hasAside ? setTop : undefined} />
+    </>
   );
 
   return (

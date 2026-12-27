@@ -13,8 +13,8 @@ import {
 /** What is this close before or after is worth knowing. */
 const NEAR = 95 * 60_000;
 
-/** How it fits what else the person has on that day. Nothing for what has no hours. */
-export function fitOf(session: Session, sessions: Session[]) {
+/** How it fits what else the person has on that day. Nothing for what has no hours. `knowsWhenFree`: without it only what is known to be in the way. */
+export function fitOf(session: Session, sessions: Session[], knowsWhenFree: boolean) {
   if (!hasHours(session)) return undefined;
   const [start, end] = [startOf(session), endOf(session)];
   const others = sessions.filter(
@@ -30,7 +30,7 @@ export function fitOf(session: Session, sessions: Session[]) {
   const overlap = others.find((other) => startOf(other) < end && endOf(other) > start);
   if (overlap) return { text: `Overlaps ${titleOf(overlap)}`, overlap };
   // The button says it.
-  if (session.going) return undefined;
+  if (session.going || !knowsWhenFree) return undefined;
 
   const before = others.findLast((other) => endOf(other) <= start);
   if (before && start.getTime() - endOf(before).getTime() <= NEAR) {

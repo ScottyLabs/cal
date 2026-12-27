@@ -29,6 +29,8 @@ export type Session = {
   host: string;
   /** Of a club, when it has one. */
   logo?: string | null;
+  /** The host is someone under their own name. */
+  is_personal?: boolean;
   /** The second host, which holds it together with the first. */
   cohost?: SecondHost | null;
   /** `own` is from the person's own Google Calendar. */

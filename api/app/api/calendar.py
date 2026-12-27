@@ -198,6 +198,7 @@ def _sessions(
             session["logo"] = host.logo_url
             session["topics"] = event.topics or []
             session["place_in_text"] = event.place_in_text
+            session["is_personal"] = host.type == "PERSON"
         sessions.append(session)
     return sessions
 

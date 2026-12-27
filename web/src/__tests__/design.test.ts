@@ -215,6 +215,7 @@ describe("contrast", () => {
         ["number on the canvas", number, color("canvas")],
         ["number where it is chosen", number, chosenOn(color)],
         ["text on its tint", mix(host, share("host-text"), toward), tint],
+        ["what moved on its tint", color("now-on-tint"), tint],
         ["text on the full color", fromHex(style["--on-host"]!), host],
       ];
       for (const [what, text, sheet] of pairs) {
