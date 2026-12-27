@@ -1,5 +1,7 @@
 """What managing a page relies on."""
 
+from urllib.parse import urlsplit
+
 import pytest
 
 from app.models.models import Admin, CalendarSource, Event
@@ -198,3 +200,19 @@ def test_a_club_says_what_it_is(client, world, bearer):
     assert save(BOB, website="javascript:alert(1)") == 400
     assert save(BOB, description="x" * 2001) == 400
     assert save(BOB) == 204
+
+
+def test_a_club_uploads_its_logo(client, world, bearer):
+    path = f"/api/organizations/{world['org1']}"
+    jpeg = b"\xff\xd8\xff\xe0 a logo"
+
+    def upload(user, body=jpeg):
+        return client.put(f"{path}/logo", data=body, headers=bearer(**user))
+
+    assert upload(CAROL).status_code == 403
+    assert upload(BOB, b"<svg onload=alert(1)>").status_code == 400
+    first = upload(BOB).get_json()["logo"]
+    second = upload(BOB).get_json()["logo"]
+    assert client.get(f"{path}/summary").get_json()["logo"] == second
+    assert client.get(urlsplit(second).path).data == jpeg
+    assert client.get(urlsplit(first).path).status_code == 404

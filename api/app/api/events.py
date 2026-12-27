@@ -1,16 +1,14 @@
 """One event: its page, and what the people who run its host do with it."""
 
 import re
-import secrets
 from datetime import date, datetime, timedelta, timezone
 from typing import Any
 
-from flask import Blueprint, Response, abort, g, jsonify, request
-from sqlalchemy import select
+from flask import Blueprint, abort, g, jsonify, request
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import joinedload
 
-from app.api.request import body, day_arg, for_a_while, jpeg_body, message_of
+from app.api.request import body, day_arg, jpeg_body, message_of
 from app.models.cancellation import find_canceled, remember_canceled
 from app.models.enums import FrequencyType
 from app.models.event_dates import (
@@ -39,7 +37,7 @@ from app.models.models import (
     RecurrenceRule,
 )
 from app.models.organization import default_category_id, own_host
-from app.models.picture import picture_path
+from app.models.picture import new_secret, picture_path
 from app.models.recurrence_rule import (
     move_recurrence,
     recurrence_rule_to_dict,
@@ -98,8 +96,6 @@ MAX_AGE = timedelta(days=5 * 365)
 OWN_EVENTS_PER_DAY = 10
 # As many as the web app can draw: utils/poster.ts.
 POSTERS = 32
-# The web app makes them smaller before it sends them.
-MAX_PICTURE = 700_000
 
 
 # ---- What someone wrote
@@ -562,9 +558,9 @@ def put_picture(event_id: int):
     paper = request.args.get("paper", "")
     if not re.fullmatch(r"[0-9a-f]{6}", paper):
         abort(400, "paper must be a color, like 1b3a2f")
-    jpeg = jpeg_body(MAX_PICTURE)
+    jpeg = jpeg_body()
     db.merge(EventPicture(event_id=event_id, jpeg=jpeg))
-    event.picture = f"{paper}-{secrets.token_urlsafe(6)}"
+    event.picture = f"{paper}-{new_secret()}"
     db.commit()
     return jsonify({"picture": picture_path(event_id, event.picture)})
 
@@ -577,23 +573,6 @@ def delete_picture(event_id: int):
     db.query(EventPicture).filter_by(event_id=event_id).delete()
     db.commit()
     return "", 204
-
-
-@events_bp.get("/pictures/<int:event_id>/<picture>")
-@public
-def get_picture(event_id: int, picture: str):
-    jpeg = g.db.scalar(
-        select(EventPicture.jpeg)
-        .join(Event, Event.id == EventPicture.event_id)
-        .where(Event.id == event_id, Event.picture == picture)
-    )
-    if not jpeg:
-        abort(404, "Picture not found")
-    response = for_a_while(Response(jpeg, mimetype="image/jpeg"), 365 * 24 * 3600)
-    # It is only ever a picture, whatever is in it.
-    response.headers["X-Content-Type-Options"] = "nosniff"
-    response.headers["Content-Security-Policy"] = "default-src 'none'"
-    return response
 
 
 def find_shown(db, event_id: int) -> Event | None:

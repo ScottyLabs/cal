@@ -1102,6 +1102,23 @@ class EventPicture(Base):
     jpeg: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
 
 
+class Logo(Base):
+    """The logo of a club, as its people uploaded it. `Organization.logo_url` is where it is, or that of the one on TartanConnect."""
+
+    __tablename__ = "logos"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["org_id"],
+            ["organizations.id"],
+            ondelete="CASCADE",
+            name="logos_org_id_fkey",
+        ),
+    )
+
+    org_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    jpeg: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
+
+
 class Cancellation(Base):
     """A date that someone wanted to go to, and that was canceled since. They still see that it does not happen."""
 

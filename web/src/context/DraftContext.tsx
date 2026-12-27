@@ -20,6 +20,7 @@ import type { FreeTimes } from "~/app/utils/api/organizations";
 import {
   blockOf,
   type Draft,
+  draftAgain,
   draftOf,
   hasChanges,
   isTimed,
@@ -56,6 +57,8 @@ type DraftContextType = {
   place: (times: Times) => void;
   /** Opens an event to change it, on this day (YYYY-MM-DD) if it repeats. */
   edit: (eventId: number, day: string) => Promise<void>;
+  /** Opens a new event that is the same as this one, on another date. */
+  copy: (eventId: number, day: string) => Promise<void>;
   change: (change: Partial<Draft>) => void;
   /** Hosts a new event as the club that the person runs, once that is known. They may still choose another. */
   suggestHost: (category: CategoryOrg) => void;
@@ -107,14 +110,12 @@ export function DraftProvider({ children }: { children: ReactNode }) {
     [isOpen, show],
   );
 
-  const edit = useCallback(
-    async (eventId: number, day: string) => {
+  const openEvent = useCallback(
+    async (eventId: number, day: string, write: (event: EventType) => Writing) => {
       try {
-        const found = await fetchEvent(eventId, day);
-        const event = found.recurrence_rule ? { ...found, day } : found;
-        const draft = draftOf(event);
+        const next = write(await fetchEvent(eventId, day));
         leave(() => {
-          setWriting({ draft, first: draft, event });
+          setWriting(next);
           show({ kind: "draft" });
         });
       } catch (error) {
@@ -123,6 +124,26 @@ export function DraftProvider({ children }: { children: ReactNode }) {
       }
     },
     [show, toast],
+  );
+
+  const edit = useCallback(
+    (eventId: number, day: string) =>
+      openEvent(eventId, day, (found) => {
+        const event = found.recurrence_rule ? { ...found, day } : found;
+        const draft = draftOf(event);
+        return { draft, first: draft, event };
+      }),
+    [openEvent],
+  );
+
+  const copy = useCallback(
+    (eventId: number, day: string) =>
+      openEvent(eventId, day, (event) => {
+        const draft = draftAgain(event);
+        // Its poster is not that of the new one until it is saved.
+        return { draft, first: { ...draft, picture: undefined }, hasHost: true };
+      }),
+    [openEvent],
   );
 
   const change = useCallback(
@@ -209,8 +230,19 @@ export function DraftProvider({ children }: { children: ReactNode }) {
   );
   const freeTimes = useFreeTimes(isOpen ? writing : undefined);
   const value = useMemo(
-    () => ({ writing, block, freeTimes, start, place, edit, change, suggestHost, done }),
-    [writing, block, freeTimes, start, place, edit, change, suggestHost, done],
+    () => ({
+      writing,
+      block,
+      freeTimes,
+      start,
+      place,
+      edit,
+      copy,
+      change,
+      suggestHost,
+      done,
+    }),
+    [writing, block, freeTimes, start, place, edit, copy, change, suggestHost, done],
   );
 
   return (

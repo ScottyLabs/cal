@@ -5,16 +5,20 @@ type Limits = { longest: number; quality: number };
 /** Sharp enough to read, and small enough to send from a phone. */
 const TO_READ: Limits = { longest: 1600, quality: 0.85 };
 const TO_SHOW: Limits = { longest: 1200, quality: 0.8 };
+/** A logo is at most 112px large, on a screen with three times as many. */
+const LOGO: Limits = { longest: 400, quality: 0.9 };
 
 // Posters are 4:5. One that is close to that is cut to it, so that it has no edges around it.
 const SHAPE = 4 / 5;
 const CLOSE = 0.09;
 
-export default async function toJpeg(file: Blob): Promise<Blob> {
+export default async function toJpeg(file: Blob, limits = TO_READ): Promise<Blob> {
   const picture = await createImageBitmap(file);
-  const canvas = draw(picture, TO_READ, { width: picture.width, height: picture.height });
-  return encode(canvas, TO_READ.quality);
+  const canvas = draw(picture, limits, { width: picture.width, height: picture.height });
+  return encode(canvas, limits.quality);
 }
+
+export const toLogo = (file: Blob) => toJpeg(file, LOGO);
 
 /** The picture as a poster, in a data URL that also names the color of its edge. */
 export async function toPoster(file: Blob): Promise<string> {

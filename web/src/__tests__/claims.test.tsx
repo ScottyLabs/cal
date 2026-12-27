@@ -181,7 +181,7 @@ describe("requests", () => {
     hostId = 4;
     open([claim, added]);
     const [row, ...others] = await screen.findAllByRole("listitem");
-    expect(row!.querySelector("div")).toHaveTextContent(/^presidentAda Lee, ada@andrew.cmu.edu$/);
+    expect(row!.querySelector("div")).toHaveTextContent(/^Ada Leepresidentada@andrew.cmu.edu$/);
     expect(others).toEqual([]);
   });
 

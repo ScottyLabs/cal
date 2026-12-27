@@ -41,7 +41,6 @@ export default function UploadPoster({ draft, isNew }: Props) {
     <ScanButton
       label="Poster"
       scan={upload}
-      reasons={{}}
       otherwise="Couldn't open this file. Try a JPEG or PNG."
     >
       Upload poster
