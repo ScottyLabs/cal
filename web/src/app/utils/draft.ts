@@ -279,7 +279,11 @@ export function toPlan(draft: Draft): Parameters<typeof createPlan>[0] {
   const { title, location, description, event_timezone, poster } = fieldsOf(draft);
   return {
     ...draft.find!,
-    ...{ title, location, description, event_timezone, poster },
+    title,
+    location,
+    description,
+    event_timezone,
+    poster,
     ...hostOf(draft),
   };
 }

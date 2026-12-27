@@ -17,7 +17,7 @@ import {
 } from "../../utils/plan";
 import Hours, { boxOf, moveFocus } from "./Hours";
 
-/** With more days than this, their hours are as short as on the calendar. */
+/** With more days than this, there is no room for AM and PM. */
 const ROOMY = 5;
 /** The navy of the campus map. */
 const NAVY = 5;
@@ -44,9 +44,9 @@ export default function FreeHours({ when, people, chosen, onChoose, onPoint }: P
   // One person is not a crowd: their own hours stay light.
   const most = Math.max(...[...blocks.values()].flat().map(({ free }) => free.length));
   const isAllPossible = all > 1 && most === all;
-  const ink = INKS[resolvedTheme === "dark" ? "dark" : "light"][NAVY]!;
+  const ink = INKS[resolvedTheme === "dark" ? "dark" : "light"][NAVY];
 
-  const depth = (free: number) => (all === 1 ? free * 30 : depthOf(free, all, isAllPossible));
+  const depth = (free: number) => (all < 2 ? free * 30 : depthOf(free, all, isAllPossible));
   const look = (free: number): CSSProperties =>
     depth(free) === 100
       ? { background: "var(--host)", color: "var(--on-host)" }

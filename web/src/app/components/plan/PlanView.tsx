@@ -115,11 +115,11 @@ export default function PlanView({ token }: { token: string }) {
       <div className="plan-head">
         <Head about={about} isYours={!!plan?.is_yours} />
       </div>
-      {!plan ? (
-        <SignIn token={token} about={about} />
-      ) : isAnswering ? (
+      {!isSignedIn && <SignIn token={token} about={about} />}
+      {plan && isAnswering && (
         <Answer token={token} plan={plan} reload={reload} onDone={() => setIsEditing(false)} />
-      ) : (
+      )}
+      {plan && !isAnswering && (
         <Answers token={token} plan={plan} reload={reload} onEdit={() => setIsEditing(true)} />
       )}
     </article>

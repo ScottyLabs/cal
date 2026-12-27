@@ -81,8 +81,8 @@ def upgrade() -> None:
     )
     op.create_index("plan_answers_user_id_idx", "plan_answers", ["user_id"])
     # As for every other table: only the API reads them, not the address that Supabase opens to everyone.
-    for table in ("plans", "plan_answers"):
-        op.execute(f"ALTER TABLE {table} ENABLE ROW LEVEL SECURITY")
+    op.execute("ALTER TABLE plans ENABLE ROW LEVEL SECURITY")
+    op.execute("ALTER TABLE plan_answers ENABLE ROW LEVEL SECURITY")
 
 
 def downgrade() -> None:
