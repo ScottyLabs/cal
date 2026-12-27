@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import Frame from "../app/components/frame/Frame";
 import { memory } from "../app/hooks/useRemembered";
@@ -386,18 +386,18 @@ it("finds any club, and keeps it in sight once followed", async () => {
 
 it("takes the whole screen of a phone, but not what a link opens", async () => {
   vi.stubGlobal("innerWidth", 390);
-  // Someone who is asked for a time adds their classes first.
-  for (const path of ["/", "/events/find/abc"]) {
-    window.history.replaceState(null, "", path);
-    const { unmount } = show();
-    await heading("Add your courses");
-    expect(screen.queryByRole("status", { name: "Day" })).not.toBeInTheDocument();
-    unmount();
-  }
+  await start();
+  expect(screen.queryByRole("status", { name: "Day" })).not.toBeInTheDocument();
+  cleanup();
 
-  window.history.replaceState(null, "", "/clubs");
-  show();
-  expect(screen.getByRole("status", { name: "Day" })).toBeInTheDocument();
-  expect(screen.queryByRole("heading", { name: "Add your courses" })).not.toBeInTheDocument();
+  // Nor someone who is asked when they are free.
+  for (const path of ["/clubs", "/events/find/abc"]) {
+    window.history.replaceState(null, "", path);
+    show();
+    await act(async () => {});
+    expect(screen.getByRole("status", { name: "Day" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Add your courses" })).not.toBeInTheDocument();
+    cleanup();
+  }
   vi.stubGlobal("innerWidth", 1280);
 });

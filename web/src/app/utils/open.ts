@@ -97,7 +97,7 @@ export const managePath = (host: { id: number; name: string }) =>
 export const isHostOrEventPath = (pathname: string) =>
   /^\/(courses|clubs|events)\/[^/]+/.test(pathname);
 
-/** An event that has no time yet. Someone new sets up beside it, so that their classes are in it. */
+/** An event that has no time yet. Someone new can add their courses beside it, so that their classes are in it. */
 export const planPath = (token: string) => `/events/find/${token}`;
 export const isPlanPath = (pathname: string) => pathname.startsWith(planPath(""));
 

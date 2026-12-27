@@ -3,6 +3,7 @@ import { usePathname } from "next/navigation";
 import { useAuth } from "~/context/AuthContext";
 import { useSchedule } from "~/context/ScheduleContext";
 import { finishSetup } from "./api/schedules";
+import { isPlanPath } from "./open";
 
 /** "term" is for someone who comes back in a new semester, and only has to add courses. */
 const STEPS = ["courses", "clubs", "google", "term"] as const;
@@ -67,6 +68,8 @@ export function useSetup() {
   const first = setup && (setup === "first" ? "courses" : "term");
   let step: SetupStep | null = STEPS.find((one) => one === (saved ?? first)) ?? null;
   if (saved === "welcome") step = saved;
+  // A friend asked a question there, which comes first.
+  if (isPlanPath(pathname)) step = null;
   if (isAdding) step = "add";
 
   const go = (next: SetupStep | "done") => {
