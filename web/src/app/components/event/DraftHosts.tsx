@@ -137,7 +137,7 @@ export default function DraftHosts({ draft, event, host, onChange }: Props) {
             {shown}
             <Icon name="right" size={12} className="rotate-90 text-faint" />
           </MenuButton>
-          <MenuItems align="start">
+          <MenuItems to="bottom start">
             {hosts.map((category) => (
               <MenuItem key={category.org_id} onClick={() => onChange({ category })}>
                 <HostName id={Number(category.org_id)} name={category.organization_name} />

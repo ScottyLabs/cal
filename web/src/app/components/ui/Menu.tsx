@@ -7,7 +7,7 @@ import {
   MenuSection,
 } from "@headlessui/react";
 
-type PanelProps = { children: ReactNode; to?: "bottom end" | "top start" };
+type PanelProps = { children: ReactNode; to?: "bottom end" | "bottom start" | "top start" };
 
 /** The panel of a Headless UI `Menu`, on a side of its button and in line with its start or end. */
 export function MenuItems({ children, to = "bottom end" }: PanelProps) {

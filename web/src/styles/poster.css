@@ -78,6 +78,11 @@
   --logo: 12cqw;
 }
 
+/* At the edge of the paper, which on a phone is wider than the poster. */
+.poster-tall .poster-mark {
+  @apply max-md:right-[calc(6cqw-max(0px,100vw-33.6svh))];
+}
+
 .poster-tall .poster-s {
   font-size: 14cqw;
 }
