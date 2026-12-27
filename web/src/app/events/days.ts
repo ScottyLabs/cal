@@ -12,6 +12,9 @@ import {
   startOf,
 } from "../utils/session";
 
+/** How many days load at a time. */
+export const DAYS = 28;
+
 /** What people look for, and the topics that are it. */
 const KINDS = {
   food: ["Free Food"],
@@ -64,13 +67,15 @@ export type Day = {
   again: Listed[];
 };
 
-type Options = {
-  /** The first day of these sessions. */
-  from: Date;
+type Wanted = {
   term: string;
   filter: Filter;
   /** Ids of the courses and clubs the person follows. */
   followed: Set<number>;
+};
+type Options = Wanted & {
+  /** The first day of these sessions. */
+  from: Date;
   /** What has had a poster on an earlier day, by `titleKey`. */
   shown: Set<string>;
 };
@@ -83,14 +88,9 @@ function dayOf(session: Session, today: string) {
 
 const titleKey = ({ host_id, title }: Session) => `${host_id}/${title}`;
 
-/** What is still to come, by the day it starts. What began on an earlier day and goes on is said once, apart from the days. */
-export function toDays(sessions: Session[], { from, term, filter, followed, shown }: Options) {
-  const now = new Date();
-  const today = dayKey(now);
-  const isFirst = dayKey(from) === today;
+/** What the search and the filter leave of everything on campus, and of the office hours of the person's courses. */
+export function listed(sessions: Session[], { term, filter, followed }: Wanted): Listed[] {
   const going = sessions.filter((session) => session.going);
-  const seen = new Set(shown);
-
   const isListed = (session: Session) => {
     const isFollowed = followed.has(belongsTo(session));
     const isHelp = session.kind === "help";
@@ -100,17 +100,29 @@ export function toDays(sessions: Session[], { from, term, filter, followed, show
     if (isHelp && !isFollowed && !saidYes(session)) return false;
     if (filter === "courses" && !isHelp) return false;
     if (filter === "clubs" && (isHelp || !isFollowed)) return false;
-    return endOf(session) > now && (isFirst || startOf(session) >= from) && matches(session, term);
+    return matches(session, term);
   };
-  const listed = sessions
+  return sessions
     .filter(isListed)
     .map((session): Listed => ({ session, overlap: overlapOf(session, going) }))
     .filter(({ overlap }) => filter !== "fits" || !overlap);
+}
+
+/** What is still to come, by the day it starts. What began on an earlier day and goes on is said once, apart from the days. */
+export function toDays(sessions: Session[], { from, shown, ...wanted }: Options) {
+  const { filter } = wanted;
+  const now = new Date();
+  const today = dayKey(now);
+  const isFirst = dayKey(from) === today;
+  const seen = new Set(shown);
+  const toCome = listed(sessions, wanted).filter(
+    ({ session }) => endOf(session) > now && (isFirst || startOf(session) >= from),
+  );
 
   const isGoingOn = ({ session }: Listed) =>
     !hasHours(session) && startOf(session) < fromKey(today);
-  const goingOn = listed.filter(isGoingOn);
-  const starting = listed
+  const goingOn = toCome.filter(isGoingOn);
+  const starting = toCome
     .filter((entry) => !isGoingOn(entry))
     .sort((a, b) => Date.parse(a.session.start) - Date.parse(b.session.start));
 

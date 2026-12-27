@@ -7,7 +7,7 @@ import Icon from "../ui/Icon";
 export type View = "day" | "week" | "month";
 const NAMES = { day: "Day", week: "Week", month: "Month" };
 
-const CONTROL =
+export const CONTROL =
   "flex h-8 flex-shrink-0 items-center justify-center rounded-control px-[11px] font-medium transition-colors hover:bg-fill";
 const SQUARE = `${CONTROL} w-8 !px-0 max-md:h-10 max-md:w-10`;
 
@@ -32,7 +32,7 @@ function Title({ title: [name, rest] }: Pick<Props, "title">) {
   );
 }
 
-function Arrows({ view, onStep }: Pick<Props, "view" | "onStep">) {
+export function Arrows({ view, onStep }: Pick<Props, "view" | "onStep">) {
   return (
     <>
       <button

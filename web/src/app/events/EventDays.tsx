@@ -6,11 +6,10 @@ import NearEnd from "@components/list/NearEnd";
 import { Empty, LoadError } from "@components/ui/States";
 import { useRemembered } from "../hooks/useRemembered";
 import { addDays, dayKey, fromKey } from "../utils/days";
-import { type Filter, toDays } from "./days";
+import { DAYS, type Filter, toDays } from "./days";
 import DaySection, { GoingOn, LoadingDays } from "./DaySection";
 
-/** How many days load at a time, and how often: about half a year in all. */
-const DAYS = 28;
+/** How often more days load: about half a year in all. */
 const PARTS = 7;
 const NOTHING = new Set<string>();
 

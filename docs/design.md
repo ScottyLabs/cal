@@ -49,7 +49,7 @@ Archivo, one variable font. Figures always line up in columns (`tabular-nums`).
 | 24 | `title` | the title of a page, a panel or a dialog |
 | 28, 40 | `text-28`, `text-40` | numbers that lead: a course, a date |
 
-The name of a host on its own page and the text on a poster are as large as they fit. Nothing else is outside this list.
+The name of a host on its own page, the text on a poster and the time on the campus map are as large as they fit. Nothing else is outside this list.
 
 - **Weights:** 400 for text, 500 for controls, 600 for names, 700 for titles and numbers. Posters use 800.
 - **Widths:** normal for text, `narrow` (88%) for titles and times, `num` or `condensed` (78%) for course numbers and dates, `compressed` (72%) for the largest numbers.
@@ -87,6 +87,8 @@ Your own week can be a poster too (`/week`), to save and share: your name, each 
 And your day (`/focus`), for a screen beside your work. What you go to stands on the horizon as its building, as wide as it is long. The sun is over the time it is, as high as it is over Pittsburgh at that moment. At night it is the moon in its phase, and each star is an event that is still on. Every day of the week has its own inks. It is quiet until ten minutes before you have to be somewhere. Then the color of that course or club opens from its building and fills the screen. The buildings are in `skyline/buildings.ts`: the ones people know from outside have a drawing of their own.
 
 And so can campus (`/screen`), for a television in a hallway: what is on now and next, and a map with those buildings lit. Its sizes are shares of its width, to be read from across the room.
+
+Campus at any hour is the second view of Events (`/events?view=map`). The time is the largest thing on it, and dragging along the day, drawn as bars, lights up buildings as things start and lets them go dark as they end. The eight buildings with the most on that day have an ink of their own (`INKS` in `utils/orgColors.ts`), any other that is lit is black, and the list beside the map has their codes in the same inks.
 
 ## Layout
 

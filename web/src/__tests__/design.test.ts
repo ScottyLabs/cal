@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
-import { hostStyle, PALETTE } from "../app/utils/orgColors";
+import { hostStyle, INKS, PALETTE } from "../app/utils/orgColors";
 
 // The rules of docs/design.md that a machine can check. The Tailwind config already leaves out sizes, corners and colors that are not in it.
 
@@ -218,4 +218,17 @@ describe("contrast", () => {
       }
     }
   });
+
+  it.each(themes)(
+    "is 4.5 in every ink of the campus map ($name)",
+    ({ name, color, share, value }) => {
+      for (const hex of INKS[name === ".dark" ? "dark" : "light"]) {
+        const style = hostStyle(hex) as Record<string, string>;
+        const mixed = share(/--([\w-]+)/.exec(style["--number-of"]!)![1]!);
+        const number = mix(fromHex(hex), mixed, fromHex(value("toward")));
+        expect(contrast(number, color("surface")), `${hex}, in the list`).toBeGreaterThan(4.49);
+        expect(contrast(fromHex(style["--on-host"]!), fromHex(hex)), hex).toBeGreaterThan(4.49);
+      }
+    },
+  );
 });

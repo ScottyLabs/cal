@@ -26,9 +26,9 @@ export async function GET(_: Request, { params }: Context) {
       x: (spot.x - view.x) * pixels,
       y: (spot.y - view.y) * pixels,
     }))
-    .filter(({ other, x, y, fits }) => {
+    .filter(({ other, x, y, largest }) => {
       const isInside = x > CODE * 2 && x < WIDTH - CODE * 2 && y > CODE && y < HEIGHT - CODE;
-      return isInside && (fits || other === code);
+      return isInside && (largest >= size || other === code);
     });
   const font = await readFile(join(process.cwd(), "src/app/fonts/Archivo-Poster.ttf"));
   return new ImageResponse(

@@ -1,10 +1,10 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { useIsMobile } from "../../hooks/useIsMobile";
 import { useOpen } from "../../hooks/useOpen";
-import { isScreenPath } from "../../utils/open";
+import { isMapView, isScreenPath } from "../../utils/open";
 import { useSetupStep } from "../../utils/setup";
 import Setup from "../Setup";
 import { AccountProvider } from "./Account";
@@ -20,6 +20,8 @@ export default function Frame({ children }: { children: ReactNode }) {
   const isHome = pathname === "/";
   const step = useSetupStep();
   const isCovered = !!open && !isWide;
+  const isMap = isMapView(pathname, useSearchParams());
+  const hasPanel = !isWide && (!isMap || !!open || !!step);
 
   if (isScreenPath(pathname)) return children;
   return (
@@ -48,10 +50,10 @@ export default function Frame({ children }: { children: ReactNode }) {
         </div>
       ) : (
         // The server cannot know the width, so a phone gets this first, and frame.css hides it.
-        <div className={`frame ${isWide ? "frame-wide" : ""}`}>
+        <div className={`frame ${hasPanel ? "" : "frame-wide"}`}>
           <Sidebar />
           <main className="sheet">{children}</main>
-          {!isWide && (
+          {hasPanel && (
             <div className={`sheet ${open || step ? "panel-open" : "panel-idle"}`}>
               <OpenPanel />
             </div>

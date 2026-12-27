@@ -57,3 +57,33 @@ it("has dark letters on light colors", () => {
   // The color of text turns light in dark mode, and what is on it dark.
   expect(code("WEH")).toHaveClass("fill-surface");
 });
+
+it("has large codes on what is lit, and small ones on the rest", () => {
+  const size = (name: string) => Number(code(name).getAttribute("font-size"));
+  const { rerender } = render(<CampusMap withCodes codeSize={[11, 27]} />);
+  expect(size("CUC")).toBe(11);
+  const at = ["x", "y"].map((side) => Math.round(Number(code("CUC").getAttribute(side))));
+  rerender(<CampusMap withCodes codeSize={[11, 27]} lit={{ CUC: "#c41230", POS: "#0077ba" }} />);
+  expect(size("CUC")).toBeGreaterThan(20);
+  expect(size("POS")).toBeLessThan(size("CUC"));
+  expect(size("DH")).toBe(11);
+  // It grows in its place.
+  expect(Number(code("CUC").getAttribute("x"))).toBeCloseTo(at[0]!, 0);
+});
+
+it("leaves out a small code that one below its building would cover", () => {
+  const { rerender } = render(<CampusMap withCodes codeSize={[18, 27]} />);
+  expect(codes()).toContain("HOA");
+  rerender(<CampusMap withCodes codeSize={[18, 27]} lit={{ POS: "#0077ba" }} />);
+  expect(codes()).toContain("POS");
+  expect(codes()).not.toContain("HOA");
+});
+
+it("fades the other lit buildings while one matters", () => {
+  render(<CampusMap withCodes lit={{ DH: "#0077ba", CUC: "#c41230" }} chosen="DH" />);
+  const shape = (name: string) => document.querySelector(`[data-building="${name}"]`);
+  expect(shape("CUC")).toHaveClass("opacity-25");
+  expect(code("CUC")).toHaveClass("fill-muted");
+  expect(shape("DH")).not.toHaveClass("opacity-25");
+  expect(shape("TEP")).not.toHaveClass("opacity-25");
+});

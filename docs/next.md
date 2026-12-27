@@ -27,7 +27,7 @@ The app draws time well. This stage lets it draw **place**, lets a host run a wh
 | # | Part | Status | Waits for |
 | -- | -- | -- | -- |
 | 1 | Place | Built |  |
-| 2 | Campus map | Designed | 1 |
+| 2 | Campus map | Built |  |
 | 3 | Sign-ups | Built |  |
 | 4 | Changing one date, canceling | Designed |  |
 | 5 | Email | Designed | the `sl-cal` group, see below |
@@ -66,13 +66,13 @@ In this order. 3 and 4 come before email because they decide what there is to sa
 
 ![Campus at 7:10 PM](images/next-map.png)
 
-**What people get.** Events has a second view. It is a map with a time. Drag along the day and buildings light up as things start and go dark as they end. The bars show how much is on in each hour. The side panel lists what is on at that time, by building. The same filters apply.
+**What people get.** Events has a second view. It is a map with a time. Drag along the day and buildings light up as things start and go dark as they end. The bars show how much is on in every quarter of an hour. The side panel lists what is on at that time, by building. The same filters apply.
 
 **Replaces** nothing on the list, and adds one word to it: "Map".
 
 **How**
 
-- `/events?view=map`, from the same data as the list (`useSessions`). Up to eight buildings get an ink of their own, by how much is on.
+- `/events?view=map`, from the same data as the list (`useSessions`). Up to eight buildings get an ink of their own, by how much is on that day, so they keep it while the time moves. The rules are in `events/onCampus.ts`.
 - Things without a known building are listed last, as "Somewhere else". Never guess a place.
 - A slider for the keyboard and screen readers, in steps of 10 minutes. On a phone the map is on top and the list below.
 

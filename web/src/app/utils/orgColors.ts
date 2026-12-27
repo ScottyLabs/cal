@@ -11,6 +11,12 @@ export const PALETTE = [
   "#941120",
 ] as const;
 
+/** Of the buildings on the campus map, from the one with the most on. Two are too dark for a dark sheet. */
+export const INKS = {
+  light: ["#c41230", "#0077ba", "#fdb515", "#1f4c4c", "#e98a3a", "#043673", "#719f94", "#ef3a47"],
+  dark: ["#d42a39", "#0077ba", "#fdb515", "#1d7a6c", "#e98a3a", "#7c8fe0", "#719f94", "#ef9aa0"],
+} as const;
+
 /** Too light for white text on it, and for its own text on white: white has less than 4.5 to 1 on it. */
 function isLight(color: string) {
   const [red, green, blue] = [1, 3, 5].map((at) => {
