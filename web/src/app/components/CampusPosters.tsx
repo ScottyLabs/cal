@@ -1,5 +1,6 @@
 "use client";
 
+import { useToday } from "../hooks/useNow";
 import { useResource } from "../hooks/useResource";
 import { fetchCampusWeek } from "../utils/api/events";
 import { daysFrom, fromKey } from "../utils/days";
@@ -7,6 +8,7 @@ import { toSession } from "../utils/event";
 import { groupBy } from "../utils/helpers";
 import { keyOf } from "../utils/session";
 import EventPoster from "./event/EventPoster";
+import CampusTime from "./ui/CampusTime";
 import { Skeleton } from "./ui/States";
 
 const period = (start: string) => {
@@ -18,7 +20,7 @@ const period = (start: string) => {
 
 /** A wall of what clubs and campus groups hold this week. Takes no space when there is nothing to show. */
 export default function CampusPosters() {
-  const { data: week, error } = useResource(fetchCampusWeek, "campus");
+  const { data: week, error } = useResource(fetchCampusWeek, useToday());
   if (error || week?.events.length === 0) return null;
   // Something that is on every day gets one poster.
   const sessions = groupBy(week?.events ?? [], ({ org_id, title }) => `${org_id} ${title}`).map(
@@ -30,6 +32,7 @@ export default function CampusPosters() {
       <h2 className="mb-3 flex items-baseline gap-[7px]">
         <span className="title">{week && period(week.start)}</span>
         {week && <span className="text-faint">On campus</span>}
+        {week && <CampusTime />}
       </h2>
       <ul className="grid grid-cols-2 gap-x-3.5 gap-y-4 md:grid-cols-[repeat(auto-fill,minmax(158px,1fr))]">
         {week

@@ -2,6 +2,7 @@ import dayjs from "dayjs";
 import utc from "dayjs/plugin/utc";
 import timezone from "dayjs/plugin/timezone";
 import type { EventType } from "../types/EventType";
+import { instantOf } from "./clock";
 
 dayjs.extend(utc);
 dayjs.extend(timezone);
@@ -53,9 +54,10 @@ export function thisEvening(timeZone: string): When {
   };
 }
 
-/** From one moment to another, as the clocks there show them. */
+/** From one time on the calendar to another, as the clocks there show them. */
 export function whenBetween(from: Date, to: Date, timeZone: string): When {
-  const [start, end] = [dayjs(from).tz(timeZone), dayjs(to).tz(timeZone)];
+  const there = (date: Date) => dayjs(instantOf(date)).tz(timeZone);
+  const [start, end] = [there(from), there(to)];
   return withLength({
     allDay: false,
     startDate: start.format("YYYY-MM-DD"),

@@ -82,6 +82,7 @@ export default function EventsPage() {
           />
         }
         view={isMap ? "events/map" : `events/${shown.filter}/${shown.term.trim()}`}
+        hasTimes
         isFull={isMap}
       >
         {isMap ? day && <MapView {...shown} aside={aside} nothing={nothing} /> : list}

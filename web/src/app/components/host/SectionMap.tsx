@@ -9,6 +9,7 @@ import {
   timesOf,
   WEEKDAYS,
 } from "../../utils/courseWeek";
+import { campusNow } from "../../utils/clock";
 import { formatMinutes } from "../../utils/dateService";
 import { addDays, dayKey } from "../../utils/days";
 import { inLanes, meet } from "../../utils/lanes";
@@ -81,7 +82,7 @@ export default function SectionMap(props: Props) {
   const all = [...week.slots, ...help];
   const [earliest, latest] = size === "page" ? [9, 17] : [24, 0];
   const { from, to } = hoursAround(all, { from: earliest, to: latest });
-  const today = dayKey(new Date());
+  const today = dayKey(campusNow());
 
   return (
     <HostWeek

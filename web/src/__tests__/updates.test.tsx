@@ -97,13 +97,13 @@ it("still has the day when they could not be loaded", async () => {
   expect(await screen.findByRole("heading", { name: "Today" })).toBeInTheDocument();
 });
 
-it("says what changed, on the clock of the person looking", async () => {
+it("says what changed", async () => {
   answer(moved);
   show();
   const [row] = await rows();
   const link = within(row!).getByRole("link");
   expect(link).toHaveTextContent(
-    `Late Night DumplingsYou're in. A spot opened upMoved 12 AM 1 AMDH 1212 WEH 5403"The kitchen is busy."`,
+    `Late Night DumplingsYou're in. A spot opened upMoved 7 PM 8 PMDH 1212 WEH 5403"The kitchen is busy."`,
   );
   expect(link).toHaveAttribute("href", "/events/5?day=2027-02-05");
 });

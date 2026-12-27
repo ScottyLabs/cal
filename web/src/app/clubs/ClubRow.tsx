@@ -3,6 +3,7 @@ import FollowButton from "@components/FollowButton";
 import { ClubLogo } from "@components/host/HostMark";
 import OpenLink from "@components/OpenLink";
 import { dayName, formatDay, formatStart } from "../utils/calendarUtils";
+import { campusNow } from "../utils/clock";
 import { dayKey, fromKey, isThisWeek } from "../utils/days";
 import { startsAt } from "../utils/meetings";
 import type { ClubListing } from "../utils/types";
@@ -12,7 +13,7 @@ type Next = NonNullable<ClubListing["next"]>;
 /** "Saturday, 5 PM", or "Now" while it is on. */
 function nextText(next: Next) {
   const start = startsAt(next);
-  const now = new Date();
+  const now = campusNow();
   const today = fromKey(dayKey(now));
   if (next.is_all_day ? start < today : start <= now) return "Now";
   const day = isThisWeek(start) ? dayName(start, now) : formatDay(start);

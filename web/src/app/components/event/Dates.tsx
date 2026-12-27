@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useSessions } from "~/context/CalendarContext";
 import { useAuth } from "~/context/AuthContext";
 import { formatBlockHours, formatDay, formatMonthDay } from "../../utils/calendarUtils";
+import { campusNow, onCampus } from "../../utils/clock";
 import { addDays, dayKey } from "../../utils/days";
 import {
   endOf,
@@ -33,7 +34,7 @@ export function OtherTimes({ session, sessions }: { session: Session; sessions: 
   const times = sessions
     .filter(
       (other) =>
-        keyOf(other) !== keyOf(session) && sameThing(session, other) && endOf(other) > new Date(),
+        keyOf(other) !== keyOf(session) && sameThing(session, other) && endOf(other) > campusNow(),
     )
     .sort((a, b) => Date.parse(a.start) - Date.parse(b.start));
   if (times.length === 0) return null;
@@ -79,7 +80,7 @@ const sessionOf = (series: Series, host: OrgSummary): Session =>
 /** What else its host has planned. */
 export function AlsoFrom({ session, host }: { session: Session; host: OrgSummary }) {
   const { isSignedIn } = useAuth();
-  const today = new Date();
+  const today = campusNow();
   const until = addDays(today, DAYS);
   const { sessions, loading } = useSessions(dayKey(today), dayKey(until));
   const planned = host.upcoming
@@ -131,7 +132,7 @@ export function MoreDates({ page }: { page: EventPage }) {
               to={{ kind: "event", id, day, key }}
               className="flex h-[29px] items-center rounded-control bg-fill px-2.5 hover:bg-fill-strong max-md:h-10 max-md:px-3"
             >
-              {formatDay(new Date(start))}
+              {formatDay(onCampus(start))}
             </OpenLink>
           </li>
         ))}

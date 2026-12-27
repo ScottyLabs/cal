@@ -1,6 +1,7 @@
 import { useCalendar } from "~/context/CalendarContext";
 import { useHostColor } from "../../hooks/useHostColor";
 import { formatDay, formatStart } from "../../utils/calendarUtils";
+import { campusNow } from "../../utils/clock";
 import { addDays } from "../../utils/days";
 import { openOf } from "../../utils/open";
 import { hostStyle } from "../../utils/orgColors";
@@ -39,7 +40,7 @@ export default function DayRow({ sessions, time, isSameTime, overlap }: Props) {
   const { kind, going, host_id, host, logo } = session;
   const isCourse = kind === "class" || kind === "help";
   const isOneOff = sessions.length === 1 && (kind === "help" || kind === "event");
-  const canGo = isOneOff && !session.canceled && endOf(session) > new Date();
+  const canGo = isOneOff && !session.canceled && endOf(session) > campusNow();
   const name = isCourse ? fullName(sessions) : session.title;
 
   const until = untilOf(sessions);

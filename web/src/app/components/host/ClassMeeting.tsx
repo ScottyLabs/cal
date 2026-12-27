@@ -4,6 +4,7 @@ import { useChooseSection } from "../../hooks/useChooseSection";
 import { useHostColor } from "../../hooks/useHostColor";
 import { useOpen } from "../../hooks/useOpen";
 import { formatBlockHours, formatDay, formatStart } from "../../utils/calendarUtils";
+import { campusNow } from "../../utils/clock";
 import { addDays, dayKey, fromKey, startOfWeek } from "../../utils/days";
 import { openOf } from "../../utils/open";
 import { hostStyle } from "../../utils/orgColors";
@@ -92,7 +93,7 @@ export default function ClassMeeting({
   if (!session?.section) return null;
 
   const { section, going, every, semester = "", location, campus } = session;
-  const now = new Date();
+  const now = campusNow();
   const isOver = endOf(session) <= now;
   const overlap = overlapOf(session, sessions);
   const same = sessions.filter(

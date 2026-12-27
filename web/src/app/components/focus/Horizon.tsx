@@ -1,5 +1,6 @@
 import type { CSSProperties } from "react";
 import { formatStart } from "../../utils/calendarUtils";
+import { instantOf } from "../../utils/clock";
 import { moonPath, moonPhase, sunHeight } from "../../utils/sky";
 import Building from "../skyline/Building";
 import type { Stop } from "./stops";
@@ -23,10 +24,12 @@ const DAYS: Inks[] = [
   ["#ef3a47", "#f3ead2", "#f3ead2", "#fdb515", "#043673"],
 ];
 
+const sunAt = (time: Date) => sunHeight(new Date(instantOf(time)));
+
 /** By how high the sun is, and whether it still rises. */
 function skyOf(now: Date): keyof typeof INKS | "day" {
-  const height = sunHeight(now);
-  const isRising = sunHeight(new Date(now.getTime() + 600_000)) > height;
+  const height = sunAt(now);
+  const isRising = sunAt(new Date(now.getTime() + 600_000)) > height;
   if (height < -6) return "night";
   if (isRising) return height < 7 ? "dawn" : "day";
   return height < -0.5 ? "dusk" : height < 9 ? "gold" : "day";
@@ -68,7 +71,7 @@ type Props = {
 export default function Horizon({ now, stops, tomorrow, tonight, shape, title }: Props) {
   const sky = skyOf(now);
   const isNight = sky === "night";
-  const height = sunHeight(now);
+  const height = sunAt(now);
   const hour = minutesOf(now) / 60;
   const hours = stops.map((stop) => {
     const start = minutesOf(stop.start) / 60;

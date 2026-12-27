@@ -1,5 +1,6 @@
 import { useHostColor } from "../../hooks/useHostColor";
 import { formatBlockHours, formatDay } from "../../utils/calendarUtils";
+import { campusNow, CLOCK } from "../../utils/clock";
 import { busyIn, dayName, WEEKDAYS } from "../../utils/courseWeek";
 import { addDays, dayKey } from "../../utils/days";
 import { inLanes } from "../../utils/lanes";
@@ -32,8 +33,7 @@ function titleLines(minutes: number, hours: number) {
 /** A week of a club, with what the person has then in gray. */
 export default function ClubWeek({ orgId, sunday, events, others }: Props) {
   const color = useHostColor()(orgId);
-  const viewer = Intl.DateTimeFormat().resolvedOptions().timeZone;
-  const busy = busyIn(viewer, others);
+  const busy = busyIn(CLOCK, others);
   const times = events.map((session) => {
     const start = startOf(session).getHours() * 60 + startOf(session).getMinutes();
     const minutes = (endOf(session).getTime() - startOf(session).getTime()) / 60_000;
@@ -42,7 +42,7 @@ export default function ClubWeek({ orgId, sunday, events, others }: Props) {
     return { session, start, end: Math.min(24 * 60, start + length) };
   });
   const { from, to } = hoursAround(times, { from: 12, to: 20 });
-  const today = dayKey(new Date());
+  const today = dayKey(campusNow());
 
   return (
     <HostWeek

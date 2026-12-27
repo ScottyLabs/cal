@@ -2,6 +2,7 @@ import { useCalendar } from "~/context/CalendarContext";
 import { formatDay } from "../../utils/calendarUtils";
 import { dayKey } from "../../utils/days";
 import { keyOf, type Session, startOf } from "../../utils/session";
+import CampusTime from "../ui/CampusTime";
 import { DatesInMonth } from "./AcademicDates";
 import DayNumber, { weekday } from "./DayNumber";
 import DayShape from "./DayShape";
@@ -28,6 +29,8 @@ export default function MonthGrid({ days, month, sessions, onDay }: Props) {
   const { academicDates } = useCalendar();
   return (
     <div className="flex h-full flex-col">
+      {/* On a phone it has no times. */}
+      <CampusTime className="px-2 pb-1 max-md:hidden" />
       <div className="flex border-b border-line-strong">
         {days.slice(0, 7).map((day) => (
           <span

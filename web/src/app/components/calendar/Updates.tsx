@@ -7,6 +7,7 @@ import { decideClaim, refusal } from "../../utils/api/claims";
 import { acceptHosting, removeHost } from "../../utils/api/events";
 import type { Change, Update } from "../../utils/api/updates";
 import { formatDay, formatStart } from "../../utils/calendarUtils";
+import { campusNow } from "../../utils/clock";
 import { managePath, openHost } from "../../utils/open";
 import { placeOf } from "../../utils/places";
 import { hasHours, onSameDay, startOf } from "../../utils/session";
@@ -199,7 +200,7 @@ function Row({ update, isSameDay }: { update: Update; isSameDay: boolean }) {
   const { title, host, date, changes } = update;
   const [isAll, setIsAll] = useState(false);
   const start = date && startOf(onSameDay(date));
-  const isThisMonth = start?.getMonth() === new Date().getMonth();
+  const isThisMonth = start?.getMonth() === campusNow().getMonth();
   const isCanceled = changes.some(({ kind }) => kind === "canceled");
   const isCourse = host?.kind === "course";
   const quotes = changes.flatMap(({ quote }) => (quote ? [quote] : []));

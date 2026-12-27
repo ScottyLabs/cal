@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import type { Writing } from "~/context/DraftContext";
 import { type FreeTimes, getFreeTimes } from "../utils/api/organizations";
-import { zoneName } from "../utils/dateService";
+import { CLOCK } from "../utils/clock";
 import { dayKey, fromKey, startOfWeek } from "../utils/days";
 import { isTimed } from "../utils/draft";
 
@@ -17,8 +17,7 @@ export function useFreeTimes(writing?: Writing): FreeTimes | undefined {
   const ofEvent = event && event.org_type !== "PERSON" ? event.org_id : undefined;
   const host = Number(ofEvent ?? draft?.category?.org_id ?? 0);
   // They are counted on the clock of campus, so on another one they would be off.
-  const isOnCampus =
-    draft?.timeZone === CAMPUS && zoneName(new Date()) === zoneName(new Date(), CAMPUS);
+  const isOnCampus = draft?.timeZone === CAMPUS && CLOCK === CAMPUS;
   const minutes = draft && isTimed(draft) && !draft.when.allDay ? draft.when.minutes : 0;
   const isAsked = host > 0 && isOnCampus && minutes > 0 && minutes <= LONGEST;
   const week = isAsked ? dayKey(startOfWeek(fromKey(draft.when.startDate))) : "";

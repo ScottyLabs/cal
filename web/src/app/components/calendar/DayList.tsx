@@ -4,6 +4,7 @@ import { useSchedule } from "~/context/ScheduleContext";
 import "~/styles/calendar.css";
 import { useNow } from "../../hooks/useNow";
 import { useWalks } from "../../hooks/useWalks";
+import { CAMPUS_TIME } from "../../utils/clock";
 import { formatBlockHours, formatLength } from "../../utils/calendarUtils";
 import { dayKey, timeOn } from "../../utils/days";
 import { keyOf, type Session } from "../../utils/session";
@@ -104,7 +105,7 @@ export default function DayList({ day, sessions }: { day: Date; sessions: Sessio
         )}
         {coming.map(toRow)}
       </ul>
-      {zone && <p className="mt-4 text-12 text-faint">Times shown in {zone}</p>}
+      {zone && <p className="mt-4 text-12 text-faint">{CAMPUS_TIME}</p>}
     </>
   );
 }

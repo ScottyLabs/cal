@@ -1,11 +1,13 @@
 import { useEffect, useState } from "react";
+import { useToday } from "./useNow";
 import { useRemembered } from "./useRemembered";
 
-/** A long list that is the same for everyone. The last answer shows while a new one loads. `load` must be the same function on every render. */
+/** A long list that is the same for everyone. The last answer shows while a new one loads, also when another day begins. `load` must be the same function on every render. */
 export function useDirectory<T>(name: string, load: () => Promise<T>) {
   const [data, setData] = useRemembered<T | null>(name, null);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  const today = useToday();
 
   useEffect(() => {
     let current = true;
@@ -18,7 +20,7 @@ export function useDirectory<T>(name: string, load: () => Promise<T>) {
     return () => {
       current = false;
     };
-  }, [name, load, attempt, setData]);
+  }, [name, load, attempt, today, setData]);
 
   const retry = () => {
     setFailed(false);

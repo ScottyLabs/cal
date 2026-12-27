@@ -11,7 +11,7 @@ import CampusMap, { INK } from "@components/place/CampusMap";
 import { CAMPUS } from "@components/place/drawing";
 import { Empty, LoadError } from "@components/ui/States";
 import { useHasPanel } from "../hooks/useIsMobile";
-import { useNow } from "../hooks/useNow";
+import { useNewDay, useNow } from "../hooks/useNow";
 import { useOpen } from "../hooks/useOpen";
 import { formatLongDay, formatStart } from "../utils/calendarUtils";
 import { addDays, dayKey, fromKey, timeOn } from "../utils/days";
@@ -102,6 +102,7 @@ export default function MapView({ term, filter, aside, nothing }: Props) {
   const params = useSearchParams();
   // Until the person moves it, the time is now.
   const [chosen, setChosen] = useState(() => fromAddress(params));
+  useNewDay((today) => setChosen((prev) => (prev && prev.day < today ? undefined : prev)));
   const [only, setOnly] = useState<string>();
   const [stage, scale] = useScale();
   const list = useRef<HTMLDivElement>(null);

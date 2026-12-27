@@ -1,3 +1,4 @@
+import { campusNow } from "./clock";
 import { addDays, dayKey, fromKey, startOfWeek } from "./days";
 import { groupBy } from "./helpers";
 import { EXAM } from "./session";
@@ -69,7 +70,7 @@ export function weekWith(classes: ClassSection[], day: string): Date | undefined
   const week = startOfWeek(fromKey(day));
   const [first, last] = [dayKey(week), dayKey(addDays(week, 6))];
   if (sections.some(({ first_day, last_day }) => first_day <= last && last_day >= first)) return;
-  const today = dayKey(new Date());
+  const today = dayKey(campusNow());
   const next = sections
     .filter(({ last_day }) => last_day >= today)
     .map(({ first_day }) => first_day)

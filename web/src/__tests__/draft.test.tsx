@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { useRouter } from "next/navigation";
-import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api, ApiError } from "../app/utils/api/api";
 import OpenPanel from "../app/components/frame/OpenPanel";
 import OpenLink from "../app/components/OpenLink";
@@ -164,6 +164,15 @@ beforeEach(() => {
   vi.mocked(createEvent).mockResolvedValue({ event_id: 7, key: null });
   vi.mocked(updateEvent).mockResolvedValue(gbm);
   vi.mocked(getFreeTimes).mockResolvedValue(undefined);
+  // The names of clubs and courses are only asked for once.
+  const names: Record<string, unknown> = {
+    "/clubs": [{ id: 4, name: "KGB", logo: null }],
+    "/courses/names": [],
+  };
+  vi.spyOn(api, "get").mockImplementation(async (path) => {
+    if (path in names) return { data: names[path] };
+    throw new Error("Network Error");
+  });
 });
 
 afterEach(() => {
@@ -198,13 +207,12 @@ describe("a new event", () => {
     });
   });
 
-  it("stays where it was drawn for someone who is home in another timezone", async () => {
+  it("is at the time on campus for someone who is home in another timezone", async () => {
     process.env.TZ = "America/Boise";
     await open("Drag Thursday");
     expect(screen.getByTestId("block")).toHaveTextContent("Thu Jan 14 2027 18:00");
-    // The event itself is on the clock of the campus.
     click(/^Thursday, January 14/);
-    expect(field("Start time")).toHaveValue("20:00");
+    expect(field("Start time")).toHaveValue("18:00");
     expect(screen.getByText("Pittsburgh time")).toBeInTheDocument();
   });
 
@@ -444,12 +452,6 @@ describe("a new event", () => {
   });
 
   it("is with another host, who is asked once it is there", async () => {
-    const get = vi
-      .spyOn(api, "get")
-      .mockImplementation((path) =>
-        Promise.resolve({ data: path === "/clubs" ? [{ id: 4, name: "KGB", logo: null }] : [] }),
-      );
-    onTestFinished(() => get.mockRestore());
     await open("Drag Thursday");
     type("Event name", "Gala");
     click("Add co-host");

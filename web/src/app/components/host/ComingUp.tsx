@@ -8,6 +8,7 @@ import { rhythmOf, startsAt } from "../../utils/meetings";
 import { endOf, hasHours, overlapOf, startOf } from "../../utils/session";
 import type { OrgSummary, Series } from "../../utils/types";
 import { whereText } from "../../utils/places";
+import CampusTime from "../ui/CampusTime";
 import { LoadError, Skeleton } from "../ui/States";
 import More from "./More";
 import OpenLink from "../OpenLink";
@@ -72,7 +73,7 @@ export default function ComingUp({ org }: { org: OrgSummary }) {
   const shown = org.upcoming.slice(0, isAll ? undefined : SHOWN);
   return (
     <>
-      <Part title="Upcoming events">
+      <Part title="Upcoming events" note={shown.length > 0 && <CampusTime />}>
         {shown.length === 0 && (
           <p className="text-14 leading-5 text-muted">
             No upcoming events.

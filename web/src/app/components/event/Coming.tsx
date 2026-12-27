@@ -1,4 +1,5 @@
 import { formatDay, formatStart } from "../../utils/calendarUtils";
+import { campusNow } from "../../utils/clock";
 import { endOf, saidYes, type Session } from "../../utils/session";
 import type { EventPage } from "../../utils/types";
 import { Fact } from "./Facts";
@@ -33,7 +34,7 @@ function Count({ page, session }: { page: EventPage; session: Session }) {
 
 /** How many people come, until when they can sign up, and whether anyone can find it. */
 export default function Coming({ page, session }: { page: EventPage; session: Session }) {
-  const isOver = endOf(session) < new Date();
+  const isOver = endOf(session) < campusNow();
   // Its hosts have the guest list, which counts them. Site admins do not see that.
   const hasList = page.guest_list && !!page.you?.hosting;
   const isCounted = !isOver && !hasList && (page.spots !== null || !!countOf(page, session));

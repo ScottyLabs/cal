@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { useCalendar } from "~/context/CalendarContext";
+import { campusNow } from "../../utils/clock";
 import type { EventPage } from "../../utils/types";
 import { hasPage } from "../../utils/event";
 import { whereOf } from "../../utils/places";
@@ -80,7 +81,7 @@ export default function Facts({ session, sessions, page, isHosting, isOwn, isPag
   const withTime = !isPage || !!session.picture;
   const moved = movedFrom(session);
   const isWeekly = session.repeats === "weekly";
-  const isOver = endOf(session) < new Date();
+  const isOver = endOf(session) < campusNow();
   const place = whereOf(session);
   const fit = isOver || !sessions ? undefined : fitOf(session, sessions);
 

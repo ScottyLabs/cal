@@ -10,6 +10,7 @@ import { useHasPanel, useIsMobile } from "../../hooks/useIsMobile";
 import { useOpen } from "../../hooks/useOpen";
 import { memory } from "../../hooks/useRemembered";
 import { dayName, formatDay, formatMonthDay, periodTitle } from "../../utils/calendarUtils";
+import { campusNow } from "../../utils/clock";
 import { addDays, dayKey, daysFrom, fromKey, monthStart, startOfWeek } from "../../utils/days";
 import { useIsFilling, useSetup } from "../../utils/setup";
 import { onMainCampus } from "../../utils/sections";
@@ -60,7 +61,7 @@ function useDayInAddress(day: string) {
   useEffect(() => {
     if (!day) return;
     const url = new URL(window.location.href);
-    if (day === dayKey(new Date())) url.searchParams.delete("day");
+    if (day === dayKey(campusNow())) url.searchParams.delete("day");
     else url.searchParams.set("day", day);
     if (url.href !== window.location.href)
       window.history.replaceState(window.history.state, "", url);
@@ -100,7 +101,7 @@ export default function Calendar() {
   const direction = useDirection(inView);
   const isFilling = useIsFilling();
 
-  const day = useMemo(() => fromKey(inView || dayKey(new Date())), [inView]);
+  const day = useMemo(() => fromKey(inView || dayKey(campusNow())), [inView]);
   useDayInAddress(inView);
   // One day comes with its week, so that moving within the week loads nothing.
   const first = view === "month" ? monthStart(day) : startOfWeek(day);
@@ -219,7 +220,7 @@ export default function Calendar() {
 
   const Bar = isPhone ? PhoneBar : CalendarBar;
   let title = periodTitle(day, addDays(day, 1));
-  if (isList) title = [dayName(day, new Date()), formatMonthDay(day)];
+  if (isList) title = [dayName(day, campusNow()), formatMonthDay(day)];
   if (view === "week") title = periodTitle(first, addDays(first, 7));
 
   return (
@@ -231,10 +232,10 @@ export default function Calendar() {
         title={title}
         view={view}
         views={["day", "week", "month"]}
-        isToday={inView === dayKey(new Date())}
+        isToday={inView === dayKey(campusNow())}
         onView={setView}
         onStep={step(view)}
-        onToday={() => goTo(new Date())}
+        onToday={() => goTo(campusNow())}
       />
       {isList && (
         <WeekStrip

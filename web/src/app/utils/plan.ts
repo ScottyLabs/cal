@@ -1,3 +1,4 @@
+import { campusNow } from "./clock";
 import { addDays, dayKey, fromKey } from "./days";
 
 /** In minutes from midnight, on the clock of the plan. */
@@ -34,7 +35,7 @@ export const MOST_DAYS = 14;
 
 /** One hour, in the five days from tomorrow on. */
 export function newWhen(): PlanWhen {
-  const tomorrow = addDays(new Date(), 1);
+  const tomorrow = addDays(campusNow(), 1);
   return {
     minutes: HOUR,
     first_day: dayKey(tomorrow),
@@ -57,7 +58,7 @@ export function whenProblem(when: PlanWhen) {
   const { first_day: first, last_day: last, day_start: start, day_end: end, minutes } = when;
   if (!first || !last) return "Enter a first and last day.";
   if (last < first) return "The last day can't be before the first.";
-  if (last < dayKey(new Date())) return "These days have passed.";
+  if (last < dayKey(campusNow())) return "These days have passed.";
   if (daysApart(first, last) >= MOST_DAYS) return `Choose ${MOST_DAYS} days at most.`;
   if (end <= start) return "The end must be after the start.";
   if (end - start < minutes) return "The event is too long for these hours.";

@@ -84,7 +84,7 @@ Its own people run it on the same page. Under each poster they see how many are 
 
 A host can upload a poster. It is shown whole at any shape, on flat ink in the color of its own edge, with the title and time below it. An event without one gets a poster made from its own day and time, in one of eight pairs of flat ink. There are four kinds: the week with its hours marked, a clock showing when and how long, the date, and the sky at that hour. The title is at the top, the date and time at the bottom, the host in the corner.
 
-Your own week can be a poster too (`/week`), to save and share: your name, each class with its time and room, the courses in full, and along the lower edge the buildings you are in, each as wide as the hours you spend there. How much it says is up to you. Events of a personal Google Calendar are never on it.
+Your own week can be a poster too (`/week`), to save and share: your name, which week it is, each class with its time and room, the courses in full, and along the lower edge the buildings you are in, each as wide as the hours you spend there. Each course and club has the color it has in the app. How much it says is up to you. Events of a personal Google Calendar are never on it, nor another section that you go to only this week.
 
 And your day (`/focus`), for a screen beside your work. What you go to stands on the horizon as its building, as wide as it is long. The sun is over the time it is, as high as it is over Pittsburgh at that moment. At night it is the moon in its phase, and each star is an event that is still on. Every day of the week has its own inks. It is quiet until ten minutes before you have to be somewhere. Then the color of that course or club opens from its building and fills the screen. The buildings are in `skyline/buildings.ts`: the ones people know from outside have a drawing of their own.
 
@@ -99,6 +99,7 @@ An event that has no time yet has its days drawn as ink: the more people are fre
 - **Computer:** sidebar, main sheet, side panel. The sheets touch, with a thin line between them. Opening something fills the side panel, and the calendar stays in view.
 - **Tablet, below 1100px:** the page gets all the room beside the sidebar. What is opened lies over it, and a day is a list like on a phone.
 - **Phone:** one day as a list in order of time, with the week above it. Tabs at the bottom. Opening something covers the screen.
+- **Times are those of campus**, for everyone. A class at 9 AM is at 9 AM also for someone who is home over break, and today is the day it is in Pittsburgh. Someone whose own clock is another one reads "Pittsburgh time" once beside a list, and "EST" in the corner of the week and after the time of an event. In Doha and Kigali it is their clock.
 - **Updates** are above the day, or above the week or month where no day is beside it, and only when there are some: what changed for the person. Each stays through the day that they saw it, and when it is about that day or the next, until that is over. A row is like one of the day, in the same columns, with its date in place of the time: the number, and under it the weekday, or the month when it is another one. Then the host, the title and what changed, the old time crossed out and the new one beside it. "Moved" and "Canceled" are red, nothing else is. A request has its two buttons right there. There is no bell, no number and no list of old ones.
 - What the university says about a day, such as a break or a deadline, is plain text under its date. A thin line shows how long a break goes on. It is not an event: no color, no box, nothing to go to.
 - What is on its way has quiet gray shapes where it will be, and only when that takes a moment. Nothing moves once it is drawn.
@@ -176,5 +177,6 @@ Colors, sizes and corners are Tailwind classes. The config replaces the defaults
 - `event/Poster`, `courses/CourseWeek`, `host/HostWeek`, `place/CampusMap`, `plan/FreeHours`: the five things we draw. A building on the map is lit in the color of what is in it.
 - `list/ListPage`: the title, search and filters of a list. `frame/Panel`: what is open beside the calendar.
 - `manage/ManagePanel`: what the people of a course or club can change, beside its page.
+- `utils/clock.ts`: the clock of campus. `campusNow()` and `onCampus(instant)` instead of `new Date()`, `useNow()` and `useToday()` for what is on the screen for long, and `ui/CampusTime` beside a list.
 - `OpenLink` and `useOpen()`: opens a course, club or event beside what the person is doing.
 - `useSessions(start, end)`, `useCalendar()`: what is on, and going to it. The rules about one event are in `utils/session.ts`.

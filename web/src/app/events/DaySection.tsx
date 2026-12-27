@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Skeleton } from "@components/ui/States";
 import { dayName } from "../utils/calendarUtils";
+import { campusNow } from "../utils/clock";
 import { fromKey, isThisWeek } from "../utils/days";
 import { keyOf } from "../utils/session";
 import type { Day, Listed } from "./days";
@@ -22,7 +23,7 @@ function Section({ heading, children }: { heading: ReactNode; children: ReactNod
 const month = (date: Date) => date.toLocaleDateString("en-US", { month: "long" });
 
 function DayHeading({ date }: { date: Date }) {
-  const name = dayName(date, new Date());
+  const name = dayName(date, campusNow());
   return (
     <h2
       aria-label={`${name}, ${month(date)} ${date.getDate()}`}

@@ -5,6 +5,7 @@ import ListSection from "@components/list/ListSection";
 import NearEnd from "@components/list/NearEnd";
 import { Empty, LoadError } from "@components/ui/States";
 import { useRemembered } from "../hooks/useRemembered";
+import { campusNow } from "../utils/clock";
 import { addDays, dayKey, fromKey } from "../utils/days";
 import { DAYS, type Filter, toDays } from "./days";
 import DaySection, { GoingOn, LoadingDays } from "./DaySection";
@@ -33,7 +34,7 @@ export default function EventDays({
 }: Props) {
   const { followed } = useSchedule();
   const [isReached, setIsReached] = useRemembered(`events.reached.${index}`, false);
-  const today = new Date();
+  const today = campusNow();
   const start = dayKey(addDays(today, index * DAYS));
   const end = dayKey(addDays(today, (index + 1) * DAYS));
   const { sessions, loading, failed, retry } = useSessions(start, end, { isPublic: true });

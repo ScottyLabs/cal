@@ -1,3 +1,4 @@
+import { campusNow, onCampus } from "../../utils/clock";
 import { saidYes, type Session } from "../../utils/session";
 import type { EventDate, EventPage } from "../../utils/types";
 
@@ -22,18 +23,18 @@ export function spotsOf(page: EventPage, session: Session) {
 /** Each date closes as long before it starts. */
 function closesOf({ signup_closes: closes, date }: EventPage, { start }: Pick<EventDate, "start">) {
   if (!closes) return undefined;
-  return new Date(Date.parse(start) - Date.parse(date.start) + Date.parse(closes));
+  return onCampus(Date.parse(start) - Date.parse(date.start) + Date.parse(closes));
 }
 
 /** The last moment to sign up for this date, and whether that has passed. */
 export function deadlineOf(page: EventPage) {
   const closes = closesOf(page, page.date);
-  return closes && { closes, isPast: closes <= new Date() };
+  return closes && { closes, isPast: closes <= campusNow() };
 }
 
 /** Whether someone can start to go every time: not when each date has its spots, nor when the next one is closed already. */
 export function canGoEvery(page: EventPage) {
   const next = page.next_dates[0];
   const closes = next && closesOf(page, next);
-  return page.spots === null && !(closes && closes <= new Date());
+  return page.spots === null && !(closes && closes <= campusNow());
 }

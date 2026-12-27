@@ -28,6 +28,7 @@ export default function ClubsPage() {
       search={{ label: "Search clubs", placeholder: "Search clubs", term, onChange: setTerm }}
       filters={<Filters label="Category" options={KIND_OPTIONS} value={kind} onChange={setKind} />}
       view={view}
+      hasTimes
     >
       {failed && (
         <ListSection className="pt-3">

@@ -1,9 +1,9 @@
 import { formatBlockHours, formatDay, formatLongDay, formatStart } from "../../utils/calendarUtils";
-import { zoneName } from "../../utils/dateService";
+import { campusNow, clockName, onCampus } from "../../utils/clock";
 import type { PosterEvent } from "../../utils/poster";
 import { endOf, hasHours, type Session, startOf } from "../../utils/session";
 
-/** ["Saturday, February 6", "1 - 3 PM"], on the clock of the person looking, which is named for an event in another timezone. */
+/** ["Saturday, February 6", "1 - 3 PM"], with the name of our clock for someone who is on another one, or an event that is. */
 export function timesOf(session: Session): [string, string] {
   const [start, end] = [startOf(session), endOf(session)];
   const day = formatLongDay(start);
@@ -11,8 +11,8 @@ export function timesOf(session: Session): [string, string] {
     const last = formatLongDay(new Date(Math.max(start.getTime(), end.getTime() - 1)));
     return [day, last === day ? "All day" : `Until ${last}`];
   }
-  const zone = zoneName(end);
-  const suffix = zone === zoneName(end, session.timezone) ? "" : ` ${zone}`;
+  const zone = clockName(end, session.timezone);
+  const suffix = zone ? ` ${zone}` : "";
   if (hasHours(session)) return [day, formatBlockHours(start, end) + suffix];
   return [
     `${day}, ${formatStart(start)}`,
@@ -37,7 +37,7 @@ export function momentOf(at: Date, other: Date, withTime: boolean) {
 
 /** "Moved from 5 PM" */
 export function movedFrom(session: Session) {
-  if (!session.moved_from || endOf(session) < new Date()) return undefined;
-  const before = new Date(session.moved_from);
+  if (!session.moved_from || endOf(session) < campusNow()) return undefined;
+  const before = onCampus(session.moved_from);
   return `Moved from ${momentOf(before, startOf(session), hasHours(session))}`;
 }

@@ -21,17 +21,7 @@ export function changesOf(draft: Draft, first: Draft) {
   // The same for every date: who can come, the poster and the hosts.
   const settings = (one: Draft) => {
     const { signUp, spots, closes, signUpLink, isListed, poster, picture, category, cohost } = one;
-    return [
-      signUp,
-      spots,
-      closes,
-      signUpLink,
-      isListed,
-      poster,
-      picture,
-      category?.id,
-      cohost,
-    ];
+    return [signUp, spots, closes, signUpLink, isListed, poster, picture, category?.id, cohost];
   };
   const isAnotherKind = when.allDay !== first.when.allDay || draft.timeZone !== first.timeZone;
   return {

@@ -20,6 +20,7 @@ import { useSchedule } from "~/context/ScheduleContext";
 import { useToast } from "~/context/ToastContext";
 import { useRemembered } from "../hooks/useRemembered";
 import { periodTitle } from "../utils/calendarUtils";
+import { campusNow } from "../utils/clock";
 import { semesterName } from "../utils/sections";
 import { addDays, dayKey, daysFrom, fromKey, startOfWeek } from "../utils/days";
 
@@ -72,7 +73,7 @@ export default function WeekPage() {
   const [withEvents, setWithEvents] = useRemembered("week.events", true);
   const [hasFont, setHasFont] = useState(false);
   const [verb, setVerb] = useState("save");
-  const sunday = startOfWeek(fromKey(day || dayKey(new Date())));
+  const sunday = startOfWeek(fromKey(day || dayKey(campusNow())));
   const start = dayKey(sunday);
   const { sessions, loading, failed, retry } = useSessions(
     day && start,

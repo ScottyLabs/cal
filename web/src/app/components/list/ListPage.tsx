@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 import { useRememberedScroll } from "../../hooks/useRemembered";
 import { PhoneAccount } from "../frame/Account";
+import CampusTime from "../ui/CampusTime";
 import { SearchInput } from "../ui/Field";
 
 type Props = {
@@ -23,6 +24,8 @@ type Props = {
   filters?: ReactNode;
   /** What is shown: the list, the filter and the search. Each has its own place in the scroll. */
   view: string;
+  /** What is shown says when things are. */
+  hasTimes?: boolean;
   /** What is shown takes at least the height there is. */
   isFull?: boolean;
   children: ReactNode;
@@ -30,7 +33,8 @@ type Props = {
 
 /** Everything of one kind, with a search that stays in reach. */
 export default function ListPage(props: Props) {
-  const { title, detail, views, back, search, action, filters, view, isFull, children } = props;
+  const { title, detail, views, back, search, action, filters, view, hasTimes, isFull, children } =
+    props;
   const scroll = useRememberedScroll(`scroll.${view}`);
   return (
     <div
@@ -66,6 +70,7 @@ export default function ListPage(props: Props) {
         </div>
         {filters}
       </header>
+      {hasTimes && <CampusTime className="block flex-shrink-0 px-[22px] pt-3 max-md:px-[18px]" />}
       <div className={isFull ? "flex flex-[1_0_auto] flex-col" : ""}>{children}</div>
     </div>
   );

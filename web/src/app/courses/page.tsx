@@ -74,6 +74,7 @@ export default function CoursesPage() {
         onChange: setTerm,
       }}
       view={view}
+      hasTimes={!isList && own.length > 0}
     >
       {!isList && <YourCourses />}
       {failed && (
