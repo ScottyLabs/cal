@@ -41,6 +41,8 @@ LEASE = timedelta(minutes=3)
 BEAT = 30
 # Any number, the same everywhere.
 LOCK = 842027
+# Big pages take memory, which the server has little of.
+AT_ONCE = threading.Semaphore(4)
 
 
 class Job(NamedTuple):
@@ -144,6 +146,11 @@ def renew() -> None:
 
 def run(job: Job, *, by_hand: bool = False) -> None:
     """Reads and saves one source. What fails leaves the events as they were, and is tried again later."""
+    with AT_ONCE:
+        _run(job, by_hand)
+
+
+def _run(job: Job, by_hand: bool) -> None:
     claimed = claim(job, by_hand)
     if not claimed:
         log.log(
