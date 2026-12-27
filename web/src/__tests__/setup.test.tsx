@@ -160,7 +160,9 @@ beforeEach(() => {
       });
     });
 });
-afterEach(() => {
+afterEach(async () => {
+  // A step back in the history arrives later, and is not for the next test.
+  await new Promise((resolve) => setTimeout(resolve));
   vi.unstubAllEnvs();
   vi.useRealTimers();
 });
