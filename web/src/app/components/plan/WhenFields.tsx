@@ -1,43 +1,14 @@
 import { useId } from "react";
-import { formatDay, formatStart } from "../../utils/calendarUtils";
-import { fromKey, timeOn } from "../../utils/days";
+import { formatStart } from "../../utils/calendarUtils";
+import { timeOn } from "../../utils/days";
 import { lengthOf, moveFirst, type PlanWhen } from "../../utils/plan";
 import Button, { buttonClass } from "../ui/Button";
+import WordInput from "../ui/WordInput";
 
 const LENGTHS = [30, 60, 90, 120];
 const HOURS = Array.from({ length: 25 }, (_, hour) => hour * 60);
 
 const CHIP = buttonClass({ variant: "chip", size: "sm" });
-
-/** A day in words, over the field of the browser, which opens where it is clicked. */
-function Day({
-  label,
-  value,
-  min,
-  onChange,
-}: {
-  label: string;
-  value: string;
-  min?: string;
-  onChange: (day: string) => void;
-}) {
-  return (
-    <span
-      className={`${CHIP} relative focus-within:ring-2 focus-within:ring-ink ${value ? "" : "!text-faint"}`}
-    >
-      {value >= "2000" ? formatDay(fromKey(value)) : "Choose a day"}
-      <input
-        type="date"
-        aria-label={label}
-        className="absolute inset-0 w-full cursor-pointer opacity-0"
-        value={value}
-        min={min}
-        onClick={(e) => e.currentTarget.showPicker?.()}
-        onChange={(e) => onChange(e.target.value)}
-      />
-    </span>
-  );
-}
 
 type HourProps = {
   label: string;
@@ -91,9 +62,20 @@ export default function WhenFields({ when, error, onChange }: Props) {
         ))}
       </div>
       <p className="flex items-center gap-2 text-muted">
-        <Day label="First day" value={first} onChange={(day) => onChange(moveFirst(when, day))} />
+        <WordInput
+          type="date"
+          label="First day"
+          value={first}
+          onChange={(e) => onChange(moveFirst(when, e.target.value))}
+        />
         to
-        <Day label="Last day" value={last} min={first} onChange={(day) => set({ last_day: day })} />
+        <WordInput
+          type="date"
+          label="Last day"
+          value={last}
+          min={first}
+          onChange={(e) => set({ last_day: e.target.value })}
+        />
       </p>
       <p className="flex items-center gap-2 text-muted">
         <Hour
