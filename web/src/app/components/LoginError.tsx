@@ -20,5 +20,6 @@ export default function LoginError({ className }: { className: string }) {
 export function useReturnTo(pathname: string) {
   const params = new URLSearchParams(useSearchParams());
   params.delete("login_error");
-  return pathname + (params.size > 0 ? `?${params}` : "");
+  const query = params.toString();
+  return pathname + (query && `?${query}`);
 }

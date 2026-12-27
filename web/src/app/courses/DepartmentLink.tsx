@@ -18,7 +18,9 @@ export default function DepartmentLink({ code, ...props }: Props) {
   const params = new URLSearchParams(useSearchParams());
   if (code) params.set(PARAM, code);
   else params.delete(PARAM);
-  const href = `/courses${params.size > 0 ? `?${params}` : ""}`;
+  // Safari has no `size` for it before 17.
+  const query = params.toString();
+  const href = `/courses${query && `?${query}`}`;
   return (
     <a
       href={href}
