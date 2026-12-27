@@ -1,0 +1,265 @@
+"""Finding a time: an event that has none yet, and when the people with its link are free."""
+
+import secrets
+from datetime import date, datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
+
+from flask import Blueprint, abort, g, jsonify, request
+from sqlalchemy import func, select
+
+from app.api.events import add_event, checked, where
+from app.api.request import body
+from app.models.models import (
+    Category,
+    Organization,
+    Plan,
+    PlanAnswer,
+    User,
+    UserSavedEvent,
+)
+from app.models.organization import own_host_name
+from app.models.plan import QUARTER, about, answers_of, days_of, merged, version_of
+from app.services.event_emails import tell_time
+from app.utils.auth import current_user, me, public
+from app.utils.date import ensure_aware_datetime, parse_day
+
+plans_bp = Blueprint("plans", __name__)
+
+MAX_DAYS = 14
+MAX_PEOPLE = 50
+PLANS_PER_DAY = 20
+MIDNIGHT = 24 * 60
+# In a day. Even every other quarter of an hour is less.
+MAX_SPANS = MIDNIGHT // QUARTER
+
+
+def _find(db, token: str, lock: bool = False) -> Plan:
+    plan = db.scalar(
+        select(Plan).where(Plan.token == token).with_for_update(of=Plan)
+        if lock
+        else select(Plan).where(Plan.token == token)
+    )
+    return plan or abort(404, "Plan not found")
+
+
+def _find_open(db, token: str) -> Plan:
+    """Locked, so that nobody answers while a time is chosen."""
+    plan = _find(db, token, lock=True)
+    if plan.event_id:
+        abort(409, "The time was chosen")
+    return plan
+
+
+def _find_own(db, token: str) -> Plan:
+    plan = _find_open(db, token)
+    if plan.user_id != me().id:
+        abort(403)
+    return plan
+
+
+def _is_minutes(value) -> bool:
+    return type(value) is int and 0 <= value <= MIDNIGHT and value % QUARTER == 0
+
+
+def _minutes(data: dict, name: str) -> int:
+    value = data.get(name)
+    if not _is_minutes(value):
+        abort(400, f"{name} must be minutes of a day in steps of {QUARTER}")
+    return int(value or 0)
+
+
+def _set_when(plan: Plan, data: dict) -> None:
+    """The days and hours that are asked about, and how long the event is."""
+    first, last = parse_day(data.get("first_day")), parse_day(data.get("last_day"))
+    if not first or not last or not 0 <= (last - first).days < MAX_DAYS:
+        abort(400, f"first_day and last_day must be dates, for {MAX_DAYS} days at most")
+    today = datetime.now(ZoneInfo(plan.event_timezone)).date()
+    if last < today or first > today + timedelta(days=366):
+        abort(400, "The days must be in the next year")
+    minutes, start, end = (
+        _minutes(data, name) for name in ("minutes", "day_start", "day_end")
+    )
+    if not 0 < minutes <= end - start:
+        abort(400, "The event does not fit between day_start and day_end")
+    plan.first_day, plan.last_day = first, last
+    plan.minutes, plan.day_start, plan.day_end = minutes, start, end
+
+
+@plans_bp.post("/plans")
+def create_plan():
+    """`title`, `location`, `description`, `poster`, `event_timezone`, and `org_id` for a host as with an event. With `minutes`, `first_day`, `last_day`, `day_start` and `day_end`. Whoever makes it has answered, with what is in their schedule."""
+    db = g.db
+    data = body()
+    names = ("title", "location", "description", "event_timezone")
+    fields = checked(
+        {name: data.get(name) or "" for name in names} | {"poster": data.get("poster")}
+    )
+    category_id = None
+    if data.get("org_id") is not None or data.get("category_id") is not None:
+        _, category_id = where(db, data)
+    recent = select(func.count(Plan.id)).where(
+        Plan.user_id == me().id,
+        Plan.created_at > datetime.now(timezone.utc) - timedelta(days=1),
+    )
+    if (db.scalar(recent) or 0) >= PLANS_PER_DAY:
+        abort(429, f"You can look for {PLANS_PER_DAY} times a day")
+
+    plan = Plan(
+        **fields,
+        token=secrets.token_urlsafe(12),
+        user_id=me().id,
+        category_id=category_id,
+    )
+    _set_when(plan, data)
+    db.add(plan)
+    db.flush()
+    db.add(PlanAnswer(plan_id=plan.id, user_id=me().id, busy={}))
+    db.commit()
+    return jsonify({"token": plan.token}), 201
+
+
+@plans_bp.get("/plans/<token>")
+@public
+def get_plan(token: str):
+    """What it is about, for anyone with the link. Who is free when is for people who are signed in. With the `version` that someone has already as `known`, nothing until there is another one."""
+    db = g.db
+    plan = _find(db, token)
+    user = current_user()
+    if not user or plan.event_id:
+        return jsonify(about(db, plan))
+    known = request.args.get("known")
+    if known and known == version_of(db, plan):
+        return "", 204
+    return jsonify({**about(db, plan), **answers_of(db, plan, user)})
+
+
+@plans_bp.patch("/plans/<token>")
+def update_plan(token: str):
+    """Other days, hours or another length, all of them at once. Answers stay."""
+    db = g.db
+    plan = _find_own(db, token)
+    before = plan.first_day, plan.last_day, plan.day_start, plan.day_end
+    _set_when(plan, body())
+    first, last, start, end = before
+    if (
+        plan.first_day < first
+        or plan.last_day > last
+        or plan.day_start < start
+        or plan.day_end > end
+    ):
+        plan.widened_at = datetime.now(timezone.utc)
+    db.commit()
+    return "", 204
+
+
+@plans_bp.delete("/plans/<token>")
+def delete_plan(token: str):
+    db = g.db
+    db.delete(_find_own(db, token))
+    db.commit()
+    return "", 204
+
+
+@plans_bp.put("/plans/<token>/answer")
+def put_answer(token: str):
+    """When the caller cannot, besides what is in their schedule: {"busy": {"2027-01-19": [[540, 660]]}}, in minutes from midnight."""
+    db = g.db
+    busy = body().get("busy")
+    if not isinstance(busy, dict) or not all(
+        isinstance(spans, list)
+        and len(spans) <= MAX_SPANS
+        and all(
+            isinstance(span, list)
+            and len(span) == 2
+            and all(map(_is_minutes, span))
+            and span[0] < span[1]
+            for span in spans
+        )
+        for spans in busy.values()
+    ):
+        abort(400, "busy must have a list of times for each day")
+    plan = _find_open(db, token)
+    # The days can have changed since the page was opened.
+    busy = {day: merged(busy[day]) for day in days_of(plan) if busy.get(day)}
+    answer = db.get(PlanAnswer, (plan.id, me().id))
+    if not answer:
+        count = select(func.count()).where(PlanAnswer.plan_id == plan.id)
+        if (db.scalar(count) or 0) >= MAX_PEOPLE:
+            abort(409, f"{MAX_PEOPLE} people have answered already")
+        answer = PlanAnswer(plan_id=plan.id, user_id=me().id)
+        db.add(answer)
+    answer.busy, answer.answered_at = busy, datetime.now(timezone.utc)
+    db.commit()
+    return "", 204
+
+
+@plans_bp.delete("/plans/<token>/answers/<int:user_id>")
+def delete_answer(token: str, user_id: int):
+    """One's own, or for whoever asks that of anyone."""
+    db = g.db
+    plan = _find_open(db, token)
+    if me().id not in (user_id, plan.user_id):
+        abort(403)
+    if answer := db.get(PlanAnswer, (plan.id, user_id)):
+        db.delete(answer)
+        db.commit()
+    return "", 204
+
+
+@plans_bp.post("/plans/<token>/event")
+def choose_time(token: str):
+    """Makes it an event at `start`, only for people with the link. Everyone who answered goes, and hears of it."""
+    db = g.db
+    try:
+        start = ensure_aware_datetime(body().get("start"))
+    except (AttributeError, TypeError, ValueError):
+        abort(400, "Invalid start")
+    plan = _find(db, token, lock=True)
+    if plan.user_id != me().id:
+        abort(403)
+    if plan.event_id:
+        return jsonify({"event_id": plan.event_id})
+    if not _is_asked(plan, start):
+        abort(400, "start must be in the days and hours of the plan")
+
+    host = {}
+    if plan.category_id:
+        category = db.get_one(Category, plan.category_id)
+        host = {"org_id": category.org_id, "category_id": category.id}
+    org_id, category_id = where(db, host)
+    fields = {
+        "title": plan.title,
+        "location": plan.location,
+        "description": plan.description,
+        "poster": plan.poster,
+        "event_timezone": plan.event_timezone,
+        "start_datetime": start,
+        "end_datetime": start + timedelta(minutes=plan.minutes),
+        "is_all_day": False,
+        "is_listed": False,
+        "category_id": category_id,
+    }
+    org = db.get_one(Organization, org_id)
+    event = add_event(db, org, fields)
+    people = db.scalars(select(PlanAnswer.user_id).where(PlanAnswer.plan_id == plan.id))
+    # Who holds an event under their own name is there anyway.
+    guests = [id_ for id_ in people if org.unique_name != own_host_name(id_)]
+    db.add_all(UserSavedEvent(user_id=id_, event_id=event.id) for id_ in guests)
+    plan.event_id = event.id
+    # They were only for finding the time.
+    db.query(PlanAnswer).filter_by(plan_id=plan.id).delete()
+    db.flush()
+    others = db.scalars(select(User).where(User.id.in_(guests), User.id != me().id))
+    tell_time(db, event, list(others), me())
+    db.commit()
+    return jsonify({"event_id": event.id}), 201
+
+
+def _is_asked(plan: Plan, start: datetime) -> bool:
+    there = start.astimezone(ZoneInfo(plan.event_timezone))
+    minutes = there.hour * 60 + there.minute
+    day: date = there.date()
+    return (
+        plan.first_day <= day <= plan.last_day
+        and plan.day_start <= minutes <= plan.day_end - plan.minutes
+    )

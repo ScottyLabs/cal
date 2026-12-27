@@ -103,7 +103,7 @@ MAX_PICTURE = 700_000
 # ---- What someone wrote
 
 
-def _checked(data: dict) -> dict[str, Any]:
+def checked(data: dict) -> dict[str, Any]:
     """The FIELDS in it, ready for the database."""
     fields = {key: value for key, value in data.items() if key in FIELDS}
     for name, value in fields.items():
@@ -213,7 +213,7 @@ def _check_category(db, org_id: int, category_id: int) -> None:
         abort(403)
 
 
-def _where(db, data: dict) -> tuple[int, int]:
+def where(db, data: dict) -> tuple[int, int]:
     """The host and category of a new event. Without a host the person holds it under their own name, without a category it goes into the first one."""
     org_id, category_id = data.get("org_id"), data.get("category_id")
     if org_id is None and category_id is None:
@@ -287,13 +287,13 @@ def create_event():
     """The FIELDS, with `org_id` for a host and `repeats` for a pattern."""
     db = g.db
     data = body()
-    org_id, category_id = _where(db, data)
+    org_id, category_id = where(db, data)
     host = db.get(Organization, org_id)
     _check_enough_today(db, host)
 
     if missing := [name for name in REQUIRED if data.get(name) is None]:
         abort(400, f"Missing required fields: {', '.join(missing)}")
-    fields: dict[str, Any] = {"is_all_day": False, **_checked(data)}
+    fields: dict[str, Any] = {"is_all_day": False, **checked(data)}
     fields["category_id"] = category_id
     start = fields["start_datetime"]
     if fields["end_datetime"] < start:
@@ -302,10 +302,19 @@ def create_event():
     if repeats is not None:
         _check_repeats(repeats, start)
 
+    event = add_event(db, host, fields, repeats)
+    db.commit()
+    return jsonify({"event_id": event.id}), 201
+
+
+def add_event(
+    db, host: Organization, fields: dict[str, Any], repeats: dict | None = None
+) -> Event:
+    """A new event with its dates. `fields`: from checked(), with the category."""
     event = Event(
         **fields,
-        org_id=org_id,
-        semester=infer_semester_from_datetime(start),
+        org_id=host.id,
+        semester=infer_semester_from_datetime(fields["start_datetime"]),
         # Courses and departments post academic events.
         event_type="CLUB" if host.type in ("CLUB", "PERSON") else "ACADEMIC",
         user_edited=[me().id],
@@ -316,8 +325,7 @@ def create_event():
     if repeats:
         _save_repeats(db, event, RecurrenceRule(event_id=event.id), repeats)
     _build_dates(db, event)
-    db.commit()
-    return jsonify({"event_id": event.id}), 201
+    return event
 
 
 def _dates_arg(db, event: Event, data: dict) -> tuple[EventOccurrence, bool] | None:
@@ -447,7 +455,7 @@ def _changed(data: dict, before: dict) -> dict[str, Any]:
     before = {**before, "description": before["description"] or ""}
     return {
         name: value
-        for name, value in _checked(data).items()
+        for name, value in checked(data).items()
         if (value or "" if name == "description" else value) != before[name]
     }
 
