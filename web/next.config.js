@@ -14,6 +14,8 @@ const config = {
     "/poster": ["./src/app/fonts/Archivo-Poster.ttf"],
     "/map.png": ["./src/app/fonts/Archivo-Poster.ttf"],
   },
+  // The four places are loaded with the page (`prefetch`) and hold nothing that gets old. Next would forget them after five minutes, and then a click without a connection ends the app. In seconds.
+  experimental: { staleTimes: { static: 24 * 3600 } },
   // What each page may load is in src/server/policy.ts.
   headers: async () => [
     {

@@ -14,6 +14,7 @@ export function BrowseLinks({ className }: { className: string }) {
     <Link
       key={href}
       href={href}
+      prefetch
       aria-current={placeOf(pathname) === href ? "page" : undefined}
       className={`${className} aria-[current=page]:font-bold`}
     >
