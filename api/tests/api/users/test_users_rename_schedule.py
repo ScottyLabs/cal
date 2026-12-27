@@ -33,3 +33,16 @@ def test_only_its_owner_renames_a_schedule(
     assert resp.status_code == status
     db.expire_all()
     assert db.get(Schedule, schedule).name == kept
+
+
+def test_a_second_tab_gets_the_first_schedule_too(client, world, bearer):
+    def create(**more):
+        body = {"name": "Spring 2027", **more}
+        return client.post(
+            "/api/schedules", json=body, headers=bearer(**ALICE)
+        ).get_json()
+
+    first = create(first=True)
+    assert create(first=True) == first
+    # A schedule that someone asks for is always a new one.
+    assert create()["id"] != first["id"]

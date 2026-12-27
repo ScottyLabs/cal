@@ -25,4 +25,5 @@ def create_schedule_org(db, schedule_id: int, org_id: int):
 
     schedule_org = ScheduleOrg(schedule_id=schedule_id, org_id=org_id)
     db.add(schedule_org)
+    db.flush()
     return schedule_org

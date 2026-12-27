@@ -11,6 +11,10 @@ export const listSchedules = () => apiGet<ScheduleName[]>("/schedules");
 
 export const createSchedule = (name: string) => apiPost<ScheduleName>("/schedules", { name });
 
+/** The one of a new user. In a second tab it is the same one. */
+export const createFirstSchedule = (name: string) =>
+  apiPost<ScheduleName>("/schedules", { name, first: true });
+
 /** The term a new schedule is for, like "Spring 2027". */
 export const getTerm = () => apiGet<{ name: string }>("/term");
 
@@ -21,6 +25,14 @@ export const chooseSection = (
   semester: string,
   section: string | null,
 ) => api.put(`/schedules/${scheduleId}/organizations/${orgId}/section`, { semester, section });
+
+/** Adds the courses in a screenshot, with their sections. The picture is not kept. */
+export const scanSchedule = async (id: number, jpeg: Blob) =>
+  (
+    await api.post<{ added: string[]; missing: string[] }>(`/schedules/${id}/scan`, jpeg, {
+      headers: { "Content-Type": "image/jpeg" },
+    })
+  ).data;
 
 export const renameSchedule = (id: number, name: string) =>
   apiPatch<ScheduleName>(`/schedules/${id}`, { name });

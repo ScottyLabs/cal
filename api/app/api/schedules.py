@@ -12,7 +12,7 @@ from app.models.going import (
     choose_section,
     forget_class_dates,
 )
-from app.models.models import Schedule, ScheduleOrg
+from app.models.models import Schedule, ScheduleOrg, User
 from app.models.schedule import find_schedule
 from app.models.schedule_sections import schedule_sections
 from app.utils.auth import me
@@ -51,8 +51,14 @@ def get_schedules():
 
 @schedules_bp.post("/schedules")
 def create_schedule():
+    """With `first`, only for someone who has none. Two tabs can both ask for that one."""
     db = g.db
-    schedule = Schedule(user_id=me().id, name=_name())
+    name = _name()
+    if body().get("first"):
+        db.get(User, me().id, with_for_update=True)
+        if existing := find_schedule(db, me()):
+            return jsonify({"id": existing.id, "name": existing.name})
+    schedule = Schedule(user_id=me().id, name=name)
     db.add(schedule)
     db.commit()
     return jsonify({"id": schedule.id, "name": schedule.name}), 201

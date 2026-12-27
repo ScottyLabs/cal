@@ -17,6 +17,7 @@ import CourseSearch from "./CourseSearch";
 import FollowButton from "./FollowButton";
 import { ClubLogo, CourseNumber } from "./host/HostMark";
 import Sections from "./host/Sections";
+import ScanSchedule from "./ScanSchedule";
 import Button from "./ui/Button";
 import { SearchInput } from "./ui/Field";
 import Icon from "./ui/Icon";
@@ -200,6 +201,12 @@ export default function Setup({ step }: { step: SetupStep }) {
     courses: (
       <>
         <CourseSearch autoFocus />
+        <div className="mb-4 mt-2">
+          {courses.length === 0 && (
+            <p className="mb-2 text-muted">Or add them all from a screenshot of SIO.</p>
+          )}
+          <ScanSchedule />
+        </div>
         <ul>
           {/* The one just added is next to the search box. */}
           {[...courses].reverse().map((course) => (

@@ -15,7 +15,7 @@ import {
 } from "../app/utils/api/events";
 import { getFreeTimes } from "../app/utils/api/organizations";
 import { getMyCategories } from "../app/utils/api/users";
-import { toJpeg } from "../app/utils/flyer";
+import toJpeg from "../app/utils/toJpeg";
 import type { Session } from "../app/utils/session";
 import { useDraft } from "../context/DraftContext";
 import Providers from "../app/components/frame/Providers";
@@ -25,10 +25,7 @@ vi.hoisted(() => (process.env.TZ = "America/New_York"));
 vi.mock("../app/utils/api/calendar");
 vi.mock("../app/utils/api/events");
 vi.mock("../app/utils/api/users");
-vi.mock("../app/utils/flyer", async (importOriginal) => ({
-  ...(await importOriginal<object>()),
-  toJpeg: vi.fn(),
-}));
+vi.mock("../app/utils/toJpeg");
 vi.mock("../app/utils/api/organizations", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   getFreeTimes: vi.fn(),
