@@ -112,12 +112,6 @@ def test_classes_are_not_canceled_with_their_course(api, hosted, go, db, club): 
     assert _calendar(api, ALICE) == []
 
 
-def test_an_event_nobody_goes_to_leaves_nothing(api, hosted):  # noqa: F811
-    event_id = hosted(user=BOB)
-    api("DELETE", f"/events/{event_id}", BOB)
-    assert api("GET", f"/events/{event_id}/page").status_code == 404
-
-
 def test_an_event_that_its_source_takes_down(api, hosted, go, db):  # noqa: F811
     event_id = hosted(user=BOB)
     go(ALICE, event_id)

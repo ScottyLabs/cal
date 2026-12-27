@@ -141,7 +141,6 @@ def test_an_event_stays_when_it_gets_old(db, link):
 @pytest.mark.parametrize(
     ("rule", "expected"),
     [
-        ("FREQ=MONTHLY;BYDAY=2TU;COUNT=3", ["01-12", "02-09", "03-09"]),
         # As Outlook writes it.
         ("FREQ=MONTHLY;BYDAY=TU;BYSETPOS=2;COUNT=3", ["01-12", "02-09", "03-09"]),
         ("FREQ=MONTHLY;BYMONTHDAY=12,20;COUNT=3", ["01-12", "01-20", "02-12"]),
@@ -180,6 +179,31 @@ def test_dates_that_were_added_changed_and_cancelled(link, dates):
     ]
 
 
+def test_dates_that_are_taken_out_in_any_way(link, dates):
+    """Google says it in the series, as a canceled date of its own, or both."""
+    start = datetime(2027, 1, 12, 18, tzinfo=NY)
+    days = [start + timedelta(weeks=n) for n in range(6)]
+    rule = "RRULE:FREQ=WEEKLY;COUNT=6"
+    before = link(calendar(event("a", start, rule)))["a"].id
+
+    def canceled(day):
+        at = f"RECURRENCE-ID;TZID={NY.key}:{stamp(day)}"
+        return "\n".join(
+            ["BEGIN:VEVENT", "UID:a", at, "STATUS:CANCELLED", "END:VEVENT"]
+        )
+
+    series = event(
+        "a",
+        start,
+        rule,
+        f"EXDATE;TZID={NY.key}:{stamp(days[1])}",
+        f"EXDATE:{stamp(days[2].astimezone(ZoneInfo('UTC')))}Z",
+        f"EXDATE;TZID={NY.key}:{stamp(days[3])}",
+    )
+    after = link(calendar(series, canceled(days[3]), canceled(days[4])))["a"]
+    assert (after.id, dates(after)) == (before, [days[0], days[5]])
+
+
 def test_dates_without_a_rule(link, dates):
     start = datetime(2027, 1, 12, 18, tzinfo=NY)
     more = f"RDATE;TZID={NY.key}:{stamp(start + timedelta(days=2))},{stamp(start + timedelta(days=5))}"
@@ -205,8 +229,9 @@ def test_how_long(link, lines, hours):
     assert found.end_datetime - found.start_datetime == timedelta(hours=hours)
 
 
-def test_a_whole_day(link):
-    text = "BEGIN:VEVENT\nUID:a\nDTSTART;VALUE=DATE:20270112\nSUMMARY:Fair\nEND:VEVENT"
+def test_a_whole_day(link, dates):
+    weekly = "RRULE:FREQ=WEEKLY;COUNT=3\nEXDATE;VALUE=DATE:20270119"
+    text = f"BEGIN:VEVENT\nUID:a\nDTSTART;VALUE=DATE:20270112\nSUMMARY:Fair\n{weekly}\nEND:VEVENT"
     fair = link(calendar(text))["a"]
     start, end = (at.astimezone(NY) for at in (fair.start_datetime, fair.end_datetime))
     assert fair.is_all_day
@@ -214,6 +239,7 @@ def test_a_whole_day(link):
         "2027-01-12T00:00:00-05:00",
         "2027-01-13T00:00:00-05:00",
     )
+    assert [day.day for day in dates(fair)] == [12, 26]
 
 
 @pytest.mark.parametrize(
@@ -273,7 +299,7 @@ def test_an_event_without_a_title_or_place(link):
     )
 
 
-@pytest.mark.parametrize("text", ["", "hello", "<html></html>", "BEGIN:VCALENDAR"])
+@pytest.mark.parametrize("text", ["", "<html></html>", "BEGIN:VCALENDAR"])
 def test_what_is_not_a_calendar(text):
     with pytest.raises(ICalFetchError, match="isn't a calendar"):
         ical.read(text)

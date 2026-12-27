@@ -1,13 +1,6 @@
-"""Fixtures for the API tests.
-
-Tokens are signed with an RSA key generated here and served through a fake
-JWKS, so the real verification path runs end to end without Keycloak. The
-database is an in-memory SQLite copy of the schema, so the real route and
-permission code runs without Postgres.
-"""
+"""Tokens are signed with a key made here and served through a fake JWKS, so they are really verified, without Keycloak."""
 
 import json
-import re
 import time
 from collections import Counter
 from datetime import date
@@ -18,54 +11,11 @@ import pytest
 import requests
 from cryptography.hazmat.primitives.asymmetric import rsa
 from jwt.algorithms import RSAAlgorithm
-from sqlalchemy import JSON, BigInteger, create_engine, text
-from sqlalchemy.dialects.postgresql import JSONB
-from sqlalchemy.ext.compiler import compiles
-from sqlalchemy.orm import sessionmaker
-from sqlalchemy.pool import StaticPool
-from sqlalchemy.schema import DefaultClause
-from sqlalchemy.types import ARRAY
 
-from app.models import Base
 from app.utils.auth import TokenVerifier
 from tests.api.google_fake import SITE, FakeGoogle
 
 KID = "test-kid"
-
-
-# --- SQLite stand-ins for the Postgres-only DDL ------------------------------
-
-
-@compiles(BigInteger, "sqlite")
-def _bigint_sqlite(type_, compiler, **kw):
-    return "INTEGER"  # so BIGINT primary keys autoincrement
-
-
-@compiles(JSONB, "sqlite")
-def _jsonb_sqlite(type_, compiler, **kw):
-    return "TEXT"
-
-
-for _table in Base.metadata.tables.values():
-    for _column in _table.columns:
-        if isinstance(_column.type, ARRAY):
-            _column.type = _column.type.with_variant(JSON(none_as_null=True), "sqlite")
-
-
-def _sqlite_metadata():
-    for table in Base.metadata.tables.values():
-        for col in table.columns:
-            default = col.server_default
-            if default is None:
-                continue
-            arg = str(getattr(default, "arg", ""))
-            if "now()" in arg:
-                col.server_default = DefaultClause(text("CURRENT_TIMESTAMP"))
-            elif "::" in arg:
-                col.server_default = DefaultClause(
-                    text(re.sub(r"::[\w ]+(\[\])?", "", arg))
-                )
-    return Base.metadata
 
 
 @pytest.fixture(autouse=True)
@@ -73,37 +23,17 @@ def nothing_scanned(monkeypatch):
     monkeypatch.setattr("app.api.scans._today", (date.min, Counter()))
 
 
-@pytest.fixture
-def session_factory():
-    engine = create_engine(
-        "sqlite://",
-        poolclass=StaticPool,
-        connect_args={"check_same_thread": False},
-    )
-    _sqlite_metadata().create_all(engine)
-    yield sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
-    engine.dispose()
-
-
-@pytest.fixture
-def db(session_factory):
-    """Overrides the Postgres `db` fixture, so the shared factories use SQLite."""
-    session = session_factory()
-    yield session
-    session.close()
-
-
 # --- Keys and tokens ---------------------------------------------------------
 
 
 @pytest.fixture(scope="session")
 def rsa_key():
-    return rsa.generate_private_key(public_exponent=65537, key_size=3072)
+    return rsa.generate_private_key(public_exponent=65537, key_size=2048)
 
 
 @pytest.fixture(scope="session")
 def attacker_key():
-    return rsa.generate_private_key(public_exponent=65537, key_size=3072)
+    return rsa.generate_private_key(public_exponent=65537, key_size=2048)
 
 
 @pytest.fixture(scope="session")

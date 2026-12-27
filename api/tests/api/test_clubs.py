@@ -1,10 +1,9 @@
-"""The club list and an org's own page, against Postgres because their days are campus days."""
+"""The club list and an org's own page."""
 
 from datetime import datetime, time, timedelta
 
 import pytest
 from sqlalchemy import event
-from sqlalchemy.orm import sessionmaker
 
 from app.models.models import CalendarSource, Event, Organization
 from app.utils.date import DEFAULT_TZ
@@ -13,19 +12,6 @@ DAY = timedelta(days=1)
 NOW = datetime.now(DEFAULT_TZ)
 TODAY = NOW.date()
 SATURDAY = TODAY + timedelta(days=(5 - TODAY.weekday()) % 7 or 7)
-
-
-@pytest.fixture
-def session_factory(engine):
-    with engine.connect() as connection:
-        transaction = connection.begin()
-        yield sessionmaker(
-            bind=connection,
-            autoflush=False,
-            expire_on_commit=False,
-            join_transaction_mode="create_savepoint",
-        )
-        transaction.rollback()
 
 
 @pytest.fixture

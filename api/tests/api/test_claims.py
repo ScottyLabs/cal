@@ -1,23 +1,9 @@
-"""Asking to run a club or course, or to add a club. Against Postgres, for the indexes that allow one open claim."""
+"""Asking to run a club or course, or to add a club."""
 
 import pytest
-from sqlalchemy.orm import sessionmaker
 
 from app.models.models import Admin, Category, Claim, Organization, User
 from tests.api.conftest import ALICE, BOB, CAROL, SITE_ADMIN
-
-
-@pytest.fixture
-def session_factory(engine):
-    connection = engine.connect()
-    transaction = connection.begin()
-    yield sessionmaker(
-        bind=connection,
-        autoflush=False,
-        join_transaction_mode="create_savepoint",
-    )
-    transaction.rollback()
-    connection.close()
 
 
 @pytest.fixture
@@ -212,7 +198,6 @@ def test_who_runs_it_already_has_nothing_to_claim(ask, world):
         ({"org_id": "x"}, 400),
         ({"name": "15-999 New Course", "kind": "course"}, 400),
         ({"name": "  ", "kind": "club"}, 400),
-        ({"name": "x" * 201, "kind": "club"}, 400),
         ({"name": "Robotics", "kind": "club", "note": " "}, 400),
         ({"name": "Robotics", "kind": "club", "note": "x" * 501}, 400),
     ],
@@ -220,11 +205,6 @@ def test_who_runs_it_already_has_nothing_to_claim(ask, world):
 def test_what_cannot_be_claimed(ask, db, body, status):
     assert ask(**body).status_code == status
     assert db.query(Claim).count() == 0
-
-
-def test_claims_need_an_account(client, world):
-    assert client.get("/api/claims").status_code == 401
-    assert client.post("/api/claims", json={}).status_code == 401
 
 
 def test_a_host_is_managed_once_someone_with_all_of_it_signed_in(

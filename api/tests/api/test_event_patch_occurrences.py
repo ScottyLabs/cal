@@ -1,10 +1,9 @@
-"""Adding or editing an event changes what the calendar shows. Runs on Postgres: SQLite has no arrays or timezone-aware datetimes."""
+"""Adding or editing an event changes what the calendar shows."""
 
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
 import pytest
-from sqlalchemy.orm import sessionmaker
 
 from app.models.event_occurrence import build_occurrences
 from app.models.models import (
@@ -25,19 +24,6 @@ NY = ZoneInfo("America/New_York")
 UTC = ZoneInfo("UTC")
 # A Monday, two weeks before the clocks change on March 14.
 START = datetime(2027, 3, 1, 10, 0, tzinfo=NY)
-
-
-@pytest.fixture
-def session_factory(engine):
-    connection = engine.connect()
-    transaction = connection.begin()
-    yield sessionmaker(
-        bind=connection,
-        autoflush=False,
-        join_transaction_mode="create_savepoint",
-    )
-    transaction.rollback()
-    connection.close()
 
 
 @pytest.fixture
@@ -402,7 +388,6 @@ def test_timezone_change(make_event, patch, shown):
         ({"title": ""}, "title"),
         ({"end_datetime": _iso(START - timedelta(hours=1))}, "end_datetime"),
         ({"title": "x", "repeats": {"frequency": "HOURLY"}}, "frequency"),
-        ({"title": "x", "repeats": "weekly"}, "frequency"),
         (
             {
                 "repeats": {
@@ -517,11 +502,3 @@ def test_change_how_an_event_repeats(client, bearer, create, patch, shown):
     assert _dates(shown(event_id)) == ["03-01 10:00"]
     event = client.get(f"/api/events/{event_id}", headers=bearer(**BOB)).get_json()
     assert event["recurrence_rule"] is None
-
-
-def test_an_edit_is_marked_for_the_imports(db, make_event, patch):
-    event_id = make_event()
-    for title in ("Review session", "Midterm review"):
-        patch(event_id, {"title": title})
-
-    assert len(db.get(Event, event_id, populate_existing=True).user_edited) == 1

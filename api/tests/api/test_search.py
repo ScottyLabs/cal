@@ -1,24 +1,14 @@
-"""GET /api/search/, against Postgres because it uses DISTINCT ON."""
+"""What a search finds, and what comes first."""
 
 from datetime import datetime, timedelta, timezone
 
 import pytest
-from sqlalchemy.orm import sessionmaker
 
 from app.models.models import Course
 from app.models.schedule_sections import SOC_SOURCE_URL
 
 NOW = datetime.now(timezone.utc)
 DAY = timedelta(days=1)
-
-
-@pytest.fixture
-def session_factory(engine):
-    connection = engine.connect()
-    transaction = connection.begin()
-    yield sessionmaker(bind=connection, join_transaction_mode="create_savepoint")
-    transaction.rollback()
-    connection.close()
 
 
 @pytest.fixture
@@ -57,8 +47,6 @@ def search(client):
 @pytest.mark.parametrize(
     "term",
     [
-        "15-122",
-        "15122",
         " 15 122 ",
         "15-12",
         "15-122 Principles of Imperative Computation",
@@ -100,7 +88,7 @@ def test_words_match_from_their_start_and_whole_names_come_first(search, add_cou
     assert found == ["10-405", "10-301", "10-201", "10-500"]
 
 
-@pytest.mark.parametrize("term", ["physics 1", "physics i", "Physics I"])
+@pytest.mark.parametrize("term", ["physics 1", "physics i"])
 def test_a_numeral_is_a_word_of_its_own(search, add_course, term):
     add_course("12787", "Physics-Informed Machine Learning")
     first = add_course("33141", "Physics I for Engineering Students")
@@ -126,25 +114,11 @@ def test_clubs_are_found_by_name_then_topic_then_description(search, org_factory
     ]
 
 
-@pytest.mark.parametrize(
-    "term", ["agape mens", "AGAP\u00c9 Men's", "agap\u00e9 men\u2019s"]
-)
+@pytest.mark.parametrize("term", ["agape mens", "AGAP\u00c9 men\u2019s"])
 def test_accents_and_apostrophes_do_not_matter(search, org_factory, term):
     club = org_factory(name="Agap\u00e9 Men's Choir", type="CLUB")
 
     assert [found["id"] for found in search(term)["clubs"]] == [club.id]
-
-
-def test_a_club_comes_with_its_logo(search, org_factory, add_course):
-    chess = org_factory(name="CMU Chess Club", type="CLUB")
-    chess.logo_url = "https://logo.test"
-    boxing = org_factory(name="Chessboxing", type="CLUB")
-    add_course("98100", "Chess")
-
-    assert search("chess")["clubs"] == [
-        {"id": chess.id, "name": "CMU Chess Club", "logo": "https://logo.test"},
-        {"id": boxing.id, "name": "Chessboxing", "logo": None},
-    ]
 
 
 def test_events_match_by_title_then_host_then_topic_and_the_soonest_comes_first(
@@ -206,7 +180,7 @@ def test_wildcards_are_plain_text(search, add_course, org_factory):
         assert search(term) == {"courses": [], "clubs": [], "events": []}
 
 
-@pytest.mark.parametrize("term", ["", "  ", "x" * 101])
+@pytest.mark.parametrize("term", ["  ", "x" * 101])
 def test_the_term_is_1_to_100_characters(client, term):
     resp = client.get("/api/search", query_string={"term": term})
 

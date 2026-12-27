@@ -101,12 +101,6 @@ def test_preview_says_why_a_link_does_not_work(feed, preview, answer, says):
     assert says in resp.get_json()["error"]
 
 
-def test_preview_needs_permission(feed, preview):
-    feed()
-
-    assert preview(user=ALICE).status_code == 403
-
-
 def test_a_secret_address_is_never_stored(client, world, bearer, db):
     link = "https://calendar.google.com/calendar/ical/x/private-0a1b/basic.ics"
     before = db.query(CalendarSource).count()

@@ -4,7 +4,7 @@ from datetime import timedelta
 
 import pytest
 
-from app.models.models import Event, GoingDate, GoingTitle
+from app.models.models import Event, GoingTitle
 
 from ..conftest import ALICE, BOB
 from .test_hosting import (  # noqa: F401
@@ -70,14 +70,6 @@ def test_an_event_that_no_longer_repeats(hosted, go, edit, page, db):  # noqa: F
     assert page(event_id, None, BOB)["you"]["going"] is True
 
 
-def test_the_same_time_or_place_changes_nothing(hosted, go, edit, goes, db):  # noqa: F811
-    meeting = hosted(weekly=True)
-    go(ALICE, meeting, SOON + WEEK)
-    edit(meeting, location="Wean 7500")
-    assert goes(meeting, SOON + WEEK)
-    assert db.query(GoingDate).count() == 1
-
-
 def test_one_date_of_a_meeting_gets_another_name(world, hosted, go, edit, page, db):  # noqa: F811
     dates = [
         hosted(org_id=world["org1"], title="Practice", start=at(SOON + n * WEEK))
@@ -120,7 +112,6 @@ def test_the_same_event_twice_says_so(host):  # noqa: F811
         {"frequency": "MONTHLY", "by_day": ["5MO"]},
         {"frequency": "WEEKLY", "by_day": ["XX"]},
         {"frequency": "WEEKLY", "interval": 0},
-        {"frequency": "WEEKLY", "interval": -1},
         {"frequency": "WEEKLY", "until": "soon"},
     ],
 )

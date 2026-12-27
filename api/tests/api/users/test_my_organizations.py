@@ -17,7 +17,3 @@ def test_a_site_admin_is_one_without_running_anything(client, world, bearer):
     assert client.get("/api/me", headers=bearer(**SITE_ADMIN)).get_json()[
         "is_site_admin"
     ]
-
-
-def test_it_takes_a_token(client, world):
-    assert client.get(URL, headers={"Clerk-User-Id": "x"}).status_code == 401

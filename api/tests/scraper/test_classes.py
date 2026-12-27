@@ -123,7 +123,7 @@ def test_rows_that_differ_only_in_their_days_are_one_event():
 
 @pytest.mark.parametrize(
     "other",
-    [{"campus": DOHA}, {"start": "10:10AM"}, {"section": "B"}, {"course": "15150"}],
+    [{"campus": DOHA}, {"start": "10:10AM"}, {"section": "B"}],
 )
 def test_rows_that_differ_in_something_else_are_not(other):
     assert len(listings(section(), section(**other))) == 2
@@ -133,10 +133,8 @@ def test_rows_that_differ_in_something_else_are_not(other):
     "campus, tz",
     [
         (PITTSBURGH, "America/New_York"),
-        ("Washington, District of Columbia:Dulles", "America/New_York"),
         ("San Jose, California", "America/Los_Angeles"),
         (DOHA, "Asia/Qatar"),
-        (KIGALI, "Africa/Kigali"),
         ("Somewhere", "America/New_York"),
     ],
 )

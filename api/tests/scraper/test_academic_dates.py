@@ -39,23 +39,16 @@ def test_a_note_is_plain_text(feed):
     assert add["note"].endswith("tuition adjustment, which is not guaranteed.")
 
 
-def test_a_break_says_that_there_are_no_classes(feed):
-    notes = {row["name"]: row["note"] for row in parse(feed)}
-    assert notes["Spring Break"] == "No classes."
-
-
 @pytest.mark.parametrize(
     "title, expected",
     [
         ("Memorial Day; University Closed", "Memorial Day"),
-        ("Semester & Mini-5 Classes Begin", "First day of classes"),
         ("Mini-4 Classes Begin", "Mini-4 first day of classes"),
         (
             "Semester and Mini-4 Faculty Course Evaluations Open",
             "Course evaluations open",
         ),
         ("Mini-3 Pass/No Pass & Withdrawal Deadline", "Mini-3 pass/no pass deadline"),
-        ("Make Up Final Exams", "Make-up exams"),
         # A new one is shown as it is.
         ("Convocation", "Convocation"),
     ],

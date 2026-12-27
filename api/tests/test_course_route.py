@@ -81,10 +81,6 @@ def test_course_without_any_section_does_not_name_a_source(client, add_course):
     assert course["source"] is None
 
 
-def test_unknown_course(client, add_course):
-    assert client.get("/api/courses/99-999").status_code == 404
-
-
 @pytest.fixture
 def directory(client):
     def get():

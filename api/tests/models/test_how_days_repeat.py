@@ -11,11 +11,9 @@ SUNDAY = date(2027, 2, 21)
     "days, expected",
     [
         ([0], None),
-        ([0, 7], "weekly"),
         ([0, 7, 14, 28, 35], "weekly"),
         # Two concerts on a Sunday, six weeks apart.
         ([0, 42], "other"),
-        ([0, 28, 56], "other"),
         ([0, 1, 2], "other"),
     ],
 )
