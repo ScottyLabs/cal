@@ -235,8 +235,8 @@ def put_going():
             abort(400, "day must be a date")
 
     db = g.db
-    # Two devices can save the same change at once.
-    db.get(User, me().id, with_for_update=True)
+    # Two devices can save the same change at once. Others may write what this person hears of meanwhile: they can hold the event that this waits for.
+    db.get(User, me().id, with_for_update={"key_share": True})
     schedule_id = data.get("schedule_id")
     if schedule_id is None:
         schedule, _ = current_schedule(db, me())

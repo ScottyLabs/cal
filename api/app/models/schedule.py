@@ -71,7 +71,7 @@ def current_schedule(db, user: User) -> tuple[Schedule, bool]:
         return schedule, False
     starts_to_write(db)
     # Two tabs can both ask for it.
-    db.get(User, user.id, with_for_update=True)
+    db.get(User, user.id, with_for_update={"key_share": True})
     if schedule := of_now.first():
         return schedule, False
 
