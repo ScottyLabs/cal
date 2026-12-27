@@ -200,6 +200,7 @@ def test_a_person_cannot_import_a_calendar(api, hosted, db, path):
     "fields",
     [
         {"title": "x" * 201},
+        {"title": ["x"]},
         {"description": "x" * 5001},
         {"location": None},
         {"guest_list": "yes"},
@@ -209,6 +210,7 @@ def test_a_person_cannot_import_a_calendar(api, hosted, db, path):
         {"spots": 10},
         {"signup_closes": "2027-01-01T00:00:00Z"},
         {"guest_list": True, "signup_closes": "soon"},
+        {"guest_list": True, "signup_closes": "1000-01-01T00:00:00Z"},
         {"guest_list": True, "signup_url": "https://x.test"},
         {"signup_url": "javascript:alert(1)"},
         {"signup_url": "https://x.test/" + "x" * 500},

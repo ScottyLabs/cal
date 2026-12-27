@@ -136,9 +136,13 @@ def test_placeholder_linked_by_a_parallel_first_request(
     placeholder = user_factory(email="erin@andrew.cmu.edu")
     db.commit()
 
-    @event.listens_for(db.get_bind(), "after_cursor_execute", once=True)
-    def other_request_links_first(conn, cursor, *_):
-        conn.connection.cursor().execute("UPDATE users SET oidc_sub = 'kc-erin'")
+    looked = []
+
+    @event.listens_for(db.get_bind(), "after_cursor_execute")
+    def other_request_links_first(conn, cursor, statement, *_):
+        if "FROM users" in statement and not looked:
+            looked.append(statement)
+            conn.connection.cursor().execute("UPDATE users SET oidc_sub = 'kc-erin'")
 
     resp = _me(client, bearer, sub="kc-erin", email="erin@andrew.cmu.edu")
 

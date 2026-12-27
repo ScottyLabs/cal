@@ -22,7 +22,7 @@ def test_semester_without_a_calendar_is_refused():
         (datetime.date(2026, 12, 4), "Fall 2026"),
         (datetime.date(2026, 12, 23), "Spring 2027"),
         # Past the dates in CALENDARS.
-        (datetime.date(2028, 2, 1), "Spring 2028"),
+        (datetime.date(2028, 7, 1), "Fall 2028"),
     ],
 )
 def test_upcoming_term(today, expected):

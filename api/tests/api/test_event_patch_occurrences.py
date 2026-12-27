@@ -384,6 +384,7 @@ def test_timezone_change(make_event, patch, shown):
     [
         ({"start_datetime": "tomorrow"}, "start_datetime"),
         ({"event_timezone": "Mars/Olympus"}, "event_timezone"),
+        ({"title": None}, "title"),
         ({"title": ""}, "title"),
         ({"end_datetime": _iso(START - timedelta(hours=1))}, "end_datetime"),
         ({"title": "x", "repeats": {"frequency": "HOURLY"}}, "frequency"),
