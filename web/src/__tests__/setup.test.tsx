@@ -264,6 +264,7 @@ it("goes on where it was after a reload, and ends with a welcome that is there o
       changes: [{ event_id: 7, day: "2027-01-23", going: true }],
     }),
   );
+  press("Get started");
   again.unmount();
 
   show();
@@ -309,6 +310,21 @@ it("points out a course without a section once, and lets people go on", async ()
   await heading("Add your courses");
   press("Continue anyway");
   await heading("Follow clubs");
+});
+
+it("goes back a step with the browser, and leaves no steps behind", async () => {
+  await start();
+  press("Next");
+  press("Next");
+  await heading("Connect Google Calendar");
+  window.history.back();
+  await heading("Follow clubs");
+  press("Back");
+  await heading("Add your courses");
+  press("Next");
+  press("Skip setup");
+  await isOver();
+  await waitFor(() => expect(window.history.state).toMatchObject({ setup: { before: 0 } }));
 });
 
 it("takes a double click for one, also where the button changes its words", async () => {

@@ -10,7 +10,7 @@ import { shortName } from "../utils/api/organizations";
 import { formatTimeRange } from "../utils/dateService";
 import { findOrgs, toOption } from "../utils/orgSearch";
 import { choiceOf, hasChoice, isUndecided } from "../utils/sections";
-import { type Question, type SetupStep, useSetup } from "../utils/setup";
+import { type Question, type SetupStep, useBackInSetup, useSetup } from "../utils/setup";
 import type { ClubListing, Course } from "../utils/types";
 import CourseSearch from "./CourseSearch";
 import FollowButton from "./FollowButton";
@@ -156,7 +156,8 @@ function ClubsStep() {
 }
 
 function Questions({ step }: { step: Question }) {
-  const { go } = useSetup();
+  const { go, stay, back } = useSetup();
+  useBackInSetup(stay);
   const { courses, term } = useSchedule();
   const { day } = useCalendar();
   const { isGoogleConnected } = useGcalEvents();
@@ -175,7 +176,7 @@ function Questions({ step }: { step: Question }) {
 
   // Classes that they add are no reason to stop here.
   useEffect(() => {
-    if (step !== "add") go(step);
+    if (step !== "add") stay(step);
     // oxlint-disable-next-line react-hooks/exhaustive-deps -- once it is shown
   }, []);
 
@@ -272,7 +273,7 @@ function Questions({ step }: { step: Question }) {
       )}
       <Footer of={`${step} ${isWarning}`}>
         {index > 0 && (
-          <Button variant="outline" size="lg" onClick={() => go(ORDER[index - 1]!)}>
+          <Button variant="outline" size="lg" onClick={() => back(ORDER[index - 1]!)}>
             Back
           </Button>
         )}

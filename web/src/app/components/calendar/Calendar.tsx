@@ -8,12 +8,13 @@ import { useUpdates } from "~/context/UpdatesContext";
 import "~/styles/calendar.css";
 import { useHasPanel, useIsMobile } from "../../hooks/useIsMobile";
 import { useOpen } from "../../hooks/useOpen";
-import { useRemembered } from "../../hooks/useRemembered";
+import { memory } from "../../hooks/useRemembered";
 import { dayName, formatDay, formatMonthDay, periodTitle } from "../../utils/calendarUtils";
 import { addDays, dayKey, daysFrom, fromKey, monthStart, startOfWeek } from "../../utils/days";
 import { useIsFilling, useSetup } from "../../utils/setup";
 import { onMainCampus } from "../../utils/sections";
 import { endOf, isHeldBy, isVisible, keyOf, type Session, startOf } from "../../utils/session";
+import { CALENDAR_VIEW } from "../frame/places";
 import { LoadError } from "../ui/States";
 import { DatesOfDay } from "./AcademicDates";
 import CalendarBar, { PhoneBar, type View } from "./CalendarBar";
@@ -66,6 +67,22 @@ function useDayInAddress(day: string) {
   }, [day, params]);
 }
 
+/** In the address, so that Back goes from a month to the week it came from, and from a day to its month. */
+function useView() {
+  const param = useSearchParams().get("view");
+  const view: View = param === "day" || param === "month" ? param : "week";
+  useEffect(() => {
+    memory.set(CALENDAR_VIEW, view);
+  }, [view]);
+  const setView = (next: View) => {
+    const url = new URL(window.location.href);
+    if (next === "week") url.searchParams.delete("view");
+    else url.searchParams.set("view", next);
+    window.history.pushState(null, "", url);
+  };
+  return [view, setView] as const;
+}
+
 /** The person's week, a day in order of time on phones, or a month. */
 export default function Calendar() {
   const { day: inView, goTo, host, selected } = useCalendar();
@@ -75,7 +92,7 @@ export default function Calendar() {
   const { open, close } = useOpen();
   const isPhone = useIsMobile();
   const hasPanel = useHasPanel();
-  const [chosen, setView] = useRemembered<View>("calendar.view", "week");
+  const [chosen, setView] = useView();
   const view = isPhone && chosen === "week" ? "day" : chosen;
   // Without a panel to say what is on, the day itself does.
   const isList = view === "day" && !hasPanel;

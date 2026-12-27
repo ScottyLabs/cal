@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from "react";
+import { useEffect, useRef, useSyncExternalStore } from "react";
 import { usePathname } from "next/navigation";
 import { useAuth } from "~/context/AuthContext";
 import { useSchedule } from "~/context/ScheduleContext";
@@ -50,6 +50,18 @@ function save(user: string, step: Exclude<SetupStep, "add"> | "done") {
   }, FILLING);
 }
 
+/** Kept with each entry of the history: its step, or null before someone asked for one, and how many steps are before it. */
+type Entry = { step: SetupStep | null; before: number };
+const entry = () => (window.history.state as { setup?: Entry } | null)?.setup;
+const withEntry = (setup: Entry) => ({ ...(window.history.state as object | null), setup });
+
+/** Back goes to `from`, and not out of the app. */
+function remember(from: SetupStep | null, to: SetupStep) {
+  const before = entry()?.before ?? 0;
+  window.history.replaceState(withEntry({ step: from, before }), "");
+  window.history.pushState(withEntry({ step: to, before: before + 1 }), "");
+}
+
 /** The step to show, or null for everyone who is not setting up, and a way to another step. */
 export function useSetup() {
   const user = useAuth().user?.sub ?? "";
@@ -72,17 +84,51 @@ export function useSetup() {
   if (isPlanPath(pathname)) step = null;
   if (isAdding) step = "add";
 
+  const stay = (at: SetupStep | null) => {
+    if (at === "add") add(pathname);
+    else if (isAdding) add("");
+    else if (at) save(user, at);
+  };
   const go = (next: SetupStep | "done") => {
-    if (next === "add") return add(pathname);
+    const isEnd = next === "welcome" || next === "done";
+    if (!isEnd) {
+      remember(step, next);
+      return stay(next);
+    }
+    const steps = entry()?.before ?? 0;
+    // It is over, so Back is not for its steps any more.
+    if (steps > 0) window.history.go(-steps);
     if (isAdding) return add("");
     save(user, next);
-    if ((next !== "welcome" && next !== "done") || !currentScheduleId) return;
+    if (!currentScheduleId) return;
     finishSetup(currentScheduleId).catch((error: unknown) => {
       // They are asked again the next time.
       console.error("Failed to save that setup is done", error);
     });
   };
-  return { step, go };
+  /** To the one before, as with the Back of the browser. After the trip to Google that is another page. */
+  const back = (to: SetupStep) => {
+    if (entry()?.before) window.history.back();
+    else stay(to);
+  };
+  return { step, go, stay, back };
+}
+
+/** Follows the browser back and forth while a step is shown. */
+export function useBackInSetup(stay: (at: SetupStep | null) => void) {
+  const latest = useRef(stay);
+  useEffect(() => {
+    latest.current = stay;
+  });
+  // The same listener all along: Next draws the page again in its own, and one that is added or removed by that is not called.
+  useEffect(() => {
+    const onBack = () => {
+      const at = entry();
+      if (at) latest.current(at.step);
+    };
+    window.addEventListener("popstate", onBack);
+    return () => window.removeEventListener("popstate", onBack);
+  }, []);
 }
 
 /** Whether the week of someone who just finished is filling in. */

@@ -19,7 +19,7 @@ import OpenLink from "../OpenLink";
 import GlobalSearch from "../search/GlobalSearch";
 import Icon from "../ui/Icon";
 import { Account } from "./Account";
-import { PLACES, placeOf } from "./places";
+import { hrefFrom, PLACES, placeOf } from "./places";
 import ThemeButton from "./ThemeButton";
 
 const HOUR = 3_600_000;
@@ -105,7 +105,7 @@ export default function Sidebar() {
         {PLACES.map(({ href, label, icon }) => (
           <Link
             key={href}
-            href={href}
+            href={hrefFrom(pathname, href)}
             aria-current={placeOf(pathname) === href ? "page" : undefined}
             className="flex h-[31px] items-center gap-2.5 rounded-control text-14 font-medium text-muted hover:text-ink aria-[current=page]:font-semibold aria-[current=page]:text-ink"
           >
