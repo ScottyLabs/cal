@@ -4,6 +4,7 @@ import { type ReactNode, useState } from "react";
 import { Menu, MenuButton, MenuItem as HeadlessItem } from "@headlessui/react";
 import { useTheme } from "next-themes";
 import { useAuth } from "~/context/AuthContext";
+import EmailSettings from "./EmailSettings";
 import FeedbackModal from "./FeedbackModal";
 import Icon from "./ui/Icon";
 import { buttonClass } from "./ui/Button";
@@ -40,14 +41,24 @@ type Props = {
   /** What waits for an answer of this person. */
   requests?: number;
   onHost: () => void;
+  /** Whether CMU Cal sends emails. */
+  hasEmail?: boolean;
   google: { label: string; loading: boolean; open: () => void };
   /** On a phone, which has no sidebar: the items of the schedules. The theme is then here too. */
   schedules?: ReactNode;
 };
 
-export default function UserMenu({ canManage, requests = 0, onHost, google, schedules }: Props) {
+export default function UserMenu({
+  canManage,
+  requests = 0,
+  onHost,
+  hasEmail = false,
+  google,
+  schedules,
+}: Props) {
   const { user, signOut } = useAuth();
   const [feedbackOpen, setFeedbackOpen] = useState(false);
+  const [emailOpen, setEmailOpen] = useState(false);
 
   if (!user) return null;
   const waiting = requests > 0 && `${requests} to review`;
@@ -89,6 +100,7 @@ export default function UserMenu({ canManage, requests = 0, onHost, google, sche
             </>
           )}
           {!google.loading && <MenuItem onClick={google.open}>{google.label}</MenuItem>}
+          {hasEmail && <MenuItem onClick={() => setEmailOpen(true)}>Email</MenuItem>}
           <MenuItem onClick={onHost}>Host an event</MenuItem>
           {schedules ? (
             <MenuItem href="/focus">Focus</MenuItem>
@@ -112,6 +124,7 @@ export default function UserMenu({ canManage, requests = 0, onHost, google, sche
           <MenuItem onClick={() => void signOut()}>Sign out</MenuItem>
         </div>
       </MenuItems>
+      {emailOpen && <EmailSettings onClose={() => setEmailOpen(false)} />}
       {feedbackOpen && <FeedbackModal onClose={() => setFeedbackOpen(false)} />}
     </Menu>
   );

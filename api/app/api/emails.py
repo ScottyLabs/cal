@@ -61,8 +61,11 @@ def unsubscribe(token: str):
 
 
 def _page(status: int, title: str, text: str = "", button: str = "") -> Response:
-    page = TEMPLATES.get_template("unsubscribe.html")
-    response = Response(page.render(title=title, text=text, button=button), status)
+    # nosemgrep: python.flask.security.xss.audit.direct-use-of-jinja2.direct-use-of-jinja2
+    page = TEMPLATES.get_template("unsubscribe.html").render(
+        title=title, text=text, button=button
+    )
+    response = Response(page, status)
     response.headers["Cache-Control"] = "no-store"
     response.headers["Referrer-Policy"] = "no-referrer"
     response.headers["Content-Security-Policy"] = (

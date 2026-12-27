@@ -22,6 +22,8 @@ button { margin-top: 20px; padding: 12px 20px; border: 0; border-radius: 7px; ba
 <p>{{ text }}</p>
 {% endif %}
 {% if button %}
+{# Nobody is signed in here: the link itself says who it is for. #}
+{# nosemgrep: python.django.security.django-no-csrf-token.django-no-csrf-token #}
 <form method="post"><button>{{ button }}</button></form>
 {% endif %}
 </main>

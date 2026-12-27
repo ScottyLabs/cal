@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { useRouter } from "next/navigation";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "../app/utils/api/api";
@@ -77,7 +77,7 @@ function Page() {
       <button onClick={() => start(social)}>Host for Social</button>
       <button onClick={() => place({ start: at(14, 18), end: at(14, 19.5) })}>Drag Thursday</button>
       <button onClick={() => place({ start: at(15, 20), end: at(15, 21) })}>Drag Friday</button>
-      <button onClick={() => void edit(1)}>Edit GBM</button>
+      <button onClick={() => void edit(1, "2027-01-14")}>Edit GBM</button>
       <OpenLink to={{ kind: "club", id: 9 }}>Another club</OpenLink>
       <output data-testid="block">
         {block && `${block.title || "New event"} ${block.start.toString().slice(0, 21)}`}
@@ -120,6 +120,13 @@ async function edit(changes: Partial<EventType> = {}) {
   vi.mocked(fetchEvent).mockResolvedValue({ ...gbm, ...changes });
   await open("Edit GBM");
   await screen.findByRole("button", { name: "Save" });
+}
+
+/** Of an event that repeats. */
+async function saveLater() {
+  click("Save");
+  fireEvent.click(await screen.findByRole("button", { name: /^This and all later dates/ }));
+  await waitFor(() => expect(updateEvent).toHaveBeenCalled());
 }
 
 const PICTURE = "data:image/jpeg;paper=1b3a2f;base64,AAAA";
@@ -511,14 +518,12 @@ describe("an event that is there", () => {
     expect(updated()).toEqual({ title: "Hackathon" });
   });
 
-  it("says that a change is for every date, and moves the days it is on", async () => {
+  it("moves the days that it is on", async () => {
     await edit({ recurrence_rule: onThursdays });
-    expect(screen.getByText(/every date/)).toBeInTheDocument();
     click(/^Thursday, January 14/);
     type("Date", "2027-01-15");
     expect(screen.getByText("Every Friday until Apr 30")).toBeInTheDocument();
-    click("Save");
-    await waitFor(() => expect(updateEvent).toHaveBeenCalled());
+    await saveLater();
     expect(updated().repeats).toEqual({ ...weekly, by_day: ["FR"] });
   });
 
@@ -527,8 +532,7 @@ describe("an event that is there", () => {
     expect(screen.getByText("Every Thursday")).toBeInTheDocument();
     click(/^Thursday, January 14/);
     type("Start time", "19:00");
-    click("Save");
-    await waitFor(() => expect(updateEvent).toHaveBeenCalled());
+    await saveLater();
     expect(updated().repeats).toEqual({ ...weekly, until: null });
   });
 
@@ -544,9 +548,8 @@ describe("an event that is there", () => {
   it("stops repeating", async () => {
     await edit({ recurrence_rule: onThursdays });
     toggle("Repeat weekly");
-    expect(screen.getByText("Only the first date will be kept.")).toBeInTheDocument();
-    click("Save");
-    await waitFor(() => expect(updateEvent).toHaveBeenCalled());
+    expect(screen.getByText("Later dates will be removed.")).toBeInTheDocument();
+    await saveLater();
     expect(updated().repeats).toBeNull();
   });
 
@@ -555,8 +558,7 @@ describe("an event that is there", () => {
     expect(screen.queryByRole("switch", { name: /every|repeats/i })).not.toBeInTheDocument();
     click(/^Thursday, January 14/);
     type("Start time", "19:00");
-    click("Save");
-    await waitFor(() => expect(updateEvent).toHaveBeenCalled());
+    await saveLater();
     expect(updated()).not.toHaveProperty("repeats");
   });
 
@@ -573,11 +575,193 @@ describe("an event that is there", () => {
     vi.mocked(deleteEvent).mockResolvedValue(undefined);
     await edit();
     click("Delete event");
-    fireEvent.click(await screen.findByRole("button", { name: "Delete" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Delete GBM?" }));
+    expect(dialog.getByText(/It will be removed/)).toBeInTheDocument();
+    expect(dialog.queryByRole("textbox")).not.toBeInTheDocument();
+    fireEvent.click(dialog.getByRole("button", { name: "Delete event" }));
     await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/"));
-    expect(deleteEvent).toHaveBeenCalledWith(1);
+    expect(deleteEvent).toHaveBeenCalledWith(1, {});
     // The form around the dialog does not save what is gone.
     expect(updateEvent).not.toHaveBeenCalled();
+  });
+});
+
+describe("one date of a series", () => {
+  const told = { tells: { date: 40, later: 40 }, has_email: true };
+  const LATER = { from: "2027-01-14", only: false };
+  const dialog = async (name: string) => within(await screen.findByRole("dialog", { name }));
+  const choices = async () =>
+    (await dialog("Save changes to"))
+      .getAllByRole("button")
+      .filter((one) => /^(Only|This)/.test(one.textContent))
+      .map((one) => one.textContent);
+  const write = (message: string) =>
+    fireEvent.change(screen.getByRole("textbox", { name: /message/i }), {
+      target: { value: message },
+    });
+
+  it("is what the form is about, and says so", async () => {
+    await edit({ recurrence_rule: onThursdays });
+    expect(fetchEvent).toHaveBeenCalledWith(1, "2027-01-14");
+    expect(screen.getByText("You're editing Thursday, January 14.")).toBeInTheDocument();
+    cleanup();
+    await edit();
+    expect(screen.queryByText(/You're editing/)).not.toBeInTheDocument();
+  });
+
+  it("changes alone, with a message to those who go", async () => {
+    await edit({ recurrence_rule: onThursdays, ...told });
+    click(/^Thursday, January 14/);
+    type("Start time", "20:00");
+    click("Save");
+    expect(await choices()).toEqual([
+      "Only Thursday, January 148 PM instead of 6 PM",
+      "This and all later datesThursdays at 8 PM",
+    ]);
+    expect(updateEvent).not.toHaveBeenCalled();
+    expect(screen.getByLabelText("Tells 40 people. Add a message:")).toBeInTheDocument();
+    write("The kitchen opens later. ");
+    click(/^Only Thursday/);
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/events/1?day=2027-01-14"));
+    expect(updated()).toEqual({
+      start_datetime: "2027-01-15T01:00:00.000Z",
+      end_datetime: "2027-01-15T02:00:00.000Z",
+      dates: { from: "2027-01-14", only: true },
+      message: "The kitchen opens later.",
+    });
+  });
+
+  it("changes with all later ones, which are another event from then on", async () => {
+    vi.mocked(updateEvent).mockResolvedValue({ ...gbm, id: 8 });
+    await edit({ recurrence_rule: onThursdays });
+    type("Event name", "Hackathon");
+    type("Location", "Rangos");
+    click("Save");
+    expect(await choices()).toEqual([
+      "Only Thursday, January 14Rangos instead of DH 1212, Named Hackathon",
+      "This and all later datesRangos instead of DH 1212, Named Hackathon",
+    ]);
+    // Nobody goes, so there is nobody to tell.
+    expect(screen.queryByRole("textbox", { name: /message/i })).not.toBeInTheDocument();
+    click(/^This and all later/);
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/events/8?day=2027-01-14"));
+    expect(updated()).toEqual({ title: "Hackathon", location: "Rangos", dates: LATER });
+  });
+
+  it("says for each choice how many hear of it, when that is not the same", async () => {
+    await edit({ recurrence_rule: onThursdays, tells: { date: 1, later: 12 }, has_email: true });
+    type("Location", "Rangos");
+    click("Save");
+    expect(await choices()).toEqual([
+      "Only Thursday, January 14Rangos instead of DH 1212. Tells 1 person.",
+      "This and all later datesRangos instead of DH 1212. Tells 12 people.",
+    ]);
+    expect(screen.getByLabelText("Add a message:")).toBeInTheDocument();
+  });
+
+  it("does not promise an email when there is none", async () => {
+    await edit({ recurrence_rule: onThursdays, ...told, has_email: false });
+    type("Location", "Rangos");
+    click("Save");
+    expect(
+      await screen.findByLabelText("40 people will see it on their calendar. Add a message:"),
+    ).toBeInTheDocument();
+  });
+
+  it("does not ask for a message when nobody hears of the change", async () => {
+    await edit({ recurrence_rule: onThursdays, ...told });
+    type("Description", "Bring a friend");
+    click("Save");
+    expect((await choices())[0]).toBe("Only Thursday, January 14New description");
+    expect(screen.queryByRole("textbox", { name: /message/i })).not.toBeInTheDocument();
+  });
+
+  it("cannot have a repeat or sign-up of its own", async () => {
+    await edit({ recurrence_rule: onThursdays });
+    type("Location", "Rangos");
+    click(/^Who can come/);
+    toggle(/^Only people with the link/);
+    click("Save");
+    await choices();
+    expect(screen.getByRole("button", { name: /^Only Thursday/ })).toBeDisabled();
+    click(/^This and all later/);
+    await waitFor(() => expect(updateEvent).toHaveBeenCalled());
+    expect(updated()).toEqual({ location: "Rangos", is_listed: false, dates: LATER });
+  });
+
+  it("keeps the form when I change my mind, or when it fails", async () => {
+    vi.mocked(updateEvent).mockRejectedValue(refuse(409, "The event is already on that day"));
+    await edit({ recurrence_rule: onThursdays });
+    type("Location", "Rangos");
+    click("Save");
+    fireEvent.click((await dialog("Save changes to")).getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(updateEvent).not.toHaveBeenCalled();
+    click("Save");
+    fireEvent.click(await screen.findByRole("button", { name: /^Only Thursday/ }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(/already on that day/);
+    expect(field("Location")).toHaveValue("Rangos");
+  });
+
+  it("is asked about for an event with one date only when people hear of it", async () => {
+    await edit(told);
+    click(/^Thursday, January 14/);
+    type("Date", "2027-01-15");
+    click("Save");
+    const shown = await dialog("Save changes?");
+    expect(shown.getByText("Fri, Jan 15 instead of Thu, Jan 14")).toBeInTheDocument();
+    write("Sorry");
+    fireEvent.click(shown.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(updateEvent).toHaveBeenCalled());
+    expect(updated()).toMatchObject({ message: "Sorry" });
+    expect(updated()).not.toHaveProperty("dates");
+  });
+
+  it.each<[string, Partial<EventType>, () => void]>([
+    ["nobody goes", {}, () => type("Location", "Rangos")],
+    ["it only has another name", told, () => type("Event name", "Hackathon")],
+  ])("is not asked about when %s", async (_, more, change) => {
+    await edit(more);
+    change();
+    click("Save");
+    await waitFor(() => expect(updateEvent).toHaveBeenCalled());
+    expect(updated()).not.toHaveProperty("message");
+  });
+
+  it("is canceled, and those who go are told", async () => {
+    vi.mocked(deleteEvent).mockResolvedValue(undefined);
+    const tells = { date: 0, later: 12 };
+    await edit({ recurrence_rule: onThursdays, tells, has_email: true, guest_list: true });
+    click("Cancel event");
+    // Nobody goes to this one.
+    const shown = await dialog("Delete GBM?");
+    expect(shown.getByRole("radio", { name: "Only Thursday, January 14" })).toBeChecked();
+    expect(shown.getByText(/It will be removed/)).toBeInTheDocument();
+
+    choose("This and all later dates");
+    const canceling = await dialog("Cancel GBM?");
+    expect(
+      canceling.getByText(
+        "12 people are signed up. They get an email, and see it crossed out on their calendar.",
+      ),
+    ).toBeInTheDocument();
+    write("No food");
+    fireEvent.click(canceling.getByRole("button", { name: "Cancel event" }));
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/"));
+    expect(deleteEvent).toHaveBeenCalledWith(1, { dates: LATER, message: "No food" });
+  });
+
+  it("stays when I keep it", async () => {
+    await edit({ tells: { date: 1, later: 1 }, has_email: false });
+    click("Cancel event");
+    const shown = await dialog("Cancel GBM?");
+    expect(
+      shown.getByText("1 person is going. They see it crossed out on their calendar."),
+    ).toBeInTheDocument();
+    expect(shown.queryByRole("radio")).not.toBeInTheDocument();
+    fireEvent.click(shown.getByRole("button", { name: "Keep event" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(deleteEvent).not.toHaveBeenCalled();
   });
 });
 
@@ -739,8 +923,11 @@ describe("who can come", () => {
     expect(screen.queryByLabelText("Last day to sign up")).not.toBeInTheDocument();
     click("Save");
     await waitFor(() => expect(updateEvent).toHaveBeenCalled());
-    // The API keeps it for the first date.
-    expect(updated()).toEqual({ signup_closes: "2027-01-11T22:00:00.000Z" });
+    // It is the same for every date, so nothing is asked. The API works it out from this one.
+    expect(updated()).toEqual({
+      signup_closes: "2027-01-11T22:00:00.000Z",
+      dates: { from: "2027-01-14", only: false },
+    });
   });
 
   it("moves the last day along with the event", async () => {

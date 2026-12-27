@@ -1,0 +1,101 @@
+import { formatDay, formatLongDay, formatStart } from "./calendarUtils";
+import { fromKey } from "./days";
+import type { Draft } from "./draft";
+import { DAYS, describeRepeat } from "./recurrence";
+
+/** Which dates of an event a change is for: `from` that day (YYYY-MM-DD), and `only` that one or all later ones too. */
+export type Dates = { from: string; only: boolean };
+
+const isSame = (one: unknown, other: unknown) => JSON.stringify(one) === JSON.stringify(other);
+
+/** What changes, seen from the people who go. */
+export function changesOf(draft: Draft, first: Draft) {
+  const { when } = draft;
+  const isOnAnotherDay = when.startDate !== first.when.startDate;
+  const isAtAnotherTime = isOnAnotherDay || when.startTime !== first.when.startTime;
+  const isElsewhere = draft.location.trim() !== first.location.trim();
+  // The days of a week that it repeats on move along with its date.
+  const patternOf = ({ repeat }: Draft) =>
+    repeat && isOnAnotherDay ? { ...repeat, custom: { ...repeat.custom, days: [] } } : repeat;
+  const repeats = !isSame(patternOf(draft), patternOf(first));
+  // The same for every date: who can come, the poster and the host.
+  const settings = (one: Draft) => {
+    const { signUp, spots, closes, signUpLink, isListed, poster, picture, category } = one;
+    return [signUp, spots, closes, signUpLink, isListed, poster, picture, category?.id];
+  };
+  const isAnotherKind = when.allDay !== first.when.allDay || draft.timeZone !== first.timeZone;
+  return {
+    /** Whether one date can have all of it, and the others not. */
+    fitsOneDate: !repeats && !isAnotherKind && isSame(settings(draft), settings(first)),
+    /** Whether it makes a difference which dates it is for. */
+    isOfDates:
+      repeats ||
+      isAnotherKind ||
+      isElsewhere ||
+      !isSame(when, first.when) ||
+      draft.title.trim() !== first.title.trim() ||
+      draft.description.trim() !== first.description.trim(),
+    /** Whether those who go get to know: it starts at another time or place, or some dates are gone. */
+    isNews:
+      isAtAnotherTime ||
+      isElsewhere ||
+      isAnotherKind ||
+      (repeats && first.repeat?.choice !== "none"),
+  };
+}
+
+const timeOf = (date: string, time: string) => formatStart(new Date(`${date}T${time}`));
+
+/** "8 PM instead of 7 PM" */
+export function describeChange(draft: Draft, first: Draft) {
+  const [now, before] = [draft.when, first.when];
+  const isOnAnotherDay = now.startDate !== before.startDate;
+  const isAtAnotherTime = !now.allDay && !before.allDay && now.startTime !== before.startTime;
+  const nameOf = ({ startDate, startTime }: typeof now) =>
+    [
+      isOnAnotherDay && formatDay(fromKey(startDate)),
+      isAtAnotherTime && timeOf(startDate, startTime),
+    ]
+      .filter(Boolean)
+      .join(", ");
+  const place = draft.location.trim();
+  const parts: string[] = [];
+  if (isOnAnotherDay || isAtAnotherTime) parts.push(`${nameOf(now)} instead of ${nameOf(before)}`);
+  else if (now.allDay !== before.allDay) parts.push(now.allDay ? "All day" : "No longer all day");
+  else if (!now.allDay && now.endTime !== before.endTime) {
+    parts.push(
+      `Until ${timeOf(now.endDate, now.endTime)} instead of ${timeOf(before.endDate, before.endTime)}`,
+    );
+  } else if (now.endDate !== before.endDate) {
+    parts.push(`Until ${formatDay(fromKey(now.endDate))}`);
+  }
+  if (place !== first.location.trim()) {
+    parts.push(
+      [place || "Location TBA", first.location.trim()].filter(Boolean).join(" instead of "),
+    );
+  }
+  if (draft.title.trim() !== first.title.trim()) parts.push(`Named ${draft.title.trim()}`);
+  if (draft.description.trim() !== first.description.trim()) parts.push("New description");
+  return parts.join(", ");
+}
+
+/** "Fridays at 8 PM", or when it stays at its time the same as for one date. */
+export function describeLater(draft: Draft, first: Draft) {
+  const { when, repeat } = draft;
+  if (repeat?.choice === "none") return "No later dates";
+  const isSameTime =
+    when.startDate === first.when.startDate && when.startTime === first.when.startTime;
+  if (!repeat || (isSameTime && isSame(repeat, first.repeat))) return describeChange(draft, first);
+  const time = when.allDay ? "" : timeOf(when.startDate, when.startTime);
+  if (repeat.choice === "weekly" && isSame(repeat.until, first.repeat?.until)) {
+    const days = `${DAYS[fromKey(when.startDate).getDay()]}s`;
+    return time ? `${days} at ${time}` : days;
+  }
+  return [describeRepeat(repeat, when.startDate), time].filter(Boolean).join(", ");
+}
+
+/** "Only Friday, January 22" */
+export const onlyOn = (day: string) => `Only ${formatLongDay(fromKey(day))}`;
+
+/** "40 people" */
+export const people = (count: number) => (count === 1 ? "1 person" : `${count} people`);

@@ -32,7 +32,7 @@ function HostActions({ event: { session } }: { event: EventData }) {
         variant="outline"
         size="lg"
         className={BESIDE}
-        onClick={() => void edit(session.event_id)}
+        onClick={() => void edit(session.event_id, session.day)}
       >
         Edit
       </Button>
@@ -61,7 +61,11 @@ function Links({ event: { session, page, isHosting }, size }: Props) {
         </button>
       )}
       {page.can_edit && !isHosting && (
-        <button type="button" className={LINK} onClick={() => void edit(session.event_id)}>
+        <button
+          type="button"
+          className={LINK}
+          onClick={() => void edit(session.event_id, session.day)}
+        >
           Edit
         </button>
       )}

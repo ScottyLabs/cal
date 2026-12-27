@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { ThemeProvider } from "next-themes";
-import { beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import UserMenu from "../app/components/UserMenu";
 import { api } from "../app/utils/api/api";
@@ -110,4 +110,54 @@ it("says how many people wait for an answer", async () => {
   expect(
     await screen.findByRole("menuitem", { name: /^Manage clubs and courses.*2 to review/ }),
   ).toHaveAttribute("href", "/manager");
+});
+
+describe("which emails I get", () => {
+  const mine = { reminders: false, week: false, counts: true, is_on: true };
+  const get = vi.spyOn(api, "get");
+  const patch = vi.spyOn(api, "patch");
+  const reminders = () => screen.findByRole("switch", { name: /^Tomorrow's events/ });
+
+  function open(hasEmail: boolean) {
+    render(
+      <ThemeProvider attribute="class">
+        <ToastProvider>
+          <UserMenu canManage={false} onHost={vi.fn()} google={google} hasEmail={hasEmail} />
+        </ToastProvider>
+      </ThemeProvider>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Account" }));
+  }
+
+  beforeEach(() => {
+    get.mockReset().mockResolvedValue({ data: mine });
+    patch.mockReset();
+  });
+
+  it("is not there to choose while no emails are sent", async () => {
+    open(false);
+    await screen.findByRole("menuitem", { name: "Sign out" });
+    expect(screen.queryByRole("menuitem", { name: "Email" })).not.toBeInTheDocument();
+  });
+
+  it("is saved at once", async () => {
+    patch.mockResolvedValue({ data: { ...mine, reminders: true } });
+    open(true);
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Email" }));
+    expect(await reminders()).toHaveAttribute("aria-checked", "false");
+    // The weekly one does not exist yet.
+    expect(screen.getAllByRole("switch")).toHaveLength(2);
+    fireEvent.click(await reminders());
+    expect(await reminders()).toHaveAttribute("aria-checked", "true");
+    expect(patch).toHaveBeenCalledWith("/me/emails", { reminders: true });
+  });
+
+  it("is as before when it could not be saved", async () => {
+    patch.mockRejectedValue(new Error("Network Error"));
+    open(true);
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Email" }));
+    fireEvent.click(await reminders());
+    expect(await screen.findByRole("alert")).toHaveTextContent("Couldn't save your change.");
+    expect(await reminders()).toHaveAttribute("aria-checked", "false");
+  });
 });

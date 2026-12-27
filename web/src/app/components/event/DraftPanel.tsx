@@ -9,7 +9,9 @@ import { useSchedule } from "~/context/ScheduleContext";
 import { useToast } from "~/context/ToastContext";
 import type { EventType } from "../../types/EventType";
 import { ApiError } from "../../utils/api/api";
-import { createEvent, deleteEvent, savePicture, updateEvent } from "../../utils/api/events";
+import { createEvent, savePicture, updateEvent } from "../../utils/api/events";
+import { formatLongDay } from "../../utils/calendarUtils";
+import type { Dates } from "../../utils/dates";
 import { fromKey } from "../../utils/days";
 import { sourceOf } from "../../utils/event";
 import {
@@ -20,23 +22,25 @@ import {
   posterOf,
   toCreate,
   toUpdate,
+  toUpdateOne,
 } from "../../utils/draft";
 import { pathOf } from "../../utils/open";
 import { anotherPoster } from "../../utils/poster";
-import FormModal from "../FormModal";
 import PlaceField from "../place/PlaceField";
 import Button from "../ui/Button";
 import { MAIN } from "./Answer";
+import CancelEvent from "./CancelEvent";
 import DraftFollowers from "./DraftFollowers";
 import DraftHosts, { CategoryChoice, HostName } from "./DraftHosts";
 import DraftOptions from "./DraftOptions";
 import DraftWhen from "./DraftWhen";
 import DraftWho from "./DraftWho";
-import { LINK } from "./Host";
 import Poster from "./Poster";
 import PosterMark from "./PosterMark";
+import SaveDates, { hasToAsk } from "./SaveDates";
 import UploadPoster from "./UploadPoster";
 
+const TAKEN = "This event is already on that day. Choose another one.";
 const EXISTS = "This event already exists, with the same name, time and location.";
 
 /** The API says no to these for a reason that the person can do something about. */
@@ -57,43 +61,6 @@ function hostOf(draft: Draft, event?: EventType): Host | undefined {
   }
 }
 
-function DeleteEvent({ event }: { event: EventType }) {
-  const [isAsking, setIsAsking] = useState(false);
-  const { done } = useDraft();
-  const { refresh } = useCalendar();
-  const router = useRouter();
-  return (
-    <p className="mt-4">
-      <button type="button" className={`${LINK} max-md:h-9`} onClick={() => setIsAsking(true)}>
-        Delete event
-      </button>
-      {isAsking && (
-        <FormModal
-          title={`Delete ${event.title}?`}
-          submit="Delete"
-          danger
-          onFail={() => "Couldn't delete the event. Try again."}
-          onClose={() => setIsAsking(false)}
-          onSubmit={async () => {
-            await deleteEvent(event.id);
-            done();
-            refresh();
-            router.replace("/");
-          }}
-        >
-          <p>
-            {event.recurrence_rule && "This deletes every date, including past ones. "}
-            It will be removed from everyone's calendar. This can't be undone.
-          </p>
-          {sourceOf(event) && (
-            <p>{`This event comes from ${sourceOf(event)}. Delete it there too, or it will come back.`}</p>
-          )}
-        </FormModal>
-      )}
-    </p>
-  );
-}
-
 type FormProps = { draft: Draft; first: Draft; event?: EventType };
 
 function DraftForm({ draft, first, event }: FormProps) {
@@ -104,6 +71,7 @@ function DraftForm({ draft, first, event }: FormProps) {
   const router = useRouter();
   const form = useRef<HTMLFormElement>(null);
   const [showErrors, setShowErrors] = useState(false);
+  const [isAsking, setIsAsking] = useState(false);
   const [status, setStatus] = useState<"writing" | "saving" | { problem: string }>("writing");
 
   const isNew = !event;
@@ -119,17 +87,34 @@ function DraftForm({ draft, first, event }: FormProps) {
     if (startDate >= "2000") goTo(fromKey(startDate));
   }, [startDate, goTo]);
 
-  const save = async (e: FormEvent) => {
+  const submit = (e: FormEvent) => {
     e.preventDefault();
     if (Object.values(errors).some(Boolean)) {
       flushSync(() => setShowErrors(true));
       form.current?.querySelector<HTMLElement>("[aria-invalid]")?.focus();
       return;
     }
+    if (event && hasToAsk(draft, first, event)) setIsAsking(true);
+    // What is the same for every date of a series is still measured from the one that is edited.
+    else void save("", event?.day ? { from: event.day, only: false } : undefined);
+  };
+
+  /** Gives the id of the event that was edited, or of the one that goes on from there. */
+  const update = async ({ id }: EventType, message: string, dates?: Dates) => {
+    const changes = dates?.only ? toUpdateOne(draft, first) : toUpdate(draft, first);
+    const said = message.trim();
+    return (
+      await updateEvent(id, { ...changes, ...(dates && { dates }), ...(said && { message: said }) })
+    ).id;
+  };
+
+  const save = async (message: string, dates?: Dates) => {
+    setIsAsking(false);
     setStatus("saving");
     try {
-      const id = event?.id ?? (await createEvent(toCreate(draft))).event_id;
-      if (event) await updateEvent(id, toUpdate(draft, first));
+      const id = event
+        ? await update(event, message, dates)
+        : (await createEvent(toCreate(draft))).event_id;
       if ((draft.picture ?? null) !== (first.picture ?? null)) {
         // The event itself is saved by now.
         await savePicture(id, draft.picture ?? null).catch((error) => {
@@ -146,7 +131,9 @@ function DraftForm({ draft, first, event }: FormProps) {
     } catch (error) {
       console.error("Failed to save the event", error);
       const { status: code = 0, answer } = error instanceof ApiError ? error : new ApiError();
-      const reason = answer?.error?.includes("already exists") ? EXISTS : REASONS[code];
+      let reason = REASONS[code];
+      if (answer?.error?.includes("already exists")) reason = EXISTS;
+      if (answer?.error?.includes("already on that day")) reason = TAKEN;
       const again = `Couldn't ${isNew ? "publish" : "save"} the event. Try again.`;
       setStatus({ problem: reason ?? again });
     }
@@ -160,7 +147,7 @@ function DraftForm({ draft, first, event }: FormProps) {
   );
 
   return (
-    <form ref={form} noValidate className="pt-1" onSubmit={(e) => void save(e)}>
+    <form ref={form} noValidate className="pt-1" onSubmit={submit}>
       <div className="flex items-end gap-3.5">
         <div className="w-[190px] min-w-0 max-md:w-[150px]">
           <Poster
@@ -219,7 +206,9 @@ function DraftForm({ draft, first, event }: FormProps) {
           </>
         )
       )}
-      {event?.recurrence_rule && <p className="mt-2 text-muted">Changes apply to every date.</p>}
+      {event?.day && (
+        <p className="mt-2 text-muted">You're editing {formatLongDay(fromKey(event.day))}.</p>
+      )}
       {event && source && (
         <p className="mt-2 text-muted">
           {`This event comes from ${source}. After you change it here, it no longer updates from there.`}
@@ -266,7 +255,16 @@ function DraftForm({ draft, first, event }: FormProps) {
           {status.problem}
         </p>
       )}
-      {event && <DeleteEvent event={event} />}
+      {event && <CancelEvent event={event} />}
+      {event && isAsking && (
+        <SaveDates
+          draft={draft}
+          first={first}
+          event={event}
+          onSave={(message, dates) => void save(message, dates)}
+          onClose={() => setIsAsking(false)}
+        />
+      )}
     </form>
   );
 }
@@ -275,5 +273,6 @@ function DraftForm({ draft, first, event }: FormProps) {
 export default function DraftPanel() {
   const { writing } = useDraft();
   if (!writing) return null;
-  return <DraftForm key={writing.event?.id ?? "new"} {...writing} />;
+  const { id, day } = writing.event ?? {};
+  return <DraftForm key={id ? `${id}/${day}` : "new"} {...writing} />;
 }

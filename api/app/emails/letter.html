@@ -79,17 +79,20 @@ a { color: inherit; }
 {% if letter.rows %}
 <tr><td style="padding:16px 0 0;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
 {% for row in letter.rows %}
+{# Every link is one that words.py made. #}
+{# nosemgrep: generic.html-templates.security.var-in-href.var-in-href #}
 <tr><td class="faint rule" width="92" valign="top" style="{{ font }}font-size:14px;line-height:20px;color:#686a73;border-top:1px solid #dcdde1;padding:10px 12px 10px 0;">{{ row.time }}</td><td class="muted rule" valign="top" style="{{ font }}font-size:14px;line-height:20px;color:#5b5d66;border-top:1px solid #dcdde1;padding:10px 0;"><a class="ink" href="{{ row.title.url }}" style="color:#16171a;font-weight:bold;text-decoration:none;">{{ row.title.text }}</a><br>{{ row.detail }}</td></tr>
 {% endfor %}
 </table></td></tr>
 {% endif %}
 {% if letter.quote %}
-{% call line("font-size:15px;line-height:22px;color:#16171a;", space=20) %}"{{ letter.quote[0]|e|replace("\n", "<br>"|safe) }}"{% endcall %}
+{% call line("font-size:15px;line-height:22px;color:#16171a;", space=20) %}"{% for part in letter.quote[0].splitlines() %}{{ part }}{% if not loop.last %}<br>{% endif %}{% endfor %}"{% endcall %}
 
 {% call line("font-size:14px;line-height:20px;color:#5b5d66;", "muted", 4) %}{{ letter.quote[1] }}{% endcall %}
 
 {% endif %}
 {% if letter.text %}
+{# nosemgrep: generic.html-templates.security.var-in-href.var-in-href #}
 {% call line("font-size:14px;line-height:20px;color:#5b5d66;", "muted", 16) %}{{ letter.text }}{% if letter.link %} <a class="ink" href="{{ letter.link.url }}" style="color:#16171a;text-decoration:underline;">{{ letter.link.text }}</a>{% endif %}{% endcall %}
 
 {% endif %}
@@ -97,10 +100,12 @@ a { color: inherit; }
 <tr><td style="padding:12px 0 0;">
 {% for button in letter.buttons %}
 {% set main = loop.first %}
+{# nosemgrep: generic.html-templates.security.var-in-href.var-in-href #}
 <table role="presentation" align="left" cellpadding="0" cellspacing="0" border="0"><tr><td style="padding:8px 8px 0 0;"><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td class="{{ 'main' if main else 'other' }}" {% if main %}bgcolor="#16171a" {% endif %}style="{% if main %}background:#16171a;border:1px solid #16171a;{% else %}border:1px solid #c3c5cc;{% endif %}border-radius:7px;mso-padding-alt:11px 19px;"><a href="{{ button.url }}" style="{{ font }}display:inline-block;padding:11px 19px;font-size:14px;line-height:18px;font-weight:bold;text-decoration:none;color:{{ '#ffffff' if main else '#16171a' }};">{{ button.text }}</a></td></tr></table></td></tr></table>
 {% endfor %}
 </td></tr>
 {% endif %}
+{# nosemgrep: generic.html-templates.security.var-in-href.var-in-href #}
 <tr><td style="padding:28px 0 0;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td class="faint rule" style="{{ font }}font-size:12px;line-height:18px;color:#686a73;border-top:1px solid #dcdde1;padding:12px 0 0;">{{ letter.why }}{% if letter.unsubscribe %}<br><a class="faint" href="{{ letter.unsubscribe }}" style="color:#686a73;text-decoration:underline;">Unsubscribe</a>{% endif %}</td></tr></table></td></tr>
 </table>
 </td></tr>

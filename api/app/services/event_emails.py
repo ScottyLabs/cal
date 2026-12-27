@@ -5,7 +5,7 @@ from collections import Counter
 from collections.abc import Iterable
 from datetime import date, datetime, timedelta, timezone
 
-from sqlalchemy import delete, exists, or_, select, tuple_
+from sqlalchemy import delete, exists, func, or_, select, tuple_
 from sqlalchemy.orm import Session
 
 from app.emails.letter import Letter, Link, Picture
@@ -594,10 +594,10 @@ def _canceled(row: Cancellation, more: int, quote: tuple[str, str] | None) -> Le
 def messages_today(db: Session, event: Event) -> int:
     """How many the hosts sent to the guests of this event in the last 24 hours."""
     since = datetime.now(timezone.utc) - timedelta(days=1)
-    sent = select(Email.facts["sent"].astext).where(
+    sent = select(func.count(Email.facts["sent"].astext.distinct())).where(
         Email.event_id == event.id, Email.kind == "message", Email.created_at > since
     )
-    return len(db.scalars(sent.distinct()).all())
+    return db.scalar(sent) or 0
 
 
 def tell_guests(
