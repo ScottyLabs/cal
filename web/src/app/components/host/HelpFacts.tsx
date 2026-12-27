@@ -30,6 +30,7 @@ export default function HelpFacts({ size, help }: { size: Size; help: HelpHours[
         const zone = otherZone(sameClock[0]!.timezone);
         return groupBy(helpOnDays(sameClock), ({ start, end }) => `${start}/${end}`).map((days) => {
           const { start, end } = days[0]!;
+          const time = `${size === "page" ? "," : ""} ${formatMinutes(start, end)}`;
           return (
             <p key={`${zone} ${start} ${end}`}>
               {days.map((hours, i) => (
@@ -41,10 +42,11 @@ export default function HelpFacts({ size, help }: { size: Size; help: HelpHours[
                     className={nameLink}
                   >
                     {dayName(hours.day)}
+                    {days.length === 1 && time}
                   </OpenLink>
                 </Fragment>
               ))}
-              {size === "page" && ","} {formatMinutes(start, end)}
+              {days.length > 1 && time}
               {zone && ` ${zone}`}
             </p>
           );

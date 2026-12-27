@@ -38,7 +38,7 @@ export default function CampusPosters() {
         {week
           ? sessions.map((session) => (
               <li key={keyOf(session)}>
-                <EventPoster session={session} withHost />
+                <EventPoster session={session} />
               </li>
             ))
           : Array.from({ length: 9 }, (_, index) => (

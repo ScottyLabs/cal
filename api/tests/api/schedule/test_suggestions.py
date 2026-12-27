@@ -139,3 +139,14 @@ def test_how_many_go_and_never_who(db, api, alice, held, go):
     response = api("GET", "/calendar/suggested", ALICE)
     assert response.json[0]["reason"] == "3 people are going"
     assert "student" not in response.text
+
+
+@pytest.mark.parametrize("chosen, is_there", [("W", False), ("A", True)])
+def test_nothing_in_pittsburgh_for_someone_in_doha(
+    held, suggested, schedule, add_course, choose, chosen, is_there
+):
+    held()
+    course = add_course("A", ("W", "Doha, Qatar"))
+    choose(schedule(course), course, chosen)
+
+    assert bool(suggested()) == is_there

@@ -1,6 +1,6 @@
 "use client";
 
-import { useDeferredValue, useState } from "react";
+import { useDeferredValue, useMemo, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useAuth } from "~/context/AuthContext";
@@ -14,7 +14,9 @@ import { Empty } from "@components/ui/States";
 import { useHasPanel, useIsMobile } from "../hooks/useIsMobile";
 import { useKnowsWhenFree } from "../hooks/useKnowsWhenFree";
 import { useOpen } from "../hooks/useOpen";
+import { useResource } from "../hooks/useResource";
 import { useRemembered } from "../hooks/useRemembered";
+import { fetchAcademicDates } from "../utils/api/academicDates";
 import { dayKey } from "../utils/days";
 import { campusNow } from "../utils/clock";
 import { isMapView } from "../utils/open";
@@ -75,12 +77,22 @@ export default function EventsPage() {
       </Empty>
     )
   );
+  const { data: dates } = useResource(fetchAcademicDates, "");
+  const daysOff = useMemo(
+    () => new Map(dates?.filter(({ is_off }) => is_off).map(({ day, name }) => [day, name])),
+    [dates],
+  );
   const list = nothing ? (
     <ListSection>{nothing}</ListSection>
   ) : (
     <>
       {!isSignedIn && <SignInLine className="px-[22px] py-3.5 max-md:px-[18px]" />}
-      <EventDays {...shown} onAll={() => setFilter(ALL)} onReach={hasAside ? setTop : undefined} />
+      <EventDays
+        {...shown}
+        daysOff={daysOff}
+        onAll={() => setFilter(ALL)}
+        onReach={hasAside ? setTop : undefined}
+      />
     </>
   );
 

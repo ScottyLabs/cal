@@ -80,7 +80,7 @@ function Span({ org, upcoming, isNext }: SpanProps) {
     );
     return (
       <li key={`${series.event_id}/${series.start_datetime}`} className="min-w-0">
-        <EventPoster session={session} />
+        <EventPoster session={session} of={org.org_id} />
         <div className="mt-2 break-words text-13 leading-[18px] text-muted">
           <div
             className={`flex items-center gap-2 ${hasGo || (isFirst && loading) ? "min-h-8 max-md:min-h-10" : ""}`}

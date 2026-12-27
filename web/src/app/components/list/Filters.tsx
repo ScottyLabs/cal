@@ -7,9 +7,9 @@ export const FILTER_GAP = "gap-x-[var(--gap,18px)]";
 type Props<T extends string> = Omit<ComponentProps<typeof OneOf<T>>, "className">;
 
 /** Between two words, the usual one first. */
-const GAPS = [18, 20, 16, 22, 14, 24, 12, 26, 28];
-/** So much of a word has to be on each side of the edge. */
-const PART = 12;
+const GAPS = [18, 20, 16, 22, 14, 24, 12, 26];
+/** So much of a word has to be before the edge, and after it. */
+const [SEEN, CUT] = [12, 6];
 
 /** Where there are more words than fit, the gaps are so wide that the edge cuts one. Otherwise nobody sees that there are more. */
 function cutAtEdge(row: HTMLElement) {
@@ -21,7 +21,7 @@ function cutAtEdge(row: HTMLElement) {
     const edge = left + width - row.scrollLeft;
     return [...row.querySelectorAll("button")].some((word) => {
       const { left: from, right: to } = word.getBoundingClientRect();
-      return from + PART < edge && to - PART > edge;
+      return from + SEEN < edge && to - CUT > edge;
     });
   };
   const gap = GAPS.find((gap) => {

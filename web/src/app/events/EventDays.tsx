@@ -25,6 +25,8 @@ type Props = {
   shown?: Set<string>;
   /** An earlier part has events. */
   found?: boolean;
+  /** The days without classes, and why. */
+  daysOff: Map<string, string>;
   /** Hears which day is at the top. */
   onReach?: (day: string) => void;
 };
@@ -37,6 +39,7 @@ export default function EventDays({
   index = 0,
   shown = NOTHING,
   found = false,
+  daysOff,
   onReach,
 }: Props) {
   const { followed } = useSchedule();
@@ -73,6 +76,7 @@ export default function EventDays({
           onAll={onAll}
           shown={seen}
           found={hasEvents}
+          daysOff={daysOff}
           onReach={onReach}
         />
       ) : (
@@ -96,10 +100,10 @@ export default function EventDays({
 
   return (
     <>
-      {isToday && <DaySection day={days[0]!} onReach={onReach} />}
+      {isToday && <DaySection day={days[0]!} off={daysOff.get(days[0]!.key)} onReach={onReach} />}
       {goingOn.length > 0 && <GoingOn events={goingOn} />}
       {days.slice(isToday ? 1 : 0).map((day) => (
-        <DaySection key={day.key} day={day} onReach={onReach} />
+        <DaySection key={day.key} day={day} off={daysOff.get(day.key)} onReach={onReach} />
       ))}
       {rest}
     </>

@@ -202,6 +202,12 @@ a.week-block:hover,
   @apply absolute right-0 w-[13px];
 }
 
+/* A thin line is hard to hit. */
+.week-help::after {
+  content: "";
+  @apply absolute -left-2 right-0 top-0 bottom-0;
+}
+
 .week-help span,
 .week-busy {
   @apply hidden;
