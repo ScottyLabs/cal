@@ -93,7 +93,7 @@ def fetch(url: str) -> Page:
         raise ICalFetchError("Couldn't reach this link. Check it for typos.") from None
     if page.status in (401, 403, 404):
         raise ICalFetchError(
-            "This calendar is private or the link is wrong. In Google Calendar settings, turn on Make available to public."
+            'This calendar is private or the link is wrong. In Google Calendar settings, turn on "Make available to public".'
         )
     if page.status >= 400:
         raise ICalFetchError(

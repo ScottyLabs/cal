@@ -242,8 +242,9 @@ export default function DraftWho({ draft, first, isNew, errors, onChange }: Prop
             >
               <Choice {...choice("none")} title="No sign-up needed" />
               <Choice {...choice("here")} title="Sign up on CMU Cal">
-                You'll see names and emails.
+                You'll see guests' names and emails.
                 <label className="mt-2 flex items-center gap-2">
+                  Spots
                   <input
                     {...describedBy(`${id}-spots`, errors.spots)}
                     inputMode="numeric"
@@ -254,7 +255,7 @@ export default function DraftWho({ draft, first, isNew, errors, onChange }: Prop
                     value={spots}
                     onChange={(e) => onChange({ spots: e.target.value })}
                   />
-                  {spots.trim() ? "spots, then a waitlist" : "on spots"}
+                  {spots.trim() && "with a waitlist"}
                 </label>
                 <Problem id={`${id}-spots`}>{errors.spots}</Problem>
                 <LastDay draft={draft} error={errors.closes} onChange={onChange} />
@@ -275,7 +276,7 @@ export default function DraftWho({ draft, first, isNew, errors, onChange }: Prop
             </div>
             {first.signUp === "here" && signUp !== "here" && (
               <p className="pb-1 text-13 text-muted">
-                You won't see who signed up, and you can't ask for sign-ups again while people are
+                You'll no longer see who signed up. You can't turn sign-ups back on while people are
                 going.
               </p>
             )}

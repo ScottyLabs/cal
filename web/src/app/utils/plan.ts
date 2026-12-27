@@ -55,12 +55,12 @@ export const daysOf = ({ first_day: first, last_day: last }: PlanWhen) =>
 /** What has to change before people can be asked. */
 export function whenProblem(when: PlanWhen) {
   const { first_day: first, last_day: last, day_start: start, day_end: end, minutes } = when;
-  if (!first || !last) return "Enter the first and the last day.";
-  if (last < first) return "The last day must be after the first.";
+  if (!first || !last) return "Enter a first and last day.";
+  if (last < first) return "The last day can't be before the first.";
   if (last < dayKey(new Date())) return "These days have passed.";
   if (daysApart(first, last) >= MOST_DAYS) return `Choose ${MOST_DAYS} days at most.`;
   if (end <= start) return "The end must be after the start.";
-  if (end - start < minutes) return "The event is longer than these hours.";
+  if (end - start < minutes) return "The event is too long for these hours.";
 }
 
 /** Another first day moves the last one along. */

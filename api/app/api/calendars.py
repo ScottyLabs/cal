@@ -19,7 +19,7 @@ from app.services.ical import (
     SECRET_LINK_MESSAGE,
     is_secret_google_link,
 )
-from app.services.updates import tell_canceled
+from app.services.updates import tell_taken_down
 from app.utils.auth import can_edit_category, is_org_member, me
 
 calendars_bp = Blueprint("calendars", __name__)
@@ -172,8 +172,9 @@ def unlink_calendar(org_id: int, source_id: int):
     db = g.db
     _find(db, org_id, source_id)
     events = select(Event.id).where(Event.calendar_source_id == source_id)
-    tell_canceled(db, remember_canceled(db, db.scalars(events)), me(), None)
+    canceled = remember_canceled(db, db.scalars(events))
     db.query(Event).filter_by(calendar_source_id=source_id).delete()
     db.query(CalendarSource).filter_by(id=source_id).delete()
+    tell_taken_down(db, canceled, me())
     db.commit()
     return "", 204

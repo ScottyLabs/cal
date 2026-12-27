@@ -78,6 +78,7 @@ export default function Calendar() {
   const view = isPhone && chosen === "week" ? "day" : chosen;
   // Without a panel to say what is on, the day itself does.
   const isList = view === "day" && !hasPanel;
+  const hasUpdatesAbove = !isList && !hasPanel;
   const direction = useDirection(inView);
   const isFilling = useIsFilling();
 
@@ -140,6 +141,9 @@ export default function Calendar() {
         <LoadError onRetry={retry}>Couldn't load your calendar.</LoadError>
       </div>
     );
+  } else if (hasUpdatesAbove && !updates) {
+    // Nothing moves once it is drawn.
+    body = null;
   } else if (view === "month") {
     body = <MonthGrid days={days} month={day.getMonth()} sessions={shown} onDay={openDay} />;
   } else if (isList) {
@@ -214,6 +218,7 @@ export default function Calendar() {
           onWeek={step("week")}
         />
       )}
+      {hasUpdatesAbove && <Updates isAcross />}
       {isList && nothing}
       <div className="relative min-h-0 flex-1 touch-pan-y" {...swipe}>
         {body}

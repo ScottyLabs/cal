@@ -27,7 +27,7 @@ export default function FeedbackModal({ title = "Send feedback", about, onClose 
       title={title}
       submit="Send"
       disabled={!message.trim() || tooLong}
-      onFail={() => "Couldn't send it. Try again."}
+      onFail={() => `Couldn't send your ${about ? "report" : "feedback"}. Try again.`}
       onClose={onClose}
       onSubmit={async () => {
         await apiPost("/feedback", { message, page: about ?? page });

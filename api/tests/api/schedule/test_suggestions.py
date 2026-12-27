@@ -104,7 +104,7 @@ def test_the_reason_is_what_they_have_in_common(alice, held, follow, go, suggest
     follow(chess.org_id)
     assert suggested() == [
         ("Game night", "You follow Chess"),
-        ("Cards", "Games, like Chess"),
+        ("Cards", "Similar to Chess"),
     ]
 
 

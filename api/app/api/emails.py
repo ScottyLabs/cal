@@ -13,9 +13,9 @@ emails_bp = Blueprint("emails", __name__)
 # What each is called in the app.
 NAMES = {"reminders": "reminder", "week": "week", "counts": "count"}
 ABOUT = {
-    "reminder": "reminders the day before",
-    "week": "your week on Sundays",
-    "count": "how many people signed up for your events",
+    "reminder": "event reminders",
+    "week": "the weekly email",
+    "count": "sign-up emails for your events",
 }
 
 
@@ -54,10 +54,11 @@ def unsubscribe(token: str):
     found = read_unsubscribe(token)
     user = found and db.get(User, found[0])
     if not found or not user:
-        return _page(404, title="This link doesn't work", text="Copy all of it.")
+        text = "You can turn emails off in CMU Cal, under Email in the account menu."
+        return _page(404, title="This link doesn't work", text=text)
     about = ABOUT[found[1]]
     if request.method == "GET":
-        return _page(200, title=f"Stop getting {about}?", button="Unsubscribe")
+        return _page(200, title=f"Unsubscribe from {about}?", button="Unsubscribe")
     setattr(user, SWITCHES[found[1]].key, False)
     db.commit()
     text = f"You won't get {about} anymore."

@@ -38,7 +38,7 @@ export default function FeedbackList() {
     } catch (err) {
       console.error("Failed to finish the feedback:", err);
       setDone((prev) => prev.filter((other) => other !== id));
-      toast({ message: "Couldn't save. Try again." });
+      toast({ message: "Couldn't save your change. Try again." });
     }
   };
 

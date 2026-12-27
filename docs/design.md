@@ -99,7 +99,7 @@ An event that has no time yet has its days drawn as ink: the more people are fre
 - **Computer:** sidebar, main sheet, side panel. The sheets touch, with a thin line between them. Opening something fills the side panel, and the calendar stays in view.
 - **Tablet, below 1100px:** the page gets all the room beside the sidebar. What is opened lies over it, and a day is a list like on a phone.
 - **Phone:** one day as a list in order of time, with the week above it. Tabs at the bottom. Opening something covers the screen.
-- **Updates** are above the day, and only when there are some: what changed for the person since they last looked. A row is like one of the day, in the same columns, with its date in place of the time: the number, and under it the weekday, or the month when it is another one. Then the host, the title and what changed, the old time crossed out and the new one beside it. "Moved" and "Canceled" are red, nothing else is. A request has its two buttons right there. There is no bell, no number and no list of old ones.
+- **Updates** are above the day, or above the week or month where no day is beside it, and only when there are some: what changed for the person since they last looked. A row is like one of the day, in the same columns, with its date in place of the time: the number, and under it the weekday, or the month when it is another one. Then the host, the title and what changed, the old time crossed out and the new one beside it. "Moved" and "Canceled" are red, nothing else is. A request has its two buttons right there. There is no bell, no number and no list of old ones.
 - What the university says about a day, such as a break or a deadline, is plain text under its date. A thin line shows how long a break goes on. It is not an event: no color, no box, nothing to go to.
 - Lists are divided by thin lines. Shadows only on things that float: search, menus, messages.
 - Corners: 4px on blocks and posters (`rounded`), 7px on controls (`rounded-control`), 10px on sheets, menus and dialogs (`rounded-sheet`). "Go" is a pill and a logo is a rounded square. There are no others.
@@ -128,12 +128,17 @@ Write what the person can see or do, in the words they already use. If a line so
 | 12 going, 3 for the first time | 3 first-timers |
 | Couldn't load results. | Search isn't working right now. |
 | Add a deadline | Add a last day |
+| Add co-host, invited you to co-host | Add another host, asks you to host this together |
+| 3 responses, Remove my response | 3 answers, Remove my answer |
+| Duplicate | Use again |
+| 12 people will be notified. | Tells 12 people, We'll tell them |
+| You're receiving this because you host this event. | You get this because you host this event. |
 
 - Sentence case. Contractions. No exclamation marks, no jokes in errors.
 - A button is a verb, or a verb and a noun: "Add event", "Send request". The dialog it opens has the same words.
 - What a line says has to be what happens: look at the code.
 - An error says what failed and what to do. Beside a "Try again" button it does not say that too. An empty list says what is empty, then how to fill it.
-- One word for one thing: course, club, event, follow, go, sign up, host, schedule, location, poster. Choose a section. Delete an event, a category or a page, and remove a person or a linked calendar. Browse clubs. "Org", "category id" and other names from the code never show.
+- One word for one thing: course, club, event, follow, go, sign up, host, co-host, schedule, location, poster. Choose a section. Delete an event, a category or a page, and remove a person or a linked calendar. Browse clubs. "Org", "category id" and other names from the code never show.
 - Never explain the design. "The shading shows when they're busy" is fine once, "this makes it easy to" is not.
 
 ## Never

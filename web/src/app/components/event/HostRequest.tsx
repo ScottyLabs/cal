@@ -23,15 +23,15 @@ export default function HostRequest({ page: { id, host, asked } }: Props) {
       refresh();
     } catch (error) {
       console.error("Failed to answer who hosts", id, error);
-      toast({ message: "Couldn't save your answer. Try again." });
+      toast({ message: "Couldn't save your response. Try again." });
     }
     setIsBusy(false);
   };
   return (
-    <section aria-label="Request to host" className="mt-4 border-y border-line py-3">
+    <section aria-label="Co-host invite" className="mt-4 border-y border-line py-3">
       <p>
-        <b className="font-semibold">{host.name}</b> asked{" "}
-        {asked.kind === "person" ? "you" : asked.name} to host this event with them.
+        <b className="font-semibold">{host.name}</b> invited{" "}
+        {asked.kind === "person" ? "you" : asked.name} to co-host this event.
       </p>
       <div className="mt-2.5 flex gap-2 max-md:[&>*]:flex-1">
         <Button

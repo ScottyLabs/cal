@@ -29,7 +29,7 @@ function Choice({ title, disabled, onChoose, children }: ChoiceProps) {
   );
 }
 
-const reach = (count: number) => `Tells ${people(count)}`;
+const reach = (count: number) => `${people(count)} will be notified`;
 
 type Props = {
   draft: Draft;
@@ -98,7 +98,7 @@ export default function SaveDates({ draft, first, event, onSave, onClose }: Prop
         >
           {fitsOneDate
             ? withReach(describeChange(draft, first), tells.date)
-            : "Sign-ups, the poster and how it repeats are the same for every date"}
+            : "You can't change sign-ups, the poster or how it repeats for just one date"}
         </Choice>
         <Choice
           title="This and all later dates"

@@ -116,7 +116,7 @@ def confirm(db: Session, event: Event, day: date | None, user: User) -> None:
     draw(letter, shown, load_buildings(db))
     if len(dates) > 1 and rule:
         weekly = how_it_repeats(rule) == "weekly"
-        letter.facts.insert(1, "Every week" if weekly else "And its later dates")
+        letter.facts.insert(1, "Every week" if weekly else "And all later dates")
     about = day_key(shown)
     email = to_send(
         letter,
@@ -141,20 +141,18 @@ def _place_in_line(
     return answers, list(answers).index(user_id) - spots
 
 
-SIGNED_UP = (
-    "You get this because you signed up on CMU Cal. The hosts see your name and email."
-)
+SIGNED_UP = "You're receiving this because you signed up on CMU Cal. The hosts can see your name and email."
 
 
 def _signed_up(shown: EventOccurrence, title: str, text: str = "") -> Letter:
-    leave = "take your name off the list"
+    leave = "cancel your sign-up"
     if shown.event.spots:
-        leave = "give up your spot so the next person gets it"
+        leave = "give up your spot so someone else can go"
     return Letter(
         subject=f"{title}: {shown.title}",
         preview=_glance(shown),
         title=title,
-        text=f"{text}If you can't go, {leave}.",
+        text=f"{text}If you can't make it, {leave}.",
         why=SIGNED_UP,
     )
 
@@ -260,12 +258,12 @@ def _letter(db: Session, news: News, buildings: list[Place]) -> Letter:
     if kind == "moved":
         return _moved(shown, facts, before >= 0, buildings)
     if kind == "waiting":
-        letter = _waiting(shown, before, "There are fewer spots now. ")
+        letter = _waiting(shown, before, "The number of spots was reduced. ")
     else:
         if kind == "time":
             letter = _time(shown, facts)
         else:
-            text = "You were on the waitlist, and now you have a spot. "
+            text = "A spot opened up for you. "
             letter = _signed_up(shown, "You're in", text)
         user = db.get_one(User, update.user_id)
         _link(letter, shown, can_add=not user.calendar_id)
@@ -279,8 +277,8 @@ def _time(shown: EventOccurrence, facts: dict) -> Letter:
         subject=f"{shown.title}: {short_day(start)}, {clock(start)}",
         preview=_glance(shown),
         title=f"{facts['by']} chose a time",
-        text="It's on your calendar on CMU Cal.",
-        why="You get this because you shared when you're free on CMU Cal.",
+        text="It's now on your CMU Cal calendar.",
+        why="You're receiving this because you shared when you're free.",
     )
 
 
@@ -303,7 +301,9 @@ def _moved(
         if is_known(was_place):
             same = same_place(shown.location, was_place)
             where = (
-                f"{shown.location}, same place" if same else f"{where}, was {was_place}"
+                f"{shown.location}, same location"
+                if same
+                else f"{where}, was {was_place}"
             )
 
     page = event_url(shown)
@@ -314,7 +314,7 @@ def _moved(
         buttons.append(Link("Leave the waitlist", page))
     elif event.guest_list:
         why = "you signed up"
-        leave = "Give up my spot" if event.spots else "Take my name off the list"
+        leave = "Give up my spot" if event.spots else "Cancel my sign-up"
         buttons.append(Link(leave, page))
     else:
         why = "you're going"
@@ -326,19 +326,20 @@ def _moved(
         large=new,
         facts=[str(time), where],
         quote=facts.get("quote"),
-        text="Later dates moved too." if facts["later"] else None,
+        text="Later dates also moved." if facts["later"] else None,
         buttons=buttons,
-        why=f"You get this because {why}. Your calendar on CMU Cal is already up to date.",
+        why=f"You're receiving this because {why}. Your CMU Cal calendar is already up to date.",
     )
 
 
 def _canceled(row: Cancellation, facts: dict) -> Letter:
     time, more = when(row), facts["more"]
+    what = "event" if facts.get("events") else "date"
     later = None
     if more:
-        later = f"{more} more dates are canceled too."
+        later = f"{more} more {what}s were also canceled."
         if more == 1:
-            later = "Another date is canceled too."
+            later = f"1 more {what} was also canceled."
     return Letter(
         subject=f"Canceled: {row.title}, {short_day(time.start)}",
         preview=str(time),
@@ -350,12 +351,12 @@ def _canceled(row: Cancellation, facts: dict) -> Letter:
         ],
         quote=facts["quote"],
         text=later,
-        why="You get this because it was on your calendar on CMU Cal. It is crossed out there now.",
+        why="You're receiving this because it was on your CMU Cal calendar.",
     )
 
 
 def _message(shown: EventOccurrence, facts: dict) -> Letter:
-    replies = "Replies don't go to the host."
+    replies = "Replies to this email don't reach the host."
     if "reply_to" in facts:
         replies = f"Replies go to {facts['by']}."
     return Letter(
@@ -365,7 +366,7 @@ def _message(shown: EventOccurrence, facts: dict) -> Letter:
         facts=[str(when(shown)), place_name(shown.location, None)],
         quote=facts["quote"],
         buttons=[Link("View event page", event_url(shown))],
-        why=f"You get this because you signed up for {shown.title}. {replies}",
+        why=f"You're receiving this because you signed up for {shown.title}. {replies}",
     )
 
 
@@ -375,20 +376,20 @@ def _message(shown: EventOccurrence, facts: dict) -> Letter:
 def _host(shown: EventOccurrence, host: Organization | None) -> Letter:
     """`host`: the club or course that is asked, or nobody for the person themselves."""
     asked = host.name if host else "you"
-    title = f"{shown.event.org.name} asked {asked} to host {shown.title}"
-    text = "If you accept, your name is on the event, and you can edit it and see who signed up."
+    title = f"{shown.event.org.name} invited {asked} to co-host {shown.title}"
+    text = "If you accept, your name appears on the event, and you can edit it and see who signed up."
     if host:
-        text = f"If you accept, the event is on the page of {host.name} too. Its people can edit it and see who signed up."
+        text = f"If you accept, the event also appears on the {host.name} page, and everyone who manages it can edit the event and see who signed up."
     return Letter(
         subject=title,
         preview=str(when(shown)),
         title=title,
         facts=[str(when(shown)), place_name(shown.location, None)],
         text=text,
-        buttons=[Link("Review request", event_url(shown))],
-        why=f"You get this because you manage {host.name}."
+        buttons=[Link("View invite", event_url(shown))],
+        why=f"You're receiving this because you manage {host.name}."
         if host
-        else "You get this because they asked you.",
+        else "You're receiving this because you were invited.",
     )
 
 
@@ -400,7 +401,7 @@ def _claim(claim: Claim, host: Organization, asker: User) -> Letter:
         title=title,
         quote=(claim.note, f"{name_of(asker)}, {asker.email}"),
         buttons=[Link("Review request", manage_url(host))],
-        why=f"You get this because you manage {host.name}.",
+        why=f"You're receiving this because you manage {host.name}.",
     )
 
 
@@ -408,7 +409,7 @@ def _decided(claim: Claim, host: Organization | None) -> Letter:
     name = host.name if host else claim.name
     what = f"{'manage' if host else 'add'} {name}"
     title = f"Your request to {what} was declined"
-    text = "If you think that is a mistake, reply to this email."
+    text = "If you think this is a mistake, reply to this email."
     buttons = []
     if claim.status == "approved" and host:
         title = f"You can now manage {name}"
@@ -420,5 +421,5 @@ def _decided(claim: Claim, host: Organization | None) -> Letter:
         title=title,
         text=text,
         buttons=buttons,
-        why=f"You get this because you asked to {what}.",
+        why=f"You're receiving this because you asked to {what}.",
     )

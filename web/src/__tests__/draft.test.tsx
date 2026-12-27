@@ -350,7 +350,7 @@ describe("a new event", () => {
     toggle("Repeat weekly");
     click(/^Who can come/);
     choose("Sign up on CMU Cal");
-    expect(screen.getByText(/You'll see names and emails/)).toBeInTheDocument();
+    expect(screen.getByText(/You'll see guests' names and emails/)).toBeInTheDocument();
     click("Publish");
 
     await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/events/7?day=2027-01-14"));
@@ -431,7 +431,7 @@ describe("a new event", () => {
     onTestFinished(() => get.mockRestore());
     await open("Drag Thursday");
     type("Event name", "Gala");
-    click("Add another host");
+    click("Add co-host");
     type("Club, course or Andrew ID", "kgb");
     fireEvent.click(await screen.findByRole("button", { name: /KGB$/ }));
     expect(askHost).not.toHaveBeenCalled();
@@ -630,7 +630,7 @@ describe("an event that is there", () => {
     await edit();
     click("Delete event");
     const dialog = within(await screen.findByRole("dialog", { name: "Delete GBM?" }));
-    expect(dialog.getByText(/It will be removed/)).toBeInTheDocument();
+    expect(dialog.getByText(/This can't be undone/)).toBeInTheDocument();
     expect(dialog.queryByRole("textbox")).not.toBeInTheDocument();
     fireEvent.click(dialog.getByRole("button", { name: "Delete event" }));
     await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/"));
@@ -673,7 +673,7 @@ describe("one date of a series", () => {
       "This and all later datesThursdays at 8 PM",
     ]);
     expect(updateEvent).not.toHaveBeenCalled();
-    expect(screen.getByLabelText("Tells 40 people. Add a message:")).toBeInTheDocument();
+    expect(screen.getByLabelText("40 people will be notified. Add a message:")).toBeInTheDocument();
     write("The kitchen opens later. ");
     click(/^Only Thursday/);
     await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/events/1?day=2027-01-14"));
@@ -692,8 +692,8 @@ describe("one date of a series", () => {
     type("Location", "Rangos");
     click("Save");
     expect(await choices()).toEqual([
-      "Only Thursday, January 14Rangos instead of DH 1212, Named Hackathon",
-      "This and all later datesRangos instead of DH 1212, Named Hackathon",
+      "Only Thursday, January 14Rangos instead of DH 1212, Renamed to Hackathon",
+      "This and all later datesRangos instead of DH 1212, Renamed to Hackathon",
     ]);
     // Nobody goes, so there is nobody to tell.
     expect(screen.queryByRole("textbox", { name: /message/i })).not.toBeInTheDocument();
@@ -707,8 +707,8 @@ describe("one date of a series", () => {
     type("Location", "Rangos");
     click("Save");
     expect(await choices()).toEqual([
-      "Only Thursday, January 14Rangos instead of DH 1212. Tells 1 person.",
-      "This and all later datesRangos instead of DH 1212. Tells 12 people.",
+      "Only Thursday, January 14Rangos instead of DH 1212. 1 person will be notified.",
+      "This and all later datesRangos instead of DH 1212. 12 people will be notified.",
     ]);
     expect(screen.getByLabelText("Add a message:")).toBeInTheDocument();
   });
@@ -744,7 +744,7 @@ describe("one date of a series", () => {
     expect(updateEvent).not.toHaveBeenCalled();
     click("Save");
     fireEvent.click(await screen.findByRole("button", { name: /^Only Thursday/ }));
-    expect(await screen.findByRole("alert")).toHaveTextContent(/already on that day/);
+    expect(await screen.findByRole("alert")).toHaveTextContent(/already has a date on that day/);
     expect(field("Location")).toHaveValue("Rangos");
   });
 
@@ -781,13 +781,13 @@ describe("one date of a series", () => {
     // Nobody goes to this one.
     const shown = await dialog("Delete GBM?");
     expect(shown.getByRole("radio", { name: "Only Thursday, January 14" })).toBeChecked();
-    expect(shown.getByText(/It will be removed/)).toBeInTheDocument();
+    expect(shown.getByText(/This can't be undone/)).toBeInTheDocument();
 
     choose("This and all later dates");
     const canceling = await dialog("Cancel GBM?");
     expect(
       canceling.getByText(
-        "12 people are signed up. We'll tell them, and it stays crossed out on their calendar.",
+        "12 people are signed up. They'll be notified and see it as canceled on their calendar.",
       ),
     ).toBeInTheDocument();
     write("No food");
@@ -995,7 +995,7 @@ describe("who can come", () => {
     expect(screen.queryByText(/lose the guest list/)).not.toBeInTheDocument();
     choose("No sign-up needed");
     expect(
-      screen.getByText(/won't see who signed up, and you can't ask for sign-ups again/),
+      screen.getByText(/no longer see who signed up. You can't turn sign-ups back on/),
     ).toBeInTheDocument();
     click("Save");
     await waitFor(() => expect(updateEvent).toHaveBeenCalled());

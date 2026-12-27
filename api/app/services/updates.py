@@ -328,10 +328,23 @@ def _before(move: Move) -> dict:
     return {"was": move.was.isoformat(), "was_place": move.was_place}
 
 
-def tell_canceled(
-    db: Session, canceled: list[Cancellation], by: User | None, quote: Quote | None
+def tell_taken_down(
+    db: Session, canceled: list[Cancellation], by: User, is_sure: bool = False
 ) -> None:
-    """`canceled`: from remember_canceled() for an event that a person deletes, with quote_of() before."""
+    """Call it after a club or a linked calendar is deleted with its events. Each person hears of it once, however many they go to. Unless it `is_sure` that nothing takes its place, the limit for imports counts here too."""
+    canceled = _not_listed_again(db, canceled)
+    if is_sure or len({row.title for row in canceled}) <= MOST_TOLD:
+        tell_canceled(db, canceled, by, None, at_once=True)
+
+
+def tell_canceled(
+    db: Session,
+    canceled: list[Cancellation],
+    by: User | None,
+    quote: Quote | None,
+    at_once: bool = False,
+) -> None:
+    """`canceled`: from remember_canceled() for an event that a person deletes, with quote_of() before. `at_once`: one update for all events of a host, and not one for each."""
     forget_confirmations(
         db,
         {
@@ -342,9 +355,11 @@ def tell_canceled(
     theirs: dict[tuple, list[Cancellation]] = {}
     for row in sorted(canceled, key=lambda row: (row.start_datetime, row.event_id)):
         if not by or row.user_id != by.id:
-            who = (row.user_id, row.org_id, row.title)
+            who = (row.user_id, row.org_id, at_once or row.title)
             theirs.setdefault(who, []).append(row)
     for first, *others in theirs.values():
+        # Other events count more than other dates of this one.
+        events = {row.title for row in others} - {first.title}
         _add(
             db,
             "canceled",
@@ -352,7 +367,11 @@ def tell_canceled(
             HOLD,
             event_id=first.event_id,
             start_datetime=first.start_datetime,
-            facts={"more": len(others), "quote": quote},
+            facts={
+                "more": len(events or others),
+                "events": bool(events),
+                "quote": quote,
+            },
         )
 
 

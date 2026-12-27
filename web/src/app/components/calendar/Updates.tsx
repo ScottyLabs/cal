@@ -49,7 +49,7 @@ function Moved({ change, date }: { change: Change & { kind: "moved" }; date: Upd
           <Strong>{after}</Strong>
         </span>
       ))}
-      {change.later && <span className="block">Later dates moved too</span>}
+      {change.later && <span className="block">Later dates also moved</span>}
     </>
   );
 }
@@ -66,7 +66,8 @@ function Said({ change, update: { host, date } }: { change: Change; update: Upda
           <b className="block font-semibold text-now">Canceled</b>
           {change.more > 0 && (
             <span className="block">
-              {change.more === 1 ? "Another date" : `${change.more} more dates`} canceled too
+              {change.more} more {change.events ? "event" : "date"}
+              {change.more > 1 && "s"} also canceled
             </span>
           )}
         </>
@@ -80,7 +81,7 @@ function Said({ change, update: { host, date } }: { change: Change; update: Upda
     case "waiting":
       return (
         <span className="block">
-          <Strong>You're on the waitlist.</Strong> There are fewer spots now
+          <Strong>You're on the waitlist.</Strong> The number of spots was reduced
         </span>
       );
     case "time":
@@ -92,13 +93,13 @@ function Said({ change, update: { host, date } }: { change: Change; update: Upda
     case "host":
       return (
         <span className="block">
-          {host?.name} asks {change.asked ?? "you"} to host this together
+          {host?.name} invited {change.asked ?? "you"} to co-host
         </span>
       );
     case "claim":
       return (
         <span className="block">
-          {change.by} ({change.andrew_id}) asks to manage this {what}
+          {change.by} ({change.andrew_id}) asked to manage this {what}
         </span>
       );
     case "decided":
@@ -131,7 +132,7 @@ function Buttons({ change, update }: { change: Change; update: Update }) {
       // The buttons leave with the request.
     } catch (error) {
       console.error("Failed to answer a request", error);
-      toast({ message: refusal(error, "Couldn't save your answer. Try again.").error });
+      toast({ message: refusal(error, "Couldn't save your response. Try again.").error });
       setIsBusy(false);
     }
     refresh();
@@ -261,6 +262,9 @@ function Row({ update, isSameDay }: { update: Update; isSameDay: boolean }) {
   );
 }
 
+/** Two beside each other. */
+const ACROSS = "md:grid-cols-[50px_minmax(0,1fr)_50px_minmax(0,1fr)]";
+
 const MOMENT = 1000;
 
 /** Whether someone can see the middle of it, which nothing else covers. */
@@ -269,8 +273,8 @@ function isOnScreen(row: Element) {
   return row.contains(document.elementFromPoint(left + width / 2, top + height / 2));
 }
 
-/** What changed since the person last looked, above the day. Nothing at all when nothing did. */
-export default function Updates() {
+/** What changed since the person last looked, above the day, or above a week or month that has no day beside it (`isAcross`). Nothing at all when nothing did. */
+export default function Updates({ isAcross = false }: { isAcross?: boolean }) {
   const { updates = [], see } = useUpdates();
   const list = useRef<HTMLUListElement>(null);
 
@@ -291,9 +295,11 @@ export default function Updates() {
 
   if (updates.length === 0) return null;
   return (
-    <div className="mb-6 border-b border-line pb-4">
+    <div
+      className={`border-b border-line ${isAcross ? "relative max-h-[35%] flex-shrink-0 overflow-y-auto px-[22px] pb-3 no-scrollbar max-md:px-[18px]" : "mb-6 pb-4"}`}
+    >
       <h2 className="heading mb-1">Updates</h2>
-      <ul ref={list} className={ROWS}>
+      <ul ref={list} className={`${ROWS} ${isAcross ? ACROSS : ""}`}>
         {updates.map((update, i) => (
           <Row
             key={
@@ -302,7 +308,7 @@ export default function Updates() {
                 : `${update.title}/${update.ids[0]}`
             }
             update={update}
-            isSameDay={!!update.date && updates[i - 1]?.date?.day === update.date.day}
+            isSameDay={!isAcross && !!update.date && updates[i - 1]?.date?.day === update.date.day}
           />
         ))}
       </ul>

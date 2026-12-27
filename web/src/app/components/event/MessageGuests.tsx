@@ -86,8 +86,7 @@ export default function MessageGuests({
           }}
         >
           <p className="text-muted">
-            Goes to {people(count)}, with your name. They'll see it in CMU Cal
-            {hasEmail && " or get an email"}.
+            {people(count)} will see this in CMU Cal{hasEmail && " or by email"}, with your name.
           </p>
           <Field
             label="Message"
@@ -107,12 +106,12 @@ export default function MessageGuests({
           <div>
             {inLine > 0 && (
               <Check checked={toWaitlist} onChange={setToWaitlist}>
-                {`Also to ${people(inLine)} on the waitlist`}
+                {`Include ${people(inLine)} on the waitlist`}
               </Check>
             )}
             {hasEmail && (
               <Check checked={canReply} onChange={setCanReply}>
-                Replies go to your email
+                Let guests reply to you by email
               </Check>
             )}
           </div>

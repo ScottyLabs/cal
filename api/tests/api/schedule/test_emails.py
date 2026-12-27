@@ -117,7 +117,7 @@ def test_a_sign_up_is_confirmed_once(db, hosted, sign_up, post):
     assert message["From"] == "CMU Cal <events@cal.test>"
     assert message["Reply-To"] == INBOX
     assert message["List-Unsubscribe"] is None
-    assert "The hosts see your name and email." in text_of(message)
+    assert "The hosts can see your name and email." in text_of(message)
     sign_up(event_id, A)
     assert post() == []
 
@@ -213,7 +213,7 @@ def test_more_spots_and_fewer(hosted, sign_up, edit, post):
     edit(event_id, spots=1)
     [message] = post()
     assert told([message]) == [("1", "You're on the waitlist: Board games")]
-    assert "There are fewer spots now." in text_of(message)
+    assert "The number of spots was reduced." in text_of(message)
     # Without a limit nobody waits.
     edit(event_id, spots=None)
     assert told(post()) == [
@@ -283,7 +283,7 @@ def test_everyone_who_goes_or_waits_hears_that_it_moved(hosted, sign_up, edit, p
     text = text_of(messages[0])
     assert "Was: 6 PM\nNow: 8 PM" in text
     assert f'"{message}"\nTest User\n' in text
-    assert "Tepper 1300, same place" in text
+    assert "Tepper 1300, same location" in text
     assert "later.<br>See you at 8 &lt;3" in html_of(messages[0])
     assert "Give up my spot" in text
     assert "Leave the waitlist" in text_of(messages[1])
@@ -488,7 +488,7 @@ def test_a_second_host_is_asked_and_speaks_for_itself(
     for _ in range(2):
         api("PUT", f"/events/{event_id}/host", BOB, org_id=world["org2"])
     [message] = post()
-    asked = "Org One asked Org Two to host Board games"
+    asked = "Org One invited Org Two to co-host Board games"
     assert (message["To"], message["Subject"]) == (ALICE["email"], asked)
     assert f"https://cal.test/events/{event_id}?day=" in text_of(message)
     # Nobody writes to all of campus like this.

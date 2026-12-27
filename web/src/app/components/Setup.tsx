@@ -220,7 +220,7 @@ function Questions({ step }: { step: Question }) {
       <div className="mb-4 mt-2">
         {courses.length === 0 && (
           <p className="mb-2 text-muted">
-            Or upload your schedule from SIO: a screenshot, or a PDF of the Print page.
+            Or upload a screenshot of your schedule in SIO, or the PDF from its Print page.
           </p>
         )}
         <ScanSchedule />

@@ -61,7 +61,7 @@ function SignIn({ token, about }: { token: string; about: PlanAbout }) {
       <aside className="plan-aside md:order-2">
         <h2 className="title">When are you free?</h2>
         <p className="mt-2 text-muted">
-          Sign in to answer. If you add your courses, your classes are filled in.
+          Sign in to respond. Once you add your courses, your classes are filled in.
         </p>
         <div className="mt-4 flex">
           <a

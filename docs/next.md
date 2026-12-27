@@ -75,7 +75,7 @@ In this order. 3 and 4 come before email because they decide what there is to sa
 **How**
 
 - `/events?view=map`, from the same data as the list (`useSessions`). Up to eight buildings get an ink of their own, by how much is on that day, so they keep it while the time moves. The rules are in `events/onCampus.ts`.
-- Things without a known building are listed last, as "Somewhere else". Never guess a place.
+- Things without a known building are listed last, as "Other locations". Never guess a place.
 - A slider for the keyboard and screen readers, in steps of 10 minutes. On a phone the map is on top and the list below.
 
 ## 3. Sign-ups
@@ -164,7 +164,7 @@ In this order. 3 and 4 come before email because they decide what there is to sa
 - `manage/ManagePanel` opens with `?open=manage-ID` beside the page of the club or course. Old links to `/manager` lead there. There are fewer controls than before: a calendar is linked, synced or removed, and a person is an admin or can host. Categories are no longer made here. Those that are there still work.
 - `event_hosts`: the second host is asked, unless the same person runs both. Its people can then edit the event and see who signed up. Who holds an event is decided in `models/hosts.py`, who may change it in `utils/auth.py`, and in the web app in `utils/session.ts`.
 - The logo uses the same upload as posters (`useUpload`), and has a table of its own. TartanConnect no longer changes one that was uploaded.
-- "Use again" opens the form with everything from the event, a week or more later.
+- "Duplicate" opens the form with everything from the event, a week or more later.
 
 ## 7. Courses
 
@@ -236,11 +236,12 @@ Any event can be printed: its poster on a full page, with a QR code that leads t
 - A row is the date, the host and what changed, as in the list of the day: the old time crossed out, the new one beside it. It opens the event on that date.
 - Read is seen: what was on the screen is gone the next time. What asks for an answer stays until it has one, and is answered right there.
 - What is over is gone. Several changes of one event are one row, and one that was taken back is none.
-- On a phone it is above the day.
+- On a phone it is above the day. In a week or month without a day beside it, as on a tablet, it is above that, two in a row.
 
 **How**
 
 - `updates` has one row for each person and change, written in the same transaction, whether email is on or not. It only has what they knew before, such as the old time. What is true now is read when it is shown (`api/app/models/update.py`), so a change that was taken back, a request that anyone answered and an event that is over are gone by themselves.
+- When a club is deleted or a linked calendar is removed, everyone who goes to its events gets one update for all of them. With more than 5 events, nobody is told when a calendar is removed or a site admin deletes the club, because something else often takes its place. Nobody is told either when the next import brings the club back.
 - Who hears of what is decided in `services/updates.py`. A row that nobody saw or got as an email still changes with its event. After that, the next change is another row.
 - Email is one way to deliver it: the letter is written when it is sent, and not at all for what was seen in the app. Rows from before email was on are never sent.
 - A visit begins when the app is opened, or looked at again after ten minutes. What was seen in it stays until the next one, in every tab that has it open.

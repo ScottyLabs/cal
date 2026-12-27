@@ -579,7 +579,7 @@ def test_later_dates_that_move_are_one_email(series, go, change, post):
     ]
     assert "Was: 6 PM" in text_of(first)
     assert f"/events/{later}?day={DATES[2]}" in text_of(first)
-    assert "Later dates moved too." in text_of(first)
+    assert "Later dates also moved." in text_of(first)
 
 
 def test_canceled_dates_are_one_email(series, go, cancel, post):
@@ -591,12 +591,12 @@ def test_canceled_dates_are_one_email(series, go, cancel, post):
     day = f"{DATES[2]:%a, %b} {DATES[2].day}"
     assert told(messages) == [(n, f"Canceled: Board games, {day}") for n in "01"]
     assert '"Snow"' in text_of(messages[0])
-    assert "canceled too" not in text_of(messages[0])
+    assert "also canceled" not in text_of(messages[0])
 
     cancel(event_id, DATES[3], False)
     [message] = post(later=True)
     assert told([message])[0][0] == "0"
-    assert "2 more dates are canceled too." in text_of(message)
+    assert "2 more dates were also canceled." in text_of(message)
 
 
 def test_other_dates_are_still_confirmed(series, sign_up, cancel, post):
@@ -725,7 +725,7 @@ def test_a_message_goes_to_those_who_are_in(hosted, sign_up, write, post):
     [message] = post()
     assert told([message]) == [("0", "Board games")]
     assert '"Bring a mug"\nTest User\n' in text_of(message)
-    assert "Replies don't go to the host." in text_of(message)
+    assert "Replies to this email don't reach the host." in text_of(message)
     assert message["Reply-To"] == "team@cal.test"
     assert BOB["email"] not in message.as_string()
 

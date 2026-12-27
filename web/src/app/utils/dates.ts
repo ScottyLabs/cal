@@ -64,17 +64,17 @@ export function describeChange(draft: Draft, first: Draft) {
   else if (now.allDay !== before.allDay) parts.push(now.allDay ? "All day" : "No longer all day");
   else if (!now.allDay && now.endTime !== before.endTime) {
     parts.push(
-      `Until ${timeOf(now.endDate, now.endTime)} instead of ${timeOf(before.endDate, before.endTime)}`,
+      `Ends at ${timeOf(now.endDate, now.endTime)} instead of ${timeOf(before.endDate, before.endTime)}`,
     );
   } else if (now.endDate !== before.endDate) {
-    parts.push(`Until ${formatDay(fromKey(now.endDate))}`);
+    parts.push(`Ends ${formatDay(fromKey(now.endDate))}`);
   }
   if (place !== first.location.trim()) {
     parts.push(
       [place || "Location TBA", first.location.trim()].filter(Boolean).join(" instead of "),
     );
   }
-  if (draft.title.trim() !== first.title.trim()) parts.push(`Named ${draft.title.trim()}`);
+  if (draft.title.trim() !== first.title.trim()) parts.push(`Renamed to ${draft.title.trim()}`);
   if (draft.description.trim() !== first.description.trim()) parts.push("New description");
   return parts.join(", ");
 }

@@ -140,13 +140,15 @@ it("opens at now, with what is on by building", async () => {
   expect(screen.getByText("PM, Friday, January 22")).toBeInTheDocument();
   expect(says()).toBe("7:10 PM, 5 events");
   expect(lit()).toEqual(["CUC", "GHC", "TEP"]);
-  expect(within(list()).getByRole("heading", { level: 2 })).toHaveTextContent("On at 7:10 PM");
+  expect(within(list()).getByRole("heading", { level: 2 })).toHaveTextContent(
+    "Happening at 7:10 PM",
+  );
   expect(within(list()).getByText("5 events, 5 fit your schedule")).toBeInTheDocument();
   expect(buildings()).toEqual([
     ["CUC", "Swing danceWiegand Gym, until 9 PM", "Board gamesUntil 10 PM"],
     ["TEP", "Venture nightSimmons Auditorium, until 8:30 PM"],
     ["GHC", "15-122 office hoursGHC 4215, until 9 PM"],
-    ["Somewhere else", "TriviaZoom, until 8 PM"],
+    ["Other locations", "TriviaZoom, until 8 PM"],
     ["Happening now", "KMerch saleUntil Sat, Feb 13"],
   ]);
   expect(
@@ -293,7 +295,7 @@ it("has the search and the filters of the list", async () => {
   await loaded();
   fireEvent.click(screen.getByRole("button", { name: "Free food" }));
   await waitFor(() => expect(lit()).toEqual([]));
-  expect(buildings()).toEqual([["Somewhere else", "TriviaZoom, until 8 PM"]]);
+  expect(buildings()).toEqual([["Other locations", "TriviaZoom, until 8 PM"]]);
   fireEvent.click(screen.getByRole("button", { name: "All" }));
   fireEvent.change(screen.getByRole("searchbox", { name: "Search events" }), {
     target: { value: "venture" },

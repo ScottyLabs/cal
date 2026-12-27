@@ -110,7 +110,9 @@ export default function People({ host, people, canManage, onChange, onLeft }: Pr
           danger
           disabled={isLast(removing)}
           onFail={failure(
-            isMe(removing) ? "Couldn't leave. Try again." : "Couldn't remove them. Try again.",
+            isMe(removing)
+              ? "Couldn't leave. Try again."
+              : `Couldn't remove ${removing.name}. Try again.`,
           )}
           onClose={() => setRemoving(undefined)}
           onSubmit={async () => {

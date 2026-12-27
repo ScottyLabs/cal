@@ -87,7 +87,7 @@ def _reminders(
             subject=f"Tomorrow{at}: {first.title}"
             + (f" and {others} more" if others else ""),
             preview=place_name(first.location, None),
-            why="You get this because you turned on reminders.",
+            why="You're receiving this because you turned on event reminders.",
             unsubscribe=unsubscribe_url(user_id, "reminder"),
         )
         if others:
@@ -129,8 +129,8 @@ def _counts(db: Session, tomorrow: list[EventOccurrence], day: date) -> Iterable
                 about=f"{date_.title}, tomorrow, {when(date_).hours}",
                 large=str(number),
                 facts=facts,
-                buttons=[Link("See who's coming", event_url(date_))],
-                why="You get this because you host this event.",
+                buttons=[Link("View guest list", event_url(date_))],
+                why="You're receiving this because you host this event.",
                 unsubscribe=unsubscribe_url(user_id, "count"),
             )
             key = f"count:{event.id}:{day}:{user_id}"

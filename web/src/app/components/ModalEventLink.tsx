@@ -148,7 +148,7 @@ export default function ModalEventLink({ host, isCourse, onClose }: Props) {
             hint={
               isCourse
                 ? "Use the page that lists your office hours."
-                : "In your Google Calendar settings, turn on Make available to public, then copy the calendar link."
+                : 'In your Google Calendar settings, turn on "Make available to public", then copy the calendar link.'
             }
           >
             {(control) => (

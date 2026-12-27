@@ -83,7 +83,7 @@ export default function ClaimDialog({ host, suggestion = "", onSent, onClose }: 
       </Field>
       <p className="text-muted">
         {host
-          ? "We'll review your request. Once approved, you can add events and other managers."
+          ? "Once your request is approved, you can add events and other people."
           : "We'll review the club before listing it. Once approved, you can add events."}
       </p>
     </FormModal>

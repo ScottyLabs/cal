@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import Calendar from "../app/components/calendar/Calendar";
 import DayPanel from "../app/components/calendar/DayPanel";
 import Providers from "../app/components/frame/Providers";
 import { api } from "../app/utils/api/api";
@@ -62,7 +63,10 @@ beforeEach(() => {
   vi.spyOn(console, "error").mockImplementation(() => undefined);
   vi.spyOn(api, "get").mockResolvedValue({ data: [] });
 });
-afterEach(() => void vi.useRealTimers());
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
 
 it("draws the day only once it is known what is above it", async () => {
   let give: (answer: { at: string; updates: Update[] }) => void = () => undefined;
@@ -72,6 +76,19 @@ it("draws the day only once it is known what is above it", async () => {
   expect(screen.queryByRole("heading")).not.toBeInTheDocument();
   await act(async () => give({ at: AT, updates: [] }));
   expect(screen.getAllByRole("heading").map((one) => one.textContent)).toEqual(["Today"]);
+});
+
+it.each([
+  [900, 1],
+  // The day is beside it, which has them.
+  [1440, 0],
+])("has them above the week where there is no day beside it, %i wide", async (width, count) => {
+  vi.stubGlobal("innerWidth", width);
+  answer(moved);
+  render(<Calendar />, { wrapper: Providers });
+  await screen.findByRole("button", { name: "Next week" });
+  await act(async () => {});
+  expect(screen.queryAllByRole("heading", { name: "Updates" })).toHaveLength(count);
 });
 
 it("still has the day when they could not be loaded", async () => {

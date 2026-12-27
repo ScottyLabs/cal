@@ -3,11 +3,13 @@
 from datetime import timedelta
 
 import pytest
+from sqlalchemy import update
 
-from app.models.models import Event
+from app.models.models import Event, Update
 from app.services.save_events import sync
+from app.services.updates import HOLD
 
-from ..conftest import ALICE, BOB, CAROL
+from ..conftest import ALICE, BOB, CAROL, SITE_ADMIN
 from .test_hosting import TODAY, api, go, host, hosted, page  # noqa: F401
 
 
@@ -86,6 +88,45 @@ def test_what_goes_with_its_place(api, hosted, go, db, club, what, canceled):  #
     assert api("DELETE", path, BOB).status_code == 204
     assert sorted(title for title, *_ in _calendar(api, ALICE)) == canceled
     assert _calendar(api, CAROL) == []
+
+
+@pytest.mark.parametrize(
+    ("number", "what", "user", "told"),
+    [
+        (3, "", BOB, 1),
+        # However many there are, its own people mean it.
+        (6, "", BOB, 1),
+        (6, "", SITE_ADMIN, 0),
+        # Another calendar with the same events may come next.
+        (5, "/calendars/{source}", BOB, 1),
+        (6, "/calendars/{source}", BOB, 0),
+    ],
+)
+def test_who_goes_hears_once_of_all_that_is_taken_down(
+    api,  # noqa: F811
+    hosted,  # noqa: F811
+    go,  # noqa: F811
+    db,
+    club,
+    number,
+    what,
+    user,
+    told,
+):
+    ids = {"org_id": club["org"], "category_id": club["in"]}
+    for i in range(number):
+        go(ALICE, hosted(user=BOB, title=f"Game {i}", **ids))
+    db.query(Event).update({"calendar_source_id": club["source"]})
+    db.commit()
+    path = f"/organizations/{club['org']}{what.format(**club)}"
+    assert api("DELETE", path, user).status_code == 204
+
+    db.execute(update(Update).values(ready_at=Update.ready_at - HOLD))
+    db.commit()
+    found = api("GET", "/me/updates", ALICE).get_json()["updates"]
+    changes = [change for row in found for change in row["changes"]]
+    quiet = {"kind": "canceled", "more": number - 1, "events": True}
+    assert changes == [quiet] * told
 
 
 def test_classes_are_not_canceled_with_their_course(api, hosted, go, db, club):  # noqa: F811

@@ -126,7 +126,7 @@ export default function Answers({ token, plan, reload, onEdit }: Props) {
             <h2 className="title">Best times</h2>
             {best.length === 0 && (
               <p className="mt-2 text-muted">
-                No time works for two or more people.
+                No time works for more than one person.
                 {isYours && " Try other dates."}
               </p>
             )}
@@ -167,9 +167,9 @@ export default function Answers({ token, plan, reload, onEdit }: Props) {
           </>
         ) : (
           <>
-            <h2 className="title">{isYours ? "Send the link" : "One answer so far"}</h2>
+            <h2 className="title">{isYours ? "Share the link" : "1 response so far"}</h2>
             <p className="mt-1.5 text-muted">
-              Best times will show here when more people have answered.
+              The best times will appear here once more people respond.
             </p>
           </>
         )}
@@ -215,7 +215,7 @@ export default function Answers({ token, plan, reload, onEdit }: Props) {
         <p className="mt-4 flex flex-wrap gap-x-4 gap-y-3">
           {!people.some((person) => person.is_you) && (
             <button type="button" className={LINK} onClick={onEdit}>
-              Add your times
+              Add your availability
             </button>
           )}
           {(people.length > 1 || !isYours) && (

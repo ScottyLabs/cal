@@ -9,11 +9,11 @@ export type Change = { quote?: string } & (
       /** When and where it was, as the person knew it. */
       was: string;
       was_place: string;
-      /** Its later dates moved too. */
+      /** Its later dates also moved. */
       later: boolean;
     }
-  /** With so many more dates. */
-  | { kind: "canceled"; more: number }
+  /** With so many more of its dates, or `events` of the same host. */
+  | { kind: "canceled"; more: number; events?: boolean }
   /** Got a spot, or lost it. */
   | { kind: "in" | "waiting" }
   /** `by` chose a time for an event that had none. */

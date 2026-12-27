@@ -11,16 +11,16 @@ const load = () => getMyEmails();
 
 const KINDS = {
   week: {
-    title: "Your week",
-    about: "An email every Sunday evening, with what's new from your clubs",
+    title: "Weekly email",
+    about: "Your week and what's new from your clubs, every Sunday evening",
   },
   reminders: {
-    title: "Tomorrow's events",
-    about: "The evening before, what you're going to",
+    title: "Event reminders",
+    about: "The evening before events you're going to",
   },
   counts: {
-    title: "Sign-ups for events you host",
-    about: "The evening before, how many people are coming",
+    title: "Sign-ups for your events",
+    about: "How many people are coming, the evening before",
   },
 };
 const NAMES = ["week", "reminders", "counts"] as const;
@@ -91,8 +91,8 @@ export default function EmailSettings({ onClose }: { onClose: () => void }) {
       {!mine.emails && !mine.error && <Skeleton className="h-24 w-full" />}
       <EmailSwitches {...mine} />
       <p className="mt-3 text-muted">
-        You also get an email when something you're going to moves or is canceled, unless you saw it
-        here first.
+        You'll also get an email if an event you're going to is moved or canceled, unless you've
+        already seen the update here.
       </p>
     </Modal>
   );
