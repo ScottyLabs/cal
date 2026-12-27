@@ -22,12 +22,14 @@ from app.models.models import (
 )
 from app.models.series import group_series
 from app.models.suggestions import is_for_everyone
+from app.services.updates import tell_canceled
 from app.utils.auth import (
     ORG_ROLES,
     can_manage_org,
     current_user,
     is_site_admin,
     listed_for,
+    me,
     org_admin_record,
     public,
 )
@@ -84,7 +86,8 @@ def delete_organization(org_id: int):
         abort(403)
     if is_imported(find_org(db, org_id)) and not is_site_admin():
         abort(403, "Only a site admin can delete a page that is imported")
-    remember_canceled(db, db.scalars(select(Event.id).where(Event.org_id == org_id)))
+    events = db.scalars(select(Event.id).where(Event.org_id == org_id))
+    tell_canceled(db, remember_canceled(db, events), me(), None)
     # The database deletes everything in the org; the session would try to null its keys instead.
     db.query(Organization).filter_by(id=org_id).delete()
     db.commit()
