@@ -32,7 +32,9 @@ export async function GET(request: NextRequest, { params }: Context) {
   const font = await readFile(join(process.cwd(), "src/app/fonts/Archivo-Poster.ttf"));
   const isUpright = request.nextUrl.searchParams.get("shape") === "tall";
   const picture = event.picture ? await load(event.picture) : undefined;
-  const host = event.host.course_number ?? event.host.name;
+  const host = [event.host, ...(event.cohost ? [event.cohost] : [])]
+    .map(({ course_number, name }) => course_number ?? name)
+    .join(" and ");
   return new ImageResponse(
     isUpright ? (
       <UprightPoster event={posterThere(event)} picture={picture} />

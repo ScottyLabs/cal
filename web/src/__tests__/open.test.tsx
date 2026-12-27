@@ -10,6 +10,7 @@ const ALL: Open[] = [
   { kind: "course", number: "15-122" },
   { kind: "course", number: "15-122", event: 7, day: "2027-02-02" },
   { kind: "club", id: 12 },
+  { kind: "manage", id: 12 },
   { kind: "event", id: 5 },
   { kind: "event", id: 5, day: "2027-02-02" },
   { kind: "own", id: -3 },
@@ -87,4 +88,13 @@ test("a link opens beside the page, and with cmd in a tab of its own", () => {
   expect(window.location.search).toBe("");
   expect(fireEvent.click(link)).toBe(false);
   expect(window.location.search).toBe("?open=club-12");
+});
+
+test("managing opens beside the page of a club, which takes all the room without it", () => {
+  window.history.replaceState(null, "", "/clubs/12");
+  const { result } = renderHook(useOpen);
+  expect(result.current.isWide).toBe(true);
+  act(() => result.current.show({ kind: "manage", id: 12 }));
+  expect(window.location.search).toBe("?open=manage-12");
+  expect(result.current.isWide).toBe(false);
 });

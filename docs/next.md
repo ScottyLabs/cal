@@ -31,7 +31,7 @@ The app draws time well. This stage lets it draw **place**, lets a host run a wh
 | 3 | Sign-ups | Built |  |
 | 4 | Changing one date, canceling | Built |  |
 | 5 | Email | Built, waits for its settings | the `sl-cal` group, see below |
-| 6 | A club's page, run in place | Designed |  |
+| 6 | A club's page, run in place | Built |  |
 | 7 | Courses: finals and what it is about | Built | the exam schedule, by March 1 |
 | 8 | Weekly email | Built, off | 5, and a yes from devops, then `EMAIL_WEEK=on` |
 | 9 | Focus: your day as a living poster | Live soon |  |
@@ -160,9 +160,10 @@ In this order. 3 and 4 come before email because they decide what there is to sa
 
 **How**
 
-- The sections of `/manager` move into a panel, mostly as they are. Old links lead to the page of the club.
-- `event_hosts`: the second host is asked, unless the same person runs both. Its people can then edit the event.
-- The logo uses the same upload as posters.
+- `manage/ManagePanel` opens with `?open=manage-ID` beside the page of the club or course. Old links to `/manager` lead there. There are fewer controls than before: a calendar is linked, synced or removed, and a person is an admin or can host. Categories are no longer made here. Those that are there still work.
+- `event_hosts`: the second host is asked, unless the same person runs both. Its people can then edit the event and see who signed up. Who holds an event is decided in `models/hosts.py`, who may change it in `utils/auth.py`, and in the web app in `utils/session.ts`.
+- The logo uses the same upload as posters (`useUpload`), and has a table of its own. TartanConnect no longer changes one that was uploaded.
+- "Use again" opens the form with everything from the event, a week or more later.
 
 ## 7. Courses
 

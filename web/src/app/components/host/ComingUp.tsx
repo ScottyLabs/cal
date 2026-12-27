@@ -10,6 +10,7 @@ import type { OrgSummary, Series } from "../../utils/types";
 import { whereText } from "../../utils/places";
 import { LoadError, Skeleton } from "../ui/States";
 import More from "./More";
+import OpenLink from "../OpenLink";
 import Part from "./Part";
 import { inSpans, nextDay, sessionOf } from "./upcoming";
 import DateRow from "./DateRow";
@@ -94,19 +95,26 @@ export default function ComingUp({ org }: { org: OrgSummary }) {
 
 /** What a quiet club did, which says what to expect of it. */
 export function Lately({ past }: { past: Series[] }) {
+  const [isAll, setIsAll] = useState(false);
   if (past.length === 0) return null;
   return (
     <Part title="Past events">
       <ul className="space-y-1">
-        {past.slice(0, LATELY).map((series) => (
+        {past.slice(0, isAll ? undefined : LATELY).map((series) => (
           <li key={series.event_id} className="flex gap-2.5">
             <span className="w-[46px] flex-shrink-0 text-12 leading-[18px] text-faint narrow">
               {startsAt(series).toLocaleDateString("en-US", { month: "short", day: "numeric" })}
             </span>
-            <span className="min-w-0 break-words">{series.title}</span>
+            <OpenLink
+              to={{ kind: "event", id: series.event_id, day: series.day }}
+              className="tap min-w-0 break-words underline-offset-[3px] hover:underline"
+            >
+              {series.title}
+            </OpenLink>
           </li>
         ))}
       </ul>
+      {!isAll && <More count={past.length - LATELY} onClick={() => setIsAll(true)} />}
     </Part>
   );
 }

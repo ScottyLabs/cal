@@ -1,5 +1,6 @@
 import type { Dates } from "./dates";
 import type { RecurrenceRule } from "./recurrence";
+import type { SecondHost } from "./session";
 
 export interface Org {
   id: number;
@@ -10,8 +11,11 @@ export interface Org {
 
 export interface AdminInOrg {
   user_id: number;
+  /** Their Andrew ID when CMU did not give us one. */
+  name: string;
   andrew_id: string;
   role: string;
+  /** The only part of its events that they can edit, or null for all. */
   category_id: number | null;
 }
 
@@ -45,45 +49,12 @@ export interface EventPayloadType {
 /** For which dates of an event that repeats a change is, and what the host says to those who go. */
 export type ChangeOfDates = { dates?: Dates; message?: string };
 
-export interface EventOccurrence {
-  id: number;
-  title: string;
-  description: string | null;
-  start_datetime: string;
-  end_datetime: string;
-  location: string;
-  is_all_day: boolean;
-  event_timezone: string;
-  /** From TartanConnect, a linked calendar or another site. */
-  is_imported: boolean;
-  /** From the Schedule of Classes, and not to be changed here. */
-  is_class: boolean;
-  recurrence: string;
-  event_id: number;
-  org_id: number;
-  category_id: number;
-}
-
-export interface Category {
-  id: number;
-  name: string;
-}
-
+/** Where someone can put an event. Without a category, it goes into the first one of the host. */
 export interface CategoryOrg {
-  id: number;
-  name: string;
+  id?: number;
+  name?: string;
   org_id: string;
   organization_name: string;
-}
-
-/** Everything of a club, for the people who run it. */
-export interface Organization {
-  org_id: number;
-  name: string;
-  categories: Category[];
-  events: Record<string, EventOccurrence[]>;
-  description: string | null;
-  website: string | null;
 }
 
 /** A course or club in a schedule. */
@@ -140,6 +111,10 @@ export interface Series {
   more_dates: number;
   /** The days it is on in most weeks. "13:00", or null when the time varies. */
   usual_days: { day: Weekday; time: string | null }[];
+  /** The other host, if two hold it together. */
+  cohost?: SecondHost | null;
+  /** Who comes to the next date, for the people who host it. */
+  people?: { going: number; waiting: number; spots: number | null; is_listed: boolean };
 }
 
 export type HostKind = "club" | "course" | "group";
@@ -170,8 +145,10 @@ export interface OrgSummary extends HostStanding {
   is_open: boolean;
   logo: string | null;
   upcoming: Series[];
-  // Only filled when nothing is upcoming.
+  /** Only filled when nothing is upcoming, or for its own people. */
   past: Series[];
+  /** For its own people. */
+  followers: number | null;
 }
 
 export interface SectionMeeting {
@@ -348,6 +325,27 @@ export interface EventDate {
   moved_message?: string | null;
 }
 
+export interface EventHost {
+  id: number;
+  name: string;
+  logo: string | null;
+  kind: "course" | "club" | "group" | "person";
+  /** "15-122" */
+  course_number: string | null;
+}
+
+/** An event that the person can agree to host. */
+export interface HostRequest {
+  event_id: number;
+  day: string;
+  title: string;
+  /** Who asks. */
+  host: string;
+  /** Who is asked: one of their clubs or courses, or they themselves. */
+  org_id: number;
+  is_you: boolean;
+}
+
 /** What the page of an event says about `date`. */
 export interface EventPage {
   id: number;
@@ -356,13 +354,11 @@ export interface EventPage {
   /** Who can come, in a sentence, and what it is about, as its source says. */
   audience?: string | null;
   topics?: string[];
-  host: {
-    id: number;
-    name: string;
-    kind: "course" | "club" | "group" | "person";
-    /** "15-122" */
-    course_number: string | null;
-  };
+  host: EventHost;
+  /** The second one, which holds it together with the first. */
+  cohost: EventHost | null;
+  /** One that was asked to and has not answered, for its people and those of the first. */
+  asked: (EventHost & { can_answer: boolean }) | null;
   source_url: string | null;
   /** It comes from a calendar that the host linked. */
   is_linked: boolean;
@@ -394,6 +390,8 @@ export interface EventPage {
   you: {
     going: boolean;
     every: boolean;
+    /** They hold it under their own name. */
+    hosting: boolean;
     /** Their place in line, from 1. Null when they are in, or never signed up. */
     waiting: number | null;
   } | null;

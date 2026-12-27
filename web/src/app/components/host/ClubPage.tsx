@@ -1,21 +1,22 @@
 import { useState } from "react";
 import { useAuth } from "~/context/AuthContext";
 import { useSessions } from "~/context/CalendarContext";
+import { useDraft } from "~/context/DraftContext";
 import { useSchedule } from "~/context/ScheduleContext";
 import { formatBlockHours, formatDay } from "../../utils/calendarUtils";
 import { addDays, dayKey, startOfWeek } from "../../utils/days";
 import { rhythmOf } from "../../utils/meetings";
 import { whereText } from "../../utils/places";
 import {
-  belongsTo,
   endOf,
   hasHours,
+  isHeldBy,
   overlapOf,
   type Session,
   startOf,
   titleOf,
 } from "../../utils/session";
-import type { OrgSummary } from "../../utils/types";
+import type { OrgSummary, Series } from "../../utils/types";
 import GoButton from "../GoButton";
 import EventPoster from "../event/EventPoster";
 import { LoadError } from "../ui/States";
@@ -23,6 +24,7 @@ import About, { hasAbout } from "./About";
 import ClubWeek from "./ClubWeek";
 import { Lately } from "./ComingUp";
 import More from "./More";
+import NewPoster from "../event/NewPoster";
 import { nextDay, sessionOf } from "./upcoming";
 
 const SHOWN = 10;
@@ -73,13 +75,28 @@ function Next({ session, sessions, rhythm, canGo }: NextProps) {
   );
 }
 
+/** Under its poster, for the people who host it: "40 of 40, 6 waiting", "34 going" or "0 going". */
+function noteOf({ people }: Series) {
+  if (!people) return;
+  const { going, waiting, spots, is_listed } = people;
+  const count = spots === null ? `${going} going` : `${going} of ${spots}`;
+  return [
+    going === 0 && spots === null ? "0 going" : count,
+    ...(waiting > 0 ? [`${waiting} waiting`] : []),
+    ...(is_listed ? [] : ["link only"]),
+  ].join(", ");
+}
+
 /** What a club page has room for: the week of its next event, and all that comes up as posters. */
 export default function ClubPage({ org }: { org: OrgSummary }) {
   const { followed } = useSchedule();
-  const { isSignedIn } = useAuth();
+  const { isSignedIn, dbUser } = useAuth();
+  const { start: host } = useDraft();
   const [isAll, setIsAll] = useState(false);
   const { org_id, upcoming, past } = org;
   const first = upcoming[0];
+  const isPerson = org.type === "PERSON";
+  const canHost = org.yours || (dbUser?.is_site_admin === true && !isPerson);
   // The next one that is at a time, and not a sale that runs for weeks.
   const timed = upcoming.find((series) => hasHours(sessionOf(series, org)));
   const sunday = startOfWeek(timed ? nextDay(timed) : new Date());
@@ -89,7 +106,7 @@ export default function ClubPage({ org }: { org: OrgSummary }) {
   });
   const next = timed ?? first;
   const session = next && sessionOf(next, org, sessions);
-  const isTheirs = (other: Session) => belongsTo(other) === org_id && other.kind !== "own";
+  const isTheirs = (other: Session) => isHeldBy(other, org_id) && other.kind !== "own";
   const known = sessions.filter(isTheirs);
   const listed = upcoming
     .map((series) => sessionOf(series, org, sessions))
@@ -113,7 +130,7 @@ export default function ClubPage({ org }: { org: OrgSummary }) {
           {!first && (
             <p className="max-w-[520px] text-20 leading-[27px] text-muted">
               No upcoming events
-              {!followed.has(org_id) && org.type !== "PERSON" && (
+              {!followed.has(org_id) && !isPerson && (
                 <>
                   <br />
                   Follow to see new events on your calendar.
@@ -121,7 +138,7 @@ export default function ClubPage({ org }: { org: OrgSummary }) {
               )}
             </p>
           )}
-          <Lately past={past} />
+          {!first && <Lately past={past} />}
         </div>
         <div className="host-aside">
           {session && (
@@ -140,19 +157,33 @@ export default function ClubPage({ org }: { org: OrgSummary }) {
           )}
         </div>
       </div>
-      {first && (
+      {(first || canHost) && (
         <section className="mt-[26px]">
           <h2 className="heading mb-3.5">Upcoming events</h2>
           <ul className="host-posters">
             {upcoming.slice(0, isAll ? undefined : SHOWN).map((series) => (
               <li key={`${series.event_id}/${series.start_datetime}`}>
-                <EventPoster session={sessionOf(series, org)} />
+                <EventPoster session={sessionOf(series, org)} note={noteOf(series)} />
               </li>
             ))}
+            {canHost && (
+              <li>
+                <NewPoster
+                  onClick={() =>
+                    host(
+                      isPerson
+                        ? undefined
+                        : { org_id: String(org_id), organization_name: org.name },
+                    )
+                  }
+                />
+              </li>
+            )}
           </ul>
           {!isAll && <More count={upcoming.length - SHOWN} onClick={() => setIsAll(true)} />}
         </section>
       )}
+      {first && <Lately past={past} />}
     </>
   );
 }

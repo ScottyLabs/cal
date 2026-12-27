@@ -43,7 +43,7 @@ export const formatMonthDay = (date: Date) =>
 export const formatStart = (date: Date) =>
   timeFormat.format(date).replace(":00", "").replaceAll(/\s/gu, " ");
 
-/** "6:30 - 8 PM", like formatHours but fast enough for every block of a week. */
+/** "6:30 - 8 PM", fast enough for every block of a week. */
 export const formatBlockHours = (start: Date, end: Date) =>
   timeFormat
     .formatRange(start, end)

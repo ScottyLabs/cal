@@ -10,6 +10,8 @@ export type Open =
       day?: string;
     }
   | { kind: "club"; id: number }
+  /** What its people can change of a course or club, beside its page. */
+  | { kind: "manage"; id: number }
   | { kind: "event"; id: number; /** YYYY-MM-DD, the next date when left out. */ day?: string }
   /** From the person's own Google Calendar. */
   | { kind: "own"; id: number }
@@ -35,6 +37,7 @@ export function toParam(open: Open): string {
     case "draft":
       return "draft";
     case "club":
+    case "manage":
     case "own":
       return `${open.kind}-${Math.abs(open.id)}`;
   }
@@ -52,9 +55,10 @@ export function fromParam(param: string | null): Open | null {
   if (event) return { kind: "event", id: Number(event[1]), ...(event[2] && { day: event[2] }) };
   const free = FREE.exec(param);
   if (free) return { kind: "free", day: free[1]!, start: Number(free[2]), end: Number(free[3]) };
-  const other = /^(club|own)-(\d+)$/.exec(param);
-  if (other?.[1] === "club") return { kind: "club", id: Number(other[2]) };
-  if (other) return { kind: "own", id: -Number(other[2]) };
+  const other = /^(club|manage|own)-(\d+)$/.exec(param);
+  const id = Number(other?.[2]);
+  if (other?.[1] === "own") return { kind: "own", id: -id };
+  if (other) return { kind: other[1] as "club" | "manage", id };
   return null;
 }
 
@@ -65,6 +69,10 @@ export function pathOf(open: Open): string | undefined {
   if (open.kind === "event") return `/events/${open.id}${open.day ? `?day=${open.day}` : ""}`;
   return undefined;
 }
+
+/** The page of a course or club with what its people can change open beside it. */
+export const managePath = (host: { id: number; name: string }) =>
+  `${pathOf(openHost(host))}?open=${toParam({ kind: "manage", id: host.id })}`;
 
 /** The page of one course, club or event, which anyone can read. */
 export const isHostOrEventPath = (pathname: string) =>
@@ -81,7 +89,7 @@ export const isPersonalPath = (pathname: string) => /^\/($|(manager|week)\b)/.te
 export const isScreenPath = (pathname: string) =>
   /^\/(screen|focus|events\/\d+\/print)$/.test(pathname);
 
-/** Whether a page takes all the room, with no panel beside it: those, managing, and the poster of a week. */
+/** Whether a page takes all the room, with no panel beside it: those, what site admins have, and the poster of a week. */
 export const isWidePath = (pathname: string) =>
   isHostOrEventPath(pathname) || /^\/(manager|week|privacy)\b/.test(pathname);
 
@@ -103,8 +111,8 @@ export function openOf(session: Session): Open {
   return { kind: "event", id: session.event_id, day: session.day };
 }
 
-/** The course or club that holds it. */
-export const openHost = (session: Session): Open =>
-  /^\d\d-\d{3}\b/.test(session.host)
-    ? { kind: "course", number: shortName(session.host) }
-    : { kind: "club", id: session.host_id };
+/** The course or club with this name. */
+export function openHost({ id, name }: { id: number; name: string }): Open {
+  const number = shortName(name);
+  return number === name ? { kind: "club", id } : { kind: "course", number };
+}

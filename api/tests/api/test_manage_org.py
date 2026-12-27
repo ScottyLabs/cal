@@ -1,4 +1,6 @@
-"""What the manager page relies on."""
+"""What managing a page relies on."""
+
+from urllib.parse import urlsplit
 
 import pytest
 
@@ -176,21 +178,6 @@ def test_unlinking_a_calendar_removes_its_events(client, world, bearer, db, sync
     assert _sources(db, world) == 0
 
 
-def test_removing_a_category_removes_its_events_links_and_people(
-    client, world, bearer, db
-):
-    path = f"/api/organizations/{world['org1']}/categories/{world['cat1']}"
-    assert client.delete(path, headers=bearer(**BOB)).status_code == 204
-
-    assert [e.id for e in db.query(Event).filter_by(org_id=world["org1"])] == [
-        world["ev1b"]
-    ]
-    assert db.query(CalendarSource).filter_by(org_id=world["org1"]).count() == 0
-    assert [a.user_id for a in db.query(Admin).filter_by(org_id=world["org1"])] == [
-        world["bob"]
-    ]
-
-
 def test_deleting_an_org_removes_everything_in_it(client, world, bearer, db):
     path = f"/api/organizations/{world['org1']}"
     assert client.delete(path, headers=bearer(**BOB)).status_code == 204
@@ -213,3 +200,19 @@ def test_a_club_says_what_it_is(client, world, bearer):
     assert save(BOB, website="javascript:alert(1)") == 400
     assert save(BOB, description="x" * 2001) == 400
     assert save(BOB) == 204
+
+
+def test_a_club_uploads_its_logo(client, world, bearer):
+    path = f"/api/organizations/{world['org1']}"
+    jpeg = b"\xff\xd8\xff\xe0 a logo"
+
+    def upload(user, body=jpeg):
+        return client.put(f"{path}/logo", data=body, headers=bearer(**user))
+
+    assert upload(CAROL).status_code == 403
+    assert upload(BOB, b"<svg onload=alert(1)>").status_code == 400
+    first = upload(BOB).get_json()["logo"]
+    second = upload(BOB).get_json()["logo"]
+    assert client.get(f"{path}/summary").get_json()["logo"] == second
+    assert client.get(urlsplit(second).path).data == jpeg
+    assert client.get(urlsplit(first).path).status_code == 404

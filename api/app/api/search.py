@@ -6,6 +6,7 @@ from datetime import datetime, timezone
 from flask import Blueprint, abort, g, jsonify, request
 from sqlalchemy import and_, case, func, or_, select, text
 
+from app.models.hosts import Second, with_second
 from app.models.models import (
     CalendarSource,
     Course,
@@ -112,18 +113,17 @@ def find_courses(db, term: str, patterns: list[str]):
 
 
 def not_over(db, *columns):
-    return (
+    return with_second(
         db.query(*columns)
         .select_from(EventOccurrence)
         .join(Event, EventOccurrence.event_id == Event.id)
         .join(Organization, Event.org_id == Organization.id)
         .outerjoin(CalendarSource, Event.calendar_source_id == CalendarSource.id)
-        .filter(
-            EventOccurrence.end_datetime > datetime.now(timezone.utc),
-            ~IS_CLASS,
-            or_(Event.calendar_source_id.is_(None), CalendarSource.active),
-            listed_for(),
-        )
+    ).filter(
+        EventOccurrence.end_datetime > datetime.now(timezone.utc),
+        ~IS_CLASS,
+        or_(Event.calendar_source_id.is_(None), CalendarSource.active),
+        listed_for(),
     )
 
 
@@ -169,12 +169,14 @@ def find_events(db, patterns: list[str]):
             Organization.name.label("org"),
             Organization.type.label("org_type"),
             Organization.logo_url,
+            Second.name.label("second"),
         )
         .filter(
             mentions(
                 plain(
                     EventOccurrence.title,
                     Organization.name,
+                    Second.name,
                     func.nullif(EventOccurrence.location, PRIVATE_LOCATION),
                     Event.place_in_text,
                     func.array_to_string(Event.topics, " "),
@@ -197,7 +199,12 @@ def find_events(db, patterns: list[str]):
         .order_by(
             case(
                 (mentions(plain(found.c.title), patterns), 0),
-                (mentions(plain(found.c.title, found.c.org), patterns), 1),
+                (
+                    mentions(
+                        plain(found.c.title, found.c.org, found.c.second), patterns
+                    ),
+                    1,
+                ),
                 else_=2,
             ),
             found.c.start_datetime,

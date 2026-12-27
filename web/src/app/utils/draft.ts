@@ -21,6 +21,7 @@ import {
   endsBeforeStart,
   isComplete,
   minutesBefore,
+  moveStart,
   thisEvening,
   toInstant,
   toInstants,
@@ -52,7 +53,15 @@ export type Draft = {
   isListed: boolean;
   poster?: number | null;
   picture?: string | null;
+  /** The second host. It has agreed, or is asked once this is saved. */
+  cohost?: Cohost | null;
 };
+
+/** A person is asked by their Andrew ID. */
+export type Cohost = { name: string; agreed?: boolean } & (
+  | { id: number; andrewId?: undefined }
+  | { id?: undefined; andrewId: string }
+);
 
 const CAMPUS_ZONES = new Map([
   ["America/New_York", "Pittsburgh"],
@@ -112,6 +121,39 @@ export function draftOf(event: EventType): Draft {
     isListed: event.is_listed ?? true,
     poster: event.poster,
     picture: event.picture,
+    cohost: event.cohost && {
+      id: event.cohost.id,
+      name: event.cohost.name,
+      agreed: event.cohost.agreed,
+    },
+  };
+}
+
+const WEEK = 7 * 24 * 3600_000;
+
+/** The same event on another date: the same weekday and time, in the first week that is after it and still to come. A new event of the same host. */
+export function draftAgain(event: EventType): Draft {
+  const draft = draftOf(event);
+  const { when, repeat } = draft;
+  const today = clockOf(new Date().toISOString(), draft.timeZone).date;
+  const passed = Math.max(0, Date.parse(today) - Date.parse(when.startDate));
+  const weeks = Math.floor(passed / WEEK) + 1;
+  const later = (date: string) =>
+    new Date(Date.parse(date) + weeks * WEEK).toISOString().slice(0, 10);
+  const { cohost } = draft;
+  const moved = moveStart(when, { startDate: later(when.startDate) });
+  return {
+    ...draft,
+    category:
+      event.org_type === "PERSON"
+        ? undefined
+        : { id: Number(event.category_id), org_id: event.org_id, organization_name: event.org! },
+    when: moved,
+    cohost: cohost && { ...cohost, agreed: undefined },
+    // Without controls for how it repeats, that is chosen again.
+    repeat: repeat
+      ? { ...repeat, until: repeat.until && later(repeat.until) }
+      : noRepeat(moved.startDate),
   };
 }
 

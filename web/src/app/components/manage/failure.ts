@@ -1,4 +1,4 @@
-import { statusOf } from "../utils/api/api";
+import { statusOf } from "../../utils/api/api";
 
 export const LAST_ADMIN =
   "Every page needs at least one admin with full access. Make someone else an admin first.";

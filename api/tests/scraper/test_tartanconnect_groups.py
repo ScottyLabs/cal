@@ -232,4 +232,9 @@ def test_a_new_mission_replaces_the_old_one_unless_the_club_has_an_admin(
     assert theirs.description == "Ours"
     assert theirs.tags == ["Gaming"]
     assert theirs.logo_url.endswith("_Logojpg_729152246.jpeg")
+
+    # Until they upload one.
+    theirs.logo_url = own = "https://api.test/api/logos/2/x"
+    save_groups(db, groups)
+    assert theirs.logo_url == own
     assert other.description.startswith("The Tepper Wine Club exists")

@@ -4,7 +4,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.emails.letter import Letter, Link
-from app.emails.words import host_url, web_url
+from app.emails.words import host_url, manage_url
 from app.models.models import Admin, Claim, Organization, User
 from app.models.user import name_of
 from app.services.email import is_on, queue, to_send
@@ -14,8 +14,8 @@ def tell_asked(db: Session, claim: Claim, user: User) -> None:
     """The admins of the host. Without any nobody gets an email, and site admins see the request in the app."""
     if not is_on() or not claim.org_id:
         return
-    host = db.get_one(Organization, claim.org_id).name
-    asked = f"{name_of(user)} asked to manage {host}"
+    host = db.get_one(Organization, claim.org_id)
+    asked = f"{name_of(user)} asked to manage {host.name}"
     admins = db.scalars(
         select(User.id)
         .join(Admin, Admin.user_id == User.id)
@@ -32,8 +32,8 @@ def tell_asked(db: Session, claim: Claim, user: User) -> None:
         preview=claim.note,
         title=asked,
         quote=(claim.note, f"{name_of(user)}, {user.email}"),
-        buttons=[Link("Review request", web_url("/manager"))],
-        why=f"You get this because you manage {host}.",
+        buttons=[Link("Review request", manage_url(host))],
+        why=f"You get this because you manage {host.name}.",
     )
     queue(
         db,

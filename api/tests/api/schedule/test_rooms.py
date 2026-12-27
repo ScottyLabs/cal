@@ -53,7 +53,8 @@ def test_nobody_gets_a_room_without_signing_in(app, client, db, course, bearer):
             # These are for who has the link, and this is not one.
             by_link = rule.endpoint in (
                 "feeds.get_feed",
-                "events.get_picture",
+                "pictures.get_picture",
+                "pictures.get_logo",
                 "emails.unsubscribe",
                 "plans.get_plan",
             )
@@ -61,7 +62,7 @@ def test_nobody_gets_a_room_without_signing_in(app, client, db, course, bearer):
             assert response.status_code == expected, rule.rule
     assert {
         "campus.course",
-        "organizations.get_organization",
+        "organizations.get_summary",
         "organizations.get_summary",
         "search.search",
     } <= set(public)

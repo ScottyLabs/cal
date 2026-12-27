@@ -98,7 +98,11 @@ def small_body(largest: int) -> bytes:
         abort(413, "The file is too large")
 
 
-def jpeg_body(largest: int) -> bytes:
+# The web app makes pictures smaller before it sends them.
+MAX_PICTURE = 700_000
+
+
+def jpeg_body(largest: int = MAX_PICTURE) -> bytes:
     jpeg = small_body(largest)
     if not jpeg.startswith(b"\xff\xd8\xff"):
         abort(400, "Body must be a JPEG")

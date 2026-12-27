@@ -20,6 +20,7 @@ from app.models.models import (
     Category,
     Email,
     Event,
+    EventHost,
     Organization,
     Place,
     User,
@@ -476,7 +477,39 @@ def test_a_request_goes_to_those_who_can_decide_it(ask, world, post):
         "alice asked to manage Org One",
     )
     assert '"president"' in text_of(message)
-    assert "https://cal.test/manager" in text_of(message)
+    assert "?open=manage-" in text_of(message)
+
+
+def test_a_second_host_is_asked_and_speaks_for_itself(
+    db, world, api, hosted, go, post, monkeypatch
+):
+    db.add(Admin(user_id=world["alice"], org_id=world["org2"], role="manager"))
+    db.commit()
+    event_id = hosted(org_id=world["org1"])
+    for _ in range(2):
+        api("PUT", f"/events/{event_id}/host", BOB, org_id=world["org2"])
+    [message] = post()
+    asked = "Org One asked Org Two to host Board games"
+    assert (message["To"], message["Subject"]) == (ALICE["email"], asked)
+    assert f"https://cal.test/events/{event_id}?day=" in text_of(message)
+    # Nobody writes to all of campus like this.
+    asked = [
+        api("PUT", f"/events/{event_id}/host", BOB, andrew_id=user).status_code
+        for user in ("carol", "alice")
+    ]
+    monkeypatch.setattr("app.api.hosts.ASKED_PER_DAY", 3)
+    again = api("PUT", f"/events/{event_id}/host", BOB, andrew_id="bob2")
+    assert (asked, again.status_code) == ([204, 204], 429)
+    post()
+    db.merge(EventHost(event_id=event_id, org_id=world["org2"]))
+    db.commit()
+
+    api("POST", f"/events/{event_id}/host", ALICE)
+    go(CAROL, event_id)
+    api("DELETE", f"/events/{event_id}", ALICE, message="Snow")
+    [message] = post(later=True)
+    assert "alice, Org Two" in text_of(message)
+    assert "Org One and Org Two" in text_of(message)
 
 
 def test_a_request_that_only_site_admins_can_decide_is_no_email(ask, world, post, db):

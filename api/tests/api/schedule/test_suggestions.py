@@ -6,7 +6,7 @@ from datetime import timedelta
 
 import pytest
 
-from app.models.models import UserSavedEvent
+from app.models.models import EventHost, UserSavedEvent
 
 from ..conftest import ALICE
 from .test_hosting import TODAY, api, at, go, student
@@ -106,6 +106,16 @@ def test_the_reason_is_what_they_have_in_common(alice, held, follow, go, suggest
         ("Game night", "You follow Chess"),
         ("Cards", "Games, like Chess"),
     ]
+
+
+def test_a_second_host_is_a_reason_too(db, alice, held, follow, org_factory, suggested):
+    event = held(audience=None)
+    origami = org_factory(name="Origami", type="CLUB")
+    db.add(EventHost(event_id=event.id, org_id=origami.id, agreed=True))
+    db.commit()
+    assert suggested() == []
+    follow(origami.id)
+    assert suggested() == [("Game night", "You follow Origami")]
 
 
 def test_where_someone_was_before(db, alice, held, go, suggested):

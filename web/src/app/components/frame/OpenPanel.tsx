@@ -11,6 +11,7 @@ import EventView from "../event/EventView";
 import OwnEvent from "../event/OwnEvent";
 import ClubView from "../host/ClubView";
 import CourseView from "../host/CourseView";
+import ManagePanel from "../manage/ManagePanel";
 import Setup from "../Setup";
 import Panel from "./Panel";
 
@@ -35,6 +36,12 @@ export default function OpenPanel() {
       return (
         <Panel key={open.id} label="Club">
           <ClubView id={open.id} size="panel" />
+        </Panel>
+      );
+    case "manage":
+      return (
+        <Panel key={toParam(open)} label="Manage">
+          <ManagePanel id={open.id} />
         </Panel>
       );
     case "event":

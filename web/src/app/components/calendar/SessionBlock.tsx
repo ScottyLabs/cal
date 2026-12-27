@@ -7,7 +7,7 @@ import { addDays } from "../../utils/days";
 import { openOf } from "../../utils/open";
 import { hostStyle } from "../../utils/orgColors";
 import { placeText } from "../../utils/places";
-import { belongsTo, hasHours, keyOf, type Session } from "../../utils/session";
+import { belongsTo, hasHours, isHeldBy, keyOf, type Session } from "../../utils/session";
 import { ClubLogo } from "../host/HostMark";
 import OpenLink from "../OpenLink";
 import { courseNumber, fullName, helpName, hoursOf, sectionsOf, shortHelp } from "./names";
@@ -38,7 +38,7 @@ function useDrawn(sessions: Session[]) {
   const name = fullName(sessions);
   const isSelected = !!selected && keys.includes(keyOf(selected));
   const isDimmed =
-    open?.kind === "free" || (host !== undefined && host !== belongsTo(session) && !isSelected);
+    open?.kind === "free" || (host !== undefined && !isHeldBy(session, host) && !isSelected);
   const isPast = end < addDays(new Date(), 0);
   const answer = answerOf(session);
   const isSeveralHelp = session.kind === "help" && sessions.length > 1;

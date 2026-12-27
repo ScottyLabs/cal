@@ -2,7 +2,9 @@
 
 import { useEffect, type ReactNode } from "react";
 import { notFound } from "next/navigation";
+import { useAuth } from "~/context/AuthContext";
 import { useCalendar, useOpenHost } from "~/context/CalendarContext";
+import { useDraft } from "~/context/DraftContext";
 import { useSchedule } from "~/context/ScheduleContext";
 import { useIsMobile } from "../../hooks/useIsMobile";
 import { useResource } from "../../hooks/useResource";
@@ -12,6 +14,7 @@ import { semesterName } from "../../utils/sections";
 import type { CourseSummary } from "../../utils/types";
 import FollowButton from "../FollowButton";
 import HostStatus from "../HostStatus";
+import Button from "../ui/Button";
 import { Empty, LoadError, Skeleton } from "../ui/States";
 import { CourseAbout } from "./About";
 import ClassMeeting from "./ClassMeeting";
@@ -31,13 +34,26 @@ type Props = {
   size: Size;
 };
 
+/** Its staff, and site admins, who look after the pages that nobody runs yet. */
+function useCanManage(course?: CourseSummary) {
+  const { dbUser } = useAuth();
+  return !!course && (course.yours || dbUser?.is_site_admin === true);
+}
+
 /** The same parts under each other in a panel, and side by side on a page. */
-function Layout({ size, number, children }: { size: Size; number: string; children: ReactNode }) {
+type LayoutProps = { size: Size; number: string; course?: CourseSummary; children: ReactNode };
+
+function Layout({ size, number, course, children }: LayoutProps) {
+  const canManage = useCanManage(course);
   if (size === "panel") return children;
   return (
     <div className="host-page">
       <div className="host-inner">
-        <PageBar list="Courses" calendar={`/?open=${number}`} />
+        <PageBar
+          list="Courses"
+          calendar={`/?open=${number}`}
+          manages={canManage ? course?.org_id : undefined}
+        />
         {children}
       </div>
     </div>
@@ -72,6 +88,8 @@ function Heading({
 function Course({ course, event, day, size }: Omit<Props, "number"> & { course: CourseSummary }) {
   const { org_id, number, name, terms, last_offered, exams, help } = course;
   const { followed } = useSchedule();
+  const { start } = useDraft();
+  const canManage = useCanManage(course);
   const { day: dayInView } = useCalendar();
   const isMobile = useIsMobile();
   const show = useShowClasses();
@@ -115,6 +133,16 @@ function Course({ course, event, day, size }: Omit<Props, "number"> & { course: 
       </div>
       <div className={isPage ? "max-w-[520px]" : ""}>
         <ComingHelp courseId={org_id} number={number} isOnce={help.length > 0} />
+        {isPage && canManage && (
+          <Button
+            className="mt-3"
+            onClick={() =>
+              start({ org_id: String(org_id), organization_name: `${number} ${name}` })
+            }
+          >
+            Host an event
+          </Button>
+        )}
       </div>
       {(course.about || course.website) && (
         <div className={isPage ? "max-w-[620px]" : ""}>
@@ -124,7 +152,7 @@ function Course({ course, event, day, size }: Omit<Props, "number"> & { course: 
         </div>
       )}
       <div className="mt-[26px]">
-        <HostStatus host={{ ...course, name: `${number} ${name}` }} kind="course" />
+        <HostStatus host={{ ...course, name: `${number} ${name}` }} kind="course" isPage={isPage} />
       </div>
     </>
   );
@@ -147,11 +175,21 @@ function Loading({ size, number }: Pick<Props, "size" | "number">) {
 
 /** A course: every section and all its help, in a week. */
 export default function CourseView({ number, event, day, size }: Props) {
-  const { data: course, error, retry } = useResource(getCourse, number);
+  const { version } = useCalendar();
+  const {
+    data: course,
+    error,
+    retry,
+  } = useResource(
+    getCourse,
+    number,
+    // Beside its page someone can change what is on it.
+    size === "page" ? version : 0,
+  );
 
   if (error === "missing" && size === "page") notFound();
   return (
-    <Layout size={size} number={course?.number ?? number}>
+    <Layout size={size} number={course?.number ?? number} course={course}>
       {course && <Course key={course.org_id} course={course} event={event} day={day} size={size} />}
       {error === "missing" && <Empty>Course not found</Empty>}
       {error === "failed" && <LoadError onRetry={retry}>Couldn't load this course.</LoadError>}

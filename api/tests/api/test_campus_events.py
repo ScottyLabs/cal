@@ -64,6 +64,7 @@ def test_anyone_gets_only_what_the_page_shows(client, add, club):
         "org",
         "org_type",
         "logo",
+        "cohost",
         "poster",
         "picture",
     }

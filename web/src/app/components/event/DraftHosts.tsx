@@ -46,7 +46,7 @@ const load = async () =>
 type CategoriesProps = {
   categories: CategoryOrg[];
   /** The one it is in. */
-  value: number;
+  value?: number;
   onChange: (category: CategoryOrg) => void;
 };
 
@@ -79,6 +79,8 @@ export function CategoryChoice(props: Omit<CategoriesProps, "categories">) {
   return <Categories categories={data} {...props} />;
 }
 
+const isSameHost = (a: CategoryOrg, b: CategoryOrg) => String(a.org_id) === String(b.org_id);
+
 /** As whom: a club or course that the person runs, or themselves. Not there for someone who runs none. */
 export default function DraftHosts({ value, onChange }: Props) {
   const { data, error, retry } = useResource(load, "");
@@ -92,9 +94,17 @@ export default function DraftHosts({ value, onChange }: Props) {
     if (clubs.length === 1) suggestHost(clubs[0]!);
   }, [data, suggestHost]);
 
+  // Started from its page, only the host is known.
+  useEffect(() => {
+    const first = value && !value.id && data?.find((category) => isSameHost(category, value));
+    if (first) onChange(first);
+  }, [data, value, onChange]);
+
   if (error) return <LoadError onRetry={retry}>Couldn't load your clubs.</LoadError>;
-  // The one it was started for is there from the start.
-  const categories = data ?? (value ? [value] : []);
+  // The one it was started for is there from the start, and for a site admin who does not run it.
+  const mine = data ?? [];
+  const isMine = !value || mine.some((category) => isSameHost(category, value));
+  const categories = isMine ? mine : [value, ...mine];
   if (categories.length === 0) return null;
   // An event goes in the first category of its host, unless another is chosen.
   const hosts = groupBy(categories, ({ org_id }) => org_id)
@@ -108,7 +118,7 @@ export default function DraftHosts({ value, onChange }: Props) {
           <button
             key={category.org_id}
             type="button"
-            aria-pressed={String(category.org_id) === String(value?.org_id)}
+            aria-pressed={!!value && isSameHost(category, value)}
             className={CHOICE}
             onClick={() => onChange(category)}
           >

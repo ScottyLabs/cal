@@ -248,7 +248,7 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
   const wanted = open && ("event" in open ? open.event : "id" in open ? open.id : undefined);
   const wantedDay = open && "day" in open ? open.day : undefined;
   const selected = useMemo(() => {
-    if (wanted === undefined || open?.kind === "club") return undefined;
+    if (wanted === undefined || open?.kind === "club" || open?.kind === "manage") return undefined;
     if (open?.kind === "own") return gcalEvents.find(({ event_id }) => event_id === wanted);
     for (const { sessions } of Object.values(ranges)) {
       const found = sessions?.find(

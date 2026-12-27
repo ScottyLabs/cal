@@ -7,6 +7,7 @@ import pytest
 from app.api.events import OWN_EVENTS_PER_DAY
 from app.models.models import (
     Admin,
+    CalendarSource,
     Category,
     Event,
     GoingDate,
@@ -366,6 +367,7 @@ def test_going_to_every_meeting_with_a_title_signs_up_for_none(
         "going": True,
         "every": True,
         "waiting": None,
+        "hosting": False,
     }
     assert edit(second, guest_list=True).status_code == 409
 
@@ -376,6 +378,7 @@ def test_going_to_every_meeting_with_a_title_signs_up_for_none(
         "going": False,
         "every": False,
         "waiting": None,
+        "hosting": False,
     }
     assert page(listed)["repeats"] is None
     # Leaving that one is not leaving the others.
@@ -427,9 +430,12 @@ def test_anyone_can_read_a_page_and_it_says_only_this(hosted, page, world):
         "host": {
             "id": world["org1"],
             "name": "Org One",
+            "logo": None,
             "kind": "club",
             "course_number": None,
         },
+        "cohost": None,
+        "asked": None,
         "source_url": None,
         "is_linked": False,
         "all_day": False,
@@ -503,7 +509,12 @@ def test_days_are_those_of_pittsburgh(api, hosted, go, page):
         go(ALICE, event_id, day, guest_list=True)
         body = page(event_id, day, ALICE)
         assert body["date"]["day"] == day.isoformat()
-        assert body["you"] == {"going": True, "every": False, "waiting": None}
+        assert body["you"] == {
+            "going": True,
+            "every": False,
+            "waiting": None,
+            "hosting": False,
+        }
         found = api("GET", f"/events/{event_id}/guests?day={day}", BOB).json
         assert len(found["guests"]) == 1
 
@@ -616,8 +627,8 @@ def test_an_event_of_a_calendar_that_was_switched_off_has_no_page(
     db.commit()
     assert api("GET", f"/events/{event_id}/page").status_code == 200
 
-    calendar = f"/organizations/{world['org1']}/calendars/{world['cs1']}"
-    assert api("PATCH", calendar, BOB, active=False).status_code == 200
+    db.get(CalendarSource, world["cs1"]).active = False
+    db.commit()
 
     assert api("GET", f"/events/{event_id}/page").status_code == 404
 

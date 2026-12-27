@@ -6,7 +6,7 @@ import type { EventPage } from "../app/utils/types";
 
 const page = {
   title: "Trivia",
-  host: { id: 4, name: "KGB", kind: "club", course_number: null },
+  host: { id: 4, name: "KGB", logo: null, kind: "club", course_number: null },
   all_day: false,
   timezone: "America/New_York",
   date: { start: "2027-01-23T22:00:00Z", end: "2027-01-23T23:00:00Z", location: "DH 1211" },

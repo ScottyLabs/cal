@@ -12,7 +12,7 @@ import { dayName, formatDay, formatMonthDay, periodTitle } from "../../utils/cal
 import { addDays, dayKey, daysFrom, fromKey, monthStart, startOfWeek } from "../../utils/days";
 import { useIsFilling } from "../../utils/setup";
 import { onMainCampus } from "../../utils/sections";
-import { belongsTo, endOf, isVisible, keyOf, type Session, startOf } from "../../utils/session";
+import { endOf, isHeldBy, isVisible, keyOf, type Session, startOf } from "../../utils/session";
 import { LoadError } from "../ui/States";
 import { DatesOfDay } from "./AcademicDates";
 import CalendarBar, { PhoneBar, type View } from "./CalendarBar";
@@ -100,7 +100,7 @@ export default function Calendar() {
       if (!isOpenHelp(session) || (selected && keyOf(selected) === keyOf(session))) return false;
       if (openKind === "free") return true;
       if (openKind !== "course" && view !== "month") return false;
-      return belongsTo(session) !== host;
+      return !isHeldBy(session, host);
     };
     return visible.filter((session) => !isAside(session));
   }, [visible, host, selected, openKind, view]);

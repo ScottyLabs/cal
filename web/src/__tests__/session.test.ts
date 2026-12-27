@@ -130,6 +130,15 @@ describe("the calendar shows", () => {
     expect(isVisible(other, open)).toBe(true);
   });
 
+  test("what two hosts hold, for who follows or opens either of them", () => {
+    const both = { ...stranger, cohost: { id: 78, name: "Origami Club" } };
+    for (const id of [77, 78]) {
+      expect(isVisible(both, { ...view, followed: new Set([id]) })).toBe(true);
+      expect(isVisible(both, { ...view, host: id })).toBe(true);
+    }
+    expect(isVisible(both, view)).toBe(false);
+  });
+
   test("everything of the course or club that is open", () => {
     expect(shown({ host: 1 })).toEqual([mine, other, help, followed]);
     expect(shown({ host: 77 })).toEqual([mine, help, followed, stranger]);

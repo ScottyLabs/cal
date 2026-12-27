@@ -70,12 +70,11 @@ def club(
     ("what", "canceled"),
     [
         ("/calendars/{source}", ["Linked"]),
-        ("/categories/{in}", ["Linked", "Meeting"]),
         ("", ["Linked", "Meeting", "Social"]),
     ],
 )
 def test_what_goes_with_its_place(api, hosted, go, db, club, what, canceled):  # noqa: F811
-    """With its linked calendar, its category or its club."""
+    """With its linked calendar or its club."""
     for title, category in (("Linked", "in"), ("Meeting", "in"), ("Social", "out")):
         ids = {"org_id": club["org"], "category_id": club[category]}
         go(ALICE, hosted(user=BOB, title=title, **ids))
@@ -88,18 +87,6 @@ def test_what_goes_with_its_place(api, hosted, go, db, club, what, canceled):  #
     assert api("DELETE", path, BOB).status_code == 204
     assert sorted(title for title, *_ in _calendar(api, ALICE)) == canceled
     assert _calendar(api, CAROL) == []
-
-
-def test_a_series_that_goes_with_its_category(api, hosted, go, club):  # noqa: F811
-    ids = {"org_id": club["org"], "category_id": club["in"]}
-    event_id = hosted(user=BOB, weekly=True, **ids)
-    go(ALICE, event_id)
-    go(ALICE, event_id, day=TODAY + timedelta(days=8), going=False)
-    go(CAROL, event_id, day=TODAY + timedelta(days=15))
-    api("DELETE", f"/organizations/{club['org']}/categories/{club['in']}", BOB)
-    days = [day for _, day, _ in _calendar(api, ALICE)]
-    assert days == [(TODAY + timedelta(days=n)).isoformat() for n in (1, 15, 22, 29)]
-    assert [day for _, day, _ in _calendar(api, CAROL)] == [days[1]]
 
 
 def test_classes_are_not_canceled_with_their_course(api, hosted, go, db, club):  # noqa: F811

@@ -13,6 +13,7 @@ import Answer, { BESIDE, MAIN } from "./Answer";
 import { AlsoFrom, MoreDates, OtherTimes } from "./Dates";
 import Facts from "./Facts";
 import GuestList from "./GuestList";
+import HostRequest from "./HostRequest";
 import { LINK } from "./Host";
 import type { EventData } from "./useEvent";
 import { useShare } from "./useShare";
@@ -44,7 +45,7 @@ function HostActions({ event: { session } }: { event: EventData }) {
 function Links({ event: { session, page, isHosting }, size }: Props) {
   const { label, share } = useShare(session);
   const { isSignedIn } = useAuth();
-  const { edit } = useDraft();
+  const { edit, copy } = useDraft();
   const [reporting, setReporting] = useState(false);
   if (!page) return null;
   return (
@@ -77,6 +78,15 @@ function Links({ event: { session, page, isHosting }, size }: Props) {
           onClick={() => void edit(session.event_id, session.day)}
         >
           Edit
+        </button>
+      )}
+      {page.can_edit && (
+        <button
+          type="button"
+          className={LINK}
+          onClick={() => void copy(session.event_id, session.day)}
+        >
+          Use again
         </button>
       )}
       {isSignedIn && !isHosting && (
@@ -128,6 +138,7 @@ export default function Details({ event, size }: Props) {
           isPage={isPage}
         />
       </div>
+      {page?.asked && <HostRequest page={{ ...page, asked: page.asked }} />}
       {isHosting ? <HostActions event={event} /> : !isOver && <Answer event={event} />}
       {!isPage && !isHelp && (
         <PageLink to={{ kind: "event", id: session.event_id, day: session.day }}>

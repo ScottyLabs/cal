@@ -1,0 +1,91 @@
+import { type ChangeEvent, type ReactNode, useEffect, useRef, useState } from "react";
+import { ApiError } from "../utils/api/api";
+import toJpeg from "../utils/toJpeg";
+
+const PDF = "application/pdf";
+
+export type Upload = {
+  /** What the picture is of. */
+  label: string;
+  /** Reads or keeps the picture, and returns what to say about it. */
+  scan: (file: Blob, isGone: () => boolean) => Promise<string>;
+  /** What to say when the API refuses, by status. A null is for its own words. */
+  reasons?: Record<number, string | null>;
+  otherwise: string;
+  /** Whether it can also be a PDF, which is sent as it is. */
+  withPdf?: boolean;
+};
+
+/** Takes a picture that someone chooses. `field` has to be on the page, `choose` opens it, and `status` is what to say about it. */
+export function useUpload({ label, scan, reasons = {}, otherwise, withPdf }: Upload): {
+  field: ReactNode;
+  choose: () => void;
+  isBusy: boolean;
+  status: ReactNode;
+} {
+  const input = useRef<HTMLInputElement>(null);
+  const [isBusy, setIsBusy] = useState(false);
+  const [note, setNote] = useState<{ text: string; isProblem?: boolean }>();
+
+  const isGone = useRef(false);
+  useEffect(() => {
+    isGone.current = false;
+    return () => {
+      isGone.current = true;
+    };
+  }, []);
+
+  const read = async (file: File): Promise<typeof note> => {
+    let jpeg: Blob;
+    try {
+      jpeg = withPdf && file.type === PDF ? file : await toJpeg(file);
+    } catch (error) {
+      console.error("Failed to open the picture", error);
+      return { text: "Couldn't open this file. Try a JPEG or PNG.", isProblem: true };
+    }
+    try {
+      return { text: await scan(jpeg, () => isGone.current) };
+    } catch (error) {
+      console.error("Failed to scan the picture", error);
+      const { status = 0, answer } = error instanceof ApiError ? error : new ApiError();
+      // Too many of them, or one at a time.
+      const isOwn = status === 429 || reasons[status] === null;
+      const reason = isOwn ? answer?.error : reasons[status];
+      return { text: reason ?? otherwise, isProblem: true };
+    }
+  };
+
+  const onChange = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    // The same picture can be chosen again.
+    e.target.value = "";
+    if (!file) return;
+    setNote(undefined);
+    setIsBusy(true);
+    setNote(await read(file));
+    setIsBusy(false);
+  };
+
+  return {
+    field: (
+      <input
+        ref={input}
+        type="file"
+        accept={withPdf ? `image/*,${PDF}` : "image/*"}
+        aria-label={label}
+        className="hidden"
+        onChange={(e) => void onChange(e)}
+      />
+    ),
+    choose: () => input.current?.click(),
+    isBusy,
+    status: (
+      <p
+        role="status"
+        className={`order-last empty:hidden ${note?.isProblem ? "text-now" : "text-muted"}`}
+      >
+        {note?.text}
+      </p>
+    ),
+  };
+}

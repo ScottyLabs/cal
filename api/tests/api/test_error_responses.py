@@ -18,7 +18,7 @@ def test_an_address_that_is_not_there(client, world, bearer):
 @pytest.mark.parametrize(
     "method, path, body",
     [
-        ("GET", f"/organizations/{2**63}", None),
+        ("GET", f"/organizations/{2**63}/summary", None),
         ("GET", "/search?term=a%00b", None),
         ("GET", "/pictures/1/%00", None),
         ("PUT", "/calendar/going", {"changes": [{"event_id": 2**63}]}),
@@ -50,7 +50,7 @@ def test_a_body_without_a_length_has_a_limit_too(client, world, bearer):
 
 def test_500_body_hides_exception_text(client, world, bearer, mocker):
     mocker.patch(
-        "app.api.events.can_edit_category",
+        "app.api.events.can_edit_event",
         side_effect=Exception('relation "events" does not exist'),
     )
 

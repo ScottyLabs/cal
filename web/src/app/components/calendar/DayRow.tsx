@@ -5,7 +5,7 @@ import { addDays } from "../../utils/days";
 import { openOf } from "../../utils/open";
 import { hostStyle } from "../../utils/orgColors";
 import { whereOf, whereText } from "../../utils/places";
-import { belongsTo, endOf, hasHours, type Session, startOf } from "../../utils/session";
+import { belongsTo, endOf, hasHours, hostNames, type Session, startOf } from "../../utils/session";
 import { movedFrom } from "../event/times";
 import GoButton from "../GoButton";
 import { ClubLogo, CourseNumber } from "../host/HostMark";
@@ -43,7 +43,7 @@ export default function DayRow({ sessions, time, isSameTime, overlap }: Props) {
   const name = isCourse ? fullName(sessions) : session.title;
 
   const until = untilOf(sessions);
-  let about = kind === "class" ? sectionName(session) : host;
+  let about = kind === "class" ? sectionName(session) : hostNames(session);
   if (kind === "help") about = helpName(sessions);
   if (going || kind === "help" || !hasHours(session)) {
     about = [about, until].filter(Boolean).join(", ");

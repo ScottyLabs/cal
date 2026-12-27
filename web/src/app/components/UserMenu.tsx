@@ -36,10 +36,11 @@ function ThemeChoice() {
   );
 }
 
+/** The page of a course or club, or what site admins review, and how many people wait for an answer there. */
+export type Managed = { label: string; href: string; waiting: number };
+
 type Props = {
-  canManage: boolean;
-  /** What waits for an answer of this person. */
-  requests?: number;
+  managed: Managed[];
   onHost: () => void;
   /** Whether CMU Cal sends emails. */
   hasEmail?: boolean;
@@ -48,20 +49,15 @@ type Props = {
   schedules?: ReactNode;
 };
 
-export default function UserMenu({
-  canManage,
-  requests = 0,
-  onHost,
-  hasEmail = false,
-  google,
-  schedules,
-}: Props) {
+export default function UserMenu({ managed, onHost, hasEmail = false, google, schedules }: Props) {
   const { user, signOut } = useAuth();
   const [feedbackOpen, setFeedbackOpen] = useState(false);
   const [emailOpen, setEmailOpen] = useState(false);
 
   if (!user) return null;
-  const waiting = requests > 0 && `${requests} to review`;
+  const requests = managed.reduce((sum, page) => sum + page.waiting, 0);
+  const toReview = (count: number) => count > 0 && `${count} to review`;
+  const waiting = toReview(requests);
 
   return (
     <Menu>
@@ -107,17 +103,17 @@ export default function UserMenu({
           ) : (
             <MenuItem href="/screen">Campus screen</MenuItem>
           )}
-          {canManage && (
-            <MenuItem href="/manager">
-              Manage clubs and courses
-              {waiting && (
+          {managed.map(({ label, href, waiting: count }) => (
+            <MenuItem key={href} href={href}>
+              <span className="truncate">{label}</span>
+              {count > 0 && (
                 <span className="font-semibold text-now">
-                  <span aria-hidden>{requests}</span>
-                  <span className="sr-only">, {waiting}</span>
+                  <span aria-hidden>{count}</span>
+                  <span className="sr-only">, {toReview(count)}</span>
                 </span>
               )}
             </MenuItem>
-          )}
+          ))}
           <MenuItem onClick={() => setFeedbackOpen(true)}>Send feedback</MenuItem>
           <MenuDivider />
           {schedules && <ThemeChoice />}

@@ -5,15 +5,14 @@ import { useCalendar } from "~/context/CalendarContext";
 import { linkProblem } from "../utils/api/api";
 import { getImport, linkCalendar, previewCalendar } from "../utils/api/linkedCalendars";
 import { feedUrl } from "../utils/calendarLink";
-import type { CalendarPreview, CategoryOrg } from "../utils/types";
-import HostFields, { defaultCategory } from "./HostFields";
+import type { CalendarPreview } from "../utils/types";
 import Modal from "./Modal";
 import Button from "./ui/Button";
 import Field, { inputClass } from "./ui/Field";
 
 type Props = {
-  categories: CategoryOrg[];
-  selectedCategory?: CategoryOrg;
+  /** Whose events they become. */
+  host: { id: number; name: string };
   /** Its website can be linked too. */
   isCourse?: boolean;
   onClose: () => void;
@@ -29,22 +28,21 @@ type Step =
 const count = (events: number) => `${events} ${events === 1 ? "event" : "events"}`;
 
 /** Copies the events of a public calendar: paste a link, see what is in it, import. */
-export default function ModalEventLink({ categories, selectedCategory, isCourse, onClose }: Props) {
-  const [category, setCategory] = useState(selectedCategory ?? defaultCategory(categories));
+export default function ModalEventLink({ host, isCourse, onClose }: Props) {
   const [link, setLink] = useState("");
   const [step, setStep] = useState<Step>({ name: "link" });
   const [showErrors, setShowErrors] = useState(false);
   const { refresh } = useCalendar();
 
-  const calendar = () => ({ url: feedUrl(link), category_id: category!.id });
+  const calendar = () => ({ url: feedUrl(link) });
 
   const look = async (e: FormEvent) => {
     e.preventDefault();
     setShowErrors(true);
-    if (!category || !link.trim()) return;
+    if (!link.trim()) return;
     setStep({ name: "checking" });
     try {
-      const found = await previewCalendar(Number(category.org_id), calendar());
+      const found = await previewCalendar(host.id, calendar());
       setStep(
         found.events
           ? { name: "found", found }
@@ -62,7 +60,7 @@ export default function ModalEventLink({ categories, selectedCategory, isCourse,
   const start = async (found: CalendarPreview) => {
     setStep({ name: "importing", found });
     try {
-      const { id } = await linkCalendar(Number(category!.org_id), {
+      const { id } = await linkCalendar(host.id, {
         ...calendar(),
         reading: found.reading,
       });
@@ -77,7 +75,7 @@ export default function ModalEventLink({ categories, selectedCategory, isCourse,
     if (step.name !== "importing" || !step.sourceId) return;
     const { found, sourceId } = step;
     const timer = setInterval(() => {
-      getImport(Number(category!.org_id), sourceId)
+      getImport(host.id, sourceId)
         .then(({ status, events }) => {
           if (status === "ok") {
             setStep({ name: "done", events });
@@ -91,11 +89,8 @@ export default function ModalEventLink({ categories, selectedCategory, isCourse,
         .catch((err) => console.error("Failed to check the import:", err));
     }, 1000);
     return () => clearInterval(timer);
-  }, [step, category, refresh]);
+  }, [step, host.id, refresh]);
 
-  const isOnly = categories.filter(({ org_id }) => org_id === category?.org_id).length === 1;
-  const place =
-    category && [category.organization_name, ...(isOnly ? [] : [category.name])].join(", ");
   const enteringLink = step.name === "link" || step.name === "checking";
   const linkError =
     step.name === "link" && showErrors
@@ -173,18 +168,12 @@ export default function ModalEventLink({ categories, selectedCategory, isCourse,
               />
             )}
           </Field>
-          <HostFields
-            categories={categories}
-            value={category}
-            onChange={setCategory}
-            error={showErrors && !category ? "Choose a host." : undefined}
-          />
         </form>
       ) : (
         <div role="status" className="flex flex-col gap-1">
           {step.name === "done" ? (
             <p>
-              {count(step.events)} added to {place}.
+              {count(step.events)} added to {host.name}.
             </p>
           ) : (
             <>
@@ -213,7 +202,6 @@ export default function ModalEventLink({ categories, selectedCategory, isCourse,
               {step.found.unreadable > 0 && (
                 <p className="text-muted">{count(step.found.unreadable)} can't be imported.</p>
               )}
-              <p className="text-muted">Adding to {place}</p>
               {step.name === "importing" && (
                 <p className="text-muted">You can close this window. The import will continue.</p>
               )}
