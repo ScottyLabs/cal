@@ -1,7 +1,7 @@
 """setup
 
 Revision ID: b6d2a9f4c851
-Revises: a3d7e1c5f924
+Revises: a4e8f2d6b135
 
 """
 
@@ -11,7 +11,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "b6d2a9f4c851"
-down_revision: Union[str, Sequence[str], None] = "a3d7e1c5f924"
+down_revision: Union[str, Sequence[str], None] = "a4e8f2d6b135"
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
