@@ -5,8 +5,9 @@ from datetime import datetime, time
 from flask import Blueprint, abort, g, jsonify, request
 from sqlalchemy import or_, select
 
-from app.api.request import body, day_arg
+from app.api.request import body, day_arg, for_a_while
 from app.models.going import (
+    Going,
     day_of,
     go_every_time,
     go_on_day,
@@ -20,6 +21,7 @@ from app.models.models import (
     EventOccurrence,
     Organization,
     RecurrenceRule,
+    User,
 )
 from app.models.schedule import find_schedule
 from app.models.schedule_sections import (
@@ -27,7 +29,7 @@ from app.models.schedule_sections import (
     schedule_sections,
     section_of,
 )
-from app.utils.auth import me
+from app.utils.auth import me, public
 from app.utils.date import DEFAULT_TZ, parse_day
 
 log = logging.getLogger(__name__)
@@ -40,15 +42,33 @@ MAX_DAYS = 44
 COURSE_NUMBER = re.compile(r"\b(\d\d)-?(\d{3})\b")
 
 
+def _range() -> tuple[datetime, datetime]:
+    """From the start of `start` up to the start of `end`, both YYYY-MM-DD."""
+    start, end = day_arg("start"), day_arg("end")
+    if not start or not end or not 0 < (end - start).days <= MAX_DAYS:
+        abort(400, f"start and end must be dates at most {MAX_DAYS} days apart")
+    return (
+        datetime.combine(start, time(), DEFAULT_TZ),
+        datetime.combine(end, time(), DEFAULT_TZ),
+    )
+
+
+@calendar_bp.get("/calendar/campus")
+@public
+def get_campus_calendar():
+    """What clubs and the university hold in these days, for anyone"""
+    first, last = _range()
+    is_listed = Organization.type.in_(("CLUB", "GROUP"))
+    return for_a_while(jsonify(_sessions(g.db, first, last, is_listed)), 300)
+
+
 @calendar_bp.get("/calendar")
 def get_calendar():
     """Everything from `start` up to `end` (YYYY-MM-DD) that is relevant to the student: every section and help session of their courses, and every club and campus event. `course_id` adds a course they do not follow.
 
     `going` is the answer for this date and `every` the one for the whole event.
     """
-    start, end = day_arg("start"), day_arg("end")
-    if not start or not end or not 0 < (end - start).days <= MAX_DAYS:
-        abort(400, f"start and end must be dates at most {MAX_DAYS} days apart")
+    first, last = _range()
     schedule_id = request.args.get("schedule_id", type=int)
 
     db = g.db
@@ -66,8 +86,24 @@ def get_calendar():
     course = db.get(Organization, request.args.get("course_id", 0, type=int))
     if course and course.type == "COURSE":
         courses[course.name.split(" ")[0]] = course.id
+    is_listed = or_(
+        Organization.type.is_distinct_from("COURSE"),
+        EventOccurrence.org_id.in_(courses.values()),
+        EventOccurrence.event_id.in_(going.event_ids),
+    )
+    return jsonify(_sessions(db, first, last, is_listed, courses, going))
 
-    first, last = (datetime.combine(day, time(), DEFAULT_TZ) for day in (start, end))
+
+def _sessions(
+    db,
+    first: datetime,
+    last: datetime,
+    is_listed,
+    courses: dict[str, int] | None = None,
+    going: Going | None = None,
+) -> list[dict]:
+    """The dates in between, as the web app has them. `courses` has the ids by number."""
+    courses, going = courses or {}, going or Going(set(), set(), {})
     rows = db.execute(
         select(
             EventOccurrence.event_id,
@@ -95,11 +131,7 @@ def get_calendar():
         .outerjoin(RecurrenceRule, RecurrenceRule.event_id == Event.id)
         .where(
             or_(Event.calendar_source_id.is_(None), CalendarSource.active),
-            or_(
-                Organization.type.is_distinct_from("COURSE"),
-                EventOccurrence.org_id.in_(courses.values()),
-                EventOccurrence.event_id.in_(going.event_ids),
-            ),
+            is_listed,
             EventOccurrence.is_on(first, last),
         )
         .order_by(EventOccurrence.start_datetime, EventOccurrence.id)
@@ -150,7 +182,7 @@ def get_calendar():
         else:
             session["logo"] = row.logo_url
         sessions.append(session)
-    return jsonify(sessions)
+    return sessions
 
 
 @calendar_bp.put("/calendar/going")
@@ -174,6 +206,8 @@ def put_going():
             abort(400, "day must be a date")
 
     db = g.db
+    # Two devices can save the same change at once.
+    db.get(User, me().id, with_for_update=True)
     schedule = find_schedule(db, me(), data.get("schedule_id"))
     if not schedule:
         abort(404, "Schedule not found")

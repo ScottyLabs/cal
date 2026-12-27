@@ -16,6 +16,8 @@ import { LINK } from "./Host";
 import type { EventData } from "./useEvent";
 import { useShare } from "./useShare";
 
+type Props = { event: EventData; size: "panel" | "page" };
+
 /** Of someone who holds it under their own name. */
 function HostActions({ event: { session } }: { event: EventData }) {
   const { label, share } = useShare(session);
@@ -38,7 +40,8 @@ function HostActions({ event: { session } }: { event: EventData }) {
 }
 
 /** Where it comes from, and ways to put it right. */
-function Links({ event: { session, page, isHosting } }: { event: EventData }) {
+function Links({ event: { session, page, isHosting }, size }: Props) {
+  const { label, share } = useShare(session);
   const { isSignedIn } = useAuth();
   const { edit } = useDraft();
   const [reporting, setReporting] = useState(false);
@@ -49,6 +52,11 @@ function Links({ event: { session, page, isHosting } }: { event: EventData }) {
         <a href={page.source_url!} target="_blank" rel="noopener noreferrer" className={LINK}>
           {page.source_url!.includes("tartanconnect") ? "View on TartanConnect" : "View original"}
         </a>
+      )}
+      {size === "panel" && !isHosting && (
+        <button type="button" className={LINK} onClick={share}>
+          {label}
+        </button>
       )}
       {page.can_edit && !isHosting && (
         <button type="button" className={LINK} onClick={() => void edit(session.event_id)}>
@@ -77,8 +85,6 @@ const inShort = (text: string) =>
     .split(/(?<=[.!?])\s+/)
     .slice(0, 2)
     .join(" ");
-
-type Props = { event: EventData; size: "panel" | "page" };
 
 /** All that is known of an event, but its title and host. */
 export default function Details({ event, size }: Props) {
@@ -125,7 +131,7 @@ export default function Details({ event, size }: Props) {
       {isHelp && sessions && <OtherTimes session={session} sessions={sessions} />}
       {host && <AlsoFrom session={session} host={host} />}
       {page && !isHelp && <MoreDates page={page} />}
-      <Links event={event} />
+      <Links event={event} size={size} />
     </>
   );
 }

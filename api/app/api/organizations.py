@@ -3,7 +3,7 @@
 from datetime import datetime, timedelta, timezone
 
 from flask import Blueprint, abort, g, jsonify, request
-from sqlalchemy import or_
+from sqlalchemy import func, or_
 
 from app.api.request import body, day_arg
 from app.models.claim import host_standing
@@ -17,6 +17,7 @@ from app.models.models import (
     Organization,
     RecurrenceRule,
 )
+from app.models.schedule_sections import SOC_SOURCE_URL
 from app.models.series import group_series
 from app.utils.auth import (
     ORG_ROLES,
@@ -58,6 +59,7 @@ def get_organization(org_id: int):
             Event.event_timezone,
             Category.name,
             or_(Event.source_url.isnot(None), Event.calendar_source_id.isnot(None)),
+            func.coalesce(Event.source_url == SOC_SOURCE_URL, False),
         )
         .join(Event, EventOccurrence.event_id == Event.id)
         .join(Category, Event.category_id == Category.id)
@@ -68,7 +70,7 @@ def get_organization(org_id: int):
         )
         .order_by(EventOccurrence.start_datetime, EventOccurrence.id)
     )
-    for date, event_timezone, category, is_imported in rows:
+    for date, event_timezone, category, is_imported, is_class in rows:
         events[category].append(
             {
                 "id": date.id,
@@ -80,6 +82,7 @@ def get_organization(org_id: int):
                 "is_all_day": date.is_all_day,
                 "event_timezone": event_timezone,
                 "is_imported": is_imported,
+                "is_class": is_class,
                 "recurrence": date.recurrence.name if date.recurrence else None,
                 "event_id": date.event_id,
                 "org_id": date.org_id,

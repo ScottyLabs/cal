@@ -44,6 +44,8 @@ export interface EventOccurrence {
   event_timezone: string;
   /** From TartanConnect, a linked calendar or another site. */
   is_imported: boolean;
+  /** From the Schedule of Classes, and not to be changed here. */
+  is_class: boolean;
   recurrence: string;
   event_id: number;
   org_id: number;
@@ -272,6 +274,8 @@ export type CalendarPreview = {
   titles: string[];
   /** What to check, when all of the titles are the same: the office hours of a course. */
   lines: string[];
+  /** Goes back with the link, so that what was checked here is what is imported. */
+  reading?: string | null;
 };
 
 export type CalendarImport = { status: string; events: number };

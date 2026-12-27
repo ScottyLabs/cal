@@ -49,7 +49,7 @@ export default function DayRow({ sessions, time, isSameTime, overlap }: Props) {
   about = about.charAt(0).toUpperCase() + about.slice(1);
 
   const places = new Set(sessions.map(({ location }) => placeText(location)));
-  const place = !going && places.size === 1 ? [...places][0] : "";
+  const place = places.size === 1 ? [...places][0] : "";
   const second = `block ${going ? "opacity-85" : "text-muted"}`;
 
   return (
@@ -98,11 +98,8 @@ export default function DayRow({ sessions, time, isSameTime, overlap }: Props) {
               </span>
             )}
             {about && <span className={second}>{about}</span>}
-            {overlap ? (
-              <span className="block text-now">Overlaps {fullName([overlap])}</span>
-            ) : (
-              place && <span className={`${second} truncate`}>{place}</span>
-            )}
+            {place && <span className={`${second} truncate`}>{place}</span>}
+            {overlap && <span className="block text-now">Overlaps {fullName([overlap])}</span>}
           </span>
         </OpenLink>
         {canGo && (

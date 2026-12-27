@@ -1,10 +1,12 @@
 """What every route needs from a request."""
 
+from contextlib import contextmanager
 from datetime import date
 
 from flask import abort, jsonify, request
 from werkzeug.exceptions import HTTPException
 
+from app.utils.auth import me
 from app.utils.date import parse_day
 
 
@@ -22,6 +24,22 @@ def day_arg(name: str) -> date | None:
     if text and not day:
         abort(400, f"{name} must be a date")
     return day
+
+
+_busy: set[int] = set()
+
+
+@contextmanager
+def one_at_a_time():
+    """For what waits long for another site. One person cannot keep every thread of the server waiting."""
+    user_id = me().id
+    if user_id in _busy:
+        abort(429, "Wait for the last one to finish")
+    _busy.add(user_id)
+    try:
+        yield
+    finally:
+        _busy.discard(user_id)
 
 
 def for_a_while(response, seconds: int):

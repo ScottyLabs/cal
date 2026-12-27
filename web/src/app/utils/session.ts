@@ -94,6 +94,7 @@ export const overlapOf = (session: Session, sessions: Session[]) =>
   sessions.find(
     (other) =>
       session.kind !== "help" &&
+      other.kind !== "help" &&
       other.going &&
       keyOf(other) !== keyOf(session) &&
       !sameThing(session, other) &&
@@ -120,6 +121,8 @@ export function otherTimes(session: Session, sessions: Session[], now = new Date
     .sort(
       (a, b) =>
         Number(!!a.overlap) - Number(!!b.overlap) ||
+        // Whoever looks for another time has little use for the same one.
+        Number(distance(a.sessions[0]!) === 0) - Number(distance(b.sessions[0]!) === 0) ||
         distance(a.sessions[0]!) - distance(b.sessions[0]!),
     );
 }

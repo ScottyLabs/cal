@@ -2,26 +2,12 @@
 
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { useSchedule } from "~/context/ScheduleContext";
-import { getCourseNames } from "../utils/api/organizations";
-import { findOrgs, toOption, type OrgOption } from "../utils/orgSearch";
+import { loadCourseNames } from "../utils/names";
+import { findOrgs, type OrgOption } from "../utils/orgSearch";
 import OrgName from "./OrgName";
 import { buttonClass } from "./ui/Button";
 import { SearchInput } from "./ui/Field";
 import { LoadError, Skeleton } from "./ui/States";
-
-// Thousands of rows, the same for everyone: fetched once, when the search is first used.
-let courses: Promise<OrgOption[]> | undefined;
-
-function loadCourses() {
-  return (courses ??= getCourseNames()
-    .then((orgs) =>
-      orgs.map((org) => toOption(org.id, org.name)).sort((a, b) => a.name.localeCompare(b.name)),
-    )
-    .catch((error) => {
-      courses = undefined;
-      throw error;
-    }));
-}
 
 /** Finds courses and follows them. Keeps the focus, so that several can be added in a row. */
 export default function CourseSearch({ autoFocus = false }: { autoFocus?: boolean }) {
@@ -37,7 +23,7 @@ export default function CourseSearch({ autoFocus = false }: { autoFocus?: boolea
 
   const load = () => {
     setFailed(false);
-    loadCourses()
+    loadCourseNames()
       .then(setOptions)
       .catch((error) => {
         console.error("Failed to load the courses", error);

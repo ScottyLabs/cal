@@ -1,5 +1,6 @@
 import gzip
 import threading
+import time
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
 import pytest
@@ -41,7 +42,9 @@ def site(monkeypatch):
                 self.send_header(name, value)
             self.end_headers()
             try:
-                self.wfile.write(body)
+                for part in [body] if isinstance(body, bytes) else body:
+                    self.wfile.write(part)
+                    time.sleep(0 if isinstance(body, bytes) else 0.05)
             except OSError:
                 pass
 
@@ -95,3 +98,13 @@ def test_it_stops_at_its_limits(site, monkeypatch):
     monkeypatch.setattr(public_page, "PATIENCE", -1)
     with pytest.raises(TooSlow):
         get_public(f"{url}/a.ics")
+
+
+def test_a_site_that_sends_a_byte_at_a_time(site, monkeypatch):
+    pages, _, url = site
+    pages["/drip"] = (200, {}, [b"x"] * 60)
+    monkeypatch.setattr(public_page, "PATIENCE", 0.3)
+    began = time.monotonic()
+    with pytest.raises(TooSlow):
+        get_public(f"{url}/drip")
+    assert time.monotonic() - began < 1.5

@@ -1,4 +1,5 @@
-const LINK = /(https?:\/\/[^\s<>"]*[^\s<>".,;:!?)\]])/i;
+// Brackets are part of it in pairs, as in https://en.wikipedia.org/wiki/Fold_(paper).
+const LINK = /(https?:\/\/(?:\([^\s<>"()]*\)|[^\s<>"()])*(?:\([^\s<>"()]*\)|[^\s<>".,;:!?()\]]))/i;
 
 /** What someone wrote, with its links. */
 export default function About({ text, isPage }: { text: string; isPage: boolean }) {

@@ -210,6 +210,8 @@ describe("the page", () => {
     expect(auth.signIn).toHaveBeenCalled();
     expect(vi.mocked(api.get).mock.calls.map(([path]) => path)).toEqual([
       "/organizations/4/summary",
+      // What anyone can see, so that a meeting is there on all its days.
+      "/calendar/campus",
     ]);
     expect(screen.queryByText(/You are free|Overlaps/)).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Is this your/ })).not.toBeInTheDocument();

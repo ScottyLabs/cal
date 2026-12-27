@@ -1,4 +1,4 @@
-import { type ChangeEvent, type ReactNode, useRef, useState } from "react";
+import { type ChangeEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import { ApiError } from "../utils/api/api";
 import toJpeg from "../utils/toJpeg";
 import Button from "./ui/Button";
@@ -7,7 +7,7 @@ type Props = {
   /** What the picture is of. */
   label: string;
   /** Reads the picture, and returns what to say about it. */
-  scan: (jpeg: Blob) => Promise<string>;
+  scan: (jpeg: Blob, isGone: () => boolean) => Promise<string>;
   /** What to say when the API refuses, by status. A null is for its own words. */
   reasons: Record<number, string | null>;
   otherwise: string;
@@ -20,6 +20,14 @@ export default function ScanButton({ label, scan, reasons, otherwise, children }
   const [isScanning, setIsScanning] = useState(false);
   const [note, setNote] = useState<{ text: string; isProblem?: boolean }>();
 
+  const isGone = useRef(false);
+  useEffect(() => {
+    isGone.current = false;
+    return () => {
+      isGone.current = true;
+    };
+  }, []);
+
   const read = async (file: File): Promise<typeof note> => {
     let jpeg: Blob;
     try {
@@ -29,7 +37,7 @@ export default function ScanButton({ label, scan, reasons, otherwise, children }
       return { text: "Couldn't open this file. Try a JPEG or PNG.", isProblem: true };
     }
     try {
-      return { text: await scan(jpeg) };
+      return { text: await scan(jpeg, () => isGone.current) };
     } catch (error) {
       console.error("Failed to scan the picture", error);
       const { status = 0, answer } = error instanceof ApiError ? error : new ApiError();

@@ -60,7 +60,8 @@ export function AuthProvider({
       // The Keycloak session ended; re-render the server layout signed out.
       setUser(null);
       setDbUser(null);
-      window.location.reload();
+      // Once the page has let go of what it would ask about.
+      setTimeout(() => window.location.reload());
     });
   }, []);
 

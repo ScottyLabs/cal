@@ -20,6 +20,8 @@ export function fitOf(session: Session, sessions: Session[]) {
   const others = sessions.filter(
     (other) =>
       other.going &&
+      // Open for hours, to come and go.
+      other.kind !== "help" &&
       hasHours(other) &&
       keyOf(other) !== keyOf(session) &&
       !sameThing(session, other) &&

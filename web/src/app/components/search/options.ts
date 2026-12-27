@@ -4,7 +4,9 @@ import { shortName } from "../../utils/api/organizations";
 import { formatDay, formatStart } from "../../utils/calendarUtils";
 import { addDays, dayKey } from "../../utils/days";
 import { type ListedEvent, toSession } from "../../utils/event";
+import { loadClubNames, loadCourseNames } from "../../utils/names";
 import { type Open, openOf } from "../../utils/open";
+import { findOrgs, toOption } from "../../utils/orgSearch";
 import { endOf, hasHours, type Session, startOf } from "../../utils/session";
 import { weekday } from "../calendar/DayNumber";
 
@@ -63,6 +65,17 @@ export const ownOptions = (courses: Course[], clubs: Club[]): Option[] => [
   ...courses.map(({ org_id, name }) => courseOption(org_id, name)),
   ...clubs.map(({ org_id, name, logo }) => clubOption(org_id, name, logo)),
 ];
+
+/** Courses and clubs whose name comes close, for a term with a typo. */
+export async function closeOptions(term: string): Promise<Option[]> {
+  const [courses, clubs] = await Promise.all([loadCourseNames(), loadClubNames()]);
+  const logos = new Map(clubs.map(({ id, logo }) => [id, logo]));
+  const names = clubs.map(({ id, name }) => toOption(id, name));
+  return [
+    ...findOrgs(names, term, 4).map(({ id, name }) => clubOption(id, name, logos.get(id) ?? null)),
+    ...findOrgs(courses, term, 4).map(({ id, name }) => courseOption(id, name)),
+  ];
+}
 
 export const foundOptions = ({ courses, clubs, events }: SearchResults): Option[] => [
   ...courses.map(({ id, number, name }) => courseOption(id, `${number} ${name}`)),

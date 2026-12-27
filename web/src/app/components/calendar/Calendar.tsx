@@ -1,6 +1,7 @@
 "use client";
 
-import { type CSSProperties, type ReactNode, useMemo, useState } from "react";
+import { type CSSProperties, type ReactNode, useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { useCalendar, useSessions } from "~/context/CalendarContext";
 import { useSchedule } from "~/context/ScheduleContext";
 import "~/styles/calendar.css";
@@ -49,6 +50,19 @@ function useDirection(day: string) {
   return last.direction;
 }
 
+/** So that a reload and a bookmark come back to it. */
+function useDayInAddress(day: string) {
+  const params = useSearchParams();
+  useEffect(() => {
+    if (!day) return;
+    const url = new URL(window.location.href);
+    if (day === dayKey(new Date())) url.searchParams.delete("day");
+    else url.searchParams.set("day", day);
+    if (url.href !== window.location.href)
+      window.history.replaceState(window.history.state, "", url);
+  }, [day, params]);
+}
+
 /** The person's week, a day in order of time on phones, or a month. */
 export default function Calendar() {
   const { day: inView, goTo, host, selected } = useCalendar();
@@ -63,6 +77,7 @@ export default function Calendar() {
   const direction = useDirection(inView);
 
   const day = useMemo(() => fromKey(inView || dayKey(new Date())), [inView]);
+  useDayInAddress(inView);
   // One day comes with its week, so that moving within the week loads nothing.
   const first = view === "month" ? monthStart(day) : startOfWeek(day);
   const days = daysFrom(first, view === "month" ? 42 : 7);

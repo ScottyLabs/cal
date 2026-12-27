@@ -99,3 +99,17 @@ def test_so_many_a_day(gateway, scan, monkeypatch):
 
 def test_signed_out(client):
     assert client.post("/api/flyers", data=JPEG).status_code == 401
+
+
+def test_one_at_a_time(gateway, scan, monkeypatch):
+    answers = []
+
+    def slow(jpeg):
+        answers.append(scan().status_code)
+        return SAYS
+
+    monkeypatch.setattr(scans, "read_flyer", slow)
+    assert scan().status_code == 200
+    assert answers == [429]
+    # The next one is welcome.
+    assert scan().status_code == 200

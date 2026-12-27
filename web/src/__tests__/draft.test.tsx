@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useRouter } from "next/navigation";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "../app/utils/api/api";
@@ -138,6 +138,7 @@ const refuse = (status: number, error?: string) => new ApiError(status, { error 
 
 beforeEach(() => {
   vi.clearAllMocks();
+  sessionStorage.clear();
   window.innerWidth = 1440;
   vi.useFakeTimers({ toFake: ["Date"], now: new Date(2027, 0, 12, 10) });
   vi.spyOn(console, "error").mockImplementation(() => undefined);
@@ -238,6 +239,44 @@ describe("a new event", () => {
     expect(await screen.findByText(message)).toBeInTheDocument();
     expect(field("Event name")).toHaveValue("GBM");
     expect(screen.getByRole("button", { name: "Scan flyer" })).toBeEnabled();
+  });
+
+  it("fills in nothing once its form is gone", async () => {
+    vi.mocked(toJpeg).mockResolvedValue(new Blob());
+    let answer: (found: typeof flyer) => void = () => {};
+    vi.mocked(scanFlyer).mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    await open("Drag Thursday");
+    await scan();
+    click("Close");
+    await waitFor(() => expect(screen.queryByLabelText("Event name")).not.toBeInTheDocument());
+    vi.mocked(fetchEvent).mockResolvedValue(gbm);
+    await act(async () => click("Edit GBM"));
+    await screen.findByRole("button", { name: "Save" });
+    await act(async () => answer(flyer));
+    expect(field("Event name")).toHaveValue("GBM");
+  });
+
+  it("is still there after signing in again, or a reload", async () => {
+    await open("Drag Thursday");
+    type("Event name", "Dumpling night");
+    cleanup();
+    render(
+      <Providers>
+        <Router />
+        <Page />
+      </Providers>,
+    );
+    expect(await screen.findByLabelText("Event name")).toHaveValue("Dumpling night");
+    click("Publish");
+    await waitFor(() => expect(router.replace).toHaveBeenCalled());
+    expect(sessionStorage).toHaveLength(0);
+  });
+
+  it("asks before it is closed with the Escape key", async () => {
+    await open("Drag Thursday");
+    type("Event name", "Dumpling night");
+    fireEvent.keyDown(document.body, { key: "Escape" });
+    expect(await screen.findByRole("dialog", { name: "Discard event?" })).toBeInTheDocument();
   });
 
   it("says that a file is not a picture", async () => {
@@ -421,16 +460,8 @@ describe("an event that is there", () => {
     type("Event name", "Hackathon");
     click("Save");
     await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/events/1"));
-    expect(updated()).toEqual({
-      title: "Hackathon",
-      description: "",
-      location: "DH 1212",
-      start_datetime: "2027-01-14T23:00:00.000Z",
-      end_datetime: "2027-01-16T00:00:00.000Z",
-      is_all_day: false,
-      event_timezone: "America/New_York",
-      guest_list: false,
-    });
+    // Someone else can have changed the rest meanwhile.
+    expect(updated()).toEqual({ title: "Hackathon" });
   });
 
   it("says that a change is for every date, and moves the days it is on", async () => {

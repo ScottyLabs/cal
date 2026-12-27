@@ -107,7 +107,7 @@ def for_other_calendars(event: Event, shown) -> tuple[str, str | None, str | Non
 
 def section_of(title: str) -> str:
     """ "15122 Lec 1" is "Lec 1"."""
-    return title.split(" ", 1)[1]
+    return title.split(" ", 1)[-1]
 
 
 def group_sections(events: Iterable[Event]) -> Terms:

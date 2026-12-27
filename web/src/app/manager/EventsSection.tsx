@@ -114,7 +114,8 @@ export default function EventsSection({
       <Row
         key={next.id}
         name={next.title}
-        menu={events.every((e) => canEdit(e.category_id)) && menu}
+        // Classes are the same as in the Schedule of Classes.
+        menu={events.every((e) => canEdit(e.category_id) && !e.is_class) && menu}
       >
         <div className="md:grid md:grid-cols-[minmax(0,1fr)_18rem] md:gap-x-6">
           <OpenLink

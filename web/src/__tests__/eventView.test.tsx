@@ -333,7 +333,7 @@ describe("the page of an event", () => {
     await openPage();
     expect(screen.queryByRole("link", { name: "Calendar" })).not.toBeInTheDocument();
     expect(screen.queryByText(/You are free/)).not.toBeInTheDocument();
-    click("Go");
+    click("Sign in to go");
     expect(useAuth().signIn).toHaveBeenCalled();
     expect(saveGoing).not.toHaveBeenCalled();
   });

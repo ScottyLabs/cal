@@ -20,14 +20,28 @@ export default function Panel({ label, children }: Props) {
     return () => {
       // Someone who has gone on to something else stays there.
       const isLost = !document.activeElement || document.activeElement === document.body;
-      if (isLost && opener?.isConnected) opener.focus({ preventScroll: true });
+      if (!isLost || !opener) return;
+      if (opener.isConnected) return opener.focus({ preventScroll: true });
+      // The day comes back in place of the panel, with the same link in it.
+      const link = opener.getAttribute("href");
+      if (link) {
+        setTimeout(() =>
+          document
+            .querySelector<HTMLElement>(`a[href="${CSS.escape(link)}"]`)
+            ?.focus({ preventScroll: true }),
+        );
+      }
     };
   }, []);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !e.defaultPrevented && !document.querySelector('[role="dialog"]'))
-        close();
+      if (e.key !== "Escape" || e.defaultPrevented || document.querySelector('[role="dialog"]')) {
+        return;
+      }
+      // The dialog that this can open would close with it.
+      e.preventDefault();
+      close();
     };
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);

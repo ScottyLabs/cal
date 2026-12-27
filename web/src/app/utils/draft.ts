@@ -194,11 +194,13 @@ export function toCreate(draft: Draft): Parameters<typeof createEvent>[0] {
   };
 }
 
+/** Only what was changed, so that what someone else changes meanwhile stays. */
 export function toUpdate(draft: Draft, first: Draft): Parameters<typeof updateEvent>[1] {
   const rescheduled = JSON.stringify(draft.when) !== JSON.stringify(first.when);
+  const before: Record<string, unknown> = { ...fieldsOf(first), guest_list: first.guestList };
+  const now = Object.entries({ ...fieldsOf(draft), guest_list: draft.guestList });
   return {
-    ...fieldsOf(draft),
-    guest_list: draft.guestList,
+    ...Object.fromEntries(now.filter(([name, value]) => value !== before[name])),
     ...(draft.repeat &&
       (draft.repeat !== first.repeat || rescheduled) && { repeats: ruleOf(draft) }),
   };

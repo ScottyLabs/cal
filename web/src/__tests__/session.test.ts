@@ -84,6 +84,14 @@ describe("other times", () => {
   });
 });
 
+test("office hours that someone goes to are no clash, and hide none", () => {
+  const help = session(2, 17, 20, { kind: "help", going: true, host_id: 1, course_id: 1 });
+  const lecture = session(2, 19, 20, { going: true, host_id: 2 });
+  const polo = session(2, 19, 21, { host_id: 3 });
+  expect(overlapOf(polo, [help, lecture, polo])).toBe(lecture);
+  expect(overlapOf(session(2, 18, 19, { host_id: 4 }), [help, lecture])).toBeUndefined();
+});
+
 test("another section does not overlap the one it would replace", () => {
   const mine = section("B", 5, 10, going);
   const other = section("C", 5, 10);

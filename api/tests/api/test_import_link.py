@@ -76,6 +76,7 @@ def test_preview_counts_what_would_be_imported(feed, preview, db):
         "too_old": 1,
         "unreadable": 0,
         "lines": [],
+        "reading": None,
         "titles": ["Paper fair", "GBM"],
     }
     assert db.query(Event).count() == before

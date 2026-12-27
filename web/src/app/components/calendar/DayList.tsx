@@ -21,10 +21,10 @@ export function usePointing() {
   useEffect(() => () => point(), [point]);
 }
 
-/** Free time is what a list leaves open. The keyboard and a screen reader find it here, a mouse in the week. */
+/** Free time is what a list leaves open. A finger, the keyboard and a screen reader find it here, a mouse in the week. */
 function FreeRow({ day, free: { start, end } }: { day: Date; free: Free }) {
   return (
-    <li className="sr-only focus-within:not-sr-only focus-within:col-span-2">
+    <li className="max-md:col-span-2 md:sr-only md:focus-within:not-sr-only md:focus-within:col-span-2">
       <OpenLink
         to={{ kind: "free", day: dayKey(day), start, end }}
         className="free-row ml-[50px] flex min-h-9 items-center rounded px-2.5 font-semibold"

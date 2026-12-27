@@ -1,3 +1,4 @@
+import { findOrgs, toOption } from "../utils/orgSearch";
 import type { ClubListing } from "../utils/types";
 
 /** What people look for, and the TartanConnect categories that are it. */
@@ -75,5 +76,14 @@ export function findClubs(clubs: SearchableClub[], term: string, kind: Kind) {
   for (const club of clubs) {
     if (!kind || club.kinds.includes(kind)) ranked[rank(club)]?.push(club.club);
   }
-  return ranked.flat();
+  const found = ranked.flat();
+  if (found.length > 0 || words.length === 0) return found;
+  // With a typo, what comes close.
+  const ofKind = clubs.filter(({ kinds }) => !kind || kinds.includes(kind)).map(({ club }) => club);
+  const close = findOrgs(
+    ofKind.map(({ id, name }) => toOption(id, name)),
+    term,
+    Infinity,
+  );
+  return close.map(({ id }) => ofKind.find((club) => club.id === id)!);
 }

@@ -13,9 +13,14 @@ import {
 import { type AcademicDate, datesFor } from "~/app/utils/academicDates";
 import { fetchAcademicDates } from "~/app/utils/api/academicDates";
 import { statusOf } from "~/app/utils/api/api";
-import { fetchSessions, saveGoing, syncGoogle } from "~/app/utils/api/calendar";
+import {
+  fetchCampusSessions,
+  fetchSessions,
+  saveGoing,
+  syncGoogle,
+} from "~/app/utils/api/calendar";
 import { addDays, dayKey, fromKey } from "~/app/utils/days";
-import { type Change, keyOf, type Session, withChange } from "~/app/utils/session";
+import { type Change, keyOf, type Session, withChange, startOf } from "~/app/utils/session";
 import { openOf } from "~/app/utils/open";
 import { useOpen } from "~/app/hooks/useOpen";
 import { useAuth } from "./AuthContext";
@@ -71,6 +76,24 @@ const toChange = ({ session, going, every, guest_list }: Step): Change => ({
 const apply = (sessions: Session[], steps: Step[]) =>
   steps.reduce((all, step) => withChange(all, step.session, toChange(step)), sessions);
 
+/** The calendar has the day in its address, so that a reload and a bookmark keep it. */
+function dayInAddress() {
+  const { pathname, search } = window.location;
+  const day = pathname === "/" ? new URLSearchParams(search).get("day") : null;
+  return day && /^\d{4}-\d\d-\d\d$/.test(day) && !Number.isNaN(Date.parse(day)) ? day : undefined;
+}
+
+const mapSessions = (
+  ranges: Record<string, Range>,
+  change: (sessions: Session[]) => Session[],
+): Record<string, Range> =>
+  Object.fromEntries(
+    Object.entries(ranges).map(([key, range]) => [
+      key,
+      range.sessions ? { sessions: change(range.sessions) } : range,
+    ]),
+  );
+
 export function CalendarProvider({ children }: { children: ReactNode }) {
   const { courses, clubs, followed, currentScheduleId, loading, failed, reloadSchedule } =
     useSchedule();
@@ -93,10 +116,10 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
   const ready = isSignedIn && !loading && !failed;
   const hasSchedule = ready && !!currentScheduleId && currentScheduleId > 0;
   // A course that is open but not followed shows its sections too.
-  const visited = host !== undefined && !followed.has(host) ? host : undefined;
+  const visited = isSignedIn && host !== undefined && !followed.has(host) ? host : undefined;
 
   useEffect(() => {
-    setDay(dayKey(new Date()));
+    setDay(dayInAddress() ?? dayKey(new Date()));
   }, []);
 
   // The calendar is complete without them.
@@ -115,20 +138,18 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
   // Every change gives a new `load`, which every open list and calendar then calls.
   const load = useCallback(
     async (start: string, end: string) => {
-      if (!ready) return;
+      if (isSignedIn && !ready) return;
       const key = `${start}/${end}`;
       const request = (requests.current[key] = {});
       let range: Range;
       try {
         // A day more on both sides, for people who are not in Pittsburgh's timezone.
         const [from, to] = [addDays(fromKey(start), -1), addDays(fromKey(end), 1)];
+        const days = { start: dayKey(from), end: dayKey(to) };
         range = {
-          sessions: await fetchSessions({
-            schedule_id: currentScheduleId,
-            start: dayKey(from),
-            end: dayKey(to),
-            course_id: visited,
-          }),
+          sessions: isSignedIn
+            ? await fetchSessions({ schedule_id: currentScheduleId, ...days, course_id: visited })
+            : await fetchCampusSessions(days),
         };
       } catch (error) {
         console.error("Failed to load the calendar", key, error);
@@ -136,10 +157,15 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
         if (statusOf(error) === 404) void reloadSchedule();
         range = { failed: true };
       }
-      if (requests.current[key] === request) setRanges((prev) => ({ ...prev, [key]: range }));
+      if (requests.current[key] !== request) return;
+      // Without a connection, what is there already stays.
+      setRanges((prev) => ({
+        ...prev,
+        [key]: range.failed && prev[key]?.sessions ? prev[key] : range,
+      }));
     },
     // oxlint-disable-next-line react-hooks/exhaustive-deps -- a change of any of them asks again
-    [ready, currentScheduleId, courses, clubs, saves, visited, reloadSchedule],
+    [isSignedIn, ready, currentScheduleId, courses, clubs, saves, visited, reloadSchedule],
   );
 
   useEffect(() => {
@@ -168,14 +194,7 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
       return;
     }
     requests.current = {};
-    setRanges((prev) =>
-      Object.fromEntries(
-        Object.entries(prev).map(([key, range]) => [
-          key,
-          range.sessions ? { sessions: apply(range.sessions, steps) } : range,
-        ]),
-      ),
-    );
+    setRanges((prev) => mapSessions(prev, (sessions) => apply(sessions, steps)));
     const mine = ++lastSave.current;
     const save = saving.current.then(() => saveGoing(currentScheduleId, steps.map(toChange)));
     saving.current = save.then(
@@ -186,6 +205,12 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
       await save;
     } catch (error) {
       console.error("Failed to save what the person goes to", error);
+      const undo = steps.map(({ session }) => ({
+        session,
+        going: session.going,
+        every: session.every,
+      }));
+      setRanges((prev) => mapSessions(prev, (sessions) => apply(sessions, undo)));
       toast({
         message: "Couldn't save your change",
         action: { label: "Try again", onClick: () => void go(...steps) },
@@ -216,10 +241,16 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
     return undefined;
   }, [open, wanted, wantedDay, ranges, gcalEvents]);
 
-  // What is opened from a list or a link can be in another week.
+  // What is opened from a list or a link can be in another week. Far from Pittsburgh it can also be on another day.
+  const selectedDay = selected ? dayKey(startOf(selected)) : wantedDay;
   useEffect(() => {
-    if (wantedDay) setDay(wantedDay);
-  }, [wanted, wantedDay]);
+    if (wantedDay && selectedDay) setDay(selectedDay);
+  }, [wanted, wantedDay, selectedDay]);
+
+  useEffect(() => {
+    window.addEventListener("online", refresh);
+    return () => window.removeEventListener("online", refresh);
+  }, [refresh]);
 
   return (
     <CalendarContext.Provider
@@ -251,17 +282,18 @@ export function useCalendar() {
 
 const NONE: Session[] = [];
 
-/** What is on from `start` up to `end` (YYYY-MM-DD): everything relevant to the person, and their own Google events. Loads it if needed. Nothing for someone who is not signed in. */
-export function useSessions(start: string, end: string) {
+/** What is on from `start` up to `end` (YYYY-MM-DD): everything relevant to the person, and their own Google events. Loads it if needed. Someone who is not signed in gets nothing, or with `isPublic` what is on for everyone. */
+export function useSessions(start: string, end: string, { isPublic = false } = {}) {
   const { isSignedIn } = useAuth();
   const { ranges, load } = useCalendar();
   const { gcalEvents } = useGcalEvents();
   const { failed: hasNoSchedule, reloadSchedule } = useSchedule();
-  const range = ranges[`${start}/${end}`];
+  const isLoaded = isSignedIn || isPublic;
+  const range = isLoaded ? ranges[`${start}/${end}`] : undefined;
 
   useEffect(() => {
-    if (start) void load(start, end);
-  }, [load, start, end]);
+    if (start && isLoaded) void load(start, end);
+  }, [load, start, end, isLoaded]);
 
   const sessions = useMemo(() => {
     if (!range?.sessions) return NONE;
@@ -275,7 +307,7 @@ export function useSessions(start: string, end: string) {
 
   return {
     sessions,
-    loading: isSignedIn && !range && !hasNoSchedule,
+    loading: isLoaded && !range && !hasNoSchedule,
     failed: hasNoSchedule || !!range?.failed,
     retry: () => void (hasNoSchedule ? reloadSchedule() : load(start, end)),
   };

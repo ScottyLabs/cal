@@ -90,8 +90,8 @@ def read(html: str, known: dict | None = None) -> tuple[Feed, dict]:
 
     answer = known["answer"]
     term = upcoming_term(datetime.now(DEFAULT_TZ).date())
-    semester = str(answer.get("semester") or "")
-    if _is_term(semester) and semester != term:
+    semester = str(answer.get("semester") or "").strip()
+    if semester and not _is_same_term(semester, term):
         raise ICalFetchError(
             f"This page is still for {semester}. Its office hours show up once it is updated."
         )
@@ -104,15 +104,22 @@ def read(html: str, known: dict | None = None) -> tuple[Feed, dict]:
         raise ICalFetchError(
             "Couldn't find office hours on this page. If they are on another page, link that one."
         )
-    return Feed(TITLE, entries, set(), set(), lines), known
+    return Feed(f"{TITLE}, {term}", entries, set(), set(), lines), known
 
 
 def _list(value) -> list:
     return value if isinstance(value, list) else []
 
 
-def _is_term(semester: str) -> bool:
-    return bool(re.fullmatch(r"(Spring|Fall) 20\d\d", semester))
+def _is_same_term(semester: str, term: str) -> bool:
+    """ "Spring '27" and "S27" are "Spring 2027"."""
+    season, year = term.split(" ")
+    written = re.fullmatch(r"([a-z]+)\W*(?:20)?(\d\d)", semester.lower())
+    return bool(
+        written
+        and written[2] == year[-2:]
+        and written[1] in (season.lower(), season[0].lower())
+    )
 
 
 # ---- The page

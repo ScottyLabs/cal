@@ -235,6 +235,29 @@ def test_only_the_host_edits_and_deletes(api, hosted, edit, page):
     assert api("GET", f"/events/{event_id}/page").status_code == 404
 
 
+@pytest.mark.parametrize("zone", ["posixrules", "localtime", "Factory", "Mars/Base"])
+def test_a_timezone_that_browsers_do_not_know(host, zone):
+    assert host(event_timezone=zone).status_code == 400
+
+
+def test_a_host_is_at_their_own_event(api, hosted, page):
+    event_id = hosted()
+    tomorrow = TODAY + timedelta(days=1)
+
+    def calendar(user):
+        days = f"start={tomorrow}&end={tomorrow + timedelta(days=1)}"
+        found = api("GET", f"/calendar?{days}", user).get_json()
+        return [
+            session["going"] for session in found if session["event_id"] == event_id
+        ]
+
+    assert calendar(BOB) == [True]
+    assert calendar(ALICE) == [False]
+    # Nobody else is told, and a guest list can still be added.
+    assert page(event_id)["going"] in (0, None)
+    assert api("PATCH", f"/events/{event_id}", BOB, guest_list=True).status_code == 200
+
+
 def test_a_site_admin_can_delete_the_event_of_a_person(api, hosted):
     event_id = hosted()
     assert api("DELETE", f"/events/{event_id}", SITE_ADMIN).status_code == 204

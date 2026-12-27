@@ -94,7 +94,7 @@ export default function DraftWhen({ draft, eventId, error, onChange }: Props) {
         )}
         {isOpen && (
           <>
-            <div className="mb-2 mt-1.5 flex gap-2 max-md:[&>*]:flex-1 max-md:[&>[type=date]]:flex-[1.25]">
+            <div className="mb-2 mt-1.5 flex gap-2 max-md:flex-wrap max-md:[&>*]:min-w-[100px] max-md:[&>*]:flex-1 max-md:[&>[type=date]]:min-w-[124px] max-md:[&>[type=date]]:flex-[1.25]">
               <input
                 {...field}
                 type="date"
