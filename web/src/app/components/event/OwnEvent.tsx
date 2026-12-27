@@ -2,7 +2,7 @@
 
 import { useCalendar, useSessions } from "~/context/CalendarContext";
 import { addDays, dayKey, startOfWeek } from "../../utils/days";
-import { placeOf, placeText } from "../../utils/places";
+import { placeOf } from "../../utils/places";
 import { startOf } from "../../utils/session";
 import Place from "../Place";
 import PlaceMap, { isOnMap } from "../place/PlaceMap";
@@ -16,6 +16,7 @@ export default function OwnEvent() {
   const { sessions } = useSessions(week ? dayKey(week) : "", week ? dayKey(addDays(week, 7)) : "");
   if (selected?.kind !== "own") return null;
   const [day, hours] = timesOf(selected);
+  const place = placeOf(selected.location);
   return (
     <>
       <h2 className="title break-words pr-8">{selected.title}</h2>
@@ -25,10 +26,10 @@ export default function OwnEvent() {
           <b className="block font-semibold text-ink">{day}</b>
           {hours}
         </Fact>
-        {placeText(selected.location) && (
+        {place.kind !== "unknown" && (
           <Fact icon="pin">
             <b className="font-semibold text-ink">
-              <Place location={selected.location} isDrawn={isOnMap(placeOf(selected.location))} />
+              <Place place={place} isDrawn={isOnMap(place)} />
             </b>
           </Fact>
         )}

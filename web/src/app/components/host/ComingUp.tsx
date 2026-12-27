@@ -7,7 +7,7 @@ import { addDays, dayKey } from "../../utils/days";
 import { rhythmOf, startsAt } from "../../utils/meetings";
 import { endOf, hasHours, overlapOf, startOf } from "../../utils/session";
 import type { OrgSummary, Series } from "../../utils/types";
-import { placeText } from "../../utils/places";
+import { whereText } from "../../utils/places";
 import { LoadError, Skeleton } from "../ui/States";
 import More from "./More";
 import Part from "./Part";
@@ -58,7 +58,7 @@ function Span({ org, upcoming }: { org: OrgSummary; upcoming: Series[] }) {
         canGo={!isSignedIn || sessions.includes(session)}
       >
         <span className="block">{[hours, rhythmOf(series)].filter(Boolean).join(", ")}</span>
-        {placeText(session.location)}
+        {whereText(session)}
       </DateRow>
     );
   });

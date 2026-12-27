@@ -4,7 +4,7 @@ import { formatDay, formatStart } from "../../utils/calendarUtils";
 import { addDays } from "../../utils/days";
 import { openOf } from "../../utils/open";
 import { hostStyle } from "../../utils/orgColors";
-import { placeText } from "../../utils/places";
+import { whereText } from "../../utils/places";
 import { belongsTo, endOf, hasHours, type Session, startOf } from "../../utils/session";
 import { movedFrom } from "../event/times";
 import GoButton from "../GoButton";
@@ -51,7 +51,7 @@ export default function DayRow({ sessions, time, isSameTime, overlap }: Props) {
   about = about.charAt(0).toUpperCase() + about.slice(1);
 
   const moved = sessions.length === 1 && movedFrom(session);
-  const places = new Set(sessions.map(({ location }) => placeText(location)));
+  const places = new Set(sessions.map(whereText));
   const place = places.size === 1 ? [...places][0] : "";
   const second = `block ${going ? "opacity-85" : "text-muted"}`;
 

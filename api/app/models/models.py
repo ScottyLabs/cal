@@ -574,7 +574,14 @@ class Event(Base):
     agent_run_id: Mapped[Optional[int]] = mapped_column(BigInteger, nullable=True)
 
     description: Mapped[Optional[str]] = mapped_column(Text)
+    # As its source says: "Open to all students. No membership required." and ["Music", "Free Food"].
+    audience: Mapped[Optional[str]] = mapped_column(Text)
+    topics: Mapped[Optional[list[str]]] = mapped_column(ARRAY(Text))
+    # The place that its text names, for an event whose source does not say where it is. It is a reading and never a fact, see place_in_text().
+    place_in_text: Mapped[Optional[str]] = mapped_column(Text)
     source_url: Mapped[Optional[str]] = mapped_column(Text)
+    # When the first list was made that no longer had it. One list can be wrong, the next one decides.
+    missing_since: Mapped[Optional[datetime.datetime]] = mapped_column(DateTime(True))
     event_type: Mapped[Optional[str]] = mapped_column(Text)
     last_updated_at: Mapped[datetime.datetime] = mapped_column(
         DateTime(True), server_default=text("now()")

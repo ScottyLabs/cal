@@ -108,7 +108,8 @@ export default function Details({ event, size }: Props) {
   const isPage = size === "page";
   const isHelp = session.kind === "help";
   const isOver = endOf(session) < new Date();
-  const about = page?.description && plainText(page.description);
+  const kind = [page?.audience, page?.topics?.join(", ")].filter(Boolean).join("\n");
+  const about = [plainText(page?.description ?? ""), kind].filter(Boolean).join("\n\n");
 
   return (
     <>

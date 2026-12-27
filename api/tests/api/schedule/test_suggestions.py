@@ -12,7 +12,7 @@ from ..conftest import ALICE
 from .test_hosting import TODAY, api, at, go, student
 
 SOON = TODAY + timedelta(days=2)
-OPEN = "Open to everyone.\nSocial"
+OPEN = "Open to everyone."
 
 
 @pytest.fixture
@@ -29,7 +29,7 @@ def held(db, org_factory, event_factory, occurrence_factory):
             title=title,
             start_datetime=start,
             end_datetime=start + timedelta(hours=1),
-            **{"location": "DH 1212", "description": OPEN, **fields},
+            **{"location": "DH 1212", "audience": OPEN, "topics": ["Social"], **fields},
         )
         occurrence_factory(event.id, start)
         db.commit()
@@ -66,10 +66,10 @@ def suggested(api):
         {"location": "See TartanConnect"},
         {"location": "In-Person Location To Be Determined"},
         {"title": "Team registration"},
-        {"description": "Members only.\nSocial"},
-        {"description": f"$5 at the door\n{OPEN}"},
-        {"description": "Open to graduate students. No membership required."},
-        {"description": "Social"},
+        {"audience": "Members only."},
+        {"description": "$5 at the door"},
+        {"audience": "Open to graduate students. No membership required."},
+        {"audience": None},
         {"tags": ["Religious/Spiritual"]},
         {"start": at(TODAY + timedelta(days=20))},
     ],
@@ -82,7 +82,7 @@ def test_what_is_not_for_just_anyone(alice, held, suggested, fields):
 
 
 def test_only_when_they_are_free(alice, held, go, suggested):
-    busy = held("Dinner", host="Cooks", start=at(SOON, 18), description=None)
+    busy = held("Dinner", host="Cooks", start=at(SOON, 18), audience=None)
     held(start=at(SOON, 18, 30))
     held("Trivia", host="Quiz", start=at(SOON, 19))
     # Someone who goes to one of a host has something from it.
@@ -100,7 +100,7 @@ def test_one_of_a_host_and_never_two_at_once(alice, held, suggested):
 
 def test_the_reason_is_what_they_have_in_common(alice, held, follow, go, suggested):
     chess = held(tags=["Gaming"])
-    held("Cards", host="Bridge", tags=["Gaming"], start=at(SOON, 12), description=None)
+    held("Cards", host="Bridge", tags=["Gaming"], start=at(SOON, 12), audience=None)
     follow(chess.org_id)
     assert suggested() == [
         ("Game night", "You follow Chess"),

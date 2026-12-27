@@ -5,7 +5,7 @@ import { useSchedule } from "~/context/ScheduleContext";
 import { formatBlockHours, formatDay } from "../../utils/calendarUtils";
 import { addDays, dayKey, startOfWeek } from "../../utils/days";
 import { rhythmOf } from "../../utils/meetings";
-import { placeText } from "../../utils/places";
+import { whereText } from "../../utils/places";
 import {
   belongsTo,
   endOf,
@@ -44,7 +44,7 @@ type NextProps = {
 function Next({ session, sessions, rhythm, canGo }: NextProps) {
   const overlap = overlapOf(session, sessions ?? []);
   const start = startOf(session);
-  const place = placeText(session.location);
+  const place = whereText(session);
   return (
     <section>
       <h2>Next</h2>

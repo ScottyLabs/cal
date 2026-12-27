@@ -65,8 +65,6 @@ export function toSession(event: ListedEvent): Session {
 
 /** Google Calendar feeds send HTML descriptions; the rest are plain text. */
 export function plainText(description: string) {
-  // TartanConnect cuts this label off.
-  description = description.replace("All Students ( Undergraduate and ...", "All students");
   if (!/<(html|p|br|div|span|a|b|ul)\b/i.test(description)) return description.trim();
   const html = description.replaceAll(/<br\s*\/?>|<\/(p|div|li)>/gi, "\n");
   return new DOMParser().parseFromString(html, "text/html").body.textContent?.trim() ?? "";
@@ -89,7 +87,7 @@ export function matches(session: Session, term: string) {
       session.title,
       session.host,
       ...(session.topics ?? []),
-      place && `${place} ${session.location}`,
+      place ? `${place} ${session.location}` : session.place_in_text,
     ].join(" "),
   );
   return wordsOf(term).every((wanted) => words.some((word) => word.startsWith(wanted)));

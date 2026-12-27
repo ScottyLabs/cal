@@ -31,6 +31,7 @@ from app.models.models import (
 )
 from app.models.schedule_sections import CLASS_SOURCES
 from app.services.event_emails import tell_changes
+from app.services.place_in_text import UNKNOWN, place_in_text
 
 log = logging.getLogger(__name__)
 
@@ -78,6 +79,9 @@ class Listing:
     repeats: Repeats | None = None
 
     def __post_init__(self):
+        text = self.fields["title"], self.fields.get("description")
+        is_known = not UNKNOWN.fullmatch(self.fields["location"])
+        self.fields["place_in_text"] = None if is_known else place_in_text(*text)
         self.event = Event(**self.fields)
 
 

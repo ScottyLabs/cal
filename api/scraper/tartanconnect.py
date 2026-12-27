@@ -5,10 +5,11 @@ The events come from the public calendar feed. Its robots.txt disallows /mobile_
 
 import logging
 import re
-from datetime import date, datetime, timedelta
+from datetime import date, datetime
 from typing import Any, NamedTuple
 
 from icalendar import Calendar
+from sqlalchemy import update
 from sqlalchemy.orm import Session
 
 from app.models.models import AgentRun, Event, Organization
@@ -22,6 +23,7 @@ from scraper.tartanconnect_groups import (
     parse_groups,
     save_groups,
 )
+from scraper.text import clean
 from scraper.web import fetch
 
 log = logging.getLogger(__name__)
@@ -30,7 +32,6 @@ FEED_URL = f"{BASE_URL}/ical/tepper/ical_tepper.ics"
 GROUPS_URL = f"{BASE_URL}/club_signup?view=all"
 # "Sign in to download the location": it is only on TartanConnect.
 PRIVATE_LOCATION = "See TartanConnect"
-MAX_AGE = timedelta(hours=48)
 
 NON_MEMBERS = "Open to Non-Members"
 MEMBERS_ONLY = "Club Members Only"
@@ -54,6 +55,7 @@ class Post(NamedTuple):
     start: datetime
     end: datetime
     location: str
+    description: str | None
     tags: list[str]
 
     @property
@@ -102,6 +104,8 @@ def parse_feed(text: str) -> Feed:
             start=component["DTSTART"].dt.astimezone(DEFAULT_TZ),
             end=component["DTEND"].dt.astimezone(DEFAULT_TZ),
             location=parse_location(str(component["LOCATION"])),
+            # The page of the event follows, which the website links itself.
+            description=clean(str(component["DESCRIPTION"]).rpartition("---\n")[0]),
             tags=parse_tags(component),
         )
     return Feed(
@@ -148,8 +152,8 @@ def parse_location(location: str) -> str:
     return (location if _STREET.search(location) else _CITY.sub("", location)) or "N/A"
 
 
-def describe(tags: list[str]) -> str | None:
-    """Who can come, and on the next line the topics."""
+def audience_of(tags: list[str]) -> str | None:
+    """Who can come."""
     students = [
         name
         for start, name in STUDENTS.items()
@@ -158,22 +162,22 @@ def describe(tags: list[str]) -> str | None:
     if len(students) > 1:
         students = ["all students"]
     if MEMBERS_ONLY in tags:
-        audience = "Members only."
-    elif students and NON_MEMBERS in tags:
-        audience = f"Open to {students[0]}. No membership required."
-    elif students:
-        audience = f"For {students[0]}."
-    else:
-        audience = "Open to everyone." if NON_MEMBERS in tags else None
+        return "Members only."
+    if students and NON_MEMBERS in tags:
+        return f"Open to {students[0]}. No membership required."
+    if students:
+        return f"For {students[0]}."
+    return "Open to everyone." if NON_MEMBERS in tags else None
 
+
+def topics_of(tags: list[str]) -> list[str]:
     topics = [
         TOPICS.get(tag, re.sub(r"\s*[/&]\s*", " and ", tag))
         for tag in tags
         if tag not in (NON_MEMBERS, MEMBERS_ONLY)
         and not tag.startswith(tuple(STUDENTS))
     ]
-    lines = [audience, ", ".join(filter(None, topics))]
-    return "\n".join(filter(None, lines)) or None
+    return [topic for topic in topics if topic]
 
 
 def save(db: Session, run: AgentRun, found: tuple[list[dict], Feed]) -> None:
@@ -183,13 +187,20 @@ def save(db: Session, run: AgentRun, found: tuple[list[dict], Feed]) -> None:
     categories = ensure_categories(db, set(org_ids.values()), "TartanConnect")
     filed = [post for post in feed.posts if post.group in org_ids]
     unfiled = {post.url for post in feed.posts if post not in filed}
-    is_old = datetime.now(DEFAULT_TZ) - feed.made_at > MAX_AGE
+    # Another feed has to say it too before an event is gone: this one can be days old, and it left out some that were still on.
+    db.execute(
+        update(Event)
+        .where(
+            Event.source_url.startswith(f"{BASE_URL}/"),
+            Event.source_url.not_in(feed.urls),
+            Event.missing_since.is_(None),
+        )
+        .values(missing_since=feed.made_at)
+    )
 
     def is_unsure(row: Event) -> bool:
-        """An old feed says nothing about what is missing, and no feed about what was added after it was made."""
         return row.source_url in unfiled or (
-            row.source_url not in feed.urls
-            and (is_old or row.last_updated_at > feed.made_at)
+            row.missing_since is not None and row.missing_since >= feed.made_at
         )
 
     sync(
@@ -257,9 +268,12 @@ def build(
                 "is_all_day": False,
                 "event_timezone": DEFAULT_TZ.key,
                 "category_id": categories[org_id],
-                "description": describe(post.tags),
+                "description": post.description,
+                "audience": audience_of(post.tags),
+                "topics": topics_of(post.tags),
                 "event_type": "CLUB",
                 "source_url": post.url,
+                "missing_since": None,
             }
         )
         listings.setdefault(identity(listing.event), listing)
