@@ -5,7 +5,6 @@ import { flushSync } from "react-dom";
 import { useRouter } from "next/navigation";
 import { useCalendar } from "~/context/CalendarContext";
 import { useDraft } from "~/context/DraftContext";
-import { useSchedule } from "~/context/ScheduleContext";
 import { useToast } from "~/context/ToastContext";
 import type { EventType } from "../../types/EventType";
 import { ApiError, tooOften } from "../../utils/api/api";
@@ -34,7 +33,7 @@ import { MAIN } from "./Answer";
 import CancelEvent from "./CancelEvent";
 import DraftCohost, { saveCohost } from "./DraftCohost";
 import DraftFollowers from "./DraftFollowers";
-import DraftHosts, { CategoryChoice, HostName } from "./DraftHosts";
+import DraftHosts, { CategoryChoice, HostName, useLogo } from "./DraftHosts";
 import DraftOptions from "./DraftOptions";
 import DraftWhen from "./DraftWhen";
 import DraftWho from "./DraftWho";
@@ -69,7 +68,6 @@ type FormProps = { draft: Draft; first: Draft; event?: EventType };
 function DraftForm({ draft, first, event }: FormProps) {
   const { change, done, block, freeTimes } = useDraft();
   const { refresh, goTo } = useCalendar();
-  const { clubs } = useSchedule();
   const toast = useToast();
   const router = useRouter();
   const form = useRef<HTMLFormElement>(null);
@@ -80,6 +78,7 @@ function DraftForm({ draft, first, event }: FormProps) {
   const isNew = !event;
   const source = event && sourceOf(event);
   const host = hostOf(draft, event);
+  const logo = useLogo(host?.id ?? 0);
   const errors = check(draft, first, isNew);
   const shown: Partial<typeof errors> = showErrors ? errors : {};
   const startDate = draft.find?.first_day ?? draft.when.startDate;
@@ -181,14 +180,7 @@ function DraftForm({ draft, first, event }: FormProps) {
     <form ref={form} noValidate className="pt-1" onSubmit={submit}>
       <div className="flex items-end gap-3.5">
         <div className="w-[190px] min-w-0 max-md:w-[150px]">
-          <Poster
-            event={poster}
-            mark={
-              host && (
-                <PosterMark {...host} logo={clubs.find((club) => club.org_id === host.id)?.logo} />
-              )
-            }
-          />
+          <Poster event={poster} mark={host && <PosterMark {...host} logo={logo} />} />
         </div>
         <div className="flex min-w-0 flex-col items-start gap-2">
           {!draft.find && <UploadPoster draft={draft} isNew={isNew} />}
