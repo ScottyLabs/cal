@@ -5,6 +5,7 @@ from flask import Flask
 from sqlalchemy.orm import sessionmaker
 
 from app.api import request as kept
+from app.api.request import RENEWED_EVERY
 from app.services.warming import PATHS, warm_up
 from tests.api.conftest import ALICE
 
@@ -42,6 +43,17 @@ def test_an_answer_is_kept_until_it_is_too_old(client, clock, db, org_factory):
     assert ask() == (1, "public, max-age=1")
     clock[0] += 1
     assert ask() == (2, "public, max-age=300")
+
+
+def test_an_answer_is_made_again_before_a_visitor_would_wait_for_it(
+    client, app, clock, db, org_factory
+):
+    client.get("/api/clubs")
+    org_factory(name="Chess", type="CLUB")
+    db.commit()
+    clock[0] += 300 - RENEWED_EVERY
+    warm_up(app)
+    assert len(client.get("/api/clubs").get_json()) == 1
 
 
 def test_what_someone_signed_in_sees_is_not_kept(client, clock, bearer):
