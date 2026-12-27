@@ -5,7 +5,7 @@ import CourseView from "../app/components/host/CourseView";
 import { api, ApiError } from "../app/utils/api/api";
 import { getSchedule } from "../app/utils/api/schedules";
 import type { Change, Session } from "../app/utils/session";
-import type { Course, CourseSummary } from "../app/utils/types";
+import type { Course, CourseSummary, FinalExam } from "../app/utils/types";
 import { useAuth } from "../context/AuthContext";
 import { useCalendar } from "../context/CalendarContext";
 import { courseOf, meets, section, session, term } from "./hosts";
@@ -320,4 +320,121 @@ it("shows a page to someone who is not signed in, with only the public request",
   expect(screen.queryByRole("link", { name: "Show on calendar" })).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Follow 15-122" }));
   expect(auth.signIn).toHaveBeenCalled();
+});
+
+const about = {
+  units: "12 units",
+  description: "This course teaches imperative programming.",
+  prerequisites: "15-112 or 02-120",
+  corequisites: "21-127",
+  known: ["15-112"],
+};
+
+it.each(["panel", "page"] as const)("says what a course is about in a %s", async (size) => {
+  page = { ...summary, about, website: "https://www.cs.cmu.edu/~15122/" };
+  show({ size });
+  const said = await part("About");
+  expect(said).toHaveTextContent(
+    "AboutThis course teaches imperative programming.12 unitsPrerequisites: 15-112 or 02-120Corequisites: 21-127Course websiteView on CMU Courses",
+  );
+  expect(
+    within(said)
+      .getAllByRole("link")
+      .map((link) => [link.textContent, link.getAttribute("href")]),
+  ).toEqual([
+    // 02-120 and 21-127 have no page here.
+    ["15-112", "/courses/15-112"],
+    ["Course website", "https://www.cs.cmu.edu/~15122/"],
+    ["View on CMU Courses", "https://cmucourses.com/course/15-122"],
+  ]);
+});
+
+it("says only what is known about a course", async () => {
+  const nothing = { description: "", prerequisites: "", corequisites: "", known: [] };
+  page = { ...summary, about: { ...nothing, units: "9 units" } };
+  const { unmount } = show();
+  expect(await part("About")).toHaveTextContent(/^About9 unitsView on CMU Courses$/);
+  unmount();
+  page = summary;
+  show();
+  await title();
+  expect(screen.queryByRole("heading", { name: "About" })).not.toBeInTheDocument();
+});
+
+const exam = (of: string[], start: string, room: string | null): FinalExam => ({
+  semester: "Spring_27",
+  campus: "Pittsburgh, Pennsylvania",
+  sections: of,
+  start: `${start}:00-04:00`,
+  end: new Date(Date.parse(`${start}:00-04:00`) + 3 * 3600_000).toISOString(),
+  room,
+});
+const examFact = () => screen.getByRole("heading", { name: "Final exam" }).parentElement;
+
+it.each(["panel", "page"] as const)("has the final exam of the person in a %s", async (size) => {
+  page = {
+    ...summary,
+    exams: [
+      exam(["Lec 1"], "2027-05-03T13:00", "DH 2210"),
+      exam(["Lec 2"], "2027-05-03T13:00", "TEP 1403"),
+      { ...exam([], "2027-05-04T13:00", null), campus: "Doha, Qatar" },
+    ],
+  };
+  show({ size });
+  await screen.findByRole("button", { name: "Following 15-122" });
+  expect(examFact()).toHaveTextContent(/^Final examMon, May 3, 1 - 4 PMTEP 1403$/);
+});
+
+it("has the final exams of all sections until one is chosen", async () => {
+  followed = [];
+  page = {
+    ...summary,
+    exams: [
+      exam(["Lec 1"], "2027-05-03T13:00", null),
+      exam(["Lec 2"], "2027-05-04T17:30", "TEP 1403"),
+    ],
+  };
+  const { unmount } = show();
+  await title();
+  expect(examFact()).toHaveTextContent(
+    "Final examLec 1Mon, May 3, 1 - 4 PMLec 2Tue, May 4, 5:30 - 8:30 PMTEP 1403",
+  );
+  unmount();
+  page = summary;
+  show();
+  await title();
+  expect(screen.queryByRole("heading", { name: "Final exam" })).not.toBeInTheDocument();
+});
+
+it("opens a final exam, which has no other section to go to", async () => {
+  const final = session(31, "2027-02-04T13:00", {
+    title: "15122 Final exam Lec 2",
+    section: "Final exam",
+    location: "TEP 1403",
+    repeats: null,
+    going: true,
+    every: true,
+  });
+  sessions = [
+    final,
+    { ...final, event_id: 32, title: "15122 Final exam Lec 1", going: false, every: false },
+    lecture(12, "2027-02-04T11:00", "Lec 2", true),
+    lecture(13, "2027-02-04T15:00", "A"),
+  ];
+  show({ event: 31, day: "2027-02-04" });
+  fireEvent.click(await screen.findByRole("button", { name: "Going" }));
+  expect(screen.getByText("Final exam")).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "TEP 1403" })).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "Final exam schedule" })).toHaveAttribute(
+    "href",
+    "https://www.cmu.edu/hub/docs/final-exams.pdf",
+  );
+  expect(screen.queryByText("Other sections this week")).not.toBeInTheDocument();
+  await waitFor(() => expect(put).toHaveBeenCalled());
+  const changes = [{ event_id: 31, day: "2027-02-04", going: false }];
+  expect((put.mock.calls[0]![1] as { changes: unknown }).changes).toEqual(changes);
+  // And back, without choosing a section.
+  fireEvent.click(await screen.findByRole("button", { name: "Go" }));
+  await waitFor(() => expect(put).toHaveBeenCalledTimes(2));
+  expect(put.mock.calls[1]![0]).toBe("/calendar/going");
 });

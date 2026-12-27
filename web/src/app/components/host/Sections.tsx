@@ -20,8 +20,9 @@ import {
 import { addDays, dayKey, fromKey, startOfWeek } from "../../utils/days";
 import { haveLectures, sectionName, semesterName, timeTba, weekWith } from "../../utils/sections";
 import { belongsTo, startOf } from "../../utils/session";
-import type { CourseTerm, HelpHours } from "../../utils/types";
+import type { CourseTerm, FinalExam, HelpHours } from "../../utils/types";
 import Button from "../ui/Button";
+import ExamFact from "./ExamFact";
 import HelpFacts from "./HelpFacts";
 import type { Size } from "./HostWeek";
 import KindFact from "./KindFact";
@@ -34,12 +35,13 @@ type Props = {
   orgId: number;
   terms: Term[];
   size: Size;
+  exams?: FinalExam[];
   /** Office hours and tutoring of a normal week, where the course is all there is to see. */
   help?: HelpHours[];
 };
 
 /** Every section of a course, as weeks to choose in: one for each semester, and for another campus when asked. */
-export default function Sections({ orgId, terms, size, help }: Props) {
+export default function Sections({ orgId, terms, size, exams, help }: Props) {
   const { chosenIn } = useChooseSection(orgId);
   // The same ones as long as the course is the same, because an open slot is one of them.
   const byTerm = useMemo(
@@ -69,6 +71,9 @@ export default function Sections({ orgId, terms, size, help }: Props) {
             week={week}
             size={size}
             name={name.filter(Boolean).join(", ") || undefined}
+            exams={exams?.filter(
+              (exam) => exam.semester === semester && exam.campus.startsWith(week.campus),
+            )}
             help={index === 0 && week === main ? help : undefined}
             canLeave={terms.length > 1 && week === main}
           />
@@ -97,12 +102,13 @@ type WeekProps = {
   size: Size;
   /** "Spring 2027" or "Doha", where it is not the only one. */
   name?: string;
+  exams?: FinalExam[];
   help?: HelpHours[];
   /** With several semesters, a course can be taken in one and not in the other. */
   canLeave: boolean;
 };
 
-function Week({ orgId, semester, week, size, name, help, canLeave }: WeekProps) {
+function Week({ orgId, semester, week, size, name, exams, help, canLeave }: WeekProps) {
   const { isSignedIn } = useAuth();
   const { courses } = useSchedule();
   const { day, ranges, point } = useCalendar();
@@ -269,6 +275,7 @@ function Week({ orgId, semester, week, size, name, help, canLeave }: WeekProps) 
               overlaps={overlaps}
             />
           ))}
+          {exams && <ExamFact size={size} exams={exams} week={week} chosen={chosen} />}
           {help && <HelpFacts size={size} help={help} />}
         </div>
       </div>

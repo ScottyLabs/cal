@@ -18,7 +18,7 @@ from app.emails.words import (
 )
 from app.models.going import day_of, load_going, who_goes
 from app.models.models import Admin, CalendarSource, Event, EventOccurrence, User
-from app.models.schedule_sections import SOC_SOURCE_URL
+from app.models.schedule_sections import IS_CLASS
 from app.services.email import is_on, queue, to_send, unsubscribe_url
 from app.services.event_emails import draw
 from app.utils.auth import ORG_ROLES
@@ -56,7 +56,7 @@ def tell_about_tomorrow(db: Session, now: datetime | None = None) -> None:
             .where(
                 *soon,
                 Event.event_timezone == zone,
-                Event.source_url.is_distinct_from(SOC_SOURCE_URL),
+                ~IS_CLASS,
                 or_(Event.calendar_source_id.is_(None), CalendarSource.active),
             )
             .order_by(EventOccurrence.start_datetime, EventOccurrence.id)

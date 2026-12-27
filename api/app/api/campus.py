@@ -1,5 +1,6 @@
 """What anyone can look through: courses, clubs and what is on."""
 
+import re
 from datetime import datetime, time, timedelta, timezone
 from itertools import groupby
 from zoneinfo import ZoneInfo
@@ -23,8 +24,11 @@ from app.models.models import (
 from app.models.picture import picture_path
 from app.models.schedule_sections import (
     DAYS,
+    IS_CLASS,
     SOC_SOURCE_URL,
     current_semester,
+    exam_sections,
+    final_exams,
     group_sections,
     is_current,
 )
@@ -147,7 +151,7 @@ def next_events():
         .outerjoin(CalendarSource, Event.calendar_source_id == CalendarSource.id)
         .filter(
             Organization.type.in_(("CLUB", "GROUP", "COURSE", "DEPARTMENT")),
-            Event.source_url.is_distinct_from(SOC_SOURCE_URL),
+            ~IS_CLASS,
             switched_on(),
             listed_for(),
             ~EventOccurrence.is_all_day,
@@ -401,7 +405,7 @@ def _find_help(db, course: Course) -> list[dict]:
             or_(
                 and_(
                     EventOccurrence.org_id == course.org_id,
-                    Event.source_url.is_distinct_from(SOC_SOURCE_URL),
+                    ~IS_CLASS,
                 ),
                 and_(
                     Organization.type == "DEPARTMENT",
@@ -420,10 +424,26 @@ def _find_help(db, course: Course) -> list[dict]:
     return weekly_hours(rows, now)
 
 
+def _about(db, course: Course) -> dict | None:
+    """What CMU Courses says about it, with the numbers in its requirements that have a page here."""
+    if not course.about:
+        return None
+    needed = re.findall(
+        r"\d\d-\d{3}",
+        f"{course.about['prerequisites']} {course.about['corequisites']}",
+    )
+    known = db.scalars(
+        select(Course.course_number).where(
+            Course.course_number.in_([number.replace("-", "") for number in needed])
+        )
+    )
+    return {**course.about, "known": [f"{n[:2]}-{n[2:]}" for n in known]}
+
+
 @campus_bp.get("/courses/<number>")
 @public
 def course(number: str):
-    """A course, its sections in every semester that has not ended, and when there is help in a normal week. Rooms only for people who are signed in."""
+    """A course, what it is about, its sections in every semester that has not ended, its final exams to come, and when there is help in a normal week. Rooms only for people who are signed in."""
     db = g.db
     with_rooms = current_user() is not None
     number = number.replace("-", "")
@@ -443,11 +463,12 @@ def course(number: str):
         .order_by(Event.start_datetime, Event.id)
         .all()
     )
+    exams = final_exams(db, [course.org_id])[course.org_id]
     terms = group_sections(events, course.untimed)
     current = {
         semester: sections
         for semester, sections in terms.items()
-        if is_current(sections)
+        if is_current(semester, sections, exams)
     }
     return jsonify(
         {
@@ -455,6 +476,7 @@ def course(number: str):
             "number": f"{number[:2]}-{number[2:]}",
             "name": course.course_name,
             "website": course.org.website,
+            "about": _about(db, course),
             **host_standing(
                 db, course.org_id, "Schedule of Classes" if events else None
             ),
@@ -465,6 +487,19 @@ def course(number: str):
                     "sections": [s.to_dict(with_rooms) for s in sections],
                 }
                 for semester, sections in current.items()
+            ],
+            "exams": [
+                {
+                    "semester": exam.semester,
+                    "campus": exam.location,
+                    # Of those it is for. Empty: everyone in the course.
+                    "sections": exam_sections(exam.title),
+                    "start": exam.start_datetime.isoformat(),
+                    "end": exam.end_datetime.isoformat(),
+                    "room": exam.room if with_rooms else None,
+                }
+                for exam in exams
+                if exam.end_datetime > datetime.now(timezone.utc)
             ],
             "help": _find_help(db, course),
         }

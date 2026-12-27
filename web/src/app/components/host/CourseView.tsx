@@ -10,16 +10,17 @@ import { useShowClasses } from "../../hooks/useShowClasses";
 import { getCourse } from "../../utils/api/organizations";
 import { semesterName } from "../../utils/sections";
 import type { CourseSummary } from "../../utils/types";
-import { LINK } from "../event/Host";
 import FollowButton from "../FollowButton";
 import HostStatus from "../HostStatus";
 import { Empty, LoadError, Skeleton } from "../ui/States";
+import { CourseAbout } from "./About";
 import ClassMeeting from "./ClassMeeting";
 import ComingHelp from "./ComingHelp";
 import HelpFacts from "./HelpFacts";
 import type { Size } from "./HostWeek";
 import PageBar from "./PageBar";
 import PageLink from "./PageLink";
+import Part from "./Part";
 import Sections from "./Sections";
 
 type Props = {
@@ -69,7 +70,7 @@ function Heading({
 }
 
 function Course({ course, event, day, size }: Omit<Props, "number"> & { course: CourseSummary }) {
-  const { org_id, number, name, terms, last_offered, help } = course;
+  const { org_id, number, name, terms, last_offered, exams, help } = course;
   const { followed } = useSchedule();
   const { day: dayInView } = useCalendar();
   const isMobile = useIsMobile();
@@ -100,7 +101,7 @@ function Course({ course, event, day, size }: Omit<Props, "number"> & { course: 
       )}
       <div className={isPage ? "" : "mt-[26px]"}>
         {terms.length > 0 ? (
-          <Sections orgId={org_id} terms={terms} size={size} help={help} />
+          <Sections orgId={org_id} terms={terms} size={size} exams={exams} help={help} />
         ) : (
           <>
             <p className="mb-4 text-muted">
@@ -115,12 +116,12 @@ function Course({ course, event, day, size }: Omit<Props, "number"> & { course: 
       <div className={isPage ? "max-w-[520px]" : ""}>
         <ComingHelp courseId={org_id} number={number} isOnce={help.length > 0} />
       </div>
-      {course.website && (
-        <p className="mt-[26px]">
-          <a href={course.website} target="_blank" rel="noopener noreferrer" className={LINK}>
-            Course website
-          </a>
-        </p>
+      {(course.about || course.website) && (
+        <div className={isPage ? "max-w-[620px]" : ""}>
+          <Part title="About">
+            <CourseAbout course={course} />
+          </Part>
+        </div>
       )}
       <div className="mt-[26px]">
         <HostStatus host={{ ...course, name: `${number} ${name}` }} kind="course" />

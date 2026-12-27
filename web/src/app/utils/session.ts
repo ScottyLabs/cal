@@ -76,6 +76,10 @@ export const hasHours = (session: Session) =>
 
 export const isLecture = (session: Session) => !!session.section?.startsWith("Lec");
 
+/** What the API has as the section of a final exam. Nobody chooses it: it comes with a section. */
+export const EXAM = "Final exam";
+export const isExam = ({ section }: Session) => section === EXAM;
+
 /** The course or club it belongs to for a student, which gives it its color. */
 export const belongsTo = (session: Session) => session.course_id ?? session.host_id;
 
@@ -88,6 +92,8 @@ export function sameThing(a: Session, b: Session) {
   if (a.kind !== b.kind || a.kind === "own") return false;
   if (a.kind === "help") return a.course_id === b.course_id;
   if (a.host_id !== b.host_id) return false;
+  // That of another section is not another time for this one.
+  if (isExam(a) || isExam(b)) return a.event_id === b.event_id;
   if (a.kind === "event") return a.title === b.title;
   return a.semester === b.semester && a.campus === b.campus && isLecture(a) === isLecture(b);
 }
@@ -113,9 +119,13 @@ export const overlapOf = (session: Session, sessions: Session[]) =>
 /** Whether the person goes, or waits for a spot. */
 export const saidYes = ({ going, waiting }: Session) => going || !!waiting;
 
-/** What it is called where there is little room: "15-122" or "Game night". */
-export const nameOf = (session: Session) =>
-  session.kind === "class" || session.kind === "help" ? shortName(session.host) : session.title;
+/** What it is called where there is little room: "15-122" or "Game night". That it is an exam always has room. */
+export function nameOf(session: Session) {
+  if (isExam(session)) return titleOf(session);
+  return session.kind === "class" || session.kind === "help"
+    ? shortName(session.host)
+    : session.title;
+}
 
 /** When else the same thing happens: what fits first, then the nearest. Sections that meet at the same time are together. */
 export function otherTimes(session: Session, sessions: Session[], now = new Date()) {
@@ -182,7 +192,7 @@ export function withChange(
         ? { ...session, going, waiting }
         : session;
     }
-    if (target.kind === "class" && sameThing(target, session)) {
+    if (target.kind === "class" && !isExam(target) && sameThing(target, session)) {
       const chosen = session.section === target.section;
       return { ...session, going: chosen, every: chosen };
     }

@@ -28,7 +28,7 @@ from app.models.models import (
 from app.models.picture import picture_path
 from app.models.schedule import current_schedule, find_schedule
 from app.models.schedule_sections import (
-    SOC_SOURCE_URL,
+    CLASS_SOURCES,
     schedule_sections,
     section_of,
 )
@@ -180,7 +180,7 @@ def _sessions(
         }
         if session["repeats"] and not row.frequency:
             session["every"] = row.event_id in going.by_title
-        if row.source_url == SOC_SOURCE_URL:
+        if row.source_url in CLASS_SOURCES:
             session["kind"] = "class"
             session["campus"] = row.location
             session["section"] = section_of(row.title)

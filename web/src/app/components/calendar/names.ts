@@ -30,8 +30,13 @@ export function hoursOf(sessions: Session[]) {
   return { start: new Date(Math.min(...starts)), end: new Date(Math.max(...ends)) };
 }
 
+/** "Lec 1" and "Lec 2". The exams of two lectures have one name. */
+export const sectionsOf = (sessions: Session[]) => [
+  ...new Set(sessions.map(({ section }) => section)),
+];
+
 /** In a line of text: "15-122 Lec 2", "15-122 C, L", "15-122 office hours". */
 export const fullName = (sessions: Session[]) =>
   sessions[0]!.kind === "help"
     ? `${courseNumber(sessions[0]!)} ${helpName(sessions).replace(/^Office/, "office")}`
-    : [titleOf(sessions[0]!), ...sessions.slice(1).map(({ section }) => section)].join(", ");
+    : [titleOf(sessions[0]!), ...sectionsOf(sessions).slice(1)].join(", ");

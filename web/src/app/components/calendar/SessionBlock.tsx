@@ -10,7 +10,7 @@ import { placeText } from "../../utils/places";
 import { belongsTo, hasHours, keyOf, type Session } from "../../utils/session";
 import { ClubLogo } from "../host/HostMark";
 import OpenLink from "../OpenLink";
-import { courseNumber, fullName, helpName, hoursOf, shortHelp } from "./names";
+import { courseNumber, fullName, helpName, hoursOf, sectionsOf, shortHelp } from "./names";
 import { useSectionName } from "./useSectionName";
 
 type Props = {
@@ -84,7 +84,7 @@ export default function SessionBlock({ sessions, style, height }: Props & { heig
     note = sectionName(session);
     shortNote = session.section!;
   } else if (kind === "class") {
-    name = sessions.map(({ section }) => section).join(", ");
+    name = sectionsOf(sessions).join(", ");
     note = formatBlockHours(start, end);
   } else if (session.canceled) {
     note = "Canceled";

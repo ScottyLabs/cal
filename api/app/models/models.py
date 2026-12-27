@@ -152,6 +152,8 @@ class Course(Base):
     course_name: Mapped[str] = mapped_column(Text)
     org_id: Mapped[int] = mapped_column(BigInteger)
     semesters: Mapped[Optional[list]] = mapped_column(ARRAY(Text()))
+    # From CMU Courses, each empty when it does not say: {"units": "9 or 12 units", "description": "...", "prerequisites": "15-112 or 02-120", "corequisites": "21-127"}
+    about: Mapped[Optional[dict]] = mapped_column(JSONB(none_as_null=True))
     created_at: Mapped[datetime.datetime] = mapped_column(
         DateTime(True), server_default=text("now()")
     )

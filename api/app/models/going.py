@@ -39,6 +39,9 @@ from app.models.organization import own_host_name
 from app.models.recurrence_rule import how_it_repeats
 from app.models.schedule_org import create_schedule_org
 from app.models.schedule_sections import (
+    CLASS_SOURCES,
+    EXAMS_URL,
+    IS_CLASS,
     SOC_SOURCE_URL,
     class_events,
     group_sections,
@@ -93,7 +96,13 @@ class Going:
 
 HAS_RULE = exists().where(RecurrenceRule.event_id == Event.id).correlate(Event)
 # A guest list is for the one event whose page said so, not for others with its title. Nor do those say that there is one only for people with the link.
-BY_TITLE = and_(~HAS_RULE, ~Event.guest_list, Event.is_listed)
+BY_TITLE = and_(
+    ~HAS_RULE,
+    ~Event.guest_list,
+    Event.is_listed,
+    # The final exam of the next semester has the same title.
+    Event.source_url.is_distinct_from(EXAMS_URL),
+)
 OF_TITLE = and_(
     GoingTitle.org_id == Event.org_id, GoingTitle.title == Event.title, BY_TITLE
 )
@@ -151,7 +160,12 @@ def same_title(event: Event):
 
 def stands_alone(event: Event) -> bool:
     """Whether its dates are all its own, so that others with its title do not matter."""
-    return bool(event.recurrence_rules) or event.guest_list or not event.is_listed
+    return (
+        bool(event.recurrence_rules)
+        or event.guest_list
+        or not event.is_listed
+        or event.source_url == EXAMS_URL
+    )
 
 
 def repeats_by_title(db: Session, event: Event) -> bool:
@@ -293,7 +307,7 @@ def count_newcomers(
     )
     earlier = and_(
         Event.org_id == org_id,
-        Event.source_url.is_distinct_from(SOC_SOURCE_URL),
+        ~IS_CLASS,
         EventOccurrence.start_datetime < before,
     )
     once = (
@@ -347,6 +361,10 @@ def go_every_time(db: Session, schedule: Schedule, event: Event, going: bool) ->
             db, schedule, event.org_id, event.semester, section_of(event.title)
         )
         return
+    if event.source_url == EXAMS_URL:
+        # It comes with the section, so only a no is kept.
+        day = day_of(event.start_datetime, event.event_timezone)
+        return go_on_day(db, schedule, event, day, going)
 
     user_id = schedule.user_id
     now = datetime.now(timezone.utc)
@@ -394,7 +412,7 @@ def go_every_time(db: Session, schedule: Schedule, event: Event, going: bool) ->
 def go_on_day(
     db: Session, schedule: Schedule, event: Event, day: date, going: bool
 ) -> None:
-    is_class = event.source_url == SOC_SOURCE_URL
+    is_class = event.source_url in CLASS_SOURCES
     sections = schedule_sections(db, schedule)[0] if is_class else set()
     usually = event.id in load_going(db, schedule.user_id, sections).series
     of_event = select(GoingDate).where(
@@ -428,9 +446,7 @@ def go_on_day(
 
 def forget_class_dates(db: Session, user_id: int, org_id: int) -> None:
     """A class moved for one week was moved from a section that is no longer the one."""
-    in_course = select(Event.id).where(
-        Event.org_id == org_id, Event.source_url == SOC_SOURCE_URL
-    )
+    in_course = select(Event.id).where(Event.org_id == org_id, IS_CLASS)
     db.execute(
         delete(GoingDate).where(
             GoingDate.user_id == user_id, GoingDate.event_id.in_(in_course)
