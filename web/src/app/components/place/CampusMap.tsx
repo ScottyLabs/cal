@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { MAP, MAP_BOX } from "../../utils/campusMap";
 import { textOn } from "../../utils/orgColors";
-import { boxOf, codeSpot, viewAround } from "./drawing";
+import { boxOf, CAMPUS, codeSpot, largeSpot, viewAround } from "./drawing";
 
 /** For `lit`: the color of text, which is light in dark mode. */
 export const INK = "currentColor";
@@ -21,6 +21,10 @@ type Props = {
   size?: [number, number];
   /** Writes the code of each building on it, where there is room. */
   withCodes?: boolean;
+  /** For all of campus as large as it gets, in map units: how large a code is, and on a lit building at most. It has the size that fits. */
+  codeSize?: [number, number];
+  /** The lit building that matters right now. The others fade. */
+  chosen?: string;
   className?: string;
 };
 
@@ -30,12 +34,16 @@ export default function CampusMap({
   around,
   size: [width, height] = SIZE,
   withCodes,
+  codeSize,
+  chosen,
   className = "",
 }: Props) {
+  const isLarge = !!codeSize;
+  const [small, large] = codeSize ?? [CODE, CODE];
   const { viewBox, codes, fontSize } = useMemo(() => {
     const crop = around ? viewAround(around, [width, height]) : undefined;
-    const fontSize = crop ? CODE_AROUND * crop.scale : CODE;
-    const view = crop?.view;
+    const fontSize = crop ? CODE_AROUND * crop.scale : small;
+    const view = crop?.view ?? (isLarge ? CAMPUS : undefined);
     const isInside = ({ x, y }: { x: number; y: number }) =>
       !view ||
       (Math.abs(x - view.x - view.width / 2) < view.width / 2 - fontSize &&
@@ -45,11 +53,34 @@ export default function CampusMap({
       fontSize,
       codes: withCodes
         ? Object.keys(MAP)
-            .map((code) => ({ code, ...codeSpot(code, fontSize) }))
+            .map((code) => ({
+              code,
+              ...(isLarge ? largeSpot(code, small, large) : codeSpot(code, fontSize)),
+            }))
             .filter(isInside)
         : [],
     };
-  }, [around, width, height, withCodes]);
+  }, [around, width, height, withCodes, isLarge, small, large]);
+  const isFaded = (code: string) => !!chosen && code !== chosen && !!lit?.[code];
+
+  const placed = codes.map(({ code, largest, ...spot }) => {
+    const color = lit?.[code];
+    const fits = largest >= fontSize;
+    if (fits || !color) return { code, ...spot, size: color ? largest : fontSize, color, fits };
+    // A lit one that is too small for its code has it below.
+    const box = boxOf(code);
+    const below = { x: box.x + box.width / 2, y: box.y + box.height + fontSize * 0.7 };
+    return { code, ...below, size: fontSize, color, fits };
+  });
+  const isUnder = ({ x, y }: { x: number; y: number }) =>
+    placed.some(
+      (other) =>
+        other.color &&
+        !other.fits &&
+        Math.abs(other.x - x) < 2 * fontSize &&
+        Math.abs(other.y - y) < fontSize,
+    );
+  const letters = placed.filter((letter) => letter.color || (letter.fits && !isUnder(letter)));
 
   return (
     <svg
@@ -64,26 +95,23 @@ export default function CampusMap({
           key={code}
           d={shape}
           data-building={code}
-          className="fill-fill-strong"
+          className={`fill-fill-strong ${isFaded(code) ? "opacity-25" : ""}`}
           style={lit?.[code] ? { fill: lit[code] } : undefined}
         />
       ))}
-      {codes.map(({ code, x, y, fits }) => {
-        const color = lit?.[code];
-        if (!fits && !color) return null;
-        // One that is too small for its code has it below.
-        const box = boxOf(code);
+      {letters.map(({ code, x, y, size, color, fits }) => {
+        const isOnColor = color && fits && !isFaded(code);
         let ink = "fill-muted";
-        if (color) ink = fits && color === INK ? "fill-surface" : "fill-ink";
+        if (color && !isFaded(code)) ink = fits && color === INK ? "fill-surface" : "fill-ink";
         return (
           <text
             key={code}
-            x={fits ? x : box.x + box.width / 2}
-            y={(fits ? y : box.y + box.height + fontSize * 0.7) + fontSize * 0.36}
+            x={x}
+            y={y + size * 0.36}
             textAnchor="middle"
-            fontSize={fontSize}
+            fontSize={size}
             className={`num ${ink}`}
-            style={color && color !== INK && fits ? { fill: textOn(color) } : undefined}
+            style={isOnColor && color !== INK ? { fill: textOn(color) } : undefined}
           >
             {code}
           </text>

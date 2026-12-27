@@ -21,6 +21,9 @@ export function boxOf(code: string): Box {
   return { x, y, width: Math.max(...xs) - x, height: Math.max(...ys) - y };
 }
 
+/** Of all buildings, with a little room around them. MAP_BOX has more of it at the top. */
+export const CAMPUS: Box = { x: -10, y: 64, width: 634, height: 560 };
+
 /** Map units in a pixel, which shows the neighbors of most buildings. */
 const SCALE = 0.78;
 const MARGIN = 12;
@@ -54,7 +57,7 @@ function distance(point: Point, a: Point, b: Point) {
 const FLAT = 2.2;
 const STEPS = 16;
 
-/** Where the code of a building goes: nearest to its middle where there is room for it, and else where there is the most. */
+/** Where the code of a building goes: nearest to its middle where there is room for it, and else where there is the most. `largest` is the size that fits there, up to the one asked for. */
 export function codeSpot(code: string, size: number) {
   // Higher than it is, so that the room for a line of text is a circle.
   const walls = partsOf(code).flatMap((part) => {
@@ -63,7 +66,8 @@ export function codeSpot(code: string, size: number) {
   });
   const { x, y, width, height } = boxOf(code);
   const middle = { x: x + width / 2, y: y + height / 2 };
-  const needed = size * (code.length > 2 ? 1 : 0.8);
+  const wide = code.length > 2 ? 1 : 0.8;
+  const needed = size * wide;
 
   let best = { ...middle, room: 0, away: Infinity };
   for (let i = 0; i <= STEPS; i++) {
@@ -83,5 +87,16 @@ export function codeSpot(code: string, size: number) {
       }
     }
   }
-  return { x: best.x, y: best.y, fits: best.room >= needed };
+  const fits = best.room >= needed;
+  return { x: best.x, y: best.y, largest: fits ? size : best.room / wide };
+}
+
+/** Of the largest size that fits, so that a code does not touch the walls. */
+const LOOSE = 0.88;
+
+/** The same for a code that is as large as it fits, from `least` to `most`: a little smaller than it could be, which gets it nearer to the middle. */
+export function largeSpot(code: string, least: number, most: number) {
+  const spot = codeSpot(code, most);
+  if (spot.largest === most || spot.largest < least) return spot;
+  return codeSpot(code, Math.max(least, spot.largest * LOOSE));
 }

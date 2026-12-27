@@ -5,7 +5,7 @@ import { useHostColor } from "../../hooks/useHostColor";
 import { formatBlockHours, formatDay, formatStart } from "../../utils/calendarUtils";
 import { addDays, dayKey, fromKey, startOfWeek } from "../../utils/days";
 import { hostStyle } from "../../utils/orgColors";
-import { placeText } from "../../utils/places";
+import { placeOf, placeText } from "../../utils/places";
 import { isLecture as isLectureName } from "../../utils/sections";
 import {
   endOf,
@@ -19,6 +19,7 @@ import {
 } from "../../utils/session";
 import { useSectionName } from "../calendar/useSectionName";
 import Place from "../Place";
+import PlaceMap, { isOnMap } from "../place/PlaceMap";
 import Button from "../ui/Button";
 import Icon, { type IconName } from "../ui/Icon";
 import { Skeleton } from "../ui/States";
@@ -104,7 +105,13 @@ export default function ClassMeeting({
           {formatDay(startOf(session))}, {formatBlockHours(startOf(session), endOf(session))}
         </Line>
         <Line icon="pin">
-          <Place location={location} campus={campus} />
+          <b className="font-semibold text-ink">
+            <Place
+              location={location}
+              campus={campus}
+              isDrawn={isOnMap(placeOf(location, campus))}
+            />
+          </b>
         </Line>
         {!going && !isOver && (
           <Line icon="fit">
@@ -152,6 +159,7 @@ export default function ClassMeeting({
           Instead of {sectionName(own)}, {formatDay(startOf(own))}, {formatStart(startOf(own))}
         </p>
       )}
+      <PlaceMap session={session} sessions={sessions} isPage={false} />
       {hasChosen && times.length > 0 && (
         <Part title="Other sections this week">
           <ul className="space-y-[3px]">

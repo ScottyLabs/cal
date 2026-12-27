@@ -81,6 +81,10 @@ export const isScreenPath = (pathname: string) =>
 export const isWidePath = (pathname: string) =>
   isHostOrEventPath(pathname) || /^\/(manager|week|privacy)\b/.test(pathname);
 
+/** The map of what is on. What is on is listed beside it, in place of the day. */
+export const isMapView = (pathname: string, params: URLSearchParams) =>
+  pathname === "/events" && params.get("view") === "map";
+
 /** A class opens its course, with that meeting. */
 export function openOf(session: Session): Open {
   if (session.kind === "own") return { kind: "own", id: session.event_id };

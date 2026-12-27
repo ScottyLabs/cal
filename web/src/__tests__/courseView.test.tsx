@@ -234,6 +234,14 @@ it("goes back to the own section after a week in another one", async () => {
   ]);
 });
 
+it("draws the building of a class", async () => {
+  sessions = [{ ...lecture(11, "2027-02-04T09:00", "Lec 1"), location: "DH 2210" }];
+  show({ event: 11, day: "2027-02-04" });
+  expect(await screen.findByText("Doherty Hall, floor 2")).toBeInTheDocument();
+  expect(document.querySelector<SVGPathElement>('[data-building="DH"]')!.style.fill).not.toBe("");
+  expect(screen.getByRole("link", { name: "Directions to DH 2210" })).toBeInTheDocument();
+});
+
 it("says what a class overlaps, and offers it as the section where there is none", async () => {
   followed = [{ ...course, terms: [term(sections, { needs: "lecture" })] }];
   sessions = [
@@ -247,6 +255,8 @@ it("says what a class overlaps, and offers it as the section where there is none
   ];
   show({ event: 11, day: "2027-02-04" });
   expect(await screen.findByText("Overlaps 21-241 A")).toBeInTheDocument();
+  // Where only the campus is known, there is nothing to draw.
+  expect(document.querySelector("[data-building]")).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Choose this section" }));
   await waitFor(() =>
     expect(put).toHaveBeenCalledWith("/schedules/7/organizations/3/section", {
