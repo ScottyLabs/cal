@@ -54,8 +54,8 @@ type DraftContextType = {
   start: (category?: CategoryOrg) => void;
   /** Puts the event being written at this time, or opens a new one there. */
   place: (times: Times) => void;
-  /** Opens an event to change it. */
-  edit: (eventId: number) => Promise<void>;
+  /** Opens an event to change it, on this day (YYYY-MM-DD) if it repeats. */
+  edit: (eventId: number, day: string) => Promise<void>;
   change: (change: Partial<Draft>) => void;
   /** Hosts a new event as the club that the person runs, once that is known. They may still choose another. */
   suggestHost: (category: CategoryOrg) => void;
@@ -108,9 +108,10 @@ export function DraftProvider({ children }: { children: ReactNode }) {
   );
 
   const edit = useCallback(
-    async (eventId: number) => {
+    async (eventId: number, day: string) => {
       try {
-        const event = await fetchEvent(eventId);
+        const found = await fetchEvent(eventId, day);
+        const event = found.recurrence_rule ? { ...found, day } : found;
         const draft = draftOf(event);
         leave(() => {
           setWriting({ draft, first: draft, event });

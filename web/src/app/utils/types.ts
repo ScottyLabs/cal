@@ -1,3 +1,4 @@
+import type { Dates } from "./dates";
 import type { RecurrenceRule } from "./recurrence";
 
 export interface Org {
@@ -40,6 +41,9 @@ export interface EventPayloadType {
   /** Null for an event that happens once. */
   repeats?: RecurrenceRule | null;
 }
+
+/** For which dates of an event that repeats a change is, and what the host says to those who go. */
+export type ChangeOfDates = { dates?: Dates; message?: string };
 
 export interface EventOccurrence {
   id: number;
@@ -309,8 +313,9 @@ export interface EventDate {
   start: string;
   end: string;
   location: string;
-  /** When it would have been, for people who knew that. */
+  /** When it would have been, for people who knew that, and what the host said about it. */
   moved_from: string | null;
+  moved_message?: string | null;
 }
 
 /** What the page of an event says about `date`. */
@@ -365,11 +370,20 @@ export interface EventPage {
 /** A class section has no page of its own, only its course ("15-122"). */
 export type ClassPage = { class_of: string };
 
-/** An event that was deleted while people wanted to go. */
-export type CanceledPage = { canceled: string; host: string; /** YYYY-MM-DD */ day: string };
+/** An event, or a date of one, that was canceled while people wanted to go. */
+export type CanceledPage = {
+  canceled: string;
+  host: string;
+  /** YYYY-MM-DD */
+  day: string;
+  /** What the host said about it. */
+  message: string | null;
+};
 
 export interface GuestList {
   day: string;
+  /** Whether the host can write to them. */
+  has_email: boolean;
   /** In the order they signed up. Those who wait for a spot come last. */
   guests: { name: string; email: string; waiting: boolean }[];
 }

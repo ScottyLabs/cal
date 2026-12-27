@@ -1,0 +1,91 @@
+"""Who signed up for an event, for the people who hold it."""
+
+from datetime import date
+
+from flask import Blueprint, abort, g, jsonify
+
+from app.api.events import find_shown
+from app.api.request import body, day_arg, message_of
+from app.models.event_page import find_date
+from app.models.going import day_of, who_goes
+from app.models.models import EventOccurrence, User
+from app.models.user import name_of
+from app.services.email import is_on
+from app.services.event_emails import messages_today, tell_guests
+from app.utils.auth import me, runs_category
+from app.utils.date import parse_day
+
+guests_bp = Blueprint("guests", __name__)
+
+MAX_GUEST_MESSAGE = 2000
+MESSAGES_PER_DAY = 3
+
+
+def _find_guests(
+    db, event_id: int, day: date | None, lock: bool = False
+) -> tuple[EventOccurrence, list[int]]:
+    """The date, and who signed up for it in the order they did. Only for the people who run its host, so not for site admins."""
+    event = find_shown(db, event_id)
+    if not runs_category(db, event.org_id, event.category_id):
+        abort(403)
+    if not event.guest_list:
+        abort(404, "The event has no guest list")
+    if lock:
+        db.refresh(event, with_for_update=True)
+    shown = find_date(event, day)
+    if not shown:
+        abort(404, "The event is not on that day")
+    day = day_of(shown.start_datetime, event.event_timezone)
+    return shown, who_goes(db, event, day)
+
+
+@guests_bp.get("/events/<int:event_id>/guests")
+def get_guests(event_id: int):
+    """Who signed up for the next date of an event, or for the one on `day` (YYYY-MM-DD), in the order they did. `waiting`: all spots were taken. `has_email`: whether the host can write to them, see email_guests."""
+    db = g.db
+    shown, in_line = _find_guests(db, event_id, day_arg("day"))
+    event = shown.event
+    users = {user.id: user for user in db.query(User).filter(User.id.in_(in_line))}
+    return jsonify(
+        {
+            "day": day_of(shown.start_datetime, event.event_timezone).isoformat(),
+            "has_email": is_on(),
+            "guests": [
+                {
+                    "name": name_of(users[id_]),
+                    "email": users[id_].email,
+                    "waiting": event.spots is not None and place >= event.spots,
+                }
+                for place, id_ in enumerate(in_line)
+            ],
+        }
+    )
+
+
+@guests_bp.post("/events/<int:event_id>/guests/email")
+def email_guests(event_id: int):
+    """Sends {"day", "message"} to everyone who has a spot on that day, and with `waiting` to the waitlist too. With `can_reply` the answers go to the caller, whose address the guests then see."""
+    db = g.db
+    data = body()
+    message = message_of(data, MAX_GUEST_MESSAGE)
+    if not message:
+        abort(400, "Missing message")
+    for name in ("waiting", "can_reply"):
+        if not isinstance(data.get(name, False), bool):
+            abort(400, f"{name} must be true or false")
+    if not (day := parse_day(data.get("day"))):
+        abort(400, "day must be a date")
+    if not is_on():
+        abort(503, "Emails are not set up")
+    # One after the other, or two at once would both be the last one of the day.
+    shown, in_line = _find_guests(db, event_id, day, lock=True)
+    event = shown.event
+    if messages_today(db, event) >= MESSAGES_PER_DAY:
+        abort(429, f"You can email the guests {MESSAGES_PER_DAY} times a day")
+    to = in_line if data.get("waiting") else in_line[: event.spots]
+    to = [id_ for id_ in to if id_ != me().id]
+    if not to:
+        abort(409, "Nobody signed up yet")
+    tell_guests(db, shown, to, me(), message, data.get("can_reply", False))
+    db.commit()
+    return jsonify({"sent": len(to)})

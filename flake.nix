@@ -72,7 +72,11 @@
           };
 
           # scraper fixtures are saved copies of real (malformed) pages
-          treefmt.settings.global.excludes = [ "api/tests/scraper/fixtures/*" ];
+          treefmt.settings.global.excludes = [
+            "api/tests/scraper/fixtures/*"
+            # these are templates, and a line break in one can end up in an email
+            "api/app/emails/*.html"
+          ];
 
           pre-commit.settings.hooks = {
             deno-test.enable = lib.mkForce false;

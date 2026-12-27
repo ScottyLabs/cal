@@ -99,6 +99,6 @@ export const apiPost = async <T>(path: string, body: unknown) =>
 export const apiPatch = async <T>(path: string, body: unknown) =>
   (await api.patch<T>(path, body)).data;
 
-export async function apiDelete(path: string) {
-  await api.delete(path);
+export async function apiDelete(path: string, body?: unknown) {
+  await api.delete(path, { data: body });
 }

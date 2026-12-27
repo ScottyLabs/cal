@@ -1,5 +1,13 @@
-import { apiGet } from "./api";
+import { apiGet, apiPatch } from "./api";
 import { CategoryOrg } from "../types";
 
 /** Where the person can put an event, besides under their own name. */
 export const getMyCategories = () => apiGet<CategoryOrg[]>("/me/categories");
+
+/** The emails that can be turned off, and whether any are sent at all. */
+export type MyEmails = { reminders: boolean; week: boolean; counts: boolean; is_on: boolean };
+
+export const getMyEmails = () => apiGet<MyEmails>("/me/emails");
+
+export const updateMyEmails = (change: Partial<Omit<MyEmails, "is_on">>) =>
+  apiPatch<MyEmails>("/me/emails", change);

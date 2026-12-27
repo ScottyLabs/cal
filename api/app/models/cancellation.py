@@ -1,7 +1,7 @@
-"""What is left of an event that is deleted while people still want to go."""
+"""What is left of a date that is canceled while people still want to go."""
 
 from collections.abc import Iterable
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from typing import Any
 
 from sqlalchemy import select
@@ -12,7 +12,34 @@ from app.models.models import Cancellation, Event, EventOccurrence
 from app.models.schedule_sections import SOC_SOURCE_URL
 
 
-def remember_canceled(db: Session, event_ids: Iterable[int]) -> None:
+def cancel(
+    db: Session, shown: EventOccurrence, user_ids: Iterable[int], message: str | None
+) -> list[Cancellation]:
+    """These people keep the date, as canceled."""
+    event = shown.event
+    canceled = [
+        Cancellation(
+            user_id=user_id,
+            event_id=event.id,
+            org_id=event.org_id,
+            host=event.org.name,
+            title=shown.title,
+            location=shown.location,
+            start_datetime=shown.start_datetime,
+            end_datetime=shown.end_datetime,
+            is_all_day=shown.is_all_day,
+            event_timezone=event.event_timezone,
+            message=message,
+        )
+        for user_id in user_ids
+    ]
+    db.add_all(canceled)
+    return canceled
+
+
+def remember_canceled(
+    db: Session, event_ids: Iterable[int], message: str | None = None
+) -> list[Cancellation]:
     """Call it before these are deleted, also with what they are in. Everyone who goes keeps the dates to come, as canceled."""
     ids = list(event_ids)
     now = datetime.now(timezone.utc)
@@ -33,24 +60,13 @@ def remember_canceled(db: Session, event_ids: Iterable[int]) -> None:
         .order_by(EventOccurrence.start_datetime)
     )
     goers = load_answers(db, ids)
-    for date in dates:
-        event = date.event
-        day = day_of(date.start_datetime, event.event_timezone)
-        db.add_all(
-            Cancellation(
-                user_id=user_id,
-                event_id=event.id,
-                org_id=event.org_id,
-                host=event.org.name,
-                title=date.title,
-                location=date.location,
-                start_datetime=date.start_datetime,
-                end_datetime=date.end_datetime,
-                is_all_day=date.is_all_day,
-                event_timezone=event.event_timezone,
-            )
-            for user_id in goers(event.id, day if event.recurrence_rules else None)
-        )
+    canceled = []
+    for shown in dates:
+        event = shown.event
+        day = day_of(shown.start_datetime, event.event_timezone)
+        who = goers(event.id, day if event.recurrence_rules else None)
+        canceled += cancel(db, shown, who, message)
+    return canceled
 
 
 def canceled_sessions(
@@ -86,16 +102,23 @@ def canceled_sessions(
     ]
 
 
-def find_canceled(db: Session, event_id: int) -> dict[str, str] | None:
-    """What to say to someone with an old link. Its title and time were public."""
-    row = db.scalar(
+def find_canceled(
+    db: Session, event_ids: Iterable[int], day: date | None
+) -> dict[str, str | None] | None:
+    """What to say to someone with an old link: about this day, or without one about the first. Its title and time were public."""
+    rows = db.scalars(
         select(Cancellation)
-        .where(Cancellation.event_id == event_id)
+        .where(Cancellation.event_id.in_(event_ids))
+        .distinct(Cancellation.start_datetime)
         .order_by(Cancellation.start_datetime)
-        .limit(1)
     )
-    return row and {
+    days = {day_of(row.start_datetime, row.event_timezone): row for row in rows}
+    found = day if day else min(days, default=None)
+    if not found or not (row := days.get(found)):
+        return None
+    return {
         "canceled": row.title,
         "host": row.host,
-        "day": day_of(row.start_datetime, row.event_timezone).isoformat(),
+        "day": found.isoformat(),
+        "message": row.message,
     }

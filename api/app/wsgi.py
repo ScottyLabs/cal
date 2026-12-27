@@ -14,16 +14,18 @@ from gunicorn.glogging import Logger
 
 from app import create_app
 from app.services.calendar_sync import start_syncing
+from app.services.email import start_sending
 from app.services.scraping import start_scraping
 from app.services.warming import start_warming
 
 
 class AccessLog(Logger):
-    """Without what an address keeps secret: the link to a schedule, the codes of a sign-in."""
+    """Without what an address keeps secret: the links to a schedule and to unsubscribe, the codes of a sign-in."""
 
     def atoms(self, resp, req, environ, request_time):
         atoms = super().atoms(resp, req, environ, request_time)
-        path = re.sub(r"/feeds/[^/]+", "/feeds/***", environ.get("PATH_INFO", ""))
+        path = environ.get("PATH_INFO", "")
+        path = re.sub(r"/(feeds|unsubscribe)/[^/]+", r"/\1/***", path)
         atoms["r"] = f"{environ.get('REQUEST_METHOD')} {path}"
         atoms["f"] = "-"
         return atoms
@@ -64,6 +66,7 @@ def main():
             start_warming(app),
             start_syncing(),
             start_scraping(),
+            start_sending(),
         ),
     }
 

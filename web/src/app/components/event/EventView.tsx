@@ -187,6 +187,9 @@ export default function EventView({ id, day, size }: Props) {
         <p className="mt-4 font-semibold text-now">
           This event was canceled. It was scheduled for {formatLongDay(fromKey(canceled.day))}.
         </p>
+        {canceled.message && (
+          <p className="mt-3 whitespace-pre-line break-words">"{canceled.message}"</p>
+        )}
       </div>
     );
   }

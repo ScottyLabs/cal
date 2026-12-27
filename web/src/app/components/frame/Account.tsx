@@ -9,6 +9,7 @@ import { useResource } from "../../hooks/useResource";
 import { getFeedback } from "../../utils/api/feedback";
 import { getClaims } from "../../utils/api/claims";
 import { getMyOrganizations } from "../../utils/api/organizations";
+import { getMyEmails } from "../../utils/api/users";
 import { MenuItems } from "../ui/Menu";
 import { useConnectGoogle } from "../useConnectGoogle";
 import { type Schedules, useSchedules } from "../useSchedules";
@@ -18,6 +19,8 @@ type AccountContextType = {
   schedules: Schedules;
   google: ReturnType<typeof useConnectGoogle>;
   canManage: boolean;
+  /** Whether CMU Cal sends emails, so that there is something to choose. */
+  hasEmail: boolean;
   /** How many people wait for an answer: to run a club or course, and for site admins to their feedback. */
   requests: number;
   /** After one was answered. */
@@ -29,6 +32,8 @@ const WAITING = { "": [], some: [getClaims], all: [getClaims, getFeedback] };
 const countWaiting = async (which: string) =>
   (await Promise.all(WAITING[which as keyof typeof WAITING].map((get) => get()))).flat().length;
 
+const isEmailOn = async () => (await getMyEmails()).is_on;
+
 /** Null for someone who is not signed in. */
 const AccountContext = createContext<AccountContextType | null>(null);
 
@@ -37,6 +42,7 @@ export function AccountProvider({ children }: { children: ReactNode }) {
   const { dbUser } = useAuth();
   const schedules = useSchedules();
   const google = useConnectGoogle();
+  const { data: hasEmail = false } = useResource(isEmailOn, "");
   const [runsSome, setRunsSome] = useState(false);
   const canManage = runsSome || dbUser?.is_site_admin === true;
   const { data: requests = 0, retry: recount } = useResource(
@@ -55,7 +61,7 @@ export function AccountProvider({ children }: { children: ReactNode }) {
   }, []);
 
   return (
-    <AccountContext.Provider value={{ schedules, google, canManage, requests, recount }}>
+    <AccountContext.Provider value={{ schedules, google, canManage, hasEmail, requests, recount }}>
       {children}
       {schedules.dialog}
       {google.modals}
@@ -74,7 +80,7 @@ export function Account() {
   const account = useContext(AccountContext);
   const { start } = useDraft();
   if (!account) return null;
-  const { schedules, google, canManage, requests } = account;
+  const { schedules, google, canManage, hasEmail, requests } = account;
   return (
     <div className="mt-auto flex items-center justify-between gap-3 pb-1.5 pt-5 text-12 text-faint">
       {schedules.term && (
@@ -95,6 +101,7 @@ export function Account() {
           canManage={canManage}
           requests={requests}
           onHost={() => start()}
+          hasEmail={hasEmail}
           google={google}
         />
       </span>
@@ -108,12 +115,13 @@ export function PhoneAccount() {
   const { start } = useDraft();
   const isMobile = useIsMobile();
   if (!account || !isMobile) return null;
-  const { schedules, google, canManage, requests } = account;
+  const { schedules, google, canManage, hasEmail, requests } = account;
   return (
     <UserMenu
       canManage={canManage}
       requests={requests}
       onHost={() => start()}
+      hasEmail={hasEmail}
       google={google}
       schedules={schedules.items}
     />

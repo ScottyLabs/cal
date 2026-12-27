@@ -277,7 +277,17 @@ export function toUpdate(draft: Draft, first: Draft): Parameters<typeof updateEv
     ...Object.fromEntries(now.filter(([name, value]) => value !== before[name])),
     // The API refuses to end sign-ups while there are spots, which someone else can have added meanwhile.
     ...(first.signUp === "here" && draft.signUp !== "here" && { spots: null, signup_closes: null }),
+    // What was kept over a reload is the same without being the same object.
     ...(draft.repeat &&
-      (draft.repeat !== first.repeat || rescheduled) && { repeats: ruleOf(draft) }),
+      (JSON.stringify(draft.repeat) !== JSON.stringify(first.repeat) || rescheduled) && {
+        repeats: ruleOf(draft),
+      }),
   };
+}
+
+/** What one date can have for itself. */
+export function toUpdateOne(draft: Draft, first: Draft): ReturnType<typeof toUpdate> {
+  const { title, description, location, start_datetime, end_datetime } = toUpdate(draft, first);
+  const changes = { title, description, location, start_datetime, end_datetime };
+  return Object.fromEntries(Object.entries(changes).filter(([, value]) => value !== undefined));
 }
