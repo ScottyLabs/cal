@@ -14,13 +14,9 @@
   @apply absolute inset-0 h-full w-full;
 }
 
+/* All of it shows, whatever its shape. */
 .poster-picture {
   @apply absolute inset-0 h-full w-full object-contain;
-}
-
-.poster-around {
-  filter: blur(6cqw) saturate(1.2);
-  @apply absolute inset-0 h-full w-full scale-125 object-cover;
 }
 
 .poster-title {

@@ -610,8 +610,8 @@ JPEG = b"\xff\xd8\xff\xe0 a poster"
 
 @pytest.fixture
 def upload(client, bearer):
-    def put(event_id, user=BOB, body=JPEG):
-        path = f"/api/events/{event_id}/picture"
+    def put(event_id, user=BOB, body=JPEG, paper="1b3a2f"):
+        path = f"/api/events/{event_id}/picture?paper={paper}"
         return client.put(path, data=body, headers=bearer(**user))
 
     return put
@@ -621,6 +621,7 @@ def test_a_poster_of_ones_own(client, api, hosted, page, upload):
     event_id = hosted()
     picture = upload(event_id).get_json()["picture"]
     assert page(event_id)["picture"] == picture
+    assert picture.startswith(f"{event_id}/1b3a2f-")
 
     response = client.get(f"/api/pictures/{picture}")
     assert (response.data, response.mimetype) == (JPEG, "image/jpeg")
@@ -638,6 +639,7 @@ def test_only_the_host_changes_the_poster(hosted, upload):
     event_id = hosted()
     assert upload(event_id, ALICE).status_code == 403
     assert upload(event_id, body=b"<svg onload=alert(1)>").status_code == 400
+    assert upload(event_id, paper="red;x").status_code == 400
     assert upload(event_id, body=JPEG + b"0" * 800_000).status_code == 413
 
 

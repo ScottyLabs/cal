@@ -10,7 +10,7 @@
     },
     "format": {
       "description": "Format the code the way CI expects",
-      "command": "deno run -A --no-lock npm:oxfmt@0.68.0 web/src scripts && uvx ruff@0.17.3 format api"
+      "command": "deno run -A --no-lock npm:oxfmt@0.68.0 web scripts && uvx ruff@0.17.3 format api"
     },
     "migrate": {
       "description": "Apply new migrations to the shared dev database",

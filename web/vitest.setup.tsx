@@ -80,5 +80,6 @@ vi.mock("~/app/utils/api/academicDates", () => ({
 // UserProvider loads the schedule in every test; tests about schedules replace this.
 vi.mock("~/app/utils/api/schedules", async (importOriginal) => ({
   ...(await importOriginal<object>()),
-  getSchedule: () => Promise.resolve({ schedule_id: 1, name: "Spring 2027", courses: [], clubs: [] }),
+  getSchedule: () =>
+    Promise.resolve({ schedule_id: 1, name: "Spring 2027", courses: [], clubs: [] }),
 }));

@@ -5,7 +5,7 @@ import secrets
 from datetime import date, datetime, timedelta, timezone
 from typing import Any
 
-from flask import Blueprint, Response, abort, g, jsonify
+from flask import Blueprint, Response, abort, g, jsonify, request
 from sqlalchemy import or_, select
 from sqlalchemy.exc import IntegrityError
 
@@ -367,12 +367,15 @@ def _find_edited(db, event_id: int, lock: bool = False) -> Event:
 
 @events_bp.put("/events/<int:event_id>/picture")
 def put_picture(event_id: int):
-    """Its poster, as a JPEG in the body. An import leaves it alone."""
+    """Its poster, as a JPEG in the body. `paper` is the color of its edge, for what is around it. An import leaves it alone."""
     db = g.db
     event = _find_edited(db, event_id)
+    paper = request.args.get("paper", "")
+    if not re.fullmatch(r"[0-9a-f]{6}", paper):
+        abort(400, "paper must be a color, like 1b3a2f")
     jpeg = jpeg_body(MAX_PICTURE)
     db.merge(EventPicture(event_id=event_id, jpeg=jpeg))
-    event.picture = secrets.token_urlsafe(6)
+    event.picture = f"{paper}-{secrets.token_urlsafe(6)}"
     db.commit()
     return jsonify({"picture": picture_path(event_id, event.picture)})
 

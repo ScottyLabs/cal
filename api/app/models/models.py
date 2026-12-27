@@ -520,7 +520,7 @@ class Event(Base):
     guest_list: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
     # Which of the POSTERS the host picked. Without one it follows from the title.
     poster: Mapped[Optional[int]] = mapped_column(SmallInteger)
-    # In the address of the poster that the host uploaded. Another picture has another one, so that each can be kept for good.
+    # In the address of the poster that the host uploaded: "1b3a2f-Xy12Ab_4", the color of its edge and a secret. Another picture has another one, so that each can be kept for good.
     picture: Mapped[Optional[str]] = mapped_column(Text)
 
     calendar_source: Mapped[Optional["CalendarSource"]] = relationship(

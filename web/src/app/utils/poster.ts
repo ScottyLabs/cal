@@ -10,6 +10,10 @@ export type PosterEvent = {
   picture?: string | null;
 };
 
+/** The flat ink around a picture: the color of its edge, which the API and a data URL both name. */
+export const paperOf = (picture: string) =>
+  `#${/(?:paper=|\/)([0-9a-f]{6})/.exec(picture.slice(0, 60))?.[1] ?? "16171a"}`;
+
 export const pictureUrl = (picture: string) =>
   picture.startsWith("data:") ? picture : `${process.env.NEXT_PUBLIC_API_URL}/pictures/${picture}`;
 

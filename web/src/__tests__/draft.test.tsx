@@ -119,7 +119,7 @@ async function edit(changes: Partial<EventType> = {}) {
   await screen.findByRole("button", { name: "Save" });
 }
 
-const PICTURE = "data:image/jpeg;base64,AAAA";
+const PICTURE = "data:image/jpeg;paper=1b3a2f;base64,AAAA";
 const flyer = {
   title: "Origami Night",
   date: "2027-01-22",
@@ -277,7 +277,7 @@ describe("a new event", () => {
     click("Close");
     click("Discard");
     // It closes a moment after.
-    await act(() => new Promise((resolve) => setTimeout(resolve)));
+    await waitFor(() => expect(window.location.search).not.toContain("draft"));
     await waitFor(() => expect(screen.queryByLabelText("Event name")).not.toBeInTheDocument());
     vi.mocked(fetchEvent).mockResolvedValue(gbm);
     await act(async () => click("Edit GBM"));

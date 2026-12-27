@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { formatBlockHours, formatDay } from "../../utils/calendarUtils";
 import {
+  paperOf,
   pictureUrl,
   POSTER_WIDTH as W,
   type PosterEvent,
@@ -33,12 +34,13 @@ export default function Poster({
   const Art = ART[kind];
   const { title, start, end, allDay, picture } = event;
   if (picture) {
-    const src = pictureUrl(picture);
     return (
-      <span aria-hidden className={`poster ${tall ? "poster-tall" : ""} ${className}`}>
-        {/* All of it shows, whatever its shape, and it fills what is left itself. */}
-        <img src={src} alt="" className="poster-around" />
-        <img src={src} alt="" className="poster-picture" />
+      <span
+        aria-hidden
+        className={`poster ${tall ? "poster-tall" : ""} ${className}`}
+        style={{ background: paperOf(picture) }}
+      >
+        <img src={pictureUrl(picture)} alt="" className="poster-picture" />
       </span>
     );
   }
