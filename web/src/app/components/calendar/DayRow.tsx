@@ -4,7 +4,7 @@ import { formatDay, formatStart } from "../../utils/calendarUtils";
 import { addDays } from "../../utils/days";
 import { openOf } from "../../utils/open";
 import { hostStyle } from "../../utils/orgColors";
-import { whereText } from "../../utils/places";
+import { whereOf, whereText } from "../../utils/places";
 import { belongsTo, endOf, hasHours, type Session, startOf } from "../../utils/session";
 import { movedFrom } from "../event/times";
 import GoButton from "../GoButton";
@@ -103,7 +103,12 @@ export default function DayRow({ sessions, time, isSameTime, overlap }: Props) {
             {about && <span className={second}>{about}</span>}
             {session.canceled && <span className="block font-semibold text-now">Canceled</span>}
             {moved && <span className="block font-semibold text-now">{moved}</span>}
-            {place && <span className={`${second} truncate`}>{place}</span>}
+            {place && (
+              // The mark at its end has to stay in view.
+              <span className={`${second} ${whereOf(session).isInText ? "" : "truncate"}`}>
+                {place}
+              </span>
+            )}
             {overlap && <span className="block text-now">Overlaps {fullName([overlap])}</span>}
           </span>
         </OpenLink>

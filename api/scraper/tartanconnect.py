@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 from app.models.models import AgentRun, Event, Organization
 from app.services.save_events import Listing, ensure_categories, identity, sync
 from app.utils.date import DEFAULT_TZ, infer_semester_from_datetime
+from scraper.rank import TARTANCONNECT, rank
 from scraper.tartanconnect_groups import (
     BASE_URL,
     HOST_TYPES,
@@ -23,7 +24,7 @@ from scraper.tartanconnect_groups import (
     parse_groups,
     save_groups,
 )
-from scraper.text import clean
+from scraper.text import clean, is_event, tidy_place
 from scraper.web import fetch
 
 log = logging.getLogger(__name__)
@@ -83,10 +84,6 @@ def read(today: date) -> tuple[list[dict], Feed]:
     )
 
 
-# Payments and placeholders that some groups post as events.
-_NO_EVENT = re.compile(
-    r"^HOLD\b|\b(roster|fees?|dues|team registration)\b", re.IGNORECASE
-)
 _ID = re.compile(r"[?&]id=(\d+)")
 
 
@@ -109,7 +106,7 @@ def parse_feed(text: str) -> Feed:
             tags=parse_tags(component),
         )
     return Feed(
-        [post for post in posts.values() if not _NO_EVENT.search(post.title)],
+        [post for post in posts.values() if is_event(post.title, post.start, post.end)],
         {post.url for post in posts.values()},
         max(component["DTSTAMP"].dt for component in components),
     )
@@ -143,13 +140,8 @@ def parse_location(location: str) -> str:
         return PRIVATE_LOCATION
     if location == "Online Event":
         return "Virtual"
-    location = _ON_CAMPUS.sub("", location)
-    # The same name can be there twice, and what is between two commas empty.
-    parts = {part.strip().casefold(): part.strip() for part in location.split(",")}
-    parts.pop("", None)
-    parts.pop("united states", None)
-    location = ", ".join(parts.values())
-    return (location if _STREET.search(location) else _CITY.sub("", location)) or "N/A"
+    location = tidy_place(_ON_CAMPUS.sub("", location))
+    return (location if _STREET.search(location) else _CITY.sub("", location)) or "TBD"
 
 
 def audience_of(tags: list[str]) -> str | None:
@@ -191,7 +183,7 @@ def save(db: Session, run: AgentRun, found: tuple[list[dict], Feed]) -> None:
     db.execute(
         update(Event)
         .where(
-            Event.source_url.startswith(f"{BASE_URL}/"),
+            Event.source_url.startswith(TARTANCONNECT),
             Event.source_url.not_in(feed.urls),
             Event.missing_since.is_(None),
         )
@@ -207,7 +199,7 @@ def save(db: Session, run: AgentRun, found: tuple[list[dict], Feed]) -> None:
         db,
         run,
         build(filed, org_ids, categories),
-        Event.source_url.startswith(f"{BASE_URL}/"),
+        Event.source_url.startswith(TARTANCONNECT),
         # The link has the id of the event, and each date of a series has its own. A listing without a row takes that of an identical one, because clubs post events twice and then take one down.
         (
             lambda event: (event.source_url, identity(event)),
@@ -215,6 +207,7 @@ def save(db: Session, run: AgentRun, found: tuple[list[dict], Feed]) -> None:
             identity,
         ),
         unsure=is_unsure,
+        rank=rank(TARTANCONNECT),
     )
 
 

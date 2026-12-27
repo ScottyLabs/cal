@@ -19,6 +19,7 @@ from app.services.db import get_session
 from app.utils.date import today
 from scraper import (
     academic_dates,
+    calendars,
     campus,
     classes,
     course_info,
@@ -70,6 +71,10 @@ JOBS = {
             lambda db, run, found: sasc.save(db, run, sasc.TUTORING, found),
         ),
         Job("university", university.read, university.save),
+        *(
+            Job(name, partial(calendars.read, name), partial(calendars.save, name))
+            for name in calendars.CALENDARS
+        ),
         Job("academic-dates", academic_dates.read, academic_dates.save),
         Job("course-sites", course_sites.read, course_sites.save),
         Job("final-exams", final_exams.read, final_exams.save),

@@ -4,10 +4,12 @@ A source says what is listed now, and sync() makes the stored events equal to th
 """
 
 import logging
+import re
 from collections import defaultdict
 from collections.abc import Callable, Hashable, Iterable
 from dataclasses import dataclass
 from datetime import datetime, timezone
+from itertools import product
 from typing import NamedTuple
 from zoneinfo import ZoneInfo
 
@@ -23,6 +25,7 @@ from app.models.models import (
     Category,
     Event,
     EventOverride,
+    GoingDate,
     GoingTitle,
     RecurrenceExdate,
     RecurrenceRdate,
@@ -126,10 +129,11 @@ def sync(
     whole: bool = False,
     most_gone: float | None = None,
     unsure: Callable[[Event], bool] = lambda row: False,
+    rank: tuple[ColumnElement[bool], ColumnElement[bool]] | None = None,
 ) -> None:
     """Make the stored events of a source equal to `listings`.
 
-    `source` finds the stored ones, and `keys` say which of them a listing is. An event that is no longer listed is deleted if it was still to come, or always when a source lists the `whole` of something, like a semester. If more than `most_gone` are missing the list is taken for incomplete, and nothing is deleted. `unsure` is for a row that may still be listed, and stays.
+    `source` finds the stored ones, and `keys` say which of them a listing is. An event that is no longer listed is deleted if it was still to come, or always when a source lists the `whole` of something, like a semester. If more than `most_gone` are missing the list is taken for incomplete, and nothing is deleted. `unsure` is for a row that may still be listed, and stays. `rank` finds the events of the sources that are better than this one, and of those that are worse. What several have is kept from the best, and who goes to another goes to that.
 
     The scraper has a `run`, and leaves alone what it did not add.
 
@@ -165,13 +169,23 @@ def sync(
         row for row in stored if row.id in ids and (row.agent_run_id or not run)
     ]
     matched = match(listings, imported, keys)
+    doubled = {}
+    if rank:
+        theirs = _doubles(db, listed, rank[0])
+        doubled = _doubles(db, imported, rank[0])
+        edited = {listing for listing, row in matched.items() if row.user_edited}
+        listings = [x for x in listings if x.event not in theirs or x in edited]
+        matched = {x: row for x, row in matched.items() if x in set(listings)}
+        _hand_over(db, doubled)
 
     now = datetime.now(timezone.utc)
     found = set(matched.values())
     gone = [
         row
         for row in imported
-        if row not in found and (whole or row.start_datetime > now) and not unsure(row)
+        if row not in found
+        and (whole or row.start_datetime > now)
+        and (row in doubled or not unsure(row))
     ]
     if most_gone is None:
         most_gone = max(25, (len(listings) + len(gone)) // 5)
@@ -243,6 +257,14 @@ def sync(
         _repeat(db, event, listing.repeats)
     db.flush()
 
+    if rank:
+        now_doubled = _doubles(db, db.scalars(select(Event).where(rank[1])), source)
+        _hand_over(db, now_doubled)
+        db.execute(
+            delete(Event).where(Event.id.in_([row.id for row in now_doubled])),
+            execution_options={"synchronize_session": False},
+        )
+
     build = [event.id for event in [*changed, *(n.event for n in new)]]
     changes = Changes([], [row for row in canceled if row.event_id not in classes])
     for i in range(0, len(build), BATCH):
@@ -261,6 +283,57 @@ def sync(
         len(changed),
         len(gone),
     )
+
+
+# What does not tell two events apart: "Winter FAIR 2027 (Attendees)" is "The Winter FAIR".
+_FILLER = {"a", "an", "and", "carnegie", "cmu", "mellon", "of", "the"}
+
+
+def _words(title: str) -> set[str]:
+    return set(re.findall(r"[a-z]+", title.casefold())) - _FILLER
+
+
+def _doubles(
+    db: Session, events: Iterable[Event], others: ColumnElement[bool]
+) -> dict[Event, int]:
+    """{event: the id of the same one among the others}: it starts at the same time, and one title has all words of the other, and at least two."""
+    stored = defaultdict(list)
+    now = datetime.now(timezone.utc)
+    for id, title, start in db.execute(
+        select(Event.id, Event.title, Event.start_datetime).where(
+            others, Event.start_datetime > now
+        )
+    ):
+        stored[start].append((_words(title), id))
+    doubles = {}
+    for event in events:
+        if event.user_edited:
+            continue
+        words = _words(event.title)
+        for theirs, id in stored.get(event.start_datetime, ()):
+            if len(words & theirs) > 1 and (words <= theirs or theirs <= words):
+                doubles[event] = id
+    return doubles
+
+
+def _hand_over(db: Session, doubles: dict[Event, int]) -> None:
+    """Who goes to one of these goes to the other."""
+    tables = (UserSavedEvent, ()), (GoingDate, ("day", "going"))
+    for (event, other), (table, columns) in product(doubles.items(), tables):
+        own = [table.user_id, *(getattr(table, name) for name in columns)]
+        is_here = table.event_id == event.id
+        db.execute(
+            insert(table)
+            .from_select(
+                ["user_id", *columns, "event_id"],
+                select(*own, literal(other, BigInteger)).where(is_here),
+            )
+            .on_conflict_do_nothing()
+        )
+        db.execute(
+            delete(table).where(is_here),
+            execution_options={"synchronize_session": False},
+        )
 
 
 def _blocked(ours: dict[Event, Listing], staying: set[tuple]) -> Event | None:

@@ -1,4 +1,5 @@
 import pathlib
+from datetime import datetime, timedelta
 
 import pytest
 
@@ -9,6 +10,7 @@ from scraper.tartanconnect import (
     parse_location,
     topics_of,
 )
+from scraper.text import is_event
 
 # Real events, saved Dec 27 2026: Origami Club posted the same meeting twice, and one is only a hold.
 FEED = (pathlib.Path(__file__).parent / "fixtures" / "tartanconnect.ics").read_text()
@@ -44,6 +46,26 @@ def test_a_tag_can_have_commas(feed):
     assert "Diversity, Equity, Inclusion & Belonging" in tags
 
 
+@pytest.mark.parametrize(
+    ("title", "hours", "expected"),
+    [
+        ("HOLD for MCC Workshop", 1, False),
+        ("Rutgers Bhangra Roster + AP Fees", 5, False),
+        ("Investment Competition - Registration Deadline", 0, False),
+        ("[ABA] 2026-2027 MERCH", 15, False),
+        ("Winter FAIR 2027 (Student Organization Registration)", 176, False),
+        ("Pink Party T-Shirts: Claim Yours", 196, False),
+        # An evening, not a sale of many days.
+        ("Scotty Saturday 2026 (Attendee Registration)", 5, True),
+        ("Household Bake Sale", 3, True),
+        ("Winter Welcome 2027", 300, True),
+    ],
+)
+def test_fees_sales_and_deadlines_are_no_events(title, hours, expected):
+    start = datetime(2027, 1, 11)
+    assert is_event(title, start, start + timedelta(hours=hours)) == expected
+
+
 def test_a_hold_is_no_event_but_still_listed(feed):
     hold = "https://tartanconnect.cmu.edu/rsvp_boot?id=1938454"
     assert hold in feed.urls
@@ -67,7 +89,7 @@ def test_a_hold_is_no_event_but_still_listed(feed):
         ("Posner Hall A35, United States", "Posner Hall A35"),
         (
             "5000 Forbes Avenue, Carnegie Mellon University, Pittsburgh, PA 15213, United States",
-            "N/A",
+            "TBD",
         ),
         # Off campus the address is needed.
         (
