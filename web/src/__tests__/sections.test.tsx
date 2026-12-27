@@ -253,14 +253,12 @@ it("says how many fit on a page, in the week it is", async () => {
   expect(screen.getByText("Wed")).toHaveClass("is-today");
 });
 
-it("asks for a schedule when there is none", async () => {
-  const create = vi.fn();
-  window.addEventListener("createSchedule", create, { once: true });
-  vi.mocked(getSchedule).mockResolvedValue({ courses: [], clubs: [] });
-  await show([term(recitations)]);
-  fireEvent.click(button(/^Section K/));
-  expect(create).toHaveBeenCalled();
-  expect(put).not.toHaveBeenCalled();
+it("offers a section whose time is not known yet", async () => {
+  await show([term([section("A", [meets(["FR"], "09:00", "09:50")]), section("B", [])])]);
+  fireEvent.click(button("Choose: Section B (time TBA)"));
+  await waitFor(() => expect(put.mock.lastCall![1]).toMatchObject({ section: "B" }));
+  expect(await screen.findByRole("button", { name: /^Your section: Section B/ })).toBeVisible();
+  expect(screen.getByText("Time TBA")).toBeInTheDocument();
 });
 
 it("shows everything to someone who is not signed in, and asks them to sign in to choose", async () => {

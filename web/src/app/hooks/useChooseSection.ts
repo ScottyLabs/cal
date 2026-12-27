@@ -18,12 +18,7 @@ export function useChooseSection(orgId: number) {
 
   const choose = (semester: string, section: string | null) => {
     if (!isSignedIn) return signIn();
-    if (loading || failed) return;
-    // Someone who deleted their last schedule needs a new one first.
-    if (!currentScheduleId || currentScheduleId < 0) {
-      window.dispatchEvent(new Event("createSchedule"));
-      return;
-    }
+    if (loading || failed || !currentScheduleId) return;
     const pick = { semester, section };
     setUnsaved((prev) => [...prev, pick]);
     saving.current = saving.current.then(async () => {

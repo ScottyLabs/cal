@@ -275,7 +275,7 @@ it("adds the courses of a screenshot, and names those it did not find", async ()
     return Promise.resolve({ data: { added: ["15-122", "99-101"], missing: ["15-999"] } });
   });
   await start();
-  const input = screen.getByLabelText("Screenshot of your schedule");
+  const input = screen.getByLabelText("Screenshot or PDF of your schedule");
   fireEvent.change(input, { target: { files: [new File([], "sio.png")] } });
   expect(
     await screen.findByText(
@@ -292,7 +292,7 @@ it("says that a screenshot is of another semester", async () => {
   const error = "This schedule is for Fall 2026. Scan the one for Spring 2027.";
   vi.spyOn(api, "post").mockRejectedValue(new ApiError(409, { error }));
   await start();
-  const input = screen.getByLabelText("Screenshot of your schedule");
+  const input = screen.getByLabelText("Screenshot or PDF of your schedule");
   fireEvent.change(input, { target: { files: [new File([], "sio.png")] } });
   expect(await screen.findByText(error)).toBeInTheDocument();
 });

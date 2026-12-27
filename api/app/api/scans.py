@@ -6,9 +6,9 @@ from collections.abc import Callable
 from datetime import date
 from typing import TypeVar
 
-from flask import Blueprint, abort, g, jsonify
+from flask import Blueprint, abort, g, jsonify, request
 
-from app.api.request import jpeg_body, one_at_a_time
+from app.api.request import jpeg_body, one_at_a_time, small_body
 from app.models.schedule import find_schedule
 from app.services import class_schedule
 from app.services.ai import Unavailable
@@ -60,17 +60,20 @@ def scan_flyer():
 
 @scans_bp.post("/schedules/<int:schedule_id>/scan")
 def scan_schedule(schedule_id: int):
-    """Adds the courses in the picture, with their sections. Those that are `missing` are not offered."""
+    """Adds the courses in the picture, or in the PDF that SIO prints, with their sections. Those that are `missing` are not offered."""
     db = g.db
     schedule = find_schedule(db, me(), schedule_id)
     if not schedule:
         abort(404, "Schedule not found")
-    seen = _read(class_schedule.read)
+    if request.mimetype == "application/pdf":
+        seen = class_schedule.read_pdf(small_body(MAX_BYTES))
+    else:
+        seen = _read(class_schedule.read)
     try:
         result = class_schedule.add(db, schedule, seen)
     except class_schedule.OtherSemester as error:
         abort(409, str(error))
     if not any(result.values()):
-        abort(422, "There are no courses in this picture")
+        abort(422, "There are no courses in this file")
     db.commit()
     return jsonify(result)

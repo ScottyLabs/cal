@@ -178,6 +178,7 @@ export interface ClassSection {
   event_timezone: string;
   first_day: string;
   last_day: string;
+  /** Empty when its time is not known yet. */
   meetings: SectionMeeting[];
 }
 

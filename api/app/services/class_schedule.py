@@ -1,7 +1,11 @@
-"""Someone's classes from a picture of their schedule, as SIO, Stellic or anything else shows it."""
+"""Someone's classes from a picture of their schedule, as SIO, Stellic or anything else shows it, or from the PDF that SIO prints."""
 
+import io
 import re
 from typing import NamedTuple
+
+from pypdf import PdfReader
+from pypdf.errors import PyPdfError
 
 from app.models.going import choose_section
 from app.models.models import Course, Schedule
@@ -11,6 +15,7 @@ from app.models.schedule_sections import (
     class_events,
     current_semester,
     group_sections,
+    untimed_sections,
 )
 from app.services import ai
 
@@ -41,6 +46,7 @@ SCHEMA = {
     "additionalProperties": False,
 }
 MAX_COURSES = 20
+MAX_PAGES = 5
 
 
 class OtherSemester(Exception):
@@ -69,6 +75,26 @@ def read(jpeg: bytes) -> Seen:
     return Seen(str(answer.get("semester") or "").strip(), courses)
 
 
+def read_pdf(pdf: bytes) -> Seen:
+    """What SIO prints is text, which needs no AI. What it plans or has a waitlist for is in other parts of it."""
+    try:
+        pages = PdfReader(io.BytesIO(pdf)).pages
+        text = "\n".join(page.extract_text() for page in pages[:MAX_PAGES])
+    except (PyPdfError, ValueError, KeyError, RecursionError):
+        return Seen("", {})
+    official = re.search(
+        r"Official Schedule\s*for\s+(\w+ \d{4})(.*?)(?=\n\s*(?:Waitlist|Official)|\Z)",
+        text,
+        re.S,
+    )
+    if not official:
+        return Seen("", {})
+    courses: dict[str, list[str]] = {}
+    for number, label in re.findall(r"^\s*(\d{5}) (\w{1,3})\s*$", official[2], re.M):
+        courses.setdefault(number, []).append(label)
+    return Seen(official[1], dict(list(courses.items())[:MAX_COURSES]))
+
+
 def add(db, schedule: Schedule, seen: Seen) -> dict[str, list[str]]:
     """Adds the courses, and chooses the sections that are known. The others are for the student to choose."""
     semester = current_semester(db)
@@ -87,11 +113,16 @@ def add(db, schedule: Schedule, seen: Seen) -> dict[str, list[str]]:
             Course.course_number.in_(seen.courses)
         )
     }
+    untimed = untimed_sections(db, org_ids.values())
     added = []
     for number, labels in seen.courses.items():
         org_id = org_ids.get(number)
         sections = (
-            group_sections(class_events(db, [org_id])).get(semester) if org_id else None
+            group_sections(class_events(db, [org_id]), untimed.get(org_id)).get(
+                semester
+            )
+            if org_id
+            else None
         )
         if not org_id or not sections:
             continue

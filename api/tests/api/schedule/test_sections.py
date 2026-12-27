@@ -5,7 +5,7 @@ from datetime import timedelta
 import pytest
 from sqlalchemy import event as sa_event
 
-from app.models.models import Event, ScheduleOrg
+from app.models.models import Course, Event, ScheduleOrg
 
 from ..conftest import ALICE, BOB
 from .conftest import DOHA, NOW, PITTSBURGH
@@ -262,3 +262,26 @@ def test_the_number_of_queries_does_not_grow_with_the_schedule(
         sa_event.remove(engine, "before_cursor_execute", count)
 
     assert 0 < counts[0] == counts[1]
+
+
+def test_a_section_without_a_time_is_offered_and_never_guessed(
+    db, add_course, schedule, choose, load, client
+):
+    org = add_course("Lec", "A")
+    untimed = {"Spring_27": {"B": "Pittsburgh, Pennsylvania"}}
+    db.add(
+        Course(course_number="15122", course_name="P", org_id=org.id, untimed=untimed)
+    )
+    db.commit()
+    schedule_id = schedule(org)
+
+    [term] = load(schedule_id)["terms"]
+    # Someone in B would else be put in A, the only one with a time.
+    assert (term["chosen"], term["needs"]) == (["Lec"], "section")
+    assert choose(schedule_id, org, "B").status_code == 200
+    [term] = load(schedule_id)["terms"]
+    assert (term["chosen"], term["needs"]) == (["Lec", "B"], None)
+    assert [s["meetings"] for s in term["sections"] if s["name"] == "B"] == [[]]
+
+    [term] = client.get("/api/courses/15122").get_json()["terms"]
+    assert [s["name"] for s in term["sections"]] == ["Lec", "A", "B"]

@@ -1,9 +1,11 @@
 """Adding courses from a picture of a schedule."""
 
+from types import SimpleNamespace
+
 import pytest
 
 from app.models.models import Course
-from app.services import ai
+from app.services import ai, class_schedule
 
 from ..conftest import ALICE
 from .conftest import DOHA
@@ -75,6 +77,61 @@ def test_pictures_that_do_not_help(course, schedule, scan):
         resp.get_json()["error"]
         == "This schedule is for Fall 2026. Scan the one for Spring 2027."
     )
+
+
+SIO = """Jane Doe
+Planned Schedule for Semester
+11111 A
+Official Schedule for Spring 2027
+TITLE / NUMBER & SECTION DATES / TIMES UNITS STATUS
+PRINCIPLES
+15122 2
+T Th
+09:30AM to 10:50AM
+0.0 Registered
+PRINCIPLES
+15122 B
+F
+12.0 Registered
+SOMETHING ELSE
+99999 A
+TOTAL UNITS: 12.0 MAX UNITS: 54.0
+Waitlist for Spring 2027
+OTHER
+15213 A"""
+
+
+def test_the_pdf_that_sio_prints_needs_no_ai(
+    course, schedule, client, bearer, load, monkeypatch
+):
+    class Page:
+        def __init__(self, text):
+            self.text = text
+
+        def extract_text(self):
+            return self.text
+
+    monkeypatch.setattr(ai, "ask", None)
+
+    def send(text):
+        reader = SimpleNamespace(pages=[Page(text)])
+        monkeypatch.setattr(class_schedule, "PdfReader", lambda _: reader)
+        return client.post(
+            f"/api/schedules/{schedule_id}/scan",
+            data=b"%PDF-1.3",
+            content_type="application/pdf",
+            headers=bearer(**ALICE),
+        )
+
+    schedule_id = schedule()
+    assert send(SIO).get_json() == {"added": ["15-122"], "missing": ["99-999"]}
+    assert load(schedule_id)["terms"][0]["chosen"] == ["Lec 2", "B"]
+    assert send(SIO.replace("Spring 2027", "Fall 2026")).status_code == 409
+    assert send("A recipe").status_code == 422
+
+
+def test_a_broken_pdf_is_not_a_schedule():
+    assert class_schedule.read_pdf(b"%PDF-1.3 nothing") == ("", {})
 
 
 def test_the_schedule_of_someone_else(course, schedule, scan):

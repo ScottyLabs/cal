@@ -14,6 +14,9 @@ export const sectionName = (name: string, hasLectures: boolean) =>
     ? name.replace("Lec", "Lecture")
     : `${hasLectures ? "Recitation" : "Section"} ${name}`;
 
+/** For a section that exists, and whose time is not known yet. */
+export const timeTba = ({ meetings }: ClassSection) => (meetings.length === 0 ? " (time TBA)" : "");
+
 export const haveLectures = (sections: ClassSection[]) =>
   sections.some(({ is_lecture }) => is_lecture);
 
@@ -46,7 +49,10 @@ export function choiceOf({ terms }: Course) {
   if (!term) return "No section selected";
   return term.needs
     ? `Choose a ${term.needs}`
-    : term.chosen.map((name) => sectionName(name, haveLectures(term.sections))).join(", ");
+    : term.sections
+        .filter(({ name }) => term.chosen.includes(name))
+        .map((section) => sectionName(section.name, haveLectures(term.sections)) + timeTba(section))
+        .join(", ");
 }
 
 /** Those in Pittsburgh, if there are any: other campuses begin their terms on other days. */
