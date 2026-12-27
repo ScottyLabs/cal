@@ -100,7 +100,7 @@ export function DraftProvider({ children }: { children: ReactNode }) {
         const { draft } = prev;
         const when = whenBetween(times.start, times.end, draft.timeZone);
         const repeat = draft.repeat && moveDays(draft.repeat, draft.when.startDate, when.startDate);
-        return { ...prev, draft: { ...draft, when, repeat } };
+        return { ...prev, draft: { ...draft, when, find: undefined, repeat } };
       });
       show({ kind: "draft" });
     },

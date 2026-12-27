@@ -1,0 +1,163 @@
+import { useState } from "react";
+import { useAuth } from "~/context/AuthContext";
+import { useGcalEvents } from "~/context/GCalEventsContext";
+import { ApiError } from "../../utils/api/api";
+import { deleteAnswer, type Plan, saveAnswer } from "../../utils/api/plans";
+import { type Busy, covers, daysOf, paint, type Span } from "../../utils/plan";
+import { hasHours, type Session } from "../../utils/session";
+import { setSetupStep, useSetupStep } from "../../utils/setup";
+import { clockOf } from "../../utils/when";
+import { LINK } from "../event/Host";
+import Button from "../ui/Button";
+import MarkHours from "./MarkHours";
+
+const HALF = 30;
+const MIDNIGHT = 24 * 60;
+
+/** The half hours of these events in the days and hours that are asked about. */
+function timesOf(sessions: Session[], plan: Plan) {
+  const minutes = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
+  return sessions.filter(hasHours).flatMap(({ start, end }) => {
+    const [from, to] = [clockOf(start, plan.timezone), clockOf(end, plan.timezone)];
+    return daysOf(plan).flatMap((day): { day: string; span: Span }[] => {
+      if (day < from.date || day > to.date) return [];
+      const first = day === from.date ? minutes(from.time) : 0;
+      const last = day === to.date ? minutes(to.time) : MIDNIGHT;
+      const span: Span = [
+        Math.max(plan.day_start, Math.floor(first / HALF) * HALF),
+        Math.min(plan.day_end, Math.ceil(last / HALF) * HALF),
+      ];
+      return span[0] < span[1] ? [{ day, span }] : [];
+    });
+  });
+}
+
+type Props = {
+  token: string;
+  plan: Plan;
+  /** Without what was not saved, or once it is. */
+  onDone: () => void;
+  reload: () => Promise<void>;
+};
+
+/** Someone says when they are free: their classes are filled in, and they mark what else is in the way. */
+export default function Answer({ token, plan, onDone, reload }: Props) {
+  const { user, dbUser } = useAuth();
+  const { gcalEvents } = useGcalEvents();
+  const isSettingUp = !!useSetupStep();
+  const { marked, taken, has_classes: hasClasses } = plan.you;
+  const [marks, setMarks] = useState<Busy>(marked ?? {});
+  const [status, setStatus] = useState<"open" | "saving" | { problem: string }>("open");
+  const hasAnswered = marked !== null;
+  const others = plan.people.filter((person) => !person.is_you).length;
+
+  const google = timesOf(gcalEvents, plan).filter(
+    ({ day, span }) =>
+      !covers(marks[day], span) &&
+      !taken[day]?.some(({ start, end }) => start <= span[0] && end >= span[1]),
+  );
+
+  const send = async (save: () => Promise<unknown>) => {
+    setStatus("saving");
+    try {
+      await save();
+      await reload();
+      onDone();
+    } catch (error) {
+      console.error("Failed to save when the person is free", error);
+      const isFull = error instanceof ApiError && !!error.answer?.error?.includes("answered");
+      setStatus({
+        problem: isFull
+          ? "50 people have answered already, which is the most a link can have."
+          : "Couldn't save your times. Try again.",
+      });
+    }
+  };
+
+  const filledIn = hasClasses && (
+    <b className="font-semibold text-ink">Your classes are filled in. </b>
+  );
+  const other = hasClasses ? "other " : "";
+
+  return (
+    <>
+      <p className="mb-3 text-muted md:hidden">
+        {filledIn}Tap {other}times you can't make, or hold and drag.
+      </p>
+      <div className="plan-days">
+        <MarkHours when={plan} taken={taken} marks={marks} onChange={setMarks} />
+      </div>
+      {/* Someone new adds their courses first, beside the page. */}
+      <aside className={`plan-aside ${isSettingUp ? "md:hidden" : ""}`}>
+        <h2 className="title max-md:hidden">When are you free?</h2>
+        <p className="mt-2 text-muted max-md:hidden">
+          {filledIn}Drag over {other}times you can't make.
+        </p>
+        <p className="mt-2 flex flex-wrap gap-x-4 gap-y-3 empty:hidden">
+          {!hasClasses && (
+            <button
+              type="button"
+              className={LINK}
+              onClick={() => user && setSetupStep(user.sub, "term")}
+            >
+              Add your courses
+            </button>
+          )}
+          {google.length > 0 && (
+            <button
+              type="button"
+              className={LINK}
+              onClick={() =>
+                setMarks(
+                  google.reduce((all, { day, span }) => paint(all, [day], span, true), marks),
+                )
+              }
+            >
+              Add events from Google Calendar
+            </button>
+          )}
+        </p>
+        <div className="mt-4 flex gap-2">
+          <Button
+            variant="primary"
+            size="lg"
+            className="flex-1"
+            disabled={status === "saving"}
+            onClick={() => void send(() => saveAnswer(token, marks))}
+          >
+            {hasAnswered ? "Save" : "Share when I'm free"}
+          </Button>
+          {hasAnswered && (
+            <Button variant="outline" size="lg" onClick={onDone}>
+              Cancel
+            </Button>
+          )}
+        </div>
+        {typeof status === "object" && (
+          <p role="alert" className="mt-2 text-now">
+            {status.problem}
+          </p>
+        )}
+        {!hasAnswered && (
+          <p className="mt-2 text-faint">
+            People with this link see your name and when you're free, not your classes.
+          </p>
+        )}
+        {hasAnswered && dbUser && (
+          <button
+            type="button"
+            className={`${LINK} mt-4`}
+            onClick={() => void send(() => deleteAnswer(token, dbUser.id))}
+          >
+            Remove my answer
+          </button>
+        )}
+        {!hasAnswered && others > 0 && (
+          <button type="button" className={`${LINK} mt-5`} onClick={onDone}>
+            {others === 1 ? "See 1 answer" : `See ${others} answers`}
+          </button>
+        )}
+      </aside>
+    </>
+  );
+}

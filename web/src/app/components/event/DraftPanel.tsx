@@ -10,6 +10,7 @@ import { useToast } from "~/context/ToastContext";
 import type { EventType } from "../../types/EventType";
 import { ApiError } from "../../utils/api/api";
 import { createEvent, savePicture, updateEvent } from "../../utils/api/events";
+import { createPlan } from "../../utils/api/plans";
 import { formatLongDay } from "../../utils/calendarUtils";
 import type { Dates } from "../../utils/dates";
 import { fromKey } from "../../utils/days";
@@ -21,10 +22,11 @@ import {
   isTimed,
   posterOf,
   toCreate,
+  toPlan,
   toUpdate,
   toUpdateOne,
 } from "../../utils/draft";
-import { pathOf } from "../../utils/open";
+import { pathOf, planPath } from "../../utils/open";
 import { anotherPoster } from "../../utils/poster";
 import PlaceField from "../place/PlaceField";
 import Button from "../ui/Button";
@@ -35,6 +37,7 @@ import DraftHosts, { CategoryChoice, HostName } from "./DraftHosts";
 import DraftOptions from "./DraftOptions";
 import DraftWhen from "./DraftWhen";
 import DraftWho from "./DraftWho";
+import { Fact } from "./Facts";
 import Poster from "./Poster";
 import PosterMark from "./PosterMark";
 import SaveDates, { hasToAsk } from "./SaveDates";
@@ -79,7 +82,7 @@ function DraftForm({ draft, first, event }: FormProps) {
   const host = hostOf(draft, event);
   const errors = check(draft, first, isNew);
   const shown: Partial<typeof errors> = showErrors ? errors : {};
-  const { startDate } = draft.when;
+  const startDate = draft.find?.first_day ?? draft.when.startDate;
 
   // The calendar beside it shows that day.
   useEffect(() => {
@@ -112,6 +115,12 @@ function DraftForm({ draft, first, event }: FormProps) {
     setIsAsking(false);
     setStatus("saving");
     try {
+      if (draft.find) {
+        const { token } = await createPlan(toPlan(draft));
+        done();
+        router.replace(planPath(token));
+        return;
+      }
       const id = event
         ? await update(event, message, dates)
         : (await createEvent(toCreate(draft))).event_id;
@@ -136,17 +145,21 @@ function DraftForm({ draft, first, event }: FormProps) {
       let reason = REASONS[code];
       if (answer?.error?.includes("already exists")) reason = EXISTS;
       if (answer?.error?.includes("already on that day")) reason = TAKEN;
-      const again = `Couldn't ${isNew ? "publish" : "save"} the event. Try again.`;
-      setStatus({ problem: reason ?? again });
+      const what = draft.find ? "create the link" : `${isNew ? "publish" : "save"} the event`;
+      if (draft.find && code === 429) reason = "You've created 20 links today. Try again tomorrow.";
+      setStatus({ problem: reason ?? `Couldn't ${what}. Try again.` });
     }
   };
 
   // Until it has a time, its poster keeps the one that it began with.
   const poster = posterOf(
-    isTimed(draft)
+    (draft.find ? !errors.when : isTimed(draft))
       ? draft
       : { ...first, title: draft.title, poster: draft.poster, picture: draft.picture },
   );
+
+  // Its own poster can come once it is an event.
+  const hasPicture = !!draft.picture && !draft.find;
 
   return (
     <form ref={form} noValidate className="pt-1" onSubmit={submit}>
@@ -162,15 +175,15 @@ function DraftForm({ draft, first, event }: FormProps) {
           />
         </div>
         <div className="flex min-w-0 flex-col items-start gap-2">
-          <UploadPoster draft={draft} isNew={isNew} />
+          {!draft.find && <UploadPoster draft={draft} isNew={isNew} />}
           <Button
             variant="outline"
             className="whitespace-nowrap"
             onClick={() =>
-              change(draft.picture ? { picture: null } : { poster: anotherPoster(poster) })
+              change(hasPicture ? { picture: null } : { poster: anotherPoster(poster) })
             }
           >
-            {draft.picture ? "Remove poster" : "Shuffle poster"}
+            {hasPicture ? "Remove poster" : "Shuffle poster"}
           </Button>
         </div>
       </div>
@@ -227,12 +240,18 @@ function DraftForm({ draft, first, event }: FormProps) {
           error={shown.location}
           onChange={(location) => change({ location })}
         />
-        <DraftWho
-          draft={draft}
-          first={first}
-          errors={{ spots: shown.spots, closes: shown.closes, link: shown.link }}
-          onChange={change}
-        />
+        {draft.find ? (
+          <Fact icon="people">
+            <b className="font-semibold text-ink">Only people with the link</b>
+          </Fact>
+        ) : (
+          <DraftWho
+            draft={draft}
+            first={first}
+            errors={{ spots: shown.spots, closes: shown.closes, link: shown.link }}
+            onChange={change}
+          />
+        )}
       </div>
 
       <DraftOptions draft={draft} first={first} errors={shown} onChange={change} />
@@ -244,10 +263,15 @@ function DraftForm({ draft, first, event }: FormProps) {
           className={MAIN}
           disabled={status === "saving"}
         >
-          {isNew ? "Publish" : "Save"}
+          {draft.find ? "Create link" : isNew ? "Publish" : "Save"}
         </Button>
       </div>
-      {isNew && !host && (
+      {draft.find && (
+        <p className="mt-2 text-faint">
+          People with the link see your name and when you're free, not your classes.
+        </p>
+      )}
+      {isNew && !host && !draft.find && (
         <p className="mt-2 text-faint">
           {draft.isListed ? "Anyone" : "Anyone with the link"} can see this event and your name.
         </p>

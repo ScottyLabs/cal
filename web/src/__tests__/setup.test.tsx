@@ -380,10 +380,14 @@ it("finds any club, and keeps it in sight once followed", async () => {
 
 it("takes the whole screen of a phone, but not what a link opens", async () => {
   vi.stubGlobal("innerWidth", 390);
-  const { unmount } = show();
-  await heading("Add your courses");
-  expect(screen.queryByRole("status", { name: "Day" })).not.toBeInTheDocument();
-  unmount();
+  // Someone who is asked for a time adds their classes first.
+  for (const path of ["/", "/events/find/abc"]) {
+    window.history.replaceState(null, "", path);
+    const { unmount } = show();
+    await heading("Add your courses");
+    expect(screen.queryByRole("status", { name: "Day" })).not.toBeInTheDocument();
+    unmount();
+  }
 
   window.history.replaceState(null, "", "/clubs");
   show();

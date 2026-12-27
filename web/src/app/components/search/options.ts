@@ -1,24 +1,39 @@
 import type { Club, Course } from "../../utils/types";
+import type { OpenPlan } from "../../utils/api/plans";
 import type { SearchResults } from "../../utils/api/search";
 import { shortName } from "../../utils/api/organizations";
 import { formatDay, formatStart } from "../../utils/calendarUtils";
 import { addDays, dayKey } from "../../utils/days";
 import { type ListedEvent, toSession } from "../../utils/event";
 import { loadClubNames, loadCourseNames } from "../../utils/names";
-import { type Open, openOf } from "../../utils/open";
+import { type Open, openOf, pathOf, planPath } from "../../utils/open";
 import { findOrgs, toOption } from "../../utils/orgSearch";
 import { endOf, hasHours, type Session, startOf } from "../../utils/session";
 import { weekday } from "../calendar/DayNumber";
 
 /** One line of the search. */
 export type Option = {
-  to: Open;
-  /** Whose number or logo it starts with. */
-  host: { id: number; name: string; logo?: string | null };
   title: string;
   /** At the end of the line: what it is, or when. */
   note: string;
-};
+} & (
+  | {
+      to: Open;
+      /** Whose number or logo it starts with. */
+      host: { id: number; name: string; logo?: string | null };
+    }
+  /** An event that has no time yet, which only has a page. */
+  | { path: string }
+);
+
+/** The page of its own. */
+export const pageOf = (option: Option) => ("to" in option ? pathOf(option.to)! : option.path);
+
+const planOption = ({ token, title }: OpenPlan): Option => ({
+  path: planPath(token),
+  title,
+  note: "Find a time",
+});
 
 /** "Sun 11:30 AM" in the coming days, then "Jan 28, 6:30 PM". What has been going on for days says until when. */
 function whenOf(session: Session) {
@@ -61,7 +76,8 @@ function eventOption(event: ListedEvent): Option {
   };
 }
 
-export const ownOptions = (courses: Course[], clubs: Club[]): Option[] => [
+export const ownOptions = (courses: Course[], clubs: Club[], plans: OpenPlan[]): Option[] => [
+  ...plans.map(planOption),
   ...courses.map(({ org_id, name }) => courseOption(org_id, name)),
   ...clubs.map(({ org_id, name, logo }) => clubOption(org_id, name, logo)),
 ];
@@ -82,3 +98,14 @@ export const foundOptions = ({ courses, clubs, events }: SearchResults): Option[
   ...events.map(eventOption),
   ...clubs.map(({ id, name, logo }) => clubOption(id, name, logo)),
 ];
+
+const isCourse = (option: Option) => "to" in option && option.to.kind === "course";
+
+/** With those of the person's own plans that have this name. "15-440" is the course before it is the project. */
+export function withPlans(options: Option[], plans: OpenPlan[], term: string): Option[] {
+  const names = plans.map(({ title }, index) => toOption(index, title));
+  const found = findOrgs(names, term).map(({ id }) => planOption(plans[id]!));
+  const first = options.findIndex((option) => !isCourse(option));
+  const at = first < 0 ? options.length : first;
+  return [...options.slice(0, at), ...found, ...options.slice(at)];
+}

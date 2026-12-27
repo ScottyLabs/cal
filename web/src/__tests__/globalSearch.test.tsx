@@ -4,6 +4,7 @@ import { beforeEach, expect, it, vi } from "vitest";
 
 import GlobalSearch from "../app/components/search/GlobalSearch";
 import { api } from "../app/utils/api/api";
+import type { OpenPlan } from "../app/utils/api/plans";
 import * as schedules from "../app/utils/api/schedules";
 import type { SearchResults } from "../app/utils/api/search";
 import Providers from "../app/components/frame/Providers";
@@ -26,10 +27,12 @@ const nothing: SearchResults = { courses: [], clubs: [], events: [] };
 
 // Answers wait here until a test gives them, by term.
 let answers: Record<string, (result: SearchResults | Error) => void>;
+let plans: OpenPlan[];
 let push: ReturnType<typeof useRouter>["push"];
 
 beforeEach(() => {
   answers = {};
+  plans = [];
   vi.spyOn(console, "error").mockImplementation(() => undefined);
   vi.spyOn(schedules, "getSchedule").mockResolvedValue({
     schedule_id: 1,
@@ -37,6 +40,7 @@ beforeEach(() => {
     clubs: [{ org_id: 2, name: "Origami Club", logo: null }],
   });
   vi.spyOn(api, "get").mockImplementation((path, config) => {
+    if (path === "/plans") return Promise.resolve({ data: plans });
     if (path !== "/search") return Promise.resolve({ data: [] });
     return new Promise((resolve, reject) => {
       const { term } = config!.params as { term: string };
@@ -112,6 +116,26 @@ it("says what each thing is, or when, and to a screen reader who holds it", asyn
     "Chess ClubClub",
   ]);
   expect(document.querySelector('[role="option"] img')).toHaveAttribute("src", "/chess.png");
+});
+
+it("leads back to what still has no time, also by its name", async () => {
+  plans = [{ token: "abc", title: "98-100 chess project", is_yours: false, answers: 2 }];
+  const box = await openSearch();
+  await screen.findByRole("option", { name: /chess project/ });
+  expect(selected()).toHaveAttribute("href", "/events/find/abc");
+
+  type(box, "98-100");
+  await asked("98-100");
+  answers["98-100"]!({ ...chess, events: [] });
+  await screen.findByText("Chess Club");
+  expect(screen.getAllByRole("option").map((option) => option.getAttribute("href"))).toEqual([
+    "/courses/98-100",
+    "/events/find/abc",
+    "/clubs/7",
+  ]);
+  fireEvent.keyDown(box, { key: "ArrowDown" });
+  fireEvent.keyDown(box, { key: "Enter" });
+  expect(push).toHaveBeenCalledWith("/events/find/abc");
 });
 
 it("moves with the arrows, around the ends, and opens in the panel with Enter", async () => {

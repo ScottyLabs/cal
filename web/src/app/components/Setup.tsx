@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { usePathname } from "next/navigation";
 import { useAuth } from "~/context/AuthContext";
 import { useCalendar, useOpenHost } from "~/context/CalendarContext";
 import { useGcalEvents } from "~/context/GCalEventsContext";
@@ -9,6 +10,7 @@ import { useClubs } from "../hooks/useClubs";
 import { useShowClasses } from "../hooks/useShowClasses";
 import { shortName } from "../utils/api/organizations";
 import { formatTimeRange } from "../utils/dateService";
+import { isPlanPath } from "../utils/open";
 import { findOrgs, toOption } from "../utils/orgSearch";
 import { choiceOf, hasChoice, isUndecided } from "../utils/sections";
 import { setSetupStep, type SetupStep } from "../utils/setup";
@@ -195,11 +197,13 @@ function Questions({ step }: { step: Question }) {
     if (step === "google") heading.current?.focus();
   }, [step]);
 
+  const pathname = usePathname();
   const go = (next: SetupStep | "done") => setSetupStep(user!.sub, next);
   const finish = () => {
     // Back to a week with classes, for those who looked around meanwhile.
     show(courses.flatMap(({ terms }) => chosenOf(terms)));
-    go("welcome");
+    // Someone who came to say when they are free goes on with that.
+    go(isPlanPath(pathname) ? "done" : "welcome");
   };
   // Without a section none of its classes are on the calendar, which is easy to miss.
   const isWarning = isWarned && undecided.length > 0;

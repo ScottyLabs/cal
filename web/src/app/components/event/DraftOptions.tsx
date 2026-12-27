@@ -64,11 +64,12 @@ type Props = {
 
 export default function DraftOptions({ draft, first, errors, onChange }: Props) {
   const id = useId();
-  const { repeat, when, description } = draft;
+  const { repeat, when, find, description } = draft;
   return (
     <div className="mt-4">
       {repeat ? (
-        when.startDate && (
+        when.startDate &&
+        !find && (
           <RepeatOption
             repeat={repeat}
             first={first.repeat!}
