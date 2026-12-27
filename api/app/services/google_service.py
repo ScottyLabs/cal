@@ -3,11 +3,10 @@ import hashlib
 import json
 import logging
 from collections import defaultdict
-from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import datetime, time, timedelta, timezone
 from functools import partial
-from time import sleep
+from time import monotonic
 from zoneinfo import ZoneInfo
 
 import requests
@@ -18,7 +17,7 @@ from google.oauth2.credentials import Credentials
 from google_auth_oauthlib.flow import Flow
 from googleapiclient.discovery import build
 from googleapiclient.errors import HttpError
-from sqlalchemy import or_, select, update
+from sqlalchemy import and_, case, false, literal, or_, select, update
 from sqlalchemy.orm import selectinload
 
 from app.models.going import Going, day_of, going_occurrences
@@ -130,7 +129,13 @@ def list_user_calendars(credentials):
     return service.calendarList().list().execute()["items"]
 
 
+# For all calendars that someone wants to see, in seconds.
+PATIENCE = 20
+
+
 def fetch_events_for_calendars(credentials, calendar_ids):
+    """Their events, and how many calendars could not be read in time."""
+    stop_at = monotonic() + PATIENCE
     service = build_calendar_service(credentials)
     # Google takes "Z" or an offset, not both.
     now = datetime.now(timezone.utc)
@@ -144,6 +149,8 @@ def fetch_events_for_calendars(credentials, calendar_ids):
             events = []
             page_token = None
             while True:
+                if monotonic() > stop_at:
+                    raise TimeoutError
                 res = (
                     service.events()
                     .list(
@@ -346,40 +353,44 @@ class Change:
 LONGEST_SYNC = timedelta(minutes=2)
 
 
-@contextmanager
-def one_sync(db, user_id: int):
-    """One after the other for each person, because two at once would add the same events. Not with a lock, which would keep a transaction open while Google answers."""
-    mine = User.id == user_id
-    while True:
-        since = datetime.now(timezone.utc)
-        is_free = or_(
-            User.syncing_since.is_(None), User.syncing_since < since - LONGEST_SYNC
+def begin_sync(db, user_id: int, or_again: bool = True) -> datetime | None:
+    """When this one began, or None while another one is at it: two at once would add the same events. That one then goes around once more, unless `or_again` is off. Nobody waits here, or a few people could keep every thread of the server waiting."""
+    now = datetime.now(timezone.utc)
+    is_free = or_(User.syncing_since.is_(None), User.syncing_since < now - LONGEST_SYNC)
+    is_ours = db.scalar(
+        update(User)
+        .where(User.id == user_id)
+        .values(
+            syncing_since=case((is_free, now), else_=User.syncing_since),
+            sync_again=and_(~is_free, or_(User.sync_again, literal(or_again))),
         )
-        began = db.execute(
-            update(User).where(mine, is_free).values(syncing_since=since),
-            execution_options={"synchronize_session": False},
-        )
-        db.commit()
-        if began.rowcount:
-            break
-        sleep(0.5)
-    try:
-        yield
-    finally:
-        db.rollback()
-        db.execute(
-            update(User)
-            .where(mine, User.syncing_since == since)
-            .values(syncing_since=None),
-            execution_options={"synchronize_session": False},
-        )
-        db.commit()
+        .returning(User.syncing_since == now),
+        execution_options={"synchronize_session": False},
+    )
+    db.commit()
+    return now if is_ours else None
+
+
+def end_sync(db, user_id: int, since: datetime, has_failed: bool) -> datetime | None:
+    """When the next round began, if another one is wanted. One that has failed is not tried again before the next change."""
+    now = datetime.now(timezone.utc)
+    goes_on = false() if has_failed else User.sync_again
+    db.rollback()
+    next_round = db.scalar(
+        update(User)
+        .where(User.id == user_id, User.syncing_since == since)
+        .values(syncing_since=case((goes_on, now)), sync_again=False)
+        .returning(User.syncing_since),
+        execution_options={"synchronize_session": False},
+    )
+    db.commit()
+    return next_round and now
 
 
 def sync_google_calendar(db, credentials, user, going: Going) -> dict[str, int]:
     """Makes the CMUCal calendar equal to what the student goes to, except for what ended before today.
 
-    Call it in one_sync. The caller commits also when this raises, so that what Google already did is remembered.
+    Call it between begin_sync() and end_sync(). The caller commits also when this raises, so that what Google already did is remembered.
     """
     service = build_calendar_service(credentials)
     copies = google_copies(db, going)

@@ -22,7 +22,7 @@ def with_second(query):
     )
 
 
-def second_to_dict(row) -> dict | None:
+def second_of(row) -> dict | None:
     """From a row with SECOND."""
     if not row.second_id:
         return None

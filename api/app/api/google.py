@@ -1,21 +1,23 @@
 """The connection to Google Calendar."""
 
 import logging
+from collections import Counter
 
 from flask import Blueprint, abort, current_app, g, jsonify, redirect, request, session
 
-from app.api.request import body, short_list
+from app.api.request import body, one_at_a_time, short_list
 from app.models.going import schedule_going
 from app.models.models import User
 from app.models.schedule import current_schedule
 from app.services.google_service import (
+    begin_sync,
     create_google_flow,
     credentials_to_dict,
+    end_sync,
     fetch_events_for_calendars,
     fetch_user_credentials,
     google_connection_expired,
     list_user_calendars,
-    one_sync,
     revoke_user_google_credentials,
     sync_google_calendar,
 )
@@ -25,7 +27,7 @@ log = logging.getLogger(__name__)
 
 google_bp = Blueprint("google", __name__)
 
-MAX_CALENDARS = 100
+MAX_CALENDARS = 50
 
 
 @google_bp.before_request
@@ -119,21 +121,35 @@ def calendar_status():
 
 @google_bp.post("/google/sync")
 def sync():
-    """Makes the CMUCal calendar in Google equal to what the student goes to this semester."""
+    """Makes the CMUCal calendar in Google equal to what the student goes to this semester. While another sync is at it, that one goes around once more, and the answer is 202 at once: the calendar is not equal yet."""
     creds = fetch_user_credentials()
     if not creds:
         abort(401, "Unauthorized")
 
-    db = g.db
-    with one_sync(db, me().id):
-        # The sync before may have made the calendar.
-        user = db.get_one(User, me().id, populate_existing=True)
-        schedule = current_schedule(db, user)
+    db, user_id = g.db, me().id
+    since = begin_sync(db, user_id)
+    if not since:
+        return jsonify({"is_synced": False}), 202
+    counts: Counter[str] = Counter()
+    while since:
+        has_failed = True
         try:
-            counts = sync_google_calendar(db, creds, user, schedule_going(db, schedule))
+            with one_at_a_time("sync"):
+                counts.update(_sync_once(db, creds, user_id))
+            has_failed = False
         finally:
-            db.commit()
-    return jsonify(counts)
+            since = end_sync(db, user_id, since, has_failed)
+    return jsonify({"is_synced": True, **counts})
+
+
+def _sync_once(db, creds, user_id: int) -> dict[str, int]:
+    # The sync before may have made the calendar.
+    user = db.get_one(User, user_id, populate_existing=True)
+    schedule = current_schedule(db, user)
+    try:
+        return sync_google_calendar(db, creds, user, schedule_going(db, schedule))
+    finally:
+        db.commit()
 
 
 @google_bp.get("/google/calendars")
@@ -152,6 +168,7 @@ def bulk_events():
     creds = fetch_user_credentials()
     if not creds:
         abort(401, "Unauthorized")
-    events, failed = fetch_events_for_calendars(creds, calendar_ids)
+    with one_at_a_time("calendars"):
+        events, failed = fetch_events_for_calendars(creds, calendar_ids)
     # How many calendars could not be read, whose events are then missing.
     return jsonify({"events": events, "failed": failed})

@@ -43,7 +43,7 @@ def _read(reader: Callable[[bytes], T], file: bytes) -> T:
             429, f"You've reached today's limit of {A_DAY} uploads. Try again tomorrow."
         )
     try:
-        with one_at_a_time():
+        with one_at_a_time("file"):
             return reader(file)
     except Unavailable:
         log.exception("Could not read a picture")

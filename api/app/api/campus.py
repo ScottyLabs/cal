@@ -12,7 +12,7 @@ from sqlalchemy.orm import contains_eager, joinedload
 from app.api.request import the_same_for_all
 from app.models.claim import host_standing, managed_org_ids
 from app.models.going import how_events_repeat
-from app.models.hosts import HELD, SECOND, held_by, one_is, second_to_dict, with_second
+from app.models.hosts import HELD, SECOND, held_by, one_is, second_of, with_second
 from app.models.models import (
     AcademicDate,
     Course,
@@ -118,7 +118,7 @@ def campus_week():
                     "org": o.org,
                     "org_type": o.org_type,
                     "logo": o.logo_url,
-                    "cohost": second_to_dict(o),
+                    "cohost": second_of(o),
                     "poster": o.poster,
                     "picture": picture_path(o.id, o.picture),
                 }

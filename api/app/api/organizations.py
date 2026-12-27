@@ -22,7 +22,7 @@ from app.models.models import (
 )
 from app.models.series import group_series
 from app.models.suggestions import is_for_everyone
-from app.services.updates import tell_taken_down
+from app.services.updates import lines_move, tell_taken_down
 from app.utils.auth import (
     ORG_ROLES,
     can_manage_org,
@@ -90,7 +90,8 @@ def delete_organization(org_id: int):
     events = db.scalars(select(Event.id).where(Event.org_id == org_id))
     canceled = remember_canceled(db, events)
     # The database deletes everything in the org; the session would try to null its keys instead.
-    db.query(Organization).filter_by(id=org_id).delete()
+    with lines_move(db, held_by([org_id]), me()):
+        db.query(Organization).filter_by(id=org_id).delete()
     # The next import adds its events again. Site admins mostly clean up, while its own people mean it.
     if not comes_back:
         tell_taken_down(db, canceled, me(), is_sure=not is_site_admin())

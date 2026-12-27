@@ -5,13 +5,12 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
 from app.api.request import body
-from app.models.admin import create_admin, get_admin_by_org_and_user
-from app.models.category import get_or_create_categories
 from app.models.claim import runs_whole_org
+from app.models.hosts import held_by
 from app.models.limits import count_claim
 from app.models.models import Admin, Claim, Organization, User
-from app.models.organization import create_organization
-from app.services.updates import tell_asked, tell_decided
+from app.models.organization import first_category
+from app.services.updates import lines_move, tell_asked, tell_decided
 from app.utils.auth import (
     can_manage_org,
     forbidden,
@@ -153,16 +152,21 @@ def decide_claim(claim_id: int):
         if claim.org_id is None:
             if taken := _taken(db, claim.name):
                 return taken
-            org = create_organization(db, name=claim.name, type="CLUB")
+            org = Organization(name=claim.name, type="CLUB")
+            db.add(org)
             db.flush()
             claim.org_id = org.id
         # Events need a category, and imported clubs may have none.
-        get_or_create_categories(db, claim.org_id)
-        admin = get_admin_by_org_and_user(db, claim.org_id, claim.user_id)
-        if admin:
-            admin.role, admin.category_id = "admin", None
-        else:
-            create_admin(db, org_id=claim.org_id, user_id=claim.user_id, role="admin")
+        first_category(db, claim.org_id)
+        with lines_move(db, held_by([claim.org_id]), me()):
+            db.merge(
+                Admin(
+                    user_id=claim.user_id,
+                    org_id=claim.org_id,
+                    role="admin",
+                    category_id=None,
+                )
+            )
     claim.status = "approved" if data["approve"] else "declined"
     claim.decided_by = me().id
     claim.decided_at = datetime.now(timezone.utc)

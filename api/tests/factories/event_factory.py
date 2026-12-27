@@ -36,7 +36,6 @@ def event_factory(db, org_factory, category_factory):
             semester=kwargs.pop("semester", "Spring_26"),
             user_edited=kwargs.pop("user_edited", []),
             source_url=kwargs.pop("source_url", None),
-            event_type=kwargs.pop("event_type", "CLUB"),
             ical_uid=kwargs.pop("ical_uid", f"test-{uuid.uuid4()}"),
             last_updated_at=kwargs.pop("last_updated_at", datetime.now(timezone.utc)),
             # The rest too, so that a misspelled one fails.

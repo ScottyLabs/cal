@@ -464,16 +464,6 @@ def test_create_refuses_a_series_without_dates(create, db):
     assert db.query(Event).count() == before
 
 
-def test_the_host_decides_the_event_type(create, db, world):
-    event_id = create(START, START + timedelta(hours=1)).get_json()["event_id"]
-    assert db.get(Event, event_id).event_type == "CLUB"
-
-    db.get(Organization, world["org1"]).type = "COURSE"
-    db.commit()
-    event_id = create(START, START + timedelta(hours=2)).get_json()["event_id"]
-    assert db.get(Event, event_id).event_type == "ACADEMIC"
-
-
 def test_change_how_an_event_repeats(client, bearer, create, patch, shown):
     end = START + timedelta(hours=1)
     until = _iso(START + timedelta(weeks=2, hours=5))

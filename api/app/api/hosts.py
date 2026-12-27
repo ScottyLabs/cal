@@ -14,12 +14,13 @@ from app.models.going import day_of, go_as_host
 from app.models.limits import count_action
 from app.models.models import (
     Admin,
+    Event,
     EventHost,
     EventOccurrence,
 )
 from app.models.organization import own_host
 from app.models.user import name_of
-from app.services.updates import tell_host_asked, tell_new_host
+from app.services.updates import lines_move, tell_host_asked, tell_new_host
 from app.utils.auth import (
     can_answer_for,
     can_edit_category,
@@ -72,22 +73,25 @@ def ask_host(event_id: int):
     ):
         return "", 204
     asked.agreed = False
-    if can_answer_for(db, asked):
-        _agree(db, asked)
-        tell_new_host(db, event, asked, me())
-    else:
-        count_action(db, "host")
-        tell_host_asked(db, event, asked, me())
-    if asked.org_id == event.org_id:
-        abort(409, "This is the host of the event already")
-    db.merge(asked)
+    with lines_move(db, Event.id == event_id, me()):
+        if can_answer_for(db, asked):
+            _agree(db, asked)
+            tell_new_host(db, event, asked, me())
+        else:
+            count_action(db, "host")
+            tell_host_asked(db, event, asked, me())
+        if asked.org_id == event.org_id:
+            abort(409, "This is the host of the event already")
+        db.merge(asked)
     db.commit()
     return "", 204
 
 
 def _find_second(db, event_id: int) -> EventHost:
-    second = db.get(EventHost, event_id, with_for_update=True)
-    if not second or not can_open(db, second.event, None):
+    # Locked as in ask_host().
+    event = db.get(Event, event_id, with_for_update=True)
+    second = event and event.second
+    if not second or not can_open(db, event, None):
         abort(404, "Nobody was asked to host this event")
     return second
 
@@ -105,15 +109,17 @@ def agree(event_id: int):
     second = _find_second(db, event_id)
     if not can_answer_for(db, second):
         abort(403)
-    for each in _and_later(db, second):
-        _agree(db, each)
-        # Whoever accepts for a club is there. For themselves they are anyway.
-        if not each.andrew_id and org_admin_record(db, each.org_id):
-            go_as_host(db, me().id, each.event)
-    if second.org_id == second.event.org_id:
-        abort(409, "This is the host of the event already")
-    for each in _and_later(db, second):
-        tell_new_host(db, each.event, each, me())
+    hosts = _and_later(db, second)
+    with lines_move(db, Event.id.in_([each.event_id for each in hosts]), me()):
+        for each in hosts:
+            _agree(db, each)
+            # Whoever accepts for a club is there. For themselves they are anyway.
+            if not each.andrew_id and org_admin_record(db, each.org_id):
+                go_as_host(db, me().id, each.event)
+        if second.org_id == second.event.org_id:
+            abort(409, "This is the host of the event already")
+        for each in hosts:
+            tell_new_host(db, each.event, each, me())
     db.commit()
     return "", 204
 
@@ -125,8 +131,10 @@ def leave(event_id: int):
     second = _find_second(db, event_id)
     if not can_answer_for(db, second) and not can_edit_event(db, second.event):
         abort(403)
-    for each in _and_later(db, second):
-        db.delete(each)
+    hosts = _and_later(db, second)
+    with lines_move(db, Event.id.in_([each.event_id for each in hosts]), me()):
+        for each in hosts:
+            db.delete(each)
     db.commit()
     return "", 204
 

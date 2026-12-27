@@ -1,7 +1,5 @@
 """What a student goes to, in their Google calendar."""
 
-import threading
-import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
@@ -542,39 +540,39 @@ class TestTwoAtOnce:
                 session.query(model).filter(model.id.not_in(ids)).delete()
             session.commit()
 
-    def test_add_nothing_twice(
+    def test_the_one_that_is_on_goes_around_once_more(
         self, auth_app, schedule, meeting, go, google, bearer, db, monkeypatch
     ):
+        """Nobody waits: the second is told that it is not done, and the first does it."""
         schedule()
         go(meeting())
-        batch = google._batch
+        batch, late, answers = google._batch, meeting(), []
 
-        other_waits = threading.Event()
-
-        def pause(_seconds):
-            other_waits.set()
-            time.sleep(0.01)
+        def post(path="/api/google/sync", method="POST"):
+            client = auth_app.test_client()
+            connect(client)
+            return client.open(path, method=method, headers=bearer(**ALICE))
 
         def slow_batch(*args):
             assert not g.db.in_transaction()
-            assert other_waits.wait(5)
+            if not answers:
+                go(late)
+                # Requests of their own, as from another tab.
+                with ThreadPoolExecutor(1) as tab:
+                    for request in ((), ("/api/me", "DELETE"), ()):
+                        answers.append(tab.submit(post, *request).result())
             return batch(*args)
 
-        monkeypatch.setattr("app.services.google_service.sleep", pause)
-
         monkeypatch.setattr(google, "_batch", slow_batch)
+        first = post()
 
-        def post(_):
-            client = auth_app.test_client()
-            connect(client)
-            return client.post("/api/google/sync", json={}, headers=bearer(**ALICE))
-
-        with ThreadPoolExecutor(2) as pool:
-            answers = [r.get_json() for r in pool.map(post, range(2))]
-
-        assert sorted(answer["added"] for answer in answers) == [0, 1]
-        assert len(google.calendars) == len(google.events) == 1
-        assert db.query(SyncedEvent).count() == 1
+        assert [answer.status_code for answer in answers] == [202, 409, 202]
+        assert answers[0].json == {"is_synced": False}
+        assert (first.status_code, first.json["added"]) == (200, 2)
+        assert len(google.calendars) == 1 and len(google.events) == 2
+        assert db.query(SyncedEvent).count() == 2
+        # And the next one is free to begin.
+        assert post().json["is_synced"]
 
 
 @pytest.mark.parametrize(

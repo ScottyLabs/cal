@@ -1,4 +1,3 @@
-import logging
 import re
 from datetime import date, datetime, time, timezone
 
@@ -37,8 +36,6 @@ from app.services.event_emails import confirm
 from app.services.updates import forget, load_lines, tell_line
 from app.utils.auth import can_open, holds, listed_for, me, public, runs_event
 from app.utils.date import DEFAULT_TZ, parse_day
-
-log = logging.getLogger(__name__)
 
 calendar_bp = Blueprint("calendar_bp", __name__)
 

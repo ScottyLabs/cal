@@ -11,8 +11,9 @@ from app.models.models import Admin, Category, Feedback, Organization, User
 from app.models.user import name_of
 from app.services.account import delete_account
 from app.services.google_service import (
+    begin_sync,
+    end_sync,
     fetch_user_credentials,
-    one_sync,
     remove_calendar,
     revoke_user_google_credentials,
 )
@@ -46,8 +47,12 @@ def get_me():
 def delete_me():
     """The account of the caller, and what is about them. The calendar that we made in their Google account goes first, if that is connected: without it we could not get there any more."""
     db, user = g.db, me()
+    user_id = user.id
     credentials = fetch_user_credentials()
-    with one_sync(db, user.id):
+    since = begin_sync(db, user_id, or_again=False)
+    if not since:
+        abort(409, "Google Calendar is syncing. Try again in a minute.")
+    try:
         db.refresh(user)
         if credentials and user.calendar_id:
             calendar_id = user.calendar_id
@@ -59,6 +64,8 @@ def delete_me():
                 abort(502, "Could not remove the calendar from Google")
         delete_account(db, user)
         db.commit()
+    finally:
+        end_sync(db, user_id, since, has_failed=True)
     try:
         revoke_user_google_credentials()
     except Exception:

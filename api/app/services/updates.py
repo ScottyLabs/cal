@@ -2,11 +2,13 @@
 
 import logging
 from collections import Counter
-from collections.abc import Iterable
+from collections.abc import Generator, Iterable
+from contextlib import contextmanager
 from datetime import date, datetime, timedelta, timezone
 from typing import Any, NamedTuple
 
-from sqlalchemy import select, tuple_
+from sqlalchemy import ColumnElement, exists, select, tuple_
+from sqlalchemy import update as update_
 from sqlalchemy.orm import Session
 
 from app.models.event_occurrence import Changes, Move
@@ -27,8 +29,10 @@ from app.models.models import (
     Event,
     EventHost,
     EventOccurrence,
+    GoingDate,
     Update,
     User,
+    UserSavedEvent,
 )
 from app.models.update import same_place
 from app.models.user import get_user_by_email, name_of
@@ -164,6 +168,41 @@ def tell_spots(db: Session, event: Event, had: int | None, by: User) -> None:
     after = load_lines(db, [event])
     before = {at: line._replace(spots=had) for at, line in after.items()}
     tell_line(db, before, after, by)
+
+
+@contextmanager
+def lines_move(db: Session, which: ColumnElement[bool], by: User) -> Generator[None]:
+    """Around a change of who holds these events or who is there at all, because who holds one is not in line. Whoever gets a spot by it hears of that, and whoever stops to hold one is last in line."""
+    is_coming = exists().where(
+        EventOccurrence.event_id == Event.id,
+        EventOccurrence.start_datetime > datetime.now(timezone.utc),
+    )
+    # Locked in the same order as when people answer.
+    events = db.scalars(
+        select(Event)
+        .where(which, Event.guest_list, is_coming)
+        .order_by(Event.id)
+        .with_for_update()
+    ).all()
+    before = load_lines(db, events)
+    left = select(Event).where(Event.id.in_([event.id for event in events]))
+    yield
+    db.flush()
+    after = load_lines(db, db.scalars(left))
+    new = {
+        (event_id, id_)
+        for (event_id, start), line in after.items()
+        for id_ in set(line.people) - set(before[event_id, start].people)
+    }
+    now = datetime.now(timezone.utc)
+    for table, since in ((UserSavedEvent, "saved_at"), (GoingDate, "answered_at")):
+        db.execute(
+            update_(table)
+            .where(tuple_(table.event_id, table.user_id).in_(new))
+            .values({since: now}),
+            execution_options={"synchronize_session": False},
+        )
+    tell_line(db, before, load_lines(db, db.scalars(left)) if new else after, by)
 
 
 def forget(db: Session, event: Event, day: date | None, user_id: int) -> None:
