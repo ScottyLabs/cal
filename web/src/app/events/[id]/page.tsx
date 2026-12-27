@@ -52,7 +52,8 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
 export default async function EventPage(props: Props) {
   const { id, linkId, key, day } = await read(props);
   const event = await loadEvent(linkId, day);
-  const data = event && "is_listed" in event && event.is_listed && eventData(event);
+  // Neither a class nor a canceled event.
+  const data = event && "title" in event && event.is_listed && eventData(event);
   return (
     <>
       {data && (
