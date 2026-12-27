@@ -51,7 +51,7 @@ def _end_events(db: Session, user: User, host: Organization) -> None:
     db.execute(delete(Email).where(Email.event_id.in_(events)))
     # The database deletes everything about them.
     db.execute(delete(Organization).where(Organization.id == host.id))
-    tell_canceled(db, canceled, user, None)
+    tell_canceled(db, canceled, user, None, at_once=True)
     db.flush()
 
 

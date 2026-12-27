@@ -27,6 +27,7 @@ PUBLIC = {
     "/api/events/campus",
     "/api/events/next",
     "/api/feeds/<token>.ics",
+    "/api/google/session",
     "/api/google/authorize",
     "/api/google/oauth/callback",
     "/api/logos/<int:org_id>/<secret>",

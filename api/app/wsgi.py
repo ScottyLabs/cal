@@ -6,7 +6,6 @@ port is read at startup rather than hardcoded.
 """
 
 import os
-import re
 
 from gunicorn.app.base import BaseApplication
 from gunicorn.config import Config
@@ -17,15 +16,15 @@ from app.services.calendar_sync import start_syncing
 from app.services.email import start_sending
 from app.services.scraping import start_scraping
 from app.services.warming import start_warming
+from app.utils.address import without_secrets
 
 
 class AccessLog(Logger):
-    """Without what an address keeps secret: the links to a schedule and to unsubscribe, the codes of a sign-in."""
+    """Without what an address keeps secret: the links to a schedule, to a plan and to unsubscribe, the codes of a sign-in, the keys of events that are not listed."""
 
     def atoms(self, resp, req, environ, request_time):
         atoms = super().atoms(resp, req, environ, request_time)
-        path = environ.get("PATH_INFO", "")
-        path = re.sub(r"/(feeds|unsubscribe)/[^/]+", r"/\1/***", path)
+        path = without_secrets(environ.get("PATH_INFO", ""))
         atoms["r"] = f"{environ.get('REQUEST_METHOD')} {path}"
         atoms["f"] = "-"
         return atoms

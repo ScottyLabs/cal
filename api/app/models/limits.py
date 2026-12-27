@@ -16,7 +16,7 @@ TOMORROW = "Try again tomorrow."
 A_DAY = {
     "event": (10, "You've added 10 events today."),
     "plan": (20, "You've created 20 links today."),
-    "host": (10, "You've asked 10 hosts today."),
+    "host": (10, "You've invited 10 hosts today."),
     "claim": (5, "You've sent 5 requests today."),
     "message": (10, "You've sent 10 messages today."),
 }

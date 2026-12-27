@@ -5,6 +5,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 
 import { apiGet } from "~/app/utils/api/api";
+import { leaveGoogle } from "~/app/utils/api/googleCalendar";
 import { clearAccessToken, onSignedOut, setHasSession } from "~/app/utils/api/token";
 
 export interface AuthProfile {
@@ -84,6 +85,10 @@ export function AuthProvider({
   }, []);
 
   const signOut = useCallback(async () => {
+    // Whoever uses this browser next has no business in their Google Calendar.
+    await leaveGoogle().catch((error: unknown) =>
+      console.error("Failed to forget the access to Google", error),
+    );
     try {
       await fetch("/api/auth/logout", { method: "POST", credentials: "same-origin" });
     } finally {

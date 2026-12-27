@@ -16,11 +16,7 @@ pictures_bp = Blueprint("pictures", __name__)
 def _send(jpeg: bytes | None) -> Response:
     if not jpeg:
         abort(404, "Picture not found")
-    response = for_a_while(Response(jpeg, mimetype="image/jpeg"), 365 * 24 * 3600)
-    # It is only ever a picture, whatever is in it.
-    response.headers["X-Content-Type-Options"] = "nosniff"
-    response.headers["Content-Security-Policy"] = "default-src 'none'"
-    return response
+    return for_a_while(Response(jpeg, mimetype="image/jpeg"), 365 * 24 * 3600)
 
 
 @pictures_bp.get("/pictures/<int:event_id>/<picture>")

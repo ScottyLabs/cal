@@ -30,7 +30,7 @@ const people = (...busy: Busy[]) =>
       Object.entries(of).map(([day, spans]) => [day, spans.map(([a, b]) => [a * 60, b * 60])]),
     ),
     has_classes: true,
-    asked: { [TUE]: [9 * 60, 13 * 60], [WED]: [9 * 60, 13 * 60] },
+    asked: { [TUE]: [0, 24 * 60], [WED]: [0, 24 * 60] },
   }));
 const said = (found: ReturnType<typeof bestTimes>) =>
   found.map(

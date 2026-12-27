@@ -378,15 +378,15 @@ def _message(shown: EventOccurrence, facts: dict) -> Letter:
 
 
 def _new_host(shown: EventOccurrence, host: Organization) -> Letter:
-    title = f"{host.name} now hosts {shown.title} too"
+    title = f"{host.name} is now a co-host of {shown.title}"
     return Letter(
         subject=title,
         preview=str(when(shown)),
         title=title,
         facts=[str(when(shown)), place_name(shown.location, None)],
-        text="They can see your name and email. If you don't want that, take your name off the list.",
+        text="They can see your name and email. If you don't want that, cancel your sign-up.",
         buttons=[Link("View event page", event_url(shown))],
-        why=f"You get this because you signed up for {shown.title}.",
+        why=f"You're receiving this because you signed up for {shown.title}.",
     )
 
 

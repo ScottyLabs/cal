@@ -47,8 +47,7 @@ function PersonRow({ person, time, when, onEdit, onRemove }: PersonProps) {
   let note = "";
   if (!hasClasses) note = "No classes added";
   if (isMissing) note = "Not free";
-  if (!isKnown)
-    note = `${isYou ? "You haven't" : "Hasn't"} answered for ${time ? "this time" : "these days"} yet`;
+  if (!isKnown) note = time ? "No response yet" : "No response for some days";
   return (
     <li className="flex min-h-[35px] items-center gap-3 max-md:min-h-11">
       <span className={`min-w-0 flex-1 truncate ${isMissing ? "text-muted" : "font-semibold"}`}>

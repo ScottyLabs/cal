@@ -76,6 +76,14 @@ def unauthorize_google():
         abort(502, "Could not disconnect Google")
 
 
+@google_bp.delete("/google/session")
+@public
+def leave():
+    """At sign-out, so that whoever uses this browser next does not have the access. The grant itself stays, for the other devices of the person."""
+    session.clear()
+    return "", 204
+
+
 @google_bp.get("/google/oauth/callback")
 @public
 def oauth2callback():

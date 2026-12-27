@@ -8,10 +8,23 @@ const config = {
   // Kennel deploys this as a systemd service from a read-only Nix store path.
   // Standalone output traces the exact dependency set into a self-contained server, instead of shipping the whole node_modules tree.
   output: "standalone",
+  poweredByHeader: false,
   outputFileTracingIncludes: {
     "/events/\\[id\\]/poster": ["./src/app/fonts/Archivo-Poster.ttf"],
     "/places/\\[code\\]/map.png": ["./src/app/fonts/Archivo-Poster.ttf"],
   },
+  // What each page may load is in src/server/policy.ts.
+  headers: async () => [
+    {
+      source: "/:path*",
+      headers: [
+        { key: "X-Content-Type-Options", value: "nosniff" },
+        { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+        { key: "Strict-Transport-Security", value: "max-age=31536000" },
+        { key: "X-Frame-Options", value: "DENY" },
+      ],
+    },
+  ],
   // Links from before the calendar had its three lists, and from before a page was managed in its place.
   redirects: async () => [
     {

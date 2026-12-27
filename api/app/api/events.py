@@ -30,7 +30,7 @@ from app.models.event_page import (
     find_date,
     second_to_dict,
 )
-from app.models.goes_on import ONLY_HERE, family, find_next
+from app.models.goes_on import ONLY_HERE, family, find_next, whole_series
 from app.models.going import anyone_goes, day_key, day_of, load_answers
 from app.models.limits import count_action, count_message
 from app.models.models import (
@@ -487,6 +487,10 @@ def _change_all(db, event: Event, fields: dict[str, Any], data: dict) -> None:
         move_to_clock(db, event, fields["event_timezone"])
     for name, value in fields.items():
         setattr(event, name, value)
+    if "is_listed" in fields:
+        # Whoever hides it means all of its dates, and one link is for all of them.
+        for other in whole_series(db, event):
+            other.is_listed, other.link_key = event.is_listed, event.link_key
     if event.end_datetime < event.start_datetime:
         abort(400, "end_datetime is before start_datetime")
     _check_signup(event)

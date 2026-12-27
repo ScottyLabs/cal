@@ -92,9 +92,7 @@ function Said({ change, update: { host, date } }: { change: Change; update: Upda
       );
     case "cohost":
       return (
-        <span className="block">
-          {change.by} now hosts this too, and can see your name and email
-        </span>
+        <span className="block">{change.by} is now a co-host, and can see your name and email</span>
       );
     case "host":
       return (

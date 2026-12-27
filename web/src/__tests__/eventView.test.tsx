@@ -42,6 +42,8 @@ const page: EventPage = {
   cohost: null,
   asked: null,
   source_url: null,
+  has_meeting: false,
+  meeting_url: null,
   is_linked: false,
   all_day: false,
   timezone: "America/New_York",

@@ -224,3 +224,13 @@ def test_all_day_event_has_dates_not_times():
     assert body["start"]["date"] == "2027-04-01"
     assert body["end"]["date"] == "2027-04-03"  # Google's end date is exclusive
     assert body["recurrence"] is None
+
+
+def test_signing_out_takes_the_access_from_the_browser(client, world, bearer, google):
+    headers = bearer(**ALICE)
+    _connect(client, headers)
+    assert client.delete("/api/google/session").status_code == 204
+    assert client.get_cookie("session") is None
+    assert not _authorized(client, headers)
+    # It stays connected on their other devices.
+    assert google.grant_alive

@@ -40,6 +40,7 @@ it("gives a page on a phone everything the bottom of the sidebar has", async () 
     "light",
     "dark",
     "Sign out",
+    "Delete account",
   ]);
 });
 
@@ -57,6 +58,7 @@ it("has the schedules and the theme in the sidebar of a wide screen, once", asyn
     "Campus screen",
     "Send feedback",
     "Sign out",
+    "Delete account",
   ]);
 });
 
