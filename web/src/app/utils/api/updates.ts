@@ -14,8 +14,10 @@ export type Change = { quote?: string } & (
     }
   /** With so many more of its dates, or `events` of the same host. */
   | { kind: "canceled"; more: number; events?: boolean }
-  /** Got a spot, or lost it. */
-  | { kind: "in" | "waiting" }
+  /** Got a spot, or lost it. `held`: they were one of its hosts until now, who need none. */
+  | { kind: "in" | "waiting"; held?: boolean }
+  /** An event they run is not where it came from any more, a `site` or else a linked calendar. It is still on here. */
+  | { kind: "gone"; site: string | null }
   /** `by` chose a time for an event that had none. */
   | { kind: "time"; by: string }
   | { kind: "message"; by: string }

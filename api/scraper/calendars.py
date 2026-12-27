@@ -73,7 +73,7 @@ def parse(text: str) -> ical.Feed:
     for entry in feed.entries:
         fields = entry.fields
         # Without a place it is a note to the reader, like a month of prizes.
-        if (
+        if not entry.is_canceled and (
             not fields["location"]
             or _NOT_HERE.search(fields["location"])
             or not is_event(
@@ -113,6 +113,8 @@ def save(name: str, db: Session, run: AgentRun, feed: ical.Feed) -> None:
                     ),
                 },
                 entry.repeats,
+                entry.is_canceled,
+                entry.canceled,
             )
             for entry in feed.entries
         ],

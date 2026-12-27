@@ -72,10 +72,10 @@ def test_departments_are_read_without_what_is_for_staff(feed, title, audience, i
     assert ("Physics Department" in hosts) == is_read
 
 
-def test_canceled_events_are_left_out(feed):
-    before = len(parse([feed]).posts)
+def test_canceled_events_are_known(feed):
     change(feed, OPERA, is_canceled=1)
-    assert len(parse([feed]).posts) == before - 1
+    [opera] = [post for post in parse([feed]).posts if post.is_canceled]
+    assert opera.url.endswith(str(OPERA)) or str(OPERA) in opera.url
 
 
 def test_all_pages_are_read(mocker, feed):

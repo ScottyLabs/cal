@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 from app.models.models import AgentRun, Event, Organization
 from app.services.save_events import Listing, ensure_categories, identity, sync
 from app.utils.date import DEFAULT_TZ, infer_semester_from_datetime
-from app.utils.text import clean
+from app.utils.text import clean, is_called_off
 from scraper.rank import TARTANCONNECT, rank
 from scraper.tartanconnect_groups import (
     BASE_URL,
@@ -59,6 +59,7 @@ class Post(NamedTuple):
     location: str
     description: str | None
     tags: list[str]
+    is_canceled: bool = False
 
     @property
     def url(self) -> str:
@@ -99,7 +100,11 @@ def parse_feed(text: str) -> Feed:
     posts = {post.id: post for post in found}.values()
     odd_urls = {event_url(id) for one in odd for id in _ID.findall(str(one.get("URL")))}
     return Feed(
-        [post for post in posts if is_event(post.title, post.start, post.end)],
+        [
+            post
+            for post in posts
+            if post.is_canceled or is_event(post.title, post.start, post.end)
+        ],
         {post.url for post in posts} | odd_urls,
         odd_urls,
         max(one["DTSTAMP"].dt for one in components if "DTSTAMP" in one),
@@ -117,6 +122,8 @@ def _post(component: Any) -> Post:
         # The page of the event follows, which the website links itself.
         description=clean(str(component["DESCRIPTION"]).rpartition("---\n")[0]),
         tags=parse_tags(component),
+        is_canceled=str(component.get("STATUS")).upper() == "CANCELLED"
+        or is_called_off(str(component["SUMMARY"])),
     )
 
 
@@ -261,9 +268,9 @@ def ensure_hosts(db: Session, names: set[str], groups: list[dict]) -> dict[str, 
 def build(
     posts: list[Post], org_ids: dict[str, int], categories: dict[int, int]
 ) -> list[Listing]:
-    """An event for each post. Of the same event posted twice, the first post is taken."""
+    """An event for each post. Of the same event posted twice, the first post is taken that is not canceled."""
     listings = {}
-    for post in sorted(posts, key=lambda post: int(post.id)):
+    for post in sorted(posts, key=lambda post: (post.is_canceled, int(post.id))):
         org_id = org_ids[post.group]
         listing = Listing(
             {
@@ -280,7 +287,8 @@ def build(
                 "audience": audience_of(post.tags),
                 "topics": topics_of(post.tags),
                 "source_url": post.url,
-            }
+            },
+            is_canceled=post.is_canceled,
         )
         listings.setdefault(identity(listing.event), listing)
     return list(listings.values())

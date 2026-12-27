@@ -80,7 +80,14 @@ function Said({ change, update: { host, date } }: { change: Change; update: Upda
     case "waiting":
       return (
         <span className="block">
-          <Strong>You're on the waitlist.</Strong> The number of spots was reduced
+          <Strong>You're on the waitlist.</Strong>{" "}
+          {change.held ? "You no longer manage this event" : "The number of spots was reduced"}
+        </span>
+      );
+    case "gone":
+      return (
+        <span className="block">
+          No longer {change.site ? `on ${change.site}` : "in your linked calendar"}
         </span>
       );
     case "time":

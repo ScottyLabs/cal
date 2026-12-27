@@ -2,10 +2,11 @@
 
 import logging
 from collections import Counter
-from collections.abc import Generator, Iterable
+from collections.abc import Collection, Generator, Iterable
 from contextlib import contextmanager
 from datetime import date, datetime, timedelta, timezone
 from typing import Any, NamedTuple
+from urllib.parse import urlsplit
 
 from sqlalchemy import ColumnElement, exists, select, tuple_
 from sqlalchemy import update as update_
@@ -38,7 +39,7 @@ from app.models.update import same_place
 from app.models.user import get_user_by_email, name_of
 from app.services.email import is_on
 from app.services.event_emails import forget_confirmations
-from app.utils.auth import ANDREW_DOMAIN, ORG_ROLES
+from app.utils.auth import ANDREW_DOMAIN, ORG_ROLES, is_run_by_admin
 
 log = logging.getLogger(__name__)
 
@@ -53,12 +54,17 @@ def _add(
     kind: str,
     user_ids: Iterable[int],
     hold: timedelta = timedelta(0),
+    by_email: bool = True,
     **columns: Any,
 ) -> None:
     ready_at = datetime.now(timezone.utc) + hold
     db.add_all(
         Update(
-            kind=kind, user_id=user_id, ready_at=ready_at, by_email=is_on(), **columns
+            kind=kind,
+            user_id=user_id,
+            ready_at=ready_at,
+            by_email=by_email and is_on(),
+            **columns,
         )
         for user_id in user_ids
     )
@@ -119,8 +125,14 @@ def load_lines(db: Session, events: Iterable[Event]) -> Lines:
     }
 
 
-def tell_line(db: Session, before: Lines, after: Lines, by: User) -> None:
-    """Whoever got or lost a spot, on each date that they signed up for. Who goes every time hears of the next one."""
+def tell_line(
+    db: Session,
+    before: Lines,
+    after: Lines,
+    by: User,
+    held: Collection[tuple[int, int]] = (),
+) -> None:
+    """Whoever got or lost a spot, on each date that they signed up for. Who goes every time hears of the next one. `held`: (event id, user id) of those who were its hosts until now, and hear it when they have to wait."""
     every_time = {
         (event_id, user_id)
         for user_id, event_id in db.execute(
@@ -129,24 +141,26 @@ def tell_line(db: Session, before: Lines, after: Lines, by: User) -> None:
             )
         )
     }
-    found: dict[tuple[int, int, datetime | None], tuple[str, datetime]] = {}
+    found: dict[tuple[int, int, datetime | None], tuple[str, datetime, dict]] = {}
     for at, (shown, people, spots) in after.items():
         if at not in before:
             continue
         _, were, had = before[at]
         was_in, is_in = set(were[:had]), set(people[:spots])
         for id_ in people:
+            was_host = (shown.event_id, id_) in held
             same = id_ not in were or (id_ in was_in) == (id_ in is_in)
-            if same or id_ == by.id:
+            knows = id_ in is_in if was_host else same or id_ == by.id
+            if knows:
                 continue
             kind = "in" if id_ in is_in else "waiting"
             start = shown.start_datetime
             is_each = (shown.event_id, id_) in every_time
             about = (shown.event_id, id_, None if is_each else start)
-            found.setdefault(about, (kind, start))
+            found.setdefault(about, (kind, start, {"held": True} if was_host else {}))
     if not found:
         return
-    held = {
+    unseen = {
         (update.event_id, update.user_id, update.start_datetime): update
         for update in _unseen(
             db,
@@ -154,13 +168,20 @@ def tell_line(db: Session, before: Lines, after: Lines, by: User) -> None:
             tuple_(Update.event_id, Update.user_id).in_({key[:2] for key in found}),
         )
     }
-    for (event_id, user_id, _), (kind, start) in found.items():
-        last = held.get((event_id, user_id, start))
+    for (event_id, user_id, _), (kind, start, facts) in found.items():
+        last = unseen.get((event_id, user_id, start))
         if last:
             db.delete(last)
         # Whoever never heard of the last change knows nothing that this one changes.
         if not last or last.emailed_at:
-            _add(db, kind, [user_id], event_id=event_id, start_datetime=start)
+            _add(
+                db,
+                kind,
+                [user_id],
+                event_id=event_id,
+                start_datetime=start,
+                facts=facts,
+            )
 
 
 def tell_spots(db: Session, event: Event, had: int | None, by: User) -> None:
@@ -172,7 +193,7 @@ def tell_spots(db: Session, event: Event, had: int | None, by: User) -> None:
 
 @contextmanager
 def lines_move(db: Session, which: ColumnElement[bool], by: User) -> Generator[None]:
-    """Around a change of who holds these events or who is there at all, because who holds one is not in line. Whoever gets a spot by it hears of that, and whoever stops to hold one is last in line."""
+    """Around a change of who holds these events or who is there at all, because who holds one is not in line. Whoever gets a spot by it hears of that, and whoever stops to hold one is last in line, and hears it if they have to wait."""
     is_coming = exists().where(
         EventOccurrence.event_id == Event.id,
         EventOccurrence.start_datetime > datetime.now(timezone.utc),
@@ -202,7 +223,8 @@ def lines_move(db: Session, which: ColumnElement[bool], by: User) -> Generator[N
             .values({since: now}),
             execution_options={"synchronize_session": False},
         )
-    tell_line(db, before, load_lines(db, db.scalars(left)) if new else after, by)
+    after = load_lines(db, db.scalars(left)) if new else after
+    tell_line(db, before, after, by, held=new)
 
 
 def forget(db: Session, event: Event, day: date | None, user_id: int) -> None:
@@ -362,6 +384,40 @@ def _tell_moved(
 
 def _before(move: Move) -> dict:
     return {"was": move.was.isoformat(), "was_place": move.was_place}
+
+
+def tell_called_off(db: Session, canceled: list[Cancellation]) -> None:
+    """Of events whose source says so itself. That is no mistake, however many there are, as on a day with snow."""
+    tell_canceled(db, _not_listed_again(db, canceled), None, None)
+
+
+def tell_gone(db: Session, parts: list[Event]) -> bool:
+    """Everyone who runs an event that its source no longer has. It stays here, so they may have to cancel it. False if nobody runs it. `parts`: all series that it is by now. Call it while the first one still says where it is from."""
+    event = parts[0]
+    people = db.scalars(
+        select(User.id)
+        .join(Admin, Admin.user_id == User.id)
+        .join(Event, is_run_by_admin())
+        .where(Event.id == event.id, User.oidc_sub.is_not(None))
+        .distinct()
+    ).all()
+    if people and (coming := dates_to_come(db, [part.id for part in parts])):
+        site = None if event.calendar_source_id else site_of(event.source_url or "")
+        _add(
+            db,
+            "gone",
+            people,
+            by_email=False,
+            event_id=coming[0].event_id,
+            facts={"site": site},
+        )
+    return bool(people)
+
+
+def site_of(url: str) -> str:
+    """ "TartanConnect" or "events.cmu.edu"."""
+    host = urlsplit(url).hostname or "another site"
+    return "TartanConnect" if host.startswith("tartanconnect.") else host
 
 
 def tell_taken_down(

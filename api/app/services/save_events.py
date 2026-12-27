@@ -22,10 +22,12 @@ from app.models.enums import FrequencyType
 from app.models.event_occurrence import (
     Changes,
     build_occurrences,
+    dates_in_rule,
     move_to_clock,
     occurrences_of,
 )
-from app.models.goes_on import RUN_HERE, go_on_as, hand_over
+from app.models.goes_on import RUN_HERE, go_on_as, hand_over, split_here
+from app.models.going import day_of
 from app.models.models import (
     AgentRun,
     Category,
@@ -40,7 +42,7 @@ from app.models.models import (
     UserSavedEvent,
 )
 from app.services.place_in_text import UNKNOWN, place_in_text
-from app.services.updates import tell_changes
+from app.services.updates import tell_called_off, tell_changes, tell_gone
 
 log = logging.getLogger(__name__)
 
@@ -95,6 +97,9 @@ class Listing:
 
     fields: dict
     repeats: Repeats | None = None
+    # Its source says that it does not happen, or that these dates of it do not. That is more than not listing them.
+    is_canceled: bool = False
+    canceled: frozenset[datetime] = frozenset()
 
     def __post_init__(self):
         text = self.fields["title"], self.fields.get("description")
@@ -117,6 +122,22 @@ FROM_SOURCE = (
 def _is_ours(event: Event) -> bool:
     """Whether people here made something of it that its source knows nothing of."""
     return not event.is_class and bool(event.user_edited or event.guest_list)
+
+
+def _leave_out(
+    db: Session, event: Event, canceled: frozenset[datetime], now: datetime
+) -> bool:
+    """Takes these dates out of an event with a rule of its own, by their day, because it can have another time here."""
+    if not event.recurrence_rules:
+        return False
+    zone = event.event_timezone
+    days = {day_of(start, zone) for start in canceled}
+    starts = [
+        start for start, _ in dates_in_rule(event, now) if day_of(start, zone) in days
+    ]
+    [rule] = event.recurrence_rules
+    db.add_all(RecurrenceExdate(rrule_id=rule.id, exdate=start) for start in starts)
+    return bool(starts)
 
 
 def identity(event: Event) -> tuple:
@@ -170,9 +191,11 @@ def sync(
 
     The scraper has a `run`, and leaves alone what it did not add.
 
-    What a manager made of an event stays as it is. When its source no longer has it, it is one of CMU Cal alone, and so is one that people sign up for here.
+    What a manager made of an event stays as it is. When its source no longer has it, it is one of CMU Cal alone, and so is one that people sign up for here, as long as someone runs it: they are told. What the source says is canceled is canceled here too, whatever was made of it.
     """
     listed = [listing.event for listing in listings]
+    off = [listing for listing in listings if listing.is_canceled]
+    listings = [listing for listing in listings if not listing.is_canceled]
     stored = db.scalars(
         select(Event)
         .options(
@@ -202,6 +225,16 @@ def sync(
         row for row in stored if row.id in ids and (row.agent_run_id or not run)
     ]
     matched = match(listings, imported, keys)
+    left = [row for row in imported if row not in set(matched.values())]
+    called_off = set(match(off, left, keys).values())
+    # A series there, of which a host made one date here.
+    called_off |= {
+        row
+        for listing, row in matched.items()
+        if row.user_edited and not row.recurrence_rules and listing.canceled
+        if day_of(row.start_datetime, row.event_timezone)
+        in {day_of(start, row.event_timezone) for start in listing.canceled}
+    }
     doubled = {}
     if rank:
         run_here = set(db.scalars(select(Event.id).where(source, RUN_HERE)))
@@ -223,7 +256,7 @@ def sync(
     gone = [
         row
         for row in imported
-        if row not in found
+        if row not in found | called_off
         and (whole or row.start_datetime > now or no_event(row))
         and (row in doubled or not unsure(row))
     ]
@@ -241,9 +274,25 @@ def sync(
         )
         gone = []
     for row in [row for row in gone if row not in doubled and _is_ours(row)]:
-        for name in FROM_SOURCE:
-            setattr(row, name, None)
-        gone.remove(row)
+        if tell_gone(db, [row, *split_here(db, row)]):
+            for name in FROM_SOURCE:
+                setattr(row, name, None)
+            gone.remove(row)
+    for row in list(called_off):
+        called_off |= set(split_here(db, row))
+    gone += [
+        row
+        for row in called_off
+        if whole or row.recurrence_rules or row.end_datetime > now
+    ]
+    # An event that was edited here still has its own rule.
+    fewer = [
+        part
+        for listing, row in matched.items()
+        if listing.canceled and row.user_edited
+        for part in (row, *split_here(db, row))
+        if _leave_out(db, part, listing.canceled, now)
+    ]
 
     # No page that is read makes an event stop repeating, so such a rule is a manager's too.
     ours = {
@@ -280,7 +329,7 @@ def sync(
             row.id
             for row in gone
             if row not in doubled
-            and (whole or row.start_datetime > now)
+            and (whole or row.start_datetime > now or row in called_off)
             and not quiet(row)
         ],
     )
@@ -341,10 +390,13 @@ def sync(
     followed = {date.event_id for date in class_dates}
     build = [
         event.id
-        for event in [*changed, *(n.event for n in new)]
+        for event in [*changed, *(n.event for n in new), *fewer]
         if not event.is_class or event.id in followed
     ]
-    changes = Changes([], [row for row in canceled if row.event_id not in classes])
+    off_ids = {row.id for row in called_off}
+    tell_called_off(db, [row for row in canceled if row.event_id in off_ids])
+    canceled = [row for row in canceled if row.event_id not in classes | off_ids]
+    changes = Changes([], canceled)
     for i in range(0, len(build), BATCH):
         moves, dropped = build_occurrences(
             db, build[i : i + BATCH], class_dates=class_dates

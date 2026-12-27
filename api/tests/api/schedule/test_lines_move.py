@@ -69,3 +69,4 @@ def test_whoever_stops_to_hold_it_is_last_in_line(
     later()
     assert line(event_id) == ([0, 1], [2])
     assert kinds(A) == kinds(B) == []
+    assert kinds(C) == [["waiting"]]

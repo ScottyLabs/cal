@@ -158,6 +158,27 @@ def test_an_event_is_gone_when_two_feeds_lack_it(db, run, stored):
     assert ids() == {link(1), link(4)}
 
 
+@pytest.mark.parametrize("is_canceled", [True, False])
+def test_an_edited_event_that_is_canceled_or_gone(
+    db, run, stored, go, user_factory, admin_factory, is_canceled
+):
+    other = listing(2, title="Social")
+    run(listing(1), other)
+    event = stored(1)
+    event.user_edited, event.title = [1], "Open practice"
+    host = user_factory(oidc_sub="host")
+    admin_factory(user=host, org=event.org)
+    id = go(event)
+    for made in (1, 2):
+        canceled = [listing(1)._replace(is_canceled=True)] if is_canceled else []
+        run(other, *canceled, made=made)
+    [update] = db.query(Update)
+    assert update.kind == ("canceled" if is_canceled else "gone")
+    assert db.query(Event).filter_by(id=id).count() == (not is_canceled)
+    if not is_canceled:
+        assert (update.user_id, update.facts) == (host.id, {"site": "TartanConnect"})
+
+
 def test_an_event_that_cannot_be_read_stays(db, run, stored):
     run(listing(1), listing(2, title="Social"))
     for made in (1, 2):

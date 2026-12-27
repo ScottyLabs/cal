@@ -27,7 +27,7 @@ from app.services.public_page import (
 )
 from app.services.save_events import Change, Listing, Repeats, in_order, sync
 from app.utils.date import DEFAULT_TZ, TIMEZONES, infer_semester_from_datetime
-from app.utils.text import clean, meeting_link, without_meeting
+from app.utils.text import clean, is_called_off, meeting_link, without_meeting
 
 log = logging.getLogger(__name__)
 
@@ -61,6 +61,9 @@ class Entry(NamedTuple):
     repeats: Repeats | None
     # Its page, if it has one.
     url: str = ""
+    # The calendar says that it does not happen, or that these dates of it do not.
+    is_canceled: bool = False
+    canceled: frozenset[datetime] = frozenset()
 
 
 class Feed(NamedTuple):
@@ -187,12 +190,16 @@ def _dates(component: Component, key: str, zone: ZoneInfo) -> frozenset[datetime
 
 
 def _is_cancelled(component: Component) -> bool:
-    return _text(component, "STATUS").upper() == "CANCELLED"
+    is_marked = _text(component, "STATUS").upper() == "CANCELLED"
+    return is_marked or is_called_off(_text(component, "SUMMARY"))
 
 
 def _read_event(uid: str, components: list[Component], zone: ZoneInfo) -> Entry | None:
     """An event is one component, and one more for each date of it that was changed."""
-    bases = [c for c in components if "RECURRENCE-ID" not in c and not _is_cancelled(c)]
+    bases = [c for c in components if "RECURRENCE-ID" not in c]
+    is_canceled = bool(bases) and all(map(_is_cancelled, bases))
+    if not is_canceled:
+        bases = [c for c in bases if not _is_cancelled(c)]
     if not bases or _text(bases[0], "CLASS").upper() in ("PRIVATE", "CONFIDENTIAL"):
         return None
     base = next((c for c in bases if "RRULE" in c), bases[0])
@@ -215,7 +222,10 @@ def _read_event(uid: str, components: list[Component], zone: ZoneInfo) -> Entry 
     }
     changed = [c for c in components if "RECURRENCE-ID" in c]
     repeats = _read_repeats(base, changed, start, zone)
-    return Entry(uid, fields, repeats, _text(base, "URL"))
+    canceled = frozenset(
+        _at(_value(c, "RECURRENCE-ID"), zone) for c in changed if _is_cancelled(c)
+    )
+    return Entry(uid, fields, repeats, _text(base, "URL"), is_canceled, canceled)
 
 
 def _read_repeats(
@@ -321,13 +331,13 @@ def _is_over(entry: Entry) -> bool:
 def preview(feed: Feed) -> dict:
     """What linking it would add: events, those left out as too old, and a few titles, latest first."""
     latest = sorted(
-        (entry.fields for entry in feed.entries),
+        (entry.fields for entry in feed.entries if not entry.is_canceled),
         key=lambda fields: fields["start_datetime"],
         reverse=True,
     )
     return {
         "name": feed.name,
-        "events": len(feed.entries),
+        "events": len(latest),
         "too_old": len(feed.too_old),
         "unreadable": len(feed.unreadable),
         "lines": feed.lines,
@@ -371,6 +381,8 @@ def save(db: Session, source: CalendarSource, feed: Feed) -> None:
                     ),
                 },
                 entry.repeats,
+                entry.is_canceled,
+                entry.canceled,
             )
             for entry in feed.entries
         ],

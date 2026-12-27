@@ -139,7 +139,7 @@ def _follow_people(
 
     for event in events:
         old, new = before[event.id], rows[event.id]
-        if not old or not new:
+        if not old:
             continue
         zone = event.event_timezone
         pairs = _pair(old, new, zone, known)
@@ -178,7 +178,8 @@ def _follow_people(
                 Cancellation.event_id == event.id,
                 Cancellation.start_datetime.in_(again),
             ).delete(synchronize_session=False)
-        _move_answers(db, event, old, new, pairs, answers[event.id])
+        if new:
+            _move_answers(db, event, old, new, pairs, answers[event.id])
     db.flush()
     return changes
 

@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 from app.models.models import AgentRun, Event, Organization
 from app.services.save_events import Listing, ensure_categories, identity, sync
 from app.utils.date import DEFAULT_TZ, infer_semester_from_datetime
-from app.utils.text import clean
+from app.utils.text import clean, is_called_off
 from scraper.rank import UNIVERSITY, rank
 from scraper.sasc import sasc, text_lines
 from scraper.text import read_each, tidy_place
@@ -71,6 +71,7 @@ class Post(NamedTuple):
     location: str
     description: str | None
     url: str
+    is_canceled: bool = False
 
 
 class Feed(NamedTuple):
@@ -117,7 +118,7 @@ def _host(event: dict) -> str:
 def _is_wanted(event: dict) -> bool:
     host = _host(event)
     # All day is a holiday or an exhibition.
-    if event["is_canceled"] or event["is_all_day"]:
+    if event["is_all_day"]:
         return False
     if host == SASC:
         return True
@@ -149,6 +150,8 @@ def _post(event: dict) -> Post:
         location=tidy_place(location.replace("\n", " ")),
         description=clean(description),
         url=event["url"],
+        is_canceled=bool(event["is_canceled"])
+        or is_called_off(html_text(event["title"])),
     )
 
 
@@ -229,7 +232,8 @@ def build(
     posts: list[Post], org_ids: dict[str, int], categories: dict[int, int]
 ) -> list[Listing]:
     listings = {}
-    for post in posts:
+    # Of two that are the same the last one is taken, and one that is on before one that is not.
+    for post in sorted(posts, key=lambda post: not post.is_canceled):
         org_id = org_ids[post.host]
         listing = Listing(
             {
@@ -245,7 +249,8 @@ def build(
                 "description": post.description,
                 "topics": [TOPICS[post.host]] if post.host in TOPICS else [],
                 "source_url": post.url,
-            }
+            },
+            is_canceled=post.is_canceled,
         )
         listings[identity(listing.event)] = listing
     return list(listings.values())

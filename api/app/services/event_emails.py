@@ -265,7 +265,10 @@ def _letter(db: Session, news: News, buildings: list[Place]) -> Letter:
     if kind == "moved":
         return _moved(shown, facts, before >= 0, buildings)
     if kind == "waiting":
-        letter = _waiting(shown, before, "The number of spots was reduced. ")
+        why = "The number of spots was reduced. "
+        if facts.get("held"):
+            why = "You no longer manage this event. "
+        letter = _waiting(shown, before, why)
     else:
         if kind == "time":
             letter = _time(shown, facts)

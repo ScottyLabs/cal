@@ -15,6 +15,18 @@ _MEETING_OR_ADDRESS = rf"{_MEETING}|\S+@\S+\.\w+"
 _WRAPPED = re.compile(r"(?<=[^\n]{55}[^\s.!?:;])\n(?=[a-z])")
 
 
+# "CANCELED: Game Night", "[Cancelled] Game Night" or "Game Night (canceled)", and not "Canceled Plans Night".
+_CALLED_OFF = re.compile(
+    r"^\W*cancell?ed\s*([:!\])*|\u2013\u2014-]|$)|[(\[*-]\s*cancell?ed\W*$",
+    re.IGNORECASE,
+)
+
+
+def is_called_off(title: str) -> bool:
+    """What people write into the title when their calendar has no other way to say it."""
+    return bool(_CALLED_OFF.search(title))
+
+
 def fix_encoding(text: str) -> str:
     """TartanConnect stores some text as UTF-8 read as Windows-1252."""
     try:
