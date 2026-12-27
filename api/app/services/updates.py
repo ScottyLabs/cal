@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 from app.models.event_occurrence import Changes, Move
 from app.models.event_page import find_date
 from app.models.going import (
+    EVERY_TIME,
     day_key,
     day_of,
     load_answers,
@@ -125,8 +126,16 @@ def load_lines(db: Session, events: Iterable[Event]) -> Lines:
 
 
 def tell_line(db: Session, before: Lines, after: Lines, by: User) -> None:
-    """Whoever got or lost a spot. Who goes every time hears about one date at a time."""
-    found: dict[tuple[int, int], tuple[str, datetime]] = {}
+    """Whoever got or lost a spot, on each date that they signed up for. Who goes every time hears of the next one."""
+    every_time = {
+        (event_id, user_id)
+        for user_id, event_id in db.execute(
+            select(EVERY_TIME.c.user_id, EVERY_TIME.c.event_id).where(
+                EVERY_TIME.c.event_id.in_({event_id for event_id, _ in after})
+            )
+        )
+    }
+    found: dict[tuple[int, int, datetime | None], tuple[str, datetime]] = {}
     for at, (shown, people, spots) in after.items():
         if at not in before:
             continue
@@ -140,7 +149,10 @@ def tell_line(db: Session, before: Lines, after: Lines, by: User) -> None:
             # Who holds an event under their own name is there anyway.
             if own_host_name(id_) not in own:
                 kind = "in" if id_ in is_in else "waiting"
-                found.setdefault((shown.event_id, id_), (kind, shown.start_datetime))
+                start = shown.start_datetime
+                is_each = (shown.event_id, id_) in every_time
+                about = (shown.event_id, id_, None if is_each else start)
+                found.setdefault(about, (kind, start))
     if not found:
         return
     held = {
@@ -148,10 +160,10 @@ def tell_line(db: Session, before: Lines, after: Lines, by: User) -> None:
         for update in _unseen(
             db,
             Update.kind.in_(("in", "waiting")),
-            tuple_(Update.event_id, Update.user_id).in_(found),
+            tuple_(Update.event_id, Update.user_id).in_({key[:2] for key in found}),
         )
     }
-    for (event_id, user_id), (kind, start) in found.items():
+    for (event_id, user_id, _), (kind, start) in found.items():
         last = held.get((event_id, user_id, start))
         if last:
             db.delete(last)

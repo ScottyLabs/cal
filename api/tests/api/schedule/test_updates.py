@@ -129,6 +129,19 @@ def test_a_spot_that_is_lost_again_before_they_heard_is_nothing(
     assert kinds(B) == [["waiting"]]
 
 
+def test_a_spot_is_told_for_every_date_that_someone_signed_up_for(
+    hosted, sign_up, edit, look
+):
+    event_id = hosted(guest_list=True, spots=2, weekly=True)
+    days = [SOON + WEEK, SOON + 3 * WEEK]
+    for day in days:
+        sign_up(event_id, A, B, day=day)
+    edit(event_id, spots=1)
+    assert [row["date"]["day"] for row in look(B)["updates"]] == [
+        day.isoformat() for day in days
+    ]
+
+
 def test_what_was_seen_is_gone_the_next_time(hosted, go, edit, look, kinds, see, later):
     event_id = hosted()
     go(A, event_id)
