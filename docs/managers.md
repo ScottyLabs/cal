@@ -25,7 +25,7 @@ Course staff get access the same way, from the page of the course. Then select *
 
 ## Share the work
 
-Under **People**, add others by their Andrew ID. A **manager** can edit events and linked calendars. An **admin** can also add people and delete the page. Before you graduate, make the next president an admin.
+Under **People**, add others by their Andrew ID. A **manager** can edit events and linked calendars. An **admin** can also add people, and delete the page of a club that was added here. Courses and clubs from TartanConnect stay. Before you graduate, make the next president an admin.
 
 ## Fix something
 

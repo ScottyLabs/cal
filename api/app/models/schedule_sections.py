@@ -14,7 +14,7 @@ from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
 
 from sqlalchemy import func, select
-from sqlalchemy.orm import selectinload
+from sqlalchemy.orm import joinedload
 
 from app.models.models import Course, Event, RecurrenceRule, Schedule
 
@@ -88,16 +88,18 @@ class Section:
         }
 
 
+# {org id: its events, soonest first}
+Events = dict[int, list[Event]]
 # {semester: its sections}
 Terms = dict[str, list[Section]]
 
 
-def class_events(db, org_ids) -> list[Event]:
-    """Every class meeting of these courses, in every section."""
+def class_events(db, org_ids, sources=(SOC_SOURCE_URL,)) -> list[Event]:
+    """Every class meeting of these courses, in every section. With CLASS_SOURCES also their final exams, see split_exams."""
     return (
         db.query(Event)
-        .filter(Event.org_id.in_(org_ids), Event.source_url == SOC_SOURCE_URL)
-        .options(selectinload(Event.recurrence_rules))
+        .filter(Event.org_id.in_(org_ids), Event.source_url.in_(sources))
+        .options(joinedload(Event.recurrence_rules))
         .order_by(Event.start_datetime, Event.id)
         .all()
     )
@@ -139,6 +141,15 @@ def final_exams(db, org_ids) -> dict[int, list[Event]]:
     ):
         exams[event.org_id].append(event)
     return exams
+
+
+def split_exams(events: Iterable[Event]) -> tuple[Events, Events]:
+    """The classes and the final exams, by org id."""
+    classes, exams = defaultdict(list), defaultdict(list)
+    for event in events:
+        is_exam = event.source_url == EXAMS_URL
+        (exams if is_exam else classes)[event.org_id].append(event)
+    return classes, exams
 
 
 def untimed_sections(db, org_ids) -> dict[int, dict]:
@@ -283,18 +294,17 @@ def pick_section(sections: list[Section], picked: list[str], name: str) -> list[
 
 def schedule_sections(db, schedule: Schedule) -> tuple[set[int], dict[int, list]]:
     """The events of the sections chosen in a schedule, with their final exams, and the sections to choose from by org id."""
-    by_org: dict[int, list[Event]] = {
-        link.org_id: [] for link in schedule.schedule_orgs
+    org_ids = [link.org_id for link in schedule.schedule_orgs]
+    classes, exams = split_exams(class_events(db, org_ids, CLASS_SOURCES))
+    untimed = {
+        course.org_id: course.untimed
+        for link in schedule.schedule_orgs
+        for course in link.org.courses
     }
-    for event in class_events(db, by_org):
-        by_org[event.org_id].append(event)
-
-    untimed = untimed_sections(db, by_org)
-    exams = final_exams(db, by_org)
     chosen_ids = set()
     terms_by_org = {}
     for link in schedule.schedule_orgs:
-        terms = group_sections(by_org[link.org_id], untimed.get(link.org_id))
+        terms = group_sections(classes[link.org_id], untimed.get(link.org_id))
         choices = resolve_choices(terms, link.sections)
         chosen_ids |= event_ids(choices, exams[link.org_id])
         terms_by_org[link.org_id] = [

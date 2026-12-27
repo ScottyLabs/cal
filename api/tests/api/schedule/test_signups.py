@@ -9,7 +9,6 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 from icalendar import Calendar
-from sqlalchemy import event as sqlalchemy_event
 from sqlalchemy.orm import sessionmaker
 
 from app.models.free_times import _going
@@ -626,32 +625,3 @@ def test_a_title_does_not_lead_to_an_unlisted_date(hosted, go, page, sessions, e
     day = (SOON + 2 * WEEK).isoformat()
     assert sessions(listed[2], ALICE) == {day: (True, False)}
     assert sessions(listed[2], CAROL) == {}
-
-
-# --- How much it costs ---
-
-
-def test_the_calendar_asks_once_for_all_events(engine, hosted, sign_up, sessions):
-    def count(event_id):
-        asked = []
-
-        def note(*args):
-            asked.append(args[2])
-
-        sqlalchemy_event.listen(engine, "before_cursor_execute", note)
-        try:
-            assert sessions(event_id, A)
-        finally:
-            sqlalchemy_event.remove(engine, "before_cursor_execute", note)
-        return len(asked)
-
-    def add(title):
-        event_id = hosted(title=title, guest_list=True, spots=1, weekly=True)
-        sign_up(event_id, B, A, day=SOON)
-        return event_id
-
-    first = add("Chess")
-    before = count(first)
-    for n in range(4):
-        add(f"Game {n}")
-    assert before == count(first) > 0

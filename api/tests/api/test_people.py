@@ -57,7 +57,7 @@ def test_adding_someone_again_does_not_change_their_access(world, db, add):
         (["ok@andrew.cmu.edu", "x@gmail.com"], "Not a CMU email: x@gmail.com"),
         (["a@andrew.cmu.edu@andrew.cmu.edu"], "Not a CMU email: a@andrew.cmu.edu@"),
         ([" "], "No emails provided"),
-        ([5], "emails must be a list of addresses"),
+        ([5], "emails must be a list"),
     ],
 )
 def test_nobody_is_added_when_one_address_is_wrong(add, db, emails, error):

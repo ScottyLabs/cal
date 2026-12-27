@@ -61,6 +61,8 @@ def get_public(url: str) -> Page:
 
 
 def _address_of(host: str, port: int) -> str:
+    if port not in (80, 443):
+        raise Unreachable
     addresses = [found[4][0] for found in socket.getaddrinfo(host, port)]
     if not addresses or not all(ipaddress.ip_address(a).is_global for a in addresses):
         raise Unreachable

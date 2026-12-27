@@ -1,9 +1,10 @@
 from datetime import datetime, timezone
 
-from flask import Blueprint, g, jsonify, request
+from flask import Blueprint, g, jsonify
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
+from app.api.request import body
 from app.models.admin import create_admin, get_admin_by_org_and_user
 from app.models.category import get_or_create_categories
 from app.models.claim import runs_whole_org
@@ -52,9 +53,7 @@ def _taken(db, name: str):
 @claims_bp.post("/claims")
 def create_claim():
     """Asks to run a host: {"org_id", "note"}, or {"name", "kind": "club", "note"} for a club that is not here yet."""
-    data = request.get_json(silent=True)
-    if not isinstance(data, dict):
-        return _bad("Body must be a JSON object")
+    data = body()
     note = _text(data.get("note"), MAX_NOTE_LENGTH)
     if not note:
         return _bad(f"note must have 1 to {MAX_NOTE_LENGTH} characters")
@@ -128,8 +127,8 @@ def get_claims():
 @claims_bp.post("/claims/<int:claim_id>")
 def decide_claim(claim_id: int):
     """{"approve": bool}. Approving makes the person an admin of the whole host, who can add others, and creates it when it is new."""
-    data = request.get_json(silent=True)
-    if not isinstance(data, dict) or not isinstance(data.get("approve"), bool):
+    data = body()
+    if not isinstance(data.get("approve"), bool):
         return _bad("approve must be true or false")
 
     db = g.db

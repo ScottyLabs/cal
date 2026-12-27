@@ -6,8 +6,9 @@ from datetime import date, datetime, timedelta, timezone
 from typing import Any
 
 from flask import Blueprint, Response, abort, g, jsonify, request
-from sqlalchemy import or_, select
+from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import joinedload
 
 from app.api.request import body, day_arg, for_a_while, jpeg_body, message_of
 from app.models.cancellation import find_canceled, remember_canceled
@@ -26,7 +27,7 @@ from app.models.event_dates import (
     usual_start,
 )
 from app.models.event_occurrence import Changes, build_occurrences
-from app.models.event_page import event_page, find_date
+from app.models.event_page import all_dates, event_page, find_date
 from app.models.going import anyone_goes, day_of, load_answers
 from app.models.models import (
     CalendarSource,
@@ -52,6 +53,7 @@ from app.utils.auth import (
     can_edit_category,
     current_user,
     is_org_member,
+    is_site_admin,
     me,
     public,
     runs_category,
@@ -586,18 +588,18 @@ def get_picture(event_id: int, picture: str):
     return response
 
 
-def find_shown(db, event_id: int) -> Event:
-    """An event that is on the calendar: one from a calendar that was switched off is not."""
-    event = (
-        db.query(Event)
-        .outerjoin(CalendarSource, Event.calendar_source_id == CalendarSource.id)
-        .filter(
-            Event.id == event_id,
-            or_(Event.calendar_source_id.is_(None), CalendarSource.active),
-        )
-        .one_or_none()
+def find_shown(db, event_id: int) -> Event | None:
+    """An event with what its page needs, if there is one. One from a calendar that was switched off is not shown."""
+    event = db.get(
+        Event,
+        event_id,
+        options=[
+            joinedload(Event.org),
+            joinedload(Event.recurrence_rules),
+            joinedload(Event.calendar_source).load_only(CalendarSource.active),
+        ],
     )
-    if not event:
+    if event and event.calendar_source and not event.calendar_source.active:
         abort(404, "Event not found")
     return event
 
@@ -608,14 +610,14 @@ def get_event_page(event_id: int):
     """Everything the page of an event says, about its next date or the one on `day` (YYYY-MM-DD). When a host changed it from some date on, a link from before leads to the series that goes on. For a class section or a final exam, only its course: {"class_of": "15-122"}. For a date that was canceled, only that, see find_canceled."""
     db = g.db
     day = day_arg("day")
-    if not db.get(Event, event_id):
+    if not (event := find_shown(db, event_id)):
         canceled = find_canceled(db, [event_id], day) or find_canceled(
             db, [event_id], None
         )
         return jsonify(canceled) if canceled else abort(404, "Event not found")
-    event = find_shown(db, event_id)
     if event.source_url in CLASS_SOURCES:
         return jsonify({"class_of": event.org.name.split(" ")[0]})
+    dates = all_dates(db, event)
     shown = find_date(event, day)
     if not shown or (not day and shown.end_datetime < datetime.now(timezone.utc)):
         series = family(db, event)
@@ -623,11 +625,9 @@ def get_event_page(event_id: int):
             return jsonify(canceled)
         if later := find_later(series[1:], day):
             event, shown = later
+            dates = all_dates(db, event)
     if not shown:
         abort(404, "The event is not on that day")
-    user = current_user()
-    can_edit = user is not None and can_edit_category(
-        db, event.org_id, event.category_id
-    )
     runs = runs_category(db, event.org_id, event.category_id)
-    return jsonify(event_page(db, event, shown, user, can_edit, runs))
+    can_edit = runs or is_site_admin()
+    return jsonify(event_page(db, event, dates, shown, current_user(), can_edit, runs))

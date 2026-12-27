@@ -4,8 +4,9 @@ from datetime import date, datetime, time, timezone
 
 from flask import Blueprint, abort, g, jsonify, request
 from sqlalchemy import and_, or_, select
+from sqlalchemy.orm import joinedload
 
-from app.api.request import body, day_arg, for_a_while
+from app.api.request import body, day_arg, for_a_while, short_list
 from app.models.cancellation import canceled_sessions
 from app.models.event_page import find_date, signup_end
 from app.models.going import (
@@ -43,6 +44,7 @@ calendar_bp = Blueprint("calendar_bp", __name__)
 
 # Six weeks of a month, and a day on both sides for people in other timezones.
 MAX_DAYS = 44
+MAX_CHANGES = 100
 
 COURSE_NUMBER = re.compile(r"\b(\d\d)-?(\d{3})\b")
 
@@ -88,7 +90,8 @@ def get_calendar():
         for link in (schedule.schedule_orgs if schedule else [])
         if link.org.type == "COURSE"
     }
-    course = db.get(Organization, request.args.get("course_id", 0, type=int))
+    course_id = request.args.get("course_id", type=int)
+    course = db.get(Organization, course_id) if course_id else None
     if course and course.type == "COURSE":
         courses[course.name.split(" ")[0]] = course.id
     known = going.event_ids | {event_id for event_id, _ in going.waiting}
@@ -225,9 +228,7 @@ def put_going():
     Without a `day`, or for an event that happens once, a change is about the whole event. Going to one with a guest list takes `"guest_list": true` in the change: the person was told that the host will see their name. When all spots are taken, they are on the waitlist.
     """
     data = body()
-    changes = data.get("changes")
-    if not isinstance(changes, list) or not all(isinstance(c, dict) for c in changes):
-        abort(400, "changes must be a list")
+    changes = short_list(data, "changes", dict, MAX_CHANGES)
     if not isinstance(data.get("schedule_id"), int | None):
         abort(400, "schedule_id must be an integer")
     for change in changes:
@@ -246,19 +247,28 @@ def put_going():
         schedule, _ = current_schedule(db, me())
     elif not (schedule := find_schedule(db, me(), schedule_id)):
         abort(404, "Schedule not found")
+    ids = {change["event_id"] for change in changes}
     # Two people can want the last spot, so they come one after the other. Always in the same order, or each could wait for the other.
     db.execute(
         select(Event.id)
         .where(
-            Event.id.in_([change["event_id"] for change in changes]),
+            Event.id.in_(ids),
             Event.spots.isnot(None),
         )
         .order_by(Event.id)
         .with_for_update()
     ).all()
+    # This lock keeps a guest list from being turned on meanwhile.
+    events = {
+        event.id: event
+        for event in db.query(Event)
+        .options(joinedload(Event.recurrence_rules))
+        .filter(Event.id.in_(ids))
+        .order_by(Event.id)
+        .with_for_update(read=True, of=Event)
+    }
     for change in changes:
-        # The lock keeps a guest list from being turned on meanwhile.
-        event = db.get(Event, change["event_id"], with_for_update={"read": True})
+        event = events.get(change["event_id"])
         if not event:
             abort(404, "Event not found")
         if (

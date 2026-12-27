@@ -9,14 +9,19 @@ from statistics import median_low
 from zoneinfo import ZoneInfo
 
 from sqlalchemy import (
+    Boolean,
     Date,
+    Text,
     and_,
     cast,
     delete,
     exists,
     func,
+    literal_column,
+    null,
     or_,
     select,
+    true,
     tuple_,
     union,
     union_all,
@@ -108,46 +113,61 @@ OF_TITLE = and_(
 )
 
 
+# What fills the columns of an answer that is not about a date.
+NO_DATE = (cast(null(), Date), cast(null(), Boolean), cast(null(), Boolean))
+
+
+def said_by(
+    db: Session, user_id: int, section_events: set[int], event_id: int | None = None
+) -> tuple[Going, set[int]]:
+    """What someone goes to if there is a spot, and the events where that is the question. With `event_id` only what they said about that one."""
+
+    def answers(why: str, *date_columns):
+        columns = literal_column(f"'{why}'", Text), Event.id, Event.spots
+        return select(*columns, *(date_columns or NO_DATE)).where(
+            true() if event_id is None else Event.id == event_id
+        )
+
+    found = db.execute(
+        union_all(
+            # The app once saved classes like this too. Now the chosen sections say which ones are gone to.
+            answers("added")
+            .join(UserSavedEvent, UserSavedEvent.event_id == Event.id)
+            .where(
+                UserSavedEvent.user_id == user_id,
+                Event.source_url.is_distinct_from(SOC_SOURCE_URL),
+            ),
+            answers("title")
+            .join(GoingTitle, OF_TITLE)
+            .where(GoingTitle.user_id == user_id),
+            # A person is at what they hold under their own name.
+            answers("own")
+            .join(Organization, Organization.id == Event.org_id)
+            .where(Organization.unique_name == own_host_name(user_id)),
+            answers("date", GoingDate.day, GoingDate.going, HAS_RULE)
+            .join(GoingDate, GoingDate.event_id == Event.id)
+            .where(GoingDate.user_id == user_id),
+        )
+    ).all()
+    ids = defaultdict(set)
+    dates = {}
+    for why, id_, spots, day, is_going, repeats in found:
+        if why == "date":
+            dates[id_, day if repeats else None] = is_going
+        else:
+            ids[why].add(id_)
+        if spots is not None:
+            ids["limited"].add(id_)
+    series = section_events | ids["added"] | ids["title"] | ids["own"]
+    going = Going(series, ids["title"], dates)
+    return going, ids["limited"] & going.event_ids - ids["own"]
+
+
 def load_going(db: Session, user_id: int, section_events: set[int]) -> Going:
     """`section_events`: those of the chosen class sections, from schedule_sections."""
-    # The app once saved classes like this too. Now the chosen sections say which ones are gone to.
-    added = db.scalars(
-        select(UserSavedEvent.event_id)
-        .join(Event, Event.id == UserSavedEvent.event_id)
-        .where(
-            UserSavedEvent.user_id == user_id,
-            Event.source_url.is_distinct_from(SOC_SOURCE_URL),
-        )
-    )
-    by_title = set(
-        db.scalars(
-            select(Event.id)
-            .join(GoingTitle, OF_TITLE)
-            .where(GoingTitle.user_id == user_id)
-        )
-    )
-    # A person is at what they hold under their own name.
-    own = set(
-        db.scalars(
-            select(Event.id)
-            .join(Organization, Organization.id == Event.org_id)
-            .where(Organization.unique_name == own_host_name(user_id))
-        )
-    )
-    dates = db.execute(
-        select(GoingDate.event_id, GoingDate.day, GoingDate.going, HAS_RULE)
-        .join(Event, Event.id == GoingDate.event_id)
-        .where(GoingDate.user_id == user_id)
-    )
-    going = Going(
-        section_events | set(added) | by_title | own,
-        by_title,
-        {
-            (event_id, day if repeats else None): going
-            for event_id, day, going, repeats in dates
-        },
-    )
-    going.wait(load_waiting(db, going.event_ids - own).get(user_id, set()))
+    going, limited = said_by(db, user_id, section_events)
+    if limited:
+        going.wait(load_waiting(db, limited).get(user_id, set()))
     return going
 
 
@@ -194,6 +214,8 @@ def how_events_repeat(db: Session, rows) -> dict[int, str | None]:
             repeats[row.event_id] = how_it_repeats(row.frequency, row.interval)
         elif not row.guest_list and row.is_listed:
             titles[row.event_id] = (row.org_id, row.title)
+    if not titles:
+        return repeats
 
     dates = defaultdict(set)
     for org_id, title, start, tz in db.execute(
@@ -232,23 +254,25 @@ def load_answers(db: Session, event_ids: Iterable[int]):
     """A function from an event, not a class section, and a day to {user id: since when} for everyone who said yes to that, in the order they did. The day is None for an event with one date."""
     ids = list(event_ids)
     every_time, said = defaultdict(dict), defaultdict(dict)
-    for user_id, event_id, since in db.execute(
-        select(EVERY_TIME).where(EVERY_TIME.c.event_id.in_(ids))
-    ):
-        every_time[event_id][user_id] = since
-    for user_id, event_id, day, going, since, repeats in db.execute(
-        select(
-            GoingDate.user_id,
-            GoingDate.event_id,
-            GoingDate.day,
-            GoingDate.going,
-            GoingDate.answered_at,
-            HAS_RULE,
+    for user_id, event_id, since, day, going, repeats in db.execute(
+        union_all(
+            select(*EVERY_TIME.c, *NO_DATE).where(EVERY_TIME.c.event_id.in_(ids)),
+            select(
+                GoingDate.user_id,
+                GoingDate.event_id,
+                GoingDate.answered_at,
+                GoingDate.day,
+                GoingDate.going,
+                HAS_RULE,
+            )
+            .join(Event, Event.id == GoingDate.event_id)
+            .where(GoingDate.event_id.in_(ids)),
         )
-        .join(Event, Event.id == GoingDate.event_id)
-        .where(GoingDate.event_id.in_(ids))
     ):
-        said[event_id, day if repeats else None][user_id] = since if going else None
+        if going is None:
+            every_time[event_id][user_id] = since
+        else:
+            said[event_id, day if repeats else None][user_id] = since if going else None
 
     def in_line(event_id: int, day: date | None) -> dict[int, datetime]:
         answers = every_time[event_id] | said[event_id, day]
@@ -268,29 +292,27 @@ def load_waiting(
     db: Session, event_ids: Iterable[int]
 ) -> dict[int, set[tuple[int, date | None]]]:
     """Who waits for a spot at these events, by user id: the dates, as in Going."""
-    limits = select(Event.id, Event.spots).where(
-        Event.id.in_(event_ids), Event.spots.isnot(None)
-    )
-    spots = {event_id: number for event_id, number in db.execute(limits)}
-    waiting = defaultdict(set)
-    if not spots:
-        return waiting
-    in_line = load_answers(db, spots)
     dates = db.execute(
         select(
-            EventOccurrence.event_id,
-            EventOccurrence.start_datetime,
+            Event.id,
+            Event.spots,
             Event.event_timezone,
             HAS_RULE,
+            EventOccurrence.start_datetime,
         )
-        .join(Event, Event.id == EventOccurrence.event_id)
-        .where(Event.id.in_(spots))
+        .join(EventOccurrence, EventOccurrence.event_id == Event.id)
+        .where(Event.id.in_(event_ids), Event.spots.isnot(None))
     )
-    for event_id, day in {
-        (event_id, day_of(start, tz) if repeats else None)
-        for event_id, start, tz, repeats in dates
-    }:
-        for user_id in list(in_line(event_id, day))[spots[event_id] :]:
+    limits = {
+        (event_id, day_of(start, tz) if repeats else None): spots
+        for event_id, spots, tz, repeats, start in dates
+    }
+    waiting = defaultdict(set)
+    if not limits:
+        return waiting
+    in_line = load_answers(db, {event_id for event_id, _ in limits})
+    for (event_id, day), spots in limits.items():
+        for user_id in list(in_line(event_id, day))[spots:]:
             waiting[user_id].add((event_id, day))
     return waiting
 
@@ -299,6 +321,8 @@ def count_newcomers(
     db: Session, user_ids: set[int], org_id: int, before: datetime
 ) -> int:
     """How many of them went to nothing that this host held before then. Class sections do not count."""
+    if not user_ids:
+        return 0
     local_day = cast(
         func.timezone(Event.event_timezone, EventOccurrence.start_datetime), Date
     )
@@ -333,7 +357,10 @@ def schedule_going(db: Session, schedule: Schedule) -> Going:
     return load_going(db, schedule.user_id, schedule_sections(db, schedule)[0])
 
 
-def going_occurrences(db: Session, going: Going) -> list[EventOccurrence]:
+def going_occurrences(
+    db: Session, going: Going, since: datetime | None = None
+) -> list[EventOccurrence]:
+    """The dates they go to, or only those that end after `since`."""
     occurrences = (
         db.query(EventOccurrence)
         .join(EventOccurrence.event)
@@ -341,6 +368,7 @@ def going_occurrences(db: Session, going: Going) -> list[EventOccurrence]:
         .filter(
             EventOccurrence.event_id.in_(going.event_ids),
             or_(Event.calendar_source_id.is_(None), CalendarSource.active),
+            true() if since is None else EventOccurrence.end_datetime > since,
         )
         .options(contains_eager(EventOccurrence.event))
         .order_by(EventOccurrence.start_datetime, EventOccurrence.id)
@@ -414,7 +442,7 @@ def go_on_day(
 ) -> None:
     is_class = event.source_url in CLASS_SOURCES
     sections = schedule_sections(db, schedule)[0] if is_class else set()
-    usually = event.id in load_going(db, schedule.user_id, sections).series
+    usually = event.id in said_by(db, schedule.user_id, sections, event.id)[0].series
     of_event = select(GoingDate).where(
         GoingDate.user_id == schedule.user_id, GoingDate.event_id == event.id
     )

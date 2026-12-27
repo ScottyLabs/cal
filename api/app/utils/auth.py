@@ -29,6 +29,7 @@ from sqlalchemy import exists, func, or_
 from sqlalchemy.exc import IntegrityError
 
 from app.models.models import Admin, Event, User
+from app.services.db import starts_to_write
 
 log = logging.getLogger(__name__)
 
@@ -173,6 +174,7 @@ def resolve_user(db, claims: dict) -> User:
         _learn_andrew_id(db, user, claims)
         return user
 
+    starts_to_write(db)
     emails = _linkable_emails(claims)
     if not emails:
         raise AuthError("Your account has no CMU identity to sign in with", status=403)
@@ -232,6 +234,7 @@ def _learn_andrew_id(db, user: User, claims: dict) -> None:
     andrew_id = _andrew_id(claims)
     if not andrew_id or user.andrew_id == andrew_id:
         return
+    starts_to_write(db)
     try:
         user.andrew_id = andrew_id
         runs = {

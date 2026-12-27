@@ -4,7 +4,7 @@ import logging
 
 from flask import Blueprint, abort, current_app, g, jsonify, redirect, request, session
 
-from app.api.request import body
+from app.api.request import body, short_list
 from app.models.going import schedule_going
 from app.models.models import User
 from app.models.schedule import current_schedule
@@ -15,6 +15,7 @@ from app.services.google_service import (
     fetch_user_credentials,
     google_connection_expired,
     list_user_calendars,
+    one_sync,
     revoke_user_google_credentials,
     sync_google_calendar,
 )
@@ -23,6 +24,14 @@ from app.utils.auth import me, public
 log = logging.getLogger(__name__)
 
 google_bp = Blueprint("google", __name__)
+
+MAX_CALENDARS = 100
+
+
+@google_bp.before_request
+def end_transaction():
+    """The one in which the person was found. None stays open while Google answers."""
+    g.db.commit()
 
 
 def _safe_redirect(url):
@@ -108,18 +117,14 @@ def sync():
         abort(401, "Unauthorized")
 
     db = g.db
-    # One sync at a time for each student. key_share lets them save changes meanwhile.
-    user = db.get(
-        User,
-        me().id,
-        with_for_update={"key_share": True},
-        populate_existing=True,
-    )
-    schedule, _ = current_schedule(db, user)
-    try:
-        counts = sync_google_calendar(db, creds, user, schedule_going(db, schedule))
-    finally:
-        db.commit()
+    with one_sync(db, me().id):
+        # The sync before may have made the calendar.
+        user = db.get_one(User, me().id, populate_existing=True)
+        schedule, _ = current_schedule(db, user)
+        try:
+            counts = sync_google_calendar(db, creds, user, schedule_going(db, schedule))
+        finally:
+            db.commit()
     return jsonify(counts)
 
 
@@ -135,9 +140,7 @@ def list_calendars():
 
 @google_bp.post("/google/calendar/events/bulk")
 def bulk_events():
-    calendar_ids = body().get("calendarIds")
-    if not isinstance(calendar_ids, list):
-        abort(400, "calendarIds must be a list")
+    calendar_ids = short_list(body(), "calendarIds", str, MAX_CALENDARS)
     creds = fetch_user_credentials()
     if not creds:
         abort(401, "Unauthorized")

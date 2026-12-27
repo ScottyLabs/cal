@@ -1,6 +1,6 @@
 """The person who is signed in."""
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from flask import Blueprint, abort, g, jsonify
 from sqlalchemy import or_
@@ -13,6 +13,8 @@ from app.utils.auth import ORG_ROLES, is_site_admin, me
 me_bp = Blueprint("me", __name__)
 
 MAX_FEEDBACK_LENGTH = 2000
+MAX_PAGE_LENGTH = 2000
+FEEDBACK_A_DAY = 20
 
 
 @me_bp.get("/me")
@@ -124,6 +126,14 @@ def send_feedback():
         abort(400, "Message is too long")
     if not isinstance(page, str) or not page:
         abort(400, "Missing page")
+    if len(page) > MAX_PAGE_LENGTH:
+        abort(400, "page is too long")
+    sent = db.query(Feedback).filter(
+        Feedback.user_id == me().id,
+        Feedback.created_at > datetime.now(timezone.utc) - timedelta(days=1),
+    )
+    if sent.count() >= FEEDBACK_A_DAY:
+        abort(429, "You've sent a lot today. Try again tomorrow.")
     db.add(Feedback(user_id=me().id, message=message.strip(), page=page))
     db.commit()
     return "", 204

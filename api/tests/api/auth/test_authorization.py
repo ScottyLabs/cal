@@ -1,61 +1,67 @@
-"""Who may call the data-changing and admin routes.
+"""Who may call which route: anyone, everyone who is signed in, or the people who run a host."""
 
-Every mutating route is listed here. Anonymous callers get 401 on all of them;
-a signed-in user with no org role gets 403 on every org-scoped or global one.
-"""
+import re
 
 import pytest
 
 from app.models.models import Admin, CalendarSource, Category, Event, Organization
+from scraper.tartanconnect_groups import BASE_URL
 from tests.api.conftest import ALICE, BOB, CAROL, SITE_ADMIN
 
 LINK = {"url": "https://x/y.ics", "category_id": "{cat1}"}
 
+# Everything else needs a token.
+PUBLIC = {
+    "/",
+    "/test_db",
+    "/api/health",
+    "/api/academic-dates",
+    "/api/calendar/campus",
+    "/api/clubs",
+    "/api/counts",
+    "/api/courses",
+    "/api/courses/<number>",
+    "/api/courses/names",
+    "/api/emails/unsubscribe/<token>",
+    "/api/events/<int:event_id>/page",
+    "/api/events/campus",
+    "/api/events/next",
+    "/api/feeds/<token>.ics",
+    "/api/google/authorize",
+    "/api/google/oauth/callback",
+    "/api/organizations/<int:org_id>",
+    "/api/organizations/<int:org_id>/summary",
+    "/api/pictures/<int:event_id>/<picture>",
+    "/api/places",
+    "/api/search",
+    "/api/walks",
+}
+
 # (method, path, json) with {placeholders} filled from the `world` ids.
-MUTATING_ROUTES = [
-    # events.py
+PRIVILEGED_ROUTES = [
     ("POST", "/api/events", {"org_id": "{org1}", "category_id": "{cat1}"}),
+    ("GET", "/api/events/{ev1}", None),
     ("DELETE", "/api/events/{ev1}", None),
     ("PATCH", "/api/events/{ev1}", {"title": "pwned"}),
-    # calendar.py
-    ("PUT", "/api/calendar/going", {"changes": []}),
-    # google.py
-    ("DELETE", "/api/google/unauthorize", None),
-    ("POST", "/api/google/sync", {}),
-    ("POST", "/api/google/calendar/events/bulk", {"calendarIds": []}),
-    # organizations.py
+    ("PUT", "/api/events/{ev1}/picture", None),
+    ("DELETE", "/api/events/{ev1}/picture", None),
+    ("GET", "/api/events/{ev1}/guests", None),
+    ("PATCH", "/api/organizations/{org1}", {}),
     ("POST", "/api/organizations/{org1}/categories", {"name": "x"}),
     ("DELETE", "/api/organizations/{org1}/categories/{cat1}", None),
     ("DELETE", "/api/organizations/{org1}", None),
-    # people.py
+    ("GET", "/api/organizations/{org1}/people", None),
     ("POST", "/api/organizations/{org1}/people", {"emails": [ALICE["email"]]}),
     ("PATCH", "/api/organizations/{org1}/people/{carol}", {"role": "manager"}),
     ("DELETE", "/api/organizations/{org1}/people/{bob}", None),
-    # calendars.py
+    ("GET", "/api/organizations/{org1}/calendars", None),
     ("POST", "/api/organizations/{org1}/calendars", LINK),
     ("POST", "/api/organizations/{org1}/calendars/preview", LINK),
+    ("GET", "/api/organizations/{org1}/calendars/{cs1}", None),
     ("PATCH", "/api/organizations/{org1}/calendars/{cs1}", {"active": False}),
     ("DELETE", "/api/organizations/{org1}/calendars/{cs1}", None),
-    # schedules.py and me.py
-    ("GET", "/api/schedule", None),
-    ("PUT", "/api/events/1/picture", None),
+    ("GET", "/api/organizations/{org1}/free-times?start=2027-01-31&minutes=60", None),
     ("GET", "/api/feedback", None),
-    ("POST", "/api/schedules/1/feed", None),
-    ("DELETE", "/api/schedules/1/feed", None),
-    ("PUT", "/api/schedules/1/organizations/1", None),
-    ("DELETE", "/api/schedules/1/organizations/1", None),
-    ("PUT", "/api/schedules/1/organizations/1/section", {"section": None}),
-    ("POST", "/api/feedback", {"message": "x", "page": "/"}),
-]
-
-# Routes that need an org role or site admin, i.e. everything above about events and orgs.
-PRIVILEGED_ROUTES = [
-    r for r in MUTATING_ROUTES if r[1].startswith(("/api/events", "/api/organizations"))
-] + [
-    # Reads that expose other people's data or secret feed URLs.
-    ("GET", "/api/organizations/{org1}/people", None),
-    ("GET", "/api/organizations/{org1}/calendars", None),
-    ("GET", "/api/organizations/{org1}/calendars/{cs1}", None),
 ]
 
 
@@ -93,21 +99,20 @@ def _snapshot(db):
     }
 
 
-@pytest.mark.parametrize("method, path, body", MUTATING_ROUTES)
-def test_anonymous_gets_401(client, world, db, method, path, body):
-    before = _snapshot(db)
-    resp = _call(client, world, method, path, body)
-    assert resp.status_code == 401, resp.get_json()
-    assert _snapshot(db) == before
-
-
-@pytest.mark.parametrize("method, path, body", MUTATING_ROUTES)
-def test_clerk_header_and_body_ids_still_401(client, world, db, method, path, body):
-    body = dict(body or {}, clerk_id="user_2abc", user_id=world["bob"])
-    resp = _call(
-        client, world, method, path, body, headers={"Clerk-User-Id": "user_2abc"}
-    )
-    assert resp.status_code == 401
+def test_every_route_but_the_public_ones_needs_a_token(auth_app, client):
+    open_to_all = {
+        rule.rule
+        for rule in auth_app.url_map.iter_rules()
+        for method in rule.methods - {"HEAD", "OPTIONS"}
+        if client.open(
+            re.sub("<int:.*?>", "1", rule.rule),
+            method=method,
+            json={"user_id": 1},
+            headers={"Clerk-User-Id": "user_2abc"},
+        ).status_code
+        != 401
+    }
+    assert open_to_all == PUBLIC
 
 
 @pytest.mark.parametrize("method, path, body", PRIVILEGED_ROUTES)
@@ -237,6 +242,17 @@ def test_site_admin_can_change_any_org(client, world, db, bearer):
         assert _call(client, world, method, path, body, h).status_code == status
     db.expire_all()
     assert db.get(Event, world["ev2"]) is None
+
+
+@pytest.mark.parametrize("about", [{"type": "COURSE"}, {"join_url": BASE_URL}])
+def test_only_a_site_admin_deletes_what_is_imported(client, world, db, bearer, about):
+    org = db.get(Organization, world["org1"])
+    for name, value in about.items():
+        setattr(org, name, value)
+    db.commit()
+    path = f"/api/organizations/{org.id}"
+    assert client.delete(path, headers=bearer(**BOB)).status_code == 403
+    assert client.delete(path, headers=bearer(**SITE_ADMIN)).status_code == 204
 
 
 def test_group_claim_must_match_exactly(client, world, bearer):

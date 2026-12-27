@@ -8,7 +8,7 @@ from app.api.events import find_shown
 from app.api.request import body, day_arg, message_of
 from app.models.event_page import find_date
 from app.models.going import day_of, who_goes
-from app.models.models import EventOccurrence, User
+from app.models.models import Event, EventOccurrence, User
 from app.models.user import name_of
 from app.services.email import is_on
 from app.services.event_emails import messages_today, tell_guests
@@ -25,13 +25,13 @@ def _find_guests(
     db, event_id: int, day: date | None, lock: bool = False
 ) -> tuple[EventOccurrence, list[int]]:
     """The date, and who signed up for it in the order they did. Only for the people who run its host, so not for site admins."""
-    event = find_shown(db, event_id)
+    event = find_shown(db, event_id) or abort(404, "Event not found")
     if not runs_category(db, event.org_id, event.category_id):
         abort(403)
     if not event.guest_list:
         abort(404, "The event has no guest list")
     if lock:
-        db.refresh(event, with_for_update=True)
+        db.refresh(event, with_for_update={"of": Event})
     shown = find_date(event, day)
     if not shown:
         abort(404, "The event is not on that day")

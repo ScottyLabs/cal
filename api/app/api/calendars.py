@@ -108,9 +108,10 @@ def get_calendars(org_id: int):
 def preview_calendar(org_id: int):
     """What linking would copy, or why it cannot. Writes nothing."""
     url, _ = _new_link(g.db, org_id)
+    org = find_org(g.db, org_id)
     try:
         with one_at_a_time():
-            feed, page = read_link(url, find_org(g.db, org_id))
+            feed, page = read_link(url, org)
         # What the AI found on a page comes back with the link, so that what was checked is what is imported.
         reading = page and _signer().dumps({"url": url, "page": page})
         return jsonify({**ical.preview(feed), "reading": reading})
