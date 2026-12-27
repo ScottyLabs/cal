@@ -17,7 +17,7 @@ from sqlalchemy.orm import Session, selectinload
 
 from app.models.cancellation import remember_canceled
 from app.models.enums import FrequencyType
-from app.models.event_occurrence import build_occurrences
+from app.models.event_occurrence import Changes, build_occurrences
 from app.models.models import (
     AgentRun,
     Category,
@@ -30,7 +30,7 @@ from app.models.models import (
     UserSavedEvent,
 )
 from app.models.schedule_sections import SOC_SOURCE_URL
-from app.services.event_emails import tell_canceled, tell_moved
+from app.services.event_emails import tell_changes
 
 log = logging.getLogger(__name__)
 
@@ -240,11 +240,12 @@ def sync(
     db.flush()
 
     build = [event.id for event in [*changed, *(n.event for n in new)]]
-    moves = []
+    changes = Changes([], [row for row in canceled if row.event_id not in classes])
     for i in range(0, len(build), BATCH):
-        moves += build_occurrences(db, build[i : i + BATCH])
-    tell_canceled(db, [date for date in canceled if date.event_id not in classes])
-    tell_moved(db, build, moves)
+        moves, gone = build_occurrences(db, build[i : i + BATCH])
+        changes.moves.extend(moves)
+        changes.canceled.extend(gone)
+    tell_changes(db, build, changes)
     log.info(
         "%s events: %s new, %s updated, %s deleted",
         len(listings),

@@ -59,10 +59,13 @@ def read(folder):
             set(folder.glob("*.eml")) - seen, key=lambda p: int(p.name.split("-")[0])
         )
         seen.update(new)
-        return [
+        messages = [
             email.message_from_bytes(path.read_bytes(), policy=email.policy.default)
             for path in new
         ]
+        # Answers go there, and nothing that we send.
+        assert INBOX not in [message["To"] for message in messages]
+        return messages
 
     return get
 
@@ -413,7 +416,7 @@ def test_a_canceled_series_is_one_email(hosted, go, api, post):
     go(B, event_id, SOON)
     api("DELETE", f"/events/{event_id}", BOB)
     first, second = post(later=True)
-    assert "The next 5 dates are canceled too." in text_of(first)
+    assert "5 more dates are canceled too." in text_of(first)
     assert "canceled too" not in text_of(second)
 
 
@@ -501,11 +504,19 @@ def test_a_request_goes_to_those_who_can_decide_it(ask, world, post):
     assert '"president"' in text_of(message)
     assert "https://cal.test/manager" in text_of(message)
 
+
+def test_a_request_that_only_site_admins_can_decide_is_no_email(ask, world, post, db):
     ask(org_id=world["org2"])
     ask(name="Robotics Club", kind="club")
-    first, second = post()
-    assert first["To"] == second["To"] == INBOX
-    assert str(second["Subject"]).endswith("asked to add Robotics Club")
+    # Its admin was added, but never signed in.
+    dan = User(email="dan@andrew.cmu.edu")
+    db.add(dan)
+    db.flush()
+    db.add(Admin(user_id=dan.id, org_id=world["org2"], role="admin"))
+    db.commit()
+    ask(CAROL, org_id=world["org2"])
+    assert db.query(Email).count() == 0
+    assert post() == []
 
 
 def test_what_became_of_a_request(ask, api, world, post):
@@ -607,7 +618,7 @@ def test_the_host_hears_how_many_come(api, hosted, sign_up, evening, db, world):
 
 def test_which_emails_someone_gets(api):
     assert api("GET", "/me/emails").status_code == 401
-    start = {"reminders": False, "week": False, "counts": True}
+    start = {"reminders": False, "week": False, "counts": True, "is_on": True}
     assert api("GET", "/me/emails", A).json == start
     changed = api("PATCH", "/me/emails", A, reminders=True).json
     assert changed == api("GET", "/me/emails", A).json == {**start, "reminders": True}
@@ -635,6 +646,7 @@ def test_unsubscribing_takes_a_click_and_no_sign_in(api, client, hosted, go, eve
         "reminders": False,
         "week": True,
         "counts": True,
+        "is_on": True,
     }
     assert client.post(path[:-3] + "abc").status_code == 404
 
@@ -778,7 +790,7 @@ def test_one_of_each(
         ask(A, org_id=world["org1"], note="I'm the new treasurer"),
         ask(A, org_id=world["org2"], note="I'm the president"),
     ]
-    keep("asked", "asked-site-admins", messages=post())
+    keep("asked", messages=post())
     for claim, approve in zip(claims, (True, False)):
         api("POST", f"/claims/{claim}", SITE_ADMIN, approve=approve)
     keep("approved", "declined", messages=post())

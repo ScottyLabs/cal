@@ -1,5 +1,6 @@
 """What people hear about the events they go to: that they are signed up or wait, that they are in, and that it moved or is canceled."""
 
+import logging
 from collections import Counter
 from collections.abc import Iterable
 from datetime import date, datetime, timedelta, timezone
@@ -22,7 +23,7 @@ from app.emails.words import (
     web_url,
     when,
 )
-from app.models.event_occurrence import Move
+from app.models.event_occurrence import Changes, Move
 from app.models.event_page import find_date
 from app.models.going import day_of, load_answers
 from app.models.models import (
@@ -42,10 +43,14 @@ from app.services.calendar_file import calendar_file
 from app.services.email import UNSENT, is_on, queue, to_send
 from app.utils.auth import ORG_ROLES
 
+log = logging.getLogger(__name__)
+
 # What someone was told about their place in line.
 LINE = ("signed_up", "waiting", "in")
 # So long a host can still change it again, or take it back, before anyone hears of it.
 HOLD = timedelta(minutes=5)
+# An import that changes more events than this has probably read something wrong.
+MOST_TOLD = 5
 
 
 # ---- What emails about events have in common
@@ -135,7 +140,7 @@ def tell_the_line(db: Session) -> None:
         .where(Email.event_id.in_(ids), Email.kind.in_(LINE))
         .order_by(Email.id)
     ):
-        stay = (email.event_id or 0, email.user_id or 0, email.facts["since"])
+        stay = (email.event_id or 0, email.user_id, email.facts["since"])
         told.setdefault(stay, []).append(email)
 
     load = load_answers(db, ids)
@@ -280,23 +285,83 @@ def _same_place(one: str, other: str) -> bool:
     return one.split() == other.split()
 
 
-def tell_moved(
+def tell_changes(
     db: Session,
     event_ids: Iterable[int],
-    moves: Iterable[Move],
+    changes: Changes,
     by: User | None = None,
     message: str | None = None,
 ) -> None:
-    """Call it after the dates of these events were built again. `by`: whoever changed it, if it was not an import.
-
-    An email that is still held says what is true now, and none is left if that is what the person knew all along.
-    """
+    """Call it with what build_occurrences() gave. `by`: whoever changed it, if it was not an import."""
     if not is_on():
         return
+    ids = list(event_ids)
+    moves, canceled = changes
+    if by is None:
+        # An import can write the same place in another way.
+        moves = [move for move in moves if move.start != move.was]
+        canceled = _not_listed_again(db, canceled)
+        titles = select(Event.org_id, Event.title).where(
+            Event.id.in_({move.event_id for move in moves})
+        )
+        moved = {tuple(row) for row in db.execute(titles)}
+        gone = {(row.org_id, row.title) for row in canceled}
+        if len(moved | gone) > MOST_TOLD:
+            log.error(
+                "An import moved %s and canceled %s events that people go to. That may be a mistake, so nobody was told",
+                len(moved),
+                len(gone),
+            )
+            return
+    _forget_back(db, ids)
+    _tell_canceled(db, canceled, by, message)
+    _tell_moved(db, ids, moves, by, message)
+
+
+def _forget_back(db: Session, event_ids: list[int]) -> None:
+    """Nobody needs to hear that a date is canceled which is there again."""
+    held = db.scalars(
+        select(Email)
+        .where(Email.kind == "canceled", Email.event_id.in_(event_ids), UNSENT)
+        .with_for_update()
+    ).all()
+    if not held:
+        return
+    ids = {email.event_id for email in held if email.event_id}
+    starts = {(o.event_id, o.start_datetime) for o in _dates_to_come(db, ids)}
+    for email in held:
+        if (email.event_id, datetime.fromisoformat(email.facts["start"])) in starts:
+            db.delete(email)
+
+
+def _not_listed_again(db: Session, canceled: list[Cancellation]) -> list[Cancellation]:
+    """Without those that are still on: some sites give an event another number."""
+    same = tuple_(
+        EventOccurrence.org_id, EventOccurrence.title, EventOccurrence.start_datetime
+    )
+    wanted = {(row.org_id, row.title, row.start_datetime) for row in canceled}
+    still_on = {
+        tuple(row) for row in db.execute(select(*same.clauses).where(same.in_(wanted)))
+    }
+    return [
+        row
+        for row in canceled
+        if (row.org_id, row.title, row.start_datetime) not in still_on
+    ]
+
+
+def _tell_moved(
+    db: Session,
+    event_ids: list[int],
+    moves: list[Move],
+    by: User | None,
+    message: str | None,
+) -> None:
+    """An email that is still held says what is true now, and none is left if that is what the person knew all along."""
     now = datetime.now(timezone.utc)
     held = db.scalars(
         select(Email)
-        .where(Email.kind == "moved", Email.event_id.in_(list(event_ids)), UNSENT)
+        .where(Email.kind == "moved", Email.event_id.in_(event_ids), UNSENT)
         .order_by(Email.id)
         .with_for_update()
     ).all()
@@ -305,11 +370,7 @@ def tell_moved(
             move
             for move in moves
             if move.was_end > now
-            # An import can write the same place in another way.
-            and (
-                move.start != move.was
-                or (by and not _same_place(move.was_place, move.place))
-            )
+            and (move.start != move.was or not _same_place(move.was_place, move.place))
         ),
         key=lambda move: move.start,
     )
@@ -335,7 +396,7 @@ def tell_moved(
 
     moved = {(move.event_id, move.was): move for move in moves}
     for email in held:
-        facts, user_id = dict(email.facts), email.user_id or 0
+        facts, user_id = dict(email.facts), email.user_id
         at = (email.event_id or 0, datetime.fromisoformat(facts["start"]))
         if move := moved.get(at):
             at = (move.event_id, move.start)
@@ -441,41 +502,23 @@ def _moved(
 
 
 def tell_canceled(
-    db: Session,
-    canceled: Iterable[Cancellation],
-    by: User | None = None,
-    message: str | None = None,
+    db: Session, canceled: list[Cancellation], by: User, message: str | None
 ) -> None:
-    """Call it with what remember_canceled() gave, after the events are deleted and an import has added its new ones."""
-    if not is_on():
-        return
+    """Call it with what remember_canceled() gave for an event that a person deletes."""
+    if is_on():
+        _tell_canceled(db, canceled, by, message)
+
+
+def _tell_canceled(
+    db: Session, canceled: list[Cancellation], by: User | None, message: str | None
+) -> None:
     rows = sorted(canceled, key=lambda row: (row.start_datetime, row.event_id))
     if not rows:
         return
-    # Nobody needs to hear that they are signed up, or that it moved.
-    db.execute(
-        delete(Email).where(
-            Email.event_id.in_({row.event_id for row in rows}),
-            Email.kind.in_((*LINE, "moved")),
-            UNSENT,
-        )
-    )
-    # Some sites give an event another number, and it is still on.
-    still_on = set()
-    if by is None:
-        same = tuple_(
-            EventOccurrence.org_id,
-            EventOccurrence.title,
-            EventOccurrence.start_datetime,
-        )
-        wanted = {(row.org_id, row.title, row.start_datetime) for row in rows}
-        for found in db.execute(select(*same.clauses).where(same.in_(wanted))):
-            still_on.add(tuple(found))
+    _forget_canceled(db, rows)
     first: dict[tuple, Cancellation] = {}
     more = Counter()
     for row in rows:
-        if (row.org_id, row.title, row.start_datetime) in still_on:
-            continue
         if by and row.user_id == by.id:
             continue
         series = (row.user_id, row.org_id, row.title)
@@ -487,8 +530,7 @@ def tell_canceled(
     emails = []
     for series, row in first.items():
         letter = _canceled(row, more[series] - 1, quote)
-        day = day_of(row.start_datetime, row.event_timezone)
-        key = f"canceled:{row.event_id}:{row.user_id}:{day}"
+        key = f"canceled:{row.event_id}:{row.user_id}:{_day_of(row)}"
         emails.append(
             to_send(
                 letter,
@@ -496,19 +538,41 @@ def tell_canceled(
                 key,
                 user_id=row.user_id,
                 event_id=row.event_id,
+                facts={"start": row.start_datetime.isoformat()},
                 hold=HOLD,
             )
         )
     queue(db, emails)
 
 
+def _forget_canceled(db: Session, rows: list[Cancellation]) -> None:
+    """Nobody needs to hear any more that they are signed up for these dates, or that they moved."""
+    days = {(row.event_id, _day_of(row)) for row in rows}
+    for email in db.scalars(
+        select(Email)
+        .where(
+            Email.event_id.in_({row.event_id for row in rows}),
+            Email.kind.in_((*LINE, "moved")),
+            UNSENT,
+        )
+        .with_for_update()
+    ):
+        day = email.facts["day"]
+        if day is None or (email.event_id, day) in days:
+            db.delete(email)
+
+
+def _day_of(row: Cancellation) -> str:
+    return day_of(row.start_datetime, row.event_timezone).isoformat()
+
+
 def _canceled(row: Cancellation, more: int, quote: tuple[str, str] | None) -> Letter:
     time = when(row)
     later = None
     if more:
-        later = f"The next {more} dates are canceled too."
+        later = f"{more} more dates are canceled too."
         if more == 1:
-            later = "The next date is canceled too."
+            later = "Another date is canceled too."
     return Letter(
         subject=f"Canceled: {row.title}, {short_day(time.start)}",
         preview=str(time),
@@ -521,4 +585,58 @@ def _canceled(row: Cancellation, more: int, quote: tuple[str, str] | None) -> Le
         quote=quote,
         text=later,
         why="You get this because it was on your calendar on CMU Cal. It is crossed out there now.",
+    )
+
+
+# ---- A message to guests
+
+
+def messages_today(db: Session, event: Event) -> int:
+    """How many the hosts sent to the guests of this event in the last 24 hours."""
+    since = datetime.now(timezone.utc) - timedelta(days=1)
+    sent = select(Email.facts["sent"].astext).where(
+        Email.event_id == event.id, Email.kind == "message", Email.created_at > since
+    )
+    return len(db.scalars(sent.distinct()).all())
+
+
+def tell_guests(
+    db: Session,
+    shown: EventOccurrence,
+    user_ids: list[int],
+    by: User,
+    message: str,
+    can_reply: bool,
+) -> None:
+    event = shown.event
+    host = event.org.name
+    why = f"You get this because you signed up for {shown.title}."
+    if can_reply:
+        why += f" Replies go to {name_of(by)}."
+    else:
+        why += " Replies don't go to the host."
+    letter = Letter(
+        subject=shown.title,
+        preview=message,
+        title=shown.title,
+        facts=[str(when(shown)), place_name(shown.location, None)],
+        quote=(message, _signature(db, event.org_id, host, by)),
+        buttons=[Link("View event page", event_url(shown))],
+        why=why,
+    )
+    sent = datetime.now(timezone.utc).isoformat()
+    facts = {"sent": sent, **({"reply_to": by.email} if can_reply else {})}
+    queue(
+        db,
+        [
+            to_send(
+                letter,
+                "message",
+                f"message:{event.id}:{user_id}:{sent}",
+                user_id=user_id,
+                event_id=event.id,
+                facts=facts,
+            )
+            for user_id in user_ids
+        ],
     )

@@ -213,7 +213,7 @@ def _check_open(event: Event, day: date | None) -> None:
     shown = find_date(event, day)
     if not shown:
         abort(404, "The event is not on that day")
-    closes = signup_end(event, shown)
+    closes = signup_end(event, shown.start_datetime)
     if closes and closes <= datetime.now(timezone.utc):
         abort(409, "Sign-ups for this event are closed")
 

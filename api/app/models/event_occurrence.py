@@ -7,12 +7,14 @@ from itertools import takewhile
 from typing import NamedTuple
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import insert, or_
+from sqlalchemy import insert, or_, select
 from sqlalchemy.orm import selectinload
 
+from app.models.cancellation import cancel
 from app.models.enums import RecurrenceType
-from app.models.going import anyone_goes, day_of
+from app.models.going import EVERY_TIME, day_of
 from app.models.models import (
+    Cancellation,
     Event,
     EventOccurrence,
     GoingDate,
@@ -20,6 +22,7 @@ from app.models.models import (
     UserSavedEvent,
 )
 from app.models.recurrence_rule import get_rrule_from_db_rule
+from app.models.schedule_sections import SOC_SOURCE_URL
 
 # How far ahead the dates of a repeating event are stored.
 HORIZON = timedelta(days=180)
@@ -36,8 +39,31 @@ class Move(NamedTuple):
     place: str
 
 
-def build_occurrences(db, event_ids: Iterable[int]) -> list[Move]:
-    """Store the dates of these events again, after they changed. Gives those that moved while someone wanted to go."""
+class Changes(NamedTuple):
+    """What became of the dates that someone wanted to go to."""
+
+    moves: list[Move]
+    canceled: list[Cancellation]
+
+
+class _Pairs(NamedTuple):
+    """Which of the new dates of an event each of the old ones is."""
+
+    stay: list[tuple[EventOccurrence, dict]]
+    move: list[tuple[EventOccurrence, dict]]
+    gone: list[EventOccurrence]
+
+
+def build_occurrences(
+    db,
+    event_ids: Iterable[int],
+    message: str | None = None,
+    known: dict[datetime, datetime] | None = None,
+) -> Changes:
+    """Store the dates of these events again, after they changed.
+
+    Whoever wanted to go to a date still does when it moves, and keeps it as canceled when it is gone. `message` is what the host says about that. `known`: the new start of an old one, where only the caller can tell.
+    """
     ids = list(event_ids)
     db.flush()
     events = (
@@ -57,140 +83,199 @@ def build_occurrences(db, event_ids: Iterable[int]) -> list[Move]:
         .all()
     )
     now = datetime.now(timezone.utc)
-    rows = [row for event in events for row in occurrences_of(event, now)]
-    _move_answers(db, events, rows)
-    moves = _mark_moved(db, events, rows, now)
+    rows = {event.id: occurrences_of(event, now) for event in events}
+    changes = _follow_people(db, events, rows, now, message, known or {})
     db.query(EventOccurrence).filter(EventOccurrence.event_id.in_(ids)).delete(
         synchronize_session=False
     )
-    if rows:
-        db.execute(insert(EventOccurrence), rows)
+    if stored := [row for dates in rows.values() for row in dates]:
+        db.execute(insert(EventOccurrence), stored)
     for event in events:
         for rule in event.recurrence_rules:
             rule.last_generated_at = now
     db.flush()
-    return moves
+    return changes
 
 
-def _move_answers(db, events: list[Event], rows: list[dict]) -> None:
-    """Who goes to a date, or skips it, still does when it moves to another day, and when the event starts or stops to repeat."""
+def _follow_people(
+    db,
+    events: list[Event],
+    rows: dict[int, list[dict]],
+    now: datetime,
+    message: str | None,
+    known: dict[datetime, datetime],
+) -> Changes:
+    changes = Changes([], [])
     ids = [event.id for event in events]
-    answers = defaultdict(list)
+    answers, every_time = defaultdict(list), defaultdict(set)
     for answer in db.query(GoingDate).filter(GoingDate.event_id.in_(ids)):
         answers[answer.event_id].append(answer)
-    whole = defaultdict(list)
-    for saved in db.query(UserSavedEvent).filter(UserSavedEvent.event_id.in_(ids)):
-        whole[saved.event_id].append(saved)
-    told = answers.keys() | whole.keys()
+    for user_id, event_id in db.execute(
+        select(EVERY_TIME.c.user_id, EVERY_TIME.c.event_id).where(
+            EVERY_TIME.c.event_id.in_(ids)
+        )
+    ):
+        every_time[event_id].add(user_id)
+    told = answers.keys() | every_time.keys()
     if not told:
-        return
-    before, after = defaultdict(set), defaultdict(set)
-    repeated = set()
-    zones = {event.id: event.event_timezone for event in events}
-    for id_, start, recurrence in db.query(
-        EventOccurrence.event_id,
-        EventOccurrence.start_datetime,
-        EventOccurrence.recurrence,
-    ).filter(EventOccurrence.event_id.in_(told)):
-        before[id_].add(day_of(start, zones[id_]))
-        if recurrence is not RecurrenceType.ONETIME:
-            repeated.add(id_)
-    for row in rows:
-        id_ = row["event_id"]
-        if id_ in told:
-            after[id_].add(day_of(row["start_datetime"], zones[id_]))
+        return changes
+    before = defaultdict(list)
+    for date_ in (
+        db.query(EventOccurrence)
+        .filter(EventOccurrence.event_id.in_(told))
+        .order_by(EventOccurrence.start_datetime)
+    ):
+        before[date_.event_id].append(date_)
 
     for event in events:
-        old, new = before[event.id], after[event.id]
-        if event.id not in told or not old or not new:
+        old, new = before[event.id], rows[event.id]
+        if not old or not new:
             continue
-        if not event.recurrence_rules:
-            # What was said about an event with one date is true on any day.
-            if event.id in repeated:
-                for answer in answers[event.id]:
-                    if answer.day not in new:
-                        db.delete(answer)
-            continue
-        days = _moved(old, new)
-        if event.id not in repeated:
-            [day] = old
-            day = days.get(day, day if day in new else min(new))
-            said = {answer.user_id for answer in answers[event.id]}
-            for answer in answers[event.id]:
-                _set_day(db, answer, day)
-            for saved in whole[event.id]:
-                if saved.user_id not in said:
-                    db.add(
-                        GoingDate(
-                            user_id=saved.user_id,
-                            event_id=event.id,
-                            day=day,
-                            going=True,
-                            answered_at=saved.saved_at,
-                        )
-                    )
-                db.delete(saved)
-            continue
-        for answer in answers[event.id]:
-            if day := days.get(answer.day):
-                _set_day(db, answer, day)
-    db.flush()
-
-
-def _mark_moved(db, events: list[Event], rows: list[dict], now: datetime) -> list[Move]:
-    """Says of the next dates when they would have been, where someone wanted to go. A host who only corrects a new event has told nobody yet."""
-    soon = now + timedelta(days=14)
-    before = defaultdict(list)
-    ids = [event.id for event in events]
-    for date_ in db.query(EventOccurrence).filter(EventOccurrence.event_id.in_(ids)):
-        before[date_.event_id].append(date_)
-    told = {event.id for event in events if before[event.id] and anyone_goes(db, event)}
-    after = defaultdict(list)
-    for row in rows:
-        if row["event_id"] in told:
-            after[row["event_id"]].append(row)
-    moves = []
-
-    def move(old: EventOccurrence, row: dict) -> None:
-        moves.append(
+        zone = event.event_timezone
+        pairs = _pair(old, new, zone, known)
+        _mark_moved(pairs, now, message, is_one=bool(known))
+        changes.moves.extend(
             Move(
-                old.event_id,
-                old.start_datetime,
-                old.end_datetime,
-                old.location,
+                event.id,
+                date_.start_datetime,
+                date_.end_datetime,
+                date_.location,
                 row["start_datetime"],
                 row["location"],
             )
+            for date_, row in (*pairs.stay, *pairs.move)
+            if row["start_datetime"] >= now
+            and (row["start_datetime"], row["location"])
+            != (date_.start_datetime, date_.location)
         )
+        # Those who go to one week of another section still have their own.
+        if event.source_url != SOC_SOURCE_URL:
+            for date_ in pairs.gone:
+                if date_.end_datetime > now:
+                    on_day = {
+                        answer.user_id: answer.going
+                        for answer in answers[event.id]
+                        if answer.day == day_of(date_.start_datetime, zone)
+                    }
+                    people = sorted(every_time[event.id] | on_day.keys())
+                    people = [id_ for id_ in people if on_day.get(id_, True)]
+                    changes.canceled.extend(cancel(db, date_, people, message))
+            # A date that is there again is not canceled.
+            again = {row["start_datetime"] for row in new} - {
+                date_.start_datetime for date_ in old
+            }
+            db.query(Cancellation).filter(
+                Cancellation.event_id == event.id,
+                Cancellation.start_datetime.in_(again),
+            ).delete(synchronize_session=False)
+        _move_answers(db, event, old, new, pairs, answers[event.id])
+    db.flush()
+    return changes
 
-    for id_, dates in after.items():
-        stays = {date_.start_datetime: date_ for date_ in before[id_]}
-        starts = {row["start_datetime"] for row in dates}
-        left = [date_ for date_ in before[id_] if date_.start_datetime not in starts]
-        for row in dates:
-            start = row["start_datetime"]
-            if start in stays:
-                row["moved_from"] = stays[start].moved_from
-                if stays[start].location != row["location"]:
-                    move(stays[start], row)
-                continue
-            if start < now:
-                continue
-            is_once = len(before[id_]) == 1 and len(dates) == 1
-            near = [
-                date_
-                for date_ in left
-                if is_once or abs(date_.start_datetime - start) < timedelta(days=4)
-            ]
-            if near:
-                old = min(near, key=lambda d: abs(d.start_datetime - start))
-                left.remove(old)
-                move(old, row)
-                first = old.moved_from or old.start_datetime
-                # Back where it was is not moved.
-                if first != start and (is_once or start < soon):
-                    row["moved_from"] = first
-    return moves
+
+def _pair(
+    old: list[EventOccurrence],
+    new: list[dict],
+    zone: str,
+    known: dict[datetime, datetime],
+) -> _Pairs:
+    """A date is the one at the same time, or else the one on the day that it moved to."""
+    at = {row["start_datetime"]: row for row in new}
+    pairs = _Pairs([], [], [])
+    for date_ in old:
+        if date_.start_datetime in at:
+            pairs.stay.append((date_, at[date_.start_datetime]))
+    left = [date_ for date_ in old if date_.start_datetime not in at]
+    starts = {date_.start_datetime for date_ in old}
+    fresh = [row for row in new if row["start_datetime"] not in starts]
+
+    old_days = {day_of(date_.start_datetime, zone) for date_ in old}
+    new_days = {day_of(start, zone) for start in at}
+    moved = _moved(old_days, new_days)
+    for date_ in left:
+        day = day_of(date_.start_datetime, zone)
+        found = None
+        if start := known.get(date_.start_datetime):
+            found = at.get(start)
+        elif len(old) == 1 and (len(new) == 1 or day not in moved.keys() | new_days):
+            # It is the only one there was, on whatever day.
+            found = fresh[0] if fresh else None
+        else:
+            day = moved.get(day, day)
+            found = next(
+                (r for r in fresh if day_of(r["start_datetime"], zone) == day), None
+            )
+        if found in fresh:
+            fresh.remove(found)
+            pairs.move.append((date_, found))
+        else:
+            pairs.gone.append(date_)
+    return pairs
+
+
+def _mark_moved(
+    pairs: _Pairs, now: datetime, message: str | None, is_one: bool
+) -> None:
+    """Says of the next dates when they would have been. A host who only corrects a new event has told nobody yet."""
+    soon = now + timedelta(days=14)
+    is_one = is_one or not pairs.stay and not pairs.gone and len(pairs.move) == 1
+    for date_, row in pairs.stay:
+        row["moved_from"] = date_.moved_from
+        row["moved_message"] = date_.moved_message
+    for date_, row in pairs.move:
+        start = row["start_datetime"]
+        first = date_.moved_from or date_.start_datetime
+        # Back where it was is not moved.
+        if first != start >= now and (is_one or start < soon):
+            row["moved_from"] = first
+            row["moved_message"] = message or date_.moved_message
+
+
+def _move_answers(
+    db,
+    event: Event,
+    old: list[EventOccurrence],
+    new: list[dict],
+    pairs: _Pairs,
+    answers: list[GoingDate],
+) -> None:
+    """Who goes to a date, or skips it, still does when it moves to another day, and when the event starts or stops to repeat."""
+    zone = event.event_timezone
+    days = {
+        day_of(date_.start_datetime, zone): day_of(row["start_datetime"], zone)
+        for date_, row in (*pairs.move, *pairs.stay)
+    }
+    repeated = old[0].recurrence is not RecurrenceType.ONETIME
+    if not event.recurrence_rules:
+        # What was said about an event with one date is true on any day.
+        if repeated:
+            [day] = {day_of(row["start_datetime"], zone) for row in new}
+            for answer in answers:
+                if days.get(answer.day) == day:
+                    _set_day(db, answer, day)
+                else:
+                    db.delete(answer)
+        return
+    if repeated:
+        for answer in answers:
+            _set_day(db, answer, days.get(answer.day, answer.day))
+        return
+    day = next(iter(days.values()))
+    said = {answer.user_id for answer in answers}
+    for answer in answers:
+        _set_day(db, answer, day)
+    for saved in db.query(UserSavedEvent).filter_by(event_id=event.id):
+        if saved.user_id not in said:
+            db.add(
+                GoingDate(
+                    user_id=saved.user_id,
+                    event_id=event.id,
+                    day=day,
+                    going=True,
+                    answered_at=saved.saved_at,
+                )
+            )
+        db.delete(saved)
 
 
 def _moved(old: set[date], new: set[date]) -> dict[date, date]:
@@ -225,6 +310,11 @@ def occurrences_of(event: Event, now: datetime) -> list[dict]:
     """The columns of each date."""
     if not event.recurrence_rules:
         return [_row(event, event.start_datetime, event.end_datetime, "ONETIME")]
+    return [row for _, row in dates_in_rule(event, now)]
+
+
+def dates_in_rule(event: Event, now: datetime) -> list[tuple[datetime, dict]]:
+    """The columns of each date of an event that repeats, with when it would be if it was like the others."""
     rule = event.recurrence_rules[0]
     limit = now + HORIZON
     # Some calendars end an event before it starts.
@@ -251,7 +341,7 @@ def occurrences_of(event: Event, now: datetime) -> list[dict]:
                 row["description"] = change.new_description
             if change.new_location is not None:
                 row["location"] = change.new_location
-        rows.append(row)
+        rows.append((start, row))
     return rows
 
 
@@ -264,6 +354,7 @@ def _row(event: Event, start: datetime, end: datetime, recurrence: str) -> dict:
         "start_datetime": start,
         "end_datetime": end,
         "moved_from": None,
+        "moved_message": None,
         "event_saved_at": event.last_updated_at,
         "recurrence": recurrence,
         "is_all_day": event.is_all_day,

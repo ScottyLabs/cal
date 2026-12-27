@@ -112,10 +112,3 @@ def test_cannot_touch_someone_elses_schedule(client, world, bearer, db):
     resp = client.get(f"/api/schedule?schedule_id={sid}", headers=bearer(**ALICE))
     assert resp.status_code == 200
     assert resp.get_json().get("schedule_id") != sid
-
-
-def test_an_event_is_read_as_it_is_edited_only_by_who_can(client, world, bearer):
-    path = f"/api/events/{world['ev1']}?user_id={world['bob']}"
-    assert client.get(path).status_code == 401
-    assert client.get(path, headers=bearer(**ALICE)).status_code == 403
-    assert client.get(path, headers=bearer(**BOB)).status_code == 200

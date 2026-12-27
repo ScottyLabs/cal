@@ -130,7 +130,7 @@ In this order. 3 and 4 come before email because they decide what there is to sa
 | It moved, or it's canceled, with the message of the host | everyone going | no |
 | A message to guests | everyone signed up | per event |
 | Your request to manage a club was approved, or declined | who asked | no |
-| Someone asked to manage your club | its admins, or site admins | no |
+| Someone asked to manage your club | its admins. Without any nobody, and site admins see it in the app | no |
 | Tomorrow: what, when, where | who turned it on | off until asked |
 | How many are coming tomorrow | the host of a sign-up event | yes |
 

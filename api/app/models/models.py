@@ -468,6 +468,12 @@ class Event(Base):
             ondelete="CASCADE",
             name="events_agent_run_id_fkey",
         ),
+        ForeignKeyConstraint(
+            ["follows_id"],
+            ["events.id"],
+            ondelete="SET NULL",
+            name="events_follows_id_fkey",
+        ),
         # Dedupe SOC events only
         UniqueConstraint(
             "org_id",
@@ -536,6 +542,8 @@ class Event(Base):
     is_listed: Mapped[bool] = mapped_column(Boolean, server_default=text("true"))
     # Which of the POSTERS the host picked. Without one it follows from the title.
     poster: Mapped[Optional[int]] = mapped_column(SmallInteger)
+    # The series that this one goes on with, since a host changed all of its later dates.
+    follows_id: Mapped[Optional[int]] = mapped_column(BigInteger, index=True)
     # In the address of the poster that the host uploaded: "1b3a2f-Xy12Ab_4", the color of its edge and a secret. Another picture has another one, so that each can be kept for good.
     picture: Mapped[Optional[str]] = mapped_column(Text)
 
@@ -655,6 +663,8 @@ class EventOccurrence(Base):
     end_datetime: Mapped[datetime.datetime] = mapped_column(DateTime(True))
     # When it would have been, for people who wanted to go before it moved.
     moved_from: Mapped[Optional[datetime.datetime]] = mapped_column(DateTime(True))
+    # What the host said about that.
+    moved_message: Mapped[Optional[str]] = mapped_column(Text)
     location: Mapped[str] = mapped_column(Text)
     is_all_day: Mapped[bool] = mapped_column(Boolean)
     user_edited: Mapped[Optional[list]] = mapped_column(ARRAY(BigInteger()))
@@ -1036,7 +1046,7 @@ class EventPicture(Base):
 
 
 class Cancellation(Base):
-    """A date that someone went to, of an event that was deleted since. They still see that it does not happen."""
+    """A date that someone wanted to go to, and that was canceled since. They still see that it does not happen."""
 
     __tablename__ = "cancellations"
     __table_args__ = (
@@ -1052,7 +1062,7 @@ class Cancellation(Base):
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
     user_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
-    # There is no such event any more, but links to it are around.
+    # There may be no such event any more, but links to it are around.
     event_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
     org_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
     host: Mapped[str] = mapped_column(Text, nullable=False)
@@ -1066,6 +1076,8 @@ class Cancellation(Base):
     )
     is_all_day: Mapped[bool] = mapped_column(Boolean, nullable=False)
     event_timezone: Mapped[str] = mapped_column(Text, nullable=False)
+    # What the host said about it.
+    message: Mapped[Optional[str]] = mapped_column(Text)
 
 
 class Claim(Base):
@@ -1139,9 +1151,8 @@ class Email(Base):
     # What it says and to whom, so that nothing goes twice: "claim:12:approved".
     key: Mapped[str] = mapped_column(Text)
     kind: Mapped[str] = mapped_column(Text)
-    user_id: Mapped[Optional[int]] = mapped_column(BigInteger)
-    # For a mailbox that is not a user.
-    address: Mapped[Optional[str]] = mapped_column(Text)
+    # Only ever a person: nothing goes to a mailbox of the team.
+    user_id: Mapped[int] = mapped_column(BigInteger)
     subject: Mapped[str] = mapped_column(Text)
     # Empty once it is sent or given up.
     text: Mapped[str] = mapped_column(Text)

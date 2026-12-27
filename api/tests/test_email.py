@@ -8,7 +8,7 @@ import pytest
 
 from app.emails.letter import Letter
 from app.emails.words import When
-from app.models.models import Email
+from app.models.models import Email, User
 from app.services import email as service
 from app.services.email import LEASE, SETTINGS, TRY_FOR, queue, send_due, to_send
 from app.utils.date import DEFAULT_TZ
@@ -63,12 +63,17 @@ LETTER = Letter(subject="Hi", preview="", why="A test.", title="Hi")
 
 
 @pytest.fixture
-def put(db):
+def put(db, user_factory):
+    ids = {}
+
     def write(*names, **more):
+        for name in names:
+            if name not in ids:
+                ids[name] = user_factory(email=f"{name}@x.test").id
         queue(
             db,
             [
-                to_send(LETTER, "claim", name, address=f"{name}@x.test", **more)
+                to_send(LETTER, "claim", name, user_id=ids[name], **more)
                 for name in names
             ],
         )
@@ -228,11 +233,14 @@ def test_two_workers_take_different_ones(engine, server):
 
     with Session(engine) as one, Session(engine) as other:
         try:
+            users = [User(email=f"{key}@x.test") for key in ("a", "b")]
+            one.add_all(users)
+            one.flush()
             queue(
                 one,
                 [
-                    to_send(LETTER, "claim", key, address=f"{key}@x.test")
-                    for key in ("a", "b")
+                    to_send(LETTER, "claim", user.email[0], user_id=user.id)
+                    for user in users
                 ],
             )
             one.commit()
@@ -242,7 +250,7 @@ def test_two_workers_take_different_ones(engine, server):
             assert first.sent_at is None
         finally:
             one.rollback()
-            one.query(Email).delete()
+            one.query(User).filter(User.email.like("%@x.test")).delete()
             one.commit()
 
 

@@ -1,7 +1,5 @@
 """What people hear about requests to manage a club or a course."""
 
-import os
-
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -13,11 +11,11 @@ from app.services.email import is_on, queue, to_send
 
 
 def tell_asked(db: Session, claim: Claim, user: User) -> None:
-    """Those who can decide it. We do not know who the site admins are before they sign in, so they have a mailbox."""
-    if not is_on():
+    """The admins of the host. Without any nobody gets an email, and site admins see the request in the app."""
+    if not is_on() or not claim.org_id:
         return
-    host = db.get_one(Organization, claim.org_id).name if claim.org_id else claim.name
-    asked = f"{name_of(user)} asked to {'manage' if claim.org_id else 'add'} {host}"
+    host = db.get_one(Organization, claim.org_id).name
+    asked = f"{name_of(user)} asked to manage {host}"
     admins = db.scalars(
         select(User.id)
         .join(Admin, Admin.user_id == User.id)
@@ -29,30 +27,19 @@ def tell_asked(db: Session, claim: Claim, user: User) -> None:
             User.id != user.id,
         )
     ).all()
-    why = f"You get this because you manage {host}."
-    if not admins:
-        why = f"Nobody manages {host} yet, so this goes to the CMU Cal team."
     letter = Letter(
         subject=asked,
         preview=claim.note,
         title=asked,
         quote=(claim.note, f"{name_of(user)}, {user.email}"),
         buttons=[Link("Review request", web_url("/manager"))],
-        why=why,
+        why=f"You get this because you manage {host}.",
     )
-    to: list[dict] = [{"user_id": id_} for id_ in admins] or [
-        {"address": os.getenv("EMAIL_INBOX", "admins@localhost")}
-    ]
     queue(
         db,
         [
-            to_send(
-                letter,
-                "claim",
-                f"claim:{claim.id}:asked:{one.get('user_id', 'admins')}",
-                **one,
-            )
-            for one in to
+            to_send(letter, "claim", f"claim:{claim.id}:asked:{id_}", user_id=id_)
+            for id_ in admins
         ],
     )
 

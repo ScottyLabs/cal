@@ -30,6 +30,19 @@ def day_arg(name: str) -> date | None:
     return day
 
 
+MAX_MESSAGE = 500
+
+
+def message_of(data: dict, longest: int = MAX_MESSAGE) -> str | None:
+    """What the host tells the people who go."""
+    message = data.get("message")
+    if message is None:
+        return None
+    if not isinstance(message, str) or len(message) > longest:
+        abort(400, f"message must be text of at most {longest} characters")
+    return message.strip() or None
+
+
 def small_body(largest: int) -> bytes:
     """The file that is the body, of at most this many bytes."""
     if (request.content_length or 0) > largest:

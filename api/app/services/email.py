@@ -93,8 +93,7 @@ def to_send(
     kind: str,
     key: str,
     *,
-    user_id: int | None = None,
-    address: str | None = None,
+    user_id: int,
     event_id: int | None = None,
     facts: dict | None = None,
     ics: str | None = None,
@@ -105,7 +104,6 @@ def to_send(
         "key": key,
         "kind": kind,
         "user_id": user_id,
-        "address": address,
         **letter.render(),
         "ics": ics,
         "event_id": event_id,
@@ -156,13 +154,13 @@ def _to_message(db: Session, email: Email) -> EmailMessage:
     message = EmailMessage(SMTP.clone(cte_type="7bit"))
     name, sender = parseaddr(os.getenv("EMAIL_FROM", "events@localhost"))
     message["From"] = formataddr((name or "CMU Cal", sender))
-    message["To"] = (
-        db.get_one(User, email.user_id).email if email.user_id else email.address
+    message["To"] = db.get_one(User, email.user_id).email
+    message["Reply-To"] = email.facts.get("reply_to") or os.getenv(
+        "EMAIL_INBOX", sender
     )
-    message["Reply-To"] = os.getenv("EMAIL_INBOX", sender)
     message["Subject"] = email.subject
     message["Date"] = format_datetime(datetime.now(timezone.utc))
-    if email.kind in SWITCHES and email.user_id:
+    if email.kind in SWITCHES:
         url = unsubscribe_url(email.user_id, email.kind)
         message["List-Unsubscribe"] = f"<{url}>"
         message["List-Unsubscribe-Post"] = "List-Unsubscribe=One-Click"
