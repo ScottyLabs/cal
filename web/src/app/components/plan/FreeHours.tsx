@@ -19,8 +19,8 @@ import Hours, { boxOf, moveFocus } from "./Hours";
 
 /** The navy of the campus map. */
 const NAVY = 5;
-/** Shorter blocks, in minutes, have no room for their number, or not for their hours. */
-const [WITH_COUNT, WITH_HOURS] = [45, 60];
+/** Shorter blocks, in minutes, are too low for their hours, or for a large number. */
+const [WITH_HOURS, LARGE] = [60, 45];
 
 type Props = {
   when: PlanWhen;
@@ -40,8 +40,8 @@ export default function FreeHours({ when, people, chosen, onChoose, onPoint }: P
   const blocks = new Map(days.map((day) => [day, blocksOn(day, people, when)]));
   const all = people.length;
   // One person is not a crowd: their own hours stay light.
-  const isAllPossible =
-    all > 1 && [...blocks.values()].flat().some(({ free }) => free.length === all);
+  const most = Math.max(...[...blocks.values()].flat().map(({ free }) => free.length));
+  const isAllPossible = all > 1 && most === all;
   const ink = INKS[resolvedTheme === "dark" ? "dark" : "light"][NAVY]!;
 
   const depth = (free: number) => (all === 1 ? free * 30 : depthOf(free, all, isAllPossible));
@@ -69,7 +69,7 @@ export default function FreeHours({ when, people, chosen, onChoose, onPoint }: P
       <Hours when={when} label="When everyone is free" onKeyDown={moveFocus}>
         {(day) => {
           const here = chosen?.day === day ? chosen : undefined;
-          const covered = (from: number) => here && here.from < from + 45 && here.to > from;
+          const covered = (from: number) => here && here.from < from + LARGE && here.to >= from;
           return (
             <>
               {blocks.get(day)!.map((block) => {
@@ -83,20 +83,20 @@ export default function FreeHours({ when, people, chosen, onChoose, onPoint }: P
                     data-to={to}
                     tabIndex={keyOf(block) === current ? 0 : -1}
                     aria-label={said(block)}
-                    className="absolute inset-x-0 flex flex-col items-start overflow-hidden border-b border-surface px-2 pt-[5px] text-left transition-[background-color] duration-300 focus-visible:z-[2] focus-visible:rounded max-md:px-1.5"
+                    className={`absolute inset-x-0 flex flex-col items-start overflow-hidden border-b border-surface px-2 text-left transition-[background-color] duration-300 focus-visible:z-[2] focus-visible:rounded max-md:px-1.5 ${to - from >= LARGE ? "pt-[5px]" : "pt-[3px]"}`}
                     style={{ ...boxOf(when, from, to), ...look(free.length) }}
                     onFocus={() => setAt(keyOf(block))}
                     onClick={(e) => choose(e, block)}
                     onMouseEnter={() => onPoint(block)}
                     onMouseLeave={() => onPoint()}
                   >
+                    {/* Of the short ones only the best, or there would be a number everywhere. */}
                     {all > 1 &&
-                      to - from >= WITH_COUNT &&
-                      free.length >= all / 2 &&
+                      free.length >= (to - from >= LARGE ? all / 2 : Math.max(2, most)) &&
                       !covered(from) && (
                         <>
                           <span
-                            className={`num whitespace-nowrap leading-none ${isAll ? "text-20 max-md:text-15" : `text-15 ${isAllPossible ? "opacity-70" : ""}`}`}
+                            className={`num whitespace-nowrap leading-none ${isAll && to - from >= LARGE ? "text-20 max-md:text-15" : `text-15 ${isAllPossible && !isAll ? "opacity-70" : ""}`}`}
                           >
                             {count(free.length)}
                           </span>
@@ -129,13 +129,18 @@ type ChosenProps = {
 
 function Chosen({ when, time, people, look, count }: ChosenProps) {
   const free = freeAt(people, time).length;
+  const isLarge = time.to - time.from >= LARGE;
   return (
     <div
       aria-hidden
-      className="pointer-events-none absolute inset-x-0 z-[1] overflow-hidden rounded px-2 pt-[5px] shadow-[0_0_0_2.5px_rgb(var(--surface)),0_0_0_5px_rgb(var(--ink))] max-md:px-1.5"
+      className={`pointer-events-none absolute inset-x-0 z-[1] overflow-hidden rounded px-2 ${isLarge ? "pt-[5px]" : "pt-[3px]"} shadow-[0_0_0_2.5px_rgb(var(--surface)),0_0_0_5px_rgb(var(--ink))] max-md:px-1.5`}
       style={{ ...boxOf(when, time.from, time.to), ...look(free) }}
     >
-      <p className="num whitespace-nowrap text-20 leading-none max-md:text-15">{count(free)}</p>
+      <p
+        className={`num whitespace-nowrap leading-none ${isLarge ? "text-20 max-md:text-15" : "text-15"}`}
+      >
+        {count(free)}
+      </p>
       {time.to - time.from >= WITH_HOURS && (
         <p className="mt-[3px] whitespace-nowrap text-12 leading-4 max-md:hidden">
           {formatMinutes(time.from, time.to)}

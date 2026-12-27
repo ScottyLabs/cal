@@ -74,22 +74,24 @@ export default function Answer({ token, plan, onDone, reload }: Props) {
     }
   };
 
+  const filledIn = hasClasses && (
+    <b className="font-semibold text-ink">Your classes are filled in. </b>
+  );
+  const other = hasClasses ? "other " : "";
+
   return (
     <>
+      <p className="mb-3 text-muted md:hidden">
+        {filledIn}Tap {other}times you can't make, or hold and drag.
+      </p>
       <div className="min-h-0 min-w-0 flex-1">
         <MarkHours when={plan} taken={taken} marks={marks} onChange={setMarks} />
       </div>
       {/* Someone new adds their courses first, beside the page. */}
       <aside className={`plan-aside ${isSettingUp ? "md:hidden" : ""}`}>
         <h2 className="title max-md:hidden">When are you free?</h2>
-        <p className="text-muted md:mt-2">
-          {hasClasses && <b className="font-semibold text-ink">Your classes are filled in. </b>}
-          <span className="md:hidden">
-            Tap{hasClasses ? " other " : " "}times you can't make, or hold and drag.
-          </span>
-          <span className="max-md:hidden">
-            Drag over {hasClasses ? "other " : ""}times you can't make.
-          </span>
+        <p className="mt-2 text-muted max-md:hidden">
+          {filledIn}Drag over {other}times you can't make.
         </p>
         <p className="mt-2 flex flex-wrap gap-x-4 gap-y-3 empty:hidden">
           {!hasClasses && (
@@ -152,7 +154,7 @@ export default function Answer({ token, plan, onDone, reload }: Props) {
         )}
         {!hasAnswered && others > 0 && (
           <button type="button" className={`${LINK} mt-5`} onClick={onDone}>
-            {others === 1 ? "See the 1 answer so far" : `See the ${others} answers so far`}
+            {others === 1 ? "See 1 answer" : `See ${others} answers`}
           </button>
         )}
       </aside>

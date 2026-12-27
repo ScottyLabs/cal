@@ -4,8 +4,8 @@ import { fromKey, timeOn } from "../../utils/days";
 import { daysOf, type PlanWhen } from "../../utils/plan";
 import { isToday, weekday } from "../calendar/DayNumber";
 
-/** An hour is at least so high, so that half of one can be hit. */
-const HOUR = 40;
+/** How high an hour is at least. */
+const HOUR = "[--hour:36px] md:[--hour:44px]";
 /** With more days than this, a day has its name below its number. */
 const ROOMY = 7;
 
@@ -53,7 +53,7 @@ export default function Hours({ when, label, ref, onKeyDown, children }: Props) 
   const isRoomy = days.length <= ROOMY;
   const { day_start: start, day_end: end } = when;
   const step = end - start > 8 * 60 ? 120 : 60;
-  const hours = Array.from({ length: 24 * 60 / step + 1 }, (_, i) => i * step).filter(
+  const hours = Array.from({ length: (24 * 60) / step + 1 }, (_, i) => i * step).filter(
     (at) => at >= start && at <= end,
   );
   const head = isRoomy ? "h-[34px]" : "h-[44px]";
@@ -63,16 +63,19 @@ export default function Hours({ when, label, ref, onKeyDown, children }: Props) 
       ref={ref}
       role="group"
       aria-label={label}
-      className="no-scrollbar flex h-full overflow-x-auto pb-2 pr-[5px]"
+      className={`${HOUR} no-scrollbar flex h-full overflow-x-auto pb-2 pr-[5px]`}
       onKeyDown={onKeyDown}
     >
-      <div aria-hidden className="sticky left-0 z-[3] flex w-[44px] flex-shrink-0 flex-col bg-surface">
+      <div
+        aria-hidden
+        className="sticky left-0 z-[3] flex w-[39px] flex-shrink-0 flex-col bg-surface"
+      >
         <div className={`${head} flex-shrink-0`} />
         <div className="relative flex-1 text-11 text-faint">
           {hours.map((at) => (
             <span
               key={at}
-              className="absolute right-[9px] -translate-y-1/2 whitespace-nowrap leading-3"
+              className="absolute right-1 -translate-y-1/2 whitespace-nowrap leading-3"
               style={{ top: boxOf(when, at, at).top }}
             >
               {clock(at)}
@@ -80,7 +83,7 @@ export default function Hours({ when, label, ref, onKeyDown, children }: Props) 
           ))}
         </div>
       </div>
-      <div className={`flex min-w-0 flex-1 ${isRoomy ? "gap-2 max-md:gap-1.5" : "gap-1"}`}>
+      <div className={`flex min-w-0 flex-1 pl-[5px] ${isRoomy ? "gap-2 max-md:gap-1.5" : "gap-1"}`}>
         {days.map((day) => {
           const date = fromKey(day);
           return (
@@ -98,7 +101,7 @@ export default function Hours({ when, label, ref, onKeyDown, children }: Props) 
               </p>
               <div
                 className="relative flex-1 border-t border-line"
-                style={{ minHeight: ((end - start) / 60) * HOUR }}
+                style={{ minHeight: `calc(${(end - start) / 60} * var(--hour))` }}
               >
                 {children(day)}
               </div>

@@ -21,5 +21,4 @@ export const loadEvent = cache((id: string, day?: string) => {
   return read<EventPage | ClassPage>(`/events/${id}/page${query}`);
 });
 
-export const loadPlan = (token: string) =>
-  read<PlanAbout>(`/plans/${encodeURIComponent(token)}`);
+export const loadPlan = (token: string) => read<PlanAbout>(`/plans/${encodeURIComponent(token)}`);

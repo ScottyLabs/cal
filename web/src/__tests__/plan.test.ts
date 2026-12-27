@@ -39,7 +39,16 @@ const said = (found: ReturnType<typeof bestTimes>) =>
   );
 
 it("is one block as long as the same people are free", () => {
-  const all = people({ [TUE]: [[10, 11]] }, { [TUE]: [[11, 12]] }, { [TUE]: [[10, 11], [11, 12]] });
+  const all = people(
+    { [TUE]: [[10, 11]] },
+    { [TUE]: [[11, 12]] },
+    {
+      [TUE]: [
+        [10, 11],
+        [11, 12],
+      ],
+    },
+  );
   const found = blocksOn(TUE, all, when);
   expect(found.map(({ from, to, free }) => [from / 60, to / 60, free.length])).toEqual([
     [9, 10, 3],

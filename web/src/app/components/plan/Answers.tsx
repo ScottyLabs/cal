@@ -4,13 +4,7 @@ import { useCalendar } from "~/context/CalendarContext";
 import { formatDay, formatStart } from "../../utils/calendarUtils";
 import { formatMinutes } from "../../utils/dateService";
 import { fromKey, timeOn } from "../../utils/days";
-import {
-  changePlan,
-  chooseTime,
-  deleteAnswer,
-  deletePlan,
-  type Plan,
-} from "../../utils/api/plans";
+import { changePlan, chooseTime, deleteAnswer, deletePlan, type Plan } from "../../utils/api/plans";
 import { pathOf, planPath } from "../../utils/open";
 import { bestTimes, daysOf, freeAt, type Person, type Time, whoIsMissing } from "../../utils/plan";
 import { type Clock, clockOf, toInstant } from "../../utils/when";
@@ -41,9 +35,7 @@ function PersonRow({ person, isMissing, onEdit, onRemove }: PersonProps) {
   if (isMissing) note = "Not free";
   return (
     <li className="flex min-h-[35px] items-center gap-3 max-md:min-h-11">
-      <span
-        className={`min-w-0 flex-1 truncate ${isMissing ? "text-faint line-through" : "font-semibold"}`}
-      >
+      <span className={`min-w-0 flex-1 truncate ${isMissing ? "text-muted" : "font-semibold"}`}>
         {isYou ? "You" : name}
       </span>
       {note && <span className="flex-shrink-0 text-muted">{note}</span>}

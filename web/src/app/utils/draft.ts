@@ -231,10 +231,7 @@ export function check(draft: Draft, first: Draft, isNew: boolean) {
         ? `Enter a number from 1 to ${MOST_SPOTS}.`
         : undefined,
     closes: isHere ? closesError(draft.closes) : undefined,
-    link:
-      isElsewhere && !link
-        ? "Enter a link to sign up."
-        : tooLong(link ?? "", LONGEST.link),
+    link: isElsewhere && !link ? "Enter a link to sign up." : tooLong(link ?? "", LONGEST.link),
   };
 }
 

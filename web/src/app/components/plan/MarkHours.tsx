@@ -1,9 +1,4 @@
-import {
-  type KeyboardEvent,
-  useEffect,
-  useRef,
-  useState,
-} from "react";
+import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { formatDay } from "../../utils/calendarUtils";
 import { formatMinutes } from "../../utils/dateService";
 import { fromKey } from "../../utils/days";
@@ -72,7 +67,11 @@ export default function MarkHours({ when, taken, marks, onChange }: Props) {
   useEffect(() => {
     const element = grid.current!;
     const start = (cell: Cell) => {
-      const next = { from: cell, to: cell, isBusy: !covers(now.current.marks[cell.day], cell.span) };
+      const next = {
+        from: cell,
+        to: cell,
+        isBusy: !covers(now.current.marks[cell.day], cell.span),
+      };
       now.current.drag = next;
       setDrag(next);
     };
@@ -152,12 +151,7 @@ export default function MarkHours({ when, taken, marks, onChange }: Props) {
   const current = at && keys.has(at) ? at : first;
 
   return (
-    <Hours
-      ref={grid}
-      when={when}
-      label="Times you can't make"
-      onKeyDown={onKeyDown}
-    >
+    <Hours ref={grid} when={when} label="Times you can't make" onKeyDown={onKeyDown}>
       {(day) => (
         <>
           <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">

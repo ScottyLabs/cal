@@ -196,7 +196,8 @@ export function timeIn({ day, from, to }: Time, at: number, when: PlanWhen): Tim
 export function whoIsMissing(missing: Person[]) {
   if (missing.length === 0) return "Everyone is free";
   const names = missing.map(({ name, is_you: isYou }) => (isYou ? "you" : name));
-  if (names.length > 3) return `Without ${names.slice(0, 2).join(", ")} and ${names.length - 2} more`;
+  if (names.length > 3)
+    return `Without ${names.slice(0, 2).join(", ")} and ${names.length - 2} more`;
   const last = names.pop()!;
   return `Without ${names.length > 0 ? `${names.join(", ")} and ${last}` : last}`;
 }

@@ -151,7 +151,11 @@
       grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) auto;
     }
 
-    .plan-aside {
+    .plan > * {
+      grid-column: 1;
+    }
+
+    .plan > .plan-aside {
       grid-area: 1 / 2 / 3;
       @apply relative -my-6 w-[330px] overflow-y-auto border-l border-line px-5 py-5;
     }
