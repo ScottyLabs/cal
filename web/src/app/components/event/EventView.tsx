@@ -25,8 +25,7 @@ import { posterOf, timesOf } from "./times";
 import { type EventData, useEvent } from "./useEvent";
 import { useShare } from "./useShare";
 
-const markOf = ({ session, page, isHosting }: EventData) =>
-  !isHosting &&
+const markOf = ({ session, page }: EventData) =>
   page?.host.kind !== "person" && (
     <PosterMark id={session.host_id} name={session.host} logo={session.logo} />
   );

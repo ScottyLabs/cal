@@ -401,7 +401,7 @@ export interface EventPage {
   you: {
     going: boolean;
     every: boolean;
-    /** They hold it under their own name. */
+    /** They are one of those who hold it. Site admins are not. */
     hosting: boolean;
     /** Their place in line, from 1. Null when they are in, or never signed up. */
     waiting: number | null;

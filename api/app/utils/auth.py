@@ -452,6 +452,14 @@ def runs_event(db, event: Event) -> bool:
     )
 
 
+def holds(runs: dict[int, int | None], event: Event) -> bool:
+    """As runs_event, for someone who runs these: Going has them."""
+    second = event.second
+    return runs.get(event.org_id, 0) in (None, event.category_id) or (
+        second is not None and second.agreed and runs.get(second.org_id, 0) is None
+    )
+
+
 def can_edit_event(db, event: Event) -> bool:
     return is_site_admin() or runs_event(db, event)
 

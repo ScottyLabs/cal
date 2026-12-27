@@ -21,7 +21,7 @@ import { useShare } from "./useShare";
 
 type Props = { event: EventData; size: "panel" | "page" };
 
-/** Of someone who holds it under their own name. */
+/** Of someone who holds it. */
 function HostActions({ event: { session } }: { event: EventData }) {
   const { label, share } = useShare(session);
   const { edit } = useDraft();
@@ -62,7 +62,7 @@ function Links({ event: { session, page, isHosting }, size }: Props) {
           {label}
         </button>
       )}
-      {page.can_edit && (
+      {page.can_edit && page.is_listed && (
         <a
           href={`/events/${linkIdOf({ id: session.event_id, key: session.key })}/print?day=${session.day}`}
           target="_blank"
@@ -113,9 +113,9 @@ const inShort = (text: string) =>
     .slice(0, 2)
     .join(" ");
 
-/** All that is known of an event, but its title and host. */
+/** All that is known of an event, but its title and host. Who holds it has first what they do with it, and not what is there to win guests. */
 export default function Details({ event, size }: Props) {
-  const { session, sessions, page, host, isHosting } = event;
+  const { session, sessions, page, host, isHosting, isOwn } = event;
   const isPage = size === "page";
   const isHelp = session.kind === "help";
   const isOver = endOf(session) < new Date();
@@ -136,27 +136,29 @@ export default function Details({ event, size }: Props) {
           sessions={sessions}
           page={page}
           isHosting={isHosting}
+          isOwn={isOwn}
           isPage={isPage}
         />
       </div>
       {page?.asked && <HostRequest page={{ ...page, asked: page.asked }} />}
       {isHosting ? <HostActions event={event} /> : !isOver && <Answer event={event} />}
       {!isPage && !isHelp && <PageLink to={openOf(session)}>View event page</PageLink>}
-      <PlaceMap session={session} sessions={sessions} isPage={isPage} />
-      {page?.can_edit && page.guest_list && <GuestList event={event} page={page} />}
+      {!isHosting && <PlaceMap session={session} sessions={sessions} isPage={isPage} />}
+      {isHosting && page?.guest_list && <GuestList event={event} page={page} />}
+      {page && !isHelp && isHosting && <MoreDates page={page} />}
       {about && (
         <Part title="About">
           <About text={about} isPage={isPage} />
         </Part>
       )}
-      {isPage && host?.description && (
+      {isPage && !isHosting && host?.description && (
         <Part title={host.name}>
           <About text={inShort(host.description)} isPage />
         </Part>
       )}
       {isHelp && sessions && <OtherTimes session={session} sessions={sessions} />}
-      {host && <AlsoFrom session={session} host={host} />}
-      {page && !isHelp && <MoreDates page={page} />}
+      {host && !isHosting && <AlsoFrom session={session} host={host} />}
+      {page && !isHelp && !isHosting && <MoreDates page={page} />}
       <Links event={event} size={size} />
     </>
   );

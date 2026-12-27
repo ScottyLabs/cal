@@ -31,7 +31,13 @@ from app.models.event_page import (
     second_to_dict,
 )
 from app.models.goes_on import ONLY_HERE, family, find_next, whole_series
-from app.models.going import anyone_goes, day_key, day_of, load_answers
+from app.models.going import (
+    anyone_goes,
+    day_key,
+    day_of,
+    go_as_host,
+    load_answers,
+)
 from app.models.limits import count_action, count_message
 from app.models.models import (
     CalendarSource,
@@ -286,6 +292,9 @@ def create_event():
         _check_repeats(repeats, start)
 
     event = add_event(db, host, fields, repeats)
+    # Not a site admin who adds it for them.
+    if host.type != "PERSON" and runs_event(db, event):
+        go_as_host(db, me().id, event)
     db.commit()
     return jsonify({"event_id": event.id, "key": event.key}), 201
 
@@ -363,7 +372,7 @@ def get_event(event_id: int):
 def _count_told(db, event: Event, shown: EventOccurrence) -> dict[str, int]:
     """Everyone who goes or waits, but the person who asks, for this date and for all from it on."""
     now = datetime.now(timezone.utc)
-    in_line = load_answers(db, [event.id])
+    in_line = load_answers(db, [event.id], with_hosts=True)
     later: set[int] = set()
     on_date: set[int] = set()
     for date_ in event.event_occurrences:

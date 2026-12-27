@@ -12,7 +12,9 @@ export function spotsOf(page: EventPage, session: Session) {
   const { spots, you } = page;
   if (spots === null) return undefined;
   const before = !!you && (you.going || !!you.waiting);
-  const line = (page.taken ?? 0) + page.waiting + Number(saidYes(session)) - Number(before);
+  // Its hosts take no spot.
+  const change = you?.hosting ? 0 : Number(saidYes(session)) - Number(before);
+  const line = (page.taken ?? 0) + page.waiting + change;
   const taken = Math.min(line, spots);
   return { spots, taken, waiting: line - taken, isFull: line >= spots };
 }

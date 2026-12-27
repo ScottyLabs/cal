@@ -5,7 +5,7 @@ import { useHostColor } from "../hooks/useHostColor";
 import { formatDay } from "../utils/calendarUtils";
 import { openOf } from "../utils/open";
 import { hostStyle } from "../utils/orgColors";
-import { belongsTo, type Session, startOf } from "../utils/session";
+import { belongsTo, isSignUp, type Session, startOf } from "../utils/session";
 import OpenLink from "./OpenLink";
 import Button, { buttonClass } from "./ui/Button";
 import Icon from "./ui/Icon";
@@ -22,7 +22,7 @@ type Props = {
 /** Goes to this date, or not. With a guest list, the event says first that the host sees who comes. */
 export default function GoButton({ session, name, onGo, isLarge = false }: Props) {
   const { go } = useCalendar();
-  const { going, waiting, guest_list } = session;
+  const { going, waiting } = session;
   const when = formatDay(startOf(session));
   const color = useHostColor()(belongsTo(session));
   const look = isLarge
@@ -46,7 +46,7 @@ export default function GoButton({ session, name, onGo, isLarge = false }: Props
       </OpenLink>
     );
   }
-  if (guest_list && !going) {
+  if (isSignUp(session) && !going) {
     return (
       <OpenLink
         to={openOf(session)}

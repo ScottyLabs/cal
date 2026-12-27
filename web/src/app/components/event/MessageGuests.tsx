@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { useAuth } from "~/context/AuthContext";
 import { useToast } from "~/context/ToastContext";
 import { statusOf } from "../../utils/api/api";
 import { messageGuests } from "../../utils/api/events";
@@ -46,17 +45,15 @@ export default function MessageGuests({
   /** Otherwise they only see it in the app, and cannot answer. */
   hasEmail: boolean;
 }) {
-  const { dbUser } = useAuth();
   const toast = useToast();
   const [isOpen, setIsOpen] = useState(false);
   const [message, setMessage] = useState("");
   const [toWaitlist, setToWaitlist] = useState(false);
   const [canReply, setCanReply] = useState(false);
-  const others = guests.filter(({ email }) => email !== dbUser?.email);
-  const inLine = others.filter(({ waiting }) => waiting).length;
-  const count = toWaitlist ? others.length : others.length - inLine;
+  const inLine = guests.filter(({ waiting }) => waiting).length;
+  const count = toWaitlist ? guests.length : guests.length - inLine;
   const tooLong = message.trim().length > LONGEST;
-  if (others.length === inLine) return null;
+  if (guests.length === inLine) return null;
 
   return (
     <>

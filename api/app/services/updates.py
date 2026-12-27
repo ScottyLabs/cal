@@ -30,7 +30,6 @@ from app.models.models import (
     Update,
     User,
 )
-from app.models.organization import own_host_name
 from app.models.update import same_place
 from app.models.user import get_user_by_email, name_of
 from app.services.email import is_on
@@ -132,18 +131,15 @@ def tell_line(db: Session, before: Lines, after: Lines, by: User) -> None:
             continue
         _, were, had = before[at]
         was_in, is_in = set(were[:had]), set(people[:spots])
-        own = [host.unique_name for host in hosts_of(shown.event)]
         for id_ in people:
             same = id_ not in were or (id_ in was_in) == (id_ in is_in)
             if same or id_ == by.id:
                 continue
-            # Who holds an event under their own name is there anyway.
-            if own_host_name(id_) not in own:
-                kind = "in" if id_ in is_in else "waiting"
-                start = shown.start_datetime
-                is_each = (shown.event_id, id_) in every_time
-                about = (shown.event_id, id_, None if is_each else start)
-                found.setdefault(about, (kind, start))
+            kind = "in" if id_ in is_in else "waiting"
+            start = shown.start_datetime
+            is_each = (shown.event_id, id_) in every_time
+            about = (shown.event_id, id_, None if is_each else start)
+            found.setdefault(about, (kind, start))
     if not found:
         return
     held = {
@@ -276,7 +272,7 @@ def _tell_moved(
         if (at := (shown.event_id, shown.start_datetime)) in to
         and not shown.event.is_class
     }
-    in_line = load_answers(db, ids)
+    in_line = load_answers(db, ids, with_hosts=True)
     people = {at: in_line(at[0], day_key(shown)) for at, shown in dates.items()}
 
     def series(user_id: int, shown: EventOccurrence) -> tuple:
@@ -355,9 +351,12 @@ def tell_canceled(
     )
     theirs: dict[tuple, list[Cancellation]] = {}
     for row in sorted(canceled, key=lambda row: (row.start_datetime, row.event_id)):
-        if not by or row.user_id != by.id:
-            who = (row.user_id, row.org_id, at_once or row.title)
-            theirs.setdefault(who, []).append(row)
+        if by and row.user_id == by.id:
+            # They canceled it, so nothing of it stays in their week.
+            db.expunge(row) if row in db.new else db.delete(row)
+            continue
+        who = (row.user_id, row.org_id, at_once or row.title)
+        theirs.setdefault(who, []).append(row)
     for first, *others in theirs.values():
         # Other events count more than other dates of this one.
         events = {row.title for row in others} - {first.title}

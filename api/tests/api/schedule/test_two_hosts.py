@@ -10,6 +10,7 @@ from app.models.models import Admin, Event, EventHost, Organization, User
 
 from ..conftest import ALICE, BOB, CAROL, SITE_ADMIN
 from .test_hosting import TODAY, WEEK, api, at, edit, go, host, hosted, page, student
+from .test_signups import line, sessions
 
 DAY = TODAY + timedelta(days=1)
 
@@ -209,3 +210,40 @@ def test_one_answer_is_for_the_later_dates_too(api, together, page, answer, is_p
     is_held = [page(id_)["cohost"] is not None for id_ in (event_id, later)]
     assert is_held == [answer == "POST"] * 2
     assert api("GET", "/me/updates", ALICE).json["updates"] == []
+
+
+def test_who_holds_it_is_not_its_guest(
+    api, together, go, page, clubs, db, world, edit, sessions, line
+):
+    db.add(Admin(user_id=world["carol"], org_id=clubs[0], role="manager"))
+    db.commit()
+    event_id = together(guest_list=True, spots=1)
+    yes, no = {DAY.isoformat(): (True, False)}, {DAY.isoformat(): (False, False)}
+    # Those who put it on go. Another one who runs the club decides, and is told nothing of a list.
+    assert sessions(event_id, BOB) == sessions(event_id, ALICE) == yes
+    assert sessions(event_id, CAROL) == no
+    assert go(CAROL, event_id).status_code == 204
+    assert sessions(event_id, CAROL) == yes
+
+    for n in range(2):
+        assert go(student(n), event_id, guest_list=True).status_code == 204
+    assert line(event_id) == ([0], [1])
+    shown = page(event_id, user=CAROL)
+    assert (shown["taken"], shown["waiting"]) == (1, 1)
+    assert shown["you"]["hosting"] and shown["you"]["waiting"] is None
+
+    go(BOB, event_id, going=False)
+    assert sessions(event_id, BOB) == no
+    go(BOB, event_id)
+    # Whoever cancels it knows that. The others see it as canceled.
+    api("DELETE", f"/events/{event_id}", BOB)
+    days = f"start={TODAY}&end={TODAY + WEEK}"
+    left = {
+        user["sub"]: [
+            session["event_id"] == event_id and session["canceled"]
+            for session in api("GET", f"/calendar?{days}", user).json
+            if session.get("canceled")
+        ]
+        for user in (BOB, ALICE, CAROL)
+    }
+    assert left == {"sub-bob": [], "sub-alice": [True], "sub-carol": [True]}

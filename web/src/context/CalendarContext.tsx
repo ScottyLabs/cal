@@ -22,6 +22,7 @@ import { ApiError } from "~/app/utils/api/api";
 import { addDays, dayKey, fromKey } from "~/app/utils/days";
 import {
   type Change,
+  isSignUp,
   saidYes,
   keyOf,
   type Session,
@@ -203,7 +204,7 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
   const go = async (...steps: Step[]) => {
     if (!isSignedIn) return signIn();
     const signUp = steps.find(
-      ({ session, going, guest_list }) => going && session.guest_list && !guest_list,
+      ({ session, going, guest_list }) => going && isSignUp(session) && !guest_list,
     );
     if (signUp) return show(openOf(signUp.session));
     requests.current = {};

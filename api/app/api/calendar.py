@@ -35,7 +35,7 @@ from app.models.schedule_sections import (
 from app.models.suggestions import first_weeks, load_person, open_dates, suggest
 from app.services.event_emails import confirm
 from app.services.updates import forget, load_lines, tell_line
-from app.utils.auth import can_open, listed_for, me, public
+from app.utils.auth import can_open, holds, listed_for, me, public, runs_event
 from app.utils.date import DEFAULT_TZ, parse_day
 
 log = logging.getLogger(__name__)
@@ -83,7 +83,7 @@ def get_campus_calendar():
 def get_calendar():
     """Everything from `start` up to `end` (YYYY-MM-DD) that is relevant to the student: every section and help session of their courses, and every club and campus event. `course_id` adds a course they do not follow.
 
-    `going` is the answer for this date and `every` the one for the whole event. `waiting`: they said yes, but all spots are taken.
+    `going` is the answer for this date and `every` the one for the whole event. `waiting`: they said yes, but all spots are taken. `hosting`: they are one of those who hold it.
     """
     first, last = _range()
     schedule_id = request.args.get("schedule_id", type=int)
@@ -175,6 +175,7 @@ def _sessions(
             "every": event.id in going.series,
             "moved_from": date_.moved_from and date_.moved_from.isoformat(),
             "guest_list": event.guest_list,
+            "hosting": not event.is_class and holds(going.runs, event),
             "poster": event.poster,
             "picture": picture_path(event.id, event.picture),
         }
@@ -272,14 +273,10 @@ def put_going():
         event = events.get(change["event_id"])
         if not event or not can_open(db, event, change.get("key")):
             abort(404, "Event not found")
-        if (
-            event.guest_list
-            and change["going"]
-            and change.get("guest_list") is not True
-        ):
-            abort(409, "This event has a guest list")
         day = parse_day(change.get("day"))
-        if change["going"]:
+        if event.guest_list and change["going"] and not runs_event(db, event):
+            if change.get("guest_list") is not True:
+                abort(409, "This event has a guest list")
             _check_open(event, day)
         if day and (event.recurrence_rules or repeats_by_title(db, event)):
             go_on_day(db, schedule, event, day, change["going"])

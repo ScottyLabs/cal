@@ -401,7 +401,7 @@ def test_canceled(hosted, sign_up, edit, api, post):
 def imported(db, hosted, go, world):
     """An event from a list, and what reads the list again."""
     source = "https://club.test/1"
-    event_id = hosted(org_id=world["org1"])
+    event_id = hosted(user=SITE_ADMIN, org_id=world["org1"])
     event = db.get(Event, event_id)
     event.source_url, event.user_edited = source, None
     db.commit()
@@ -501,7 +501,9 @@ def test_a_second_host_is_asked_and_speaks_for_itself(db, world, api, hosted, go
     api("POST", f"/events/{event_id}/host", ALICE)
     go(CAROL, event_id)
     api("DELETE", f"/events/{event_id}", ALICE, message="Snow")
-    [message] = post(later=True)
+    # Bob, who put it on, hears of it too.
+    message, other = post(later=True)
+    assert {message["To"], other["To"]} == {BOB["email"], CAROL["email"]}
     assert "alice, Org Two" in text_of(message)
     assert "Org One and Org Two" in text_of(message)
 

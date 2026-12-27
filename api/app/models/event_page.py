@@ -24,7 +24,6 @@ from app.models.models import (
     Organization,
     User,
 )
-from app.models.organization import own_host_name
 from app.models.picture import picture_path
 from app.models.recurrence_rule import get_rrule_from_db_rule, how_it_repeats
 
@@ -162,7 +161,7 @@ def event_page(
         you = {
             "going": going.on(event.id, day),
             "every": event.id in each,
-            "hosting": own_host_name(user.id) in [host.unique_name for host in hosts],
+            "hosting": runs,
             "waiting": in_line.index(user.id) + 1 - len(people)
             if going.waits(event.id, day) and user.id in in_line
             else None,
@@ -199,7 +198,7 @@ def event_page(
         "poster": event.poster,
         "picture": picture_path(event.id, event.picture),
         "going": count(len(people)),
-        "first_time": count(newcomers),
+        "first_time": count(newcomers) if event.is_listed else None,
         "you": you,
         "can_edit": can_edit,
     }

@@ -78,7 +78,7 @@ Text has a contrast of at least 4.5 to 1, also in the color of a course. Only wh
 
 Every course and club has a home, and it is the same page for both: the name as large as it goes, everything it holds in one week, and your own week in gray behind it. That page answers "can I be part of this?" at a glance, so it says what fits: "11 of 14 fit your schedule".
 
-Its own people run it on the same page. Under each poster they see how many are going, after the last one is an empty poster for the next event, and **Manage** opens beside it.
+Its own people run it on the same page. Under each poster they see how many are going, after the last one is an empty poster for the next event, and **Manage** opens beside it. An event has for them what they do with it: copy its link, edit it, who is coming, the other dates. The map and what else the club holds are there to win guests.
 
 ## Posters
 

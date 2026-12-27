@@ -254,8 +254,9 @@ def choose_time(token: str):
     org = db.get_one(Organization, org_id)
     event = add_event(db, org, fields)
     people = db.scalars(select(PlanAnswer.user_id).where(PlanAnswer.plan_id == plan.id))
-    # Who holds an event under their own name is there anyway.
-    guests = [id_ for id_ in people if org.unique_name != own_host_name(id_)]
+    # Whoever chose the time is there too. Under their own name they are anyway.
+    is_own = org.unique_name == own_host_name(me().id)
+    guests = {*people} - {me().id} if is_own else {*people, me().id}
     db.add_all(UserSavedEvent(user_id=id_, event_id=event.id) for id_ in guests)
     plan.event_id = event.id
     # They were only for finding the time.
