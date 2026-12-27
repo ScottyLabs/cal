@@ -25,6 +25,8 @@ import { haveLectures, sectionName, semesterName, timeTba, weekWith } from "../.
 import { isHeldBy, startOf } from "../../utils/session";
 import type { CourseTerm, FinalExam, HelpHours } from "../../utils/types";
 import Button from "../ui/Button";
+import { quietLink } from "../ui/links";
+import Part from "../ui/Part";
 import ExamFact from "./ExamFact";
 import HelpFacts from "./HelpFacts";
 import type { Size } from "./HostWeek";
@@ -88,7 +90,7 @@ export default function Sections({ orgId, terms, size, exams, help }: Props) {
           <button
             key={`${semester} ${campus}`}
             type="button"
-            className="mt-3.5 block rounded font-medium text-muted underline-offset-[3px] hover:text-ink hover:underline max-md:py-3"
+            className={`${quietLink} !flex mt-3.5 w-fit`}
             onClick={() => setAsked([...asked, campus])}
           >
             Sections in {campus}
@@ -223,15 +225,7 @@ function Week({ orgId, semester, week, size, name, exams, help, canLeave }: Week
   };
 
   return (
-    <section className={isPage ? "mt-8 first:mt-0" : "mt-[26px] first:mt-0"}>
-      {(!isPage || name || !isNow || note !== when) && (
-        <h2
-          className={`flex gap-3 font-semibold ${isPage ? "mb-4 text-15" : "mb-[13px] text-13 leading-[18px]"}`}
-        >
-          {title}
-          {note && <span className="ml-auto flex-shrink-0 font-normal text-faint">{note}</span>}
-        </h2>
-      )}
+    <Part title={isPage && !name && isNow && note === when ? undefined : title} note={note}>
       <div className={isPage ? "host-columns" : ""}>
         <div className="min-w-0">
           {saved?.missing.map((gone) => (
@@ -326,6 +320,6 @@ function Week({ orgId, semester, week, size, name, exams, help, canLeave }: Week
           Hide {semesterName(semester)} classes
         </Button>
       )}
-    </section>
+    </Part>
   );
 }

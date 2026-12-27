@@ -3,6 +3,7 @@ import { useRouter } from "next/navigation";
 import { deleteOrganization } from "../../utils/api/organizations";
 import FormModal from "../FormModal";
 import Field, { inputClass } from "../ui/Field";
+import { quietLink } from "../ui/links";
 import { failure } from "./failure";
 import type { ManageProps } from "./ManagePanel";
 
@@ -13,11 +14,7 @@ export default function DeleteClub({ host: { org_id, name, source }, onChange }:
   const router = useRouter();
   return (
     <>
-      <button
-        type="button"
-        className="tap mt-9 rounded font-medium text-faint underline-offset-[3px] hover:text-now hover:underline"
-        onClick={() => setIsAsking(true)}
-      >
+      <button type="button" className={`${quietLink} mt-9`} onClick={() => setIsAsking(true)}>
         Delete club
       </button>
       {isAsking && (

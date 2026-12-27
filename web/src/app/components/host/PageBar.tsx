@@ -3,10 +3,10 @@
 import Link from "next/link";
 import { useAuth } from "~/context/AuthContext";
 import { useOpen } from "../../hooks/useOpen";
+import { buttonClass } from "../ui/Button";
 import Icon from "../ui/Icon";
 
-const LINK =
-  "inline-flex h-8 items-center gap-1.5 rounded-control px-[11px] font-medium transition-colors hover:bg-fill max-md:h-10";
+const LINK = buttonClass({ variant: "quiet", size: "sm" });
 
 type Props = {
   list: "Courses" | "Clubs";
@@ -37,7 +37,7 @@ export default function PageBar({ list, calendar, manages }: Props) {
       {manages !== undefined && (
         <button
           type="button"
-          className={`${LINK} font-semibold`}
+          className={`${LINK} !font-semibold`}
           onClick={() => (isManaging ? close() : show({ kind: "manage", id: manages }))}
         >
           {isManaging ? "Done" : "Manage"}

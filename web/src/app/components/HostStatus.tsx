@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useAuth } from "~/context/AuthContext";
 import Icon from "./ui/Icon";
+import { quietLink } from "./ui/links";
 import { managePath } from "../utils/open";
 import type { HostKind, HostStanding } from "../utils/types";
 import ClaimDialog from "./ClaimDialog";
@@ -13,9 +14,6 @@ const WORDS: Record<HostKind, { people: string; ask: string; manage: string }> =
   course: { people: "course staff", ask: "Are you course staff?", manage: "Manage course" },
   group: { people: "the group", ask: "Is this your group?", manage: "Manage page" },
 };
-
-const ACTION =
-  "rounded text-ink underline decoration-line-strong underline-offset-2 hover:decoration-current disabled:text-muted disabled:no-underline max-md:py-3";
 
 type Props = {
   host: HostStanding & { org_id: number; name: string };
@@ -35,7 +33,7 @@ export default function HostStatus({ host, kind, isPage = false }: Props) {
   // Site admins look after the pages that nobody runs yet, too.
   const canManage = host.yours || dbUser?.is_site_admin === true;
   const link = canManage && !isPage && (
-    <Link href={managePath({ id: host.org_id, name: host.name })} className={ACTION}>
+    <Link href={managePath({ id: host.org_id, name: host.name })} className={quietLink}>
       {manage}
     </Link>
   );
@@ -61,7 +59,7 @@ export default function HostStatus({ host, kind, isPage = false }: Props) {
       {isSignedIn && !canManage && (
         <button
           type="button"
-          className={ACTION}
+          className={quietLink}
           disabled={isWaiting}
           onClick={() => setIsAsking(true)}
         >

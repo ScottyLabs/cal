@@ -12,7 +12,7 @@ import { inputClass } from "../ui/Field";
 import { LoadError } from "../ui/States";
 
 const CHOICE =
-  "flex h-[30px] min-w-0 items-center gap-[7px] rounded font-medium text-faint aria-pressed:font-semibold aria-pressed:text-ink [&[aria-pressed=false]>:first-child]:opacity-45 max-md:h-11";
+  "flex h-8 min-w-0 items-center gap-[7px] rounded font-medium text-faint aria-pressed:font-semibold aria-pressed:text-ink [&[aria-pressed=false]>:first-child]:opacity-45 max-md:h-11";
 
 type MarkProps = { id: number; name: string };
 

@@ -4,17 +4,17 @@ import { useToast } from "~/context/ToastContext";
 import { linkProblem } from "../../utils/api/api";
 import { linkCalendar, unlinkCalendar } from "../../utils/api/linkedCalendars";
 import type { CalendarSourceType } from "../../utils/types";
-import { LINK } from "../event/Host";
+import { quietLink } from "../ui/links";
 import FormModal from "../FormModal";
-import Part from "../host/Part";
+import Part from "../ui/Part";
 import ModalEventLink from "../ModalEventLink";
 import { buttonClass } from "../ui/Button";
 import Icon from "../ui/Icon";
 import { MenuItem, MenuItems } from "../ui/Menu";
+import { Rows } from "../ui/Row";
 import { failure } from "./failure";
 import { linkName, linkStatus } from "./links";
 import type { ManageProps } from "./ManagePanel";
-import Rows from "./Rows";
 
 /** The calendars whose events are copied here. */
 export default function Calendars({ host, links, canEdit, onChange }: ManageProps) {
@@ -41,7 +41,7 @@ export default function Calendars({ host, links, canEdit, onChange }: ManageProp
         <button
           type="button"
           aria-label="Link calendar"
-          className={LINK}
+          className={quietLink}
           onClick={() => setIsLinking(true)}
         >
           Link

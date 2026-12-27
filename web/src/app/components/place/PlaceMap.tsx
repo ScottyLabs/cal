@@ -5,6 +5,7 @@ import { campusNow } from "../../utils/clock";
 import { type Place, whereOf } from "../../utils/places";
 import { belongsTo, endOf, nameOf, type Session } from "../../utils/session";
 import { walkTo } from "../../utils/walk";
+import { quietLink } from "../ui/links";
 import CampusMap from "./CampusMap";
 
 export const isOnMap = ({ building }: Place) => !!building && building in MAP;
@@ -61,7 +62,7 @@ export default function PlaceMap({ session, sessions = NONE, isPage }: Props) {
           href={place.directions}
           target="_blank"
           rel="noopener noreferrer"
-          className="tap ml-auto self-start font-medium underline-offset-[3px] hover:text-ink hover:underline"
+          className={`${quietLink} ml-auto self-start`}
           aria-label={`Directions to ${place.text}`}
         >
           Directions

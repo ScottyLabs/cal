@@ -3,9 +3,8 @@
 import { useCallback, useState } from "react";
 import type { CourseSummary, OrgSummary } from "../../utils/types";
 import OpenLink from "../OpenLink";
+import { quietLink, textLink } from "../ui/links";
 import type { Size } from "./HostWeek";
-
-const LINK = "font-medium text-ink underline-offset-[3px] hover:underline max-md:py-3";
 
 /** Text that is folded after some lines. */
 function Folded({ text }: { text: string }) {
@@ -28,7 +27,7 @@ function Folded({ text }: { text: string }) {
         <button
           type="button"
           aria-expanded={isOpen}
-          className={`rounded ${LINK}`}
+          className={`${quietLink} mt-1`}
           onClick={() => setIsOpen(!isOpen)}
         >
           {isOpen ? "Show less" : "Show more"}
@@ -50,14 +49,14 @@ export default function About({ org, size }: { org: OrgSummary; size: Size }) {
       {description && <Folded text={description} />}
       {size === "page" && tags.length > 0 && <p className="mt-2 text-faint">{tags.join(", ")}</p>}
       {(website || joinUrl) && (
-        <p className="mt-2 flex flex-wrap gap-x-4">
+        <p className="mt-2 flex flex-wrap gap-x-4 gap-y-2">
           {website && (
-            <a href={website} target="_blank" rel="noopener noreferrer" className={LINK}>
+            <a href={website} target="_blank" rel="noopener noreferrer" className={quietLink}>
               Website
             </a>
           )}
           {joinUrl && (
-            <a href={joinUrl} target="_blank" rel="noopener noreferrer" className={LINK}>
+            <a href={joinUrl} target="_blank" rel="noopener noreferrer" className={quietLink}>
               Join on TartanConnect
             </a>
           )}
@@ -78,7 +77,7 @@ function Needed({ label, courses, known }: { label: string; courses: string; kno
       {label}:{" "}
       {courses.split(/(\d\d-\d{3})/).map((part, index) =>
         known.includes(part) ? (
-          <OpenLink key={index} to={{ kind: "course", number: part }} className={LINK}>
+          <OpenLink key={index} to={{ kind: "course", number: part }} className={textLink}>
             {part}
           </OpenLink>
         ) : (
@@ -104,9 +103,9 @@ export function CourseAbout({ course }: { course: CourseSummary }) {
           </div>
         </>
       )}
-      <p className="mt-2 flex flex-wrap gap-x-4 first:mt-0">
+      <p className="mt-2 flex flex-wrap gap-x-4 gap-y-2 first:mt-0">
         {website && (
-          <a href={website} target="_blank" rel="noopener noreferrer" className={LINK}>
+          <a href={website} target="_blank" rel="noopener noreferrer" className={quietLink}>
             Course website
           </a>
         )}
@@ -115,7 +114,7 @@ export function CourseAbout({ course }: { course: CourseSummary }) {
             href={`https://cmucourses.com/course/${number}`}
             target="_blank"
             rel="noopener noreferrer"
-            className={LINK}
+            className={quietLink}
           >
             View on CMU Courses
           </a>

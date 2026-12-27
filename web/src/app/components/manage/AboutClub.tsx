@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { updateOrganization } from "../../utils/api/organizations";
-import { LINK } from "../event/Host";
+import { quietLink } from "../ui/links";
 import FormModal from "../FormModal";
-import Part from "../host/Part";
+import Part from "../ui/Part";
 import Field, { inputClass } from "../ui/Field";
 import { failure } from "./failure";
 import type { ManageProps } from "./ManagePanel";
@@ -20,7 +20,7 @@ export default function AboutClub({ host, onChange }: ManageProps) {
         <button
           type="button"
           aria-label="Edit description"
-          className={LINK}
+          className={quietLink}
           onClick={() => setIsEditing(true)}
         >
           Edit

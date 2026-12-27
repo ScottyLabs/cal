@@ -9,7 +9,7 @@ import { isUndecided } from "../../utils/sections";
 import { hasHours, type Session } from "../../utils/session";
 import { useSetup } from "../../utils/setup";
 import { clockOf } from "../../utils/when";
-import { LINK } from "../event/Host";
+import { quietLink } from "../ui/links";
 import Button from "../ui/Button";
 import MarkHours from "./MarkHours";
 
@@ -101,14 +101,14 @@ export default function Answer({ token, plan, onDone, reload }: Props) {
         </p>
         <p className="mt-2 flex flex-wrap gap-x-4 gap-y-3 empty:hidden">
           {(!hasClasses || isMissing) && (
-            <button type="button" className={LINK} onClick={() => setUp("add")}>
+            <button type="button" className={quietLink} onClick={() => setUp("add")}>
               {isMissing ? "Choose your sections" : "Add your courses"}
             </button>
           )}
           {google.length > 0 && (
             <button
               type="button"
-              className={LINK}
+              className={quietLink}
               onClick={() =>
                 setMarks(
                   google.reduce((all, { day, span }) => paint(all, [day], span, true), marks),
@@ -148,14 +148,14 @@ export default function Answer({ token, plan, onDone, reload }: Props) {
         {hasAnswered && dbUser && (
           <button
             type="button"
-            className={`${LINK} mt-4`}
+            className={`${quietLink} mt-4`}
             onClick={() => void send(() => deleteAnswer(token, dbUser.id))}
           >
             Remove my response
           </button>
         )}
         {!hasAnswered && others > 0 && (
-          <button type="button" className={`${LINK} mt-5`} onClick={onDone}>
+          <button type="button" className={`${quietLink} mt-5`} onClick={onDone}>
             {others === 1 ? "See 1 response" : `See ${others} responses`}
           </button>
         )}

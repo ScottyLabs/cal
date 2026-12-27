@@ -1,3 +1,5 @@
+import { textLink } from "../ui/links";
+
 // Brackets are part of it in pairs, as in https://en.wikipedia.org/wiki/Fold_(paper).
 const LINK = /(https?:\/\/(?:\([^\s<>"()]*\)|[^\s<>"()])*(?:\([^\s<>"()]*\)|[^\s<>".,;:!?()\]]))/i;
 
@@ -10,13 +12,7 @@ export default function About({ text, isPage }: { text: string; isPage: boolean 
       {text.split(LINK).map((part, i) =>
         // Every other part is what the expression caught.
         i % 2 ? (
-          <a
-            key={i}
-            href={part}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="text-ink underline decoration-line-strong underline-offset-2 hover:decoration-current"
-          >
+          <a key={i} href={part} target="_blank" rel="noopener noreferrer" className={textLink}>
             {part.replace(/^https?:\/\/(www\.)?/i, "")}
           </a>
         ) : (

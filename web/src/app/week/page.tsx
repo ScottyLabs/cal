@@ -3,8 +3,9 @@
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { type Detail, drawWeek, HEIGHT, PAPERS, weekOf, WIDTH } from "@components/week/weekPoster";
-import Button from "@components/ui/Button";
+import Button, { buttonClass } from "@components/ui/Button";
 import Icon from "@components/ui/Icon";
+import OneOf from "@components/ui/OneOf";
 import { LoadError } from "@components/ui/States";
 import Switch from "@components/ui/Switch";
 import { useAuth } from "~/context/AuthContext";
@@ -17,11 +18,11 @@ import { campusNow } from "../utils/clock";
 import { addDays, dayKey, daysFrom, fromKey, startOfWeek } from "../utils/days";
 import { PALETTE } from "../utils/orgColors";
 
-const DETAILS: [Detail, string][] = [
-  ["all", "Everything"],
-  ["numbers", "Names only"],
-  ["none", "Colors only"],
-];
+const DETAILS: Record<Detail, string> = {
+  all: "Everything",
+  numbers: "Names only",
+  none: "Colors only",
+};
 
 function Option({ title, children }: { title: string; children: string }) {
   return (
@@ -109,10 +110,7 @@ export default function WeekPage() {
   return (
     <div className="relative flex h-full flex-col px-10 max-md:block max-md:overflow-y-auto max-md:px-[18px]">
       <div className="-mx-3 flex h-[60px] flex-shrink-0 items-center max-md:h-14">
-        <Link
-          href="/"
-          className="inline-flex h-8 items-center gap-1.5 rounded-control px-[11px] font-medium hover:bg-fill"
-        >
+        <Link href="/" className={buttonClass({ variant: "quiet", size: "sm" })}>
           <Icon name="left" />
           Calendar
         </Link>
@@ -133,18 +131,13 @@ export default function WeekPage() {
           <h1 className="narrow mb-[22px] text-40 font-bold leading-[42px] tracking-tighter max-md:mb-3 max-md:mt-[22px] max-md:text-28 max-md:leading-8">
             Share your week
           </h1>
-          <div role="group" aria-label="Details" className="mb-4 flex gap-1">
-            {DETAILS.map(([value, label]) => (
-              <Button
-                key={value}
-                variant={detail === value ? "primary" : "quiet"}
-                aria-pressed={detail === value}
-                onClick={() => setDetail(value)}
-              >
-                {label}
-              </Button>
-            ))}
-          </div>
+          <OneOf
+            label="Details"
+            options={DETAILS}
+            value={detail}
+            onChange={setDetail}
+            className="mb-2.5 gap-4"
+          />
           {user?.name && (
             <div className="border-t border-line">
               <Switch

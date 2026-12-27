@@ -18,7 +18,8 @@ import Button, { buttonClass } from "../ui/Button";
 import Icon from "../ui/Icon";
 import { LoadError, Skeleton } from "../ui/States";
 import Details from "./Details";
-import Host, { LINK } from "./Host";
+import Host from "./Host";
+import { quietLink } from "../ui/links";
 import Poster from "./Poster";
 import PosterMark from "./PosterMark";
 import { posterOf, timesOf } from "./times";
@@ -46,7 +47,7 @@ function PanelHead({ event }: { event: EventData }) {
           />
           {helpName([session])}
         </h2>
-        <OpenLink to={{ kind: "course", number }} className={`${LINK} mt-1.5`}>
+        <OpenLink to={{ kind: "course", number }} className={`${quietLink} mt-1.5`}>
           {session.host.slice(number.length + 1) || number}
         </OpenLink>
       </>
@@ -199,7 +200,7 @@ export default function EventView({ id, day, linkKey, size }: Props) {
               day: canceled.next.day,
               key: canceled.next.key,
             }}
-            className="tap mt-4 inline-block rounded font-semibold underline underline-offset-2"
+            className={`${quietLink} mt-4`}
           >
             Next: {formatLongDay(fromKey(canceled.next.day))}
           </OpenLink>

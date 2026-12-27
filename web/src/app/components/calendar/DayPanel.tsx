@@ -5,6 +5,7 @@ import { useUpdates } from "~/context/UpdatesContext";
 import { useNow } from "../../hooks/useNow";
 import { dayName, formatLongDay } from "../../utils/calendarUtils";
 import { fromKey } from "../../utils/days";
+import PanelBody from "../ui/PanelBody";
 import { LoadError, Skeleton } from "../ui/States";
 import { DatesOfDay } from "./AcademicDates";
 import DayList from "./DayList";
@@ -43,22 +44,21 @@ export default function DayPanel() {
   const longDay = formatLongDay(date);
 
   return (
-    <section
-      aria-label="Day"
-      className="relative no-scrollbar h-full overflow-y-auto px-5 pb-7 pt-[17px]"
-    >
-      <Updates />
-      <h2 className="title">{name}</h2>
-      {/* "February 5" under "Friday" */}
-      <p className="mb-3.5 mt-[3px] text-muted">{longDay.replace(`${name}, `, "")}</p>
-      <DatesOfDay day={day} />
-      {failed ? (
-        <LoadError onRetry={retry}>Couldn't load your calendar.</LoadError>
-      ) : loading ? (
-        <RowsLoading />
-      ) : (
-        <DayList day={date} sessions={sessions} />
-      )}
+    <section aria-label="Day" className="h-full">
+      <PanelBody>
+        <Updates />
+        <h2 className="title">{name}</h2>
+        {/* "February 5" under "Friday" */}
+        <p className="mb-3.5 mt-[3px] text-muted">{longDay.replace(`${name}, `, "")}</p>
+        <DatesOfDay day={day} />
+        {failed ? (
+          <LoadError onRetry={retry}>Couldn't load your calendar.</LoadError>
+        ) : loading ? (
+          <RowsLoading />
+        ) : (
+          <DayList day={date} sessions={sessions} />
+        )}
+      </PanelBody>
     </section>
   );
 }

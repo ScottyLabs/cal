@@ -1,4 +1,5 @@
 import type { Place as Where } from "../utils/places";
+import { nameLink, quietLink } from "./ui/links";
 
 type Props = {
   place: Where;
@@ -8,8 +9,6 @@ type Props = {
   isDrawn?: boolean;
 };
 
-const LINK = "underline-offset-[3px] hover:underline";
-
 /** Where an event is, with a link to it and to directions when it is on campus. */
 export default function Place({ place, sourceUrl, isDrawn }: Props) {
   const { kind, text, href, directions, detail, isInText } = place;
@@ -17,7 +16,7 @@ export default function Place({ place, sourceUrl, isDrawn }: Props) {
   return (
     <>
       {link ? (
-        <a href={link} target="_blank" rel="noopener noreferrer" className={LINK}>
+        <a href={link} target="_blank" rel="noopener noreferrer" className={nameLink}>
           {text}
         </a>
       ) : (
@@ -30,7 +29,7 @@ export default function Place({ place, sourceUrl, isDrawn }: Props) {
           href={directions}
           target="_blank"
           rel="noopener noreferrer"
-          className="tap block w-fit font-normal text-muted underline-offset-[3px] hover:text-ink hover:underline"
+          className={`${quietLink} !flex w-fit`}
           aria-label={`Directions to ${text}`}
         >
           Directions

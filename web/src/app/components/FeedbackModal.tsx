@@ -6,6 +6,7 @@ import { useToast } from "~/context/ToastContext";
 import { apiPost } from "../utils/api/api";
 import FormModal from "./FormModal";
 import Field, { inputClass } from "./ui/Field";
+import { textLink } from "./ui/links";
 
 const MAX_LENGTH = 2000;
 
@@ -50,7 +51,7 @@ export default function FeedbackModal({ title = "Send feedback", about, onClose 
         )}
       </Field>
       <p className="mt-3 text-muted">
-        <a href="/privacy" target="_blank" className="underline underline-offset-2">
+        <a href="/privacy" target="_blank" className={textLink}>
           Privacy and your data
         </a>
       </p>

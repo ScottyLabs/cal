@@ -4,11 +4,12 @@ import { useSearchParams } from "next/navigation";
 import { useTheme } from "next-themes";
 import { useCalendar, useSessions } from "~/context/CalendarContext";
 import { useSchedule } from "~/context/ScheduleContext";
-import { Arrows, CONTROL } from "@components/calendar/CalendarBar";
+import { Arrows } from "@components/calendar/CalendarBar";
 import { RowsLoading } from "@components/calendar/DayPanel";
 import { useSwipe } from "@components/calendar/useSwipe";
 import CampusMap, { INK } from "@components/place/CampusMap";
 import { CAMPUS } from "@components/place/drawing";
+import Button from "@components/ui/Button";
 import { Empty, LoadError } from "@components/ui/States";
 import { useHasPanel } from "../hooks/useIsMobile";
 import { useNewDay, useNow } from "../hooks/useNow";
@@ -213,13 +214,9 @@ export default function MapView({ term, filter, aside, nothing }: Props) {
         </p>
         <div className="absolute right-3 top-3.5 flex items-center max-md:right-2 max-md:top-2">
           {chosen && (
-            <button
-              type="button"
-              className={`${CONTROL} max-md:h-10`}
-              onClick={() => setChosen(undefined)}
-            >
+            <Button variant="quiet" size="sm" onClick={() => setChosen(undefined)}>
               Now
-            </button>
+            </Button>
           )}
           <Arrows view="day" onStep={step} />
         </div>

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useAuth } from "~/context/AuthContext";
 import ClaimDialog from "./ClaimDialog";
+import { textLink } from "./ui/links";
 
 /** The end of a search for clubs. `term` is what the person looked for. */
 export default function AddClub({ term }: { term?: string }) {
@@ -18,11 +19,7 @@ export default function AddClub({ term }: { term?: string }) {
       ) : (
         <p>
           {"Can't find your club? "}
-          <button
-            type="button"
-            className="rounded text-ink underline decoration-line-strong underline-offset-2 hover:decoration-current max-md:py-3"
-            onClick={() => setIsAdding(true)}
-          >
+          <button type="button" className={textLink} onClick={() => setIsAdding(true)}>
             Add a club
           </button>
         </p>

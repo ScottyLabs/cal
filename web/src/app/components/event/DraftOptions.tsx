@@ -3,7 +3,7 @@ import type { Draft } from "../../utils/draft";
 import { choose, describeRepeat, type Repeat } from "../../utils/recurrence";
 import RepeatFields from "../RepeatFields";
 import Switch from "../ui/Switch";
-import { LINK } from "./Host";
+import { quietLink } from "../ui/links";
 
 const ROW = "border-t border-line";
 
@@ -46,7 +46,7 @@ function RepeatOption({ repeat, first, startDate, error, onChange }: RepeatProps
       {isOn && !isChanging && !error && (
         <p className="-mt-2 flex justify-between gap-3 pb-2.5 text-13 text-muted">
           {describeRepeat(repeat, startDate)}
-          <button type="button" className={LINK} onClick={() => setIsChanging(true)}>
+          <button type="button" className={quietLink} onClick={() => setIsChanging(true)}>
             Edit
           </button>
         </p>

@@ -20,7 +20,7 @@ import { ClubLogo } from "./HostMark";
 import type { Size } from "./HostWeek";
 import PageBar from "./PageBar";
 import PageLink from "./PageLink";
-import Part from "./Part";
+import Part from "../ui/Part";
 import { nextDay } from "./upcoming";
 
 type Props = { id: number; size: Size };

@@ -54,7 +54,7 @@ export function SearchInput({
       <input
         type="search"
         aria-label={label}
-        className="h-[34px] w-full rounded-control bg-fill pl-[34px] pr-2.5 text-ink placeholder:text-faint max-md:text-16"
+        className="h-8 w-full rounded-control bg-fill pl-[34px] pr-2.5 text-ink placeholder:text-faint max-md:text-16"
         {...props}
       />
     </div>

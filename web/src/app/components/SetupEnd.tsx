@@ -22,9 +22,10 @@ import Poster from "./event/Poster";
 import PosterMark from "./event/PosterMark";
 import { posterOf } from "./event/times";
 import GoButton from "./GoButton";
-import OpenLink from "./OpenLink";
-import SetupSheet, { Footer } from "./SetupSheet";
 import Button from "./ui/Button";
+import PanelBody, { PanelFooter } from "./ui/PanelBody";
+import Part from "./ui/Part";
+import Row, { Rows } from "./ui/Row";
 
 const SHOWN = 3;
 const load = () => fetchSuggested();
@@ -75,29 +76,25 @@ function SmallWeek() {
 function Event({ session }: { session: Suggested }) {
   const [start, end] = [startOf(session), endOf(session)];
   return (
-    <li className="flex gap-3.5 border-t border-line py-3.5">
-      <OpenLink to={openOf(session)} tabIndex={-1} aria-hidden className="w-[92px] flex-shrink-0">
-        <Poster
-          event={posterOf(session)}
-          mark={<PosterMark id={session.host_id} name={session.host} logo={session.logo} />}
-          withTitle={false}
-        />
-      </OpenLink>
-      <div className="flex min-w-0 flex-1 flex-col items-start break-words text-muted">
-        <OpenLink
-          to={openOf(session)}
-          className="rounded text-14 font-semibold leading-[17px] text-ink max-md:text-15"
-        >
-          {session.title}
-        </OpenLink>
-        <p className="mt-0.5">{`${formatDay(start)}, ${formatBlockHours(start, end)}`}</p>
-        <p className="line-clamp-1">{whereText(session)}</p>
-        <p className="mb-2 text-faint">{session.reason}</p>
-        <span className="mt-auto">
-          <GoButton session={session} name={session.title} />
-        </span>
-      </div>
-    </li>
+    <Row
+      isFlush
+      to={openOf(session)}
+      mark={
+        <div className="w-[92px] flex-shrink-0">
+          <Poster
+            event={posterOf(session)}
+            mark={<PosterMark id={session.host_id} name={session.host} logo={session.logo} />}
+            withTitle={false}
+          />
+        </div>
+      }
+      title={session.title}
+      below={<GoButton session={session} name={session.title} />}
+    >
+      {`${formatDay(start)}, ${formatBlockHours(start, end)}`}
+      <span className="line-clamp-1">{whereText(session)}</span>
+      <span className="block text-faint">{session.reason}</span>
+    </Row>
   );
 }
 
@@ -115,19 +112,16 @@ function Events() {
   const shown = found.filter((session) => !overlapOf(session, own)).slice(0, SHOWN);
   if (loading || shown.length === 0) return null;
   return (
-    <section className="mt-7 [&+div]:mt-0">
-      <h2 className="heading mb-2.5">
-        {withClasses(courses).length > 0 ? "Events when you're free" : "Upcoming events"}
-      </h2>
-      <ul>
+    <Part title={withClasses(courses).length > 0 ? "Events when you're free" : "Upcoming events"}>
+      <Rows>
         {inOrder
           .filter((session) => shown.includes(session))
           .map((session) => {
             const known = sessions.find((other) => keyOf(other) === keyOf(session));
             return <Event key={keyOf(session)} session={{ ...session, ...known }} />;
           })}
-      </ul>
-    </section>
+      </Rows>
+    </Part>
   );
 }
 
@@ -136,7 +130,7 @@ function WeeklyEmail() {
   const mine = useMyEmails();
   if (!mine.emails?.is_on || mine.emails.week === undefined) return null;
   return (
-    <div className="mt-7 border-y border-line">
+    <div className="mt-[26px] border-y border-line [section+&]:mt-0 [section+&]:border-t-0">
       <EmailSwitches names={["week"]} {...mine} />
     </div>
   );
@@ -152,13 +146,13 @@ export default function SetupEnd() {
   useEffect(() => heading.current?.focus({ preventScroll: true }), []);
 
   return (
-    <SetupSheet
+    <PanelBody
       footer={
-        <Footer of="welcome">
+        <PanelFooter>
           <Button variant="primary" size="lg" className="flex-1" onClick={() => go("done")}>
             Get started
           </Button>
-        </Footer>
+        </PanelFooter>
       }
     >
       <h1
@@ -172,6 +166,6 @@ export default function SetupEnd() {
       {isMobile && <SmallWeek />}
       <Events />
       <WeeklyEmail />
-    </SetupSheet>
+    </PanelBody>
   );
 }
