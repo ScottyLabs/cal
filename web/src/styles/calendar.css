@@ -98,7 +98,11 @@ button.academic-date:hover {
 }
 
 .session.is-canceled .session-title {
-  @apply text-muted line-through;
+  @apply line-through;
+}
+
+.session.is-canceled:not(.host-full) .session-title {
+  @apply text-muted;
 }
 
 .is-past:not([aria-current]) {
