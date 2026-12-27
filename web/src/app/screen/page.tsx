@@ -127,7 +127,7 @@ export default function ScreenPage() {
                 <span>{about}</span>
               </div>
               <div>
-                <strong>{place}</strong>
+                {place && <strong>{place}</strong>}
                 <span>{when}</span>
               </div>
             </li>

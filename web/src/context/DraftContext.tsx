@@ -18,12 +18,12 @@ import type { EventType } from "~/app/types/EventType";
 import { fetchEvent } from "~/app/utils/api/events";
 import type { FreeTimes } from "~/app/utils/api/organizations";
 import {
+  blockOf,
   type Draft,
   draftOf,
   hasChanges,
   isTimed,
   newDraft,
-  posterOf,
   type Times,
 } from "~/app/utils/draft";
 import { askBefore, leave } from "~/app/utils/leaving";
@@ -190,7 +190,7 @@ export function DraftProvider({ children }: { children: ReactNode }) {
   };
 
   const block = useMemo(
-    () => (isOpen && writing && isTimed(writing.draft) ? posterOf(writing.draft) : undefined),
+    () => (isOpen && writing && isTimed(writing.draft) ? blockOf(writing.draft) : undefined),
     [isOpen, writing],
   );
   const freeTimes = useFreeTimes(isOpen ? writing : undefined);

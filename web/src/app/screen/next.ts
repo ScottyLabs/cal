@@ -30,16 +30,19 @@ function whenOf(start: Date, end: Date, now: Date) {
   return start.toLocaleDateString("en-US", { weekday: "long" });
 }
 
+const isPlace = (kind: string) => !["unknown", "source"].includes(kind);
+
 function toRow({ id, title, host, is_help, location, ...times }: NextEvent, now: Date): Row {
   const [start, end] = [new Date(times.start), new Date(times.end)];
-  const { text, building } = placeOf(location);
+  const { text, kind, building } = placeOf(location);
   const names = { host, title };
   return {
     key: `${id}/${times.start}`,
     time: start <= now ? "Now" : formatStart(start).replace(/ [AP]M/, ""),
     title: is_help ? courseNumber(names) : title,
     about: is_help ? helpName([names]) : shortName(host),
-    place: text,
+    // A screen has no link to follow to where the place is.
+    place: isPlace(kind) ? text : "",
     building,
     when: whenOf(start, end, now),
   };
@@ -55,8 +58,7 @@ export function nextRows(events: NextEvent[], now: Date): Row[] {
     known.add(key);
     return true;
   });
-  const isKnown = ({ location }: NextEvent) =>
-    !["unknown", "source"].includes(placeOf(location).kind);
+  const isKnown = ({ location }: NextEvent) => isPlace(placeOf(location).kind);
   const campus = open.filter(({ is_help }) => !is_help);
   const others = [...campus.filter(isKnown), ...campus.filter((event) => !isKnown(event))].slice(
     0,

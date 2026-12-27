@@ -111,6 +111,12 @@ export function posterOf({ when, title, poster }: Draft): PosterEvent {
   return { title, poster, start: start!, end: end!, allDay: true };
 }
 
+/** Where it is on the calendar, which is on the clock of the person who plans it. */
+export const blockOf = (draft: Draft): PosterEvent => ({
+  ...posterOf(draft),
+  ...(!draft.when.allDay && timesOf(draft)),
+});
+
 // As in MAX_LENGTHS of the API.
 const LONGEST = { title: 200, location: 200, description: 5000 };
 
