@@ -100,7 +100,21 @@ const show = () =>
       </Frame>
     </Providers>,
   );
-const heading = (name: string) => screen.findByRole("heading", { level: 1, name });
+const heading = (name: string) =>
+  screen.findByRole(
+    "heading",
+    { level: 1, name },
+    {
+      onTimeout: () => {
+        const texts = (role: string) => screen.queryAllByRole(role).map((one) => one.textContent);
+        const kept = Object.entries(sessionStorage).join(" ");
+        const at = JSON.stringify(window.history.state);
+        return new Error(
+          `No "${name}" but ${texts("heading").join(" / ")} with ${texts("button").join(" / ")}, kept ${kept}, at ${at} of ${window.history.length}`,
+        );
+      },
+    },
+  );
 const press = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
 const isOver = () =>
   waitFor(() =>
