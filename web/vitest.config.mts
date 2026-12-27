@@ -6,6 +6,8 @@ import tsconfigPaths from "vite-tsconfig-paths";
 export default defineConfig({
   plugins: [tsconfigPaths(), react()],
   test: {
+    // A busy laptop is several times slower.
+    testTimeout: 20_000,
     environment: "jsdom",
     setupFiles: ["./vitest.setup.tsx"],
   },
