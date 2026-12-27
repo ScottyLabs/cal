@@ -91,6 +91,10 @@ export function useSetup() {
     else if (isAdding) askForCourses("");
     else if (at) save(user, at);
   };
+  /** From now on it is this tab that knows the step, also once there are classes. Whoever went on already stays there. */
+  const begin = () => {
+    if (step && step !== "add" && !inTab.get(key(user))) save(user, step);
+  };
   const go = (next: SetupStep | "done") => {
     const isEnd = next === "welcome" || next === "done";
     if (!isEnd) {
@@ -113,7 +117,7 @@ export function useSetup() {
     if (entry()?.before) window.history.back();
     else stay(to);
   };
-  return { step, go, stay, back };
+  return { step, begin, go, stay, back };
 }
 
 /** Follows the browser back and forth while a step is shown. */

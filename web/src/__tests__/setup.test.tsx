@@ -341,6 +341,24 @@ it("goes back a step with the browser, and leaves no steps behind", async () => 
   await waitFor(() => expect(window.history.state).toMatchObject({ setup: { before: 0 } }));
 });
 
+it("takes a click at the moment it is there", async () => {
+  const clicked = new Promise<void>((resolve) => {
+    const observer = new MutationObserver(() => {
+      const button = [...document.querySelectorAll("button")].find(
+        ({ textContent }) => textContent === "Next",
+      );
+      if (!button) return;
+      observer.disconnect();
+      button.click();
+      resolve();
+    });
+    observer.observe(document.body, { childList: true, subtree: true });
+  });
+  show();
+  await waitFor(() => clicked);
+  await heading("Follow clubs");
+});
+
 it("takes a double click for one, also where the button changes its words", async () => {
   await start();
   const twice = async () => {
