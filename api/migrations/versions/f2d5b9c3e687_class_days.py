@@ -1,7 +1,7 @@
 """class days
 
 Revision ID: f2d5b9c3e687
-Revises: e1a9c4d7b263
+Revises: f1c4a8e2d596
 
 """
 
@@ -13,7 +13,7 @@ from alembic import op
 from sqlalchemy.dialects.postgresql import ARRAY
 
 revision: str = "f2d5b9c3e687"
-down_revision: Union[str, Sequence[str], None] = "e1a9c4d7b263"
+down_revision: Union[str, Sequence[str], None] = "f1c4a8e2d596"
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
