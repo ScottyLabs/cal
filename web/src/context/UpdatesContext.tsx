@@ -23,12 +23,10 @@ const UpdatesContext = createContext<UpdatesContextType>({ see: () => undefined 
 /** Coming back after so long is opening the app again. */
 const AWAY = 10 * 60_000;
 
-/** What changed for the person since they last opened the app. What they see of it stays until the next time. */
+/** What changed for the person. */
 export function UpdatesProvider({ children }: { children: ReactNode }) {
   const { version, refresh } = useCalendar();
   const [loaded, setLoaded] = useState<Updates>();
-  // When this visit began, on the clock of the API.
-  const since = useRef<string>(undefined);
   const seen = useRef(new Set<number>());
 
   // Again after every change that the person makes, because it can be an answer.
@@ -36,9 +34,8 @@ export function UpdatesProvider({ children }: { children: ReactNode }) {
     let isCurrent = true;
     const load = async () => {
       try {
-        const answer = await fetchUpdates(since.current);
+        const answer = await fetchUpdates();
         if (!isCurrent) return;
-        since.current ??= answer.at;
         // One that changed since is not what they saw.
         seen.current = new Set();
         setLoaded(answer);
@@ -59,7 +56,6 @@ export function UpdatesProvider({ children }: { children: ReactNode }) {
       if (document.visibilityState === "hidden") {
         left = Date.now();
       } else if (Date.now() - left > AWAY) {
-        since.current = undefined;
         refresh();
       }
     };

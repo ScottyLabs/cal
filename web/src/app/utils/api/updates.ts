@@ -51,9 +51,8 @@ export type Updates = { at: string; updates: Update[] };
 // Whoever waits longer sees them the next time.
 const TIMEOUT = 5000;
 
-/** What is new. What was seen after `since` is still there. */
-export const fetchUpdates = (since?: string) =>
-  apiGet<Updates>("/me/updates", { params: { since }, timeout: TIMEOUT });
+/** What changed, through the day that they saw it. */
+export const fetchUpdates = () => apiGet<Updates>("/me/updates", { timeout: TIMEOUT });
 
 /** They were on the screen as they were `at` that time. */
 export const seeUpdates = (ids: number[], at: string) => api.post("/me/updates/seen", { ids, at });

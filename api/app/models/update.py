@@ -223,9 +223,12 @@ def news_to_dicts(news: list[News]) -> list[dict[str, Any]]:
     for about in sorted(groups, key=lambda key: (len(key) == 1, key)):
         items = groups[about]
         date, host, claim = items[-1].date, items[-1].host, items[-1].claim
-        # Of each kind only the last, but all that a host wrote.
+        # Of each kind only the last, but all that a host wrote. Whoever got a spot and lost it again is on the waitlist.
         last = {
-            (item.update.kind, item.update.kind == "message" and item.update.id): item
+            (
+                "in" if item.update.kind == "waiting" else item.update.kind,
+                item.update.kind == "message" and item.update.id,
+            ): item
             for item in items
         }
         # Who hears of a time for the first time knew no other.

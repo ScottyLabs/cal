@@ -277,7 +277,7 @@ function isOnScreen(row: Element) {
   return row.contains(document.elementFromPoint(left + width / 2, top + height / 2));
 }
 
-/** What changed since the person last looked, above the day, or above a week or month that has no day beside it (`isAcross`). Nothing at all when nothing did. */
+/** What changed for the person, above the day, or above a week or month that has no day beside it (`isAcross`). Nothing at all when nothing did. */
 export default function Updates({ isAcross = false }: { isAcross?: boolean }) {
   const { updates = [], see } = useUpdates();
   const list = useRef<HTMLUListElement>(null);

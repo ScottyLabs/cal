@@ -2,11 +2,12 @@
 
 # ruff: noqa: F401, F811
 
-from datetime import datetime
+from datetime import datetime, timedelta
 
 import pytest
 from sqlalchemy import update
 
+from app.api.updates import is_news
 from app.models.models import Admin, Email, Event, Update, User
 from app.services.email import send_due
 from app.services.event_emails import mail_updates
@@ -14,7 +15,7 @@ from app.services.updates import HOLD
 from app.utils.date import DEFAULT_TZ
 
 from ..conftest import ALICE, BOB, CAROL, SITE_ADMIN
-from .test_hosting import WEEK, api, at, edit, go, host, hosted
+from .test_hosting import TODAY, WEEK, api, at, edit, go, host, hosted
 from .test_signups import SOON, A, B, C, sign_up, times
 
 
@@ -31,11 +32,10 @@ def later(db):
 
 @pytest.fixture
 def look(api):
-    """The answer for someone who opens the app, or who has it open `since` then."""
+    """The answer for someone who opens the app."""
 
-    def get(user, since=None):
-        params = f"?since={since.replace('+', '%2B')}" if since else ""
-        response = api("GET", f"/me/updates{params}", user)
+    def get(user):
+        response = api("GET", "/me/updates", user)
         assert response.status_code == 200, response.get_json()
         return response.json
 
@@ -44,10 +44,10 @@ def look(api):
 
 @pytest.fixture
 def kinds(look):
-    def get(user, since=None):
+    def get(user):
         return [
             [change["kind"] for change in row["changes"]]
-            for row in look(user, since)["updates"]
+            for row in look(user)["updates"]
         ]
 
     return get
@@ -142,7 +142,21 @@ def test_a_spot_is_told_for_every_date_that_someone_signed_up_for(
     ]
 
 
-def test_what_was_seen_is_gone_the_next_time(hosted, go, edit, look, kinds, see, later):
+@pytest.fixture
+def next_day(db):
+    """What was seen is from the day before."""
+
+    def run():
+        before = Update.seen_at - timedelta(days=1)
+        db.execute(update(Update).values(seen_at=before))
+        db.commit()
+
+    return run
+
+
+def test_what_was_seen_is_gone_the_next_day(
+    hosted, go, edit, look, kinds, see, later, next_day
+):
     event_id = hosted()
     go(A, event_id)
     edit(event_id, **times(at(SOON, 20)))
@@ -160,13 +174,34 @@ def test_what_was_seen_is_gone_the_next_time(hosted, go, edit, look, kinds, see,
     assert time(change["was"]) == "18:00"
 
     see(A, second)
+    assert kinds(A) == [["moved"]]
+    next_day()
     assert kinds(A) == []
-    assert kinds(A, since=first["at"]) == [["moved"]]
     # The next one starts from what they saw.
     edit(event_id, **times(at(SOON, 22)))
     later()
     [change] = look(A)["updates"][0]["changes"]
     assert time(change["was"]) == "21:00"
+
+
+@pytest.mark.parametrize(
+    "seen, on, stays",
+    [
+        (None, 9, True),
+        # In days from today.
+        (0, None, True),
+        (-1, None, False),
+        (-1, 0, True),
+        (-1, 1, False),
+        # What was gone does not come back when it is near.
+        (-5, 0, False),
+    ],
+)
+def test_what_is_soon_stays_until_then(seen, on, stays):
+    def day(number):
+        return None if number is None else at(TODAY + timedelta(days=number))
+
+    assert is_news(day(seen), day(on), TODAY) is stays
 
 
 def test_a_request_stays_until_anyone_answers_it(
