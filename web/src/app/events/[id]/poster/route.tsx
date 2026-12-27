@@ -3,7 +3,21 @@ import { join } from "node:path";
 import type { NextRequest } from "next/server";
 import { ImageResponse } from "next/og";
 import PosterImage from "@components/event/PosterImage";
+import { pictureUrl } from "../../../utils/poster";
 import { loadEvent, posterOf } from "~/server/event";
+
+/** Without it, the link still has a poster of ours. */
+async function load(picture: string) {
+  try {
+    const response = await fetch(pictureUrl(picture), { signal: AbortSignal.timeout(3000) });
+    if (!response.ok) return undefined;
+    const bytes = Buffer.from(await response.arrayBuffer());
+    return `data:image/jpeg;base64,${bytes.toString("base64")}`;
+  } catch (error) {
+    console.error("Failed to load the poster of a link", picture, error);
+    return undefined;
+  }
+}
 
 type Context = { params: Promise<{ id: string }> };
 
@@ -16,7 +30,11 @@ export async function GET(request: NextRequest, { params }: Context) {
 
   const font = await readFile(join(process.cwd(), "src/app/fonts/Archivo-Poster.ttf"));
   return new ImageResponse(
-    <PosterImage event={posterOf(event)} host={event.host.course_number ?? event.host.name} />,
+    <PosterImage
+      event={posterOf(event)}
+      host={event.host.course_number ?? event.host.name}
+      picture={event.picture ? await load(event.picture) : undefined}
+    />,
     {
       width: 1200,
       height: 630,

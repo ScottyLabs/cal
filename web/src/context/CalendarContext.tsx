@@ -12,7 +12,6 @@ import {
 } from "react";
 import { type AcademicDate, datesFor } from "~/app/utils/academicDates";
 import { fetchAcademicDates } from "~/app/utils/api/academicDates";
-import { statusOf } from "~/app/utils/api/api";
 import {
   fetchCampusSessions,
   fetchSessions,
@@ -109,12 +108,11 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
   const requests = useRef<Record<string, object>>({});
   const saving = useRef(Promise.resolve());
   const lastSave = useRef(0);
-  const synced = useRef<number | null>(null);
   const [saves, setSaves] = useState(0);
   const [allDates, setAllDates] = useState<AcademicDate[]>([]);
   const academicDates = useMemo(() => datesFor(courses, allDates), [courses, allDates]);
   const ready = isSignedIn && !loading && !failed;
-  const hasSchedule = ready && !!currentScheduleId && currentScheduleId > 0;
+  const hasSchedule = ready && !!currentScheduleId;
   // A course that is open but not followed shows its sections too.
   const visited = isSignedIn && host !== undefined && !followed.has(host) ? host : undefined;
 
@@ -153,8 +151,6 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
         };
       } catch (error) {
         console.error("Failed to load the calendar", key, error);
-        // The schedule was deleted in another tab.
-        if (statusOf(error) === 404) void reloadSchedule();
         range = { failed: true };
       }
       if (requests.current[key] !== request) return;
@@ -170,11 +166,8 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!isGoogleConnected || !hasSchedule) return;
-    // The first time is for a schedule that was opened, the others for a change in it.
-    const changed = synced.current === currentScheduleId;
-    synced.current = currentScheduleId;
     const timer = setTimeout(() => {
-      syncGoogle(currentScheduleId, changed).catch((error) => {
+      syncGoogle().catch((error) => {
         console.error("Failed to sync with Google", error);
         toast({ message: "Couldn't update Google Calendar" });
       });
@@ -188,11 +181,6 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
       ({ session, going, guest_list }) => going && session.guest_list && !guest_list,
     );
     if (signUp) return show(openOf(signUp.session));
-    // Someone who deleted their last schedule needs a new one first.
-    if (ready && !hasSchedule) {
-      window.dispatchEvent(new Event("createSchedule"));
-      return;
-    }
     requests.current = {};
     setRanges((prev) => mapSessions(prev, (sessions) => apply(sessions, steps)));
     const mine = ++lastSave.current;

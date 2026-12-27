@@ -74,9 +74,12 @@ export default function ScanButton({ label, scan, reasons, otherwise, children }
         disabled={isScanning}
         onClick={() => input.current?.click()}
       >
-        {isScanning ? "Scanning..." : children}
+        {isScanning ? "Reading..." : children}
       </Button>
-      <p role="status" className={note?.isProblem ? "text-now" : "text-muted"}>
+      <p
+        role="status"
+        className={`order-last empty:hidden ${note?.isProblem ? "text-now" : "text-muted"}`}
+      >
         {note?.text}
       </p>
     </>

@@ -37,6 +37,7 @@ const sessionOf = (page: EventPage): Session =>
     every: page.you?.every ?? false,
     guest_list: page.guest_list,
     poster: page.poster,
+    picture: page.picture,
     ...(page.host.kind === "course" && { course_id: page.host.id }),
   });
 

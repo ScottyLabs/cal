@@ -34,7 +34,7 @@ def upgrade() -> None:
     op.execute("ALTER TABLE event_pictures ENABLE ROW LEVEL SECURITY")
 
     op.add_column("schedules", sa.Column("semester", sa.Text()))
-    # Of the semester that was next or on when it was made. Of several, the one with the most in it.
+    # Of the semester that was on or next when it was made. Of several, the one with the most in it.
     op.execute(
         """
         WITH made AS (
@@ -43,7 +43,7 @@ def upgrade() -> None:
         ), named AS (
             SELECT id, user_id, CASE
                 WHEN extract(month FROM at) < 5 THEN 'Spring_' || to_char(at, 'YY')
-                WHEN at >= make_date(extract(year FROM at)::int, 12, 5)
+                WHEN at >= make_date(extract(year FROM at)::int, 12, 19)
                     THEN 'Spring_' || to_char(at + interval '1 year', 'YY')
                 ELSE 'Fall_' || to_char(at, 'YY')
             END AS semester

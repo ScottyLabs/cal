@@ -14,6 +14,15 @@
   @apply absolute inset-0 h-full w-full;
 }
 
+.poster-picture {
+  @apply absolute inset-0 h-full w-full object-contain;
+}
+
+.poster-around {
+  filter: blur(6cqw) saturate(1.2);
+  @apply absolute inset-0 h-full w-full scale-125 object-cover;
+}
+
 .poster-title {
   inset: 5.5cqw 6cqw auto 6.5cqw;
   font-size: 15.5cqw;

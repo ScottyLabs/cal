@@ -1,9 +1,11 @@
 """One schedule for each semester, which makes itself."""
 
+import datetime
+
 import pytest
 
 from app.models import schedule as schedules
-from app.models.models import Schedule, ScheduleOrg, User
+from app.models.models import Schedule, ScheduleOrg
 
 from ..conftest import ALICE
 
@@ -37,23 +39,25 @@ def test_a_new_person_gets_one(open_app, semester, client, bearer):
 
 
 def test_clubs_go_on_and_old_courses_do_not(
-    db, open_app, semester, alice, org_factory, add_course
+    db, open_app, semester, org_factory, add_course
 ):
     semester("Fall_26")
     fall = open_app()["schedule_id"]
-    club, old, new = org_factory(type="CLUB"), add_course("A"), None
+    club, old = org_factory(type="CLUB"), add_course("A")
+    late = add_course("C", name="21-241 Matrices")
     new = add_course("A", "B", name="15-213 Systems")
     for org, sections, made in (
         (club, None, "2026-01-10"),
         (old, {"Fall_26": ["A"]}, "2026-01-10"),
-        (new, {"Spring_27": ["B"]}, None),
+        (new, {"Spring_27": ["B"]}, "2026-01-10"),
+        # Followed since registration, but for fall.
+        (late, {"Fall_26": ["C"]}, None),
     ):
         link = ScheduleOrg(schedule_id=fall, org_id=org.id, sections=sections)
         if made:
             link.created_at = f"{made}T00:00:00+00:00"
         db.add(link)
     db.get(Schedule, fall).feed_token = "secret"
-    db.get(User, alice.id).google_schedule_id = fall
     db.commit()
 
     semester("Spring_27")
@@ -66,6 +70,24 @@ def test_clubs_go_on_and_old_courses_do_not(
     # Other calendars go on by themselves.
     now = db.get(Schedule, spring["schedule_id"])
     assert (now.feed_token, db.get(Schedule, fall).feed_token) == ("secret", None)
-    assert db.get(User, alice.id).google_schedule_id == now.id
     # The one before is still there to look at.
-    assert len(open_app(fall)["courses"]) == 2
+    assert len(open_app(fall)["courses"]) == 3
+
+
+@pytest.mark.parametrize(
+    ("today", "semester"),
+    [
+        ("2026-12-10", "Fall_26"),  # finals
+        ("2026-12-20", "Spring_27"),
+        ("2027-02-01", "Spring_27"),
+        ("2027-05-05", "Spring_27"),  # finals
+    ],
+)
+def test_a_semester_lasts_until_its_finals_are_over(monkeypatch, today, semester):
+    class Now(datetime.datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return cls.fromisoformat(today).replace(tzinfo=tz)
+
+    monkeypatch.setattr(schedules, "datetime", Now)
+    assert schedules.this_semester() == semester

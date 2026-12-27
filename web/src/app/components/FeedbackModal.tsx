@@ -49,6 +49,11 @@ export default function FeedbackModal({ title = "Send feedback", about, onClose 
           />
         )}
       </Field>
+      <p className="mt-3 text-muted">
+        <a href="/privacy" target="_blank" className="underline underline-offset-2">
+          Privacy and your data
+        </a>
+      </p>
     </FormModal>
   );
 }

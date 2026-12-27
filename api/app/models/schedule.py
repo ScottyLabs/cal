@@ -8,6 +8,8 @@ from scraper.semester import upcoming_term
 
 # People choose courses for the next semester from its registration on.
 REGISTRATION = timedelta(days=60)
+# From the last class to the last exam.
+FINALS = timedelta(days=14)
 
 
 def term_name(semester: str) -> str:
@@ -16,8 +18,18 @@ def term_name(semester: str) -> str:
 
 
 def this_semester() -> str:
-    """The one that is on, or between semesters the next one."""
-    return upcoming_term(datetime.now(DEFAULT_TZ).date()).replace(" 20", "_")
+    """The one that is on, until its finals are over, and then the next one."""
+    today = datetime.now(DEFAULT_TZ).date()
+    return upcoming_term(today - FINALS).replace(" 20", "_")
+
+
+def _goes_on(link: ScheduleOrg, semester: str) -> bool:
+    """Clubs do. A course does when a section was chosen for this semester, or when it was followed since registration and none was chosen for another."""
+    if link.org.type != "COURSE":
+        return True
+    if link.sections:
+        return bool(link.sections.get(semester))
+    return link.created_at > datetime.now(timezone.utc) - REGISTRATION
 
 
 def _mine(db, user: User):
@@ -43,7 +55,7 @@ def list_schedules(db, user: User) -> list[Schedule]:
 
 
 def current_schedule(db, user: User) -> tuple[Schedule, bool]:
-    """That of this semester, and whether it is new. It is made when it is first asked for: with the clubs of the one before, and the courses that were followed since registration."""
+    """That of this semester, and whether it is new. It is made when it is first asked for: with what goes on from the one before."""
     semester = this_semester()
     of_now = _mine(db, user).filter(Schedule.semester == semester)
     if schedule := of_now.first():
@@ -60,18 +72,15 @@ def current_schedule(db, user: User) -> tuple[Schedule, bool]:
     db.add(schedule)
     db.flush()
     if before:
-        recent = datetime.now(timezone.utc) - REGISTRATION
         schedule.schedule_orgs = [
             ScheduleOrg(org_id=link.org_id, sections=link.sections)
             for link in before.schedule_orgs
-            if link.org.type != "COURSE" or link.created_at > recent
+            if _goes_on(link, semester)
         ]
         # Other calendar apps go on with it by themselves.
         token, before.feed_token = before.feed_token, None
         db.flush()
         schedule.feed_token = token
-        if user.google_schedule_id == before.id:
-            user.google_schedule_id = schedule.id
     db.commit()
     db.expire_all()
     return find_schedule(db, user, schedule.id) or schedule, True

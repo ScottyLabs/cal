@@ -1,6 +1,12 @@
 import type { ReactNode } from "react";
 import { formatBlockHours, formatDay } from "../../utils/calendarUtils";
-import { POSTER_WIDTH as W, type PosterEvent, posterStyle, sizeOf } from "../../utils/poster";
+import {
+  pictureUrl,
+  POSTER_WIDTH as W,
+  type PosterEvent,
+  posterStyle,
+  sizeOf,
+} from "../../utils/poster";
 import { ART } from "./posterArt";
 
 type Props = {
@@ -14,7 +20,7 @@ type Props = {
   className?: string;
 };
 
-/** A poster made from the day and time of an event. Its text is hidden from screen readers, so say it next to it. */
+/** The poster that the host uploaded, or one made from the day and time of the event. Its text is hidden from screen readers, so say it next to it. */
 export default function Poster({
   event,
   mark,
@@ -25,7 +31,17 @@ export default function Poster({
   const { kind, paper, text, shape } = posterStyle(event);
   const height = tall ? 620 : 500;
   const Art = ART[kind];
-  const { title, start, end, allDay } = event;
+  const { title, start, end, allDay, picture } = event;
+  if (picture) {
+    const src = pictureUrl(picture);
+    return (
+      <span aria-hidden className={`poster ${tall ? "poster-tall" : ""} ${className}`}>
+        {/* All of it shows, whatever its shape, and it fills what is left itself. */}
+        <img src={src} alt="" className="poster-around" />
+        <img src={src} alt="" className="poster-picture" />
+      </span>
+    );
+  }
   return (
     <span
       aria-hidden

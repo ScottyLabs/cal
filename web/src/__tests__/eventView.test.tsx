@@ -29,6 +29,7 @@ const date = (day: number, event_id = 5) => ({
   start: at(day, 13),
   end: at(day, 15),
   location: "CUC 100",
+  moved_from: null,
 });
 
 const page: EventPage = {
@@ -37,6 +38,7 @@ const page: EventPage = {
   description: "Bring a friend. Rules at https://games.test/rules.",
   host: { id: 9, name: "Board Game Club", kind: "club", course_number: null },
   source_url: null,
+  is_linked: false,
   all_day: false,
   timezone: "America/New_York",
   repeats: "weekly",
@@ -44,6 +46,7 @@ const page: EventPage = {
   next_dates: [date(6), date(13), date(20)],
   guest_list: false,
   poster: null,
+  picture: null,
   going: 21,
   first_time: 9,
   you: { going: false, every: false },

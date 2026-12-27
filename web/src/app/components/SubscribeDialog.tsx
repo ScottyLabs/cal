@@ -6,9 +6,9 @@ import Button, { buttonClass } from "./ui/Button";
 import { LoadError, Skeleton } from "./ui/States";
 
 /** Where each app takes the address of a calendar. */
-const apps = (feed: string, name: string) => {
+const apps = (feed: string) => {
   const webcal = feed.replace(/^https?:/, "webcal:");
-  const outlook = new URLSearchParams({ url: feed, name: `CMU Cal, ${name}` });
+  const outlook = new URLSearchParams({ url: feed, name: "CMU Cal" });
   return {
     "Google Calendar": `https://calendar.google.com/calendar/render?cid=${encodeURIComponent(webcal)}`,
     "Apple Calendar": webcal,
@@ -18,10 +18,10 @@ const apps = (feed: string, name: string) => {
 
 const loadFeed = (id: string) => shareFeed(Number(id));
 
-type Props = { schedule: { id: number; name: string }; onClose: () => void };
+type Props = { scheduleId: number; onClose: () => void };
 
-/** Puts a schedule in another calendar app, which then keeps up with it by itself. */
-export default function SubscribeDialog({ schedule: { id, name }, onClose }: Props) {
+/** Puts the schedule in another calendar app, which then keeps up with it by itself. */
+export default function SubscribeDialog({ scheduleId: id, onClose }: Props) {
   const toast = useToast();
   const { data: feed, error, retry } = useResource(loadFeed, String(id));
 
@@ -67,12 +67,12 @@ export default function SubscribeDialog({ schedule: { id, name }, onClose }: Pro
       ) : (
         <>
           <p>
-            {name} stays up to date in your calendar app. Google can take up to a day to show
-            changes.
+            Your schedule stays up to date in your calendar app, every semester. Google can take up
+            to a day to show changes.
           </p>
           <ul className="my-4 flex flex-col gap-2">
             {feed
-              ? Object.entries(apps(feed, name)).map(([app, href]) => (
+              ? Object.entries(apps(feed)).map(([app, href]) => (
                   <li key={app}>
                     <a
                       href={href}

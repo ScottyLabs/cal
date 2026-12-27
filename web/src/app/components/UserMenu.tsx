@@ -37,7 +37,7 @@ function ThemeChoice() {
 
 type Props = {
   canManage: boolean;
-  /** From people who say that they run a club or course. */
+  /** What waits for an answer of this person. */
   requests?: number;
   onHost: () => void;
   google: { label: string; loading: boolean; open: () => void };
@@ -50,7 +50,7 @@ export default function UserMenu({ canManage, requests = 0, onHost, google, sche
   const [feedbackOpen, setFeedbackOpen] = useState(false);
 
   if (!user) return null;
-  const waiting = requests > 0 && `${requests} ${requests > 1 ? "requests" : "request"} to review`;
+  const waiting = requests > 0 && `${requests} to review`;
 
   return (
     <Menu>

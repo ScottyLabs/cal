@@ -1,22 +1,14 @@
-import { API_BASE_URL, api, apiDelete, apiGet, apiPatch, apiPost } from "./api";
+import { API_BASE_URL, api, apiDelete, apiGet, apiPost } from "./api";
 import { CoursesClubsResponse } from "../types";
 
-/** The schedule with this id, or the first when it is left out or gone. */
+/** The schedule with this id, or that of this semester when it is left out or gone. */
 export const getSchedule = (id?: number) =>
   apiGet<CoursesClubsResponse>("/schedule", { params: { schedule_id: id } });
 
 export type ScheduleName = { id: number; name: string };
 
+/** One for each semester, newest first. */
 export const listSchedules = () => apiGet<ScheduleName[]>("/schedules");
-
-export const createSchedule = (name: string) => apiPost<ScheduleName>("/schedules", { name });
-
-/** The one of a new user. In a second tab it is the same one. */
-export const createFirstSchedule = (name: string) =>
-  apiPost<ScheduleName>("/schedules", { name, first: true });
-
-/** The term a new schedule is for, like "Spring 2027". */
-export const getTerm = () => apiGet<{ name: string }>("/term");
 
 /** Adds the course too if it is not in the schedule. `null` means not taken that semester. */
 export const chooseSection = (
@@ -33,11 +25,6 @@ export const scanSchedule = async (id: number, jpeg: Blob) =>
       headers: { "Content-Type": "image/jpeg" },
     })
   ).data;
-
-export const renameSchedule = (id: number, name: string) =>
-  apiPatch<ScheduleName>(`/schedules/${id}`, { name });
-
-export const deleteSchedule = (id: number) => apiDelete(`/schedules/${id}`);
 
 /** The address of the schedule for other calendar apps, which keep reading it. The same until it is turned off. */
 export const shareFeed = async (id: number) => {

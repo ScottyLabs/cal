@@ -45,7 +45,7 @@ export const term = (sections: ClassSection[], rest: Partial<CourseTerm> = {}): 
   ...rest,
 });
 
-const standing = { managed: false, yours: false, claimed: false };
+const standing = { managed: false, yours: false, claimed: false, declined: false };
 
 export const courseOf = (rest: Partial<CourseSummary> = {}): CourseSummary => ({
   ...standing,
@@ -71,6 +71,7 @@ export const clubOf = (rest: Partial<OrgSummary> = {}): OrgSummary => ({
   join_url: "https://tartanconnect.cmu.edu/club_signup?club_id=1",
   source: "TartanConnect",
   logo: null,
+  is_open: false,
   upcoming: [],
   past: [],
   ...rest,
@@ -87,6 +88,7 @@ export const series = (title: string, start: string, more: Partial<Series> = {})
   event_timezone: "America/New_York",
   location: "DH 1211",
   poster: null,
+  picture: null,
   repeats: null,
   more_dates: 0,
   usual_days: [],

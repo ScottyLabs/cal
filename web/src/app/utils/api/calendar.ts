@@ -27,6 +27,5 @@ export const fetchCampusSessions = async (params: { start: string; end: string }
 export const saveGoing = (scheduleId: number | null, changes: Change[]) =>
   api.put("/calendar/going", { schedule_id: scheduleId, changes });
 
-/** Makes the CMUCal calendar in Google equal to what the person goes to. Google keeps the schedule it has until another one is `changed`. */
-export const syncGoogle = (scheduleId: number | null, changed: boolean) =>
-  apiPost("/google/sync", { schedule_id: scheduleId, changed });
+/** Makes the CMUCal calendar in Google equal to what the person goes to this semester. */
+export const syncGoogle = () => apiPost("/google/sync", {});

@@ -78,7 +78,7 @@ export const isScreenPath = (pathname: string) => pathname === "/screen";
 
 /** Whether a page takes all the room, with no panel beside it: those, managing, and the poster of a week. */
 export const isWidePath = (pathname: string) =>
-  isHostOrEventPath(pathname) || /^\/(manager|week)\b/.test(pathname);
+  isHostOrEventPath(pathname) || /^\/(manager|week|privacy)\b/.test(pathname);
 
 /** A class opens its course, with that meeting. */
 export function openOf(session: Session): Open {

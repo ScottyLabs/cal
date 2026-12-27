@@ -5,7 +5,7 @@ import secrets
 from datetime import date, datetime, timedelta, timezone
 from typing import Any
 
-from flask import Blueprint, abort, g, jsonify, make_response
+from flask import Blueprint, Response, abort, g, jsonify
 from sqlalchemy import or_, select
 from sqlalchemy.exc import IntegrityError
 
@@ -397,9 +397,7 @@ def get_picture(event_id: int, picture: str):
     )
     if not jpeg:
         abort(404, "Picture not found")
-    response = for_a_while(
-        make_response(jpeg, {"Content-Type": "image/jpeg"}), 365 * 24 * 3600
-    )
+    response = for_a_while(Response(jpeg, mimetype="image/jpeg"), 365 * 24 * 3600)
     # It is only ever a picture, whatever is in it.
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["Content-Security-Policy"] = "default-src 'none'"

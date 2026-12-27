@@ -46,4 +46,12 @@ export const scanFlyer = async (jpeg: Blob) =>
 export const updateEvent = (eventId: number, changes: Partial<EventPayloadType>) =>
   apiPatch<EventType>(`/events/${eventId}`, changes);
 
+/** Its poster, from the draft. Null takes it away. */
+export const savePicture = async (eventId: number, picture: string | null) => {
+  const path = `/events/${eventId}/picture`;
+  if (!picture) return api.delete(path);
+  const jpeg = await (await fetch(picture)).blob();
+  return api.put(path, jpeg, { headers: { "Content-Type": "image/jpeg" } });
+};
+
 export const deleteEvent = (eventId: number) => apiDelete(`/events/${eventId}`);

@@ -122,6 +122,7 @@ export interface Series {
   location: string;
   /** See PosterEvent. */
   poster: number | null;
+  picture: string | null;
   repeats: "weekly" | "other" | null;
   /** How many dates come after this one. */
   more_dates: number;
@@ -140,6 +141,8 @@ export interface HostStanding {
   yours: boolean;
   /** The person asked to run it, and nobody has decided yet. */
   claimed: boolean;
+  /** The answer to that was no. */
+  declined: boolean;
 }
 
 export interface OrgSummary extends HostStanding {
@@ -151,6 +154,8 @@ export interface OrgSummary extends HostStanding {
   tags: string[];
   website: string | null;
   join_url: string | null;
+  /** Something that comes up is open to people who are not members. */
+  is_open: boolean;
   logo: string | null;
   upcoming: Series[];
   // Only filled when nothing is upcoming.
@@ -266,6 +271,10 @@ export type CoursesClubsResponse = {
   courses: Course[];
   clubs: Club[];
   schedule_id?: number;
+  /** "Spring 2027" */
+  name?: string;
+  /** It was made just now, because the semester or the person is new. */
+  is_new?: boolean;
 };
 
 /** What an import from a calendar link would add. */
@@ -291,6 +300,8 @@ export interface EventDate {
   start: string;
   end: string;
   location: string;
+  /** When it would have been, for people who knew that. */
+  moved_from: string | null;
 }
 
 /** What the page of an event says about `date`. */
@@ -306,6 +317,8 @@ export interface EventPage {
     course_number: string | null;
   };
   source_url: string | null;
+  /** It comes from a calendar that the host linked. */
+  is_linked: boolean;
   all_day: boolean;
   timezone: string;
   repeats: "weekly" | "other" | null;
@@ -316,6 +329,7 @@ export interface EventPage {
   guest_list: boolean;
   /** See PosterEvent. */
   poster: number | null;
+  picture: string | null;
   /** How many go, and how many of them to this host for the first time. Null when it is too few to say, except for who can edit. */
   going: number | null;
   first_time: number | null;

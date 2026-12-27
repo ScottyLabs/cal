@@ -8,7 +8,7 @@ const LINK = "font-medium text-ink underline-offset-[3px] hover:underline max-md
 
 /** What a club says about itself, folded after some lines, and where to read more. */
 export default function About({ org, size }: { org: OrgSummary; size: Size }) {
-  const { description, website, type, tags } = org;
+  const { description, website, type, tags, is_open } = org;
   const [isLong, setIsLong] = useState(false);
   const [isOpen, setIsOpen] = useState(false);
   const measure = useCallback((element: HTMLElement | null) => {
@@ -19,6 +19,7 @@ export default function About({ org, size }: { org: OrgSummary; size: Size }) {
 
   return (
     <div className="text-14 leading-5 text-muted">
+      {is_open && <p className="mb-2 font-semibold text-ink">Open to non-members</p>}
       {description && (
         <p
           ref={measure}
@@ -57,5 +58,5 @@ export default function About({ org, size }: { org: OrgSummary; size: Size }) {
   );
 }
 
-export const hasAbout = ({ description, website, tags, type, join_url }: OrgSummary) =>
-  !!description || !!website || tags.length > 0 || (type === "CLUB" && !!join_url);
+export const hasAbout = ({ description, website, tags, type, join_url, is_open }: OrgSummary) =>
+  is_open || !!description || !!website || tags.length > 0 || (type === "CLUB" && !!join_url);

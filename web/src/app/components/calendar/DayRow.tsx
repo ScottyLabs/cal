@@ -6,6 +6,7 @@ import { openOf } from "../../utils/open";
 import { hostStyle } from "../../utils/orgColors";
 import { placeText } from "../../utils/places";
 import { belongsTo, endOf, hasHours, type Session, startOf } from "../../utils/session";
+import { movedFrom } from "../event/times";
 import GoButton from "../GoButton";
 import { ClubLogo, CourseNumber } from "../host/HostMark";
 import OpenLink from "../OpenLink";
@@ -49,6 +50,7 @@ export default function DayRow({ sessions, time, isSameTime, overlap }: Props) {
   }
   about = about.charAt(0).toUpperCase() + about.slice(1);
 
+  const moved = sessions.length === 1 && movedFrom(session);
   const places = new Set(sessions.map(({ location }) => placeText(location)));
   const place = places.size === 1 ? [...places][0] : "";
   const second = `block ${going ? "opacity-85" : "text-muted"}`;
@@ -100,6 +102,7 @@ export default function DayRow({ sessions, time, isSameTime, overlap }: Props) {
             )}
             {about && <span className={second}>{about}</span>}
             {session.canceled && <span className="block font-semibold text-now">Canceled</span>}
+            {moved && <span className="block font-semibold text-now">{moved}</span>}
             {place && <span className={`${second} truncate`}>{place}</span>}
             {overlap && <span className="block text-now">Overlaps {fullName([overlap])}</span>}
           </span>

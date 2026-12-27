@@ -65,6 +65,7 @@ def get_schedule():
             "courses": courses,
             "clubs": clubs,
             "schedule_id": schedule.id,
+            "name": term_name(schedule.semester or ""),
             "is_new": is_new,
         }
     )

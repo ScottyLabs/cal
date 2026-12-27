@@ -32,7 +32,14 @@ describe("who runs a host", () => {
     source: "TartanConnect",
     yours: false,
     claimed: false,
+    declined: false,
   };
+  it("says that a request was declined, and takes another one", async () => {
+    render(show({ declined: true }));
+    expect(screen.getByText("Your request was declined")).toBeInTheDocument();
+    expect(button("Ask again")).toBeEnabled();
+  });
+
   const show = (
     standing: Partial<HostStanding>,
     kind: "club" | "course" | "group" = "club",

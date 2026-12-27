@@ -6,7 +6,12 @@ export type PosterEvent = {
   allDay: boolean;
   /** The one that the host picked, below POSTERS. Without one it follows from the title. */
   poster?: number | null;
+  /** The one that the host uploaded: where the API has it, or itself as a data URL while it is not saved. */
+  picture?: string | null;
 };
+
+export const pictureUrl = (picture: string) =>
+  picture.startsWith("data:") ? picture : `${process.env.NEXT_PUBLIC_API_URL}/pictures/${picture}`;
 
 export const POSTER_WIDTH = 400;
 const KINDS = ["week", "clock", "date", "sky"] as const;

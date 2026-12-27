@@ -111,12 +111,18 @@ function PageView({ event }: { event: EventData }) {
         <div className="max-w-[460px]">
           <Host event={event} size="page" />
           <h1 className="text-40 font-bold leading-[42px] tracking-tighter narrow [text-wrap:balance] max-xl:text-28 max-xl:leading-8">
-            {/* It is on the poster, which is hidden from screen readers. */}
-            <span className="sr-only">{session.title}, </span>
-            {day}
-            <span className="sr-only">, </span>
-            <br />
-            {hours}
+            {/* It is on a poster of ours, which is hidden from screen readers. */}
+            {session.picture ? (
+              session.title
+            ) : (
+              <>
+                <span className="sr-only">{session.title}, </span>
+                {day}
+                <span className="sr-only">, </span>
+                <br />
+                {hours}
+              </>
+            )}
           </h1>
           <Details event={event} size="page" />
         </div>

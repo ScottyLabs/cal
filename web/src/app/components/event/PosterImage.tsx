@@ -4,11 +4,17 @@ import { ART } from "./posterArt";
 
 const HEIGHT = 630;
 const SIZES = { s: 132, l: 98, xl: 74, xxl: 60 };
+const BESIDE_PICTURE = { s: 98, l: 78, xl: 64, xxl: 54 };
 
-type Props = { event: PosterEvent; host: string };
+type Props = {
+  event: PosterEvent;
+  host: string;
+  /** The one that the host uploaded, as a data URL. It is then where ours has its drawing. */
+  picture?: string;
+};
 
 /** A poster on its side. next/og knows neither the widths of a font nor text in a drawing. */
-export default function PosterImage({ event, host }: Props) {
+export default function PosterImage({ event, host, picture }: Props) {
   const { kind, paper, text, shape } = posterStyle(event);
   const { title, start, end, allDay } = event;
   return (
@@ -23,7 +29,15 @@ export default function PosterImage({ event, host }: Props) {
         fontWeight: 800,
       }}
     >
-      {kind === "date" ? (
+      {picture ? (
+        <img
+          src={picture}
+          alt=""
+          height={HEIGHT}
+          width={HEIGHT * 0.8}
+          style={{ position: "absolute", right: 0, top: 0, objectFit: "contain" }}
+        />
+      ) : kind === "date" ? (
         <div
           style={{
             position: "absolute",
@@ -52,10 +66,10 @@ export default function PosterImage({ event, host }: Props) {
           position: "absolute",
           left: 60,
           top: 46,
-          width: 800,
+          width: picture ? 580 : 800,
           display: "block",
           lineClamp: 4,
-          fontSize: SIZES[sizeOf(title)],
+          fontSize: (picture ? BESIDE_PICTURE : SIZES)[sizeOf(title)],
           lineHeight: 0.98,
           letterSpacing: "-0.028em",
         }}
@@ -77,7 +91,7 @@ export default function PosterImage({ event, host }: Props) {
         {!allDay && <span>{formatBlockHours(start, end)}</span>}
         <span
           style={{
-            maxWidth: 620,
+            maxWidth: 580,
             overflow: "hidden",
             textOverflow: "ellipsis",
             whiteSpace: "nowrap",

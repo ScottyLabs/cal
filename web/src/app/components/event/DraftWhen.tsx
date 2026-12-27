@@ -163,6 +163,9 @@ export default function DraftWhen({ draft, eventId, error, onChange }: Props) {
             {error}
           </p>
         )}
+        {!error && isTimed(draft) && !repeat?.goesOn && timesOf(draft).end < new Date() && (
+          <p className="text-now">This date has passed</p>
+        )}
         {isElsewhere && <p className="text-muted">{zoneCity(timeZone)} time</p>}
         {isTimed(draft) && <Others draft={draft} eventId={eventId} />}
       </div>

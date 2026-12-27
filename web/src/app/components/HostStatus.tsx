@@ -50,6 +50,7 @@ export default function HostStatus({ host, kind }: Props) {
     <Line>
       {host.source && <span>Source: {host.source}</span>}
       {link}
+      {host.declined && !isWaiting && !link && <span>Your request was declined</span>}
       {isSignedIn && !link && (
         <button
           type="button"
@@ -57,7 +58,7 @@ export default function HostStatus({ host, kind }: Props) {
           disabled={isWaiting}
           onClick={() => setIsAsking(true)}
         >
-          {isWaiting ? "Request pending" : ask}
+          {isWaiting ? "Request pending" : host.declined ? "Ask again" : ask}
         </button>
       )}
       {isAsking && (

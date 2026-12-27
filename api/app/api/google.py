@@ -7,7 +7,7 @@ from flask import Blueprint, abort, current_app, g, jsonify, redirect, request, 
 from app.api.request import body
 from app.models.going import schedule_going
 from app.models.models import User
-from app.models.schedule import find_schedule
+from app.models.schedule import current_schedule
 from app.services.google_service import (
     create_google_flow,
     credentials_to_dict,
@@ -102,13 +102,7 @@ def calendar_status():
 
 @google_bp.post("/google/sync")
 def sync():
-    """Makes the CMUCal calendar in Google equal to what the student goes to in one schedule.
-
-    That is the one they last changed something in, so that only looking at another one leaves Google alone: {"schedule_id", "changed"}.
-    """
-    data = body()
-    if not isinstance(data.get("schedule_id"), int | None):
-        abort(400, "schedule_id must be an integer")
+    """Makes the CMUCal calendar in Google equal to what the student goes to this semester."""
     creds = fetch_user_credentials()
     if not creds:
         abort(401, "Unauthorized")
@@ -121,13 +115,7 @@ def sync():
         with_for_update={"key_share": True},
         populate_existing=True,
     )
-    schedule = find_schedule(db, user, data.get("schedule_id"))
-    if not schedule:
-        abort(404, "Schedule not found")
-    kept = user.google_schedule_id and find_schedule(db, user, user.google_schedule_id)
-    if kept and not data.get("changed"):
-        schedule = kept
-    user.google_schedule_id = schedule.id
+    schedule, _ = current_schedule(db, user)
     try:
         counts = sync_google_calendar(db, creds, user, schedule_going(db, schedule))
     finally:

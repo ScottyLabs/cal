@@ -43,6 +43,42 @@ const load = async () =>
     (a, b) => Number(a.name === IMPORTED) - Number(b.name === IMPORTED),
   );
 
+type CategoriesProps = {
+  categories: CategoryOrg[];
+  /** The one it is in. */
+  value: number;
+  onChange: (category: CategoryOrg) => void;
+};
+
+/** The categories of the host, for one that has several. */
+function Categories({ categories, value, onChange }: CategoriesProps) {
+  const orgId = categories.find(({ id }) => id === value)?.org_id;
+  const own = categories.filter(
+    ({ id, org_id, name }) => org_id === orgId && (name !== IMPORTED || id === value),
+  );
+  if (own.length < 2) return null;
+  return (
+    <select
+      aria-label="Category"
+      className={`${inputClass} mt-1.5`}
+      value={value}
+      onChange={(e) => onChange(own.find(({ id }) => id === Number(e.target.value))!)}
+    >
+      {own.map(({ id, name }) => (
+        <option key={id} value={id}>
+          {name}
+        </option>
+      ))}
+    </select>
+  );
+}
+
+/** Of an event that is there already. Someone who runs only one of them has nothing to choose. */
+export function CategoryChoice(props: Omit<CategoriesProps, "categories">) {
+  const { data = [] } = useResource(load, "");
+  return <Categories categories={data} {...props} />;
+}
+
 /** As whom: a club or course that the person runs, or themselves. Not there for someone who runs none. */
 export default function DraftHosts({ value, onChange }: Props) {
   const { data, error, retry } = useResource(load, "");
@@ -64,9 +100,6 @@ export default function DraftHosts({ value, onChange }: Props) {
   const hosts = groupBy(categories, ({ org_id }) => org_id)
     .map(([first]) => first!)
     .sort((a, b) => a.organization_name.localeCompare(b.organization_name));
-  const own = categories.filter(
-    ({ org_id, name }) => String(org_id) === String(value?.org_id) && name !== IMPORTED,
-  );
 
   return (
     <>
@@ -92,20 +125,7 @@ export default function DraftHosts({ value, onChange }: Props) {
           You
         </button>
       </div>
-      {own.length > 1 && (
-        <select
-          aria-label="Category"
-          className={`${inputClass} mt-1.5`}
-          value={value!.id}
-          onChange={(e) => onChange(own.find(({ id }) => id === Number(e.target.value)))}
-        >
-          {own.map(({ id, name }) => (
-            <option key={id} value={id}>
-              {name}
-            </option>
-          ))}
-        </select>
-      )}
+      {value && <Categories categories={categories} value={value.id} onChange={onChange} />}
     </>
   );
 }

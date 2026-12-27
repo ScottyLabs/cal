@@ -8,7 +8,7 @@ const count = (courses: string[]) =>
 /** Adds all courses at once, from a screenshot of the person's schedule. */
 export default function ScanSchedule() {
   const { currentScheduleId, reloadSchedule } = useSchedule();
-  if (!currentScheduleId || currentScheduleId < 0) return null;
+  if (!currentScheduleId) return null;
 
   const scan = async (jpeg: Blob) => {
     const { added, missing } = await scanSchedule(currentScheduleId, jpeg);

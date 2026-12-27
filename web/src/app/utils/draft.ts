@@ -24,7 +24,7 @@ import {
 /** An event as it is being written. */
 export type Draft = {
   title: string;
-  /** Where it goes when a club or course hosts it. Without one, the person does. */
+  /** Where it goes when a club or course hosts it. Without one, the person does. Of an event that is there already, only once another one is chosen. */
   category?: CategoryOrg;
   when: When;
   timeZone: string;
@@ -34,6 +34,7 @@ export type Draft = {
   description: string;
   guestList: boolean;
   poster?: number | null;
+  picture?: string | null;
 };
 
 const CAMPUS_ZONES = new Map([
@@ -83,13 +84,16 @@ export function draftOf(event: EventType): Draft {
     description: event.description ?? "",
     guestList: event.guest_list ?? false,
     poster: event.poster,
+    picture: event.picture,
   };
 }
 
 /** Whether leaving would lose something: what was written of a new event, any change to an old one. */
 export function hasChanges(draft: Draft, first: Draft, isNew: boolean) {
   if (!isNew) return JSON.stringify(draft) !== JSON.stringify(first);
-  return [draft.title, draft.location, draft.description].some((text) => text.trim() !== "");
+  return [draft.title, draft.location, draft.description, draft.picture].some((text) =>
+    text?.trim(),
+  );
 }
 
 export const isTimed = ({ when }: Draft) => isComplete(when) && !endsBeforeStart(when);
@@ -101,14 +105,14 @@ export function timesOf({ when, timeZone }: Draft): Times {
 }
 
 /** With the times as they were entered, also for someone who plans from another timezone. An all-day event is on its day everywhere. */
-export function posterOf({ when, title, poster }: Draft): PosterEvent {
+export function posterOf({ when, title, poster, picture }: Draft): PosterEvent {
   if (!when.allDay) {
     const start = new Date(`${when.startDate}T${when.startTime}`);
     const end = new Date(`${when.endDate}T${when.endTime}`);
-    return { title, poster, start, end, allDay: false };
+    return { title, poster, picture, start, end, allDay: false };
   }
   const [start, end] = [when.startDate, when.endDate].map((day) => new Date(`${day}T00:00`));
-  return { title, poster, start: start!, end: end!, allDay: true };
+  return { title, poster, picture, start: start!, end: end!, allDay: true };
 }
 
 /** Where it is on the calendar, which is on the clock of the person who plans it. */
@@ -197,8 +201,13 @@ export function toCreate(draft: Draft): Parameters<typeof createEvent>[0] {
 /** Only what was changed, so that what someone else changes meanwhile stays. */
 export function toUpdate(draft: Draft, first: Draft): Parameters<typeof updateEvent>[1] {
   const rescheduled = JSON.stringify(draft.when) !== JSON.stringify(first.when);
-  const before: Record<string, unknown> = { ...fieldsOf(first), guest_list: first.guestList };
-  const now = Object.entries({ ...fieldsOf(draft), guest_list: draft.guestList });
+  const allOf = (one: Draft): Record<string, unknown> => ({
+    ...fieldsOf(one),
+    guest_list: one.guestList,
+    category_id: one.category?.id,
+  });
+  const before = allOf(first);
+  const now = Object.entries(allOf(draft));
   return {
     ...Object.fromEntries(now.filter(([name, value]) => value !== before[name])),
     ...(draft.repeat &&

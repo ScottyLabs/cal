@@ -1,12 +1,13 @@
 """A student with a schedule of courses. Runs on Postgres, unlike most of tests/api."""
 
 from datetime import datetime, timedelta, timezone
-from itertools import count
+from itertools import chain, count
 
 import pytest
 from sqlalchemy.orm import sessionmaker
 
 from app.models.models import Category, Event, Schedule, ScheduleOrg
+from app.models.schedule import this_semester
 from app.models.schedule_sections import SOC_SOURCE_URL
 
 from ..conftest import ALICE, BOB
@@ -86,11 +87,11 @@ def alice(db, user_factory):
 
 @pytest.fixture
 def schedule(db, alice):
-    # A person has one for each semester.
-    years = count(27)
+    # A person has one for each semester. The first is that of this one.
+    semesters = chain([this_semester()], (f"Fall_{year}" for year in count(40)))
 
     def create(*orgs):
-        schedule = Schedule(user_id=alice.id, semester=f"Spring_{next(years)}")
+        schedule = Schedule(user_id=alice.id, semester=next(semesters))
         db.add(schedule)
         db.flush()
         for org in orgs:

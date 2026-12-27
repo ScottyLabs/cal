@@ -30,7 +30,7 @@ const menu = async () => {
 it("gives a page on a phone everything the bottom of the sidebar has", async () => {
   await show(<PhoneAccount />);
   expect(await menu()).toEqual([
-    "New schedule",
+    "Add to your calendar",
     "Connect Google Calendar",
     "Host an event",
     "Share your week",
@@ -48,7 +48,7 @@ it("has the schedules and the theme in the sidebar of a wide screen, once", asyn
   expect(screen.getAllByRole("button", { name: "Search courses, clubs and events" })).toHaveLength(
     1,
   );
-  expect(screen.getByRole("button", { name: "Schedules" })).toBeInTheDocument();
+  expect(await screen.findByRole("button", { name: "Schedule: Spring 2027" })).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Toggle dark mode" })).toBeInTheDocument();
   expect(await menu()).toEqual([
     "Connect Google Calendar",
@@ -57,12 +57,6 @@ it("has the schedules and the theme in the sidebar of a wide screen, once", asyn
     "Send feedback",
     "Sign out",
   ]);
-});
-
-it("can create a schedule on every page of a phone", async () => {
-  await show("Page");
-  act(() => void window.dispatchEvent(new Event("createSchedule")));
-  expect(await screen.findByRole("dialog", { name: "New schedule" })).toBeInTheDocument();
 });
 
 it("keeps the dialog of Google Calendar open when the window becomes a phone", async () => {
