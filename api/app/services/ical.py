@@ -337,6 +337,19 @@ def preview(feed: Feed) -> dict:
 
 # ---- Saving it
 
+_FROM_PAGE = re.compile(r"((?:Fall|Spring) \d{4}) (?:MO|TU|WE|TH|FR|SA|SU)\b")
+
+
+def term_of(uid: str | None) -> str | None:
+    """ "Spring 2027" for office hours that course_page.py read from the text of a page, and nothing for what has a calendar of its own."""
+    match = _FROM_PAGE.match(uid or "")
+    return match and match[1]
+
+
+def _is_over_by_now(row: Event) -> bool:
+    ends = [rule.until for rule in row.recurrence_rules if rule.until]
+    return bool(ends) and max(ends) < datetime.now(timezone.utc)
+
 
 def save(db: Session, source: CalendarSource, feed: Feed) -> None:
     """Make the events of a linked calendar equal to what it has now."""
@@ -353,7 +366,6 @@ def save(db: Session, source: CalendarSource, feed: Feed) -> None:
                     "calendar_source_id": source.id,
                     "ical_uid": entry.uid,
                     "source_url": source.url,
-                    "event_type": source.default_event_type,
                     "semester": infer_semester_from_datetime(
                         entry.fields["start_datetime"]
                     ),
@@ -371,5 +383,12 @@ def save(db: Session, source: CalendarSource, feed: Feed) -> None:
         whole=True,
         # It is theirs, so they can empty it.
         most_gone=math.inf,
-        unsure=lambda row: row.ical_uid in left_out,
+        # The page of a course only has the hours of this semester. Those before stay in the weeks that they were in.
+        unsure=lambda row: (
+            row.ical_uid in left_out
+            or term_of(row.ical_uid) is not None
+            and _is_over_by_now(row)
+        ),
+        # Another reading of the same page can leave them out.
+        quiet=lambda row: term_of(row.ical_uid) is not None,
     )

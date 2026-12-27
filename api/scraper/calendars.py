@@ -1,5 +1,6 @@
 """The public calendars of single parts of the university, as they publish them in the iCal format."""
 
+import logging
 import re
 from datetime import date
 from typing import NamedTuple
@@ -12,8 +13,10 @@ from app.services.save_events import Listing, ensure_categories, identity, sync
 from app.utils.date import infer_semester_from_datetime
 from scraper import university
 from scraper.rank import ART, COMPUTER_SCIENCE, LIBRARIES, rank
-from scraper.text import is_event, tidy_place
+from scraper.text import is_event, refuse_many, tidy_place
 from scraper.web import fetch
+
+log = logging.getLogger(__name__)
 
 
 class Calendar(NamedTuple):
@@ -53,14 +56,19 @@ _NOT_HERE = re.compile(
 )
 
 
-def read(name: str, today: date) -> list[ical.Entry]:
+def read(name: str, today: date) -> ical.Feed:
     return parse(fetch(CALENDARS[name].feed).content.decode())
 
 
-def parse(text: str) -> list[ical.Entry]:
+def parse(text: str) -> ical.Feed:
+    """Without what is no event."""
     feed = ical.read(text)
-    if feed.unreadable or not feed.entries:
-        raise RuntimeError(f"The calendar has {len(feed.entries)} events")
+    odd = len(feed.unreadable)
+    refuse_many(odd, odd + len(feed.entries), "events of the calendar")
+    if feed.unreadable:
+        log.error("Could not read %s events of the calendar", odd)
+    if not feed.entries:
+        raise RuntimeError("The calendar has no events")
     entries = []
     for entry in feed.entries:
         fields = entry.fields
@@ -74,11 +82,17 @@ def parse(text: str) -> list[ical.Entry]:
         ):
             continue
         entries.append(entry)
-    return entries
+    return feed._replace(entries=entries)
 
 
-def save(name: str, db: Session, run: AgentRun, entries: list[ical.Entry]) -> None:
+def _uid(uid: str) -> str:
+    """The one of an event of Art ends with its time."""
+    return re.sub(r"-\d{10}-\d{10}@", "@", uid)
+
+
+def save(name: str, db: Session, run: AgentRun, feed: ical.Feed) -> None:
     calendar = CALENDARS[name]
+    odd = set(map(_uid, feed.unreadable))
     [org_id] = university.ensure_hosts(db, {calendar.host: calendar.website}).values()
     [category_id] = ensure_categories(db, {org_id}, "University Events").values()
     sync(
@@ -92,17 +106,15 @@ def save(name: str, db: Session, run: AgentRun, entries: list[ical.Entry]) -> No
                     "topics": list(calendar.topics),
                     "org_id": org_id,
                     "category_id": category_id,
-                    # The one of an event of Art ends with its time.
-                    "ical_uid": re.sub(r"-\d{10}-\d{10}@", "@", entry.uid),
+                    "ical_uid": _uid(entry.uid),
                     "source_url": entry.url,
-                    "event_type": "CLUB",
                     "semester": infer_semester_from_datetime(
                         entry.fields["start_datetime"]
                     ),
                 },
                 entry.repeats,
             )
-            for entry in entries
+            for entry in feed.entries
         ],
         Event.source_url.startswith(calendar.site),
         (
@@ -110,5 +122,6 @@ def save(name: str, db: Session, run: AgentRun, entries: list[ical.Entry]) -> No
             identity,
             lambda event: (event.source_url, event.start_datetime),
         ),
+        unsure=lambda row: row.ical_uid in odd,
         rank=rank(calendar.site),
     )

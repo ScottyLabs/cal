@@ -344,7 +344,6 @@ def build(
                     "event_timezone": DEFAULT_TZ.key,
                     "category_id": categories[category(program, s)],
                     "description": "\n".join(dict.fromkeys(descriptions)),
-                    "event_type": "ACADEMIC",
                     "source_url": program.url,
                 },
                 Repeats(

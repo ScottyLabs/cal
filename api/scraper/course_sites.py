@@ -56,7 +56,6 @@ def save(db: Session, run: AgentRun, office_hours: dict[str, str]) -> None:
             url=url,
             org_id=org.id,
             category_id=categories[org.id],
-            default_event_type="ACADEMIC",
         )
         for org, url in new.items()
     )

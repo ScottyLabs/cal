@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 from app.models.models import AgentRun, Course
 from app.services.db import get_session
 from scraper.semester import terms_ahead
+from scraper.text import read_each
 from scraper.web import fetch
 
 URL = "https://course.apis.scottylabs.org/courses"
@@ -28,11 +29,19 @@ def read(today: date) -> dict[str, dict | None]:
     found: dict[str, dict | None] = dict.fromkeys(numbers)
     for i in range(0, len(numbers), AT_ONCE):
         ids = [f"{number[:2]}-{number[2:]}" for number in numbers[i : i + AT_ONCE]]
-        for course in fetch(URL, params={"courseID": ids}).json():
-            found[course["courseID"].replace("-", "")] = parse(course)
+        rows = fetch(URL, params={"courseID": ids}).json()
+        courses, odd = read_each(rows, _read, "courses of CMU Courses")
+        found |= courses
+        for row in odd:
+            # What we have of it stays.
+            found.pop(str(row.get("courseID")).replace("-", ""), None)
     if sum(about is None for about in found.values()) > len(found) / 2:
         raise RuntimeError("CMU Courses says nothing about most of the courses")
     return found
+
+
+def _read(course: dict) -> tuple[str, dict[str, str] | None]:
+    return course["courseID"].replace("-", ""), parse(course)
 
 
 def parse(course: dict) -> dict[str, str] | None:

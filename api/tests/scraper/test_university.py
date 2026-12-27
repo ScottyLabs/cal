@@ -23,7 +23,7 @@ def change(feed, id, **values):
 
 
 def test_the_workshops(feed):
-    disclosure, info_session, thrive, thrive_again = parse([feed])[:4]
+    disclosure, info_session, thrive, thrive_again = parse([feed]).posts[:4]
 
     assert disclosure.title == (
         "Dismantling Internalized Ableism & The Art of Strategic Disclosure"
@@ -42,7 +42,7 @@ def test_the_workshops(feed):
 
 
 def test_only_what_is_for_students_is_read(feed):
-    posts = parse([feed])
+    posts = parse([feed]).posts
     assert [(post.host, post.title) for post in posts[4:]] == [
         ("Athletics", "Women\u2019s Basketball vs. Ithaca"),
         ("School of Music", "Carnegie Mellon Opera: Hansel und Gretel"),
@@ -68,14 +68,14 @@ def test_departments_are_read_without_what_is_for_staff(feed, title, audience, i
         event_types=["Exclude from Main Calendar"],
         event_types_audience=audience,
     )
-    hosts = {post.host for post in parse([feed])}
+    hosts = {post.host for post in parse([feed]).posts}
     assert ("Physics Department" in hosts) == is_read
 
 
 def test_canceled_events_are_left_out(feed):
-    before = len(parse([feed]))
+    before = len(parse([feed]).posts)
     change(feed, OPERA, is_canceled=1)
-    assert len(parse([feed])) == before - 1
+    assert len(parse([feed]).posts) == before - 1
 
 
 def test_all_pages_are_read(mocker, feed):
@@ -128,3 +128,20 @@ def test_events_go_to_their_host_and_keep_their_row(db, agent_run, feed):
     assert second["Hansel"] == opera
     assert second["Women\u2019s Basketball vs. Ithaca"] == game
     assert len(second) == len(first)
+
+
+@pytest.mark.parametrize("why", ["renamed", "odd"])
+def test_a_new_name_or_an_odd_event_deletes_nothing(db, agent_run, feed, why, caplog):
+    for event in feed["data"]:
+        if event["id"] == OPERA:
+            event["date_iso"] = event["date2_iso"] = "2127-02-02T19:00:00-05:00"
+    university.save(db, agent_run("university"), parse([feed]))
+    if why == "odd":
+        change(feed, OPERA, location=7, title=None, summary=7)
+    for event in feed["data"]:
+        if why == "renamed" and event["group_title"] == "School of Music":
+            event["group_title"] = "Music at CMU"
+    university.save(db, agent_run("university"), parse([feed]))
+    assert db.query(Event).filter(Event.source_url.contains(str(OPERA))).count() == 1
+    said = "Not in the feed" if why == "renamed" else "Could not read"
+    assert said in caplog.text

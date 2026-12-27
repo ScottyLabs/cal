@@ -103,6 +103,22 @@ class Listing:
         self.event = Event(**self.fields)
 
 
+# What says where an event is listed.
+FROM_SOURCE = (
+    "calendar_source_id",
+    "agent_run_id",
+    "ical_uid",
+    "source_url",
+    "also_at",
+    "missing_since",
+)
+
+
+def _is_ours(event: Event) -> bool:
+    """Whether people here made something of it that its source knows nothing of."""
+    return not event.is_class and bool(event.user_edited or event.guest_list)
+
+
 def identity(event: Event) -> tuple:
     """What events_unique_soc allows once."""
     return (
@@ -145,15 +161,16 @@ def sync(
     most_gone: float | None = None,
     unsure: Callable[[Event], bool] = lambda row: False,
     no_event: Callable[[Event], bool] = lambda row: False,
+    quiet: Callable[[Event], bool] = lambda row: False,
     rank: Rank | None = None,
 ) -> None:
     """Make the stored events of a source equal to `listings`.
 
-    `source` finds the stored ones, and `keys` say which of them a listing is. An event that is no longer listed is deleted if it was still to come, or always when a source lists the `whole` of something, like a semester. If more than `most_gone` are missing the list is taken for incomplete, and nothing is deleted. `unsure` is for a row that may still be listed, and stays. `no_event` is for one that is listed as something else, such as a sale, and goes also when it has started. With a `rank`, what several sources have is kept from the best, and who goes to another goes to that. An event that is run here is better than any.
+    `source` finds the stored ones, and `keys` say which of them a listing is. An event that is no longer listed is deleted if it was still to come, or always when a source lists the `whole` of something, like a semester. If more than `most_gone` are missing the list is taken for incomplete, and nothing is deleted. `unsure` is for a row that may still be listed, and stays. `no_event` is for one that is listed as something else, such as a sale, and goes also when it has started. One that is `quiet` goes without a word to those who go. With a `rank`, what several sources have is kept from the best, and who goes to another goes to that. An event that is run here is better than any.
 
     The scraper has a `run`, and leaves alone what it did not add.
 
-    What a manager made of an event stays as it is.
+    What a manager made of an event stays as it is. When its source no longer has it, it is one of CMU Cal alone, and so is one that people sign up for here.
     """
     listed = [listing.event for listing in listings]
     stored = db.scalars(
@@ -223,6 +240,10 @@ def sync(
             len(listings),
         )
         gone = []
+    for row in [row for row in gone if row not in doubled and _is_ours(row)]:
+        for name in FROM_SOURCE:
+            setattr(row, name, None)
+        gone.remove(row)
 
     # No page that is read makes an event stop repeating, so such a rule is a manager's too.
     ours = {
@@ -258,7 +279,9 @@ def sync(
         [
             row.id
             for row in gone
-            if row not in doubled and (whole or row.start_datetime > now)
+            if row not in doubled
+            and (whole or row.start_datetime > now)
+            and not quiet(row)
         ],
     )
     # Those who go to one week of another section see it on their calendar.

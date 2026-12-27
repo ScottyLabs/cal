@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from app.models.models import Admin, Organization
 from app.models.picture import is_uploaded
 from app.utils.text import clean, fix_encoding
+from scraper.text import read_each
 
 log = logging.getLogger(__name__)
 
@@ -44,36 +45,39 @@ def group_url(group_id: str) -> str:
 def _in(item: Tag, selector: str) -> Tag:
     found = item.select_one(selector)
     if not found:
-        raise RuntimeError(f"A group on the list has no {selector}")
+        raise LookupError(f"A group on the list has no {selector}")
     return found
 
 
 def parse_groups(html: str) -> list[dict]:
     """Every group on the public list, once. The officers it names are left out."""
-    groups = {}
-    for item in BeautifulSoup(html, "html.parser").select("li.list-group-item"):
-        mission = item.find("p", id=_MISSION_ID)
-        if not mission:  # the table header
-            continue
-        group_id = str(mission["id"]).removeprefix("club_")
-        # "Tepper Graduate Organizations - Social, Educational"
-        label = " ".join(_in(item, "p.grey-element").text.split())
-        kind, _, categories = label.partition(" - ")
-        logo = str(_in(item, ".media-left img")["src"])
-        if mission.strong:  # the word "Mission"
-            mission.strong.decompose()
-        groups[group_id] = {
-            "id": group_id,
-            "name": " ".join(_in(item, "h2").text.split()),
-            "kind": kind,
-            "categories": [c.strip() for c in categories.split(",") if c.strip()],
-            "mission": mission.decode_contents(),
-            "website": str(_in(item, "a[aria-label=Website]")["href"]).strip(),
-            "logo": None if logo == NO_LOGO else BASE_URL + logo,
-        }
-    if not groups:
+    items = BeautifulSoup(html, "html.parser").select("li.list-group-item")
+    # The others are the header of the table.
+    items = [item for item in items if item.find("p", id=_MISSION_ID)]
+    if not items:
         raise RuntimeError("There are no groups on the list")
-    return list(groups.values())
+    groups, _ = read_each(items, _group, "groups of TartanConnect")
+    return list({group["id"]: group for group in groups}.values())
+
+
+def _group(item: Tag) -> dict:
+    mission = _in(item, "p[id^=club_]")
+    group_id = str(mission["id"]).removeprefix("club_")
+    # "Tepper Graduate Organizations - Social, Educational"
+    label = " ".join(_in(item, "p.grey-element").text.split())
+    kind, _, categories = label.partition(" - ")
+    logo = str(_in(item, ".media-left img")["src"])
+    if mission.strong:  # the word "Mission"
+        mission.strong.decompose()
+    return {
+        "id": group_id,
+        "name": " ".join(_in(item, "h2").text.split()),
+        "kind": kind,
+        "categories": [c.strip() for c in categories.split(",") if c.strip()],
+        "mission": mission.decode_contents(),
+        "website": str(_in(item, "a[aria-label=Website]")["href"]).strip(),
+        "logo": None if logo == NO_LOGO else BASE_URL + logo,
+    }
 
 
 def clean_name(name: str) -> str:

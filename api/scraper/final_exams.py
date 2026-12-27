@@ -227,7 +227,6 @@ def build(db: Session, exams: list[Exam], semester: str) -> list[tuple[int, dict
                 "is_all_day": False,
                 "event_timezone": DEFAULT_TZ.key,
                 "description": f"{courses[number].course_name} :: {number} {EXAM}",
-                "event_type": "ACADEMIC",
                 "kind": "exam",
                 "source_url": SOURCE_URL,
             },

@@ -130,6 +130,25 @@ def test_what_a_person_changed_here_stays(db, link):
     assert link(calendar(event(title="Other")))["gbm"].title == "GBM"
 
 
+@pytest.mark.parametrize(
+    "made_here", [{"user_edited": [1]}, {"guest_list": True}, {"poster": 3}]
+)
+def test_what_people_made_of_an_event_here_outlives_its_source(db, link, made_here):
+    event_id = link(calendar(event()))["gbm"].id
+    for name, value in made_here.items():
+        setattr(db.get_one(Event, event_id), name, value)
+    db.flush()
+    link(calendar(event("other")))
+    left = db.query(Event).filter_by(id=event_id).one_or_none()
+    assert bool(left) == ("poster" not in made_here)
+    if left:
+        found = left.calendar_source_id, left.ical_uid, left.source_url
+        assert found == (None, None, None)
+    # It is not there twice when it is listed again.
+    link(calendar(event(), event("other")))
+    assert db.query(Event).count() == 2
+
+
 def test_an_event_that_is_gone_goes(link):
     assert link(calendar(event("a"), event("b"))).keys() == {"a", "b"}
     assert link(calendar(event("b"))).keys() == {"b"}

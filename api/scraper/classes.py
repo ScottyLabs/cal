@@ -28,6 +28,7 @@ from scraper.semester import (
     terms_ahead,
     what_is_missing,
 )
+from scraper.text import refuse_many
 from scraper.web import fetch
 
 log = logging.getLogger(__name__)
@@ -61,6 +62,8 @@ class Section(NamedTuple):
     start: time | None
     end: time | None
     campus: str
+    # Its time could not be read, so what we have of it stays.
+    is_odd: bool = False
 
 
 def read(today: date) -> list[Section]:
@@ -111,20 +114,21 @@ def parse(html: str, semester: str) -> list[Section]:
             days, start, end = cells[4:7]
             if not course.isdigit():
                 continue
-            is_known = days != "TBA" and bool(start)
             campus = cells[7] if len(cells) > 7 else "TBA"
-            sections.append(
-                Section(
-                    semester,
-                    course,
-                    name,
-                    section,
-                    days if is_known else "",
-                    parse_time(start) if is_known else None,
-                    parse_time(end) if is_known else None,
-                    campus,
-                )
-            )
+            row = Section(semester, course, name, section, "", None, None, campus)
+            if days != "TBA" and start:
+                try:
+                    times = parse_time(start), parse_time(end)
+                    is_odd = not DAYS.keys() >= set(days)
+                except ValueError:
+                    is_odd = True
+                if is_odd:
+                    log.error("Could not read a time of %s %s", course, section)
+                    row = row._replace(is_odd=True)
+                else:
+                    row = row._replace(days=days, start=times[0], end=times[1])
+            sections.append(row)
+    refuse_many(sum(section.is_odd for section in sections), len(sections), "classes")
     timed = [section for section in sections if section.start]
     if not timed:
         raise RuntimeError(f"There are no classes on the page of {semester}")
@@ -135,6 +139,7 @@ def parse(html: str, semester: str) -> list[Section]:
         section
         for section in sections
         if section.start
+        or section.is_odd
         or section.course in offered
         and (section.course, section.section) not in known
     ]
@@ -153,6 +158,11 @@ def save(db: Session, run: AgentRun, sections: list[Section]) -> None:
     by_semester = defaultdict(list)
     for section in sections:
         by_semester[section.semester].append(section)
+    odd = {
+        (section.semester, f"{section.course} {section.section}")
+        for section in sections
+        if section.is_odd
+    }
     for semester, rows in by_semester.items():
         sync(
             db,
@@ -161,6 +171,7 @@ def save(db: Session, run: AgentRun, sections: list[Section]) -> None:
             and_(Event.kind == "class", Event.semester == semester),
             SAME_SECTION,
             whole=True,
+            unsure=lambda row: (row.semester, row.title) in odd,
         )
 
 
@@ -250,7 +261,6 @@ def build(
                     "event_timezone": tz.key,
                     "category_id": categories[category][org_id],
                     "description": f"{rows[0].name} :: {number} {section}",
-                    "event_type": "ACADEMIC",
                     "kind": "class",
                     "source_url": SOURCE_URL,
                 },

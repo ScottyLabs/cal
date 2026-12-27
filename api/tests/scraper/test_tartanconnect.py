@@ -1,4 +1,5 @@
 import pathlib
+import re
 from datetime import datetime, timedelta
 
 import pytest
@@ -139,6 +140,18 @@ def test_an_event_posted_twice_is_one(feed):
 )
 def test_who_can_come_and_the_topics(tags, audience, topics):
     assert (audience_of(tags), topics_of(tags)) == (audience, topics)
+
+
+@pytest.mark.parametrize("without", ["DTEND", "CATEGORIES", "SUMMARY"])
+def test_one_odd_event_does_not_stop_the_others(feed, without):
+    first = re.split(r"(?=BEGIN:VEVENT)", FEED)[1]
+    odd = re.sub(rf"(?m)^{without}[:;].*\n(?:[ \t].*\n)*", "", first)
+    assert odd != first
+    read = parse_feed(FEED.replace(first, odd))
+    assert len(read.odd) == 1 and read.odd <= read.urls == feed.urls
+    # More of them mean that the feed has changed.
+    with pytest.raises(RuntimeError, match="Could not read"):
+        parse_feed(re.sub(rf"(?m)^{without}[:;].*\n(?:[ \t].*\n)*", "", FEED))
 
 
 def test_an_empty_feed_is_refused():

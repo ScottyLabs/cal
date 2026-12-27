@@ -3,6 +3,7 @@
 Much of it is for staff, visitors and applicants, or is a holiday or an exhibition that is listed again every day. The iCal feed does not name the host.
 """
 
+import logging
 import re
 from datetime import date, datetime
 from typing import NamedTuple
@@ -17,8 +18,10 @@ from app.utils.date import DEFAULT_TZ, infer_semester_from_datetime
 from app.utils.text import clean
 from scraper.rank import UNIVERSITY, rank
 from scraper.sasc import sasc, text_lines
-from scraper.text import tidy_place
+from scraper.text import read_each, tidy_place
 from scraper.web import fetch
+
+log = logging.getLogger(__name__)
 
 FEED_URL = (
     f"{UNIVERSITY}live/json/events/paginate/1000"
@@ -70,7 +73,15 @@ class Post(NamedTuple):
     url: str
 
 
-def read(today: date) -> list[Post]:
+class Feed(NamedTuple):
+    posts: list[Post]
+    # The links of what could not be read.
+    odd: set[str]
+    # Everyone who holds something in it, wanted or not.
+    hosts: set[str]
+
+
+def read(today: date) -> Feed:
     # Without its number the first page can be days older than the others.
     pages = [fetch(FEED_URL, params={"page": 1}).json()]
     for page in range(2, pages[0]["meta"]["total_pages"] + 1):
@@ -78,15 +89,24 @@ def read(today: date) -> list[Post]:
     return parse(pages)
 
 
-def parse(pages: list[dict]) -> list[Post]:
+def parse(pages: list[dict]) -> Feed:
     events = [event for page in pages for event in page["data"]]
     total = pages[0]["meta"]["total_results"]
-    if len({(event["id"], event["date_iso"]) for event in events}) != total:
+    if len({(event.get("id"), event.get("date_iso")) for event in events}) != total:
         raise RuntimeError(f"The feed has {len(events)} of {total} events")
-    posts = [_post(event) for event in events if _is_wanted(event)]
+    found, odd = read_each(events, _read, "events of the university")
+    posts = [post for post in found if post]
     if not posts:
         raise RuntimeError("There are no events of the hosts in the feed")
-    return posts
+    return Feed(
+        posts,
+        {str(event.get("url")) for event in odd},
+        {_host(event) for event in events if event.get("group_title")},
+    )
+
+
+def _read(event: dict) -> Post | None:
+    return _post(event) if _is_wanted(event) else None
 
 
 def _host(event: dict) -> str:
@@ -136,12 +156,15 @@ def html_text(html: str | None) -> str:
     return "\n".join(text_lines(bs4.BeautifulSoup(html or "", "html.parser")))
 
 
-def save(db: Session, run: AgentRun, posts: list[Post]) -> None:
+def save(db: Session, run: AgentRun, feed: Feed) -> None:
+    posts, odd, _ = feed
     names = {post.host for post in posts} - {SASC}
     org_ids = ensure_hosts(db, {name: HOSTS[name] for name in names})
     categories = ensure_categories(db, set(org_ids.values()), "University Events")
     org_ids[SASC] = sasc(db)
     categories |= ensure_categories(db, {org_ids[SASC]}, "SASC Workshops")
+    away = _hosts_away(db, feed.hosts)
+    odd_numbers = {_number_in(url) for url in odd}
     sync(
         db,
         run,
@@ -153,13 +176,39 @@ def save(db: Session, run: AgentRun, posts: list[Post]) -> None:
             _number,
             identity,
         ),
+        unsure=lambda row: row.org_id in away or _number(row) in odd_numbers,
         rank=rank(UNIVERSITY),
     )
 
 
+def _hosts_away(db: Session, there: set[str]) -> set[int]:
+    """The orgs of the hosts that still had something to come and are not in the feed at all, not even with something that is over for them. They have another name there now, which HOSTS has to know, and until then their events stay."""
+    coming = select(Event.org_id).where(
+        Event.source_url.startswith(UNIVERSITY),
+        Event.start_datetime > datetime.now(DEFAULT_TZ),
+    )
+    names = {"SASC" if name == SASC else name for name in {*HOSTS, SASC} - there}
+    away = db.scalars(
+        select(Organization).where(
+            Organization.unique_name.in_(names),
+            Organization.id.in_(coming),
+        )
+    ).all()
+    if away:
+        log.error(
+            "Not in the feed of the university any more: %s",
+            ", ".join(sorted(org.name for org in away)),
+        )
+    return {org.id for org in away}
+
+
 def _number(event: Event) -> str:
-    match = re.search(r"/(\d+)", event.source_url or "")
-    return match[1] if match else event.source_url or ""
+    return _number_in(event.source_url or "")
+
+
+def _number_in(url: str) -> str:
+    match = re.search(r"/(\d+)", url)
+    return match[1] if match else url
 
 
 def ensure_hosts(db: Session, websites: dict[str, str]) -> dict[str, int]:
@@ -195,7 +244,6 @@ def build(
                 "category_id": categories[org_id],
                 "description": post.description,
                 "topics": [TOPICS[post.host]] if post.host in TOPICS else [],
-                "event_type": "ACADEMIC" if post.host == SASC else "CLUB",
                 "source_url": post.url,
             }
         )

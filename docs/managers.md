@@ -28,7 +28,7 @@ Post each event in one place only. If it's on TartanConnect and in a linked cale
 
 ## For courses
 
-Course staff get access the same way, from the page of the course. Then select **Manage** and **Link**, and paste the page that lists your office hours, or the calendar you keep them in. Check the times and import them. When you change the page, CMU Cal updates within a few hours, next semester too. Office hours are left out on days without classes. For a review session or another event, select the empty poster, **New event**, below the week.
+Course staff get access the same way, from the page of the course. Then select **Manage** and **Link**, and paste the page that lists your office hours, or the calendar you keep them in. Check the times and import them. When you change the page, CMU Cal updates within a few hours, next semester too if the page says which semester it's for. If it doesn't, link it again each semester. Office hours are left out on days without classes. For a review session or another event, select the empty poster, **New event**, below the week.
 
 ## Add other people
 
@@ -39,6 +39,6 @@ Under **People** in **Manage**, add others by their Andrew ID. Someone who **can
 - **An event is canceled:** open it, select **...** and then **Cancel event**. For a weekly event, choose only that date, or that date and all later ones. Anyone going will be notified and see your message.
 - **One date is different:** open that date and select **Edit**. When you save, choose whether to change only that date or all later ones too.
 - **Your description is missing or wrong:** select **Manage**, then **Edit** beside **About**. After that, TartanConnect no longer updates it. The same goes for a logo you upload.
-- **An event is wrong:** if it comes from TartanConnect or a linked calendar, fix it there. You can also select **Edit** here, but then it stops updating from its source. Adding sign-ups or a poster doesn't change that.
+- **An event is wrong:** if it comes from TartanConnect or a linked calendar, fix it there. You can also select **Edit** here, but then it stops updating from its source, and it stays here if you delete it there. An event with sign-ups on CMU Cal keeps updating, and stays too. Cancel these here if they're off.
 - **An event came back after you deleted it:** it is still on TartanConnect or in the linked calendar. Delete it there too.
 - **A calendar isn't syncing:** check the reason under **Calendars** in **Manage**. The usual reason is that the calendar is private.
