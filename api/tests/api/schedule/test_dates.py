@@ -613,6 +613,17 @@ def test_a_date_that_an_import_leaves_out_is_canceled(listed, go, crossed_out, p
     assert [who for who, _ in told(post(later=True))] == ["0"]
 
 
+def test_dates_without_a_pattern_make_no_new_ones(listed, page, change, cancel, starts):
+    days = [DATES[0], DATES[2], DATES[4], DATES[5]]
+    dates = Repeats(at(SOON), frequency=None, extra=frozenset(map(at, days)))
+    [event_id] = listed({1: at(SOON)}, dates)
+    assert page(event_id)["repeats"] == "other"
+    later = change(event_id, days[1], False, **times(at(days[1], 20)))
+    assert starts(event_id) == shown(at(days[0]))
+    cancel(later, days[3], False)
+    assert starts(later) == shown(at(days[1], 20), at(days[2], 20))
+
+
 def test_a_date_that_comes_back_was_never_canceled(listed, go, crossed_out, post):
     [event_id] = listed({1: at(SOON)}, weekly())
     go(A, event_id)

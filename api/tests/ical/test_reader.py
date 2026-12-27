@@ -145,6 +145,11 @@ def test_an_event_stays_when_it_gets_old(db, link):
         ("FREQ=MONTHLY;BYDAY=TU;BYSETPOS=2;COUNT=3", ["01-12", "02-09", "03-09"]),
         ("FREQ=MONTHLY;BYMONTHDAY=12,20;COUNT=3", ["01-12", "01-20", "02-12"]),
         ("FREQ=WEEKLY;INTERVAL=2;COUNT=3", ["01-12", "01-26", "02-09"]),
+        # As Google writes it. The weeks start on Sunday.
+        (
+            "FREQ=WEEKLY;WKST=SU;INTERVAL=2;COUNT=4;BYDAY=SU,TU",
+            ["01-12", "01-24", "01-26", "02-07"],
+        ),
         # The last day is in it, also when only the day is given.
         ("FREQ=WEEKLY;UNTIL=20270126", ["01-12", "01-19", "01-26"]),
         ("FREQ=WEEKLY;UNTIL=20270126T230000Z", ["01-12", "01-19", "01-26"]),

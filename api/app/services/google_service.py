@@ -189,7 +189,8 @@ def _recurrence_lines(rule, tz, is_all_day, start, skipped_days):
         fmt = "%Y%m%d" if is_all_day else "%Y%m%dT%H%M%S"
         return [f"{name};{form}:{v.astimezone(tz).strftime(fmt)}" for v in values]
 
-    parts = [f"FREQ={rule.frequency.value}", f"INTERVAL={rule.interval or 1}"]
+    frequency = rule.frequency and rule.frequency.value
+    parts = [f"FREQ={frequency}", f"INTERVAL={rule.interval or 1}"]
     if rule.count:
         parts.append(f"COUNT={rule.count}")
     elif rule.until:
@@ -214,7 +215,7 @@ def _recurrence_lines(rule, tz, is_all_day, start, skipped_days):
         if day_of(x.rdate, tz.key) not in skipped_days
     }
     return [
-        "RRULE:" + ";".join(parts),
+        *(["RRULE:" + ";".join(parts)] if frequency else []),
         *dates("EXDATE", sorted(left_out)),
         *dates("RDATE", sorted(extra)),
     ]

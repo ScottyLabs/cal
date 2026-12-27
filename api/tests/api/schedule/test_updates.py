@@ -129,6 +129,19 @@ def test_a_spot_that_is_lost_again_before_they_heard_is_nothing(
     assert kinds(B) == [["waiting"]]
 
 
+def test_a_spot_is_told_for_every_date_that_someone_signed_up_for(
+    hosted, sign_up, edit, look
+):
+    event_id = hosted(guest_list=True, spots=2, weekly=True)
+    days = [SOON + WEEK, SOON + 3 * WEEK]
+    for day in days:
+        sign_up(event_id, A, B, day=day)
+    edit(event_id, spots=1)
+    assert [row["date"]["day"] for row in look(B)["updates"]] == [
+        day.isoformat() for day in days
+    ]
+
+
 def test_what_was_seen_is_gone_the_next_time(hosted, go, edit, look, kinds, see, later):
     event_id = hosted()
     go(A, event_id)
@@ -168,7 +181,7 @@ def test_a_request_stays_until_anyone_answers_it(
     api("PUT", f"/events/{event_id}/host", ALICE, org_id=world["org2"])
     see(BOB, look(BOB))
     assert kinds(BOB) == kinds(CAROL) == [["host"], ["claim"]]
-    # They find it in the account menu.
+    # It is not for them while the club has its own.
     assert kinds(SITE_ADMIN) == []
 
     api("POST", f"/claims/{asked.json['id']}", BOB, approve=True)
@@ -176,6 +189,21 @@ def test_a_request_stays_until_anyone_answers_it(
     assert kinds(BOB) == kinds(CAROL) == []
     [row] = look(ALICE)["updates"]
     assert row["changes"] == [{"kind": "decided", "approved": True}]
+
+
+def test_site_admins_answer_when_nobody_else_can(db, api, world, look, kinds):
+    db.get_one(User, world["bob"]).oidc_sub = None
+    db.commit()
+    asked = [
+        api("POST", "/claims", ALICE, note="president", **what).json["id"]
+        for what in ({"org_id": world["org1"]}, {"name": "Rowing", "kind": "club"})
+    ]
+    rows = look(SITE_ADMIN)["updates"]
+    assert [row["title"] for row in rows] == ["Org One", "Rowing"]
+    assert [row["changes"][0]["claim_id"] for row in rows] == asked
+    api("POST", f"/claims/{asked[0]}", SITE_ADMIN, approve=True)
+    assert kinds(SITE_ADMIN) == [["claim"]]
+    assert look(CAROL)["updates"] == []
 
 
 def test_turning_email_on_sends_nothing_from_before(

@@ -17,6 +17,7 @@ from dateutil.rrule import (
     WEEKLY,
     YEARLY,
     rrule,
+    rruleset,
     weekday,
 )
 
@@ -60,17 +61,15 @@ def save_recurrence_rule(
     return rule
 
 
-def how_it_repeats(frequency: FrequencyType | None, interval: int | None) -> str | None:
-    """ "weekly", "other" or None, for an event that has or does not have a rule."""
-    if not frequency:
-        return None
-    weekly = frequency is FrequencyType.WEEKLY and (interval or 1) == 1
+def how_it_repeats(rule: RecurrenceRule) -> str:
+    """ "weekly" or "other"."""
+    weekly = rule.frequency is FrequencyType.WEEKLY and (rule.interval or 1) == 1
     return "weekly" if weekly else "other"
 
 
 def recurrence_rule_to_dict(rule: RecurrenceRule) -> dict:
     return {
-        "frequency": FrequencyType(rule.frequency).value,
+        "frequency": rule.frequency and rule.frequency.value,
         "interval": rule.interval,
         "count": rule.count,
         "until": rule.until.isoformat() if rule.until else None,
@@ -115,9 +114,9 @@ def parse_by_day_array(
     return byweekday if byweekday else None
 
 
-def get_rrule_from_db_rule(rule, event_tz) -> rrule:
+def get_rrule_from_db_rule(rule, event_tz) -> rrule | rruleset:
     """
-    Constructs a dateutil.rrule object from a database recurrence rule.
+    Constructs a dateutil.rrule object from a database recurrence rule. Without a pattern it has the dates one by one.
     Assumes `rule` has attributes: frequency, interval, start_datetime, count, until,
     by_day (List[str]), by_month (int or List[int]), by_month_day (int or List[int]).
     """
@@ -125,6 +124,12 @@ def get_rrule_from_db_rule(rule, event_tz) -> rrule:
         "RRULE start_datetime must be tz-aware"
     )
     assert event_tz is not None, "event_tz must not be None"
+
+    if not rule.frequency:
+        dates = rruleset()
+        for added in rule.recurrence_rdates:
+            dates.rdate(added.rdate.astimezone(event_tz))
+        return dates
 
     freq_map = {"DAILY": DAILY, "WEEKLY": WEEKLY, "MONTHLY": MONTHLY, "YEARLY": YEARLY}
 
@@ -213,11 +218,14 @@ def move_recurrence(db, rule: RecurrenceRule, before: dict, event) -> None:
     delta = new_start.replace(tzinfo=None) - old_start.replace(tzinfo=None)
     days = (new_start.date() - old_start.date()).days
 
-    if days:
+    # Dates without a pattern all move along.
+    if days and rule.frequency:
         weekly = FrequencyType(rule.frequency) == FrequencyType.WEEKLY
         if weekly and not rule.by_day:
             rule.by_day = [list(WEEKDAY_MAP)[old_start.weekday()]]
-        pattern = get_rrule_from_db_rule(rule, old_tz).replace(count=None, until=None)
+        pattern = get_rrule_from_db_rule(rule, old_tz)
+        assert isinstance(pattern, rrule)
+        pattern = pattern.replace(count=None, until=None)
         old_fits, new_fits = (
             next(iter(pattern.replace(dtstart=start))).date() == start.date()
             for start in (old_start, new_start)

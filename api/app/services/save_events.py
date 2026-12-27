@@ -55,7 +55,7 @@ class Change(NamedTuple):
 
 
 class Repeats(NamedTuple):
-    """When an event repeats, as in an iCal rule. Without `until` and `count` it goes on."""
+    """When an event repeats, as in an iCal rule. Without `until` and `count` it goes on. Without a `frequency` it has no pattern, only the dates in `extra`."""
 
     # The first day it can be on, at the time it starts.
     start: datetime
@@ -63,7 +63,7 @@ class Repeats(NamedTuple):
     by_day: tuple[str, ...] = ()
     until: datetime | None = None
     count: int | None = None
-    frequency: str = "WEEKLY"
+    frequency: str | None = "WEEKLY"
     interval: int = 1
     by_month: int | None = None
     by_month_day: int | None = None
@@ -128,11 +128,12 @@ def sync(
     whole: bool = False,
     most_gone: float | None = None,
     unsure: Callable[[Event], bool] = lambda row: False,
+    no_event: Callable[[Event], bool] = lambda row: False,
     rank: tuple[ColumnElement[bool], ColumnElement[bool]] | None = None,
 ) -> None:
     """Make the stored events of a source equal to `listings`.
 
-    `source` finds the stored ones, and `keys` say which of them a listing is. An event that is no longer listed is deleted if it was still to come, or always when a source lists the `whole` of something, like a semester. If more than `most_gone` are missing the list is taken for incomplete, and nothing is deleted. `unsure` is for a row that may still be listed, and stays. `rank` finds the events of the sources that are better than this one, and of those that are worse. What several have is kept from the best, and who goes to another goes to that.
+    `source` finds the stored ones, and `keys` say which of them a listing is. An event that is no longer listed is deleted if it was still to come, or always when a source lists the `whole` of something, like a semester. If more than `most_gone` are missing the list is taken for incomplete, and nothing is deleted. `unsure` is for a row that may still be listed, and stays. `no_event` is for one that is listed as something else, such as a sale, and goes also when it has started. `rank` finds the events of the sources that are better than this one, and of those that are worse. What several have is kept from the best, and who goes to another goes to that.
 
     The scraper has a `run`, and leaves alone what it did not add.
 
@@ -183,7 +184,7 @@ def sync(
         row
         for row in imported
         if row not in found
-        and (whole or row.start_datetime > now)
+        and (whole or row.start_datetime > now or no_event(row))
         and (row in doubled or not unsure(row))
     ]
     if most_gone is None:
@@ -220,7 +221,10 @@ def sync(
             new.remove(listing)
         staying.add(identity(listing.event))
 
-    canceled = remember_canceled(db, [row.id for row in gone])
+    # What was no event and has started is not canceled.
+    canceled = remember_canceled(
+        db, [row.id for row in gone if whole or row.start_datetime > now]
+    )
     # Those who go to one week of another section see it on their calendar.
     classes = {row.id for row in gone if row.is_class}
     for row in gone:
@@ -368,7 +372,7 @@ def _how(event: Event) -> Repeats | None:
         by_day=in_order(rule.by_day or ()),
         until=rule.until,
         count=rule.count,
-        frequency=FrequencyType(rule.frequency).value,
+        frequency=rule.frequency and rule.frequency.value,
         interval=rule.interval,
         by_month=rule.by_month,
         by_month_day=rule.by_month_day,
@@ -412,7 +416,7 @@ def _repeat(db: Session, event: Event, repeats: Repeats | None) -> None:
         return
     rule = RecurrenceRule(
         event=event,
-        frequency=FrequencyType[repeats.frequency],
+        frequency=repeats.frequency and FrequencyType[repeats.frequency],
         interval=repeats.interval,
         start_datetime=repeats.start,
         until=repeats.until,

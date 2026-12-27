@@ -458,6 +458,20 @@ class TestTwoAtOnce:
 
         assert line(event_id) == ([1], [0])
 
+    def test_someone_can_answer_while_an_update_for_them_is_written(
+        self, hosted, go, db
+    ):
+        event_id = hosted()
+        go(A, event_id, going=False)
+        # What the foreign key of an Update asks for.
+        a = db.query(User).filter_by(email=A["email"])
+        a.with_for_update(read=True, key_share=True).one()
+        with ThreadPoolExecutor(1) as pool:
+            try:
+                assert pool.submit(go, A, event_id).result(5).status_code == 204
+            finally:
+                db.rollback()
+
     def test_the_last_spot_goes_to_one(self, auth_app, bearer, hosted, go, line):
         ids = [hosted(guest_list=True, spots=1, title=title) for title in ("X", "Y")]
         for user in (A, B, C, D):

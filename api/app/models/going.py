@@ -218,7 +218,7 @@ def how_events_repeat(
     titles = {}
     for event in {date_.event_id: date_.event for date_ in dates}.values():
         for rule in event.recurrence_rules:
-            repeats[event.id] = how_it_repeats(rule.frequency, rule.interval)
+            repeats[event.id] = how_it_repeats(rule)
         if not stands_alone(event):
             titles[event.id] = (event.org_id, event.title)
     if not titles:
