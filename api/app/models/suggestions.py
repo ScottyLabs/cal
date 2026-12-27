@@ -110,7 +110,7 @@ class Person:
 def load_person(db: Session, user: User) -> Person:
     schedule = find_schedule(db, user)
     going = schedule_going(db, schedule) if schedule else load_going(db, user.id, set())
-    return Person(user, schedule, going, going_occurrences(db, going, with_hosts=True))
+    return Person(user, schedule, going, going_occurrences(db, going))
 
 
 @dataclass

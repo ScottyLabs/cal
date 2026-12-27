@@ -48,13 +48,12 @@ def meeting(
 
 
 def test_every_section_and_club_is_there_and_only_the_chosen_one_is_gone_to(
-    db, add_course, occurrences, schedule, choose, calendar, meeting
+    db, add_course, schedule, choose, calendar, meeting
 ):
     db.query(Organization).filter_by(name="KGB").one().logo_url = "https://logo.test"
     org = add_course("Lec", "A", "B")
     add_course("Z", name="15-150 Not followed")
     schedule_id = schedule(org)
-    occurrences()
     choose(schedule_id, org, "B")
 
     sessions = calendar(schedule_id)
@@ -96,6 +95,7 @@ def test_help_is_for_a_course(
     sessions = calendar(schedule(course))
 
     assert {(s["title"], s["kind"], s.get("course_id")) for s in sessions} == {
+        ("15122 A", "class", None),
         ("Office hours", "help", course.id),
         ("15-122 Supplemental Instruction", "help", course.id),
         ("How to study", "event", None),
@@ -177,30 +177,32 @@ def test_a_meeting_posted_date_by_date_can_be_gone_to_every_week(
 
 
 def test_another_section_for_one_week_or_for_good(
-    add_course, occurrences, schedule, choose, calendar, going, go
+    add_course, schedule, choose, calendar, going, go
 ):
     org = add_course("Lec", "A", "B")
-    occurrences()
     schedule_id = schedule(org)
     choose(schedule_id, org, "A")
     event = {s["section"]: s["event_id"] for s in calendar(schedule_id)}
+    this_week = {"start": DAY, "end": NEXT_WEEK}
+
+    def every():
+        return {s["section"] for s in calendar(schedule_id) if s["every"]}
 
     go(schedule_id, (event["A"], DAY, False), (event["B"], DAY, True))
-    assert going(schedule_id) == ["B", "Lec"]
-    assert [s["section"] for s in calendar(schedule_id) if s["every"]] == ["Lec", "A"]
+    assert going(schedule_id, **this_week) == ["B", "Lec"]
+    assert every() == {"Lec", "A"}
 
     go(schedule_id, (event["B"], None, True))
     assert going(schedule_id) == ["B", "Lec"]
-    assert [s["section"] for s in calendar(schedule_id) if s["every"]] == ["Lec", "B"]
+    assert every() == {"Lec", "B"}
 
     assert go(schedule_id, (event["B"], None, False)).status_code == 400
 
 
 def test_the_course_page_ends_a_change_for_one_week_too(
-    add_course, occurrences, schedule, choose, calendar, going, go
+    add_course, schedule, choose, calendar, going, go
 ):
     org = add_course("Lec", "A", "B", "C")
-    occurrences()
     schedule_id = schedule(org)
     choose(schedule_id, org, "A")
     event = {s["section"]: s["event_id"] for s in calendar(schedule_id)}
@@ -228,11 +230,10 @@ def test_a_bad_range_is_400(client, bearer, alice, days):
 
 
 def test_a_course_that_is_not_followed_is_there_when_asked_for(
-    add_course, occurrences, schedule, calendar
+    add_course, schedule, calendar
 ):
     org = add_course("A", "B")
     schedule_id = schedule()
-    occurrences()
 
     assert calendar(schedule_id) == []
     asked = calendar(schedule_id, course_id=org.id)
@@ -293,11 +294,10 @@ def test_the_last_date_of_a_meeting_can_be_left(schedule, calendar, go, posted, 
 
 
 def test_a_class_saved_by_an_early_version_is_not_gone_to(
-    add_course, occurrences, schedule, alice, choose, calendar, db
+    add_course, schedule, alice, choose, calendar, db
 ):
     org = add_course("A", "B")
     schedule_id = schedule(org)
-    occurrences()
     old = db.query(Event).filter_by(title="15122 A").one()
     db.add(UserSavedEvent(user_id=alice.id, event_id=old.id))
     db.commit()
@@ -309,11 +309,10 @@ def test_a_class_saved_by_an_early_version_is_not_gone_to(
 
 
 def test_unfollowing_a_course_forgets_a_class_moved_for_one_week(
-    add_course, occurrences, schedule, choose, calendar, go, client, bearer, db
+    add_course, schedule, choose, calendar, go, client, bearer, db
 ):
     org = add_course("A", "B")
     schedule_id = schedule(org)
-    occurrences()
     choose(schedule_id, org, "A")
     b = next(s for s in calendar(schedule_id) if s["section"] == "B")
     go(schedule_id, (b["event_id"], b["day"], True))

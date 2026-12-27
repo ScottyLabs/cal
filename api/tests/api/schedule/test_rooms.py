@@ -14,12 +14,12 @@ ROOM = "GHC 4401"
 
 
 @pytest.fixture
-def course(db, add_course, occurrences):
+def course(db, add_course):
     """15-122 with a room for section A and none for B."""
     org = add_course("A", "B")
     db.add(Course(course_number="15122", course_name="Principles", org_id=org.id))
     db.query(Event).filter_by(title="15122 A").one().room = ROOM
-    occurrences()
+    db.commit()
     return org
 
 
@@ -108,8 +108,8 @@ def test_the_feed_of_a_schedule_has_the_room(client, bearer, course, schedule, c
     path = f"/api/schedules/{schedule_id}/feed"
     token = client.post(path, headers=bearer(**ALICE)).get_json()["token"]
     feed = client.get(f"/api/feeds/{token}.ics")
-    [event] = Calendar.from_ical(feed.data).walk("VEVENT")
-    assert event["location"] == ROOM
+    events = Calendar.from_ical(feed.data).walk("VEVENT")
+    assert {event["location"] for event in events} == {ROOM}
 
 
 def test_a_class_is_not_changed_here(client, bearer, db, course):

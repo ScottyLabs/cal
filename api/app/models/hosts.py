@@ -51,5 +51,17 @@ def hosts_of(event: Event) -> list[Organization]:
     return [event.org, *([second.org] if second and second.agreed else [])]
 
 
+def other_host(event: Event, org_id: int) -> dict | None:
+    """The one that holds the event with this one."""
+    return next(
+        (
+            {"id": host.id, "name": host.name, "logo": host.logo_url}
+            for host in hosts_of(event)
+            if host.id != org_id
+        ),
+        None,
+    )
+
+
 def host_names(event: Event) -> str:
     return " and ".join(host.name for host in hosts_of(event))

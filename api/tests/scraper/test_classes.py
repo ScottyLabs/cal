@@ -5,11 +5,13 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
+from app.models.dates import dates_of
 from app.models.event_occurrence import occurrences_of
 from app.models.models import (
     Course,
     Event,
     EventOccurrence,
+    GoingDate,
     Organization,
     RecurrenceExdate,
     RecurrenceRule,
@@ -300,13 +302,12 @@ def written(logs):
 def test_reading_the_same_again_writes_nothing(db, save, logs):
     sections = page("soc_architecture.html")
     first = {title: event.id for title, event in save(*sections).items()}
-    dates = {id for (id,) in db.query(EventOccurrence.id)}
-    assert dates
+    # Their dates are worked out.
+    assert db.query(EventOccurrence).count() == 0
 
     again = save(*sections)
 
     assert {title: event.id for title, event in again.items()} == first
-    assert {id for (id,) in db.query(EventOccurrence.id)} == dates
     assert "0 new, 0 updated, 0 deleted" in written(logs)
 
 
@@ -320,9 +321,55 @@ def test_a_section_that_moves_keeps_its_row_but_not_its_room(db, save, user_fact
     moved = save(section(days="MW"))["15122 A"]
 
     assert (moved.id, moved.room) == (id, None)
-    weekdays = {o.start_datetime.weekday() for o in db.query(EventOccurrence)}
+    weekdays = {date_.start_datetime.weekday() for date_ in dates_of(db)}
     assert weekdays == {0, 2}
     assert db.query(UserSavedEvent).one().event_id == id
+
+
+def test_a_change_for_one_week_follows_a_class_that_moves(
+    db, save, user_factory, monkeypatch
+):
+    class Monday(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return datetime(2027, 2, 1, tzinfo=tz)
+
+    monkeypatch.setattr("app.models.event_occurrence.datetime", Monday)
+    event = save(section(days="T"))["15122 A"]
+    before = [date_.start_datetime for date_ in dates_of(db)]
+    tuesday = date(2027, 2, 2)
+    db.add(
+        GoingDate(
+            user_id=user_factory().id, event_id=event.id, day=tuesday, going=False
+        )
+    )
+    db.flush()
+
+    save(section(days="W"))
+
+    assert db.query(GoingDate).one().day == tuesday + timedelta(days=1)
+    # Those of the next two weeks say so.
+    moved = [
+        (date_.moved_from, date_.start_datetime)
+        for date_ in dates_of(db)
+        if date_.moved_from
+    ]
+    next_two = [start for start in before if start.date() >= tuesday][:2]
+    assert moved == [(start, start + timedelta(days=1)) for start in next_two]
+
+
+@pytest.mark.parametrize("days", [1, 7, 42])
+def test_the_dates_in_between_are_those_of_all_that_are(db, save, days):
+    """Also around the night that the clocks change, and for a class that is on at that moment."""
+    save(section(days="MTWRF"), section("B", days="T", start="11:30PM", end="11:55PM"))
+    every = [(d.event_id, d.start_datetime, d.end_datetime) for d in dates_of(db)]
+    for n in range(45, 75):
+        first = datetime(2027, 1, 18, 15, 30, tzinfo=timezone.utc) + timedelta(n)
+        last = first + timedelta(days)
+        assert [
+            (d.event_id, d.start_datetime, d.end_datetime)
+            for d in dates_of(db, first=first, last=last)
+        ] == [date_ for date_ in every if date_[1] < last and date_[2] > first]
 
 
 def test_another_time_takes_the_room_too(save):

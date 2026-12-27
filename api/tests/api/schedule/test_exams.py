@@ -59,11 +59,10 @@ def put(client, bearer):
 
 
 def test_an_exam_of_a_section_is_in_the_week(
-    add_course, add_exam, occurrences, schedule, choose, exams
+    add_course, add_exam, schedule, choose, exams
 ):
     org = add_course("Lec 1", "Lec 2", "A", "B")
     first, second = add_exam(org, "Lec 1"), add_exam(org, "Lec 2")
-    occurrences()
     mine = schedule(org)
     assert exams(mine) == {first.id: False, second.id: False}
     choose(mine, org, "Lec 2")
@@ -75,12 +74,11 @@ def test_an_exam_of_a_section_is_in_the_week(
 
 
 def test_an_exam_of_everyone_is_in_the_week_with_any_section(
-    add_course, add_exam, occurrences, schedule, choose, exams
+    add_course, add_exam, schedule, choose, exams
 ):
     org = add_course("A", "B", ("W", DOHA))
     everyone, doha = add_exam(org), add_exam(org, location=DOHA)
     last_year = add_exam(org, semester="Spring_26")
-    occurrences()
     mine = schedule(org)
     # Nobody knows yet whether they take it.
     assert not any(exams(mine).values())
@@ -89,13 +87,12 @@ def test_an_exam_of_everyone_is_in_the_week_with_any_section(
 
 
 def test_an_exam_looks_like_a_class_on_the_calendar(
-    add_course, add_exam, occurrences, schedule, calendar
+    add_course, add_exam, schedule, calendar
 ):
     org = add_course("A")
     exam = add_exam(org)
     # That of the semester before has the same title, and still it does not repeat.
     add_exam(org, start=SOON - timedelta(days=7), semester="Fall_26")
-    occurrences()
     [session] = [s for s in calendar(schedule(org)) if s["event_id"] == exam.id]
     assert {
         name: session[name]
@@ -176,11 +173,10 @@ def test_a_semester_goes_on_until_the_exam(
 
 @pytest.mark.parametrize("with_day", [True, False])
 def test_someone_can_say_that_they_do_not_go(
-    db, add_course, add_exam, occurrences, schedule, choose, exams, put, with_day
+    db, add_course, add_exam, schedule, choose, exams, put, with_day
 ):
     org = add_course("Lec 1", "Lec 2")
     exam = add_exam(org)
-    occurrences()
     mine = schedule(org)
     choose(mine, org, "Lec 1")
     day = {"day": SOON.date().isoformat()} if with_day else {}
@@ -195,12 +191,9 @@ def test_someone_can_say_that_they_do_not_go(
     assert exams(mine) == {exam.id: True}
 
 
-def test_an_exam_is_in_the_feed(
-    client, bearer, add_course, add_exam, occurrences, schedule
-):
+def test_an_exam_is_in_the_feed(client, bearer, add_course, add_exam, schedule):
     org = add_course("A")
     exam = add_exam(org, "A")
-    occurrences()
     path = f"/api/schedules/{schedule(org)}/feed"
     token = client.post(path, headers=bearer(**ALICE)).get_json()["token"]
     feed = Calendar.from_ical(client.get(f"/api/feeds/{token}.ics").data)
@@ -215,11 +208,10 @@ def test_an_exam_is_in_the_feed(
 
 
 def test_an_exam_is_in_google(
-    db, client, google, bearer, add_course, add_exam, occurrences, schedule
+    db, client, google, bearer, add_course, add_exam, schedule
 ):
     org = add_course("A")
     exam = add_exam(org)
-    occurrences()
     schedule(org)
     with client.session_transaction() as session:
         session["credentials"] = {

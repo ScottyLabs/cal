@@ -7,7 +7,7 @@ from zoneinfo import ZoneInfo
 
 from flask import Blueprint, abort, g, jsonify
 from sqlalchemy import and_, exists, func, or_, select
-from sqlalchemy.orm import joinedload
+from sqlalchemy.orm import contains_eager, joinedload
 
 from app.api.request import the_same_for_all
 from app.models.claim import host_standing, managed_org_ids
@@ -219,24 +219,11 @@ def clubs():
     now = datetime.now(timezone.utc)
     today = datetime.combine(now.astimezone(DEFAULT_TZ), time(), DEFAULT_TZ)
     rows = (
-        db.query(
-            Organization.id.label("club_id"),
-            EventOccurrence.event_id,
-            EventOccurrence.org_id,
-            EventOccurrence.title,
-            EventOccurrence.start_datetime,
-            EventOccurrence.is_all_day,
-            EventOccurrence.location,
-            Event.event_timezone,
-            Event.guest_list,
-            Event.is_listed,
-            RecurrenceRule.frequency,
-            RecurrenceRule.interval,
-        )
+        db.query(Organization.id, EventOccurrence)
+        .select_from(EventOccurrence)
         .join(EventOccurrence.event)
         .join(HELD, HELD.c.event_id == Event.id)
         .join(Organization, Organization.id == HELD.c.org_id)
-        .outerjoin(RecurrenceRule, RecurrenceRule.event_id == Event.id)
         .filter(
             Organization.type == "CLUB",
             Event.is_switched_on,
@@ -245,21 +232,24 @@ def clubs():
             EventOccurrence.start_datetime >= today,
             EventOccurrence.end_datetime >= now,
         )
+        .options(
+            contains_eager(EventOccurrence.event).joinedload(Event.recurrence_rules)
+        )
         .order_by(Organization.id, EventOccurrence.start_datetime, EventOccurrence.id)
         .distinct(Organization.id)
         .all()
     )
-    repeats = how_events_repeat(db, rows)
+    repeats = how_events_repeat(db, [date for _, date in rows])
     next_events = {
-        row.club_id: {
-            "title": row.title,
-            "start_datetime": row.start_datetime.isoformat(),
-            "is_all_day": row.is_all_day,
-            "event_timezone": row.event_timezone,
-            "location": row.location,
-            "repeats": repeats.get(row.event_id),
+        club_id: {
+            "title": date.title,
+            "start_datetime": date.start_datetime.isoformat(),
+            "is_all_day": date.is_all_day,
+            "event_timezone": date.event.event_timezone,
+            "location": date.location,
+            "repeats": repeats.get(date.event_id),
         }
-        for row in rows
+        for club_id, date in rows
     }
     met_this_year = exists().where(
         HELD.c.org_id == Organization.id,
@@ -380,14 +370,7 @@ def _find_help(db, course: Course) -> list[dict]:
     now = datetime.now(timezone.utc)
     number = course.course_number
     rows = (
-        db.query(
-            EventOccurrence.title,
-            EventOccurrence.start_datetime,
-            EventOccurrence.end_datetime,
-            EventOccurrence.is_all_day,
-            EventOccurrence.location,
-            Event.event_timezone,
-        )
+        db.query(EventOccurrence)
         .join(EventOccurrence.event)
         .join(Organization, EventOccurrence.org_id == Organization.id)
         .filter(
@@ -415,6 +398,7 @@ def _find_help(db, course: Course) -> list[dict]:
             EventOccurrence.is_all_day.is_(False),
             EventOccurrence.start_datetime >= now - RECENT_HELP,
         )
+        .options(contains_eager(EventOccurrence.event))
         .order_by(EventOccurrence.start_datetime, EventOccurrence.id)
     )
     return weekly_hours(rows, now)

@@ -35,6 +35,7 @@ def tell_about_tomorrow(db: Session, now: datetime | None = None) -> None:
         return
     now = now or datetime.now(timezone.utc)
     soon = (
+        ~Event.is_class,
         EventOccurrence.start_datetime > now,
         EventOccurrence.start_datetime < now + timedelta(days=2),
     )
@@ -55,7 +56,6 @@ def tell_about_tomorrow(db: Session, now: datetime | None = None) -> None:
             .where(
                 *soon,
                 Event.event_timezone == zone,
-                ~Event.is_class,
                 Event.is_switched_on,
             )
             .order_by(EventOccurrence.start_datetime, EventOccurrence.id)

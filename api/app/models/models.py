@@ -785,7 +785,7 @@ class EventOccurrence(Base):
     title: Mapped[str] = mapped_column(Text)
     org_id: Mapped[int] = mapped_column(BigInteger)
     category_id: Mapped[int] = mapped_column(BigInteger)
-    recurrence: Mapped[str] = mapped_column(
+    recurrence: Mapped[RecurrenceType] = mapped_column(
         Enum(RecurrenceType, name="recurrence_type", create_type=False)
     )
     description: Mapped[Optional[str]] = mapped_column(Text)

@@ -1,9 +1,8 @@
 # # handles DB logic
 from datetime import datetime, timezone
 
-from sqlalchemy import func, select
-
-from app.models.models import EventOccurrence, SyncedEvent
+from app.models.dates import dates_of
+from app.models.models import Event, SyncedEvent
 
 
 def save_google_event(db, row, user_id, local_event_id, google_event_id, copy):
@@ -30,9 +29,5 @@ def delete_google_events_for_user(db, user_id):
 
 def last_ends(db, local_event_ids: list[str]) -> dict[str, datetime]:
     """When the last date of these whole events ends."""
-    ends = db.execute(
-        select(EventOccurrence.event_id, func.max(EventOccurrence.end_datetime))
-        .where(EventOccurrence.event_id.in_([int(id_) for id_ in local_event_ids]))
-        .group_by(EventOccurrence.event_id)
-    )
-    return {str(event_id): end for event_id, end in ends}
+    dates = dates_of(db, Event.id.in_(map(int, local_event_ids)))
+    return {str(date.event_id): date.end_datetime for date in dates}

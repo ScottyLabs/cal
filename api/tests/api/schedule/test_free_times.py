@@ -84,9 +84,9 @@ def test_counts_classes_and_events_and_the_dates_that_differ(
             location="Pittsburgh, Pennsylvania",
             kind="class",
             start_datetime=at(TUESDAY, hour),
+            end_datetime=at(TUESDAY, hour, 50),
         )
         recurrence_rule_factory(event_id=section.id, by_day=["TU"])
-        occurrence_factory(section.id, at(TUESDAY, hour), timedelta(minutes=50))
     game = event_factory(title="Game", start_datetime=at(TUESDAY, 18, 30))
     recurrence_rule_factory(event_id=game.id, by_day=["TU"])
     occurrence_factory(game.id, at(TUESDAY, 18, 30), timedelta(hours=2))

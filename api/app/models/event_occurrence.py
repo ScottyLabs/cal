@@ -1,4 +1,4 @@
-"""The dates of events. Each is stored, so that the calendar can look them up by day."""
+"""Storing the dates of events, and what people said about those that change."""
 
 from collections import defaultdict
 from collections.abc import Iterable
@@ -11,6 +11,7 @@ from sqlalchemy import insert, or_, select
 from sqlalchemy.orm import selectinload
 
 from app.models.cancellation import cancel
+from app.models.dates import class_times, date_row
 from app.models.enums import RecurrenceType
 from app.models.going import EVERY_TIME, day_of
 from app.models.models import (
@@ -58,10 +59,11 @@ def build_occurrences(
     event_ids: Iterable[int],
     message: str | None = None,
     known: dict[datetime, datetime] | None = None,
+    class_dates: Iterable[EventOccurrence] = (),
 ) -> Changes:
     """Store the dates of these events again, after they changed.
 
-    Whoever wanted to go to a date still does when it moves, and keeps it as canceled when it is gone. `message` is what the host says about that. `known`: the new start of an old one, where only the caller can tell.
+    Whoever wanted to go to a date still does when it moves, and keeps it as canceled when it is gone. `message` is what the host says about that. `known`: the new start of an old one, where only the caller can tell. `class_dates`: those that the classes among them had, since only their events say so.
     """
     ids = list(event_ids)
     db.flush()
@@ -83,11 +85,17 @@ def build_occurrences(
     )
     now = datetime.now(timezone.utc)
     rows = {event.id: occurrences_of(event, now) for event in events}
-    changes = _follow_people(db, events, rows, now, message, known or {})
+    changes = _follow_people(db, events, rows, now, message, known or {}, class_dates)
     db.query(EventOccurrence).filter(EventOccurrence.event_id.in_(ids)).delete(
         synchronize_session=False
     )
-    if stored := [row for dates in rows.values() for row in dates]:
+    stored = [
+        row
+        for event in events
+        for row in rows[event.id]
+        if not event.is_class or row["moved_from"]
+    ]
+    if stored:
         db.execute(insert(EventOccurrence), stored)
     for event in events:
         for rule in event.recurrence_rules:
@@ -103,6 +111,7 @@ def _follow_people(
     now: datetime,
     message: str | None,
     known: dict[datetime, datetime],
+    class_dates: Iterable[EventOccurrence],
 ) -> Changes:
     changes = Changes([], [])
     ids = [event.id for event in events]
@@ -119,11 +128,13 @@ def _follow_people(
     if not told:
         return changes
     before = defaultdict(list)
-    for date_ in (
+    stored = (
         db.query(EventOccurrence)
-        .filter(EventOccurrence.event_id.in_(told))
+        .join(EventOccurrence.event)
+        .filter(Event.id.in_(told), ~Event.is_class)
         .order_by(EventOccurrence.start_datetime)
-    ):
+    )
+    for date_ in (*class_dates, *stored):
         before[date_.event_id].append(date_)
 
     for event in events:
@@ -307,8 +318,10 @@ def _set_day(db, answer: GoingDate, day: date) -> None:
 
 def occurrences_of(event: Event, now: datetime) -> list[dict]:
     """The columns of each date."""
+    if event.is_class:
+        return [date_row(event, *times) for times in class_times(event)]
     if not event.recurrence_rules:
-        return [_row(event, event.start_datetime, event.end_datetime, "ONETIME")]
+        return [date_row(event, event.start_datetime, event.end_datetime)]
     return [row for _, row in dates_in_rule(event, now)]
 
 
@@ -330,7 +343,7 @@ def dates_in_rule(event: Event, now: datetime) -> list[tuple[datetime, dict]]:
     rows = []
     for start in sorted({*dates, *extra} - skip):
         # An hour longer on the clock, also on the night that the clocks change.
-        row = _row(event, start, start + duration, "RECURRING")
+        row = date_row(event, start, start + duration)
         if change := changes.get(start):
             row["start_datetime"] = change.new_start or start
             row["end_datetime"] = change.new_end or row["start_datetime"] + duration
@@ -344,29 +357,10 @@ def dates_in_rule(event: Event, now: datetime) -> list[tuple[datetime, dict]]:
     return rows
 
 
-def _row(event: Event, start: datetime, end: datetime, recurrence: str) -> dict:
-    return {
-        "event_id": event.id,
-        "org_id": event.org_id,
-        "category_id": event.category_id,
-        "title": event.title,
-        "start_datetime": start,
-        "end_datetime": end,
-        "moved_from": None,
-        "moved_message": None,
-        "event_saved_at": event.last_updated_at,
-        "recurrence": recurrence,
-        "is_all_day": event.is_all_day,
-        "user_edited": event.user_edited,
-        "description": event.description,
-        "location": event.location,
-        "source_url": event.source_url,
-    }
-
-
 def extend_occurrences(db) -> None:
     """Add the dates that have come within the HORIZON to events that repeat for longer than that."""
     rules = db.query(RecurrenceRule.event_id).filter(
+        RecurrenceRule.event.has(~Event.is_class),
         RecurrenceRule.count.is_(None),
         or_(
             RecurrenceRule.until.is_(None),

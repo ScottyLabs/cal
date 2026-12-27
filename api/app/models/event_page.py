@@ -3,9 +3,10 @@
 from datetime import date, datetime, timezone
 from zoneinfo import ZoneInfo
 
-from sqlalchemy.orm import Session, contains_eager
+from sqlalchemy.orm import Session
 from sqlalchemy.orm.attributes import set_committed_value
 
+from app.models.dates import dates_of
 from app.models.going import (
     count_newcomers,
     day_of,
@@ -77,16 +78,10 @@ def signup_end(event: Event, start: datetime) -> datetime | None:
 
 def all_dates(db: Session, event: Event) -> list[EventOccurrence]:
     """Those of the event and, for a meeting that is posted date by date, of the others. The event then has its own."""
-    dates = (
-        db.query(EventOccurrence)
-        .join(EventOccurrence.event)
-        .filter(
-            Event.id.in_([event.id] if stands_alone(event) else same_title(event)),
-            Event.is_switched_on,
-        )
-        .options(contains_eager(EventOccurrence.event))
-        .order_by(EventOccurrence.start_datetime, EventOccurrence.id)
-        .all()
+    dates = dates_of(
+        db,
+        Event.id.in_([event.id] if stands_alone(event) else same_title(event)),
+        Event.is_switched_on,
     )
     own = [date_ for date_ in dates if date_.event_id == event.id]
     set_committed_value(event, "event_occurrences", own)

@@ -600,9 +600,8 @@ def test_leaving_a_meeting_keeps_only_the_dates_that_are_over(hosted, go, db):
     assert [row.day for row in db.query(GoingDate)] == [FIRST]
 
 
-def test_a_class_section_has_the_page_of_its_course(add_course, occurrences, page, db):
+def test_a_class_section_has_the_page_of_its_course(add_course, page, db):
     course = add_course("A")
-    occurrences()
     section = db.query(Event).filter_by(org_id=course.id).one()
     assert page(section.id) == {"class_of": "15-122"}
 

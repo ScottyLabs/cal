@@ -26,12 +26,12 @@ from sqlalchemy import (
     union,
     union_all,
 )
-from sqlalchemy.orm import Session, contains_eager
+from sqlalchemy.orm import Session
 
+from app.models.dates import dates_of
 from app.models.hosts import HELD, held_by
 from app.models.models import (
     Event,
-    EventHost,
     EventOccurrence,
     GoingDate,
     GoingTitle,
@@ -203,27 +203,29 @@ def how_days_repeat(days: set[date]) -> str | None:
     return "weekly" if is_weekly else "other"
 
 
-def how_events_repeat(db: Session, rows) -> dict[int, str | None]:
-    """ "weekly" or "other" for the events that happen more than once, by themselves or as several events with one title. `rows`: dates of events, with the rule of each."""
+def how_events_repeat(
+    db: Session, dates: Iterable[EventOccurrence]
+) -> dict[int, str | None]:
+    """ "weekly" or "other" for the events that happen more than once, by themselves or as several events with one title."""
     repeats = {}
     titles = {}
-    for row in rows:
-        if row.frequency:
-            repeats[row.event_id] = how_it_repeats(row.frequency, row.interval)
-        elif not row.guest_list and row.is_listed:
-            titles[row.event_id] = (row.org_id, row.title)
+    for event in {date_.event_id: date_.event for date_ in dates}.values():
+        for rule in event.recurrence_rules:
+            repeats[event.id] = how_it_repeats(rule.frequency, rule.interval)
+        if not stands_alone(event):
+            titles[event.id] = (event.org_id, event.title)
     if not titles:
         return repeats
 
-    dates = defaultdict(set)
+    days = defaultdict(set)
     for org_id, title, start, tz in db.execute(
         select(
             Event.org_id, Event.title, Event.start_datetime, Event.event_timezone
         ).where(tuple_(Event.org_id, Event.title).in_(set(titles.values())), BY_TITLE)
     ):
-        dates[org_id, title].add(day_of(start, tz))
+        days[org_id, title].add(day_of(start, tz))
     for event_id, title in titles.items():
-        if how := how_days_repeat(dates[title]):
+        if how := how_days_repeat(days[title]):
             repeats[event_id] = how
     return repeats
 
@@ -356,32 +358,18 @@ def schedule_going(db: Session, schedule: Schedule) -> Going:
 
 
 def going_occurrences(
-    db: Session,
-    going: Going,
-    since: datetime | None = None,
-    with_hosts: bool = False,
+    db: Session, going: Going, since: datetime | None = None
 ) -> list[EventOccurrence]:
-    """The dates they go to, or only those that end after `since`. `with_hosts`: for hosts_of, without a query for each event."""
-    event = contains_eager(EventOccurrence.event)
-    occurrences = (
-        db.query(EventOccurrence)
-        .join(EventOccurrence.event)
-        .filter(
-            EventOccurrence.event_id.in_(going.event_ids),
-            Event.is_switched_on,
-            true() if since is None else EventOccurrence.end_datetime > since,
-        )
-        .options(
-            event
-            if not with_hosts
-            else event.selectinload(Event.second).joinedload(EventHost.org)
-        )
-        .order_by(EventOccurrence.start_datetime, EventOccurrence.id)
+    """The dates they go to, or only those that end after `since`."""
+    dates = dates_of(
+        db, Event.id.in_(going.event_ids), Event.is_switched_on, first=since
     )
     return [
-        o
-        for o in occurrences
-        if going.on(o.event_id, day_of(o.start_datetime, o.event.event_timezone))
+        date_
+        for date_ in dates
+        if going.on(
+            date_.event_id, day_of(date_.start_datetime, date_.event.event_timezone)
+        )
     ]
 
 

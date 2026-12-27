@@ -8,6 +8,7 @@ from sqlalchemy.orm import joinedload
 
 from app.api.request import body, day_arg, for_a_while, short_list
 from app.models.cancellation import canceled_sessions
+from app.models.dates import dates_of
 from app.models.event_page import find_date, signup_end
 from app.models.going import (
     Going,
@@ -18,12 +19,11 @@ from app.models.going import (
     load_going,
     repeats_by_title,
 )
-from app.models.hosts import SECOND, Second, one_is, second_to_dict, with_second
+from app.models.hosts import Second, one_is, other_host
 from app.models.models import (
     Event,
     EventOccurrence,
     Organization,
-    RecurrenceRule,
     User,
 )
 from app.models.picture import picture_path
@@ -67,8 +67,15 @@ def _range() -> tuple[datetime, datetime]:
 def get_campus_calendar():
     """What clubs and the university hold in these days, for anyone"""
     first, last = _range()
-    shown = and_(one_is("CLUB", "GROUP"), listed_for())
-    return for_a_while(jsonify(_sessions(g.db, first, last, shown)), 300)
+    dates = dates_of(
+        g.db,
+        one_is("CLUB", "GROUP"),
+        listed_for(),
+        Event.is_switched_on,
+        first=first,
+        last=last,
+    )
+    return for_a_while(jsonify(_sessions(g.db, dates)), 300)
 
 
 @calendar_bp.get("/calendar")
@@ -97,18 +104,22 @@ def get_calendar():
     if course and course.type == "COURSE":
         courses[course.name.split(" ")[0]] = course.id
     known = going.event_ids | {event_id for event_id, _ in going.waiting}
-    shown = and_(
+    dates = dates_of(
+        db,
         or_(
             Organization.type.is_distinct_from("COURSE"),
             and_(Second.id.isnot(None), Second.type.is_distinct_from("COURSE")),
-            EventOccurrence.org_id.in_(courses.values()),
+            Event.org_id.in_(courses.values()),
             Second.id.in_(courses.values()),
-            EventOccurrence.event_id.in_(known),
+            Event.id.in_(known),
         ),
         listed_for(user, known),
+        Event.is_switched_on,
+        first=first,
+        last=last,
     )
     return jsonify(
-        _sessions(db, first, last, shown, courses, going)
+        _sessions(db, dates, courses, going)
         + canceled_sessions(db, user.id, first, last)
     )
 
@@ -120,110 +131,62 @@ def get_suggested():
     person = load_person(db, me())
     first, last = first_weeks(db, person)
     found = suggest(db, person, open_dates(db, first, last), MOST_SUGGESTED)
-    shown = EventOccurrence.id.in_([one.date.id for one in found])
-    sessions = {
-        (session["event_id"], session["start"]): session
-        for session in _sessions(db, first, last, shown, going=person.going)
-    }
+    sessions = _sessions(db, [one.date for one in found], going=person.going)
     return jsonify(
         [
-            {
-                **sessions[one.date.event_id, one.date.start_datetime.isoformat()],
-                "reason": one.reason,
-            }
-            for one in found
+            {**session, "reason": one.reason}
+            for session, one in zip(sessions, found, strict=True)
         ]
     )
 
 
 def _sessions(
     db,
-    first: datetime,
-    last: datetime,
-    shown,
+    dates: list[EventOccurrence],
     courses: dict[str, int] | None = None,
     going: Going | None = None,
 ) -> list[dict]:
-    """The dates in between, as the web app has them. `courses` has the ids by number."""
+    """As the web app has them. `courses` has the ids by number."""
     courses, going = courses or {}, going or Going(set(), set(), {})
-    dates = with_second(
-        select(
-            EventOccurrence.event_id,
-            EventOccurrence.title,
-            EventOccurrence.start_datetime,
-            EventOccurrence.end_datetime,
-            EventOccurrence.moved_from,
-            EventOccurrence.is_all_day,
-            EventOccurrence.location,
-            EventOccurrence.org_id,
-            Event.event_timezone,
-            Event.is_class,
-            Event.semester,
-            Event.room,
-            Event.guest_list,
-            Event.is_listed,
-            Event.poster,
-            Event.picture,
-            Event.topics,
-            Event.place_in_text,
-            Organization.name.label("host"),
-            Organization.type.label("host_type"),
-            Organization.logo_url,
-            RecurrenceRule.frequency,
-            RecurrenceRule.interval,
-            *SECOND,
-        )
-        .join(Event, EventOccurrence.event_id == Event.id)
-        .join(Organization, EventOccurrence.org_id == Organization.id)
-        .outerjoin(RecurrenceRule, RecurrenceRule.event_id == Event.id)
-    )
-    rows = db.execute(
-        dates.where(
-            Event.is_switched_on,
-            shown,
-            EventOccurrence.is_on(first, last),
-        ).order_by(EventOccurrence.start_datetime, EventOccurrence.id)
-    ).all()
-    repeats = how_events_repeat(db, rows)
+    repeats = how_events_repeat(db, dates)
 
     sessions = []
-    for row in rows:
-        day = day_of(row.start_datetime, row.event_timezone)
+    for date_ in dates:
+        event, host = date_.event, date_.event.org
+        day = day_of(date_.start_datetime, event.event_timezone)
         session = {
-            "event_id": row.event_id,
+            "event_id": event.id,
             "day": day.isoformat(),
-            "title": row.title,
-            "start": row.start_datetime.isoformat(),
-            "end": row.end_datetime.isoformat(),
-            "all_day": row.is_all_day,
-            "timezone": row.event_timezone,
-            "location": row.room or row.location,
-            "host_id": row.org_id,
-            "host": row.host,
-            "cohost": second_to_dict(row),
+            "title": date_.title,
+            "start": date_.start_datetime.isoformat(),
+            "end": date_.end_datetime.isoformat(),
+            "all_day": date_.is_all_day,
+            "timezone": event.event_timezone,
+            "location": event.room or date_.location,
+            "host_id": host.id,
+            "host": host.name,
+            "cohost": other_host(event, host.id),
             "kind": "event",
-            "repeats": repeats.get(row.event_id),
-            "going": going.on(row.event_id, day),
-            "waiting": going.waits(row.event_id, day),
-            "every": row.event_id in going.series,
-            "moved_from": row.moved_from and row.moved_from.isoformat(),
-            "guest_list": row.guest_list,
-            "poster": row.poster,
-            "picture": picture_path(row.event_id, row.picture),
+            "repeats": repeats.get(event.id),
+            "going": going.on(event.id, day),
+            "waiting": going.waits(event.id, day),
+            "every": event.id in going.series,
+            "moved_from": date_.moved_from and date_.moved_from.isoformat(),
+            "guest_list": event.guest_list,
+            "poster": event.poster,
+            "picture": picture_path(event.id, event.picture),
         }
-        if session["repeats"] and not row.frequency:
-            session["every"] = row.event_id in going.by_title
-        if row.is_class:
+        if session["repeats"] and not event.recurrence_rules:
+            session["every"] = event.id in going.by_title
+        if event.is_class:
             session["kind"] = "class"
-            session["campus"] = row.location
-            session["section"] = section_of(row.title)
-            session["semester"] = row.semester
-        elif row.host_type == "COURSE":
+            session["campus"] = date_.location
+            session["section"] = section_of(date_.title)
+            session["semester"] = event.semester
+        elif host.type == "COURSE":
             session["kind"] = "help"
-            session["course_id"] = row.org_id
-        elif row.host_type == "DEPARTMENT" and (
-            named := COURSE_NUMBER.search(row.title)
-        ):
+            session["course_id"] = host.id
+        elif host.type == "DEPARTMENT" and (named := COURSE_NUMBER.search(date_.title)):
             # Tutoring comes from an academic center, for one course.
             course_id = courses.get("-".join(named.groups()))
             if not (course_id or session["going"] or session["waiting"]):
@@ -231,9 +194,9 @@ def _sessions(
             session["kind"] = "help"
             session["course_id"] = course_id
         else:
-            session["logo"] = row.logo_url
-            session["topics"] = row.topics or []
-            session["place_in_text"] = row.place_in_text
+            session["logo"] = host.logo_url
+            session["topics"] = event.topics or []
+            session["place_in_text"] = event.place_in_text
         sessions.append(session)
     return sessions
 

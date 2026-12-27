@@ -91,12 +91,9 @@ def test_nobody_reads_a_schedule_without_a_link(client, schedule):
         assert client.get(f"/api/feeds/{token}.ics").status_code == 404
 
 
-def test_another_section_is_there_the_next_time(
-    schedule, add_course, occurrences, choose, feed
-):
+def test_another_section_is_there_the_next_time(schedule, add_course, choose, feed):
     org = add_course("A", "B")
     mine = schedule(org)
-    occurrences()
 
     def classes():
         events = Calendar.from_ical(feed(mine).data).walk("VEVENT")

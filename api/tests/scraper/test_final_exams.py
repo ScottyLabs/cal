@@ -4,7 +4,8 @@ from datetime import date, datetime, timedelta
 
 import pytest
 
-from app.models.models import Course, Event, EventOccurrence, GoingDate
+from app.models.dates import dates_of
+from app.models.models import Course, Event, GoingDate
 from app.utils.date import DEFAULT_TZ
 from scraper import final_exams, semester
 from scraper.final_exams import Exam, parse, room, save
@@ -210,8 +211,8 @@ def test_an_exam_is_an_event_of_its_course(db, add_course, read):
     )
     # The rooms are only for people who are signed in, as those of classes.
     assert (exam.location, exam.room) == (PITTSBURGH, "TEP 1403")
-    [occurrence] = db.query(EventOccurrence).filter_by(event_id=exam.id)
-    assert "TEP" not in occurrence.location
+    [date_] = dates_of(db, Event.id == exam.id)
+    assert "TEP" not in date_.location
 
 
 @pytest.mark.parametrize(

@@ -7,7 +7,7 @@ import pytest
 from app.models.models import Course, Event, ScheduleOrg
 
 from ..conftest import ALICE, BOB
-from .conftest import DOHA, NOW, PITTSBURGH
+from .conftest import DOHA, NOW, PITTSBURGH, WEEKDAY
 
 
 def state(course, semester="Spring_27"):
@@ -30,10 +30,9 @@ def state(course, semester="Spring_27"):
     ],
 )
 def test_before_a_choice_only_what_is_certain_is_shown(
-    add_course, occurrences, schedule, load, sections, chosen, needs, going
+    add_course, schedule, load, sections, chosen, needs, going
 ):
     schedule_id = schedule(add_course(*sections))
-    occurrences()
 
     course = load(schedule_id)
 
@@ -42,10 +41,9 @@ def test_before_a_choice_only_what_is_certain_is_shown(
 
 
 def test_a_choice_shows_its_lecture_and_section(
-    db, add_course, event_factory, occurrences, schedule, choose, load, going
+    db, add_course, event_factory, schedule, choose, load, going
 ):
     org = add_course("Lec 1", "Lec 2", "A", "B", ("Lec 3", DOHA), ("W", DOHA))
-    occurrences()
     schedule_id = schedule(org)
 
     assert choose(schedule_id, org, "B").status_code == 200
@@ -84,7 +82,7 @@ def test_sections_are_listed_with_their_times(add_course, schedule, load):
         "last_day": None,
         "meetings": [
             {
-                "days": ["TU"],
+                "days": [WEEKDAY],
                 "start_datetime": NOW.isoformat(),
                 "end_datetime": (NOW + timedelta(hours=2)).isoformat(),
                 "room": None,
@@ -94,7 +92,7 @@ def test_sections_are_listed_with_their_times(add_course, schedule, load):
 
 
 def test_the_choice_survives_a_new_import(
-    db, add_course, occurrences, schedule, choose, load, going
+    db, add_course, schedule, choose, load, going
 ):
     org = add_course("Lec", "A", "B")
     schedule_id = schedule(org)
@@ -104,20 +102,18 @@ def test_the_choice_survives_a_new_import(
     for name in ("B", "Lec", "A"):
         add_course.section(org, name)
     db.commit()
-    occurrences()
 
     assert going(schedule_id) == ["B", "Lec"]
 
 
 def test_a_section_that_is_gone_is_named_and_nothing_takes_its_place(
-    db, add_course, occurrences, schedule, choose, load, going
+    db, add_course, schedule, choose, load, going
 ):
     org = add_course("Lec", "A", "B")
     schedule_id = schedule(org)
     choose(schedule_id, org, "B")
     db.query(Event).filter(Event.title == "15122 B").delete()
     db.commit()
-    occurrences()
 
     course = load(schedule_id)
     assert state(course) == (["Lec"], "section", ["B"])
@@ -127,13 +123,10 @@ def test_a_section_that_is_gone_is_named_and_nothing_takes_its_place(
     assert state(load(schedule_id)) == (["Lec", "A"], None, [])
 
 
-def test_a_choice_is_for_one_semester(
-    add_course, occurrences, schedule, choose, load, going
-):
+def test_a_choice_is_for_one_semester(add_course, schedule, choose, load, going):
     org = add_course(
         "A", "B", ("A", PITTSBURGH, "Fall_27"), ("B", PITTSBURGH, "Fall_27")
     )
-    occurrences()
     schedule_id = schedule(org)
     assert state(load(schedule_id), "Fall_27") == ([], "section", [])
 
@@ -154,12 +147,11 @@ def test_a_choice_is_for_one_semester(
 
 
 def test_a_semester_that_ended_is_not_offered_but_keeps_its_choice(
-    db, add_course, occurrences, schedule, load, going
+    db, add_course, schedule, load, going
 ):
     org = add_course(
         ("A", PITTSBURGH, "Fall_26", -2), ("B", PITTSBURGH, "Fall_26", -2), "A", "B"
     )
-    occurrences()
     schedule_id = schedule(org)
     link = db.query(ScheduleOrg).filter_by(schedule_id=schedule_id).one()
     link.sections = {"Fall_26": ["B"]}
@@ -172,10 +164,9 @@ def test_a_semester_that_ended_is_not_offered_but_keeps_its_choice(
 
 
 def test_choosing_adds_the_course_and_only_to_this_schedule(
-    add_course, occurrences, schedule, choose, load
+    add_course, schedule, choose, load
 ):
     org = add_course("A", "B")
-    occurrences()
     other = schedule(org)
     mine = schedule()
 
