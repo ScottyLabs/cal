@@ -324,5 +324,5 @@ export default function DraftPanel() {
   const { writing } = useDraft();
   if (!writing) return null;
   const { id, day } = writing.event ?? {};
-  return <DraftForm key={id ? `${id}/${day}` : "new"} {...writing} />;
+  return <DraftForm key={id ? `${id}/${day}` : writing.number} {...writing} />;
 }

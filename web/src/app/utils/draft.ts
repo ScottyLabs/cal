@@ -130,8 +130,30 @@ export function draftOf(event: EventType): Draft {
 
 const WEEK = 7 * 24 * 3600_000;
 
-/** The same event on another date: the same weekday and time, in the first week that is after it and still to come. A new event of the same host. */
-export function draftAgain(event: EventType): Draft {
+/** As whom the person holds `event` again: its first host, or for someone who runs only the second, that one with the first. `mine`: where they can put events, which does not matter for a site admin. */
+function hostsAgain(event: EventType, mine: CategoryOrg[], isAdmin: boolean) {
+  const { cohost } = event;
+  const again = cohost && { id: cohost.id, name: cohost.name };
+  if (event.org_type === "PERSON") return { category: undefined, cohost: again };
+  const id = Number(event.category_id);
+  if (cohost?.agreed && !isAdmin && !mine.some((category) => category.id === id)) {
+    const isTheirs = mine.some(({ org_id }) => Number(org_id) === cohost.id);
+    return {
+      // Otherwise the second host is the person.
+      category: isTheirs
+        ? { org_id: String(cohost.id), organization_name: cohost.name }
+        : undefined,
+      cohost: { id: Number(event.org_id), name: event.org! },
+    };
+  }
+  return {
+    category: { id, org_id: event.org_id, organization_name: event.org! },
+    cohost: again,
+  };
+}
+
+/** The same event on other dates: the same weekday and time, in the first week that is after it and still to come. A series is as long as it was, so `event` is all of it and not as on one of its dates. */
+export function draftAgain(event: EventType, mine: CategoryOrg[], isAdmin = false): Draft {
   const draft = draftOf(event);
   const { when, repeat } = draft;
   const today = clockOf(new Date().toISOString(), draft.timeZone).date;
@@ -139,19 +161,17 @@ export function draftAgain(event: EventType): Draft {
   const weeks = Math.floor(passed / WEEK) + 1;
   const later = (date: string) =>
     new Date(Date.parse(date) + weeks * WEEK).toISOString().slice(0, 10);
-  const { cohost } = draft;
   const moved = moveStart(when, { startDate: later(when.startDate) });
   return {
     ...draft,
-    category:
-      event.org_type === "PERSON"
-        ? undefined
-        : { id: Number(event.category_id), org_id: event.org_id, organization_name: event.org! },
+    ...hostsAgain(event, mine, isAdmin),
     when: moved,
-    cohost: cohost && { ...cohost, agreed: undefined },
     // Without controls for how it repeats, that is chosen again.
     repeat: repeat
-      ? { ...repeat, until: repeat.until && later(repeat.until) }
+      ? {
+          ...repeat,
+          until: repeat.until && [later(repeat.until), lastPossibleDay()].sort()[0]!,
+        }
       : noRepeat(moved.startDate),
   };
 }

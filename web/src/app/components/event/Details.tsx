@@ -85,7 +85,7 @@ function Links({ event: { session, page, isHosting }, size }: Props) {
         <button
           type="button"
           className={LINK}
-          onClick={() => void copy(session.event_id, session.day)}
+          onClick={() => void copy(session.event_id)}
         >
           Duplicate
         </button>
