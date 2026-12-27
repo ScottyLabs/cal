@@ -4,7 +4,7 @@ Reads what others list about campus and makes our database say the same. In prod
 
 | Source | What | From |
 | -- | -- | -- |
-| `tartanconnect` | Clubs, campus groups and their events | https://tartanconnect.cmu.edu |
+| `tartanconnect` | Clubs, campus groups and their events | https://tartanconnect.cmu.edu: the list of groups and the public calendar feed |
 | `classes` | Courses and when their sections meet | The public Schedule of Classes |
 | `supplemental-instruction`, `tutoring` | Weekly sessions | https://www.cmu.edu/student-success |
 | `university` | Concerts, plays, home games and workshops | https://events.cmu.edu |
@@ -32,6 +32,7 @@ uv run python -m scraper classes              # change it
 - If no page of a source has changed, nothing is parsed or saved. Once a week, and after a change in this folder or in `app/services`, it is done anyway.
 - `agent_runs` has what each run found and how long it took. `health.py` reports a source that gives less than half of what it gave before, or was not read for three times its interval.
 - If many events are missing at once, the list is taken for incomplete and none are deleted.
+- The feed of TartanConnect can be days old. One older than two days deletes nothing, and none deletes what was stored after it was made.
 - What a manager edited is left alone.
 - `campus` saves the places first. Then it asks for walks for ten minutes each week, first those we do not have and then the oldest, and saves them in portions: its `read` yields them. The doors that `web/src/app/utils/buildings.ts` lists are found the same way.
 - `final-exams` reads the text of a PDF that people make by hand. It does nothing while the PDF only says when the schedule will be posted, or has a semester that is not in `CALENDARS`. It refuses one of which it cannot read more than 1 in 50 lines, or cannot find the sections of more than 1 in 10. The sections of an exam are in the title of its event, see `schedule_sections.py`.

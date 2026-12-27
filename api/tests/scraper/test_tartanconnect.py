@@ -1,113 +1,93 @@
-import json
 import pathlib
 
 import pytest
 
-from scraper import tartanconnect
-from scraper.tartanconnect import build, describe, parse_events
+from scraper.tartanconnect import build, describe, parse_feed, parse_location
 
-FIXTURES = pathlib.Path(__file__).parent / "fixtures"
-
-
-def load_rows():
-    # Real mobile_events_list rows from Oct 3 2026, including two date separators and a club posting the same meeting twice.
-    return json.loads((FIXTURES / "tartanconnect_events.json").read_text())
+# Real events, saved Dec 27 2026: Origami Club posted the same meeting twice, and one is only a hold.
+FEED = (pathlib.Path(__file__).parent / "fixtures" / "tartanconnect.ics").read_text()
 
 
-def by_id(posts):
-    return {post.id: post for post in posts}
+@pytest.fixture(scope="module")
+def feed():
+    return parse_feed(FEED)
 
 
-def test_skips_separators_and_keeps_event_fields():
-    posts = by_id(parse_events(load_rows()))
+def test_what_an_event_says(feed):
+    posts = {post.id: post for post in feed.posts}
+    sing = posts["1937590"]
 
-    assert set(posts) == {
-        "1935731",
-        "1937717",
-        "1937748",
-        "1936397",
-        "1936667",
-        "1937573",
-        "1937590",
-    }
-    greek_sing = posts["1937590"]
-    assert greek_sing.title == "Greek Sing Fall 2026"
-    assert greek_sing.group == "Greek Sing"
-    assert greek_sing.tags == [
-        "Entertainment",
-        "Will be recorded",
-        "Competition",
-        "Music",
-    ]
-    assert greek_sing.url == ("https://tartanconnect.cmu.edu/rsvp_boot?id=1937590")
-    assert greek_sing.location == "Cohon University Center Wiegand Gymnasium"
-
-    # "Sports slash Recreation" in the markup.
-    assert posts["1936667"].tags == ["Sports / Recreation"]
-    # Wellness is both the event type and a topic tag; kept once.
+    # A stored event is found by this link.
+    assert sing.url == "https://tartanconnect.cmu.edu/rsvp_boot?id=1937590"
+    assert (sing.title, sing.group) == ("Greek Sing Fall 2026", "Greek Sing")
+    assert sing.start.isoformat() == "2026-10-24T17:00:00-04:00"
+    assert sing.end.isoformat() == "2026-10-24T20:30:00-04:00"
+    assert sing.location == "Cohon University Center Wiegand Gymnasium"
+    assert sing.tags == ["Entertainment", "Competition", "Music", "Will be recorded"]
+    # Wellness is the kind of the event and a tag of it.
     assert posts["1936397"].tags.count("Wellness") == 1
+    assert feed.made_at.isoformat() == "2026-12-23T14:11:11+00:00"
 
 
-def test_times_are_eastern():
-    posts = by_id(parse_events(load_rows()))
-
-    # "5 PM - 8:30 PM" on one day.
-    event = posts["1937590"]
-    assert event.start.isoformat() == "2026-10-24T17:00:00-04:00"
-    assert event.end.isoformat() == "2026-10-24T20:30:00-04:00"
-
-    # Multi-day: the end has its own date.
-    event = posts["1935731"]
-    assert event.start.isoformat() == "2026-09-04T09:00:00-04:00"
-    assert event.end.isoformat() == "2027-03-31T00:00:00-04:00"
-
-    # Listed as 11:55 PM CDT (GMT-5), which is 12:55 AM the next day Eastern.
-    event = posts["1937573"]
-    assert event.start.isoformat() == "2026-10-12T00:55:00-04:00"
+def test_a_tag_can_have_commas(feed):
+    [tags] = [post.tags for post in feed.posts if "Diversity" in str(post.tags)]
+    assert "Diversity, Equity, Inclusion & Belonging" in tags
 
 
-def test_locations():
-    posts = by_id(parse_events(load_rows()))
-
-    assert posts["1935731"].location == "See TartanConnect"
-    assert posts["1936397"].location == "Virtual"
-    assert posts["1936667"].location == "Wiegand Gym"
+def test_a_hold_is_no_event_but_still_listed(feed):
+    hold = "https://tartanconnect.cmu.edu/rsvp_boot?id=1938454"
+    assert hold in feed.urls
+    assert hold not in {post.url for post in feed.posts}
 
 
-def test_rows_repeated_across_pages_are_parsed_once():
-    rows = load_rows()
-    assert len(parse_events(rows + rows)) == len(parse_events(rows))
+@pytest.mark.parametrize(
+    ("listed", "place"),
+    [
+        (" Sign in to download the location", "See TartanConnect"),
+        ("Online Event", "Virtual"),
+        (
+            "DH 1211, 5000 Forbes Avenue, Carnegie Mellon University, Pittsburgh, PA 15213, United States",
+            "DH 1211",
+        ),
+        (
+            "Simmons B (Tepper Quad), 4765 Forbes Ave, , Pittsburgh, PA 15213, United States",
+            "Simmons B (Tepper Quad)",
+        ),
+        ("TEP 2119, Pittsburgh, PA ", "TEP 2119"),
+        ("Posner Hall A35, United States", "Posner Hall A35"),
+        (
+            "5000 Forbes Avenue, Carnegie Mellon University, Pittsburgh, PA 15213, United States",
+            "N/A",
+        ),
+        # Off campus the address is needed.
+        (
+            "Velum Fermentation, 2120 Jane St, Pittsburgh, PA 15203, United States",
+            "Velum Fermentation, 2120 Jane St, Pittsburgh, PA 15203",
+        ),
+    ],
+)
+def test_locations(listed, place):
+    assert parse_location(listed) == place
 
 
-def test_an_event_posted_twice_is_one():
-    posts = parse_events(load_rows())
-    names = {post.group_id: post.group for post in posts}
-    org_ids = {group_id: n for n, group_id in enumerate(names)}
-    categories = {n: 100 + n for n in org_ids.values()}
-    events = [listing.fields for listing in build(posts, org_ids, categories)]
+def test_an_event_posted_twice_is_one(feed):
+    org_ids = {post.group: 1 for post in feed.posts}
+    listings = build(feed.posts, org_ids, {1: 100})
+    links = [listing.fields["source_url"] for listing in listings]
 
-    # 1937717 and 1937748 are the same Origami Club meeting posted twice.
-    assert len(events) == len(posts) - 1
-    origami = [e for e in events if e["title"] == "Club Meeting"]
-    assert [e["source_url"] for e in origami] == [
-        "https://tartanconnect.cmu.edu/rsvp_boot?id=1937717"
-    ]
-
-    event = next(e for e in events if e["title"] == "Greek Sing Fall 2026")
-    [greek_sing] = [id for id, name in names.items() if name == "Greek Sing"]
-    assert event["org_id"] == org_ids[greek_sing]
-    assert event["category_id"] == 100 + org_ids[greek_sing]
-    assert event["event_type"] == "CLUB"
-    assert event["semester"] == "Fall_26"
-    assert event["event_timezone"] == "America/New_York"
-    assert event["description"] == "Entertainment, Will be recorded, Competition, Music"
+    assert len(links) == len(feed.posts) - 1
+    assert "https://tartanconnect.cmu.edu/rsvp_boot?id=1937729" in links
 
 
 @pytest.mark.parametrize(
     ("tags", "text"),
     [
         (
-            ["Fitness", "Open to Non-Members", "All Students ( Undergraduate and ..."],
+            [
+                "Fitness",
+                "Open to Non-Members",
+                "All Students (Undergraduate and Graduate)",
+            ],
             "Open to all students. No membership required.\nFitness",
         ),
         (["Social", "Open to Non-Members"], "Open to everyone.\nSocial"),
@@ -115,7 +95,7 @@ def test_an_event_posted_twice_is_one():
         (
             [
                 "Undergraduate Students",
-                "Diversity, Equity, Inclusion and B...",
+                "Diversity, Equity, Inclusion & Belonging",
                 "Sports / Recreation",
             ],
             "For undergraduates.\nDiversity and inclusion, Sports and Recreation",
@@ -128,17 +108,6 @@ def test_a_description_says_who_can_come(tags, text):
     assert describe(tags) == text
 
 
-def test_pages_are_asked_for_until_one_is_empty(mocker):
-    rows = load_rows()
-    fetch = mocker.patch.object(tartanconnect, "fetch")
-    fetch.return_value.json.side_effect = [rows[:4], rows[4:], []]
-
-    assert tartanconnect.read_rows() == rows
-    # Not by the number of rows, which has the headings of the days too.
-    asked = [call.kwargs["params"]["range"] for call in fetch.call_args_list]
-    assert asked == [0, tartanconnect.PAGE_SIZE, 2 * tartanconnect.PAGE_SIZE]
-
-
-def test_an_empty_list_is_refused():
+def test_an_empty_feed_is_refused():
     with pytest.raises(RuntimeError, match="no events"):
-        parse_events([])
+        parse_feed("BEGIN:VCALENDAR\nEND:VCALENDAR")
