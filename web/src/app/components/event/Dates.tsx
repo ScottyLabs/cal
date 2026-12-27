@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useSessions } from "~/context/CalendarContext";
 import { useAuth } from "~/context/AuthContext";
-import { formatBlockHours, formatDay, formatMonthDay } from "../../utils/calendarUtils";
+import { formatBlockHours, formatDay } from "../../utils/calendarUtils";
 import { campusNow, onCampus } from "../../utils/clock";
 import { addDays, dayKey } from "../../utils/days";
 import {
@@ -15,13 +15,13 @@ import {
   startOf,
 } from "../../utils/session";
 import type { EventPage, OrgSummary, Series } from "../../utils/types";
-import { weekday } from "../calendar/DayNumber";
-import Part from "../host/Part";
-import DateRow from "../host/DateRow";
+import { DateMark } from "../calendar/DayNumber";
+import SessionRow from "../calendar/SessionRow";
+import Part from "../ui/Part";
 import OpenLink from "../OpenLink";
-import Button from "../ui/Button";
+import { buttonClass } from "../ui/Button";
+import More from "../ui/More";
 
-const ROWS = "flex flex-col gap-[3px]";
 const SHOWN = 6;
 // The most that the calendar loads at once.
 const DAYS = 42;
@@ -40,16 +40,16 @@ export function OtherTimes({ session, sessions }: { session: Session; sessions: 
   if (times.length === 0) return null;
   return (
     <Part title="Other times">
-      <ul className={ROWS}>
-        {times.slice(0, SHOWN).map((other) => (
-          <DateRow
+      <ul className="space-y-[3px]">
+        {times.slice(0, SHOWN).map((other, i) => (
+          <SessionRow
             key={keyOf(other)}
-            session={other}
-            label={weekday(startOf(other))}
+            sessions={[other]}
+            when={<DateMark date={startOf(other)} above={times[i - 1] && startOf(times[i - 1]!)} />}
             title={hours(other)}
           >
             {other.title === session.title ? "" : other.title}
-          </DateRow>
+          </SessionRow>
         ))}
       </ul>
     </Part>
@@ -90,24 +90,27 @@ export function AlsoFrom({ session, host }: { session: Session; host: OrgSummary
     .slice(0, SHOWN);
   if (planned.length === 0 || (isSignedIn && loading)) return null;
 
-  const isThisWeek = (date: Date) => date < addDays(today, 7);
   return (
     <Part title={`More from ${host.name}`}>
-      <ul className={ROWS}>
-        {planned.map((series) => {
+      <ul className="space-y-[3px]">
+        {planned.map((series, i) => {
           const other =
             sessions.find((s) => s.event_id === series.event_id && s.day === series.day) ?? series;
-          const start = startOf(other);
           return (
-            <DateRow
+            <SessionRow
               key={keyOf(other)}
-              session={other}
-              label={isThisWeek(start) ? weekday(start) : formatMonthDay(start)}
-              overlap={other.going ? undefined : overlapOf(other, sessions)}
+              sessions={[other]}
+              when={
+                <DateMark
+                  date={startOf(other)}
+                  above={planned[i - 1] && startOf(planned[i - 1]!)}
+                />
+              }
+              overlap={overlapOf(other, sessions)}
             >
               {hours(other)}
               {other.repeats === "weekly" && ", every week"}
-            </DateRow>
+            </SessionRow>
           );
         })}
       </ul>
@@ -130,20 +133,14 @@ export function MoreDates({ page }: { page: EventPage }) {
           <li key={start}>
             <OpenLink
               to={{ kind: "event", id, day, key }}
-              className="flex h-[29px] items-center rounded-control bg-fill px-2.5 hover:bg-fill-strong max-md:h-10 max-md:px-3"
+              className={buttonClass({ variant: "chip", size: "sm" })}
             >
               {formatDay(onCampus(start))}
             </OpenLink>
           </li>
         ))}
-        {dates.length > shown.length && (
-          <li>
-            <Button variant="quiet" className="!h-[29px] max-md:!h-10" onClick={() => setAll(true)}>
-              {dates.length - shown.length} more
-            </Button>
-          </li>
-        )}
       </ul>
+      <More count={dates.length - shown.length} onClick={() => setAll(true)} />
     </Part>
   );
 }

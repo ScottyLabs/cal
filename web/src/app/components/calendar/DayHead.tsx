@@ -3,7 +3,7 @@ import { formatDay } from "../../utils/calendarUtils";
 import { dayKey } from "../../utils/days";
 import type { Session } from "../../utils/session";
 import { ClubLogo } from "../host/HostMark";
-import DayNumber, { isToday, weekday } from "./DayNumber";
+import { DayOfWeek } from "./DayNumber";
 import { sessionsOn } from "./placement";
 
 const LOGOS = 4;
@@ -25,7 +25,6 @@ export default function DayHead({ day, now, sessions, isShown, onDay }: Props) {
   const hosts = [...new Map(events.map((event) => [event.host_id, event])).values()];
   const isPast = dayKey(day) < dayKey(now);
   const count = `${events.length} ${events.length === 1 ? "event" : "events"} on campus`;
-  const color = isToday(day) ? "font-bold text-now" : isPast ? "text-faint" : "text-muted";
 
   return (
     <button
@@ -35,10 +34,7 @@ export default function DayHead({ day, now, sessions, isShown, onDay }: Props) {
       className="day-head"
       onClick={() => onDay(day)}
     >
-      <span className={`flex items-baseline gap-1.5 text-13 ${color}`}>
-        <DayNumber date={day} isPast={isPast} className="text-24 leading-[26px]" />
-        {weekday(day)}
-      </span>
+      <DayOfWeek date={day} isPast={isPast} size="text-24 leading-[26px]" />
       {hosts.length > 0 && (
         <span className={`day-logos ${isPast ? "opacity-40" : ""}`}>
           {hosts.slice(0, LOGOS).map(({ host_id, host, logo }) => (

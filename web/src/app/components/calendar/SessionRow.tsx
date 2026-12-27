@@ -1,0 +1,82 @@
+"use client";
+
+import type { ReactNode } from "react";
+import { useCalendar } from "~/context/CalendarContext";
+import { useHostColor } from "../../hooks/useHostColor";
+import { campusNow } from "../../utils/clock";
+import { type Open, openOf } from "../../utils/open";
+import { whereText } from "../../utils/places";
+import { belongsTo, endOf, hostNames, keyOf, type Session, titleOf } from "../../utils/session";
+import { lastDayOf, movedFrom } from "../event/times";
+import GoButton from "../GoButton";
+import Row from "../ui/Row";
+import { fullName } from "./names";
+
+type Props = {
+  /** Several at one time are one row, which is about the first. */
+  sessions: Session[];
+  /** What tells the rows apart: see Row. */
+  when?: ReactNode;
+  mark?: ReactNode;
+  title?: ReactNode;
+  /** What the button calls it, where the title does not. */
+  name?: string;
+  to?: Open;
+  /** Under the title. Its host and place when left out. */
+  children?: ReactNode;
+  /** What the person goes to at that time, said while they do not go to this. */
+  overlap?: Session;
+  /** See GoButton. */
+  onGo?: () => void;
+  /** Off where the calendar would not show it afterwards. */
+  canGo?: boolean;
+};
+
+/** Something at a time, in any list: filled when the person goes. Pointing at it shows it on the calendar. */
+export default function SessionRow({ sessions, name, overlap, onGo, canGo = true, ...row }: Props) {
+  const { point, pointed, selected } = useCalendar();
+  const colorOf = useHostColor();
+  const session = sessions[0]!;
+  const { going, canceled } = session;
+  const keys = new Set([...pointed, ...(selected ? [keyOf(selected)] : [])]);
+  const lastDay = lastDayOf(session);
+  const moved = sessions.length === 1 && movedFrom(session);
+  const {
+    title = canceled ? <s>{titleOf(session)}</s> : titleOf(session),
+    children = [hostNames(session), whereText(session)].filter(Boolean).join(", "),
+  } = row;
+
+  return (
+    <Row
+      to={openOf(session)}
+      {...row}
+      title={title}
+      fill={going ? colorOf(belongsTo(session)) : undefined}
+      isOpen={sessions.some((one) => keys.has(keyOf(one)))}
+      onMouseEnter={() => point(...sessions)}
+      onMouseLeave={() => point()}
+      onFocus={() => point(...sessions)}
+      onBlur={() => point()}
+      end={
+        canGo &&
+        !canceled &&
+        endOf(session) > campusNow() && (
+          // What the person goes to says so by its color. The keyboard keeps its place, and a way back.
+          <span className={going ? "sr-only focus-within:not-sr-only" : "contents"}>
+            <GoButton
+              session={session}
+              name={name ?? (typeof title === "string" ? title : titleOf(session))}
+              onGo={onGo}
+            />
+          </span>
+        )
+      }
+    >
+      {children}
+      {canceled && <span className="block font-semibold text-now">Canceled</span>}
+      {moved && <span className="block font-semibold text-now">{moved}</span>}
+      {lastDay && <span className="block">Until {lastDay}</span>}
+      {overlap && !going && <span className="block text-now">Overlaps {fullName([overlap])}</span>}
+    </Row>
+  );
+}

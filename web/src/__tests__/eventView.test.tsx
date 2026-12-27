@@ -662,9 +662,9 @@ describe("a guest list", () => {
     const first = Array.from({ length: 6 }, (_, i) => `Guest ${i + 1}`);
     expect(names(shown)).toEqual([...first, "Guest 41", "Guest 42"]);
     expect(shown.getByRole("heading", { name: "Waitlist" })).toBeInTheDocument();
-    click("Show 34 more");
+    click("34 more");
     expect(names(shown)).toHaveLength(42);
-    expect(screen.queryByRole("button", { name: /^Show/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /more$/ })).not.toBeInTheDocument();
   });
 
   it("can be copied, and says who waits", async () => {
@@ -834,10 +834,10 @@ describe("the page of an event", () => {
     await openPage();
     expect(screen.queryByRole("link", { name: "KGB" })).not.toBeInTheDocument();
     isAbout({ cohost: kgb });
-    click("Accept");
+    click("Accept co-hosting Board Games");
     expect(acceptHosting).toHaveBeenCalledWith(5);
     expect(await screen.findByRole("link", { name: /KGB$/ })).toHaveAttribute("href", "/clubs/4");
     expect(screen.getByRole("link", { name: /Board Game Club/ })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Accept" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Accept/ })).not.toBeInTheDocument();
   });
 });

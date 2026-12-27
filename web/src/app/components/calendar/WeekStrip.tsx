@@ -2,7 +2,7 @@ import { formatDay } from "../../utils/calendarUtils";
 import { dayKey } from "../../utils/days";
 import type { Session } from "../../utils/session";
 import Icon from "../ui/Icon";
-import DayNumber, { isToday, weekday } from "./DayNumber";
+import { DayOfWeek, weekday } from "./DayNumber";
 import DayShape from "./DayShape";
 import { useSwipe } from "./useSwipe";
 
@@ -39,13 +39,10 @@ export default function WeekStrip({ days, day, sessions, onDay, onWeek }: Props)
           className="flex flex-col items-center rounded-control py-1.5 aria-[current=date]:bg-fill-strong"
           onClick={() => onDay(date)}
         >
-          <span
-            className={`text-12 leading-[13px] ${isToday(date) ? "font-bold text-now" : "text-faint"}`}
-          >
+          <DayOfWeek date={date} isUnder size="text-17 leading-5">
             {weekday(date)[0]}
-          </span>
-          <DayNumber date={date} className="mb-[3px] text-17 leading-[23px]" />
-          <DayShape day={date} sessions={sessions} />
+          </DayOfWeek>
+          <DayShape day={date} sessions={sessions} className="mt-1 h-[26px] w-[18px]" />
         </button>
       ))}
       <button type="button" aria-label="Next week" className={ARROW} onClick={() => onWeek(1)}>

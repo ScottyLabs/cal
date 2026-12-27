@@ -45,7 +45,7 @@ export function agendaOf(sessions: Session[], day: Date, { now, followed, walks 
         sessions: [session],
         start: Math.max(0, minutesOn(day, startOf(session))),
         end: minutesOn(day, endOf(session)),
-        overlap: session.going ? undefined : overlapOf(session, sessions),
+        overlap: overlapOf(session, sessions),
         far: farOf(session),
       })),
     ...foldHelp(there.filter(isOpenHelp), day).map((item): Entry => ({ kind: "session", ...item })),

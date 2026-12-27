@@ -8,7 +8,7 @@ import {
   type Slot,
 } from "../../utils/courseWeek";
 import { formatMinutes } from "../../utils/dateService";
-import Fact from "./Fact";
+import LabeledFact from "./LabeledFact";
 import type { Size } from "./HostWeek";
 
 type Props = {
@@ -39,7 +39,7 @@ export default function KindFact({ size, kind, week, chosen, overlaps, instead }
   const free = sections.filter((other) => overlaps.get(other.name)!.length === 0).length;
 
   return (
-    <Fact size={size} label={name}>
+    <LabeledFact size={size} label={name}>
       {section ? (
         <>
           {isPage && <strong className="num">{section.name}</strong>}
@@ -85,6 +85,6 @@ export default function KindFact({ size, kind, week, chosen, overlaps, instead }
           {free} of {sections.length} {free === 1 ? "fits" : "fit"} your schedule
         </p>
       )}
-    </Fact>
+    </LabeledFact>
   );
 }

@@ -152,7 +152,10 @@ it("lists the next office hours when none repeat, to go to one", async () => {
     within(next)
       .getAllByRole("listitem")
       .map((row) => row.textContent),
-  ).toEqual(["Tue\n25 - 6 PMOffice hours, GHC 4301Go", "Wed\n34 - 5 PMReview, GHC 4301Go"]);
+  ).toEqual([
+    "Tue, Feb 22Tue5 - 6 PMOffice hours, GHC 4301Go",
+    "Wed, Feb 33Wed4 - 5 PMReview, GHC 4301Go",
+  ]);
   fireEvent.click(within(next).getByRole("button", { name: "Go to 5 - 6 PM, Tue, Feb 2" }));
   await waitFor(() => expect(put).toHaveBeenCalled());
   expect((put.mock.calls[0]![1] as { changes: unknown }).changes).toEqual([

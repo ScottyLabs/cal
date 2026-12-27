@@ -110,9 +110,9 @@ describe("what comes up", () => {
     );
     await button("Go to Exhibition, Tue, Mar 30");
     expect(rows("Upcoming events")).toEqual([
-      "Sat\n26Workshop1 - 2 PMDH 1211Go",
-      "Mon\n28Folding5 - 6 PM, most MondaysDH 1211Go",
-      "Tue\nMar 30Exhibition12 - 1 PM, every weekDH 1211Go",
+      "Sat, Dec 2626SatWorkshop1 - 2 PMDH 1211Go",
+      "Mon, Dec 2828MonFolding5 - 6 PM, most MondaysDH 1211Go",
+      "Tue, Mar 3030TueMarExhibition12 - 1 PM, every weekDH 1211Go",
     ]);
   });
 
@@ -157,7 +157,7 @@ describe("what comes up", () => {
   it("shows what a quiet club did lately", async () => {
     open(clubOf({ past: [series("Crane night", "2026-12-02T22:00:00Z")] }));
     expect(await screen.findByText(/^No upcoming events/)).toBeInTheDocument();
-    expect(rows("Past events")).toEqual(["Dec 2Crane night"]);
+    expect(rows("Past events")).toEqual(["Wed, Dec 22WedCrane night"]);
   });
 });
 

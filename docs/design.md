@@ -23,7 +23,7 @@ The same four everywhere: the week, the day, a course page, the phone.
 
 | Drawn as | Means |
 | -- | -- |
-| Filled | in your week |
+| Filled | in your week, also in every list. Only on the wall of events, where a poster has its own colors, it is the word "Going" |
 | Outlined | open to you |
 | Bracket at the side of the day | drop in at any point, such as office hours. Label it with the course number and "OH" |
 | Hatched | your free time. Clicking it lists everything that fits |
@@ -42,7 +42,7 @@ Archivo, one variable font. Figures always line up in columns (`tabular-nums`).
 | 12 | `text-12` | notes in a block, counts |
 | 13 | `text-13` | text on a computer |
 | 14 | `text-14` | text on a phone, names in a list |
-| 15 | `text-15`, `heading` | the heading of a part of a page |
+| 15 | `text-15`, `heading` | the heading of a part of a page or panel |
 | 16 | `text-16` | fields on a phone only, because iOS zooms in below it |
 | 17 | `text-17` | a course number in a list |
 | 20 | `text-20` | a line that introduces a page |
@@ -100,10 +100,18 @@ An event that has no time yet has its days drawn as ink: the more people are fre
 - **Tablet, below 1100px:** the page gets all the room beside the sidebar. What is opened lies over it, and a day is a list like on a phone.
 - **Phone:** one day as a list in order of time, with the week above it. Tabs at the bottom. Opening something covers the screen.
 - **Times are those of campus**, for everyone. A class at 9 AM is at 9 AM also for someone who is home over break, and today is the day it is in Pittsburgh. Someone whose own clock is another one reads "Pittsburgh time" once beside a list, and "EST" in the corner of the week and after the time of an event. In Doha and Kigali it is their clock.
-- **Updates** are above the day, or above the week or month where no day is beside it, and only when there are some: what changed for the person. Each stays through the day that they saw it, and when it is about that day or the next, until that is over. A row is like one of the day, in the same columns, with its date in place of the time: the number, and under it the weekday, or the month when it is another one. Then the host, the title and what changed, the old time crossed out and the new one beside it. "Moved" and "Canceled" are red, nothing else is. A request has its two buttons right there. There is no bell, no number and no list of old ones.
+- **Updates** are above the day, or above the week or month where no day is beside it, and only when there are some: what changed for the person. Each stays through the day that they saw it, and when it is about that day or the next, until that is over. A row is like one of the day, in the same columns, with its date in place of the time. Then the host, the title and what changed, the old time crossed out and the new one beside it. "Moved" and "Canceled" are red, nothing else is. A request has its two answers right there. There is no bell, no number and no list of old ones.
 - What the university says about a day, such as a break or a deadline, is plain text under its date. A thin line shows how long a break goes on. It is not an event: no color, no box, nothing to go to.
 - What is on its way has quiet gray shapes where it will be, and only when that takes a moment. Nothing moves once it is drawn.
-- Lists are divided by thin lines. Shadows only on things that float: search, menus, messages.
+- **A day is its number, then its weekday**: beside it where there is room, under it where there is not. "22 Fri", never "Fri 22". In a list of dates it stands in the column of the time, with the month under it when that is another one, and once for several rows of one day.
+- **A row is the same in every list**: the time, date or building in a column of 50px, the mark, the title, its lines, and at the end the one thing to do with it. Rows in order of time fill when pointed at. Others are divided by thin lines.
+- A panel scrolls, and its main action can stay in sight below, under a thin line.
+- Controls are 32px high, 40px on a phone. The main action of a panel is 42px. "Go" is a pill in every list, and nothing else is one.
+- A link by itself is gray, and black when pointed at. Only one inside a sentence is underlined.
+- One of a few ways to see something is a word, and the chosen one is bold. A value in a form is a gray box, and the chosen one is black.
+- Yes and no to a request are an outlined button and a word, because there can be several and none is the main action.
+- Whether something is for one date or all later ones is chosen first and saved with a button.
+- Shadows only on things that float: search, menus, messages.
 - Corners: 4px on blocks and posters (`rounded`), 7px on controls (`rounded-control`), 10px on sheets, menus and dialogs (`rounded-sheet`). "Go" is a pill and a logo is a rounded square. There are no others.
 - On a phone, anything to tap has 40px of room. A word gets it with `tap`.
 - Things travel. A poster moves from the wall to its page, and the small week of a course grows into the large one. Nothing moves only to look alive. 0.15 to 0.5 seconds, and none of it with reduced motion.
@@ -170,10 +178,14 @@ Colors, sizes and corners are Tailwind classes. The config replaces the defaults
 | `host-tint`, `host-full`, `host-number` | in the color of a course or club, set with `hostStyle(color)` |
 | `shadow-float`, `shadow-outline` | what floats, the outline of a button |
 
-- `ui/Button`: `primary` for the one main action, `outline` or `neutral` for the others, `host` when it is on, `go` in a list. `buttonClass()` makes a link look the same.
+- `ui/Button`: `primary` for the one main action, `outline` or `neutral` for the others, `quiet` in a bar, `chip` for a value in a form, `host` when it is on. `buttonClass()` makes a link look the same. `ui/links`: `quietLink` by itself, `textLink` in a sentence, `nameLink` for a name in black.
+- `GoButton`: going to an event. `FollowButton`: following a host. `YesOrNo`: the answer to a request. `event/WhichDates`: one date or all later ones.
+- `ui/Row`: one thing in a list, and `Rows` for a list with lines (`isFlush`). `calendar/SessionRow` is a row of something at a time: filled, on the calendar when pointed at, with "Go". `calendar/DayRow` is that with its time, for a day.
+- `calendar/DayNumber`: `DayNumber` alone, `DayOfWeek` with its weekday, `DateMark` for the `when` of a row.
 - `ui/Field`, `ui/Menu`, `ui/Switch`, `Modal`, `FormModal`: forms, menus and dialogs. On a phone a dialog comes up from the bottom.
 - `ui/States`: `Empty`, `LoadError`, `Skeleton`. `useToast()` is only for what the screen does not already show, such as an undo.
-- `host/Part`, `host/DateRow`, `event/Facts`: a part of a panel, one date in a list, and when, where and who.
+- `ui/Part`: a part of a panel or page under its heading, with `ui/More` for the rest of a long list. `ui/Fact`: when, where or who, with its icon. `ui/OneOf`: one of a few, as words.
+- `ui/PanelBody`: what a panel holds, with a `PanelFooter` that stays in sight.
 - `event/Poster`, `courses/CourseWeek`, `host/HostWeek`, `place/CampusMap`, `plan/FreeHours`: the five things we draw. A building on the map is lit in the color of what is in it.
 - `list/ListPage`: the title, search and filters of a list. `frame/Panel`: what is open beside the calendar.
 - `manage/ManagePanel`: what the people of a course or club can change, beside its page.

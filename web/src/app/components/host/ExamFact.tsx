@@ -1,7 +1,7 @@
 import { type CourseWeek, examTime } from "../../utils/courseWeek";
 import { EXAM } from "../../utils/session";
 import type { FinalExam } from "../../utils/types";
-import Fact from "./Fact";
+import LabeledFact from "./LabeledFact";
 import type { Size } from "./HostWeek";
 
 type Props = { size: Size; exams: FinalExam[]; week: CourseWeek; chosen: string[] };
@@ -16,7 +16,7 @@ export default function ExamFact({ size, exams, week, chosen }: Props) {
   const shown = own.length > 0 ? own : exams;
   if (shown.length === 0) return null;
   return (
-    <Fact size={size} label={EXAM}>
+    <LabeledFact size={size} label={EXAM}>
       {shown.map((exam) => (
         <div key={`${exam.start} ${exam.sections.join()}`}>
           {own.length === 0 && exam.sections.length > 0 && (
@@ -26,6 +26,6 @@ export default function ExamFact({ size, exams, week, chosen }: Props) {
           {exam.room && <p className="text-faint">{exam.room}</p>}
         </div>
       ))}
-    </Fact>
+    </LabeledFact>
   );
 }

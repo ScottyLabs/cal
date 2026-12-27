@@ -35,6 +35,12 @@ export function momentOf(at: Date, other: Date, withTime: boolean) {
   return [day, withTime ? formatStart(at) : ""].filter(Boolean).join(", ");
 }
 
+/** Of an event that is not over on the day it starts. */
+export function lastDayOf(session: Session) {
+  const last = formatDay(new Date(endOf(session).getTime() - 1));
+  return !hasHours(session) && last !== formatDay(startOf(session)) ? last : undefined;
+}
+
 /** "Moved from 5 PM" */
 export function movedFrom(session: Session) {
   if (!session.moved_from || endOf(session) < campusNow()) return undefined;

@@ -1,22 +1,19 @@
 import { Fragment, type ReactNode, useEffect, useRef, useState } from "react";
-import Link from "next/link";
-import { useCalendar } from "~/context/CalendarContext";
-import { useToast } from "~/context/ToastContext";
 import { useUpdates } from "~/context/UpdatesContext";
-import { decideClaim, refusal } from "../../utils/api/claims";
+import { decideClaim } from "../../utils/api/claims";
 import { acceptHosting, removeHost } from "../../utils/api/events";
 import type { Change, Update } from "../../utils/api/updates";
-import { formatDay, formatStart } from "../../utils/calendarUtils";
-import { campusNow } from "../../utils/clock";
+import { formatStart } from "../../utils/calendarUtils";
 import { managePath, openHost } from "../../utils/open";
 import { placeOf } from "../../utils/places";
 import { hasHours, onSameDay, startOf } from "../../utils/session";
 import { momentOf } from "../event/times";
 import { ClubLogo, CourseNumber } from "../host/HostMark";
-import OpenLink from "../OpenLink";
-import Button from "../ui/Button";
-import { ROWS } from "./DayList";
-import { weekday } from "./DayNumber";
+import { quietLink } from "../ui/links";
+import Part from "../ui/Part";
+import Row from "../ui/Row";
+import YesOrNo from "../YesOrNo";
+import { DateMark } from "./DayNumber";
 
 const Strong = ({ children }: { children: ReactNode }) => (
   <b className="font-semibold text-ink">{children}</b>
@@ -123,153 +120,101 @@ function Said({ change, update: { host, date } }: { change: Change; update: Upda
 /** Longer messages start with so many letters. */
 const LONG = 160;
 
-function Buttons({ change, update }: { change: Change; update: Update }) {
-  const { refresh } = useCalendar();
-  const toast = useToast();
-  const [isBusy, setIsBusy] = useState(false);
-  if (change.kind !== "host" && change.kind !== "claim") return null;
-
-  const answer = async (isYes: boolean) => {
-    setIsBusy(true);
-    try {
-      if (change.kind === "claim") await decideClaim(change.claim_id, isYes);
-      else await (isYes ? acceptHosting : removeHost)(update.date!.event_id);
-      // The buttons leave with the request.
-    } catch (error) {
-      console.error("Failed to answer a request", error);
-      toast({ message: refusal(error, "Couldn't save your response. Try again.").error });
-      setIsBusy(false);
-    }
-    refresh();
-  };
-  const yes = change.kind === "claim" ? "Approve" : "Accept";
-  const about = change.kind === "claim" ? `${change.by} for ${update.title}` : update.title;
+/** Its two answers, for a request. */
+function Answer({ change, update: { date, title } }: { change: Change; update: Update }) {
+  if (change.kind === "claim") {
+    return (
+      <YesOrNo
+        yes="Approve"
+        about={`${change.by} for ${title}`}
+        onAnswer={(isYes) => decideClaim(change.claim_id, isYes)}
+      />
+    );
+  }
+  if (change.kind !== "host") return null;
   return (
-    <span className="mt-2 flex gap-1.5">
-      <Button
-        size="sm"
-        variant="outline"
-        aria-label={`${yes} ${about}`}
-        disabled={isBusy}
-        onClick={() => void answer(true)}
-      >
-        {yes}
-      </Button>
-      <Button
-        size="sm"
-        variant="quiet"
-        aria-label={`Decline ${about}`}
-        disabled={isBusy}
-        onClick={() => void answer(false)}
-      >
-        Decline
-      </Button>
-    </span>
+    <YesOrNo
+      yes="Accept"
+      about={title}
+      onAnswer={(isYes) => (isYes ? acceptHosting : removeHost)(date!.event_id)}
+    />
   );
 }
 
-type AboutProps = { update: Update; className: string; children: ReactNode };
-
-/** Opens the event on its date, or what the request is about. */
-function About({ update: { date, host, changes }, className, children }: AboutProps) {
-  if (date) {
-    const event = { kind: "event", id: date.event_id, day: date.day, key: date.key } as const;
-    return (
-      <OpenLink to={event} className={className}>
-        {children}
-      </OpenLink>
-    );
-  }
-  if (!host) return <div className={className}>{children}</div>;
+/** The event on its date, or what the request is about. */
+function leadsTo({ date, host, changes }: Update) {
+  if (date) return { kind: "event", id: date.event_id, day: date.day, key: date.key } as const;
+  if (!host) return undefined;
   const isTheirs = changes.some(
     (change) => change.kind === "claim" || (change.kind === "decided" && change.approved),
   );
-  return isTheirs ? (
-    <Link href={managePath(host)} className={className}>
-      {children}
-    </Link>
-  ) : (
-    <OpenLink to={openHost(host)} className={className}>
-      {children}
-    </OpenLink>
-  );
+  return isTheirs ? managePath(host) : openHost(host);
 }
 
-/** As in the list of a day, with the date in place of the time. */
-function Row({ update, isSameDay }: { update: Update; isSameDay: boolean }) {
+function UpdateRow({ update, above }: { update: Update; above?: Update }) {
   const { title, host, date, changes } = update;
   const [isAll, setIsAll] = useState(false);
   const start = date && startOf(onSameDay(date));
-  const isThisMonth = start?.getMonth() === campusNow().getMonth();
   const isCanceled = changes.some(({ kind }) => kind === "canceled");
   const isCourse = host?.kind === "course";
   const isCut = !isAll && changes.some(({ quote = "" }) => quote.length > LONG);
+  const isAsked = changes.some(({ kind }) => kind === "host" || kind === "claim");
   const shortened = (quote: string) =>
     isAll || quote.length <= LONG ? quote : `${quote.slice(0, LONG).trimEnd()}...`;
+  let when: ReactNode = "";
+  if (start) {
+    when = (
+      <DateMark date={start} above={above?.date ? startOf(onSameDay(above.date)) : undefined} />
+    );
+  }
   return (
-    <li className="contents">
-      <span className="pt-[9px] leading-none">
-        {start && (
-          <span className={isSameDay ? "sr-only" : ""}>
-            <span className="sr-only">{formatDay(start)}</span>
-            <b aria-hidden className="num block text-20 leading-[18px]">
-              {start.getDate()}
-            </b>
-            <span aria-hidden className="text-12 text-muted">
-              {isThisMonth ? weekday(start) : start.toLocaleDateString("en-US", { month: "short" })}
-            </span>
-          </span>
-        )}
-      </span>
-      <div data-update className="min-w-0 rounded py-2 pl-2.5 pr-1 hover:bg-fill">
-        <About update={update} className="flex items-start gap-[11px] rounded">
-          {host && !isCourse && (
-            <ClubLogo id={host.id} name={host.name} logo={host.logo} size={30} />
+    <Row
+      data-update
+      when={when}
+      mark={
+        host && !isCourse && <ClubLogo id={host.id} name={host.name} logo={host.logo} size={30} />
+      }
+      title={
+        <>
+          {isCourse && (
+            <CourseNumber
+              id={host.id}
+              number={host.course_number ?? host.name}
+              size={16}
+              className="block"
+            />
           )}
-          <span className="min-w-0 flex-1 break-words text-13 leading-4 text-muted max-md:text-14 max-md:leading-[17px]">
-            {isCourse && (
-              <CourseNumber
-                id={host.id}
-                number={host.course_number ?? host.name}
-                size={16}
-                className="block"
-              />
+          {isCanceled ? <s>{title}</s> : title}
+        </>
+      }
+      to={leadsTo(update)}
+      below={
+        (isCut || isAsked) && (
+          <>
+            {isCut && (
+              <button type="button" className={quietLink} onClick={() => setIsAll(true)}>
+                Show all
+              </button>
             )}
-            <span className="block text-14 font-semibold leading-[17px] text-ink max-md:text-15 max-md:leading-[18px]">
-              {isCanceled ? <s>{title}</s> : title}
-            </span>
             {changes.map((change, i) => (
-              // Two messages have nothing else that tells them apart.
-              <Fragment key={`${change.kind}/${i}`}>
-                <Said change={change} update={update} />
-                {change.quote && (
-                  <span className="block whitespace-pre-line">"{shortened(change.quote)}"</span>
-                )}
-              </Fragment>
+              <Answer key={`${change.kind}/${i}`} change={change} update={update} />
             ))}
-          </span>
-        </About>
-        <div className={host && !isCourse ? "pl-[41px]" : ""}>
-          {isCut && (
-            <button
-              type="button"
-              className="tap mt-1 rounded text-13 font-medium underline-offset-[3px] hover:underline max-md:text-14"
-              onClick={() => setIsAll(true)}
-            >
-              Show all
-            </button>
+          </>
+        )
+      }
+    >
+      {changes.map((change, i) => (
+        // Two messages have nothing else that tells them apart.
+        <Fragment key={`${change.kind}/${i}`}>
+          <Said change={change} update={update} />
+          {change.quote && (
+            <span className="block whitespace-pre-line">"{shortened(change.quote)}"</span>
           )}
-          {changes.map((change, i) => (
-            <Buttons key={`${change.kind}/${i}`} change={change} update={update} />
-          ))}
-        </div>
-      </div>
-    </li>
+        </Fragment>
+      ))}
+    </Row>
   );
 }
-
-/** Two beside each other. */
-const ACROSS = "md:grid-cols-[50px_minmax(0,1fr)_50px_minmax(0,1fr)]";
 
 /** What tells two requests for the same club apart. */
 const claimOf = ({ changes }: Update) =>
@@ -308,20 +253,24 @@ export default function Updates({ isAcross = false }: { isAcross?: boolean }) {
     <div
       className={`border-b border-line ${isAcross ? "relative max-h-[35%] flex-shrink-0 overflow-y-auto px-[22px] pb-3 no-scrollbar max-md:px-[18px]" : "mb-6 pb-4"}`}
     >
-      <h2 className="heading mb-1">Updates</h2>
-      <ul ref={list} className={`${ROWS} ${isAcross ? ACROSS : ""}`}>
-        {updates.map((update, i) => (
-          <Row
-            key={
-              update.date
-                ? `${update.date.event_id}/${update.date.start}`
-                : `${update.title}/${update.ids[0] ?? claimOf(update)}`
-            }
-            update={update}
-            isSameDay={!isAcross && !!update.date && updates[i - 1]?.date?.day === update.date.day}
-          />
-        ))}
-      </ul>
+      <Part title="Updates">
+        <ul
+          ref={list}
+          className={`grid grid-cols-1 gap-y-[3px] ${isAcross ? "md:grid-cols-2" : ""}`}
+        >
+          {updates.map((update, i) => (
+            <UpdateRow
+              key={
+                update.date
+                  ? `${update.date.event_id}/${update.date.start}`
+                  : `${update.title}/${update.ids[0] ?? claimOf(update)}`
+              }
+              update={update}
+              above={isAcross ? undefined : updates[i - 1]}
+            />
+          ))}
+        </ul>
+      </Part>
     </div>
   );
 }

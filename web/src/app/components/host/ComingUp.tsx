@@ -10,12 +10,12 @@ import type { OrgSummary, Series } from "../../utils/types";
 import { whereText } from "../../utils/places";
 import CampusTime from "../ui/CampusTime";
 import { LoadError, Skeleton } from "../ui/States";
-import More from "./More";
-import OpenLink from "../OpenLink";
-import Part from "./Part";
+import More from "../ui/More";
+import Row from "../ui/Row";
+import Part from "../ui/Part";
 import { inSpans, nextDay, sessionOf } from "./upcoming";
-import DateRow from "./DateRow";
-import { dayLabel } from "./dayLabel";
+import { DateMark } from "../calendar/DayNumber";
+import SessionRow from "../calendar/SessionRow";
 
 // The most that useSessions loads at once.
 const SPAN = 42;
@@ -37,7 +37,7 @@ function Span({ org, upcoming }: { org: OrgSummary; upcoming: Series[] }) {
       </li>
     );
   }
-  return upcoming.map((series) => {
+  return upcoming.map((series, i) => {
     const key = `${series.event_id}/${series.start_datetime}`;
     if (loading) {
       return (
@@ -51,17 +51,26 @@ function Span({ org, upcoming }: { org: OrgSummary; upcoming: Series[] }) {
       ? formatBlockHours(startOf(session), endOf(session))
       : "All day";
     return (
-      <DateRow
+      <SessionRow
         key={key}
-        session={session}
-        label={startOf(session) < nextDay(series) ? "Now" : dayLabel(startOf(session))}
-        overlap={session.going ? undefined : overlapOf(session, sessions)}
+        sessions={[session]}
+        when={
+          startOf(session) < nextDay(series) ? (
+            "Now"
+          ) : (
+            <DateMark
+              date={startOf(session)}
+              above={upcoming[i - 1] && startsAt(upcoming[i - 1]!)}
+            />
+          )
+        }
+        overlap={overlapOf(session, sessions)}
         // The calendar leaves out tutoring for a course the person does not follow.
         canGo={!isSignedIn || sessions.includes(session)}
       >
         <span className="block">{[hours, rhythmOf(series)].filter(Boolean).join(", ")}</span>
         {whereText(session)}
-      </DateRow>
+      </SessionRow>
     );
   });
 }
@@ -100,19 +109,14 @@ export function Lately({ past }: { past: Series[] }) {
   if (past.length === 0) return null;
   return (
     <Part title="Past events">
-      <ul className="space-y-1">
+      <ul className="space-y-[3px]">
         {past.slice(0, isAll ? undefined : LATELY).map((series) => (
-          <li key={series.event_id} className="flex gap-2.5">
-            <span className="w-[46px] flex-shrink-0 text-12 leading-[18px] text-faint narrow">
-              {startsAt(series).toLocaleDateString("en-US", { month: "short", day: "numeric" })}
-            </span>
-            <OpenLink
-              to={{ kind: "event", id: series.event_id, day: series.day, key: series.key }}
-              className="tap min-w-0 break-words underline-offset-[3px] hover:underline"
-            >
-              {series.title}
-            </OpenLink>
-          </li>
+          <Row
+            key={series.event_id}
+            when={<DateMark date={startsAt(series)} />}
+            title={series.title}
+            to={{ kind: "event", id: series.event_id, day: series.day, key: series.key }}
+          />
         ))}
       </ul>
       {!isAll && <More count={past.length - LATELY} onClick={() => setIsAll(true)} />}

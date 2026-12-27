@@ -58,7 +58,7 @@ export default function MonthGrid({ days, month, sessions, onDay }: Props) {
                 className={`flex flex-col items-center rounded pt-1.5 focus-visible:ring-inset max-md:absolute max-md:inset-0 md:px-1 md:pt-0 md:hover:bg-fill ${day.getMonth() === month ? "" : "opacity-50"}`}
                 onClick={() => onDay(day)}
               >
-                <DayNumber date={day} className="text-15 leading-5" />
+                <DayNumber date={day} size="text-15 leading-5" />
                 <span className="mt-1 md:hidden">
                   <DayShape day={day} sessions={sessions} />
                 </span>
