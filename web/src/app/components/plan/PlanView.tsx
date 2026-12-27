@@ -60,7 +60,7 @@ function SignIn({ token, about }: { token: string; about: PlanAbout }) {
   return (
     <>
       <aside className="plan-aside md:order-2">
-        <h2 className="title">When are you free?</h2>
+        <h2 className="heading">When are you free?</h2>
         <p className="mt-2 text-muted">
           Sign in to respond. Once you add your courses, your classes are filled in.
         </p>
@@ -74,7 +74,9 @@ function SignIn({ token, about }: { token: string; about: PlanAbout }) {
         </div>
       </aside>
       <div aria-hidden className="plan-days max-md:hidden">
-        <Hours when={about}>{() => <div className="h-full bg-fill" />}</Hours>
+        <Hours when={about} isLow>
+          {() => <div className="h-full bg-fill" />}
+        </Hours>
       </div>
     </>
   );

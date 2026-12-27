@@ -7,6 +7,7 @@ import { DayOfWeek } from "../calendar/DayNumber";
 
 /** How high an hour is at least. */
 const HOUR = "[--hour:36px] md:[--hour:46px]";
+const LOW = "[--hour:24px]";
 const WEEK = 7;
 /** With more days than this on a phone, or than a week elsewhere, a day has its name below its number. */
 const ROOMY = 5;
@@ -46,11 +47,13 @@ type Props = {
   label?: string;
   ref?: Ref<HTMLDivElement>;
   onKeyDown?: (e: KeyboardEvent<HTMLDivElement>) => void;
+  /** With nothing to read in them, so that all of them are in sight. */
+  isLow?: boolean;
   children: (day: string) => ReactNode;
 };
 
 /** The days that are asked about beside each other, with their hours. On a narrow screen many of them scroll sideways. */
-export default function Hours({ when, label, ref, onKeyDown, children }: Props) {
+export default function Hours({ when, label, ref, onKeyDown, isLow, children }: Props) {
   const days = daysOf(when);
   const isRoomy = days.length <= (useIsMobile() ? ROOMY : WEEK);
   const { day_start: start, day_end: end } = when;
@@ -65,7 +68,7 @@ export default function Hours({ when, label, ref, onKeyDown, children }: Props) 
       ref={ref}
       role="group"
       aria-label={label}
-      className={`${HOUR} no-scrollbar relative h-full overflow-auto`}
+      className={`${isLow ? LOW : HOUR} no-scrollbar relative h-full overflow-auto`}
       onKeyDown={onKeyDown}
     >
       <div className="flex min-h-full pb-2 pr-[5px]">

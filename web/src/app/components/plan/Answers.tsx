@@ -145,37 +145,28 @@ export default function Answers({ token, plan, reload, onEdit }: Props) {
                 {isYours && " Try other dates."}
               </p>
             )}
+            {/* Those with everyone come first. */}
+            {best[0]?.missing.length === 0 && (
+              <p className="mb-2.5 text-muted">{whoIsMissing([])}</p>
+            )}
             <Rows>
               {best.map((time) => (
-                <li key={`${time.day}/${time.from}`} className="flex items-center gap-3">
+                <li key={`${time.day}/${time.from}`}>
                   <button
                     type="button"
                     aria-pressed={isSame(time)}
-                    className="min-w-0 flex-1 py-2.5 text-left"
+                    className="w-full rounded py-2.5 text-left text-14 font-medium text-muted hover:text-ink aria-pressed:font-bold aria-pressed:text-ink"
                     onClick={() => setPicked(time)}
                     onMouseEnter={() => setPointed(time)}
                     onMouseLeave={() => setPointed(undefined)}
                   >
-                    <b className="block text-15 font-semibold">
-                      {dayOf(time.day)}, {formatMinutes(time.from, time.to)}
-                    </b>
-                    <span className={time.missing.length === 0 ? "font-medium" : "text-muted"}>
-                      {whoIsMissing(time.missing)}
-                    </span>
+                    {dayOf(time.day)}, {formatMinutes(time.from, time.to)}
+                    {time.missing.length > 0 && (
+                      <span className="block text-13 font-normal text-muted">
+                        {whoIsMissing(time.missing)}
+                      </span>
+                    )}
                   </button>
-                  {isYours && (
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      aria-label={`Choose ${dayOf(time.day)}, ${formatMinutes(time.from, time.to)}`}
-                      onClick={() => {
-                        setPicked(time);
-                        setDialog({ choose: time });
-                      }}
-                    >
-                      Choose
-                    </Button>
-                  )}
                 </li>
               ))}
             </Rows>
