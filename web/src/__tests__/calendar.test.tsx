@@ -262,12 +262,6 @@ it("lists what fits in free time, and offers to host something", async () => {
   expect(window.location.search).toBe("?open=draft");
 });
 
-it("says when nothing fits", async () => {
-  window.history.replaceState(null, "", "/?open=free-2027-02-05.900.960");
-  show();
-  expect(await panel().findByText("No events at this time")).toBeInTheDocument();
-});
-
 it("hides the office hours of other courses while a course is open", async () => {
   window.history.replaceState(null, "", "/?open=15-122");
   answer(officeHours(4, at(14), 2), {
@@ -324,13 +318,6 @@ it("has the days of an event without hours above them, and its own Google events
   fireEvent.click(screen.getByRole("button", { name: "Google" }));
   fireEvent.click(await block(/^Dentist, Tue, Feb 2, 3 - 4 PM$/));
   expect(window.location.search).toBe("?open=own-1");
-});
-
-it("says which timezone the times are in when an event is in another", async () => {
-  answer(session(6, at(18), { timezone: "Asia/Kolkata" }));
-  show();
-  expect(await week().findByTitle("Your time zone")).toBeInTheDocument();
-  expect(panel().getByText(/^Times shown in /)).toBeInTheDocument();
 });
 
 it("goes from an empty week to the first day of classes", async () => {

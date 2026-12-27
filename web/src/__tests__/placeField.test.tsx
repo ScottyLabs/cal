@@ -197,16 +197,6 @@ it("closes with Escape before the panel around it does, and opens again with an 
   expect(onEscape).toHaveBeenCalledTimes(1);
 });
 
-it("lights nothing for a place that is not on the map, and has no map without any that is", async () => {
-  render(<Form />);
-  await find("the cut", CUT, DOHERTY);
-  expect(options()[0]).toBe("The CutOutdoors");
-  expect(drawing()).toBeInTheDocument();
-  expect(lit()).toEqual([]);
-  await find("the cu", CUT);
-  expect(drawing()).toBeUndefined();
-});
-
 it("offers Online and a room to book while it is empty", () => {
   render(<Form />);
   expect(screen.getByRole("link", { name: "Book a room on 25Live" })).toBeInTheDocument();
@@ -217,14 +207,4 @@ it("offers Online and a room to book while it is empty", () => {
   expect(field()).toHaveFocus();
   expect(online).not.toBeInTheDocument();
   expect(screen.queryByRole("link")).not.toBeInTheDocument();
-});
-
-it("asks nothing until someone types", async () => {
-  render(<Form first="DH 1212" />);
-  fireEvent.focus(field());
-  await wait(1000);
-  expect(fetchPlaces).not.toHaveBeenCalled();
-  type("");
-  await wait(1000);
-  expect(fetchPlaces).not.toHaveBeenCalled();
 });

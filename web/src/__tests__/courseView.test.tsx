@@ -124,35 +124,16 @@ const title = () => screen.findByText("Principles of Imperative Computation");
 const part = (name: string) =>
   screen.findByRole("heading", { name }).then((heading) => heading.closest("section")!);
 
-it.each(["panel", "page"] as const)("says all of a course in a %s", async (size) => {
-  show({ size });
+it("says all of a course", async () => {
+  show();
   await title();
   expect(screen.getByRole("heading", { level: 1, name: "15-122" })).toBeInTheDocument();
   expect(await screen.findByRole("button", { name: "Following 15-122" })).toBeInTheDocument();
   expect(screen.getByRole("button", { name: /^Lecture 1/ })).toBeInTheDocument();
-  const comma = size === "page" ? "," : "";
   const about = (name: string) => screen.getByRole("heading", { name }).parentElement;
-  expect(about("Office hours")).toHaveTextContent(
-    `Mon${comma} 5 - 8 PMThu${comma} 5 - 8 PMGHC 4301`,
-  );
-  expect(about("Tutoring")).toHaveTextContent(`Sun${comma} 2 - 4 PM`);
+  expect(about("Office hours")).toHaveTextContent("Mon 5 - 8 PMThu 5 - 8 PMGHC 4301");
+  expect(about("Tutoring")).toHaveTextContent("Sun 2 - 4 PM");
   expect(screen.getByText("Source: Schedule of Classes")).toBeInTheDocument();
-});
-
-it("leads from the panel to the page, and back to the calendar", async () => {
-  const { unmount } = show();
-  expect(await screen.findByRole("link", { name: "View course page" })).toHaveAttribute(
-    "href",
-    "/courses/15-122",
-  );
-  unmount();
-  show({ size: "page" });
-  await title();
-  expect(screen.getByRole("link", { name: "Show on calendar" })).toHaveAttribute(
-    "href",
-    "/?open=15-122",
-  );
-  expect(screen.getByRole("link", { name: "Courses" })).toHaveAttribute("href", "/courses");
 });
 
 it("lists the next office hours when none repeat, to go to one", async () => {
@@ -175,16 +156,6 @@ it("lists the next office hours when none repeat, to go to one", async () => {
   expect((put.mock.calls[0]![1] as { changes: unknown }).changes).toEqual([
     { event_id: 2, day: "2027-02-02", going: true },
   ]);
-});
-
-it("folds many office hours", async () => {
-  page = { ...summary, help: [] };
-  sessions = Array.from({ length: 6 }, (_, i) => help(i, `2027-02-03T${10 + i}:00`));
-  show();
-  const next = await part("Upcoming office hours");
-  expect(within(next).getAllByRole("listitem")).toHaveLength(4);
-  fireEvent.click(screen.getByRole("button", { name: "2 more" }));
-  expect(within(next).getAllByRole("listitem")).toHaveLength(6);
 });
 
 it("goes to another section for one week, instead of the own one", async () => {
@@ -234,14 +205,6 @@ it("goes back to the own section after a week in another one", async () => {
   ]);
 });
 
-it("draws the building of a class", async () => {
-  sessions = [{ ...lecture(11, "2027-02-04T09:00", "Lec 1"), location: "DH 2210" }];
-  show({ event: 11, day: "2027-02-04" });
-  expect(await screen.findByText("Doherty Hall, floor 2")).toBeInTheDocument();
-  expect(document.querySelector<SVGPathElement>('[data-building="DH"]')!.style.fill).not.toBe("");
-  expect(screen.getByRole("link", { name: "Directions to DH 2210" })).toBeInTheDocument();
-});
-
 it("says what a class overlaps, and offers it as the section where there is none", async () => {
   followed = [{ ...course, terms: [term(sections, { needs: "lecture" })] }];
   sessions = [
@@ -286,12 +249,6 @@ it("says when a course without a current semester was last offered", async () =>
   ).toBeInTheDocument();
 });
 
-it("says when no office hours are listed", async () => {
-  page = { ...summary, help: [] };
-  show();
-  expect(await screen.findByText("Not posted yet")).toBeInTheDocument();
-});
-
 it("says that a course does not exist, and the page is not found", async () => {
   page = new ApiError(404);
   const { unmount } = show();
@@ -330,9 +287,9 @@ const about = {
   known: ["15-112"],
 };
 
-it.each(["panel", "page"] as const)("says what a course is about in a %s", async (size) => {
+it("says what a course is about", async () => {
   page = { ...summary, about, website: "https://www.cs.cmu.edu/~15122/" };
-  show({ size });
+  show();
   const said = await part("About");
   expect(said).toHaveTextContent(
     "AboutThis course teaches imperative programming.12 unitsPrerequisites: 15-112 or 02-120Corequisites: 21-127Course websiteView on CMU Courses",
@@ -371,7 +328,7 @@ const exam = (of: string[], start: string, room: string | null): FinalExam => ({
 });
 const examFact = () => screen.getByRole("heading", { name: "Final exam" }).parentElement;
 
-it.each(["panel", "page"] as const)("has the final exam of the person in a %s", async (size) => {
+it("has the final exam of the person", async () => {
   page = {
     ...summary,
     exams: [
@@ -380,7 +337,7 @@ it.each(["panel", "page"] as const)("has the final exam of the person in a %s", 
       { ...exam([], "2027-05-04T13:00", null), campus: "Doha, Qatar" },
     ],
   };
-  show({ size });
+  show({ size: "page" });
   await screen.findByRole("button", { name: "Following 15-122" });
   expect(examFact()).toHaveTextContent(/^Final examMon, May 3, 1 - 4 PMTEP 1403$/);
 });

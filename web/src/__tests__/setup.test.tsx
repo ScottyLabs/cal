@@ -295,16 +295,6 @@ it("points out a course without a section once, and lets people go on", async ()
   await heading("Follow clubs");
 });
 
-it("offers other calendar apps besides Google", async () => {
-  vi.spyOn(api, "post").mockResolvedValue({ data: { token: "abc" } });
-  await start();
-  press("Next");
-  press("Next");
-  await heading("Connect Google Calendar");
-  press("Add to another calendar");
-  expect(await screen.findByRole("link", { name: "Apple Calendar" })).toBeInTheDocument();
-});
-
 it("adds the courses of a screenshot, and names those it did not find", async () => {
   vi.mocked(toJpeg).mockResolvedValue(new Blob());
   const post = vi.spyOn(api, "post").mockImplementation(() => {

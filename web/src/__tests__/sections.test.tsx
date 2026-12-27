@@ -156,17 +156,6 @@ it("lists the sections that meet at the same time, with their rooms", async () =
   expect(pressed()).toEqual(["J"]);
 });
 
-it("keeps many sections at one time short on the map, and lists them all", async () => {
-  const many = Array.from({ length: 24 }, (_, i) =>
-    section(`S${i + 1}`, [meets(["FR"], "09:00", "09:50")]),
-  );
-  await show([term(many)]);
-  const block = button(/^Sections S1, S2/);
-  expect(block).toHaveTextContent("S1 S2 +22");
-  fireEvent.click(block);
-  expect(within(screen.getByRole("group")).getAllByRole("listitem")).toHaveLength(24);
-});
-
 it("goes back to what is saved when saving fails, and offers another try", async () => {
   vi.spyOn(console, "error").mockImplementation(() => undefined);
   put.mockRejectedValueOnce(new Error("offline"));

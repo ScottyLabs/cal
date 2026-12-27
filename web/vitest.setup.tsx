@@ -10,6 +10,32 @@ if (jsdom) {
   Object.defineProperty(globalThis, "localStorage", { value: jsdom.window.localStorage });
 }
 
+// To find something by its role, Testing Library asks for the styles of every element, which jsdom works out anew each time. That was half the time of these tests. There are no stylesheets here, so its tag and its own style say all of it.
+if (jsdom) {
+  const compute = window.getComputedStyle.bind(window);
+  const displays = new Map<string, string>();
+  const none = { getPropertyValue: () => "" };
+  const styleOf = ({ style, tagName, hidden }: HTMLElement) => {
+    const kind = `${tagName} ${hidden}`;
+    if (!displays.has(kind)) {
+      const plain = document.createElement(tagName);
+      plain.hidden = hidden;
+      document.body.append(plain);
+      displays.set(kind, compute(plain).display);
+      plain.remove();
+    }
+    const own: Record<string, string> = {
+      display: style.display || displays.get(kind)!,
+      visibility: style.visibility || "visible",
+      opacity: style.opacity || "1",
+    };
+    const getPropertyValue = (name: string) => own[name] ?? style.getPropertyValue(name);
+    return { ...own, getPropertyValue };
+  };
+  window.getComputedStyle = ((element: HTMLElement, pseudo?: string) =>
+    pseudo ? none : styleOf(element)) as typeof window.getComputedStyle;
+}
+
 // Testing Library only unmounts automatically when vitest globals are enabled.
 afterEach(() => {
   cleanup();

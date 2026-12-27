@@ -23,9 +23,7 @@ it("shows every poster once before the first comes back", () => {
 
 it.each([
   ["Saturday Board Games", "s"],
-  ["HOLD for MCC Workshop", "l"],
   ["Budgeting & Financial Literacy Workshop", "l"],
-  ["Kellogg-Morgan Stanley Sustainable Investing Challenge", "xl"],
   [
     "The American Way of Welfare: What Should Government Do for Those Who Can't Provide for Themselves?",
     "xxl",

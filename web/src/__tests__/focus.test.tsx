@@ -77,7 +77,7 @@ it("counts what is still on until the morning", () => {
 });
 
 describe("the screen", () => {
-  const show = async (time: string, sessions: Session[] = [lecture, games]) => {
+  const show = async (time: string, sessions = [lecture, games], text = "15-122") => {
     vi.useFakeTimers({ now: at(time), toFake: ["Date"] });
     vi.mocked(fetchSessions).mockResolvedValue(sessions);
     render(
@@ -85,7 +85,7 @@ describe("the screen", () => {
         <FocusPage />
       </Providers>,
     );
-    return screen.findByText(sessions.length > 0 ? "15-122" : "Free all day");
+    return screen.findByText(text);
   };
   beforeEach(() => vi.mocked(fetchSessions).mockReset());
   afterEach(() => void vi.useRealTimers());
@@ -102,8 +102,7 @@ describe("the screen", () => {
   });
 
   it("says that it is time to go ten minutes before, and not during something else", async () => {
-    await show("09:52", [lecture]).catch(() => undefined);
-    expect(await screen.findByText("8 min")).toBeInTheDocument();
+    await show("09:52", [lecture], "8 min");
     cleanup();
     const before = session(8, `${DAY}T09:00`, { going: true, host: "21-241 Matrices" });
     await show("09:52", [before, lecture]);
@@ -112,7 +111,7 @@ describe("the screen", () => {
   });
 
   it("is a poster on a day with nothing on it, and closes with Escape", async () => {
-    await show("12:00", []);
+    await show("12:00", [], "Free all day");
     fireEvent.keyDown(document, { key: "Escape" });
     expect(useRouter().push).toHaveBeenCalledWith("/");
   });

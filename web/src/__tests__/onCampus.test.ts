@@ -193,12 +193,17 @@ describe("the buildings", () => {
     ]);
   });
 
-  it.each(Object.keys(MAP))("have room on the map: %s", (code) => {
-    const { x, y, width, height } = boxOf(code);
-    expect(x).toBeGreaterThan(CAMPUS.x);
-    expect(y).toBeGreaterThan(CAMPUS.y);
-    expect(x + width).toBeLessThan(CAMPUS.x + CAMPUS.width);
-    expect(y + height).toBeLessThan(CAMPUS.y + CAMPUS.height);
+  it("all have room on the map", () => {
+    const outside = Object.keys(MAP).filter((code) => {
+      const { x, y, width, height } = boxOf(code);
+      return (
+        x <= CAMPUS.x ||
+        y <= CAMPUS.y ||
+        x + width >= CAMPUS.x + CAMPUS.width ||
+        y + height >= CAMPUS.y + CAMPUS.height
+      );
+    });
+    expect(outside).toEqual([]);
   });
 });
 

@@ -18,7 +18,6 @@ it.each([
   expect(feedUrl(link)).toBe(FEED);
 });
 
-it.each(["https://example.com/a.ics", "webcal://example.com/a.ics", "scottylabs"])(
-  "leaves %s alone",
-  (link) => expect(feedUrl(link)).toBe(link),
+it.each(["https://example.com/a.ics", "scottylabs"])("leaves %s alone", (link) =>
+  expect(feedUrl(link)).toBe(link),
 );

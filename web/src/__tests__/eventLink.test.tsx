@@ -62,6 +62,8 @@ it.each(["Board Games", "Robotics", "ReadMe Pitch", "Taste of Pittsburgh: dumpli
     expect(response.headers.get("content-type")).toBe("image/png");
     expect((await response.arrayBuffer()).byteLength).toBeGreaterThan(5000);
   },
+  // The first one loads the font and what draws it.
+  30_000,
 );
 
 it("a class or something that is not an event has no poster", async () => {

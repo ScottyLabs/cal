@@ -1,5 +1,5 @@
-import { beforeEach, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { beforeEach, expect, it, onTestFinished, vi } from "vitest";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { ApiError } from "../app/utils/api/api";
 import ModalEventLink from "../app/components/ModalEventLink";
 import { getImport, linkCalendar, previewCalendar } from "../app/utils/api/linkedCalendars";
@@ -50,9 +50,17 @@ it("shows what a calendar holds, imports it, and says how many events came in", 
   expect(screen.getByText("2 events older than a year will be skipped.")).toBeInTheDocument();
   expect(screen.getByText("1 event can't be imported.")).toBeInTheDocument();
   expect(linkCalendar).not.toHaveBeenCalled();
+  vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+  onTestFinished(() => void vi.useRealTimers());
   fireEvent.click(screen.getByRole("button", { name: "Import 12 events" }));
+  await waitFor(() => expect(linkCalendar).toHaveBeenCalled());
+  // It asks every second.
+  for (const status of ["syncing", "ok"]) {
+    expect(screen.queryByText(/added to/), status).not.toBeInTheDocument();
+    await act(() => vi.advanceTimersByTimeAsync(1000));
+  }
 
-  expect(await screen.findByText(/^12 events added to/, {}, { timeout: 4000 })).toBeInTheDocument();
+  expect(screen.getByText(/^12 events added to/)).toBeInTheDocument();
   expect(linkCalendar).toHaveBeenCalledWith(2, { url: LINK, category_id: 5 });
   expect(getImport).toHaveBeenCalledWith(2, 3);
 });

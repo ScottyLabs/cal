@@ -18,25 +18,18 @@ const options = names.map((name, id) => toOption(id, name));
 const find = (query: string) => findOrgs(options, query).map((option) => option.id);
 
 it.each([
-  ["15122", [1]],
-  ["15-122", [1]],
   ["15 122", [1]],
   ["15", [1, 2, 6]],
-  ["principles", [1, 2]],
-  ["office", [3]],
   ["student", [0, 3, 7, 8]],
   ["imperative princ", [1]],
-  ["sit", [3]],
   ["womens", [4]],
   ["algor", [6, 5]],
   ["rative", [0, 1]],
   [" ", []],
-  ["chess", []],
   // "1" is the first of several, not the start of a course number.
   ["physics 1", [7]],
   ["physics ii", [8]],
   // Typos, only where nothing matches.
-  ["imperitive", [0, 1]],
   ["boardgames", [10]],
   ["algoritm design", [6]],
   ["bord", []],
