@@ -56,9 +56,8 @@ export default function PrivacyPage() {
         <p>
           We email you when you sign up for an event, when an event you're going to is moved or
           canceled, when its hosts send a message, and when a time is chosen for an event you
-          responded to. We also email you about requests to manage a page and invites to co-host.
-          Hosts get the number of sign-ups the evening before, and can turn that off. Reminders are
-          off until you turn them on.
+          responded to. Hosts also get the number of people coming, and can turn that off. Reminders
+          are off until you turn them on.
         </p>
       </Part>
       <Part title="Files you upload">

@@ -242,7 +242,6 @@ Any event can be printed: its poster on a full page, with a QR code that leads t
 
 - `updates` has one row for each person and change, written in the same transaction, whether email is on or not. It only has what they knew before, such as the old time. What is true now is read when it is shown (`api/app/models/update.py`), so a change that was taken back, a request that anyone answered and an event that is over are gone by themselves.
 - When a club is deleted or a linked calendar is removed, everyone who goes to its events gets one update for all of them. With more than 5 events, nobody is told when a calendar is removed or a site admin deletes the club, because something else often takes its place. Nobody is told either when the next import brings the club back.
-- What was seen is deleted after 30 days, in the daily job `later-dates`.
 - Who hears of what is decided in `services/updates.py`. A row that nobody saw or got as an email still changes with its event. After that, the next change is another row.
 - Email is one way to deliver it: the letter is written when it is sent, and not at all for what was seen in the app. Rows from before email was on are never sent.
 - A visit begins when the app is opened, or looked at again after ten minutes. What was seen in it stays until the next one, in every tab that has it open.

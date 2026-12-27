@@ -6,7 +6,7 @@ from collections.abc import Iterable
 from datetime import date, datetime, timedelta, timezone
 from typing import Any, NamedTuple
 
-from sqlalchemy import delete, func, select, tuple_
+from sqlalchemy import func, select, tuple_
 from sqlalchemy.orm import Session
 
 from app.models.event_occurrence import Changes, Move
@@ -43,8 +43,6 @@ log = logging.getLogger(__name__)
 HOLD = timedelta(minutes=5)
 # An import that changes more events than this has probably read something wrong.
 MOST_TOLD = 5
-# So long after they were seen, updates are deleted. A tab can stay open for days, and still shows them.
-KEPT = timedelta(days=30)
 
 
 def _add(
@@ -421,10 +419,6 @@ def tell_guests(
         start_datetime=shown.start_datetime,
         facts=facts,
     )
-
-
-def forget_seen(db: Session) -> None:
-    db.execute(delete(Update).where(Update.seen_at < datetime.now(timezone.utc) - KEPT))
 
 
 # ---- Requests

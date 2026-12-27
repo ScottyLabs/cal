@@ -16,7 +16,6 @@ from sqlalchemy.orm import Session
 from app.models.event_occurrence import extend_occurrences
 from app.models.models import AgentRun
 from app.services.db import get_session
-from app.services.updates import forget_seen
 from app.utils.date import today
 from scraper import (
     academic_dates,
@@ -57,12 +56,6 @@ class Job(NamedTuple):
     every: timedelta = EVERY
 
 
-def _tidy(db: Session) -> None:
-    # The dates of events that repeat for longer than the dates we have.
-    extend_occurrences(db)
-    forget_seen(db)
-
-
 JOBS = {
     job.name: job
     for job in (
@@ -94,8 +87,8 @@ JOBS = {
             every=timedelta(weeks=1),
         ),
         Job("campus", campus.read, campus.save, every=timedelta(weeks=1)),
-        # Not a site, but what our own data needs every day.
-        Job("later-dates", lambda today: None, lambda db, *_: _tidy(db)),
+        # Not a site: the dates of events that repeat for longer than the dates we have.
+        Job("later-dates", lambda today: None, lambda db, *_: extend_occurrences(db)),
     )
 }
 
