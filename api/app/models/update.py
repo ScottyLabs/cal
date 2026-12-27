@@ -145,7 +145,7 @@ def load_news(db: Session, *which) -> list[News]:
     return [news for news, role in found.values() if _is_true(news, role)]
 
 
-def load_open_claims(db: Session) -> list[News]:
+def load_open_claims(db: Session, reader: User) -> list[News]:
     """The requests that only a site admin can answer: to add a club, or to run a host without an admin of its own. We only know who is a site admin while they are here, so there are no Updates for them."""
     with_admin = managed_org_ids().where(Admin.role == "admin")
     rows = db.execute(
@@ -158,7 +158,8 @@ def load_open_claims(db: Session) -> list[News]:
             or_(Claim.org_id.is_(None), Claim.org_id.not_in(with_admin)),
         )
     )
-    return [News(Update(kind="claim", facts={}), None, None, *row) for row in rows]
+    asks = Update(kind="claim", facts={})
+    return [News(asks, None, None, *row, reader) for row in rows]
 
 
 def _change_to_dict(news: News) -> dict[str, Any]:

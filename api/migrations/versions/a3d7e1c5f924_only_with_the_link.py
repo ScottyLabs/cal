@@ -1,7 +1,7 @@
 """The key in the link of an event that is not listed, whom a request to host is for, and what counts for a limit.
 
 Revision ID: a3d7e1c5f924
-Revises: f2d5b9c3e687
+Revises: b5f1c8e3a746
 
 """
 
@@ -11,7 +11,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "a3d7e1c5f924"
-down_revision: Union[str, Sequence[str], None] = "f2d5b9c3e687"
+down_revision: Union[str, Sequence[str], None] = "b5f1c8e3a746"
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
