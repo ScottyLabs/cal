@@ -18,7 +18,7 @@ import {
   weeksOf,
 } from "../../utils/courseWeek";
 import { addDays, dayKey, fromKey, startOfWeek } from "../../utils/days";
-import { haveLectures, sectionName, semesterName, weekWith } from "../../utils/sections";
+import { haveLectures, sectionName, semesterName, timeTba, weekWith } from "../../utils/sections";
 import { belongsTo, startOf } from "../../utils/session";
 import type { CourseTerm, HelpHours } from "../../utils/types";
 import Button from "../ui/Button";
@@ -138,6 +138,10 @@ function Week({ orgId, semester, week, size, name, help, canLeave }: WeekProps) 
   const helpHere = (help ?? []).filter(({ timezone }) => timezone === week.timezone);
   const isOfficeHours = helpKinds(helpHere).every(({ label }) => label === "Office hours");
   const choices = week.kinds.filter(({ isChoice }) => isChoice);
+  // They have no place in the week above.
+  const untimed = choices.flatMap(({ sections }) =>
+    sections.filter(({ meetings }) => meetings.length === 0),
+  );
   const isOpen =
     isSignedIn &&
     choices.some(({ sections }) => !sections.some((section) => chosen.includes(section.name)));
@@ -237,6 +241,24 @@ function Week({ orgId, semester, week, size, name, help, canLeave }: WeekProps) 
           </div>
         </div>
         <div className={isPage ? "host-aside" : "mt-3.5 grid gap-0.5"}>
+          {untimed.map((section) => {
+            const label = `${sectionName(section.name, haveLectures(all))}${timeTba(section)}`;
+            const isYours = chosen.includes(section.name);
+            return (
+              <p key={section.name} className="flex items-center justify-between gap-3 py-1">
+                {label}
+                <Button
+                  variant={isYours ? "quiet" : "outline"}
+                  size="sm"
+                  aria-pressed={isYours}
+                  aria-label={`${isYours ? "Your section" : "Choose"}: ${label}`}
+                  onClick={() => !isYours && pick(section.name)}
+                >
+                  {isYours ? "Yours" : "Choose"}
+                </Button>
+              </p>
+            );
+          })}
           {week.kinds.map((kind) => (
             <KindFact
               key={kind.name}

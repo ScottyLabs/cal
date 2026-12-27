@@ -16,7 +16,7 @@ from zoneinfo import ZoneInfo
 from sqlalchemy import func, select
 from sqlalchemy.orm import selectinload
 
-from app.models.models import Event, RecurrenceRule, Schedule
+from app.models.models import Course, Event, RecurrenceRule, Schedule
 
 # Every class section from the Schedule of Classes carries this source_url, and nothing else does.
 SOC_SOURCE_URL = "https://enr-apps.as.cmu.edu/open/SOC/SOCServlet/completeSchedule"
@@ -27,7 +27,13 @@ DAYS = ("SU", "MO", "TU", "WE", "TH", "FR", "SA")
 @dataclass
 class Section:
     name: str
+    # None when its time is not known yet. It then runs as long as `like`, another one on its campus.
     events: list[Event] = field(default_factory=list)
+    like: "Section | None" = None
+
+    @property
+    def _dated(self) -> list[Event]:
+        return self.like.events if self.like else self.events
 
     @property
     def is_lecture(self) -> bool:
@@ -35,13 +41,13 @@ class Section:
 
     @property
     def location(self) -> str:
-        return self.events[0].location
+        return self._dated[0].location
 
     @property
     def ends_at(self) -> datetime:
         return max(
             end
-            for event in self.events
+            for event in self._dated
             for end in (
                 event.end_datetime,
                 *(rule.until for rule in event.recurrence_rules if rule.until),
@@ -49,8 +55,8 @@ class Section:
         )
 
     def to_dict(self, with_rooms: bool) -> dict:
-        tz = ZoneInfo(self.events[0].event_timezone)
-        starts_at = min(event.start_datetime for event in self.events)
+        tz = ZoneInfo(self._dated[0].event_timezone)
+        starts_at = min(event.start_datetime for event in self._dated)
         return {
             "name": self.name,
             "is_lecture": self.is_lecture,
@@ -110,12 +116,25 @@ def section_of(title: str) -> str:
     return title.split(" ", 1)[-1]
 
 
-def group_sections(events: Iterable[Event]) -> Terms:
-    """The sections of one course by semester, soonest first. `events`: from class_events."""
+def untimed_sections(db, org_ids) -> dict[int, dict]:
+    """{org id: the sections of a course whose time is not known yet}"""
+    rows = db.query(Course.org_id, Course.untimed).filter(
+        Course.org_id.in_(org_ids), Course.untimed.isnot(None)
+    )
+    return dict(rows.tuples())
+
+
+def group_sections(events: Iterable[Event], untimed: dict | None = None) -> Terms:
+    """The sections of one course by semester, soonest first. `events`: from class_events, `untimed`: from untimed_sections. Without those, someone could be put in the only section that has a time."""
     terms: dict[str, dict[str, Section]] = defaultdict(dict)
     for event in events:
         name = section_of(event.title)
         terms[event.semester].setdefault(name, Section(name)).events.append(event)
+    for semester, sections in terms.items():
+        for name, campus in (untimed or {}).get(semester, {}).items():
+            like = next((s for s in sections.values() if s.location == campus), None)
+            if like and name not in sections:
+                sections[name] = Section(name, like=like.like or like)
     return {
         semester: sorted(
             sections.values(), key=lambda s: (not s.is_lecture, len(s.name), s.name)
@@ -224,10 +243,11 @@ def schedule_sections(db, schedule: Schedule) -> tuple[set[int], dict[int, list]
     for event in class_events(db, by_org):
         by_org[event.org_id].append(event)
 
+    untimed = untimed_sections(db, by_org)
     chosen_ids = set()
     terms_by_org = {}
     for link in schedule.schedule_orgs:
-        terms = group_sections(by_org[link.org_id])
+        terms = group_sections(by_org[link.org_id], untimed.get(link.org_id))
         choices = resolve_choices(terms, link.sections)
         chosen_ids.update(
             event.id

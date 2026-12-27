@@ -439,7 +439,7 @@ def course(number: str):
         .order_by(Event.start_datetime, Event.id)
         .all()
     )
-    terms = group_sections(events)
+    terms = group_sections(events, course.untimed)
     current = {
         semester: sections
         for semester, sections in terms.items()

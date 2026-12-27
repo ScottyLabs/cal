@@ -38,6 +38,12 @@ export default function KindFact({ size, kind, week, chosen, overlaps }: Props) 
               {room && <span className="block text-faint">{room}</span>}
             </p>
           ))}
+          {section.meetings.length === 0 && (
+            <p>
+              {!isPage && <b className="font-semibold">{section.name}, </b>}
+              Time TBA
+            </p>
+          )}
           {datesOf(section, week) && <p className="text-faint">{datesOf(section, week)}</p>}
           {numbers.length > 0 && <p className="text-now">Overlaps {numbers.join(", ")}</p>}
         </>

@@ -15,6 +15,7 @@ from app.models.schedule_sections import (
     class_events,
     current_semester,
     group_sections,
+    untimed_sections,
 )
 from app.services import ai
 
@@ -112,11 +113,16 @@ def add(db, schedule: Schedule, seen: Seen) -> dict[str, list[str]]:
             Course.course_number.in_(seen.courses)
         )
     }
+    untimed = untimed_sections(db, org_ids.values())
     added = []
     for number, labels in seen.courses.items():
         org_id = org_ids.get(number)
         sections = (
-            group_sections(class_events(db, [org_id])).get(semester) if org_id else None
+            group_sections(class_events(db, [org_id]), untimed.get(org_id)).get(
+                semester
+            )
+            if org_id
+            else None
         )
         if not org_id or not sections:
             continue

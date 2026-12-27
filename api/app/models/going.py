@@ -44,6 +44,7 @@ from app.models.schedule_sections import (
     pick_section,
     schedule_sections,
     section_of,
+    untimed_sections,
 )
 
 
@@ -358,7 +359,8 @@ def choose_section(
     db: Session, schedule: Schedule, org_id: int, semester: str, name: str | None
 ) -> list[str]:
     """Shows one section of a course in one semester, adding the course if needed. None: the course is not taken then."""
-    sections = group_sections(class_events(db, [org_id])).get(semester)
+    untimed = untimed_sections(db, [org_id]).get(org_id)
+    sections = group_sections(class_events(db, [org_id]), untimed).get(semester)
     if not sections:
         raise LookupError("Course is not offered that semester")
     if name is not None and name not in {section.name for section in sections}:

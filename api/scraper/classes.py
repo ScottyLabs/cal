@@ -50,15 +50,15 @@ _SEMESTER = re.compile(r"Semester:\s*(\w+)\s+20(\d\d)")
 
 
 class Section(NamedTuple):
-    """A row of the page. A section that meets at several times has several."""
+    """A row of the page. A section that meets at several times has several. One whose time is not known yet has none."""
 
     semester: str
     course: str  # "15122"
     name: str
     section: str  # "Lec 1", "A"
     days: str  # "TR"
-    start: time
-    end: time
+    start: time | None
+    end: time | None
     campus: str
 
 
@@ -108,8 +108,9 @@ def parse(html: str, semester: str) -> list[Section]:
                 name = f"{title} {cells[1]}"
             section = cells[3] or section
             days, start, end = cells[4:7]
-            if not course.isdigit() or days == "TBA" or not start:
+            if not course.isdigit():
                 continue
+            is_known = days != "TBA" and bool(start)
             campus = cells[7] if len(cells) > 7 else "TBA"
             sections.append(
                 Section(
@@ -117,15 +118,25 @@ def parse(html: str, semester: str) -> list[Section]:
                     course,
                     name,
                     section,
-                    days,
-                    parse_time(start),
-                    parse_time(end),
+                    days if is_known else "",
+                    parse_time(start) if is_known else None,
+                    parse_time(end) if is_known else None,
                     campus,
                 )
             )
-    if not sections:
+    timed = [section for section in sections if section.start]
+    if not timed:
         raise RuntimeError(f"There are no classes on the page of {semester}")
-    return sections
+    # A course without any time, such as a thesis, has nothing for a calendar.
+    offered = {section.course for section in timed}
+    known = {(section.course, section.section) for section in timed}
+    return [
+        section
+        for section in sections
+        if section.start
+        or section.course in offered
+        and (section.course, section.section) not in known
+    ]
 
 
 def parse_time(text: str) -> time:
@@ -155,7 +166,12 @@ def save(db: Session, run: AgentRun, sections: list[Section]) -> None:
 def save_courses(db: Session, sections: list[Section]) -> dict[str, int]:
     """{course number: org id}. A course with a new title keeps its org, and so its followers."""
     names, semesters = {}, defaultdict(set)
+    # Also empty, so that a section leaves it once its time is known.
+    untimed = defaultdict(lambda: defaultdict(dict))
     for section in sections:
+        without = untimed[section.course][section.semester]
+        if not section.start:
+            without[section.section] = section.campus
         if section.semester not in semesters[section.course]:
             names[section.course] = section.name
             semesters[section.course].add(section.semester)
@@ -189,6 +205,10 @@ def save_courses(db: Session, sections: list[Section]) -> dict[str, int]:
         if org.id not in managed:
             org.description = name
         course.course_name = name
+        now = {**(course.untimed or {}), **untimed[number]}
+        course.untimed = {
+            term: labels for term, labels in now.items() if labels
+        } or None
         course.semesters = sorted({*(course.semesters or ()), *semesters[number]})
     db.flush()
     return {number: courses[number].org_id for number in names}
@@ -200,6 +220,8 @@ def build(
     """An event for each time at which a section meets."""
     meetings = defaultdict(list)
     for s in sections:
+        if not s.start:
+            continue
         meetings[s.course, s.section, s.semester, s.start, s.end, s.campus].append(s)
     with_lecture = {(s.course, s.campus) for s in sections if is_lecture(s.section)}
 

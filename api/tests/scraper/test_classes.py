@@ -62,6 +62,8 @@ def test_the_sections_of_a_course():
         *("Lec", "A", "B", "C", "D", "E")
     ]
     assert all(s.course.isdigit() and s.days != "TBA" for s in sections)
+    # Only without a time, so there is nothing for a calendar.
+    assert "48051" not in {s.course for s in sections}
 
 
 def test_a_row_without_a_name_belongs_to_the_one_above():
@@ -262,6 +264,35 @@ def save(db, agent_run):
         return {event.title: event for event in db.query(Event)}
 
     return save
+
+
+def test_a_section_without_a_time_is_remembered_until_it_has_one(db, save):
+    unknown = section("B")._replace(days="", start=None, end=None)
+    assert set(save(section("A"), unknown)) == {"15122 A"}
+    course = db.query(Course).one()
+    assert course.untimed == {"Spring_27": {"B": PITTSBURGH}}
+
+    assert set(save(section("A"), section("B", days="F"))) == {"15122 A", "15122 B"}
+    assert course.untimed is None
+
+
+def test_a_row_without_a_time_is_read_only_beside_one_with_a_time():
+    def row(number, name, label, *times):
+        cells = [number, name, "9.0", label, *times, PITTSBURGH]
+        return "<tr>" + "".join(f"<td>{cell}</td>" for cell in cells) + "</tr>"
+
+    html = (
+        HEADER
+        + '<table border="0"><tr><td><b>Course</b></td></tr>'
+        + row("11485", "Deep Learning", "A", "F", "08:00AM", "09:20AM")
+        + row("", "", "B", "TBA", "", "")
+        + row("99500", "Thesis", "A", "TBA", "", "")
+        + "</table>"
+    )
+    found = [
+        (s.course, s.section, s.days, s.start is None) for s in parse(html, "Fall_26")
+    ]
+    assert found == [("11485", "A", "F", False), ("11485", "B", "", True)]
 
 
 def written(logs):

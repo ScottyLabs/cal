@@ -145,6 +145,8 @@ class Course(Base):
         primary_key=True,
     )
     course_number: Mapped[str] = mapped_column(Text)
+    # Sections whose time is not known yet, with their campus: {"Spring_27": {"B": "Pittsburgh, Pennsylvania"}}
+    untimed: Mapped[Optional[dict]] = mapped_column(JSONB(none_as_null=True))
     course_name: Mapped[str] = mapped_column(Text)
     org_id: Mapped[int] = mapped_column(BigInteger)
     semesters: Mapped[Optional[list]] = mapped_column(ARRAY(Text()))

@@ -19,6 +19,7 @@ from app.models.schedule_sections import (
     SOC_SOURCE_URL,
     group_sections,
     resolve_choices,
+    untimed_sections,
 )
 from app.utils.date import DEFAULT_TZ
 
@@ -62,7 +63,11 @@ def _class_ids(db: Session, schedules: dict[int, Schedule]) -> dict[int, set[int
         .order_by(Event.start_datetime, Event.id)
     ):
         events[event.org_id].append(event)
-    terms = {org_id: group_sections(of_org) for org_id, of_org in events.items()}
+    untimed = untimed_sections(db, events)
+    terms = {
+        org_id: group_sections(of_org, untimed.get(org_id))
+        for org_id, of_org in events.items()
+    }
 
     in_schedule = defaultdict(set)
     for link in links:
