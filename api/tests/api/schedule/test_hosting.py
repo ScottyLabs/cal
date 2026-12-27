@@ -307,6 +307,7 @@ def test_only_the_people_who_run_the_host_see_who_signed_up(api, hosted, go, wor
     guests = api("GET", f"/events/{event_id}/guests", BOB).json
     assert guests == {
         "day": (TODAY + timedelta(days=1)).isoformat(),
+        "has_email": False,
         "guests": [{"name": "alice", "email": ALICE["email"], "waiting": False}],
     }
 
@@ -421,6 +422,7 @@ def test_anyone_can_read_a_page_and_it_says_only_this(hosted, page, world):
         "end": (start + timedelta(hours=1)).isoformat(),
         "location": "Tepper 1300",
         "moved_from": None,
+        "moved_message": None,
     }
 
     body = page(event_id)

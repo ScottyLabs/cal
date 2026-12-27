@@ -29,8 +29,8 @@ The app draws time well. This stage lets it draw **place**, lets a host run a wh
 | 1 | Place | Built |  |
 | 2 | Campus map | Built |  |
 | 3 | Sign-ups | Built |  |
-| 4 | Changing one date, canceling | Designed |  |
-| 5 | Email | Designed | the `sl-cal` group, see below |
+| 4 | Changing one date, canceling | Built |  |
+| 5 | Email | Built, waits for its settings | the `sl-cal` group, see below |
 | 6 | A club's page, run in place | Designed |  |
 | 7 | Courses: finals and what it is about | Designed | the exam schedule, by March 1 |
 | 8 | Weekly email | Designed | 5, and a yes from devops |
@@ -114,7 +114,9 @@ In this order. 3 and 4 come before email because they decide what there is to sa
 **How**
 
 - One date: `event_overrides` and `recurrence_exdates`, which imports already use. Later dates: end the series the day before and start another one with the same people going.
-- `cancellations` gets a `day`, and a `message`.
+- `cancellations` gets a `message`. It has a row for each date and person.
+- `events.follows_id` says which series goes on with which, so that a link from before still leads to its date.
+- An import that moves or cancels more than 5 events that people go to tells nobody, because it has probably read something wrong.
 - An event from TartanConnect or a linked calendar keeps its rule: after a change here it no longer updates from there, and the form says so.
 
 ## 5. Email
@@ -128,15 +130,15 @@ In this order. 3 and 4 come before email because they decide what there is to sa
 | You're signed up, or on the waitlist | the guest | no, they asked for it |
 | You're in | the next on the waitlist | no |
 | It moved, or it's canceled, with the message of the host | everyone going | no |
-| A message to guests | everyone signed up | per event |
+| A message to guests | everyone signed up | not yet. At most 3 a day for each event |
 | Your request to manage a club was approved, or declined | who asked | no |
-| Someone asked to manage your club | its admins, or site admins | no |
+| Someone asked to manage your club | its admins. Without any nobody, and site admins see it in the app | no |
 | Tomorrow: what, when, where | who turned it on | off until asked |
 | How many are coming tomorrow | the host of a sign-up event | yes |
 
 **The look.** An email is a small poster. One thing is large: the event's own poster, the new time, the dates of the week. The rest is two sizes of text on white. The poster and the map are pictures from our own site, so that Archivo shows in every app. Text uses Helvetica or Arial, because Gmail loads no fonts. Colors have to survive an app that turns them dark by itself.
 
-**Replaces** the settings dialog that would come next: there is one place, "Email" in the account menu, with two switches.
+**Replaces** the settings dialog that would come next: there is one place, "Email" in the account menu, with two switches, and a third for people who host.
 
 **How**
 

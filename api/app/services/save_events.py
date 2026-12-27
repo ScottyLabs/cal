@@ -17,7 +17,7 @@ from sqlalchemy.orm import Session, selectinload
 
 from app.models.cancellation import remember_canceled
 from app.models.enums import FrequencyType
-from app.models.event_occurrence import build_occurrences
+from app.models.event_occurrence import Changes, build_occurrences
 from app.models.models import (
     AgentRun,
     Category,
@@ -29,6 +29,8 @@ from app.models.models import (
     RecurrenceRule,
     UserSavedEvent,
 )
+from app.models.schedule_sections import SOC_SOURCE_URL
+from app.services.event_emails import tell_changes
 
 log = logging.getLogger(__name__)
 
@@ -201,7 +203,9 @@ def sync(
             new.remove(listing)
         staying.add(identity(listing.event))
 
-    remember_canceled(db, [row.id for row in gone])
+    canceled = remember_canceled(db, [row.id for row in gone])
+    # Those who go to one week of another section see it on their calendar.
+    classes = {row.id for row in gone if row.source_url == SOC_SOURCE_URL}
     for row in gone:
         log.info("Deleted %s (%s)", row.title, row.start_datetime.date())
     db.execute(
@@ -236,8 +240,12 @@ def sync(
     db.flush()
 
     build = [event.id for event in [*changed, *(n.event for n in new)]]
+    changes = Changes([], [row for row in canceled if row.event_id not in classes])
     for i in range(0, len(build), BATCH):
-        build_occurrences(db, build[i : i + BATCH])
+        moves, gone = build_occurrences(db, build[i : i + BATCH])
+        changes.moves.extend(moves)
+        changes.canceled.extend(gone)
+    tell_changes(db, build, changes)
     log.info(
         "%s events: %s new, %s updated, %s deleted",
         len(listings),

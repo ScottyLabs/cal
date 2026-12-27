@@ -1,0 +1,58 @@
+{% if letter.about %}
+{{ letter.about }}
+
+{% endif %}
+{% if letter.title %}
+{{ letter.title }}
+
+{% endif %}
+{% if letter.large %}
+{% if letter.crossed_out %}
+Was: {{ letter.crossed_out }}
+Now: {{ letter.large }}
+{% else %}
+{{ letter.large }}
+{% endif %}
+
+{% endif %}
+{% if letter.poster %}
+{{ letter.poster.alt }}
+
+{% endif %}
+{% if letter.facts %}
+{% for fact in letter.facts %}
+{{ fact }}
+{% endfor %}
+
+{% endif %}
+{% for row in letter.rows %}
+{{ row.time }}
+{{ row.title.text }}
+{{ row.detail }}
+{{ row.title.url }}
+
+{% endfor %}
+{% if letter.quote %}
+"{{ letter.quote[0] }}"
+{{ letter.quote[1] }}
+
+{% endif %}
+{% if letter.text %}
+{{ letter.text }}
+{% if letter.link %}
+{{ letter.link.text }}: {{ letter.link.url }}
+{% endif %}
+
+{% endif %}
+{% for button in letter.buttons %}
+{{ button.text }}: {{ button.url }}
+{% endfor %}
+{% if letter.buttons %}
+
+{% endif %}
+--
+CMU Cal
+{{ letter.why }}
+{% if letter.unsubscribe %}
+Unsubscribe: {{ letter.unsubscribe }}
+{% endif %}

@@ -118,7 +118,6 @@ Checked in December 2026. Take a line out when it is done.
 - Career events from Handshake.
 - Office hours of most courses. Large ones with a website of their own come in by themselves, and course staff or a site admin can link others.
 - Places of the TartanConnect events that hide them from people who are not signed in there.
-- A single date of a series that is canceled. A whole event that is deleted shows as canceled to those who were going.
 
 ## What it is not
 

@@ -111,3 +111,6 @@ unresolved-attribute = "ignore"
 [tool.setuptools.packages.find]
 where = ["."]
 include = ["scraper*", "app*"]
+
+[tool.setuptools.package-data]
+"app.emails" = ["*.html", "*.txt"]

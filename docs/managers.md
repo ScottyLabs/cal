@@ -29,7 +29,8 @@ Under **People**, add others by their Andrew ID. A **manager** can edit events a
 
 ## Fix something
 
-- **An event is canceled:** delete it. Anyone going will see it as canceled.
+- **An event is canceled:** select **Edit**, then **Cancel event**. For a weekly event, choose only that date, or that date and all later ones. Anyone going will see it as canceled, with your message.
+- **One date is different:** open that date and select **Edit**. When you save, choose whether to change only that date or all later ones too.
 - **Your description is missing or wrong:** select **Edit** beside **About**. TartanConnect no longer changes what you wrote.
 - **An event is wrong:** if it comes from TartanConnect or a linked calendar, fix it there. You can also select **Edit** here, but it then stops updating from its source. Asking people to sign up, or another poster, is fine.
 - **An event came back after you deleted it:** it is still on TartanConnect or in the linked calendar. Delete it there too.

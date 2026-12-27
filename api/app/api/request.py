@@ -4,7 +4,6 @@ import time
 from contextlib import contextmanager
 from datetime import date
 from functools import wraps
-from math import ceil
 
 from flask import Response, abort, jsonify, request
 from werkzeug.exceptions import HTTPException
@@ -28,6 +27,19 @@ def day_arg(name: str) -> date | None:
     if text and not day:
         abort(400, f"{name} must be a date")
     return day
+
+
+MAX_MESSAGE = 500
+
+
+def message_of(data: dict, longest: int = MAX_MESSAGE) -> str | None:
+    """What the host tells the people who go."""
+    message = data.get("message")
+    if message is None:
+        return None
+    if not isinstance(message, str) or len(message) > longest:
+        abort(400, f"message must be text of at most {longest} characters")
+    return message.strip() or None
 
 
 def small_body(largest: int) -> bytes:
@@ -83,7 +95,7 @@ def the_same_for_all(seconds: int):
                 if detect_env() == "production":
                     _kept[view.__name__] = until, data
             response = Response(data, mimetype="application/json")
-            return for_a_while(response, ceil(until - now))
+            return for_a_while(response, round(until - now))
 
         return answer
 

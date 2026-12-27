@@ -5,7 +5,9 @@ import { useResource } from "../../hooks/useResource";
 import { statusOf } from "../../utils/api/api";
 import { fetchGuests } from "../../utils/api/events";
 import type { EventPage, GuestList as Guests } from "../../utils/types";
+import { endOf } from "../../utils/session";
 import { LoadError } from "../ui/States";
+import EmailGuests from "./EmailGuests";
 import { fileName, toCsv, toLines } from "./guests";
 import { LINK } from "./Host";
 import type { EventData } from "./useEvent";
@@ -114,7 +116,7 @@ export default function GuestList({
   }
   if (!data) return null;
 
-  const { guests } = data;
+  const { guests, has_email: hasEmail } = data;
   const coming = guests.filter(({ waiting }) => !waiting);
   const inLine = guests.filter(({ waiting }) => waiting);
   const note = [
@@ -154,7 +156,10 @@ export default function GuestList({
         </>
       )}
       {guests.length > 0 && (
-        <p className="mt-5 flex gap-4">
+        <p className="mt-5 flex flex-wrap gap-x-4 gap-y-2">
+          {hasEmail && endOf(session) > new Date() && (
+            <EmailGuests session={session} guests={guests} />
+          )}
           <button type="button" className={LINK} onClick={() => void copy()}>
             Copy list
           </button>

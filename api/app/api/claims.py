@@ -9,6 +9,7 @@ from app.models.category import get_or_create_categories
 from app.models.claim import runs_whole_org
 from app.models.models import Admin, Claim, Organization, User
 from app.models.organization import create_organization
+from app.services.claim_emails import tell_asked, tell_decided
 from app.utils.auth import (
     can_manage_org,
     forbidden,
@@ -82,6 +83,8 @@ def create_claim():
 
     db.add(claim)
     try:
+        db.flush()
+        tell_asked(db, claim, me())
         db.commit()
     except IntegrityError:
         db.rollback()
@@ -155,5 +158,6 @@ def decide_claim(claim_id: int):
     claim.status = "approved" if data["approve"] else "declined"
     claim.decided_by = me().id
     claim.decided_at = datetime.now(timezone.utc)
+    tell_decided(db, claim, me())
     db.commit()
     return "", 204

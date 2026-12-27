@@ -1,12 +1,14 @@
 import { api, apiGet, apiPost, apiPatch, apiDelete } from "./api";
-import type { CanceledPage } from "../types";
+import type { CanceledPage, ChangeOfDates } from "../types";
 import { EventPayloadType, CreateEventResponse, ClassPage, EventPage, GuestList } from "../types";
 import { EventType } from "../../types/EventType";
 import type { ListedEvent } from "../event";
 import type { Flyer } from "../flyer";
 import { paperOf } from "../poster";
 
-export const fetchEvent = (eventId: number) => apiGet<EventType>(`/events/${eventId}`);
+/** As it is edited. One that repeats is as on `day` (YYYY-MM-DD), and as if that was its first date. */
+export const fetchEvent = (eventId: number, day?: string) =>
+  apiGet<EventType>(`/events/${eventId}`, { params: { day } });
 
 /** About its next date, or the one on `day` (YYYY-MM-DD). A 404 when the event or that date is gone. */
 export const fetchEventPage = (eventId: number, day?: string) =>
@@ -43,8 +45,8 @@ export const createEvent = (payload: EventPayloadType) =>
 export const scanFlyer = async (jpeg: Blob) =>
   (await api.post<Flyer>("/flyers", jpeg, { headers: { "Content-Type": "image/jpeg" } })).data;
 
-/** Only what is in it changes. */
-export const updateEvent = (eventId: number, changes: Partial<EventPayloadType>) =>
+/** Only what is in it changes. From one date on, that makes another event, which is the one in the answer. */
+export const updateEvent = (eventId: number, changes: Partial<EventPayloadType> & ChangeOfDates) =>
   apiPatch<EventType>(`/events/${eventId}`, changes);
 
 /** Its poster, from the draft. Null takes it away. */
@@ -56,4 +58,12 @@ export const savePicture = async (eventId: number, picture: string | null) => {
   return api.put(path, jpeg, { params, headers: { "Content-Type": "image/jpeg" } });
 };
 
-export const deleteEvent = (eventId: number) => apiDelete(`/events/${eventId}`);
+/** All of it, or only some dates. */
+export const deleteEvent = (eventId: number, change: ChangeOfDates = {}) =>
+  apiDelete(`/events/${eventId}`, change);
+
+type GuestMessage = { day: string; message: string; waiting: boolean; can_reply: boolean };
+
+/** To everyone with a spot on that day, and to those `waiting` too. Says to how many. */
+export const emailGuests = (eventId: number, message: GuestMessage) =>
+  apiPost<{ sent: number }>(`/events/${eventId}/guests/email`, message);

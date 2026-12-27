@@ -64,7 +64,7 @@ export default function EventsSection({
     const menu =
       ids.length === 1 ? (
         <>
-          <MenuItem onClick={() => void edit(next.event_id)}>Edit</MenuItem>
+          <MenuItem onClick={() => void edit(next.event_id, session.day)}>Edit</MenuItem>
           <MenuItem
             danger
             onClick={() =>
@@ -87,7 +87,9 @@ export default function EventsSection({
         <>
           {!isPast && (
             <>
-              <MenuItem onClick={() => void edit(next.event_id)}>Edit {day(next)}</MenuItem>
+              <MenuItem onClick={() => void edit(next.event_id, session.day)}>
+                Edit {day(next)}
+              </MenuItem>
               <MenuItem
                 danger
                 onClick={() =>

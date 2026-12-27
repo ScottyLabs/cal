@@ -1,1 +1,1 @@
-from .settings import DevelopmentConfig, ProductionConfig, TestingConfig
+from .settings import BaseConfig, DevelopmentConfig, ProductionConfig, TestingConfig

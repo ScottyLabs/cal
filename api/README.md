@@ -25,3 +25,7 @@ Apply it with `deno task migrate`. To undo the latest one, ask the tech lead, th
 ## Scraped data
 
 Classes, clubs and campus events are read every day, see the [scraper](scraper/README.md).
+
+## Emails
+
+`app/services/email.py` sends what is in the `emails` table, in production only and once all of `EMAIL_FROM`, `EMAIL_INBOX`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME` and `SMTP_PASSWORD` are there. Emails only go to people with an account. `EMAIL_INBOX` is where their answers go, and never gets one of ours. To see emails on your laptop, set `EMAIL_DIR` to a folder, and each one is written there as an `.eml` file. For one of every kind, as HTML too, set `MAIL_EXAMPLES` to a folder and run the tests of `tests/api/schedule/test_emails.py`.

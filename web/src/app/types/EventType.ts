@@ -23,6 +23,12 @@ export type EventType = {
   is_listed?: boolean;
   poster?: number | null;
   picture?: string | null;
-  recurrence_rule?: RecurrenceRule | null; // these two only from fetchEvent
+  recurrence_rule?: RecurrenceRule | null; // these only from fetchEvent
+  /** How many people hear of a change to the date that is edited, and to that and all later ones. */
+  tells?: { date: number; later: number };
+  /** Whether they get an email, or only see it here. */
+  has_email?: boolean;
+  /** Of an event that repeats, the date that is edited: YYYY-MM-DD. */
+  day?: string;
   calendar_source_id?: number | null;
 };

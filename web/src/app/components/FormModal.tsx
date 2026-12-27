@@ -7,6 +7,8 @@ import Button from "./ui/Button";
 type Props = {
   title: string;
   submit: string;
+  /** What closes it, where "Cancel" could mean something else. */
+  dismiss?: string;
   danger?: boolean;
   disabled?: boolean;
   /** Closes the dialog when it returns. */
@@ -21,6 +23,7 @@ type Props = {
 export default function FormModal({
   title,
   submit,
+  dismiss = "Cancel",
   danger = false,
   disabled = false,
   onSubmit,
@@ -55,7 +58,7 @@ export default function FormModal({
       title={title}
       footer={
         <>
-          <Button onClick={onClose}>Cancel</Button>
+          <Button onClick={onClose}>{dismiss}</Button>
           <Button
             type="submit"
             form={id}

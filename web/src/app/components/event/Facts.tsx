@@ -20,6 +20,16 @@ export function Fact({ icon, children }: { icon: IconName; children: ReactNode }
   );
 }
 
+/** "Moved from 5 PM", and what the host said about that. */
+function Moved({ text, message }: { text: string; message?: string | null }) {
+  return (
+    <>
+      <span className="block text-now">{text}</span>
+      {message && <span className="block whitespace-pre-line">"{message}"</span>}
+    </>
+  );
+}
+
 type Props = {
   session: Session;
   /** What else is on that week, once that is known. */
@@ -48,13 +58,13 @@ export default function Facts({ session, sessions, page, isHosting, isPage }: Pr
           <b className="block font-semibold text-ink">{day}</b>
           {hours}
           {isWeekly && ", every week"}
-          {moved && <span className="block text-now">{moved}</span>}
+          {moved && <Moved text={moved} message={page?.date.moved_message} />}
         </Fact>
       )}
       {!withTime && (isWeekly || moved) && (
         <Fact icon="clock">
           {isWeekly && "Every week"}
-          {moved && <span className="block text-now">{moved}</span>}
+          {moved && <Moved text={moved} message={page?.date.moved_message} />}
         </Fact>
       )}
       <Fact icon="pin">
