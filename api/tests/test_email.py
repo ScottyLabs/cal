@@ -29,6 +29,7 @@ class Server:
 
     def __init__(self):
         self.sent, self.answers, self.opened, self.down = [], {}, [], None
+        self.knows_us = False
 
     def __call__(self, host, port, timeout, context):
         if self.down:
@@ -45,8 +46,10 @@ class Server:
 
     def login(self, user, password):
         assert (user, password) == ("smtp_username@cal.test", "smtp_password@cal.test")
+        self.knows_us = True
 
     def send_message(self, message):
+        assert self.knows_us
         if error := self.answers.get(message["To"]):
             raise error
         self.sent.append(message)

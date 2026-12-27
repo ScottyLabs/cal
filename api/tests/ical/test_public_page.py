@@ -4,6 +4,7 @@ import time
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
 import pytest
+from urllib3 import HTTPConnectionPool
 
 from app.services import public_page
 from app.services.public_page import TooLarge, TooSlow, Unreachable, get_public
@@ -24,7 +25,9 @@ from app.services.public_page import TooLarge, TooSlow, Unreachable, get_public
         "not a link",
     ],
 )
-def test_a_link_cannot_reach_our_own_network(url):
+def test_a_link_cannot_reach_our_own_network(monkeypatch, url):
+    # An address of our network may not answer either, so asking it is what has to fail.
+    monkeypatch.setattr(HTTPConnectionPool, "urlopen", lambda *_, **__: pytest.fail())
     with pytest.raises(Unreachable):
         get_public(url)
 
@@ -81,7 +84,8 @@ def test_it_follows_a_redirect_but_not_into_our_network(site):
     pages["/moved"] = (302, {"Location": "/a.ics"}, b"")
     pages["/a.ics"] = (404, {}, b"")
     assert get_public(f"{url}/moved").status == 404
-    pages["/inside"] = (302, {"Location": "http://127.0.0.1:1/"}, b"")
+    pages["/"] = (200, {}, b"secret")
+    pages["/inside"] = (302, {"Location": url.replace("club.test", "127.0.0.1")}, b"")
     with pytest.raises(Unreachable):
         get_public(f"{url}/inside")
     pages["/round"] = (302, {"Location": "/round"}, b"")
