@@ -84,10 +84,10 @@ export default function PlaceList(props: Props) {
         <>
           <p className="mb-4 mt-0.5 text-muted">{count.filter(Boolean).join(", ")}</p>
           <ul>
-            {groups.map(({ building, events: own }) => {
+            {groups.map(({ building, apart, events: own }) => {
               const ink = building && inks.get(building);
               return (
-                <li key={building ?? ""} className={GROUP}>
+                <li key={building ?? apart} className={GROUP}>
                   {building ? (
                     <h3
                       aria-label={BUILDINGS[building]!.names[0]}
@@ -97,7 +97,7 @@ export default function PlaceList(props: Props) {
                       {building}
                     </h3>
                   ) : (
-                    <h3 className="col-span-2 pb-0.5 pt-1.5 text-muted">Other locations</h3>
+                    <h3 className="col-span-2 pb-0.5 pt-1.5 text-muted">{apart}</h3>
                   )}
                   <Rows events={own} />
                 </li>

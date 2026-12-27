@@ -1,7 +1,7 @@
 import { MAP } from "../utils/campusMap";
 import { addDays, dayKey, fromKey, minutesOn } from "../utils/days";
 import { groupBy } from "../utils/helpers";
-import { whereOf } from "../utils/places";
+import { apartFrom, whereOf } from "../utils/places";
 import { endOf, hasHours, startOf } from "../utils/session";
 import type { Listed } from "./days";
 
@@ -120,14 +120,23 @@ export function ranked(events: Placed[]) {
 export const inksOf = (buildings: string[], inks: readonly string[]) =>
   new Map(buildings.slice(0, inks.length).map((building, i) => [building, inks[i]!]));
 
-export type Group = { building?: string; events: Placed[] };
+/** By building, or by what is known of the others. */
+export type Group = { building?: string; apart?: string; events: Placed[] };
 
-/** The same events by building, in the order of `buildings`, and last what is somewhere else. */
+const APART = ["Off campus", "Other locations", "Location TBA"];
+
+/** The same events by building, in the order of `buildings`, and last what is in none of them. */
 export function byBuilding(events: Placed[], buildings: string[]): Group[] {
-  const place = ({ building }: Group) => (building ? buildings.indexOf(building) : Infinity);
-  return groupBy(events, ({ building = "" }) => building)
-    .map((group) => ({ building: group[0]!.building, events: group }))
-    .sort((a, b) => (place(a) < place(b) ? -1 : 1));
+  const apartOf = ({ building, session }: Placed) => (building ? undefined : apartFrom(session));
+  const place = ({ building, apart }: Group) =>
+    building ? buildings.indexOf(building) : buildings.length + APART.indexOf(apart!);
+  return groupBy(events, (event) => event.building ?? apartOf(event)!)
+    .map((group) => ({
+      building: group[0]!.building,
+      apart: apartOf(group[0]!),
+      events: group,
+    }))
+    .sort((a, b) => place(a) - place(b));
 }
 
 /** "11 events", "no events" */
