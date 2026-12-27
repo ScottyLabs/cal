@@ -28,7 +28,7 @@ function answerOf({ kind, canceled, going, waiting }: Session) {
 }
 
 /** What a session is on the calendar, however it is drawn: its color, its state, and what it opens. */
-function useDrawn(sessions: Session[]) {
+function useDrawn(sessions: Session[], name = fullName(sessions), day?: Date) {
   const { open } = useOpen();
   const { selected, pointed, host } = useCalendar();
   const colorOf = useHostColor();
@@ -36,7 +36,6 @@ function useDrawn(sessions: Session[]) {
   const keys = sessions.map(keyOf);
   const { start, end } = hoursOf(sessions);
   const hours = hasHours(session) ? formatBlockHours(start, end) : "";
-  const name = fullName(sessions);
   const isSelected = !!selected && keys.includes(keyOf(selected));
   const isDimmed =
     open?.kind === "free" || (host !== undefined && !isHeldBy(session, host) && !isSelected);
@@ -59,7 +58,7 @@ function useDrawn(sessions: Session[]) {
         : openOf(session),
       "data-pointed": keys.some((key) => pointed.includes(key)) ? "" : undefined,
       "aria-current": isSelected ? ("true" as const) : undefined,
-      "aria-label": [name, formatDay(start), hours, answer].filter(Boolean).join(", "),
+      "aria-label": [name, formatDay(day ?? start), hours, answer].filter(Boolean).join(", "),
       title: [name, hours].filter(Boolean).join(", "),
     },
   };
@@ -67,8 +66,17 @@ function useDrawn(sessions: Session[]) {
 
 /** Between the hours: filled when the person goes, outlined when it is open to them, in full color when it is open. `height` is in pixels. */
 export default function SessionBlock({ sessions, style, height }: Props & { height: number }) {
-  const { session, start, end, look, canceled, dimmed, past, color, link } = useDrawn(sessions);
   const sectionName = useSectionName();
+  const [own] = sessions;
+  // Their own class is called as it is written on it: "Lecture 1".
+  const asWritten =
+    sessions.length === 1 && own!.kind === "class" && own!.going
+      ? `${courseNumber(own!)} ${sectionName(own!)}`
+      : undefined;
+  const { session, start, end, look, canceled, dimmed, past, color, link } = useDrawn(
+    sessions,
+    asWritten,
+  );
   const { kind, going } = session;
   // Only what was outlined here before fills in, not what the person already went to.
   const [wasOpen] = useState(!going);
@@ -120,9 +128,13 @@ export default function SessionBlock({ sessions, style, height }: Props & { heig
   );
 }
 
-/** A row in a month, or above the hours. */
-export function SessionLine({ sessions }: Props) {
-  const { session, start, look, canceled, dimmed, past, color, link } = useDrawn(sessions);
+/** A row in a month, or above the hours. `day`: the one it is on, of several. */
+export function SessionLine({ sessions, day }: Props & { day: Date }) {
+  const { session, start, look, canceled, dimmed, past, color, link } = useDrawn(
+    sessions,
+    undefined,
+    day,
+  );
   return (
     <OpenLink
       {...link}

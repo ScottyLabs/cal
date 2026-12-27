@@ -66,7 +66,7 @@ export default function MonthGrid({ days, month, sessions, onDay }: Props) {
               <div className="mt-0.5 space-y-0.5 max-md:hidden">
                 {dates.length > 0 && <DatesInMonth dates={dates} />}
                 {shown.map((session) => (
-                  <SessionLine key={keyOf(session)} sessions={[session]} />
+                  <SessionLine key={keyOf(session)} sessions={[session]} day={day} />
                 ))}
                 {list.length > shown.length && (
                   <button

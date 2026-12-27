@@ -148,7 +148,7 @@ beforeEach(() => {
 
 it("shows what I go to and what is open to me, and opens it beside the week", async () => {
   show();
-  const mine = await block(/^15-122 B, Tue, Feb 2, .*, going$/);
+  const mine = await block(/^15-122 Recitation B, Tue, Feb 2, .*, going$/);
   expect(mine).toHaveTextContent("15-122Recitation B");
   expect(await block(/^Board Games, (?!.*going)/)).toBeInTheDocument();
   expect(week().queryByRole("link", { name: /^15-122 C/ })).not.toBeInTheDocument();
@@ -383,7 +383,7 @@ it("offers another try when the calendar does not load", async () => {
   expect(await week().findByText("Couldn't load your calendar.")).toBeInTheDocument();
   answer(...SESSIONS);
   press("Try again");
-  expect(await block(/^15-122 B/)).toBeInTheDocument();
+  expect(await block(/^15-122 Recitation B/)).toBeInTheDocument();
 });
 
 it("begins on the day in its address", async () => {
@@ -464,7 +464,7 @@ it("says what the university says about a day: in the week, the month, and the d
 
 it("moves by week and back to today, and names both months", async () => {
   show();
-  await block(/^15-122 B/);
+  await block(/^15-122 Recitation B/);
   expect(week().getByRole("heading")).toHaveTextContent("Jan - Feb 2027");
   press("Next week");
   expect(week().getByRole("heading")).toHaveTextContent("February 2027");
