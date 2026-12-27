@@ -82,8 +82,15 @@ const onGoogleMaps = (text: string, query: string): Place => ({
   href: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`,
 });
 
-// To the building also for a room, which CMU Maps leaves out of the directions of people who are signed out.
-const directionsTo = (code: string) => `https://cmumaps.com/${code}?src=user&dst=${code}`;
+/** To the building also for a room, because the way inside is only for people who are signed in to CMU Maps. */
+function directionsTo(code: string) {
+  const { door, offMaps } = BUILDINGS[code]!;
+  if (offMaps) {
+    return `https://www.google.com/maps/dir/?api=1&travelmode=walking&destination=${offMaps}`;
+  }
+  const to = door ?? code;
+  return `https://cmumaps.com/${to}?src=user&dst=${to}`;
+}
 
 function onCampus(text: string, map: string): Place {
   const building = map.split("-")[0]!;

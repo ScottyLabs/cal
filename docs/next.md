@@ -1,0 +1,199 @@
+# The next stage
+
+The one list for the stage that starts in January 2027: what we build, why, where it lives, how, and how far it is. [vision.md](vision.md) says what the app is for and [design.md](design.md) how it looks. Both win over this page. Keep the status up to date in the same pull request that changes it, and delete this page when everything in it is done.
+
+## The idea
+
+The app draws time well. This stage lets it draw **place**, lets a host run a whole event, and lets the app speak to people when they are not looking.
+
+| Step of the vision | What this stage adds |
+| -- | -- |
+| See | Campus at any hour, as a map that lights up |
+| Go | A place you can pick, picture and walk to. Sign-ups with a limit and a waitlist |
+| Return | Emails: you're signed up, it moved, your week on Sunday |
+| Belong | A club's page is run on that page, by its own people |
+
+## Rules for this stage
+
+1. **Foundations, not additions.** Each part below changes one thing the app already has. If something needs a new button on a screen that is already good, redesign the screen or leave it out.
+1. **Every part removes something.** It is written under "Replaces".
+1. **Quiet until it matters.** The walk between two classes shows when it is too far, not every time.
+1. **Hand off what others do better.** CMU Maps has floor plans and directions, 25Live has rooms. We link there.
+1. **Works for a class, a club and a student alike.**
+1. **Nothing is automatic that a person did not ask for.** Optional email is off until someone turns it on.
+
+## Status
+
+| # | Part | Status | Waits for |
+| -- | -- | -- | -- |
+| 1 | Place | Designed |  |
+| 2 | Campus map | Designed | 1 |
+| 3 | Sign-ups | Designed |  |
+| 4 | Changing one date, canceling | Designed |  |
+| 5 | Email | Designed | the `sl-cal` group, see below |
+| 6 | A club's page, run in place | Designed |  |
+| 7 | Courses: finals and what it is about | Designed | the exam schedule, by March 1 |
+| 8 | Weekly email | Designed | 5, and a yes from devops |
+| 9 | Setup ends with somewhere to go | Designed |  |
+| 10 | Posters for real walls | Designed |  |
+
+In this order. 3 and 4 come before email because they decide what there is to say.
+
+## 1. Place
+
+![Place in an event, in the form, and in a day](images/next-place.png)
+
+**What people get**
+
+- An event shows where it is: the building in the color of its host, on our own drawing of campus, with its neighbors named by their codes.
+- The walk from where you will be before: "4 min walk from 15-122 in WEH". Without anything before it, only the place.
+- When two things in your day are too far apart, the day says so in red, like an overlap: "12 min walk to TEP, and you have 10".
+- A host types "doherty 12" and picks DH 1212. The map lights up the building while they choose. Anything else they type is kept as it is.
+
+**Replaces** the plain text field, the "Book a room" note under it (now one of the choices), and the separate drawing of the hallway screen.
+
+**How**
+
+- A place stays text. The picker writes "DH 1212", which `utils/places.ts` already reads, also in imported events. So there is no new column, and old events get the map too.
+- **Rooms** for the picker come from CMU Maps. A weekly job reads its buildings and rooms (about 7,800 without offices, because those can have the names of people) into a `places` table, and keeps the last good copy. The browser asks our own API, because CMU Maps only answers its own site. Outdoor places such as The Cut and Gesling Stadium are a short list of ours, since CMU Maps has none.
+- **Walks** use the distances that CMU Maps gives between the doors of two buildings, read by the same job, at 80 meters a minute. Without a distance we say nothing. A straight line would be a guess.
+- **Directions and floor plans** stay with CMU Maps. We link to a door, because the way into 24 buildings is only for people who are signed in there. Three buildings have no way on it at all and use Google Maps. (Done: links used to fail for these 24.)
+- One `CampusMap` component from the outlines in `screen/campusMap.ts`, for the event, the picker, the map page, the hallway screen and the picture in an email.
+
+## 2. Campus map
+
+![Campus at 7:10 PM](images/next-map.png)
+
+**What people get.** Events has a second view. It is a map with a time. Drag along the day and buildings light up as things start and go dark as they end. The bars show how much is on in each hour. The side panel lists what is on at that time, by building. The same filters apply.
+
+**Replaces** nothing on the list, and adds one word to it: "Map".
+
+**How**
+
+- `/events?view=map`, from the same data as the list (`useSessions`). Up to eight buildings get an ink of their own, by how much is on.
+- Things without a known building are listed last, as "Somewhere else". Never guess a place.
+- A slider for the keyboard and screen readers, in steps of 10 minutes. On a phone the map is on top and the list below.
+
+## 3. Sign-ups
+
+![Who can come, and what the host sees](images/next-host.png)
+
+**What people get**
+
+- One line in the form, "Who can come", in place of a switch: just show up, sign up here, or sign up on another site.
+- Signing up here can have a number of spots and a last day. After the last spot there is a waitlist, and it moves up by itself.
+- "Only people with the link" keeps an event off every list.
+- The host sees how full it is, drawn as one mark for each spot, and the names below.
+
+**Replaces** the "Guest list" switch and its explanation.
+
+**How**
+
+- New on `events`: `spots`, `signup_closes`, `signup_url`, `is_listed`. `guest_list` stays the fact that it asks for a sign-up.
+- The waitlist is not stored. Everyone is in line by when they signed up, and the first `spots` are in. Someone leaves, or the host adds spots, and the next one is in. This needs the time of each answer (`answered_at`), kept when an event moves.
+- Two people for the last spot: lock the event while saving.
+- An event with spots is signed up for one date at a time.
+- `is_listed` is checked wherever events are read: calendar, campus, search, host pages, the hallway screen, the front page. One helper, and a test that goes through every route.
+
+**Not now:** questions to guests, approval of each guest, checking people in at the door, payment.
+
+## 4. Changing one date, canceling
+
+![Saving a change to one date, and canceling](images/next-dates.png)
+
+**What people get**
+
+- Saving a change to a weekly event asks which dates: only this one, or this and all later ones.
+- One date can be canceled. It stays on the calendar of those who were going, crossed out.
+- Both say how many people will hear about it, and take a message.
+
+**Replaces** "Changes apply to every date" and "Delete event". Canceling an event nobody goes to removes it, so there is one word and one button.
+
+**How**
+
+- One date: `event_overrides` and `recurrence_exdates`, which imports already use. Later dates: end the series the day before and start another one with the same people going.
+- `cancellations` gets a `day`, and a `message`.
+- An event from TartanConnect or a linked calendar keeps its rule: after a change here it no longer updates from there, and the form says so.
+
+## 5. Email
+
+![The weekly email, a sign-up and a change](images/next-mail.png)
+
+**What people get**
+
+| Email | To | Can be turned off |
+| -- | -- | -- |
+| You're signed up, or on the waitlist | the guest | no, they asked for it |
+| You're in | the next on the waitlist | no |
+| It moved, or it's canceled, with the message of the host | everyone going | no |
+| A message to guests | everyone signed up | per event |
+| Your request to manage a club was approved, or declined | who asked | no |
+| Someone asked to manage your club | its admins, or site admins | no |
+| Tomorrow: what, when, where | who turned it on | off until asked |
+| How many are coming tomorrow | the host of a sign-up event | yes |
+
+**The look.** An email is a small poster. One thing is large: the event's own poster, the new time, the dates of the week. The rest is two sizes of text on white. The poster and the map are pictures from our own site, so that Archivo shows in every app. Text uses Helvetica or Arial, because Gmail loads no fonts. Colors have to survive an app that turns them dark by itself.
+
+**Replaces** the settings dialog that would come next: there is one place, "Email" in the account menu, with two switches.
+
+**How**
+
+- `emails` table as an outbox: to, subject, text, HTML, calendar file, state, attempts, next try, and a unique key so that nothing is sent twice. It is written in the same transaction as the change it is about.
+- A thread like `services/calendar_sync.py` sends every 30 seconds, in production only, one person per message, with `smtplib`. Temporary errors are tried again for some hours.
+- Changes within 5 minutes become one email.
+- Jinja templates, always with a text version. Without the settings nothing is sent, and tests and development write the emails to a folder.
+- "Add to calendar" is a link and an `.ics` file. It is not a meeting invitation, because we have our own answer to "are you going?".
+- Links that change something open a page with a button. Mail scanners follow links by themselves.
+
+## 6. A club's page, run in place
+
+![The page of a club, as its people see it](images/next-club.png)
+
+**What people get.** "Manage" on a club's page opens beside it, like everything else opens beside something. The page shows how many are going under each poster, and an empty poster to start a new event. The panel has calendars, people, about and logo. Two clubs can hold an event together, and it is on both pages. An event can be used again: same everything, a new date.
+
+**Replaces** the separate `/manager` pages. What is left there is for site admins: requests and feedback.
+
+**How**
+
+- The sections of `/manager` move into a panel, mostly as they are. Old links lead to the page of the club.
+- `event_hosts`: the second host is asked, unless the same person runs both. Its people can then edit the event.
+- The logo uses the same upload as posters.
+
+## 7. Courses
+
+- **Finals.** The exam schedule is a PDF that the university posts by March 1. A daily job reads it. A final is an event of the course, drawn like a class and named "Final exam", in your week once your section is.
+- **What it is about.** Units, description and prerequisites from CMU Courses, in the same "About" that a club has, with a link there.
+
+**Replaces** nothing, and adds no new kind of thing.
+
+## 8. Weekly email
+
+Sunday evening, for who turned it on. Setup asks once, in its last step.
+
+1. The week, drawn: seven columns with your classes and events in their colors.
+1. New from your clubs since last Sunday.
+1. Up to three posters you might like, each with the true reason: "You're free, like Board Game Club".
+
+A suggestion has to fit the free time of the person and have a place and a poster. Then it counts what it has in common with what they follow and went to, and how many are going. Nothing good enough means the part is left out, and an empty week sends no email.
+
+## 9. Setup ends with somewhere to go
+
+The last step of setup shows three real events of the next seven days that fit the free time of the person, as posters, each with "Go". It is the vision in one screen: a new student has somewhere to be.
+
+**Replaces** the empty calendar that setup leaves behind. It uses the same choice as the weekly email, so nobody sees one thing here and another there. With nothing that fits, setup ends as it does now.
+
+## 10. Posters for real walls
+
+Any event can be printed: its poster on a full page, with a QR code that leads to the event. What hangs on a wall on campus then leads back to the calendar, where it can be right when the paper is not.
+
+**Replaces** nothing on screen but a menu item next to "Copy link", for the host only.
+
+## Waiting for people
+
+- **The `sl-cal` Google Group** (a member of the team): request it in Grouper, add `scottylabs-svc` to its owners, let anyone on the web post. Then a six-line change to governance, a confirmation email from Cloudflare, and sending works.
+- **The CMU Maps team**: is it fine to read all rooms once a week, and can public directions end at the door of a building? Then our list of doors can go.
+- **Devops**: how many emails a day we may send, and whether a weekly email people ask for is fine. The sending service is meant for transactional email.
+
+## Left out on purpose
+
+Payments and tickets. Chat, friends and lists of who is going. Statistics for hosts beyond how many. Feeds of recommended events in the app: the map and "Fits your schedule" do that without guessing. Apps for the phone.

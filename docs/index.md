@@ -6,3 +6,4 @@ The front door to life at CMU: your classes, clubs and everything happening on c
 - [Vision](vision.md) - what the app is for and what it has to do. Read this first.
 - [Design](design.md) - principles and the shared pieces to build screens with.
 - [For clubs](managers.md) - how a club gets its page and adds its events.
+- [The next stage](next.md) - what we build next, where it lives, and how far it is.
