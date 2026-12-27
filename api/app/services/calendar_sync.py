@@ -51,9 +51,12 @@ def import_calendar(source_id: int) -> None:
 
         error = None
         try:
-            feed, source.page = read_link(
+            feed, page = read_link(
                 source.url, org, source.page, source.created_by_user_id is not None
             )
+            # Another import of it can have saved the same events meanwhile.
+            db.refresh(source, with_for_update=True)
+            source.page = page
             ical.save(db, source, feed)
             source.last_sync_status = "ok"
             source.last_fetched_at = datetime.now(timezone.utc)
