@@ -38,7 +38,7 @@ export default function ClubRow({ club: { id, name, logo, next, about }, isOpen 
         </span>
         {next && (
           <span
-            className={`block leading-[18px] ${isThisWeek(startsAt(next)) ? "font-semibold text-now" : "text-faint"}`}
+            className={`block leading-[18px] ${nextText(next) === "Now" ? "font-semibold text-now" : isThisWeek(startsAt(next)) ? "font-semibold text-ink" : "text-faint"}`}
           >
             {nextText(next)}
           </span>

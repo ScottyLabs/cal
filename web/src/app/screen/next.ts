@@ -18,16 +18,22 @@ export type Row = {
   place: string;
   /** The code of its building, when it is on the map. */
   building?: string;
-  /** "until 7 PM", "in 55 min", "Tomorrow" */
+  /** "until 7 PM", "in 55 min", "Tomorrow, 5 PM" */
   when: string;
 };
+
+/** In minutes: when it is time to go. */
+const SOON = 120;
 
 function whenOf(start: Date, end: Date, now: Date) {
   if (start <= now) return `until ${formatStart(end)}`;
   const minutes = Math.ceil((start.getTime() - now.getTime()) / 60_000);
-  if (dayKey(start) === dayKey(now)) return `in ${formatLength(minutes)}`;
-  if (dayKey(start) === dayKey(addDays(now, 1))) return "Tomorrow";
-  return start.toLocaleDateString("en-US", { weekday: "long" });
+  if (minutes <= SOON) return `in ${formatLength(minutes)}`;
+  // The large number beside it has no room for AM and PM.
+  const time = formatStart(start);
+  if (dayKey(start) === dayKey(now)) return `Today, ${time}`;
+  if (dayKey(start) === dayKey(addDays(now, 1))) return `Tomorrow, ${time}`;
+  return `${start.toLocaleDateString("en-US", { weekday: "long" })}, ${time}`;
 }
 
 const isPlace = (kind: string) => !["unknown", "source"].includes(kind);

@@ -11,7 +11,7 @@ import { failure, LAST_ADMIN, Rejected } from "./failure";
 import { list, Row, Rows, Section } from "./parts";
 
 const ROLES = {
-  manager: "Manager, can edit events and linked calendars",
+  manager: "Manager, can edit events and linked calendars, and see guest lists",
   admin: "Admin, full access",
 };
 

@@ -12,6 +12,7 @@ import {
   getOrganizationData,
   getPeople,
   removePerson,
+  updateOrganization,
 } from "../app/utils/api/organizations";
 import type { CalendarSourceType, EventOccurrence, Org } from "../app/utils/types";
 import Providers from "../app/components/frame/Providers";
@@ -78,6 +79,8 @@ async function open({
   vi.mocked(getOrganizationData).mockResolvedValue({
     org_id: 2,
     name: org.name,
+    description: null,
+    website: null,
     categories,
     events: { Meetings: events },
   });
@@ -172,7 +175,7 @@ describe("events", () => {
     fireEvent.click(dialog.getByRole("button", { name: "Cancel" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
 
-    fireEvent.click(events.getByRole("button", { name: "Add event" }));
+    fireEvent.click(events.getByRole("button", { name: "Host an event" }));
     expect(window.location.search).toBe("?open=draft");
     expect(screen.getByTestId("host")).toHaveTextContent("Meetings");
   });
@@ -237,6 +240,24 @@ describe("calendar links", () => {
     expect(await screen.findByText("That is a secret address.")).toBeInTheDocument();
     expect(linkCalendar).toHaveBeenCalledWith(2, { url: FEED, category_id: 5 });
   });
+});
+
+it("says what the club is", async () => {
+  vi.mocked(updateOrganization).mockResolvedValue(undefined);
+  await open();
+  fireEvent.click(section("About").getByRole("button", { name: "Edit" }));
+  const dialog = within(await screen.findByRole("dialog", { name: "About your club" }));
+  fireEvent.change(dialog.getByLabelText("Description"), { target: { value: "We fold paper." } });
+  fireEvent.change(dialog.getByLabelText("Website"), { target: { value: "origami" } });
+  expect(dialog.getByRole("button", { name: "Save" })).toBeDisabled();
+  fireEvent.change(dialog.getByLabelText("Website"), { target: { value: "https://origami.test" } });
+  fireEvent.click(dialog.getByRole("button", { name: "Save" }));
+  await waitFor(() =>
+    expect(updateOrganization).toHaveBeenCalledWith(2, {
+      description: "We fold paper.",
+      website: "https://origami.test",
+    }),
+  );
 });
 
 describe("people", () => {

@@ -38,7 +38,7 @@ it("says when and where, and which building to light up", () => {
       building: "POS",
       when: "in 55 min",
     },
-    expect.objectContaining({ time: "2", title: "Late", when: "Tomorrow" }),
+    expect.objectContaining({ time: "2", title: "Late", when: "Tomorrow, 2 AM" }),
   ]);
 });
 

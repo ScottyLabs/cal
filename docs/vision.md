@@ -110,6 +110,16 @@ One wrong office hour and a student stops believing the rest.
 - Anyone can report a mistake in a few seconds.
 - What you go to is private. Other students see only how many are going. A host sees names only when the event asks people to sign up, and people are told that before they do.
 
+## What is still missing
+
+Checked in December 2026. Take a line out when it is done.
+
+- Who teaches a section. The Schedule of Classes we read does not say.
+- Career events from Handshake.
+- Office hours of most courses. Large ones with a website of their own come in by themselves, and course staff or a site admin can link others.
+- Places of the TartanConnect events that hide them from people who are not signed in there.
+- A single date of a series that is canceled. A whole event that is deleted shows as canceled to those who were going.
+
 ## What it is not
 
 - **Not a social network.** No friends, feeds, chat, or public lists of who is going. "Finding your people" means finding the class, club or event where they are.

@@ -139,6 +139,15 @@ def test_a_page_without_office_hours_or_of_another_semester(found):
         assert course_page.read(PAGE)[0].name == "Office hours, Spring 2027"
 
 
+def test_a_page_that_nobody_checked_has_to_say_its_semester(found):
+    found(semester="")
+    with pytest.raises(ICalFetchError) as error:
+        course_page.read(PAGE, is_checked=False)
+    assert "which semester" in error.value.message
+    found()
+    assert course_page.read(PAGE, is_checked=False)[0].entries
+
+
 def test_the_ai_does_not_answer(monkeypatch):
     def ask(*_):
         raise ai.Unavailable

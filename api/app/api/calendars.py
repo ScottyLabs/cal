@@ -13,6 +13,7 @@ from app.errors.ical import ICalFetchError
 from app.models.models import CalendarSource, Category, Event
 from app.services import ical
 from app.services.calendar_sync import import_calendar, next_sync, read_link
+from app.services.course_page import OtherSemester
 from app.services.ical import (
     SECRET_LINK_MESSAGE,
     is_secret_google_link,
@@ -112,6 +113,12 @@ def preview_calendar(org_id: int):
         # What the AI found on a page comes back with the link, so that what was checked is what is imported.
         reading = page and _signer().dumps({"url": url, "page": page})
         return jsonify({**ical.preview(feed), "reading": reading})
+    except OtherSemester as error:
+        # One that is linked follows its page, but this one is not linked yet.
+        abort(
+            400,
+            f"This page is still for {error.semester}. Link it again once it is updated.",
+        )
     except ICalFetchError as error:
         abort(400, error.message)
 

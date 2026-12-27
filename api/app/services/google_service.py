@@ -501,7 +501,7 @@ def _events_in_calendar(service, calendar_id: str) -> dict[str, str | None] | No
 
 
 def _create_cmucal_calendar(service) -> str:
-    calendar = {"summary": "CMUCal", "timeZone": CAMPUS_TZ.key}
+    calendar = {"summary": "CMU Cal", "timeZone": CAMPUS_TZ.key}
     return service.calendars().insert(body=calendar).execute()["id"]
 
 

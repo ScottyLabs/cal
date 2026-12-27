@@ -5,7 +5,7 @@ export default function GoogleAccess() {
       <div>
         <dt className="font-semibold">Sync to Google Calendar</dt>
         <dd className="mt-0.5 text-muted">
-          Your classes and events are added to a new calendar called CMUCal. Your other calendars
+          Your classes and events are added to a new calendar called CMU Cal. Your other calendars
           stay unchanged.
         </dd>
       </div>

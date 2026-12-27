@@ -156,7 +156,7 @@ export default function EventsSection({
         actions &&
         upcoming.length > 0 && (
           <Button variant="primary" size="sm" onClick={actions.add}>
-            Add event
+            Host an event
           </Button>
         )
       }
@@ -180,7 +180,7 @@ export default function EventsSection({
           {actions && (
             <div className="mt-3 flex gap-2">
               <Button variant="primary" onClick={actions.add}>
-                Add event
+                Host an event
               </Button>
               <Button onClick={actions.link}>Link calendar</Button>
             </div>

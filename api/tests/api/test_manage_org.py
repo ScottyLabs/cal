@@ -10,7 +10,7 @@ from app.services.calendar_sync import (
     sync_due_calendars,
 )
 from app.services.public_page import Page
-from tests.api.conftest import BOB
+from tests.api.conftest import BOB, CAROL
 
 ICS = """BEGIN:VCALENDAR
 VERSION:2.0
@@ -214,3 +214,19 @@ def test_deleting_an_org_removes_everything_in_it(client, world, bearer, db):
 
     for model in (Event, CalendarSource, Admin):
         assert db.query(model).filter_by(org_id=world["org1"]).count() == 0
+
+
+def test_a_club_says_what_it_is(client, world, bearer):
+    def save(user, **about):
+        path = f"/api/organizations/{world['org1']}"
+        return client.patch(path, json=about, headers=bearer(**user)).status_code
+
+    about = {"description": " We fold paper. ", "website": "https://origami.test"}
+    assert save(CAROL, **about) == 403
+    assert save(BOB, **about) == 204
+    summary = client.get(f"/api/organizations/{world['org1']}/summary").get_json()
+    assert summary["description"] == "We fold paper."
+    assert summary["website"] == "https://origami.test"
+    assert save(BOB, website="javascript:alert(1)") == 400
+    assert save(BOB, description="x" * 2001) == 400
+    assert save(BOB) == 204

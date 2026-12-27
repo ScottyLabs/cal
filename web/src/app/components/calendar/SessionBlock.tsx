@@ -19,6 +19,12 @@ type Props = {
   style?: CSSProperties;
 };
 
+function answerOf({ kind, canceled, going }: Session) {
+  if (canceled) return "canceled";
+  if (kind === "own") return "";
+  return going ? "going" : "not going";
+}
+
 /** What a session is on the calendar, however it is drawn: its color, its state, and what it opens. */
 function useDrawn(sessions: Session[]) {
   const { open } = useOpen();
@@ -33,7 +39,7 @@ function useDrawn(sessions: Session[]) {
   const isDimmed =
     open?.kind === "free" || (host !== undefined && host !== belongsTo(session) && !isSelected);
   const isPast = end < addDays(new Date(), 0);
-  const answer = session.kind === "own" ? "" : session.going ? "going" : "not going";
+  const answer = answerOf(session);
   const isSeveralHelp = session.kind === "help" && sessions.length > 1;
 
   return {
@@ -41,6 +47,7 @@ function useDrawn(sessions: Session[]) {
     start,
     end,
     look: isSelected ? "host-full" : session.going ? "host-tint" : "is-open",
+    canceled: session.canceled ? "is-canceled" : "",
     dimmed: isDimmed ? "is-dimmed" : "",
     past: isPast ? "is-past" : "",
     color: hostStyle(colorOf(belongsTo(session))),
@@ -58,7 +65,7 @@ function useDrawn(sessions: Session[]) {
 
 /** Between the hours: filled when the person goes, outlined when it is open to them, in full color when it is open. `height` is in pixels. */
 export default function SessionBlock({ sessions, style, height }: Props & { height: number }) {
-  const { session, start, end, look, dimmed, past, color, link } = useDrawn(sessions);
+  const { session, start, end, look, canceled, dimmed, past, color, link } = useDrawn(sessions);
   const sectionName = useSectionName();
   const { kind, going } = session;
   // Only what was outlined here before fills in, not what the person already went to.
@@ -78,19 +85,21 @@ export default function SessionBlock({ sessions, style, height }: Props & { heig
   } else if (kind === "class") {
     name = sessions.map(({ section }) => section).join(", ");
     note = formatBlockHours(start, end);
+  } else if (session.canceled) {
+    note = "Canceled";
   } else if (height > 40) {
     note = placeText(session.location);
   }
   const isCourse = kind === "class" || kind === "help";
   const lines = {
-    "--lines": Math.max(1, Math.floor((height - 20) / 15)),
+    "--lines": Math.max(1, Math.floor((height - (note ? 20 : 6)) / 15)),
     "--narrow-lines": Math.max(1, Math.floor((height - 4) / 15)),
   } as CSSProperties;
 
   return (
     <OpenLink
       {...link}
-      className={`session session-block ${look} ${wasOpen && going ? "fills" : ""} ${dimmed} ${past}`}
+      className={`session session-block ${look} ${wasOpen && going ? "fills" : ""} ${canceled} ${dimmed} ${past}`}
       style={{ ...color, ...lines, ...style, height }}
     >
       {kind === "event" && (
@@ -109,9 +118,13 @@ export default function SessionBlock({ sessions, style, height }: Props & { heig
 
 /** A row in a month, or above the hours. */
 export function SessionLine({ sessions }: Props) {
-  const { session, start, look, dimmed, past, color, link } = useDrawn(sessions);
+  const { session, start, look, canceled, dimmed, past, color, link } = useDrawn(sessions);
   return (
-    <OpenLink {...link} className={`session session-line ${look} ${dimmed} ${past}`} style={color}>
+    <OpenLink
+      {...link}
+      className={`session session-line ${look} ${canceled} ${dimmed} ${past}`}
+      style={color}
+    >
       <strong className="session-title">
         {session.kind === "help" || session.kind === "class" ? (
           <>
@@ -133,9 +146,9 @@ type BracketProps = Props & {
 
 /** Help to drop in to at any point, at the side of the day. */
 export function HelpBracket({ sessions, style, label }: BracketProps) {
-  const { session, past, color, link } = useDrawn(sessions);
+  const { session, dimmed, past, color, link } = useDrawn(sessions);
   return (
-    <OpenLink {...link} className={`bracket ${past}`} style={{ ...color, ...style }}>
+    <OpenLink {...link} className={`bracket ${dimmed} ${past}`} style={{ ...color, ...style }}>
       {label && (
         <span className="bracket-label" style={label}>
           <b>{courseNumber(session)}</b> <span>{shortHelp(sessions)}</span>

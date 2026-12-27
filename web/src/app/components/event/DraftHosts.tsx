@@ -35,9 +35,17 @@ export function HostName({ id, name }: MarkProps) {
 
 type Props = { value?: CategoryOrg; onChange: (category?: CategoryOrg) => void };
 
+/** For what comes from TartanConnect. Someone who hosts chooses among the others, and gets this one where there are none. */
+const IMPORTED = "TartanConnect";
+
+const load = async () =>
+  [...(await getMyCategories())].sort(
+    (a, b) => Number(a.name === IMPORTED) - Number(b.name === IMPORTED),
+  );
+
 /** As whom: a club or course that the person runs, or themselves. Not there for someone who runs none. */
 export default function DraftHosts({ value, onChange }: Props) {
-  const { data, error, retry } = useResource(getMyCategories, "");
+  const { data, error, retry } = useResource(load, "");
   const { suggestHost } = useDraft();
 
   // Someone who runs one club mostly hosts for it. With more of them, any would be a guess.
@@ -56,7 +64,9 @@ export default function DraftHosts({ value, onChange }: Props) {
   const hosts = groupBy(categories, ({ org_id }) => org_id)
     .map(([first]) => first!)
     .sort((a, b) => a.organization_name.localeCompare(b.organization_name));
-  const own = categories.filter(({ org_id }) => org_id === value?.org_id);
+  const own = categories.filter(
+    ({ org_id, name }) => String(org_id) === String(value?.org_id) && name !== IMPORTED,
+  );
 
   return (
     <>
@@ -65,7 +75,7 @@ export default function DraftHosts({ value, onChange }: Props) {
           <button
             key={category.org_id}
             type="button"
-            aria-pressed={category.org_id === value?.org_id}
+            aria-pressed={String(category.org_id) === String(value?.org_id)}
             className={CHOICE}
             onClick={() => onChange(category)}
           >

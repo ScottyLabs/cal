@@ -6,7 +6,8 @@
 }
 
 .poster-tall {
-  @apply rounded-none md:aspect-auto md:h-full;
+  /* On a phone what comes after it is in sight too. */
+  @apply rounded-none max-md:aspect-auto max-md:h-[42svh] md:aspect-auto md:h-full;
 }
 
 .poster svg {

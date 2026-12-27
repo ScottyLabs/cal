@@ -8,9 +8,14 @@ export const semesterName = (semester: string) =>
 
 export const isLecture = (name: string) => name.startsWith("Lec");
 
-/** "Section A", "Lec 1", and "Lecture" for the only one. */
-export const sectionName = (name: string) =>
-  name === "Lec" ? "Lecture" : isLecture(name) ? name : `Section ${name}`;
+/** "Lecture 2", "Recitation B" where the course has lectures too, "Section F" where it does not. */
+export const sectionName = (name: string, hasLectures: boolean) =>
+  isLecture(name)
+    ? name.replace("Lec", "Lecture")
+    : `${hasLectures ? "Recitation" : "Section"} ${name}`;
+
+export const haveLectures = (sections: ClassSection[]) =>
+  sections.some(({ is_lecture }) => is_lecture);
 
 /** The lectures and sections of each campus. `choosable` leaves out a lecture that everyone there has. */
 export function byCampus(sections: ClassSection[]) {
@@ -34,12 +39,14 @@ export const hasChoice = (terms: CourseTerm[]) =>
 
 export const isUndecided = ({ terms }: Course) => terms.some(({ needs }) => needs);
 
-/** "Lec 2, Section B", or what is left to choose. */
+/** "Lecture 2, Recitation B", or what is left to choose. */
 export function choiceOf({ terms }: Course) {
   if (terms.length === 0) return "Not offered this semester";
   const term = terms.find(({ chosen, needs }) => needs || chosen.length > 0);
   if (!term) return "No section selected";
-  return term.needs ? `Choose a ${term.needs}` : term.chosen.map(sectionName).join(", ");
+  return term.needs
+    ? `Choose a ${term.needs}`
+    : term.chosen.map((name) => sectionName(name, haveLectures(term.sections))).join(", ");
 }
 
 /** Those in Pittsburgh, if there are any: other campuses begin their terms on other days. */

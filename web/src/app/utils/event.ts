@@ -78,12 +78,17 @@ const wordsOf = (text: string) =>
     .split(/[^\p{L}\p{N}]+/u)
     .filter(Boolean);
 
-/** Whether every word of `term` starts a word of the title, host or place. Case, accents and apostrophes do not matter. */
+/** Whether every word of `term` starts a word of the title, host, topics or place. Case, accents and apostrophes do not matter. */
 export function matches(session: Session, term: string) {
   const place = placeText(session.location);
   // "DH 1211" is also found as "Doherty Hall 1211", when that is how it was written.
   const words = wordsOf(
-    `${session.title} ${session.host} ${place && `${place} ${session.location}`}`,
+    [
+      session.title,
+      session.host,
+      ...(session.topics ?? []),
+      place && `${place} ${session.location}`,
+    ].join(" "),
   );
   return wordsOf(term).every((wanted) => words.some((word) => word.startsWith(wanted)));
 }

@@ -11,13 +11,42 @@ import {
   startOf,
 } from "../utils/session";
 
+/** What people look for, and the topics that are it. */
+const KINDS = {
+  food: ["Free Food"],
+  career: [
+    "Career Recruiting",
+    "Professional",
+    "Networking",
+    "Information Session",
+    "Interview Prep",
+  ],
+  arts: ["Art", "Performance", "Music", "Dance"],
+  sports: ["Sports", "Sports and Recreation", "Fitness", "Outdoors"],
+};
+
+/** For everyone, also without signing in. */
+export const KIND_FILTERS = {
+  "": "All",
+  food: "Free food",
+  career: "Career",
+  arts: "Arts",
+  sports: "Sports",
+};
 export const FILTERS = {
   "": "All",
   courses: "Your courses",
   clubs: "Your clubs",
   fits: "Fits your schedule",
+  food: "Free food",
+  career: "Career",
+  arts: "Arts",
+  sports: "Sports",
 };
 export type Filter = keyof typeof FILTERS;
+
+const isKind = ({ topics = [] }: Session, filter: Filter) =>
+  !(filter in KINDS) || KINDS[filter as keyof typeof KINDS].some((topic) => topics.includes(topic));
 
 export type Listed = {
   session: Session;
@@ -64,7 +93,8 @@ export function toDays(sessions: Session[], { from, term, filter, followed, show
   const isListed = (session: Session) => {
     const isFollowed = followed.has(belongsTo(session));
     const isHelp = session.kind === "help";
-    if (session.kind !== "event" && !isHelp) return false;
+    if ((session.kind !== "event" && !isHelp) || session.canceled) return false;
+    if (!isKind(session, filter)) return false;
     // A course that is only open beside the list brings its office hours too.
     if (isHelp && !isFollowed && !session.going) return false;
     if (filter === "courses" && !isHelp) return false;

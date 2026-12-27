@@ -166,7 +166,7 @@
   width: calc(var(--room) - var(--help) * 15px);
   background: rgb(var(--surface));
   color: color-mix(in oklab, var(--host) 60%, var(--toward));
-  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--host) 55%, rgb(var(--surface)));
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--host) var(--outline), rgb(var(--surface)));
   font-stretch: 78%;
   font-weight: 600;
   @apply absolute flex items-center justify-center overflow-hidden whitespace-nowrap rounded text-12 leading-none transition-colors duration-100 max-md:text-13;
@@ -246,18 +246,18 @@ a.week-block:hover,
 }
 
 .week-large .week-title {
-  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  /* As many as are whole. */
+  -webkit-line-clamp: var(--title-lines);
+  overflow-wrap: break-word;
   hyphens: auto;
   font-stretch: 72%;
-  @apply whitespace-normal text-11 leading-[11px];
+  @apply flex-shrink-0 overflow-hidden whitespace-normal text-11 leading-[11px];
 }
 
 .week-large .week-time {
   @apply hidden;
-}
-
-.week-large .week-block.is-taken:not(:hover, [aria-expanded="true"]) {
-  @apply bg-transparent;
 }
 
 .week-large .week-help {
@@ -278,6 +278,10 @@ a.week-block:hover,
   font-size: 0;
   font-stretch: 78%;
   @apply absolute left-0 right-0.5 flex items-end justify-end overflow-hidden rounded bg-fill px-[7px] py-1 text-right leading-[14px] text-faint;
+}
+
+.week-large .week-busy span {
+  @apply min-w-0 truncate;
 }
 
 .week-day.has-passed > * {

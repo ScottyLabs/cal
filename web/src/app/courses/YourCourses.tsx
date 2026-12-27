@@ -87,7 +87,7 @@ export default function YourCourses() {
                 <span className="mt-px block text-muted">{sectionsText(course)}</span>
                 <span className="mt-px block min-h-[18px] text-muted">
                   {help && helpText(help, now)}
-                  {!help && !week.loading && !week.failed && "No office hours this week"}
+                  {!help && !week.loading && !week.failed && "No office hours posted this week"}
                 </span>
               </OpenLink>
             </li>

@@ -85,6 +85,12 @@ def read_rows() -> list[dict]:
     return rows
 
 
+# Payments and placeholders that some groups post as events.
+_NO_EVENT = re.compile(
+    r"^HOLD\b|\b(roster|fees?|dues|team registration)\b", re.IGNORECASE
+)
+
+
 def parse_events(rows: list[dict]) -> list[Post]:
     posts = {}
     for row in rows:
@@ -96,6 +102,8 @@ def parse_events(rows: list[dict]) -> list[Post]:
             for i, name in enumerate(row["fields"].split(","))
             if name
         }
+        if _NO_EVENT.search(event["eventName"]):
+            continue
         start, end = parse_dates(event["eventDates"], event["eventTimezone"])
         tags = _TAG.findall(event["eventTags"] or "")
         # An event added while paging shifts the pages, repeating a row.

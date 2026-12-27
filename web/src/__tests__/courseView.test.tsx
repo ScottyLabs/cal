@@ -129,7 +129,7 @@ it.each(["panel", "page"] as const)("says all of a course in a %s", async (size)
   await title();
   expect(screen.getByRole("heading", { level: 1, name: "15-122" })).toBeInTheDocument();
   expect(await screen.findByRole("button", { name: "Following 15-122" })).toBeInTheDocument();
-  expect(screen.getByRole("button", { name: /^Lec 1/ })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: /^Lecture 1/ })).toBeInTheDocument();
   const comma = size === "page" ? "," : "";
   const about = (name: string) => screen.getByRole("heading", { name }).parentElement;
   expect(about("Office hours")).toHaveTextContent(
@@ -195,7 +195,7 @@ it("goes to another section for one week, instead of the own one", async () => {
     lecture(12, "2027-02-04T11:00", "Lec 2", true),
   ];
   show({ event: 11, day: "2027-02-04" });
-  expect(await screen.findByText("Instead of Lec 2, Thu, Feb 4, 11 AM")).toBeInTheDocument();
+  expect(await screen.findByText("Instead of Lecture 2, Thu, Feb 4, 11 AM")).toBeInTheDocument();
   expect(screen.getByText("You're free")).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Following 15-122" })).not.toBeInTheDocument();
 

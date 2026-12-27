@@ -6,7 +6,7 @@ import { formatBlockHours, formatDay, formatStart } from "../../utils/calendarUt
 import { addDays, dayKey, fromKey, startOfWeek } from "../../utils/days";
 import { hostStyle } from "../../utils/orgColors";
 import { placeText } from "../../utils/places";
-import { isLecture as isLectureName, sectionName } from "../../utils/sections";
+import { isLecture as isLectureName } from "../../utils/sections";
 import {
   endOf,
   keyOf,
@@ -17,6 +17,7 @@ import {
   startOf,
   titleOf,
 } from "../../utils/session";
+import { useSectionName } from "../calendar/useSectionName";
 import Place from "../Place";
 import Button from "../ui/Button";
 import Icon, { type IconName } from "../ui/Icon";
@@ -28,13 +29,11 @@ import { dayLabel } from "./dayLabel";
 
 const SHOWN = 6;
 
-/** "Section C, DH 1211, or Section L": going to one of them is going to the first. */
-function choicesOf([first, ...others]: Session[]) {
-  const names = others.map(({ section }) => sectionName(section!));
-  return [sectionName(first!.section!), placeText(first!.location), ...names.map((n) => `or ${n}`)]
+/** "Recitation C, DH 1211, or L": going to one of them is going to the first. */
+const choicesOf = ([first, ...others]: Session[], nameOf: (session: Session) => string) =>
+  [nameOf(first!), placeText(first!.location), ...others.map(({ section }) => `or ${section}`)]
     .filter(Boolean)
     .join(", ");
-}
 
 function Line({ icon, children }: { icon: IconName; children: ReactNode }) {
   return (
@@ -68,6 +67,7 @@ export default function ClassMeeting({
   const week = startOfWeek(fromKey(day));
   const { sessions, loading } = useSessions(dayKey(week), dayKey(addDays(week, 7)));
   const [isAll, setIsAll] = useState(false);
+  const sectionName = useSectionName();
   const session = sessions.find((other) => other.event_id === event && other.day === day);
 
   if (loading) return <Skeleton className="mt-1 h-24" />;
@@ -100,7 +100,7 @@ export default function ClassMeeting({
     <>
       <div className="mb-4 grid gap-[11px]">
         <Line icon="clock">
-          <b className="block font-semibold text-ink">{sectionName(section)}</b>
+          <b className="block font-semibold text-ink">{sectionName(session)}</b>
           {formatDay(startOf(session))}, {formatBlockHours(startOf(session), endOf(session))}
         </Line>
         <Line icon="pin">
@@ -149,8 +149,7 @@ export default function ClassMeeting({
       )}
       {!isOver && isSwap && (
         <p className="mt-2 text-faint">
-          Instead of {sectionName(own.section!)}, {formatDay(startOf(own))},{" "}
-          {formatStart(startOf(own))}
+          Instead of {sectionName(own)}, {formatDay(startOf(own))}, {formatStart(startOf(own))}
         </p>
       )}
       {hasChosen && times.length > 0 && (
@@ -167,7 +166,7 @@ export default function ClassMeeting({
                   overlap={clash}
                   insteadOf={going ? session : own}
                 >
-                  {choicesOf(group)}
+                  {choicesOf(group, sectionName)}
                 </DateRow>
               ))}
           </ul>

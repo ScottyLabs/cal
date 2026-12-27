@@ -74,7 +74,7 @@ button.academic-date:hover {
 
 .session.is-open {
   box-shadow: inset 0 0 0 1px
-    color-mix(in oklab, var(--host, rgb(var(--ink))) 50%, rgb(var(--surface)));
+    color-mix(in oklab, var(--host, rgb(var(--ink))) var(--outline), rgb(var(--surface)));
   @apply bg-surface text-muted;
 }
 
@@ -90,6 +90,10 @@ button.academic-date:hover {
 
 .session.is-open strong {
   @apply text-ink;
+}
+
+.session.is-canceled .session-title {
+  @apply text-muted line-through;
 }
 
 .is-past:not([aria-current]) {
@@ -128,7 +132,7 @@ button.academic-date:hover {
 
 /* "15-122" is 2.8 times as wide as it is high. */
 .session-number {
-  font-size: clamp(9px, (100cqw - 14px) / 2.8, 14.5px);
+  font-size: clamp(7px, (100cqw - 14px) / 2.8, 14.5px);
   @apply truncate leading-4;
 }
 
@@ -137,7 +141,8 @@ button.academic-date:hover {
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: var(--lines, 1);
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
+  hyphens: auto;
   @apply overflow-hidden font-semibold leading-[14.5px];
 }
 
@@ -158,15 +163,15 @@ button.academic-date:hover {
 /* Side by side in a week. */
 @container block (max-width: 72px) {
   .session-text {
-    @apply pb-0.5 pl-[5px] pr-1;
+    @apply pb-0.5 pl-[3px] pr-[3px];
   }
 
   .session-number {
-    font-size: clamp(9px, (100cqw - 9px) / 2.8, 13px);
+    font-size: clamp(7px, (100cqw - 6px) / 2.8, 13px);
   }
 
   .session-title {
-    font-stretch: 78%;
+    font-stretch: 72%;
     hyphens: auto;
     -webkit-line-clamp: var(--narrow-lines, 1);
     @apply text-12 leading-[13.5px];
@@ -266,13 +271,14 @@ button.academic-date:hover {
   @apply pointer-events-none left-px right-0.5 z-[9] bg-ink text-surface;
 }
 
-/* A row in a month, or above the hours. The time is there when the whole name leaves room for it. */
+/* A row in a month, or above the hours. Where a day is narrow, none of them has its time. */
 .session-line {
-  @apply flex h-[18px] w-full flex-wrap justify-between gap-x-1.5 px-1.5 text-12 leading-[18px];
+  container: line / inline-size;
+  @apply flex h-[18px] w-full justify-between gap-x-1.5 px-1.5 text-12 leading-[18px];
 }
 
 .session-line .session-title {
-  @apply block max-w-full truncate leading-[18px];
+  @apply block min-w-0 truncate leading-[18px];
 }
 
 .session-line .num {
@@ -280,12 +286,19 @@ button.academic-date:hover {
 }
 
 .session-time {
-  @apply text-12 opacity-90;
+  @apply hidden flex-shrink-0 text-12 opacity-90;
+}
+
+@container line (min-width: 150px) {
+  .session-time {
+    @apply block;
+  }
 }
 
 /* Help to drop in to. */
 .bracket {
-  border: 1.5px solid color-mix(in oklab, var(--host) 60%, rgb(var(--surface)));
+  border: 1.5px solid
+    color-mix(in oklab, var(--host) calc(var(--outline) + 10%), rgb(var(--surface)));
   border-left: 0;
   @apply absolute z-[2] w-[5px] transition-opacity duration-150;
 }

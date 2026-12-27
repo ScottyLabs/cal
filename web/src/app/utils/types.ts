@@ -70,6 +70,8 @@ export interface Organization {
   name: string;
   categories: Category[];
   events: Record<string, EventOccurrence[]>;
+  description: string | null;
+  website: string | null;
 }
 
 /** A course or club in a schedule. */
@@ -197,6 +199,7 @@ export interface HelpHours {
 }
 
 export interface CourseSummary extends HostStanding {
+  website: string | null;
   org_id: number;
   number: string;
   name: string;
@@ -323,6 +326,9 @@ export interface EventPage {
 
 /** A class section has no page of its own, only its course ("15-122"). */
 export type ClassPage = { class_of: string };
+
+/** An event that was deleted while people wanted to go. */
+export type CanceledPage = { canceled: string; host: string; /** YYYY-MM-DD */ day: string };
 
 export interface GuestList {
   day: string;

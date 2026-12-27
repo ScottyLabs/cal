@@ -88,7 +88,7 @@ export default function GuestList({ event: { session, page, isHosting } }: { eve
       <p className="mt-[9px] text-faint">
         {isHosting
           ? "Only you can see this list."
-          : `Only ${session.host} admins can see this list.`}
+          : `Only people who manage ${session.host} can see this list.`}
       </p>
       {guests.length > 0 && (
         <div className="mt-3 flex gap-2">

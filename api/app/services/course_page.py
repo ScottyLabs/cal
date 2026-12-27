@@ -75,8 +75,18 @@ SCHEMA = _object(
 )
 
 
-def read(html: str, known: dict | None = None) -> tuple[Feed, dict]:
-    """The office hours, and what to pass as `known` the next time."""
+class OtherSemester(ICalFetchError):
+    def __init__(self, semester: str):
+        self.semester = semester
+        super().__init__(
+            f"This page is still for {semester}. Its office hours show up once it is updated."
+        )
+
+
+def read(
+    html: str, known: dict | None = None, is_checked: bool = True
+) -> tuple[Feed, dict]:
+    """The office hours, and what to pass as `known` the next time. Unless a person has checked them, the page has to say that they are of this semester."""
     text, calendars = _simplify(html)
     version = hashlib.sha256(f"{text}\n{calendars}".encode()).hexdigest()
     if not known or known.get("version") != version:
@@ -91,10 +101,10 @@ def read(html: str, known: dict | None = None) -> tuple[Feed, dict]:
     answer = known["answer"]
     term = upcoming_term(datetime.now(DEFAULT_TZ).date())
     semester = str(answer.get("semester") or "").strip()
+    if not semester and not is_checked:
+        raise ICalFetchError("This page doesn't say which semester it is for.")
     if semester and not _is_same_term(semester, term):
-        raise ICalFetchError(
-            f"This page is still for {semester}. Its office hours show up once it is updated."
-        )
+        raise OtherSemester(semester)
     entries = _written(answer.get("office_hours"), term)
     lines = tuple(_line(entry) for entry in entries)
     for number in dict.fromkeys(_list(answer.get("calendars"))):

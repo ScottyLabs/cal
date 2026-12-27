@@ -1,4 +1,5 @@
 import { api, apiGet, apiPost, apiPatch, apiDelete } from "./api";
+import type { CanceledPage } from "../types";
 import { EventPayloadType, CreateEventResponse, ClassPage, EventPage, GuestList } from "../types";
 import { EventType } from "../../types/EventType";
 import type { ListedEvent } from "../event";
@@ -8,7 +9,7 @@ export const fetchEvent = (eventId: number) => apiGet<EventType>(`/events/${even
 
 /** About its next date, or the one on `day` (YYYY-MM-DD). A 404 when the event or that date is gone. */
 export const fetchEventPage = (eventId: number, day?: string) =>
-  apiGet<EventPage | ClassPage>(`/events/${eventId}/page`, { params: { day } });
+  apiGet<EventPage | ClassPage | CanceledPage>(`/events/${eventId}/page`, { params: { day } });
 
 /** Who signed up, for the people who run the host. */
 export const fetchGuests = (eventId: number, day?: string) =>

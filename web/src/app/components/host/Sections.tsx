@@ -18,7 +18,7 @@ import {
   weeksOf,
 } from "../../utils/courseWeek";
 import { addDays, dayKey, fromKey, startOfWeek } from "../../utils/days";
-import { sectionName, semesterName, weekWith } from "../../utils/sections";
+import { haveLectures, sectionName, semesterName, weekWith } from "../../utils/sections";
 import { belongsTo, startOf } from "../../utils/session";
 import type { CourseTerm, HelpHours } from "../../utils/types";
 import Button from "../ui/Button";
@@ -197,7 +197,7 @@ function Week({ orgId, semester, week, size, name, help, canLeave }: WeekProps) 
         <div className="min-w-0">
           {saved?.missing.map((gone) => (
             <p key={gone} className="mb-3 text-now">
-              {sectionName(gone)} is no longer offered
+              {sectionName(gone, haveLectures(saved.sections))} is no longer offered
             </p>
           ))}
           <div className="relative">

@@ -41,7 +41,8 @@ export default function Answer({ session }: { session: Session }) {
             aria-pressed={every}
             onClick={() => void go({ session, going: !every, every: true, ...told })}
           >
-            {repeats === "weekly" ? "Every week" : "All dates"}
+            {!every && "Go "}
+            {repeats === "weekly" ? "every week" : "to all dates"}
           </Button>
         )}
       </div>

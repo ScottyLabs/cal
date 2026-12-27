@@ -28,6 +28,10 @@ export type Session = {
   /** On this date, and on every date. */
   going: boolean;
   every: boolean;
+  /** It was deleted, and the person had wanted to go. */
+  canceled?: boolean;
+  /** "Free Food", "Music": as its source names them. */
+  topics?: string[];
   /** Going is signing up, and the host sees who goes. */
   guest_list?: boolean;
   /** See PosterEvent. */
@@ -140,7 +144,7 @@ export type Visibility = {
 
 /** What the person goes to, and what is open to them from what they follow. Sections they are not in are only there while their course is open. */
 export function isVisible(session: Session, { followed, host, campuses, selected }: Visibility) {
-  if (session.going || session.kind === "own") return true;
+  if (session.going || session.canceled || session.kind === "own") return true;
   if (session.kind === "class" && campuses?.size && !campuses.has(session.campus)) return false;
   const owner = belongsTo(session);
   if (owner === host) return true;

@@ -9,6 +9,7 @@ from sqlalchemy import or_
 from sqlalchemy.exc import IntegrityError
 
 from app.api.request import body, day_arg
+from app.models.cancellation import find_canceled, remember_canceled
 from app.models.enums import FrequencyType
 from app.models.event_occurrence import build_occurrences
 from app.models.event_page import event_page, find_date
@@ -339,6 +340,7 @@ def update_event(event_id: int):
 def delete_event(event_id: int):
     db = g.db
     _find_edited(db, event_id)
+    remember_canceled(db, [event_id])
     # The database deletes everything about it.
     db.query(Event).filter_by(id=event_id).delete()
     db.commit()
@@ -379,6 +381,8 @@ def get_event_page(event_id: int):
     """Everything the page of an event says, about its next date or the one on `day` (YYYY-MM-DD). For a class section, only its course: {"class_of": "15-122"}."""
     db = g.db
     day = day_arg("day")
+    if not g.db.get(Event, event_id) and (canceled := find_canceled(g.db, event_id)):
+        return jsonify(canceled)
     event = _find_shown(db, event_id)
     if event.source_url == SOC_SOURCE_URL:
         return jsonify({"class_of": event.org.name.split(" ")[0]})

@@ -438,6 +438,7 @@ def course(number: str):
             "org_id": course.org_id,
             "number": f"{number[:2]}-{number[2:]}",
             "name": course.course_name,
+            "website": course.org.website,
             **host_standing(
                 db, course.org_id, "Schedule of Classes" if events else None
             ),

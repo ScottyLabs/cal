@@ -90,6 +90,7 @@ export function useEvent(id: number, day?: string) {
   return {
     event,
     classOf: data && "class_of" in data ? data.class_of : undefined,
+    canceled: data && "canceled" in data ? data : undefined,
     error,
     retry,
   };

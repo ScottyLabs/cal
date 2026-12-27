@@ -184,7 +184,7 @@ it("lists today in order of time, with what is next, free time, and all of campu
     "15-122Recitation B, until 12 PM",
     "KCapture the FlagKGBCUCOverlaps 15-122 BGo",
     "Free 12 - 11 PM",
-    "15-122Office hours until 5 PMCUC",
+    "15-122Office hours, until 5 PMCUC",
     "BBoard GamesBoard Game ClubCUCGo",
   ]);
 });
@@ -199,6 +199,15 @@ it("goes to something from the list, which fills it in and splits the free time"
   expect(await panel().findByRole("link", { name: "Free 12 - 6 PM" })).toBeInTheDocument();
   expect(panel().getByRole("button", { name: /^Going to Board Games/ })).toHaveFocus();
   expect(saveGoing).toHaveBeenLastCalledWith(1, [{ event_id: 6, day: "2027-02-02", going: true }]);
+});
+
+it("shows what is canceled, and leaves its time free", async () => {
+  answer(...SESSIONS.map((s) => (s.event_id === 6 ? { ...s, repeats: null, canceled: true } : s)));
+  show();
+  expect(await block(/^Board Games, .*, canceled$/)).toHaveTextContent("Canceled");
+  const row = panel().getByRole("link", { name: /Board Games/ });
+  expect(row).toHaveTextContent("Canceled");
+  expect(panel().queryByRole("button", { name: /Board Games/ })).not.toBeInTheDocument();
 });
 
 it("leaves signing up for a guest list to the event", async () => {
@@ -227,8 +236,8 @@ it("lists what fits in free time, and offers to host something", async () => {
   expect(panel().getByText("Tuesday, February 2, 11 hr")).toBeInTheDocument();
   expect(lines(panel().getByRole("list"))).toEqual([
     "15-122Recitation D",
-    "15-122Office hours until 4 PMCUCGo",
-    "15-122Office hours until 5 PMCUCGo",
+    "15-122Office hours, until 4 PMCUCGo",
+    "15-122Office hours, until 5 PMCUCGo",
     "BBoard GamesBoard Game ClubCUCGo",
   ]);
   // The week steps back, and what can be dropped in to is only in the list.

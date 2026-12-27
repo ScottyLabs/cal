@@ -10,6 +10,7 @@ import { useShowClasses } from "../../hooks/useShowClasses";
 import { getCourse } from "../../utils/api/organizations";
 import { semesterName } from "../../utils/sections";
 import type { CourseSummary } from "../../utils/types";
+import { LINK } from "../event/Host";
 import FollowButton from "../FollowButton";
 import HostStatus from "../HostStatus";
 import { Empty, LoadError, Skeleton } from "../ui/States";
@@ -111,11 +112,15 @@ function Course({ course, event, day, size }: Omit<Props, "number"> & { course: 
           </>
         )}
       </div>
-      {/* What repeats is in the week already. */}
-      {help.length === 0 && (
-        <div className={isPage ? "max-w-[520px]" : ""}>
-          <ComingHelp courseId={org_id} number={number} />
-        </div>
+      <div className={isPage ? "max-w-[520px]" : ""}>
+        <ComingHelp courseId={org_id} number={number} isOnce={help.length > 0} />
+      </div>
+      {course.website && (
+        <p className="mt-[26px]">
+          <a href={course.website} target="_blank" rel="noopener noreferrer" className={LINK}>
+            Course website
+          </a>
+        </p>
       )}
       <div className="mt-[26px]">
         <HostStatus host={{ ...course, name: `${number} ${name}` }} kind="course" />

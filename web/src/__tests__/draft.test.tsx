@@ -272,6 +272,15 @@ describe("a new event", () => {
     expect(sessionStorage).toHaveLength(0);
   });
 
+  it("leaves the calendar where it is while a year is typed", async () => {
+    await open("Drag Thursday");
+    click(/^Thursday, January 14/);
+    type("Date", "0002-02-11");
+    expect(screen.getByLabelText("Date")).toHaveValue("0002-02-11");
+    type("Date", "2028-02-11");
+    expect(screen.getByRole("button", { name: /February 11, 2028/ })).toBeInTheDocument();
+  });
+
   it("asks before it is closed with the Escape key", async () => {
     await open("Drag Thursday");
     type("Event name", "Dumpling night");
@@ -295,7 +304,9 @@ describe("a new event", () => {
     type("Event name", "GBM");
     toggle("Repeat weekly");
     toggle(/^Guest list/);
-    expect(screen.getByText(/Only ScottyLabs admins can see the list/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/Only people who manage ScottyLabs can see the list/),
+    ).toBeInTheDocument();
     click("Publish");
 
     await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/events/7?day=2027-01-14"));

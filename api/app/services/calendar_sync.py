@@ -23,7 +23,10 @@ def next_sync(source: CalendarSource) -> datetime:
 
 
 def read_link(
-    url: str, org: Organization, known: dict | None = None
+    url: str,
+    org: Organization,
+    known: dict | None = None,
+    is_checked: bool = True,
 ) -> tuple[Feed, dict | None]:
     """The events behind a link, or an ICalFetchError. For a course it can be a web page. `known` is what the last time gave for that."""
     page = ical.fetch(url)
@@ -31,7 +34,7 @@ def read_link(
         return ical.read(page.text), None
     if org.type != "COURSE":
         raise ICalFetchError("This link opens a web page, not a calendar.")
-    return course_page.read(page.text, known)
+    return course_page.read(page.text, known, is_checked)
 
 
 def import_calendar(source_id: int) -> None:
@@ -47,7 +50,9 @@ def import_calendar(source_id: int) -> None:
         error = None
         try:
             org = db.get_one(Organization, source.org_id)
-            feed, source.page = read_link(source.url, org, source.page)
+            feed, source.page = read_link(
+                source.url, org, source.page, source.created_by_user_id is not None
+            )
             ical.save(db, source, feed)
             source.last_sync_status = "ok"
             source.last_fetched_at = datetime.now(timezone.utc)

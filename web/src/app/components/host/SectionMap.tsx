@@ -13,7 +13,7 @@ import { formatMinutes } from "../../utils/dateService";
 import { addDays, dayKey } from "../../utils/days";
 import { inLanes, meet } from "../../utils/lanes";
 import { hostStyle } from "../../utils/orgColors";
-import { sectionName } from "../../utils/sections";
+import { haveLectures, sectionName } from "../../utils/sections";
 import HostWeek, { BusyTimes, hoursAround, placeAt, type Size } from "./HostWeek";
 
 const WEEKEND = new Set(["SU", "SA"]);
@@ -54,15 +54,19 @@ function label({ sections }: Slot, chosen: string[], size: Size, lanes: number) 
   return [...shown, `+${names.length - shown.length}`].join(separator);
 }
 
-/** "Lec 2, Tue Thu 11 AM - 12:20 PM", or "Sections A, J, Fri 9 - 9:50 AM" with several. */
-function fullLabel({ day, start, end, sections }: Slot, overlaps: Map<string, string[]>) {
+/** "Lecture 2, Tue Thu 11 AM - 12:20 PM", or "Sections A, J, Fri 9 - 9:50 AM" with several. */
+function fullLabel(
+  { day, start, end, sections }: Slot,
+  overlaps: Map<string, string[]>,
+  hasLectures: boolean,
+) {
   const [first] = sections;
   const names = sections.map(({ name }) => name).join(", ");
   const numbers = [...new Set(sections.flatMap(({ name }) => overlaps.get(name)!))];
   return [
     sections.length > 1
       ? `Sections ${names}, ${dayName(day)} ${formatMinutes(start, end)}`
-      : `${sectionName(first!.name)}, ${timesOf(first!)}`,
+      : `${sectionName(first!.name, hasLectures)}, ${timesOf(first!)}`,
     ...(numbers.length > 0 ? [`overlaps ${numbers.join(", ")}`] : []),
   ].join(", ");
 }
@@ -96,7 +100,12 @@ export default function SectionMap(props: Props) {
           isPast: date && dayKey(date) < today,
           children: (
             <>
-              <BusyTimes busy={busy.filter((other) => other.day === day)} from={from} to={to} />
+              <BusyTimes
+                busy={busy.filter((other) => other.day === day)}
+                help={helpToday}
+                from={from}
+                to={to}
+              />
               {inLanes(week.slots.filter((slot) => slot.day === day)).map(
                 ({ item: slot, lane, lanes }) => (
                   <Block
@@ -152,7 +161,11 @@ function Block({
   const className = `week-block ${isYours ? "is-yours" : ""} ${isTaken ? "is-taken" : ""}`;
   const content = <span className={size === "page" ? "num" : ""}>{text}</span>;
   const kind = week.kinds.find((other) => other.sections.includes(sections[0]!))!;
-  const title = fullLabel(slot, overlaps);
+  const title = fullLabel(
+    slot,
+    overlaps,
+    haveLectures(week.slots.flatMap((other) => other.sections)),
+  );
   // The key says when the lecture is that everyone has.
   if (!kind.isChoice) {
     return (

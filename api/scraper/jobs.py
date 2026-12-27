@@ -13,7 +13,14 @@ from sqlalchemy.orm import Session
 from app.models.event_occurrence import extend_occurrences
 from app.models.models import AgentRun
 from app.services.db import get_session
-from scraper import academic_dates, classes, sasc, tartanconnect, university
+from scraper import (
+    academic_dates,
+    classes,
+    course_sites,
+    sasc,
+    tartanconnect,
+    university,
+)
 
 log = logging.getLogger(__name__)
 
@@ -49,6 +56,7 @@ JOBS = {
         ),
         Job("university", university.read, university.save),
         Job("academic-dates", academic_dates.read, academic_dates.save),
+        Job("course-sites", course_sites.read, course_sites.save),
     )
 }
 

@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { notFound, useRouter } from "next/navigation";
 import { useAuth } from "~/context/AuthContext";
 import { useCalendar } from "~/context/CalendarContext";
 import { useIsMobile } from "../../hooks/useIsMobile";
@@ -159,7 +159,7 @@ type Props = {
 export default function EventView({ id, day, size }: Props) {
   const router = useRouter();
   const { replace } = useOpen();
-  const { event, classOf, error, retry } = useEvent(id, day);
+  const { event, classOf, canceled, error, retry } = useEvent(id, day);
   const isPage = size === "page";
 
   // A class is on the page of its course.
@@ -170,8 +170,22 @@ export default function EventView({ id, day, size }: Props) {
     else replace(day ? { ...course, event: id, day } : course);
   }, [classOf, isPage, id, day, router, replace]);
 
-  if (classOf || (!event && !error)) return <Loading size={size} />;
   const inset = isPage ? "px-11 pt-7 max-md:px-[18px]" : "";
+  if (canceled) {
+    return (
+      <div className={`${inset} pr-8`}>
+        <h1 className="title">
+          <s>{canceled.canceled}</s>
+        </h1>
+        <p className="mt-1 text-muted">{canceled.host}</p>
+        <p className="mt-4 font-semibold text-now">
+          Canceled. It would have been on {formatLongDay(fromKey(canceled.day))}.
+        </p>
+      </div>
+    );
+  }
+  if (classOf || (!event && !error)) return <Loading size={size} />;
+  if (isPage && error === "missing") notFound();
   if (!event) {
     return (
       <div className={inset}>

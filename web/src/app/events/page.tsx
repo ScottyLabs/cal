@@ -11,7 +11,7 @@ import Button, { buttonClass } from "@components/ui/Button";
 import { Empty } from "@components/ui/States";
 import { useOpen } from "../hooks/useOpen";
 import { useRemembered } from "../hooks/useRemembered";
-import { type Filter, FILTERS } from "./days";
+import { type Filter, FILTERS, KIND_FILTERS } from "./days";
 import EventDays from "./EventDays";
 
 /** Everything happening on campus, day by day from today. */
@@ -43,10 +43,12 @@ export default function EventsPage() {
         </Button>
       }
       filters={
-        // All of them are about what the person follows.
-        isSignedIn && (
-          <Filters label="Filter events" options={FILTERS} value={filter} onChange={setFilter} />
-        )
+        <Filters
+          label="Filter events"
+          options={(isSignedIn ? FILTERS : KIND_FILTERS) as Record<Filter, string>}
+          value={filter}
+          onChange={setFilter}
+        />
       }
       view={`events/${shown.filter}/${shown.term.trim()}`}
     >

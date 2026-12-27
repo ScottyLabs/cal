@@ -957,6 +957,39 @@ class Feedback(Base):
     )
 
 
+class Cancellation(Base):
+    """A date that someone went to, of an event that was deleted since. They still see that it does not happen."""
+
+    __tablename__ = "cancellations"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["user_id"],
+            ["users.id"],
+            ondelete="CASCADE",
+            name="cancellations_user_id_fkey",
+        ),
+        Index("cancellations_user_id_idx", "user_id", "start_datetime"),
+        Index("cancellations_event_id_idx", "event_id"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
+    user_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    # There is no such event any more, but links to it are around.
+    event_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    org_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    host: Mapped[str] = mapped_column(Text, nullable=False)
+    title: Mapped[str] = mapped_column(Text, nullable=False)
+    location: Mapped[str] = mapped_column(Text, nullable=False)
+    start_datetime: Mapped[datetime.datetime] = mapped_column(
+        DateTime(True), nullable=False
+    )
+    end_datetime: Mapped[datetime.datetime] = mapped_column(
+        DateTime(True), nullable=False
+    )
+    is_all_day: Mapped[bool] = mapped_column(Boolean, nullable=False)
+    event_timezone: Mapped[str] = mapped_column(Text, nullable=False)
+
+
 class Claim(Base):
     """Someone asks to run a host. Without an org_id the host is not here yet, and approving creates it."""
 

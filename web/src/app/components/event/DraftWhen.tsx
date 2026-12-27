@@ -20,7 +20,8 @@ const INPUT =
 function textOf(draft: Draft) {
   const { startDate, startTime, endDate, endTime, allDay, minutes } = draft.when;
   if (!isTimed(draft)) return "Add a date and time";
-  const day = formatLongDay(fromKey(startDate));
+  const isThisYear = startDate.startsWith(String(new Date().getFullYear()));
+  const day = formatLongDay(fromKey(startDate)) + (isThisYear ? "" : `, ${startDate.slice(0, 4)}`);
   if (allDay) return startDate === endDate ? day : `${day} - ${formatLongDay(fromKey(endDate))}`;
   const [start, end] = [new Date(`${startDate}T${startTime}`), new Date(`${endDate}T${endTime}`)];
   if (minutes < DAY) return `${day}, ${formatBlockHours(start, end)}`;
@@ -94,7 +95,7 @@ export default function DraftWhen({ draft, eventId, error, onChange }: Props) {
         )}
         {isOpen && (
           <>
-            <div className="mb-2 mt-1.5 flex gap-2 max-md:flex-wrap max-md:[&>*]:min-w-[100px] max-md:[&>*]:flex-1 max-md:[&>[type=date]]:min-w-[124px] max-md:[&>[type=date]]:flex-[1.25]">
+            <div className="mb-2 mt-1.5 flex flex-wrap gap-2 md:[&>*]:flex-1 md:[&>[type=date]]:basis-full max-md:[&>*]:min-w-[86px] max-md:[&>*]:flex-1 max-md:[&>[type=date]]:min-w-[112px] max-md:[&>[type=date]]:flex-[1.25]">
               <input
                 {...field}
                 type="date"

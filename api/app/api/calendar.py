@@ -6,6 +6,7 @@ from flask import Blueprint, abort, g, jsonify, request
 from sqlalchemy import or_, select
 
 from app.api.request import body, day_arg, for_a_while
+from app.models.cancellation import canceled_sessions
 from app.models.going import (
     Going,
     day_of,
@@ -29,6 +30,7 @@ from app.models.schedule_sections import (
     schedule_sections,
     section_of,
 )
+from app.models.topics import topics_of
 from app.utils.auth import me, public
 from app.utils.date import DEFAULT_TZ, parse_day
 
@@ -91,7 +93,10 @@ def get_calendar():
         EventOccurrence.org_id.in_(courses.values()),
         EventOccurrence.event_id.in_(going.event_ids),
     )
-    return jsonify(_sessions(db, first, last, is_listed, courses, going))
+    return jsonify(
+        _sessions(db, first, last, is_listed, courses, going)
+        + canceled_sessions(db, user.id, first, last)
+    )
 
 
 def _sessions(
@@ -119,6 +124,7 @@ def _sessions(
             Event.room,
             Event.guest_list,
             Event.poster,
+            Event.description,
             Organization.name.label("host"),
             Organization.type.label("host_type"),
             Organization.logo_url,
@@ -181,6 +187,7 @@ def _sessions(
             session["course_id"] = course_id
         else:
             session["logo"] = row.logo_url
+            session["topics"] = topics_of(row.description, row.source_url, row.host)
         sessions.append(session)
     return sessions
 

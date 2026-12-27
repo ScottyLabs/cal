@@ -15,6 +15,7 @@ from sqlalchemy import BigInteger, ColumnElement, and_, delete, literal, or_, se
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session, selectinload
 
+from app.models.cancellation import remember_canceled
 from app.models.enums import FrequencyType
 from app.models.event_occurrence import build_occurrences
 from app.models.models import (
@@ -200,6 +201,7 @@ def sync(
             new.remove(listing)
         staying.add(identity(listing.event))
 
+    remember_canceled(db, [row.id for row in gone])
     for row in gone:
         log.info("Deleted %s (%s)", row.title, row.start_datetime.date())
     db.execute(

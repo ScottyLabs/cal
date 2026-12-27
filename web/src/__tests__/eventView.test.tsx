@@ -193,7 +193,7 @@ describe("an event", () => {
     click("Go");
     expect(button("Going")).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByText("22 going")).toBeInTheDocument();
-    click("Every week");
+    click("Go every week");
     await waitFor(() =>
       expect(saved()).toEqual([
         [{ event_id: 5, day: "2027-02-06", going: true }],
@@ -298,7 +298,9 @@ describe("a guest list", () => {
     });
     await openPanel();
     expect(await screen.findByText("2 signed up, 1 first-timer")).toBeInTheDocument();
-    expect(screen.getByText("Only Board Game Club admins can see this list.")).toBeVisible();
+    expect(
+      screen.getByText("Only people who manage Board Game Club can see this list."),
+    ).toBeVisible();
     click("Copy");
     expect(writeText).toHaveBeenCalledWith("Priya\tpriya@andrew.cmu.edu\nWen\twen@andrew.cmu.edu");
     vi.unstubAllGlobals();
@@ -325,6 +327,20 @@ describe("the page of an event", () => {
       "/?open=event-5.2027-02-06",
     );
     expect(await screen.findByText("We play games. All are welcome!")).toBeInTheDocument();
+  });
+
+  it("says that it is canceled, to whoever has an old link", async () => {
+    vi.mocked(fetchEventPage).mockResolvedValue({
+      canceled: "Game Night",
+      host: "Board Game Club",
+      day: "2027-02-04",
+    });
+    await openPage();
+    expect(
+      await screen.findByText("Canceled. It would have been on Thursday, February 4."),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Game Night" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /go/i })).not.toBeInTheDocument();
   });
 
   it("can be read signed out, and going leads to signing in", async () => {
