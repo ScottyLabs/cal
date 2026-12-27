@@ -79,7 +79,7 @@ export default function DraftOptions({ draft, first, errors, onChange }: Props) 
         )
       ) : (
         <p className={`${ROW} py-2.5 text-muted`}>
-          This event's repeat schedule can only be edited in its original calendar.
+          To change how this event repeats, edit it in its original calendar.
         </p>
       )}
       <div className={`${ROW} py-2.5`}>

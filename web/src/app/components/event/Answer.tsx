@@ -43,7 +43,11 @@ export default function Answer({ event: { session, page, loading } }: { event: E
   let ask = "Go";
   if (link) ask = "Add to calendar";
   if (isSignUp) ask = spots?.isFull ? "Join the waitlist" : "Sign up";
-  let label = isSignedIn ? ask : `Sign in to ${ask.toLowerCase()}`;
+  let label = ask;
+  // "Sign in to sign up" is a riddle.
+  if (!isSignedIn) {
+    label = `Sign in to ${ask === "Go" || ask === "Sign up" ? "attend" : ask.toLowerCase()}`;
+  }
   if (going) label = isSignUp ? "Signed up" : "Going";
   if (waiting) label = `On the waitlist${place ? `, ${ordinal(place)} in line` : ""}`;
   let look: "host" | "outline" | "quiet" | "primary" = link ? "quiet" : "primary";

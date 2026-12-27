@@ -29,7 +29,7 @@ const show = () =>
       <FeedbackList />
     </ToastProvider>,
   );
-const done = () => screen.getAllByRole("button", { name: /^Done with/ });
+const done = () => screen.getAllByRole("button", { name: /^Mark feedback from .* as done$/ });
 
 it("leads to what the feedback is about", async () => {
   show();

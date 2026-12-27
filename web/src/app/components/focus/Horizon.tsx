@@ -116,7 +116,7 @@ export default function Horizon({ now, stops, tomorrow, tonight, shape, title }:
         </b>
         {!title && later && (current || !next) && (
           <span>
-            {next ? "Then" : "Tomorrow"} {later.name}, {formatStart(later.start)}
+            {next ? "Next" : "Tomorrow"}: {later.name}, {formatStart(later.start)}
           </span>
         )}
       </p>

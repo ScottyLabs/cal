@@ -2,9 +2,10 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { NextRequest } from "next/server";
 import { ImageResponse } from "next/og";
-import PosterImage from "@components/event/PosterImage";
+import PosterImage, { UPRIGHT, UprightPoster } from "@components/event/PosterImage";
 import { pictureUrl } from "../../../utils/poster";
-import { loadEvent, posterOf } from "~/server/event";
+import { posterThere } from "@components/event/posterThere";
+import { loadEvent } from "~/server/event";
 
 /** Without it, the link still has a poster of ours. */
 async function load(picture: string) {
@@ -21,7 +22,7 @@ async function load(picture: string) {
 
 type Context = { params: Promise<{ id: string }> };
 
-/** The poster of an event in the shape that chats show with a link. */
+/** The poster of an event in the shape that chats show with a link, or upright with `shape=tall`. */
 export async function GET(request: NextRequest, { params }: Context) {
   const { id } = await params;
   const day = request.nextUrl.searchParams.get("day") ?? undefined;
@@ -29,15 +30,17 @@ export async function GET(request: NextRequest, { params }: Context) {
   if (!event || "class_of" in event) return new Response("Not found", { status: 404 });
 
   const font = await readFile(join(process.cwd(), "src/app/fonts/Archivo-Poster.ttf"));
+  const isUpright = request.nextUrl.searchParams.get("shape") === "tall";
+  const picture = event.picture ? await load(event.picture) : undefined;
+  const host = event.host.course_number ?? event.host.name;
   return new ImageResponse(
-    <PosterImage
-      event={posterOf(event)}
-      host={event.host.course_number ?? event.host.name}
-      picture={event.picture ? await load(event.picture) : undefined}
-    />,
+    isUpright ? (
+      <UprightPoster event={posterThere(event)} picture={picture} />
+    ) : (
+      <PosterImage event={posterThere(event)} host={host} picture={picture} />
+    ),
     {
-      width: 1200,
-      height: 630,
+      ...(isUpright ? UPRIGHT : { width: 1200, height: 630 }),
       fonts: [{ name: "Archivo", data: font, weight: 800 }],
       headers: { "Cache-Control": "public, max-age=3600" },
     },

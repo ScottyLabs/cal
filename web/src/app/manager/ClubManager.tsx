@@ -157,10 +157,11 @@ export default function ClubManager({ org, onGone }: { org: Org; onGone: () => v
         <DeleteClub
           org={org}
           contents={list([
+            "the page",
             count(countEvents(data.events, data.links), "event"),
             ...(data.links.length > 0 ? [count(data.links.length, "calendar link")] : []),
-            `access for ${count(data.people.length, "person", "people")}`,
           ])}
+          people={data.people.length}
           onDeleted={onGone}
           onClose={() => setDialog(null)}
         />
@@ -190,11 +191,13 @@ export function ClubSkeleton() {
 function DeleteClub({
   org,
   contents,
+  people,
   onDeleted,
   onClose,
 }: {
   org: Org;
   contents: string;
+  people: number;
   onDeleted: () => void;
   onClose: () => void;
 }) {
@@ -205,7 +208,7 @@ function DeleteClub({
       submit={`Delete ${kindOf(org)}`}
       danger
       disabled={typed.trim() !== org.name}
-      onFail={failure("Couldn't delete it. Try again.")}
+      onFail={failure(`Couldn't delete the ${kindOf(org)}. Try again.`)}
       onClose={onClose}
       onSubmit={async () => {
         await deleteOrganization(org.id);
@@ -213,12 +216,13 @@ function DeleteClub({
       }}
     >
       <p>
-        This deletes the page, {contents}. It will be removed from the calendar of everyone who
-        follows it. This can't be undone.
+        This deletes {contents}, and {count(people, "person loses", "people lose")} access. Anyone
+        going will see upcoming events as canceled. This can't be undone.
       </p>
       {org.type !== "COURSE" && (
         <p>
-          A club on TartanConnect gets a new page within a day, without its managers and followers.
+          If your club is on TartanConnect, a new page is added within a day, without your managers
+          and followers.
         </p>
       )}
       <Field label={`Type ${org.name} to confirm`}>

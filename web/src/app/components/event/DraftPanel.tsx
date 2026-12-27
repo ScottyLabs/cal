@@ -37,11 +37,11 @@ import Poster from "./Poster";
 import PosterMark from "./PosterMark";
 import UploadPoster from "./UploadPoster";
 
-const EXISTS = "This event already exists, with the same name, time and location.";
+const EXISTS = "An event with this name, time and location already exists.";
 
 /** The API says no to these for a reason that the person can do something about. */
 const REASONS: Record<number, string> = {
-  409: "People are already going, so sign-ups can't be added now. Choose another option to save.",
+  409: "You can't add sign-ups once people are going. Choose another option to save.",
   429: "You've reached the limit of 10 events a day. Try again tomorrow.",
 };
 
@@ -62,6 +62,8 @@ function DeleteEvent({ event }: { event: EventType }) {
   const { done } = useDraft();
   const { refresh } = useCalendar();
   const router = useRouter();
+  const repeats = !!event.recurrence_rule;
+  const isOver = !repeats && new Date(event.end_datetime) < new Date();
   return (
     <p className="mt-4">
       <button type="button" className={`${LINK} max-md:h-9`} onClick={() => setIsAsking(true)}>
@@ -82,8 +84,9 @@ function DeleteEvent({ event }: { event: EventType }) {
           }}
         >
           <p>
-            {event.recurrence_rule && "This deletes every date, including past ones. "}
-            It will be removed from everyone's calendar. This can't be undone.
+            {repeats && "This deletes every date, including past ones. "}
+            {!isOver && `Anyone going will see ${repeats ? "upcoming dates" : "it"} as canceled. `}
+            This can't be undone.
           </p>
           {sourceOf(event) && (
             <p>{`This event comes from ${sourceOf(event)}. Delete it there too, or it will come back.`}</p>
@@ -134,7 +137,9 @@ function DraftForm({ draft, first, event }: FormProps) {
         // The event itself is saved by now.
         await savePicture(id, draft.picture ?? null).catch((error) => {
           console.error("Failed to save the poster", error);
-          toast({ message: "Couldn't upload your poster. Edit the event to try again." });
+          toast({
+            message: "Event saved, but the poster didn't upload. Edit the event to try again.",
+          });
         });
       }
       done();
@@ -222,7 +227,7 @@ function DraftForm({ draft, first, event }: FormProps) {
       {event?.recurrence_rule && <p className="mt-2 text-muted">Changes apply to every date.</p>}
       {event && source && (
         <p className="mt-2 text-muted">
-          {`This event comes from ${source}. After you change it here, it no longer updates from there.`}
+          {`This event comes from ${source}. If you edit its details here, it will stop updating from ${source}.`}
         </p>
       )}
 

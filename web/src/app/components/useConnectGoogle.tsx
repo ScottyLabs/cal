@@ -169,16 +169,11 @@ export function useConnectGoogle() {
     },
     expired: {
       title: "Reconnect Google Calendar",
-      body: (
-        <p>
-          Your Google account was disconnected. Reconnect it to keep your CMU Cal calendar up to
-          date.
-        </p>
-      ),
+      body: <p>Google Calendar was disconnected. Reconnect to keep syncing.</p>,
       footer: (
         <>
           <Button onClick={() => void disconnect()} disabled={isDisconnecting}>
-            Stop syncing
+            Disconnect
           </Button>
           <Button variant="primary" onClick={connectGoogle}>
             Reconnect

@@ -11,7 +11,7 @@ const MAX_LENGTH = 2000;
 
 type Props = {
   title?: string;
-  /** What it is about, in place of the page. */
+  /** The event it is about, in place of the page. */
   about?: string;
   onClose: () => void;
 };
@@ -27,15 +27,15 @@ export default function FeedbackModal({ title = "Send feedback", about, onClose 
       title={title}
       submit="Send"
       disabled={!message.trim() || tooLong}
-      onFail={() => "Couldn't send. Try again."}
+      onFail={() => "Couldn't send it. Try again."}
       onClose={onClose}
       onSubmit={async () => {
         await apiPost("/feedback", { message, page: about ?? page });
-        toast({ message: "Thanks for the feedback" });
+        toast({ message: about ? "Report sent" : "Feedback sent" });
       }}
     >
       <Field
-        label="What can we improve?"
+        label={about ? "What's wrong with this event?" : "What can we improve?"}
         error={tooLong ? `${message.length} / ${MAX_LENGTH} characters` : null}
       >
         {(control) => (

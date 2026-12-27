@@ -247,7 +247,7 @@ it("says what a class overlaps, and offers it as the section where there is none
   ];
   show({ event: 11, day: "2027-02-04" });
   expect(await screen.findByText("Overlaps 21-241 A")).toBeInTheDocument();
-  fireEvent.click(screen.getByRole("button", { name: "Set as my section" }));
+  fireEvent.click(screen.getByRole("button", { name: "Choose this section" }));
   await waitFor(() =>
     expect(put).toHaveBeenCalledWith("/schedules/7/organizations/3/section", {
       semester: "Spring_27",

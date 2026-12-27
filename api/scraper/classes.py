@@ -3,6 +3,7 @@
 import logging
 import re
 from collections import defaultdict
+from collections.abc import Callable, Hashable
 from datetime import date, datetime, time
 from typing import NamedTuple
 from zoneinfo import ZoneInfo
@@ -276,14 +277,19 @@ def _when(event: Event) -> tuple[datetime, datetime]:
     return event.start_datetime.astimezone(tz), event.end_datetime.astimezone(tz)
 
 
-def _same_dates(event: Event) -> tuple:
-    return (event.title, *_when(event), event.location)
+def same_section(
+    name: Callable[[Event], str],
+) -> tuple[Callable[[Event], Hashable], ...]:
+    """The keys for sync(), from what a section is called. One that moved, or a corrected semester, is still the same section."""
+
+    def same_dates(event: Event) -> tuple:
+        return (name(event), *_when(event), event.location)
+
+    def same_times(event: Event) -> tuple:
+        start, end = _when(event)
+        return (name(event), start.time(), end.time(), event.location)
+
+    return same_dates, same_times, name
 
 
-def _same_times(event: Event) -> tuple:
-    start, end = _when(event)
-    return (event.title, start.time(), end.time(), event.location)
-
-
-# A section that moved, or a corrected semester, is still the same section.
-SAME_SECTION = (_same_dates, _same_times, lambda event: event.title)
+SAME_SECTION = same_section(lambda event: event.title)

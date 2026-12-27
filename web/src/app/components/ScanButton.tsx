@@ -45,9 +45,10 @@ export default function ScanButton({ label, scan, reasons, otherwise, withPdf, c
     } catch (error) {
       console.error("Failed to scan the picture", error);
       const { status = 0, answer } = error instanceof ApiError ? error : new ApiError();
-      const reason = reasons[status] === null ? answer?.error : reasons[status];
-      const limit = status === 429 ? "You've reached the limit of 20 scans a day." : undefined;
-      return { text: reason ?? limit ?? otherwise, isProblem: true };
+      // Too many of them, or one at a time.
+      const isOwn = status === 429 || reasons[status] === null;
+      const reason = isOwn ? answer?.error : reasons[status];
+      return { text: reason ?? otherwise, isProblem: true };
     }
   };
 
@@ -78,7 +79,7 @@ export default function ScanButton({ label, scan, reasons, otherwise, withPdf, c
         disabled={isScanning}
         onClick={() => input.current?.click()}
       >
-        {isScanning ? "Reading..." : children}
+        {isScanning ? "Uploading..." : children}
       </Button>
       <p
         role="status"

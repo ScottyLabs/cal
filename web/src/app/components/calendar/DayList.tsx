@@ -66,7 +66,7 @@ export default function DayList({ day, sessions }: { day: Date; sessions: Sessio
       <Fragment key={keyOf(entry.sessions[0]!)}>
         {far && (
           <li className="col-start-2 px-2.5 py-1 font-medium text-now">
-            {`${far.minutes} min walk to ${far.end}, and ${far.gap > 0 ? `you have ${far.gap}` : "no break between"}`}
+            {`${far.minutes} min walk to ${far.end}, ${far.gap > 0 ? `${far.gap} min break` : "no break"}`}
           </li>
         )}
         <DayRow

@@ -66,7 +66,7 @@ it("puts the schedule in another calendar app, until the link is turned off", as
   renderMenu();
   // Whichever is shown, other apps get the newest.
   await choose("Spring 2027", "Fall 2026");
-  await choose("Fall 2026", "Add to your calendar");
+  await choose("Fall 2026", "Add to another calendar");
 
   const feed = `${API_BASE_URL}/feeds/abc.ics`;
   const google = await screen.findByRole("link", { name: "Google Calendar" });

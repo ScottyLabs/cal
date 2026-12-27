@@ -52,7 +52,7 @@ def one_at_a_time():
     """For what waits long for another site. One person cannot keep every thread of the server waiting."""
     user_id = me().id
     if user_id in _busy:
-        abort(429, "Wait for the last one to finish")
+        abort(429, "We're still reading your last one. Try again in a minute.")
     _busy.add(user_id)
     try:
         yield

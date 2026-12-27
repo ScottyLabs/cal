@@ -37,7 +37,7 @@ describe("who runs a host", () => {
   it("says that a request was declined, and takes another one", async () => {
     render(show({ declined: true }));
     expect(screen.getByText("Your request was declined")).toBeInTheDocument();
-    expect(button("Ask again")).toBeEnabled();
+    expect(button("Send another request")).toBeEnabled();
   });
 
   const show = (
@@ -58,7 +58,7 @@ describe("who runs a host", () => {
     const { container, rerender } = render(show({}));
     expect(container).toHaveTextContent(/^Source: TartanConnectIs this your club\?$/);
     rerender(show({ source: null }, "course"));
-    expect(container).toHaveTextContent(/^On the course staff\?$/);
+    expect(container).toHaveTextContent(/^Are you course staff\?$/);
   });
 
   it("leads the people who run it to the manager", () => {
@@ -93,7 +93,7 @@ describe("who runs a host", () => {
     const { rerender } = render(show({}));
     fireEvent.click(button("Is this your club?"));
     const send = within(
-      await screen.findByRole("dialog", { name: "Manage Origami Club" }),
+      await screen.findByRole("dialog", { name: "Request to manage Origami Club" }),
     ).getByRole("button", { name: "Send request" });
     expect(send).toBeDisabled();
     type("Your role", "president");

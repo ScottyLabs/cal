@@ -40,7 +40,9 @@ def _read(reader: Callable[[bytes], T]) -> T:
     """What `reader` finds in the JPEG that is the body. It is not kept."""
     jpeg = jpeg_body(MAX_BYTES)
     if _count(me().id) > A_DAY:
-        abort(429, f"You can scan {A_DAY} pictures a day")
+        abort(
+            429, f"You've reached today's limit of {A_DAY} uploads. Try again tomorrow."
+        )
     try:
         with one_at_a_time():
             return reader(jpeg)

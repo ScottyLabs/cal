@@ -37,7 +37,7 @@ The app draws time well. This stage lets it draw **place**, lets a host run a wh
 | 9 | Focus: your day as a living poster | Live soon |  |
 | 10 | Share your week, with names, times and places | Live soon |  |
 | 11 | Setup ends with somewhere to go | Designed |  |
-| 12 | Posters for real walls | Designed |  |
+| 12 | Posters for real walls | Built |  |
 
 In this order. 3 and 4 come before email because they decide what there is to say.
 
@@ -49,7 +49,7 @@ In this order. 3 and 4 come before email because they decide what there is to sa
 
 - An event shows where it is: the building in the color of its host, on our own drawing of campus, with its neighbors named by their codes.
 - The walk from where you will be before: "4 min walk from 15-122 in WEH". Without anything before it, only the place.
-- When two things in your day are too far apart, the day says so in red, like an overlap: "12 min walk to TEP, and you have 10".
+- When two things in your day are too far apart, the day says so in red, like an overlap: "12 min walk to TEP, 10 min break".
 - A host types "doherty 12" and picks DH 1212. The map lights up the building while they choose. Anything else they type is kept as it is.
 
 **Replaces** the plain text field, the "Book a room" note under it (now one of the choices), and the separate drawing of the hallway screen.

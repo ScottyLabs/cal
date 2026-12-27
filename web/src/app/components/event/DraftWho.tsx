@@ -23,12 +23,12 @@ type Props = {
   onChange: (change: Partial<Draft>) => void;
 };
 
-/** "Sign up, 40 spots, link only" */
+/** "Sign-up required, 40 spots, link only" */
 function textOf(draft: Draft) {
   const spots = enteredSpots(draft);
   const how = {
-    none: "Anyone, no sign-up",
-    here: `Sign up${spots ? `, ${spots} spot${spots === 1 ? "" : "s"}` : ""}`,
+    none: "No sign-up needed",
+    here: `Sign-up required${spots ? `, ${spots} spot${spots === 1 ? "" : "s"}` : ""}`,
     elsewhere: "Sign up on another site",
   }[draft.signUp];
   return draft.isListed ? how : `${how}, link only`;
@@ -86,7 +86,7 @@ function LastDay({ draft, error, onChange }: LastDayProps) {
             onChange({ closes: usualLastDay(draft) });
           }}
         >
-          Add a last day
+          Add a deadline
         </button>
       </p>
     );
@@ -109,6 +109,7 @@ function LastDay({ draft, error, onChange }: LastDayProps) {
     <div className="mt-2">
       {isOpened || error || closes === "" ? (
         <div className="flex flex-wrap items-center gap-2">
+          Deadline
           {isRepeating(draft) ? (
             <>
               <input
@@ -132,7 +133,7 @@ function LastDay({ draft, error, onChange }: LastDayProps) {
             <input
               {...field}
               type="date"
-              aria-label="Last day to sign up"
+              aria-label="Deadline date"
               className={`${INPUT} text-ink`}
               max={when.startDate}
               value={date}
@@ -142,15 +143,14 @@ function LastDay({ draft, error, onChange }: LastDayProps) {
           <input
             {...field}
             type="time"
-            aria-label="Time sign-ups close"
+            aria-label="Deadline time"
             className={`${INPUT} text-ink`}
             value={time}
             onChange={(e) => type({ time: e.target.value })}
           />
-          last day
           <button
             type="button"
-            aria-label="Remove last day"
+            aria-label="Remove deadline"
             className={`${LINK} max-md:h-9`}
             onClick={() => {
               setIsOpened(false);
@@ -162,6 +162,7 @@ function LastDay({ draft, error, onChange }: LastDayProps) {
         </div>
       ) : (
         <p className="flex items-center gap-2">
+          Deadline
           <button
             type="button"
             aria-expanded={false}
@@ -170,11 +171,10 @@ function LastDay({ draft, error, onChange }: LastDayProps) {
           >
             {lastDayText(draft, clock)}
           </button>
-          last day
         </p>
       )}
       <Problem id={id}>{error}</Problem>
-      {!error && isPast && <p className="mt-1.5 text-now">This day has passed</p>}
+      {!error && isPast && <p className="mt-1.5 text-now">This deadline has passed</p>}
     </div>
   );
 }
@@ -239,9 +239,9 @@ export default function DraftWho({ draft, first, errors, onChange }: Props) {
               aria-label="Who can come"
               className="mt-1.5 border-t border-line pt-1.5"
             >
-              <Choice {...choice("none")} title="Just show up" />
-              <Choice {...choice("here")} title="Sign up here">
-                You see names and emails.
+              <Choice {...choice("none")} title="No sign-up needed" />
+              <Choice {...choice("here")} title="Sign up on CMU Cal">
+                You'll see names and emails.
                 <label className="mt-2 flex items-center gap-2">
                   <input
                     {...describedBy(`${id}-spots`, errors.spots)}
@@ -274,7 +274,8 @@ export default function DraftWho({ draft, first, errors, onChange }: Props) {
             </div>
             {first.signUp === "here" && signUp !== "here" && (
               <p className="pb-1 text-13 text-muted">
-                You'll lose the guest list, and can't turn it back on while people are going.
+                You won't see who signed up, and you can't ask for sign-ups again while people are
+                going.
               </p>
             )}
             <div className="mt-1.5 border-t border-line pt-2.5">

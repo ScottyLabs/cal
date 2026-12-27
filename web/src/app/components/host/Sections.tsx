@@ -145,7 +145,7 @@ function Week({ orgId, semester, week, size, name, help, canLeave }: WeekProps) 
   const isOpen =
     isSignedIn &&
     choices.some(({ sections }) => !sections.some((section) => chosen.includes(section.name)));
-  const title = name ?? (isOpen ? "Choose your section" : "Every section");
+  const title = name ?? (isOpen ? "Choose your section" : "All sections");
   const when = isNow ? "This week" : isPage ? `Week of ${formatDay(sunday)}` : undefined;
   const about = when ?? (name ? undefined : semesterName(semester));
   // The hours are on the clock of the campus, which can be another one than that of the person looking.
@@ -273,7 +273,9 @@ function Week({ orgId, semester, week, size, name, help, canLeave }: WeekProps) 
         </div>
       </div>
       {isOpen && count("Lecture") > 1 && count("Recitation") > 1 && (
-        <p className="mt-3 text-faint">Recitations are tied to a lecture. Check SIO for yours.</p>
+        <p className="mt-3 text-faint">
+          Your recitation depends on your lecture. Check SIO before you choose.
+        </p>
       )}
       {saved && canLeave && (
         <Button
@@ -283,7 +285,7 @@ function Week({ orgId, semester, week, size, name, help, canLeave }: WeekProps) 
           aria-pressed={chosen.length === 0 && !saved.needs}
           onClick={() => choose(semester, null)}
         >
-          Not taking this
+          Hide {semesterName(semester)} classes
         </Button>
       )}
     </section>

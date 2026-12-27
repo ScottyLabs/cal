@@ -34,7 +34,7 @@ export function fitOf(session: Session, sessions: Session[]) {
 
   const before = others.findLast((other) => endOf(other) <= start);
   if (before && start.getTime() - endOf(before).getTime() <= NEAR) {
-    return { text: `You're free after ${titleOf(before)} at ${formatStart(endOf(before))}` };
+    return { text: `You're free. ${titleOf(before)} ends at ${formatStart(endOf(before))}.` };
   }
   const after = others.find((other) => startOf(other) >= end);
   if (after && startOf(after).getTime() - end.getTime() <= NEAR) {

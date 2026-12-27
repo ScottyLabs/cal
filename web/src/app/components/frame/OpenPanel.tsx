@@ -57,7 +57,7 @@ export default function OpenPanel() {
       );
     case "draft":
       return (
-        <Panel label="New event">
+        <Panel label="Host an event">
           <DraftPanel />
         </Panel>
       );

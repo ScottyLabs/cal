@@ -4,9 +4,10 @@ import re
 from datetime import datetime, timedelta, timezone
 
 from flask import Blueprint, abort, g, jsonify, request
-from sqlalchemy import func, or_
+from sqlalchemy import func, or_, select
 
 from app.api.request import body, day_arg
+from app.models.cancellation import remember_canceled
 from app.models.claim import host_standing
 from app.models.free_times import free_times
 from app.models.going import how_events_repeat
@@ -134,6 +135,7 @@ def delete_organization(org_id: int):
     db = g.db
     if not can_manage_org(db, org_id):
         abort(403)
+    remember_canceled(db, db.scalars(select(Event.id).where(Event.org_id == org_id)))
     # The database deletes everything in the org; the session would try to null its keys instead.
     if not db.query(Organization).filter_by(id=org_id).delete():
         abort(404, "Organization not found")
@@ -232,6 +234,10 @@ def delete_category(org_id: int, category_id: int):
     db = g.db
     if not can_manage_org(db, org_id):
         abort(403)
+    events = select(Event.id).where(
+        Event.category_id == category_id, Event.org_id == org_id
+    )
+    remember_canceled(db, db.scalars(events))
     if not db.query(Category).filter_by(id=category_id, org_id=org_id).delete():
         abort(404, "Category not found")
     db.commit()

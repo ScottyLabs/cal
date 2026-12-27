@@ -102,7 +102,7 @@ it("has one button for each time, reached once, that says when it is and what it
 
 it("chooses at once where there is nothing to say first", async () => {
   await show([term([...lectures, ...recitations], { chosen: ["Lec 1"], needs: "section" })]);
-  expect(screen.getByText("Not selected")).toBeInTheDocument();
+  expect(screen.getByText("No section chosen")).toBeInTheDocument();
 
   fireEvent.click(button(/^Lecture 2/));
   fireEvent.click(button(/^Recitation K/));
@@ -114,7 +114,7 @@ it("chooses at once where there is nothing to say first", async () => {
     ["/schedules/7/organizations/3/section", { semester: "Spring_27", section: "K" }],
   ]);
   expect(screen.getByText("GHC 4401")).toBeInTheDocument();
-  expect(screen.queryByText("Not selected")).not.toBeInTheDocument();
+  expect(screen.queryByText("No section chosen")).not.toBeInTheDocument();
 });
 
 it("says what a section overlaps before it is chosen, and works with the keyboard", async () => {
@@ -222,7 +222,8 @@ it("can leave a course in one of several semesters", async () => {
     term(recitations, { chosen: ["A"] }),
     term(recitations, { semester: "Fall_27", needs: "section" }),
   ]);
-  const [spring, fall] = await screen.findAllByRole("button", { name: "Not taking this" });
+  const [spring, fall] = await screen.findAllByRole("button", { name: /^Hide .* classes$/ });
+  expect(spring).toHaveAccessibleName("Hide Spring 2027 classes");
   expect(fall).toHaveAttribute("aria-pressed", "false");
   put.mockResolvedValue({ data: {} });
   fireEvent.click(spring!);

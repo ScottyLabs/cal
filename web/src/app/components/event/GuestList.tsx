@@ -119,7 +119,7 @@ export default function GuestList({
   const inLine = guests.filter(({ waiting }) => waiting);
   const note = [
     ...(inLine.length > 0 ? [`${inLine.length} on the waitlist`] : []),
-    ...(firstTime ? [`${firstTime} here for the first time`] : []),
+    ...(firstTime ? [`${firstTime} for the first time`] : []),
   ].join(", ");
 
   const copy = async () => {
@@ -128,7 +128,7 @@ export default function GuestList({
       toast({ message: "Guest list copied" });
     } catch (error) {
       console.error("Failed to copy the guest list", error);
-      toast({ message: "Couldn't copy the list. Try downloading it." });
+      toast({ message: "Couldn't copy the list. Download it instead." });
     }
   };
 

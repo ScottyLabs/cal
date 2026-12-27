@@ -38,7 +38,7 @@ describe("the look", () => {
   });
 
   it("takes its colors from the tokens", () => {
-    const own = /poster|screen|Horizon|orgColors|globals\.css|^app\/layout\.tsx/i;
+    const own = /poster|screen|Horizon|map\.png|orgColors|globals\.css|^app\/layout\.tsx/i;
     expect(uses(/#[\da-f]{6}\b|#[\da-f]{3}(?=["'\];)])/gi, own)).toEqual([]);
     expect(uses(/dark:(?=[a-z[])/g)).toEqual([]);
   });
@@ -105,9 +105,15 @@ describe("the words", () => {
   it("do not sound translated", () => {
     expect(
       saying(
-        /\b((in|fits?) your week|goes with it|you run|people who run|right now\.|fits? here)\b/i,
+        /\b((in|fits?) your week|goes with it|you run|people who run|fits? here|right now\.|would have been|by (itself|themselves)|first-timers?|every section|tied to|the feedback of|a last day)(?!\w)/i,
       ),
     ).toEqual([]);
+  });
+
+  it("are the same for the same thing", () => {
+    expect(saying(/\b(coming up|room TBA|ask again|^stop syncing|select a host)\b/i)).toEqual([]);
+    // Whoever goes still sees it, as canceled.
+    expect(saying(/\bremoved from (everyone's|the) calendar\b/i)).toEqual([]);
   });
 });
 

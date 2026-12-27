@@ -46,7 +46,7 @@ export function useSchedules(): Schedules {
             <MenuDivider />
           </>
         )}
-        <MenuItem onClick={() => setIsSubscribing(true)}>Add to your calendar</MenuItem>
+        <MenuItem onClick={() => setIsSubscribing(true)}>Add to another calendar</MenuItem>
         <MenuItem href="/week">Share your week</MenuItem>
       </>
     ),

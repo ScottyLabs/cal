@@ -211,7 +211,9 @@ describe("a new event", () => {
     vi.mocked(scanFlyer).mockResolvedValue({ ...flyer, weekly: true });
     await open("Drag Thursday");
     await scan();
-    expect(await screen.findByText("Check the details below.")).toBeInTheDocument();
+    expect(
+      await screen.findByText("Filled in from your poster. Check the details below."),
+    ).toBeInTheDocument();
     expect(field("Event name")).toHaveValue("Origami Night");
     expect(field("Location")).toHaveValue("DH 1212");
     expect(screen.getByRole("button", { name: "Friday, January 22, 6:30 - 8 PM" })).toBeVisible();
@@ -231,7 +233,7 @@ describe("a new event", () => {
     type("Location", "Morewood");
     await scan();
     expect(
-      await screen.findByText("No time or location on the poster. Add it below."),
+      await screen.findByText("Couldn't find a time or location on the poster. Add it below."),
     ).toBeInTheDocument();
     expect(field("Location")).toHaveValue("Morewood");
     expect(screen.getByRole("button", { name: "Friday, January 22, 6 - 7:30 PM" })).toBeVisible();
@@ -243,7 +245,9 @@ describe("a new event", () => {
     vi.mocked(scanFlyer).mockRejectedValue(refuse(503));
     await open("Drag Thursday");
     await scan();
-    expect(await screen.findByText("Add the details below.")).toBeInTheDocument();
+    expect(
+      await screen.findByText("Couldn't read the poster. Add the details below."),
+    ).toBeInTheDocument();
     expect(document.querySelector(".poster-picture")).toHaveAttribute("src", PICTURE);
     type("Event name", "GBM");
     click("Publish");
@@ -341,8 +345,8 @@ describe("a new event", () => {
     type("Event name", "GBM");
     toggle("Repeat weekly");
     click(/^Who can come/);
-    choose("Sign up here");
-    expect(screen.getByText(/You see names and emails/)).toBeInTheDocument();
+    choose("Sign up on CMU Cal");
+    expect(screen.getByText(/You'll see names and emails/)).toBeInTheDocument();
     click("Publish");
 
     await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/events/7?day=2027-01-14"));
@@ -421,7 +425,7 @@ describe("a new event", () => {
     click("Tuesday");
     click("Thursday");
     click("Publish");
-    expect(screen.getByRole("alert")).toHaveTextContent("The first date is a Thursday");
+    expect(screen.getByRole("alert")).toHaveTextContent("This event starts on a Thursday");
     expect(createEvent).not.toHaveBeenCalled();
   });
 
@@ -452,7 +456,7 @@ describe("a new event", () => {
   it.each([
     [500, "Couldn't publish the event. Try again."],
     [429, "You've reached the limit of 10 events a day. Try again tomorrow."],
-    [409, "This event already exists, with the same name, time and location."],
+    [409, "An event with this name, time and location already exists."],
   ])("keeps what was written when the API answers %i", async (status, message) => {
     vi.mocked(createEvent).mockRejectedValue(
       refuse(status, status === 409 ? "This event already exists" : "No"),
@@ -534,7 +538,9 @@ describe("an event that is there", () => {
 
   it("says what a change does to an event from elsewhere", async () => {
     await edit({ source_url: "https://tartanconnect.cmu.edu/rsvp?id=1" });
-    expect(screen.getByText(/comes from TartanConnect.*no longer updates/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/comes from TartanConnect.*stop updating from TartanConnect/),
+    ).toBeInTheDocument();
     click("Delete event");
     expect(
       await screen.findByText(/Delete it there too, or it will come back/),
@@ -564,16 +570,19 @@ describe("an event that is there", () => {
     vi.mocked(updateEvent).mockRejectedValue(refuse(409));
     await edit();
     click(/^Who can come/);
-    choose("Sign up here");
+    choose("Sign up on CMU Cal");
     click("Save");
-    expect(await screen.findByRole("alert")).toHaveTextContent(/People are already going/);
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      /can't add sign-ups once people are going/,
+    );
   });
 
   it("is deleted once I say so", async () => {
     vi.mocked(deleteEvent).mockResolvedValue(undefined);
     await edit();
     click("Delete event");
-    fireEvent.click(await screen.findByRole("button", { name: "Delete" }));
+    expect(await screen.findByText(/Anyone going will see .* as canceled/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
     await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/"));
     expect(deleteEvent).toHaveBeenCalledWith(1);
     // The form around the dialog does not save what is gone.
@@ -593,35 +602,35 @@ describe("who can come", () => {
 
   it("is one line, closed, that says what is set", async () => {
     await open("Drag Thursday");
-    expect(who()).toHaveTextContent("Anyone, no sign-up");
+    expect(who()).toHaveTextContent("No sign-up needed");
     expect(who()).toHaveAttribute("aria-expanded", "false");
     expect(screen.queryByRole("radio")).not.toBeInTheDocument();
     expect(screen.queryByText(/guest list/i)).not.toBeInTheDocument();
 
     click(/^Who can come/);
-    expect(screen.getByRole("radio", { name: "Just show up" })).toBeChecked();
-    choose("Sign up here");
-    expect(who()).toHaveTextContent(/^Sign up$/);
+    expect(screen.getByRole("radio", { name: "No sign-up needed" })).toBeChecked();
+    choose("Sign up on CMU Cal");
+    expect(who()).toHaveTextContent(/^Sign-up required$/);
     type("Number of spots", "1");
-    expect(who()).toHaveTextContent(/^Sign up, 1 spot$/);
+    expect(who()).toHaveTextContent(/^Sign-up required, 1 spot$/);
     type("Number of spots", "40");
-    expect(who()).toHaveTextContent(/^Sign up, 40 spots$/);
+    expect(who()).toHaveTextContent(/^Sign-up required, 40 spots$/);
     toggle(/^Only people with the link/);
-    expect(who()).toHaveTextContent(/^Sign up, 40 spots, link only$/);
+    expect(who()).toHaveTextContent(/^Sign-up required, 40 spots, link only$/);
     choose("Sign up on another site");
     expect(who()).toHaveTextContent(/^Sign up on another site, link only$/);
   });
 
-  it("can be a number of spots until a last day", async () => {
+  it("can be a number of spots until a deadline", async () => {
     await open("Drag Thursday");
     type("Event name", "Dumplings");
     click(/^Who can come/);
-    choose("Sign up here");
+    choose("Sign up on CMU Cal");
     type("Number of spots", "40");
-    click("Add a last day");
+    click("Add a deadline");
     // The day before at 5 PM, unless that has passed.
-    expect(field("Last day to sign up")).toHaveValue("2027-01-13");
-    expect(field("Time sign-ups close")).toHaveValue("17:00");
+    expect(field("Deadline date")).toHaveValue("2027-01-13");
+    expect(field("Deadline time")).toHaveValue("17:00");
     click("Publish");
     await waitFor(() => expect(createEvent).toHaveBeenCalled());
     expect(created()).toMatchObject(signUp);
@@ -631,12 +640,12 @@ describe("who can come", () => {
     vi.setSystemTime(at(13, 18));
     await open("Drag Thursday");
     click(/^Who can come/);
-    choose("Sign up here");
-    click("Add a last day");
-    expect(field("Last day to sign up")).toHaveValue("2027-01-14");
-    expect(field("Time sign-ups close")).toHaveValue("18:00");
-    click("Remove last day");
-    expect(screen.queryByLabelText("Last day to sign up")).not.toBeInTheDocument();
+    choose("Sign up on CMU Cal");
+    click("Add a deadline");
+    expect(field("Deadline date")).toHaveValue("2027-01-14");
+    expect(field("Deadline time")).toHaveValue("18:00");
+    click("Remove deadline");
+    expect(screen.queryByLabelText("Deadline date")).not.toBeInTheDocument();
   });
 
   it("can be only people with the link", async () => {
@@ -671,7 +680,7 @@ describe("who can come", () => {
     await open("Drag Thursday");
     type("Event name", "Dumplings");
     click(/^Who can come/);
-    choose("Sign up here");
+    choose("Sign up on CMU Cal");
     type("Number of spots", spots);
     expect(screen.queryByText(/Enter a number/)).not.toBeInTheDocument();
     // It opens to say what is wrong.
@@ -693,11 +702,9 @@ describe("who can come", () => {
       choose("Sign up on another site");
       type("Link to sign up", link);
       click("Publish");
-      expect(field("Link to sign up")).toHaveAccessibleDescription(
-        "Enter the link where people sign up.",
-      );
+      expect(field("Link to sign up")).toHaveAccessibleDescription("Enter a link to sign up.");
       // What is not chosen is not checked.
-      choose("Just show up");
+      choose("No sign-up needed");
       click("Publish");
       await waitFor(() => expect(createEvent).toHaveBeenCalled());
       expect(created().signup_url).toBeNull();
@@ -705,47 +712,47 @@ describe("who can come", () => {
   );
 
   it.each([
-    ["", "Enter the last day and time to sign up."],
-    ["2027-01-15", "Sign-ups must close before the event starts."],
-    ["2025-01-15", "The last day must be within a year of the event."],
-  ])("does not take the last day %j", async (day, message) => {
+    ["", "Enter a date and time for the deadline."],
+    ["2027-01-15", "The deadline must be before the event starts."],
+    ["2025-01-15", "The deadline must be within a year of the event."],
+  ])("does not take the deadline %j", async (day, message) => {
     await open("Drag Thursday");
     type("Event name", "Dumplings");
     click(/^Who can come/);
-    choose("Sign up here");
-    click("Add a last day");
-    type("Last day to sign up", day);
-    expect(field("Last day to sign up")).toHaveValue(day);
-    expect(field("Time sign-ups close")).toHaveValue("17:00");
+    choose("Sign up on CMU Cal");
+    click("Add a deadline");
+    type("Deadline date", day);
+    expect(field("Deadline date")).toHaveValue(day);
+    expect(field("Deadline time")).toHaveValue("17:00");
     click("Publish");
-    expect(field("Last day to sign up")).toHaveAccessibleDescription(message);
+    expect(field("Deadline date")).toHaveAccessibleDescription(message);
     expect(createEvent).not.toHaveBeenCalled();
   });
 
-  it("says that the last day has passed", async () => {
+  it("says that the deadline has passed", async () => {
     await edit({ guest_list: true, signup_closes: "2027-01-11T22:00:00.000Z" });
     click(/^Who can come/);
     expect(screen.getByRole("button", { name: "Mon, Jan 11, 5 PM" })).toBeInTheDocument();
-    expect(screen.getByText("This day has passed")).toBeInTheDocument();
+    expect(screen.getByText("This deadline has passed")).toBeInTheDocument();
   });
 
-  it("says the last day of a weekly event as days before each date", async () => {
+  it("says the deadline of a weekly event as days before each date", async () => {
     await edit({ ...signUp, recurrence_rule: onThursdays });
     click(/^Who can come/);
     click("1 day before each date, 5 PM");
     type("Days before each date", "");
     expect(field("Days before each date")).toHaveValue("");
     type("Days before each date", "3");
-    expect(screen.queryByLabelText("Last day to sign up")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Deadline date")).not.toBeInTheDocument();
     click("Save");
     await waitFor(() => expect(updateEvent).toHaveBeenCalled());
     // The API keeps it for the first date.
     expect(updated()).toEqual({ signup_closes: "2027-01-11T22:00:00.000Z" });
   });
 
-  it("moves the last day along with the event", async () => {
+  it("moves the deadline along with the event", async () => {
     await edit(signUp);
-    expect(who()).toHaveTextContent("Sign up, 40 spots");
+    expect(who()).toHaveTextContent("Sign-up required, 40 spots");
     click(/^Thursday, January 14/);
     // While a date is typed it is empty.
     type("Date", "");
@@ -772,7 +779,7 @@ describe("who can come", () => {
     expect(updated().signup_closes).toBe("2027-03-13T22:00:00.000Z");
   });
 
-  it("keeps the last day when the event becomes all day", async () => {
+  it("keeps the deadline when the event becomes all day", async () => {
     await edit(signUp);
     click(/^Thursday, January 14/);
     click("All day");
@@ -782,12 +789,14 @@ describe("who can come", () => {
     expect(updated()).not.toHaveProperty("signup_closes");
   });
 
-  it("ends sign-ups together with their spots and last day, and says what is lost", async () => {
+  it("ends sign-ups together with their spots and deadline, and says what is lost", async () => {
     await edit({ ...signUp, spots: null, signup_closes: null });
     click(/^Who can come/);
     expect(screen.queryByText(/lose the guest list/)).not.toBeInTheDocument();
-    choose("Just show up");
-    expect(screen.getByText(/lose the guest list, and can't turn it back on/)).toBeInTheDocument();
+    choose("No sign-up needed");
+    expect(
+      screen.getByText(/won't see who signed up, and you can't ask for sign-ups again/),
+    ).toBeInTheDocument();
     click("Save");
     await waitFor(() => expect(updateEvent).toHaveBeenCalled());
     // Also what was not there when it was opened, because the API refuses to keep it.
@@ -799,7 +808,7 @@ describe("who can come", () => {
     expect(who()).toHaveTextContent("Sign up on another site");
     click(/^Who can come/);
     expect(field("Link to sign up")).toHaveValue("https://forms.gle/abc");
-    choose("Sign up here");
+    choose("Sign up on CMU Cal");
     click("Save");
     await waitFor(() => expect(updateEvent).toHaveBeenCalled());
     expect(updated()).toEqual({ guest_list: true, signup_url: null });

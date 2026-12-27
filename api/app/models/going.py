@@ -214,7 +214,7 @@ def anyone_goes(db: Session, event: Event) -> bool:
     return any(db.scalar(some.limit(1)) is not None for some in (every_time, once))
 
 
-def _load_answers(db: Session, event_ids: Iterable[int]):
+def load_answers(db: Session, event_ids: Iterable[int]):
     """A function from an event, not a class section, and a day to {user id: since when} for everyone who said yes to that, in the order they did. The day is None for an event with one date."""
     ids = list(event_ids)
     every_time, said = defaultdict(dict), defaultdict(dict)
@@ -246,7 +246,7 @@ def _load_answers(db: Session, event_ids: Iterable[int]):
 
 def who_goes(db: Session, event: Event, day: date) -> list[int]:
     """The ids of the users who said yes to an event, not a class section, on this day, in the order they did. The first `spots` of them are in, and the others wait."""
-    in_line = _load_answers(db, [event.id])
+    in_line = load_answers(db, [event.id])
     return list(in_line(event.id, day if event.recurrence_rules else None))
 
 
@@ -261,7 +261,7 @@ def load_waiting(
     waiting = defaultdict(set)
     if not spots:
         return waiting
-    in_line = _load_answers(db, spots)
+    in_line = load_answers(db, spots)
     dates = db.execute(
         select(
             EventOccurrence.event_id,
@@ -351,7 +351,7 @@ def go_every_time(db: Session, schedule: Schedule, event: Event, going: bool) ->
     user_id = schedule.user_id
     now = datetime.now(timezone.utc)
     # Whoever says yes again keeps their place in line.
-    since = _load_answers(db, [event.id])(event.id, None) if event.guest_list else {}
+    since = load_answers(db, [event.id])(event.id, None) if event.guest_list else {}
     ids = (
         [event.id]
         if stands_alone(event)

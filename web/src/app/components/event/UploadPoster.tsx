@@ -27,11 +27,13 @@ export default function UploadPoster({ draft, isNew }: Props) {
       if (isGone()) return "";
       change(fillIn(latest.current, flyer));
       const missing = missingOn(flyer);
-      return missing ? `No ${missing} on the poster. Add it below.` : "Check the details below.";
+      return missing
+        ? `Couldn't find a ${missing} on the poster. Add it below.`
+        : "Filled in from your poster. Check the details below.";
     } catch (error) {
       // It is still their poster.
       console.error("Failed to read the poster", error);
-      return "Add the details below.";
+      return "Couldn't read the poster. Add the details below.";
     }
   };
 
@@ -40,7 +42,7 @@ export default function UploadPoster({ draft, isNew }: Props) {
       label="Poster"
       scan={upload}
       reasons={{}}
-      otherwise="Couldn't open this picture. Try another one."
+      otherwise="Couldn't open this file. Try a JPEG or PNG."
     >
       Upload poster
     </ScanButton>

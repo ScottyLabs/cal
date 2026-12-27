@@ -23,7 +23,7 @@ export default function Leave({ stop, now, from }: Props) {
       style={{ ...hostStyle(colorOf(stop.host)), "--from": `${from}%` } as CSSProperties}
     >
       <p>
-        <span>{place || "Time to go"}</span>
+        <span>{place || "Time to leave"}</span>
         <span>{minutes} min</span>
       </p>
       <b>{name}</b>

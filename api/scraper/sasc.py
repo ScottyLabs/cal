@@ -24,7 +24,7 @@ from app.services.save_events import (
     sync,
 )
 from app.utils.date import DEFAULT_TZ
-from scraper.classes import SAME_SECTION
+from scraper.classes import same_section
 from scraper.semester import CALENDARS, PITTSBURGH, get_academic_calendar
 from scraper.web import fetch
 
@@ -213,18 +213,21 @@ def parse_tutoring_page(html) -> Schedule:
 
 
 class Program(NamedTuple):
-    name: str  # Before the course in the title of an event.
+    name: str
+    title: str  # Before the course in the title of an event.
     url: str
     parse: Callable[[str | bytes], Schedule]
 
 
 SI = Program(
     "SI",
+    "Supplemental Instruction",
     "https://www.cmu.edu/student-success/programs/supp-inst.html",
     parse_si_page,
 )
 # One-on-one tutoring is by appointment and has no schedule.
 TUTORING = Program(
+    "Peer Tutoring",
     "Peer Tutoring",
     "https://www.cmu.edu/student-success/programs/tutoring.html",
     parse_tutoring_page,
@@ -259,7 +262,7 @@ def save(
     if schedule is None:
         return
     org_id = sasc(db)
-    names = {title(program, session) for session in schedule.sessions}
+    names = {category(program, session) for session in schedule.sessions}
     categories = {name: ensure_categories(db, {org_id}, name)[org_id] for name in names}
     listings = build(schedule, program, org_id, categories)
     sync(
@@ -267,7 +270,7 @@ def save(
         run,
         listings,
         and_(Event.source_url == program.url, Event.semester == schedule.semester),
-        SAME_SECTION,
+        SAME_SESSION,
         whole=True,
         # What could not be read may be what is missing.
         most_gone=0 if schedule.unreadable else max(3, len(listings) // 5),
@@ -293,8 +296,18 @@ def sasc(db: Database) -> int:
     return org.id
 
 
+# By the course, so that a session whose title is written in another way keeps its row, and with it who goes there.
+SAME_SESSION = same_section(lambda event: re.sub(r"\D", "", event.title))
+
+
 def title(program: Program, session: Session) -> str:
-    """Of the event and of its category, like "SI 21127"."""
+    """ "Supplemental Instruction 21-127" """
+    course = session.course_num
+    return f"{program.title} {course[:2]}-{course[2:]}"
+
+
+def category(program: Program, session: Session) -> str:
+    """ "SI 21127", which only the people who run SASC's page see. It stays as it is, because someone's role can be for one of them."""
     return f"{program.name} {session.course_num}"
 
 
@@ -317,20 +330,19 @@ def build(
 
     listings = []
     for s, descriptions in shared.items():
-        name = title(program, s)
         first, start = _next(second_week, s.day), _next(begins, s.day)
         listings.append(
             Listing(
                 {
                     "org_id": org_id,
-                    "title": name,
+                    "title": title(program, s),
                     "semester": schedule.semester,
                     "start_datetime": _at(first, s.start_time),
                     "end_datetime": _at(first, s.end_time),
                     "location": s.location,
                     "is_all_day": False,
                     "event_timezone": DEFAULT_TZ.key,
-                    "category_id": categories[name],
+                    "category_id": categories[category(program, s)],
                     "description": "\n".join(dict.fromkeys(descriptions)),
                     "event_type": "ACADEMIC",
                     "source_url": program.url,

@@ -101,9 +101,9 @@ export default function LinksSection({
 
       {asking?.action === "off" && (
         <FormModal
-          title="Turn off sync?"
+          title="Turn off this calendar?"
           submit="Turn off"
-          onFail={failure("Couldn't turn it off. Try again.")}
+          onFail={failure("Couldn't turn off the calendar. Try again.")}
           onClose={() => setAsking(undefined)}
           onSubmit={async () => {
             await showCalendar(org.id, asking.link.id, false);
@@ -111,9 +111,10 @@ export default function LinksSection({
           }}
         >
           <p>
+            It will stop syncing
             {asking.link.event_count > 0 &&
-              `${count(asking.link.event_count, "event")} will be hidden for everyone, including people already going. `}
-            You can turn it back on anytime.
+              `, and its ${count(asking.link.event_count, "event")} will be hidden from everyone, including people already going`}
+            . You can turn it back on anytime.
           </p>
         </FormModal>
       )}
@@ -131,7 +132,7 @@ export default function LinksSection({
         >
           <p>
             {asking.link.event_count > 0 &&
-              `This deletes ${count(asking.link.event_count, "event")} from CMU Cal for everyone. `}
+              `This deletes ${count(asking.link.event_count, "event")} from CMU Cal. Anyone going will see upcoming ones as canceled. `}
             Your original calendar won't change.
           </p>
         </FormModal>

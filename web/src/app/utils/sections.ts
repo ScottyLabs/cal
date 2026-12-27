@@ -46,7 +46,7 @@ export const isUndecided = ({ terms }: Course) => terms.some(({ needs }) => need
 export function choiceOf({ terms }: Course) {
   if (terms.length === 0) return "Not offered this semester";
   const term = terms.find(({ chosen, needs }) => needs || chosen.length > 0);
-  if (!term) return "No section selected";
+  if (!term) return "Classes hidden";
   return term.needs
     ? `Choose a ${term.needs}`
     : term.sections

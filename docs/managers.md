@@ -8,20 +8,20 @@ Your club is probably on [cmucal.com](https://cmucal.com) already, with its even
 1. Enter your role, such as "President", and send the request. We review each one.
 1. Once you are approved, **Manage clubs and courses** in the account menu has your page.
 
-Your club is not there? Search for it in **Clubs** and select **Add a club**.
+Can't find your club? Search for it in **Clubs** and select **Add a club**.
 
 ## Add your events
 
-Events that you post on TartanConnect show up by themselves within a day. For everything else, choose one:
+Events that you post on TartanConnect appear automatically within a day. For everything else, choose one:
 
-- **You keep a Google or Outlook calendar:** select **Link calendar** and paste its public link. In Google Calendar, first turn on "Make available to public" in the settings of that calendar. Changes sync every few hours, so keep editing the calendar you already have.
-- **You don't:** select **Host an event** on the calendar. A weekly meeting is one event with "Repeat weekly". To ask people to sign up, select **Anyone, no sign-up** and choose **Sign up here**. It can have a number of spots, then a waitlist, and a last day. You then see who is coming. If you already have a poster, **Upload poster** shows it on the event and fills in the details from it.
+- **If you keep a Google or Outlook calendar:** select **Link calendar** and paste its public link. In Google Calendar, first turn on "Make available to public" in the settings of that calendar. Changes sync every few hours, so keep editing the calendar you already have.
+- **If you don't:** select **Host an event** on the calendar. A weekly meeting is one event with "Repeat weekly". To ask people to sign up, select **No sign-up needed** and choose **Sign up on CMU Cal**. You can set a number of spots, with a waitlist after that, and a deadline. You'll see who signed up. If you already have a poster, **Upload poster** shows it on the event and fills in the details from it.
 
 Post an event in one place only. An event on TartanConnect that is also in a linked calendar can show up twice.
 
 ## For courses
 
-Course staff get access the same way, from the page of the course. Then select **Link calendar** and paste the page that lists your office hours, or the calendar you keep them in. Check the times and import them. When you change the page, CMU Cal follows within a few hours, also next semester. Office hours are left out on days without classes.
+Course staff get access the same way, from the page of the course. Then select **Link calendar** and paste the page that lists your office hours, or the calendar you keep them in. Check the times and import them. When you change the page, CMU Cal updates within a few hours, next semester too. Office hours are left out on days without classes.
 
 ## Share the work
 
@@ -29,8 +29,8 @@ Under **People**, add others by their Andrew ID. A **manager** can edit events a
 
 ## Fix something
 
-- **An event is off:** delete it. Everyone who was going then sees it as canceled.
-- **Your page says too little:** select **Edit** beside **About**. TartanConnect no longer changes what you wrote.
-- **An event is wrong:** if it comes from TartanConnect or a linked calendar, fix it there. You can also select **Edit** here, but it then no longer updates from its source. Asking people to sign up, or another poster, is fine.
-- **An event came back after you removed it:** it is still on TartanConnect or in the linked calendar. Delete it there too.
-- **A calendar does not sync:** **Linked calendars** says why. The usual reason is that the calendar is private.
+- **An event is canceled:** delete it. Anyone going will see it as canceled.
+- **Your description is missing or wrong:** select **Edit** beside **About**. TartanConnect no longer changes what you wrote.
+- **An event is wrong:** if it comes from TartanConnect or a linked calendar, fix it there. You can also select **Edit** here, but it then stops updating from its source. Asking people to sign up, or another poster, is fine.
+- **An event came back after you deleted it:** it is still on TartanConnect or in the linked calendar. Delete it there too.
+- **A calendar isn't syncing:** check the reason under **Linked calendars**. The usual reason is that the calendar is private.

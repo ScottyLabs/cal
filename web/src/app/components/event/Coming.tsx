@@ -27,7 +27,7 @@ function Count({ page, session }: { page: EventPage; session: Session }) {
   return (
     <span className="block">
       <b className="font-semibold">{going} going</b>
-      {!!page.first_time && `, ${page.first_time} first-timer${page.first_time === 1 ? "" : "s"}`}
+      {!!page.first_time && `, ${page.first_time} for the first time`}
     </span>
   );
 }

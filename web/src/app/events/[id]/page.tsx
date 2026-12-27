@@ -3,7 +3,8 @@ import { notFound } from "next/navigation";
 import EventView from "@components/event/EventView";
 import { formatBlockHours, formatLongDay } from "../../utils/calendarUtils";
 import { placeText } from "../../utils/places";
-import { loadEvent, posterOf } from "~/server/event";
+import { posterThere } from "@components/event/posterThere";
+import { loadEvent } from "~/server/event";
 
 type Props = { params: Promise<{ id: string }>; searchParams: Promise<{ day?: string }> };
 
@@ -21,7 +22,7 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
   if ("class_of" in event) return { title: event.class_of };
 
   const { title, host, date } = event;
-  const { start, end, allDay } = posterOf(event);
+  const { start, end, allDay } = posterThere(event);
   const when = [formatLongDay(start), ...(allDay ? [] : [formatBlockHours(start, end)])];
   const description = [...when, placeText(date.location), host.name].filter(Boolean).join(", ");
   const query = day ? `?day=${day}` : "";

@@ -150,7 +150,7 @@ it("shows what I go to and what is open to me, and opens it beside the week", as
   show();
   const mine = await block(/^15-122 B, Tue, Feb 2, .*, going$/);
   expect(mine).toHaveTextContent("15-122Recitation B");
-  expect(await block(/^Board Games, .*, not going$/)).toBeInTheDocument();
+  expect(await block(/^Board Games, (?!.*going)/)).toBeInTheDocument();
   expect(week().queryByRole("link", { name: /^15-122 C/ })).not.toBeInTheDocument();
   expect(week().queryByRole("link", { name: /^Pizza/ })).not.toBeInTheDocument();
   expect(week().queryByText(/Pittsburgh/)).not.toBeInTheDocument();
@@ -159,12 +159,12 @@ it("shows what I go to and what is open to me, and opens it beside the week", as
   expect(window.location.search).toBe("?open=15-122.1.2027-02-02");
   expect(mine).toHaveAttribute("aria-current", "true");
   // The other sections are around the one that is open.
-  expect(await block(/^15-122 C, .*, not going$/)).toHaveTextContent("C");
+  expect(await block(/^15-122 C, (?!.*going)/)).toHaveTextContent("C");
 });
 
 it("joins office hours that overlap, which opens the course", async () => {
   show();
-  const joined = await block(/^15-122 office hours, .*2 - 5 PM, not going$/);
+  const joined = await block(/^15-122 office hours, .*2 - 5 PM$/);
   expect(joined).toHaveTextContent("15-122 OH");
   fireEvent.click(joined);
   expect(window.location.search).toBe("?open=15-122");
@@ -198,7 +198,7 @@ it("says in red when two things are too far apart, right above the second", asyn
     session(21, at(12 + 6 / 60), { going: true, title: "Chess", location: "TEP 1403" }),
   );
   show();
-  const far = await panel().findByText("12 min walk to TEP, and you have 6");
+  const far = await panel().findByText("12 min walk to TEP, 6 min break");
   expect(far).toHaveClass("text-now");
   expect(far.nextElementSibling).toHaveTextContent("Chess");
 });

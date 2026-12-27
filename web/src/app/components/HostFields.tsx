@@ -26,7 +26,7 @@ export default function HostFields({ categories, value, onChange, error }: Props
             value={value?.org_id ?? ""}
             onChange={(e) => onChange(categories.find((c) => String(c.org_id) === e.target.value))}
           >
-            {!value && <option value="">Select a host</option>}
+            {!value && <option value="">Choose a host</option>}
             {hosts.map(([id, name]) => (
               <option key={id} value={id}>
                 {name}

@@ -116,7 +116,7 @@ export default function ClubPage({ org }: { org: OrgSummary }) {
               {!followed.has(org_id) && org.type !== "PERSON" && (
                 <>
                   <br />
-                  Follow to get new events on your calendar.
+                  Follow to see new events on your calendar.
                 </>
               )}
             </p>
@@ -142,7 +142,7 @@ export default function ClubPage({ org }: { org: OrgSummary }) {
       </div>
       {first && (
         <section className="mt-[26px]">
-          <h2 className="heading mb-3.5">Coming up</h2>
+          <h2 className="heading mb-3.5">Upcoming events</h2>
           <ul className="host-posters">
             {upcoming.slice(0, isAll ? undefined : SHOWN).map((series) => (
               <li key={`${series.event_id}/${series.start_datetime}`}>

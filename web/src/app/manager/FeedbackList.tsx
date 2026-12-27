@@ -60,7 +60,7 @@ export default function FeedbackList() {
             </div>
             <Button
               size="sm"
-              aria-label={`Done with the feedback of ${name}`}
+              aria-label={`Mark feedback from ${name} as done`}
               onClick={() => void finish(id)}
             >
               Done

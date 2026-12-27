@@ -30,7 +30,7 @@ The same four everywhere: the week, the day, a course page, the phone.
 
 - **Go** fills an outline in. That is the one moment that gets an animation of its own.
 - Selected is the full color. What does not matter right now fades, it does not disappear.
-- Red is now, and a clash. A clash also says so in words: "Overlaps 15-122 Lec 2". So does a walk that there is no time for: "12 min walk to TEP, and you have 10". A walk with enough time is never red.
+- Red is now, and a clash. A clash also says so in words: "Overlaps 15-122 Lec 2". So does a walk that there is no time for: "12 min walk to TEP, 10 min break". A walk with enough time is never red.
 
 ## Type
 
@@ -113,12 +113,20 @@ Write what the person can see or do, in the words they already use. If a line so
 | Location TBA | Place not listed yet |
 | Manage club | You run this |
 | View event page | Open the event page |
-| It will be removed from everyone's calendar. | It disappears from the week of everyone who goes. |
+| Anyone going will see it as canceled. | It will be removed from everyone's calendar. |
+| This event was canceled. It was scheduled for Friday, February 5. | Canceled. It would have been on Friday, February 5. |
+| Sign in to attend | Sign in to go, Sign in to sign up |
+| Upcoming events | Coming up |
+| Choose this section, All sections | Set as my section, Every section |
+| 12 going, 3 for the first time | 3 first-timers |
+| Couldn't load results. | Search isn't working right now. |
+| Add a deadline | Add a last day |
 
 - Sentence case. Contractions. No exclamation marks, no jokes in errors.
 - A button is a verb, or a verb and a noun: "Add event", "Send request". The dialog it opens has the same words.
-- An error says what failed and what to do. An empty list says what is empty, then how to fill it.
-- One word for one thing: course, club, event, follow, go, sign up, host, schedule, location. "Org", "category id" and other names from the code never show.
+- What a line says has to be what happens: look at the code.
+- An error says what failed and what to do. Beside a "Try again" button it does not say that too. An empty list says what is empty, then how to fill it.
+- One word for one thing: course, club, event, follow, go, sign up, host, schedule, location, poster. Choose a section. Delete an event, a category or a page, and remove a person or a linked calendar. Browse clubs. "Org", "category id" and other names from the code never show.
 - Never explain the design. "The shading shows when they're busy" is fine once, "this makes it easy to" is not.
 
 ## Never

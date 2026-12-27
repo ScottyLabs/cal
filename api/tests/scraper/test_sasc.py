@@ -163,7 +163,7 @@ def test_sessions_run_from_the_second_week_to_the_end_of_classes():
     assert days["Wed"][-3:] == ["11-11", "11-18", "12-02"]
 
     sunday = listings[1].fields
-    assert sunday["title"] == "SI 03121"
+    assert sunday["title"] == "Supplemental Instruction 03-121"
     assert sunday["semester"] == "Fall_26"
     assert sunday["event_type"] == "ACADEMIC"
     assert sunday["start_datetime"].strftime("%a %H:%M %Z") == "Sun 14:00 EDT"

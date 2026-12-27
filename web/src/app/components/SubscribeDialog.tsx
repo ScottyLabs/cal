@@ -50,7 +50,7 @@ export default function SubscribeDialog({ scheduleId: id, onClose }: Props) {
     <Modal
       show
       onClose={onClose}
-      title="Add to your calendar"
+      title="Add to another calendar"
       footer={
         feed && (
           <>
@@ -67,8 +67,8 @@ export default function SubscribeDialog({ scheduleId: id, onClose }: Props) {
       ) : (
         <>
           <p>
-            Your schedule stays up to date in your calendar app, every semester. Google can take up
-            to a day to show changes.
+            Shows the classes and events you're going to, and updates automatically. Google Calendar
+            can take up to a day to show changes.
           </p>
           <ul className="my-4 flex flex-col gap-2">
             {feed
