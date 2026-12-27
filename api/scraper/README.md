@@ -7,7 +7,8 @@ Reads what others list about campus and makes our database say the same. In prod
 | `tartanconnect` | Clubs, campus groups and their events | https://tartanconnect.cmu.edu: the list of groups and the public calendar feed |
 | `classes` | Courses and when their sections meet | The public Schedule of Classes |
 | `supplemental-instruction`, `tutoring` | Weekly sessions | https://www.cmu.edu/student-success |
-| `university` | Concerts, plays, home games and workshops | https://events.cmu.edu |
+| `university` | Concerts, plays, home games, workshops, and the talks of the departments in `HOSTS` | https://events.cmu.edu |
+| `libraries`, `school-of-art`, `computer-science` | Their events | The iCal feeds in `calendars.py` |
 | `academic-dates` | Breaks, deadlines and finals | https://events.cmu.edu |
 | `course-sites` | Links the websites of large courses, whose office hours the calendar sync then reads | `course_sites.py` |
 | `final-exams` | When and where the final exam of each section is | The PDF at https://www.cmu.edu/hub/docs/final-exams.pdf |
@@ -32,12 +33,18 @@ uv run python -m scraper classes              # change it
 - If no page of a source has changed, nothing is parsed or saved. Once a week, and after a change in this folder or in `app/services`, it is done anyway.
 - `agent_runs` has what each run found and how long it took. `health.py` reports a source that gives less than half of what it gave before, or was not read for three times its interval.
 - If many events are missing at once, the list is taken for incomplete and none are deleted.
-- The feed of TartanConnect can be days old. One older than two days deletes nothing, and none deletes what was stored after it was made.
+- The feed of TartanConnect can be days old, and lacks some events that are still on. An event is deleted when two different feeds in a row lack it (`missing_since`).
+- `robots.txt` of TartanConnect disallows `/mobile_ws/` and `/upload/`. The scraper reads neither. The addresses of logos, which are under `/upload/`, are on the list of groups, and the browser of each visitor loads the picture from there.
+- What two sources have is shown once (`rank.py`): that of https://events.cmu.edu before that of TartanConnect, and both before the iCal feeds. Who goes to the one that is left out goes to the other.
+- Fees, holds, sales, deadlines and registrations are left out (`is_event()` in `text.py`), and what the university marks as only for staff or applicants.
+- An event whose source gives no end is stored with its start as the end, and shown without one.
+- Where a source hides the place or has none, `app/services/place_in_text.py` looks for one in the title and the description. It is stored apart, in `place_in_text`, and the website marks it "From the description". It finds nothing when the text names two places or somebody's home.
+- Descriptions lose the sentences with the link or the password of an online meeting (`clean()` in `text.py`).
 - What a manager edited is left alone.
 - `campus` saves the places first. Then it asks for walks for ten minutes each week, first those we do not have and then the oldest, and saves them in portions: its `read` yields them. The doors that `web/src/app/utils/buildings.ts` lists are found the same way.
 - `final-exams` reads the text of a PDF that people make by hand. It does nothing while the PDF only says when the schedule will be posted, or has a semester that is not in `CALENDARS`. It refuses one of which it cannot read more than 1 in 50 lines, or cannot find the sections of more than 1 in 10. The sections of an exam are in the title of its event, see `schedule_sections.py`.
 
-To add a source, write a file with `read` and `save` and add it to `JOBS`.
+To add a source, write a file with `read` and `save` and add it to `JOBS`. One with an iCal feed only needs a line in `CALENDARS`. Look at its robots.txt first.
 
 ## Once a year
 

@@ -1,6 +1,6 @@
 """Concerts, plays, home games, workshops and more from https://events.cmu.edu, the calendar of the university.
 
-Most of it is for staff, visitors and applicants, or is a holiday or an exhibition that is listed again every day, so only some hosts are read. The iCal feed does not name the host.
+Much of it is for staff, visitors and applicants, or is a holiday or an exhibition that is listed again every day. The iCal feed does not name the host.
 """
 
 import re
@@ -14,24 +14,47 @@ from sqlalchemy.orm import Session
 from app.models.models import AgentRun, Event, Organization
 from app.services.save_events import Listing, ensure_categories, identity, sync
 from app.utils.date import DEFAULT_TZ, infer_semester_from_datetime
+from scraper.rank import UNIVERSITY, rank
 from scraper.sasc import sasc, text_lines
+from scraper.text import clean, tidy_place
 from scraper.web import fetch
 
-SITE = "https://events.cmu.edu/"
 FEED_URL = (
-    f"{SITE}live/json/events/paginate/1000"
+    f"{UNIVERSITY}live/json/events/paginate/1000"
     "/response_fields/location,summary,group_title,event_types,custom_event_registration_url"
 )
 SASC = "Student Academic Success Center"
+CMU = "Carnegie Mellon University"
 HOSTS = {
     "Athletics": "https://athletics.cmu.edu",
     "School of Art": "https://art.cmu.edu",
     "School of Drama": "https://drama.cmu.edu",
     "School of Music": "https://music.cmu.edu",
     "Student Affairs": "https://www.cmu.edu/student-affairs",
+    CMU: "https://www.cmu.edu",
+    "Carnegie Mellon Institute for Strategy & Technology": "https://www.cmu.edu/cmist",
+    "Computing Services": "https://www.cmu.edu/computing",
+    "Biological Sciences Department": "https://www.cmu.edu/bio",
+    "English Department": "https://www.cmu.edu/dietrich/english",
+    "History Department": "https://www.cmu.edu/dietrich/history",
+    "Materials Science and Engineering Department": "https://www.cmu.edu/engineering/materials",
+    "Mathematical Sciences Department": "https://www.cmu.edu/math",
+    "Philosophy Department": "https://www.cmu.edu/dietrich/philosophy",
+    "Physics Department": "https://www.cmu.edu/physics",
+    "Dietrich College of Humanities and Social Sciences": "https://www.cmu.edu/dietrich",
 }
-# What a host keeps to its own page, like the recital of each student. For SASC that is everything.
+TOPICS = {
+    "Athletics": "Sports",
+    "School of Art": "Art",
+    "School of Drama": "Performance",
+    "School of Music": "Music",
+}
+# What a host keeps to its own page. The departments do that with every talk, and these with the recital of each student.
 UNLISTED = "Exclude from Main Calendar"
+WITH_UNLISTED = HOSTS.keys() - TOPICS.keys() - {"Student Affairs"}
+# The calendar can say who an event is for. Some that are only for staff do not say it.
+STUDENTS = {"Undergraduate Students", "Graduate Students", "General Public"}
+_FOR_STAFF = re.compile(r"\b(Faculty|RPT|Staff|Teaching)\b")
 # "(Women's Basketball) Ithaca vs. Carnegie Mellon"
 _HOME_GAME = re.compile(r"\((.+?)\) (.+) vs\. Carnegie Mellon")
 
@@ -41,7 +64,6 @@ class Post(NamedTuple):
     title: str
     start: datetime
     end: datetime
-    is_all_day: bool
     location: str
     description: str | None
     url: str
@@ -66,12 +88,27 @@ def parse(pages: list[dict]) -> list[Post]:
     return posts
 
 
+def _host(event: dict) -> str:
+    name = html_text(event["group_title"])
+    return CMU if name == "Main Calendar" else name
+
+
 def _is_wanted(event: dict) -> bool:
-    host = html_text(event["group_title"])
-    if event["is_canceled"]:
+    host = _host(event)
+    # All day is a holiday or an exhibition.
+    if event["is_canceled"] or event["is_all_day"]:
         return False
-    return host == SASC or (
-        host in HOSTS and UNLISTED not in (event["event_types"] or ())
+    if host == SASC:
+        return True
+    if host not in HOSTS:
+        return False
+    if host not in WITH_UNLISTED and UNLISTED in (event["event_types"] or ()):
+        return False
+    audience = event.get("event_types_audience")
+    return (
+        not STUDENTS.isdisjoint(audience)
+        if audience
+        else not _FOR_STAFF.search(html_text(event["title"]))
     )
 
 
@@ -84,13 +121,12 @@ def _post(event: dict) -> Post:
     if register := event.get("custom_event_registration_url"):
         description = f"{description}\n\nRegister: {register}".strip()
     return Post(
-        host=html_text(event["group_title"]),
+        host=_host(event),
         title=_HOME_GAME.sub(r"\1 vs. \2", html_text(event["title"])),
         start=datetime.fromisoformat(event["date_iso"]),
         end=datetime.fromisoformat(event["date2_iso"] or event["date_iso"]),
-        is_all_day=bool(event["is_all_day"]),
-        location=location,
-        description=description or None,
+        location=tidy_place(location.replace("\n", " ")),
+        description=clean(description),
         url=event["url"],
     )
 
@@ -100,7 +136,8 @@ def html_text(html: str | None) -> str:
 
 
 def save(db: Session, run: AgentRun, posts: list[Post]) -> None:
-    org_ids = ensure_hosts(db, {post.host for post in posts} - {SASC})
+    names = {post.host for post in posts} - {SASC}
+    org_ids = ensure_hosts(db, {name: HOSTS[name] for name in names})
     categories = ensure_categories(db, set(org_ids.values()), "University Events")
     org_ids[SASC] = sasc(db)
     categories |= ensure_categories(db, {org_ids[SASC]}, "SASC Workshops")
@@ -108,13 +145,14 @@ def save(db: Session, run: AgentRun, posts: list[Post]) -> None:
         db,
         run,
         build(posts, org_ids, categories),
-        Event.source_url.startswith(SITE),
+        Event.source_url.startswith(UNIVERSITY),
         # The link can change with the title, the number in it stays. An event that is on several times can have one page.
         (
             lambda event: (_number(event), identity(event)),
             _number,
             identity,
         ),
+        rank=rank(UNIVERSITY),
     )
 
 
@@ -123,12 +161,14 @@ def _number(event: Event) -> str:
     return match[1] if match else event.source_url or ""
 
 
-def ensure_hosts(db: Session, names: set[str]) -> dict[str, int]:
-    """{name: org id}"""
-    orgs = db.scalars(select(Organization).where(Organization.unique_name.in_(names)))
+def ensure_hosts(db: Session, websites: dict[str, str]) -> dict[str, int]:
+    """{name: org id} for {name: website}"""
+    orgs = db.scalars(
+        select(Organization).where(Organization.unique_name.in_(websites))
+    )
     org_ids = {org.unique_name: org.id for org in orgs}
-    for name in sorted(names - org_ids.keys()):
-        org = Organization(name=name, type="GROUP", website=HOSTS[name])
+    for name in sorted(websites.keys() - org_ids.keys()):
+        org = Organization(name=name, type="GROUP", website=websites[name])
         db.add(org)
         db.flush()
         org_ids[name] = org.id
@@ -149,10 +189,11 @@ def build(
                 "start_datetime": post.start,
                 "end_datetime": post.end,
                 "location": post.location,
-                "is_all_day": post.is_all_day,
+                "is_all_day": False,
                 "event_timezone": DEFAULT_TZ.key,
                 "category_id": categories[org_id],
                 "description": post.description,
+                "topics": [TOPICS[post.host]] if post.host in TOPICS else [],
                 "event_type": "ACADEMIC" if post.host == SASC else "CLUB",
                 "source_url": post.url,
             }
