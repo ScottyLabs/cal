@@ -9,6 +9,7 @@ import { posterThere } from "@components/event/posterThere";
 import { hostNames } from "../../utils/session";
 import { previewOf } from "../../utils/shared";
 import { loadEvent } from "~/server/event";
+import { canonical, eventData } from "~/server/found";
 
 type Props = { params: Promise<{ id: string }>; searchParams: Promise<{ day?: string }> };
 
@@ -42,10 +43,27 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
   const about = [...when, placeText(date.location), hostNames({ host: host.name, cohost })]
     .filter(Boolean)
     .join(", ");
-  return previewOf({ ...link, title, about, alt: [title, ...when].join(", ") });
+  return {
+    ...canonical(`/events/${linkId}`),
+    ...previewOf({ ...link, title, about, alt: [title, ...when].join(", ") }),
+  };
 }
 
 export default async function EventPage(props: Props) {
-  const { id, key, day } = await read(props);
-  return <EventView id={id} linkKey={key} day={day} size="page" />;
+  const { id, linkId, key, day } = await read(props);
+  const event = await loadEvent(linkId, day);
+  const data = event && "is_listed" in event && event.is_listed && eventData(event);
+  return (
+    <>
+      {data && (
+        <script
+          type="application/ld+json"
+          // Not HTML, and a title cannot end the script.
+          // nosemgrep: typescript.react.security.audit.react-dangerouslysetinnerhtml.react-dangerouslysetinnerhtml
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(data).replaceAll("<", "\\u003c") }}
+        />
+      )}
+      <EventView id={id} linkKey={key} day={day} size="page" />
+    </>
+  );
 }
