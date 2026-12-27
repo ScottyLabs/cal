@@ -1,10 +1,11 @@
 "use client";
 
-import { createContext, type ReactNode, useCallback, useContext, useState } from "react";
+import { createContext, type ReactNode, useContext } from "react";
 import { MenuButton } from "@headlessui/react";
 import { useAuth } from "~/context/AuthContext";
 import { useIsMobile } from "../../hooks/useIsMobile";
-import { useResource } from "../../hooks/useResource";
+import { changed } from "../../data/store";
+import { useData } from "../../data/useData";
 import { getMyOrganizations } from "../../utils/api/organizations";
 import { getMyEmails } from "../../utils/api/users";
 import type { Org } from "../../utils/types";
@@ -21,11 +22,13 @@ type AccountContextType = {
   /** It is not known yet what they manage. */
   isWaiting: boolean;
   hasEmail: boolean;
-  /** After what they can manage changed. */
-  reload: () => void;
 };
 
 const NONE: Org[] = [];
+
+const ORGANIZATIONS = "me/organizations";
+/** After what they can manage changed. */
+export const reloadManaged = () => void changed(ORGANIZATIONS);
 
 const isEmailOn = async () => (await getMyEmails()).is_on;
 
@@ -36,15 +39,13 @@ const AccountContext = createContext<AccountContextType | null>(null);
 export function AccountProvider({ children }: { children: ReactNode }) {
   const schedules = useSchedules();
   const google = useConnectGoogle();
-  const { data: hasEmail = false } = useResource(isEmailOn, "");
-  const [version, setVersion] = useState(0);
-  const { data: managed, error } = useResource(getMyOrganizations, "", version);
-  const reload = useCallback(() => setVersion((n) => n + 1), []);
+  const { data: hasEmail = false } = useData("me/hasEmail", isEmailOn);
+  const { data: managed, error } = useData(ORGANIZATIONS, getMyOrganizations);
   const isWaiting = !managed && !error;
 
   return (
     <AccountContext.Provider
-      value={{ schedules, google, managed: managed ?? NONE, isWaiting, hasEmail, reload }}
+      value={{ schedules, google, managed: managed ?? NONE, isWaiting, hasEmail }}
     >
       {children}
       {schedules.dialog}
@@ -54,8 +55,6 @@ export function AccountProvider({ children }: { children: ReactNode }) {
 }
 
 const nothing = () => undefined;
-
-export const useAccountReload = () => useContext(AccountContext)?.reload ?? nothing;
 
 export const useSubscribe = () => useContext(AccountContext)?.schedules.subscribe ?? nothing;
 

@@ -121,7 +121,7 @@ function Week(props: WeekProps) {
   const { orgId, semester, week, size, name, exams, help, canLeave, isAskedAbove } = props;
   const { isSignedIn } = useAuth();
   const { courses } = useSchedule();
-  const { day, ranges, point } = useCalendar();
+  const { day, known, point } = useCalendar();
   const { choose, chosenIn } = useChooseSection(orgId);
   const show = useShowClasses();
   const [asked, setAsked] = useState<Slot>();
@@ -198,16 +198,14 @@ function Week(props: WeekProps) {
     if (!slot || !day) return point();
     const start = startOfWeek(fromKey(day));
     const names = new Set(slot.sections.map((section) => section.name));
-    const classes = Object.values(ranges)
-      .flatMap((range) => range.sessions ?? [])
-      .filter(
-        (other) =>
-          other.host_id === orgId &&
-          other.semester === semester &&
-          names.has(other.section!) &&
-          startOf(other) >= start &&
-          startOf(other) < addDays(start, 7),
-      );
+    const classes = known.filter(
+      (other) =>
+        other.host_id === orgId &&
+        other.semester === semester &&
+        names.has(other.section!) &&
+        startOf(other) >= start &&
+        startOf(other) < addDays(start, 7),
+    );
     point(...classes);
   };
 

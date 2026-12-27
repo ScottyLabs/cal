@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useRouter } from "next/navigation";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { forgetAll } from "../app/data/store";
 import { campusOn, stopsOn, tonightOf } from "../app/components/focus/stops";
 import Providers from "../app/components/frame/Providers";
 import FocusPage from "../app/focus/page";
@@ -118,6 +119,7 @@ describe("the screen", () => {
   it("says that it is time to go ten minutes before, and not during something else", async () => {
     await show("09:52", [lecture], "8 min");
     cleanup();
+    forgetAll();
     const before = session(8, `${DAY}T09:00`, { going: true, host: "21-241 Matrices" });
     await show("09:52", [before, lecture]);
     expect(screen.getByText("21-241 until 10 AM")).toBeInTheDocument();

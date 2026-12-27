@@ -5,11 +5,12 @@ import {
   useContext,
   useEffect,
   useMemo,
-  useRef,
   useState,
   type ReactNode,
 } from "react";
 import { useAuth } from "~/context/AuthContext";
+import { changed } from "~/app/data/store";
+import { STEADY, useData } from "~/app/data/useData";
 import { useToast } from "~/context/ToastContext";
 import type { Club, Course, CoursesClubsResponse } from "~/app/utils/types";
 import { chooseSection, getSchedule } from "~/app/utils/api/schedules";
@@ -19,7 +20,6 @@ import { addOrgToSchedule, removeOrgFromSchedule, shortName } from "~/app/utils/
 
 type Orgs = { courses: Course[]; clubs: Club[] };
 type Setup = NonNullable<CoursesClubsResponse["setup"]> | null;
-type Loaded = Orgs & { chosenId: number | null; id: number | null; name?: string; setup: Setup };
 
 type ScheduleContextType = Orgs & {
   currentScheduleId: number | null;
@@ -29,8 +29,6 @@ type ScheduleContextType = Orgs & {
   setCurrentScheduleId: (id: number) => void;
   /** The one that was chosen here, or null for that of this semester, which the API knows. Nobody has to wait for `currentScheduleId` to ask about it. */
   chosenId: number | null;
-  /** Another number each time that the same schedule was loaded again, for what else follows from it. */
-  version: number;
   /** What the account still asks them, see useSetup. */
   setup: Setup;
   loading: boolean;
@@ -46,75 +44,55 @@ type ScheduleContextType = Orgs & {
 
 export const ScheduleContext = createContext<ScheduleContextType | null>(null);
 
+/** Where the schedules are in the store. */
+export const SCHEDULE = "schedule/";
 const NO_ORGS: Orgs = { courses: [], clubs: [] };
 
 export const ScheduleProvider = ({ children }: { children: ReactNode }) => {
   const { isSignedIn, signIn } = useAuth();
   const toast = useToast();
   const [chosenId, setChosenId] = useState<number | null>(null);
-  const [loaded, setLoaded] = useState<Loaded>();
-  const [loadFailed, setLoadFailed] = useState(false);
-  // "schedule/org" of what was removed here, which `loaded` can still hold.
+  // "schedule/org" of what was removed here, which the answer can still hold.
   const [removed, setRemoved] = useState<string[]>([]);
-  const chosen = useRef<number | null>(null);
-  const latest = useRef<Promise<Loaded | undefined>>(undefined);
-  const [version, setVersion] = useState(0);
-  const answered = useRef(new Set<number | null>());
-
-  const load = useCallback((): Promise<Loaded | undefined> => {
-    const id = chosen.current;
-    const onAnswer = () => {
-      if (answered.current.has(id)) setVersion((n) => n + 1);
-      answered.current.add(id);
-    };
-    setLoadFailed(false);
-    const request: Promise<Loaded | undefined> = getSchedule(id ?? undefined).then(
-      ({ courses, clubs, schedule_id, name, setup = null }) => {
-        // Only the last answer counts, whichever comes first.
-        if (latest.current !== request) return latest.current;
-        const next = { chosenId: id, id: schedule_id ?? null, name, courses, clubs, setup };
-        setLoaded(next);
-        onAnswer();
-        return next;
-      },
-      (error) => {
-        if (latest.current !== request) return latest.current;
-        console.error("Failed to load the schedule", error);
-        setLoadFailed(true);
-        onAnswer();
-        toast({
-          message: "Couldn't load your schedule",
-          action: { label: "Try again", onClick: () => void load() },
-        });
-        return undefined;
-      },
-    );
-    latest.current = request;
-    return request;
-  }, [toast]);
-
+  const {
+    data: schedule,
+    error,
+    retry,
+  } = useData(
+    isSignedIn ? `${SCHEDULE}${chosenId ?? ""}` : "",
+    () => getSchedule(chosenId ?? undefined),
+    STEADY,
+  );
+  const failed = !!error;
   useEffect(() => {
-    if (isSignedIn) void load();
-  }, [isSignedIn, chosenId, load]);
+    if (!failed) return;
+    toast({
+      message: "Couldn't load your schedule",
+      action: { label: "Try again", onClick: retry },
+    });
+  }, [failed, retry, toast]);
 
-  const schedule = loaded?.chosenId === chosenId ? loaded : undefined;
-  const failed = loadFailed && !schedule;
   const loading = isSignedIn && !schedule && !failed;
-  const currentScheduleId = schedule ? schedule.id : chosenId;
+  const currentScheduleId = schedule ? (schedule.schedule_id ?? null) : chosenId;
   const { courses, clubs } = useMemo(() => {
     if (!schedule) return NO_ORGS;
-    const kept = (org: Course | Club) => !removed.includes(`${schedule.id}/${org.org_id}`);
+    const kept = (org: Course | Club) => !removed.includes(`${schedule.schedule_id}/${org.org_id}`);
     return { courses: schedule.courses.filter(kept), clubs: schedule.clubs.filter(kept) };
   }, [schedule, removed]);
 
   const setCurrentScheduleId = useCallback((id: number) => {
-    chosen.current = id;
     setChosenId(id);
   }, []);
 
   const reloadSchedule = useCallback(async () => {
-    await load();
-  }, [load]);
+    // What is on, and when they are free, follows from it.
+    void changed("calendar/", "plan/");
+    if (await changed(SCHEDULE)) return;
+    toast({
+      message: "Couldn't load your schedule",
+      action: { label: "Try again", onClick: () => void reloadSchedule() },
+    });
+  }, [toast]);
 
   const followed = useMemo(
     () => new Set([...courses, ...clubs].map((org) => org.org_id)),
@@ -133,9 +111,9 @@ export const ScheduleProvider = ({ children }: { children: ReactNode }) => {
 
   const follow = async (orgId: number) => {
     if (!isSignedIn) return signIn();
-    if (!schedule?.id) return;
+    if (!schedule?.schedule_id) return;
     try {
-      await addOrgToSchedule(schedule.id, orgId);
+      await addOrgToSchedule(schedule.schedule_id, orgId);
     } catch {
       toast({
         message: "Couldn't save your change",
@@ -143,14 +121,14 @@ export const ScheduleProvider = ({ children }: { children: ReactNode }) => {
       });
       return;
     }
-    await load();
-    setRemoved((prev) => prev.filter((key) => key !== `${schedule.id}/${orgId}`));
+    await reloadSchedule();
+    setRemoved((prev) => prev.filter((key) => key !== `${schedule.schedule_id}/${orgId}`));
   };
 
   const unfollow = async (orgId: number) => {
     const org = [...courses, ...clubs].find((candidate) => candidate.org_id === orgId);
-    if (!schedule?.id || !org) return;
-    const scheduleId = schedule.id;
+    if (!schedule?.schedule_id || !org) return;
+    const scheduleId = schedule.schedule_id;
     const key = `${scheduleId}/${orgId}`;
     const name = shortName(org.name);
     const terms = courses.find((course) => course.org_id === orgId)?.terms ?? [];
@@ -178,12 +156,12 @@ export const ScheduleProvider = ({ children }: { children: ReactNode }) => {
         return;
       }
       // Adding another org meanwhile may have loaded the schedule without this one.
-      await load();
+      await reloadSchedule();
     };
     toast({ message: `Unfollowed ${name}`, action: { label: "Undo", onClick: () => void undo() } });
     await removal;
     // The calendar can have been loaded while the course or club was still in the schedule.
-    await load();
+    await reloadSchedule();
     // It can come back by itself, when a section of it is chosen.
     putBack();
   };
@@ -197,7 +175,6 @@ export const ScheduleProvider = ({ children }: { children: ReactNode }) => {
         term: schedule?.name,
         setCurrentScheduleId,
         chosenId,
-        version,
         setup: schedule?.setup ?? null,
         loading,
         failed,

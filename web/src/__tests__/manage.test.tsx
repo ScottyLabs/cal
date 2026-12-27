@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { forgetAll } from "../app/data/store";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { useRouter } from "next/navigation";
 import Providers from "../app/components/frame/Providers";
@@ -114,6 +115,7 @@ describe("who may do what", () => {
     await open({ host: clubOf({ source: "TartanConnect" }) });
     expect(there()).toEqual(["Add people", "Edit description"]);
     cleanup();
+    forgetAll();
     await open({ host: clubOf({ type: "COURSE", name: "15-122 Principles" }) });
     expect(screen.getByRole("heading", { name: "Manage 15-122" })).toBeInTheDocument();
     expect(there()).toEqual(["Add people"]);

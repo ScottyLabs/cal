@@ -1,9 +1,9 @@
 import { type ReactNode, useState } from "react";
-import { useSessions } from "~/context/CalendarContext";
+import { useWeeks } from "~/context/CalendarContext";
 import { useAuth } from "~/context/AuthContext";
 import { formatBlockHours, formatDay } from "../../utils/calendarUtils";
 import { campusNow, onCampus } from "../../utils/clock";
-import { addDays, dayKey } from "../../utils/days";
+import { addDays, dayKey, startOfWeek } from "../../utils/days";
 import {
   endOf,
   hasHours,
@@ -23,7 +23,7 @@ import { buttonClass } from "../ui/Button";
 import More from "../ui/More";
 
 const SHOWN = 6;
-// The most that the calendar loads at once.
+// Later than that is on the page of the host.
 const DAYS = 42;
 
 const hours = (session: Session) =>
@@ -90,12 +90,13 @@ export function AlsoFrom({ title: shown, host, children }: AlsoProps) {
   const { isSignedIn } = useAuth();
   const today = campusNow();
   const until = addDays(today, DAYS);
-  const { sessions, loading } = useSessions(dayKey(today), dayKey(until));
   const planned = host.upcoming
     .filter(({ title }) => title !== shown)
     .map((series) => sessionOf(series, host))
     .filter((other) => startOf(other) < until)
     .slice(0, SHOWN);
+  const weeks = planned.map((other) => dayKey(startOfWeek(startOf(other))));
+  const { sessions, loading } = useWeeks([...new Set(weeks)]);
   if (isSignedIn && loading && planned.length > 0) return null;
 
   return (

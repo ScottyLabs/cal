@@ -4,6 +4,7 @@
 // API creates or links on the first authenticated call.
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 
+import { forgetAll } from "~/app/data/store";
 import { apiGet } from "~/app/utils/api/api";
 import { leaveGoogle } from "~/app/utils/api/googleCalendar";
 import { clearAccessToken, onSignedOut, setHasSession } from "~/app/utils/api/token";
@@ -61,6 +62,7 @@ export function AuthProvider({
       // The Keycloak session ended; re-render the server layout signed out.
       setUser(null);
       setDbUser(null);
+      forgetAll();
       // Whoever uses this browser next has no business in their Google Calendar.
       void leaveGoogle()
         .catch((error: unknown) => console.error("Failed to forget the access to Google", error))

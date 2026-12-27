@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { useRouter } from "next/navigation";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { forgetAll } from "../app/data/store";
 import { ApiError } from "../app/utils/api/api";
 import OpenPanel from "../app/components/frame/OpenPanel";
 import EventView from "../app/components/event/EventView";
@@ -523,6 +524,7 @@ describe("a sign-up", () => {
     await openPanel();
     expect(await screen.findByText("Sign up by Fri, Feb 5, 5 PM")).toBeInTheDocument();
     cleanup();
+    forgetAll();
 
     vi.setSystemTime(new Date(2027, 1, 5, 18));
     await openPanel();
@@ -560,6 +562,7 @@ describe("a sign-up", () => {
     await screen.findByText("23 of 40 spots taken");
     expect(screen.queryByRole("button", { name: /every week/ })).not.toBeInTheDocument();
     cleanup();
+    forgetAll();
 
     // They went every week before there were spots.
     has({ ...listed, repeats: "weekly", going: true, every: true });
@@ -869,7 +872,7 @@ describe("the page of an event", () => {
     await openPage();
     expect(screen.queryByRole("link", { name: "KGB" })).not.toBeInTheDocument();
     isAbout({ cohost: kgb });
-    expect(screen.queryByRole("button", { name: /^Go/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Go(ing)?$/ })).not.toBeInTheDocument();
     click("Accept co-hosting Board Games");
     expect(acceptHosting).toHaveBeenCalledWith(5);
     expect(await screen.findByRole("link", { name: /KGB$/ })).toHaveAttribute("href", "/clubs/4");

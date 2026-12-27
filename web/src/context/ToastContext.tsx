@@ -2,6 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { useIsSlow } from "~/app/data/useData";
 
 type Toast = { message: string; action?: { label: string; onClick: () => void } };
 
@@ -52,6 +53,7 @@ function Message({ message, action, onClose }: Toast & { onClose: () => void }) 
 
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toast, setToast] = useState<Toast | null>(null);
+  const isSlow = useIsSlow();
   const [body, setBody] = useState<HTMLElement | null>(null);
   const [number, setNumber] = useState(0);
   const show = useCallback((next: Toast) => {
@@ -72,6 +74,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             role="status"
             className="pointer-events-none fixed inset-x-2.5 bottom-[26px] z-[60] flex justify-center max-md:bottom-auto max-md:top-2.5"
           >
+            {/* The gray shapes of what is on its way say nothing. */}
+            {isSlow && !toast && <span className="sr-only">Loading</span>}
             {toast && <Message key={number} {...toast} onClose={close} />}
           </div>,
           body,

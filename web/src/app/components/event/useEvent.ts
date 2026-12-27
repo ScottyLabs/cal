@@ -1,22 +1,20 @@
 import { useRef } from "react";
 import { useCalendar, useSessions } from "~/context/CalendarContext";
 import { useAuth } from "~/context/AuthContext";
-import { useResource } from "../../hooks/useResource";
+import { useData } from "../../data/useData";
 import { statusOf } from "../../utils/api/api";
 import { fetchEventPage } from "../../utils/api/events";
 import { getOrgSummary } from "../../utils/api/organizations";
 import { campusNow } from "../../utils/clock";
 import { addDays, dayKey, fromKey, startOfWeek } from "../../utils/days";
-import { fromLinkId, linkIdOf } from "../../utils/open";
+import { linkIdOf } from "../../utils/open";
 import { endOf, onSameDay, type Session } from "../../utils/session";
 import type { EventPage, OrgSummary } from "../../utils/types";
 
 /** An event that moved to another day is shown there. */
-const loadPage = async (key: string) => {
-  const [linkId, day] = key.split("/");
-  const event = fromLinkId(linkId!)!;
+const loadPage = async (event: { id: number; key?: string }, day?: string) => {
   try {
-    const page = await fetchEventPage(event, day || undefined);
+    const page = await fetchEventPage(event, day);
     if (!("canceled" in page)) return page;
     // Its other dates may still be on.
     const next = await fetchEventPage(event).catch(() => undefined);
@@ -27,8 +25,6 @@ const loadPage = async (key: string) => {
     throw error;
   }
 };
-
-const loadHost = async (id: string) => (id ? getOrgSummary(id) : undefined);
 
 /** For someone who is not signed in, or an event that the calendar does not have. */
 const sessionOf = (page: EventPage): Session =>
@@ -75,11 +71,9 @@ export type EventData = {
 /** One date of an event: at once from the calendar when it is there, and then with what only its page has. */
 export function useEvent(id: number, day?: string, key?: string) {
   const { isSignedIn } = useAuth();
-  const { selected, version } = useCalendar();
-  const { data, error, retry } = useResource(
-    loadPage,
-    `${linkIdOf({ id, key })}/${day ?? ""}`,
-    version,
+  const { selected } = useCalendar();
+  const { data, error, retry } = useData(`event/${linkIdOf({ id, key })}/${day ?? ""}`, () =>
+    loadPage({ id, key }, day),
   );
   const page = data && "id" in data ? data : undefined;
   const shownDay = page?.date.day ?? day;
@@ -102,7 +96,9 @@ export function useEvent(id: number, day?: string, key?: string) {
   const canceled = data && "canceled" in data ? data : undefined;
   const from = page?.host ?? canceled?.org;
   const hostId = from && ["club", "group"].includes(from.kind) ? String(from.id) : "";
-  const { data: host, error: hostError } = useResource(loadHost, hostId);
+  const { data: host, error: hostError } = useData(hostId && `host/${hostId}`, () =>
+    getOrgSummary(hostId),
+  );
 
   const event: EventData | undefined = session && {
     // Its link can have changed since the calendar was loaded.

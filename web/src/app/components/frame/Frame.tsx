@@ -55,7 +55,7 @@ export default function Frame({ children }: { children: ReactNode }) {
           )}
         </div>
       ) : (
-        // The server cannot know the width, so a phone gets this first, and frame.css hides it.
+        // The server cannot know the width. A narrow window of a computer gets this first, and frame.css hides it.
         <div className={`frame ${hasPanel ? "" : "frame-wide"}`}>
           <Sidebar />
           <main

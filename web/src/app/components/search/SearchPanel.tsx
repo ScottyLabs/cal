@@ -14,9 +14,9 @@ import { useRouter } from "next/navigation";
 import { useAuth } from "~/context/AuthContext";
 import { useSchedule } from "~/context/ScheduleContext";
 import { useOpen } from "../../hooks/useOpen";
-import { useResource } from "../../hooks/useResource";
+import { useData } from "../../data/useData";
 import { search } from "../../utils/api/search";
-import { fetchPlans, type OpenPlan } from "../../utils/api/plans";
+import { fetchPlans } from "../../utils/api/plans";
 import { leave } from "../../utils/leaving";
 import HostMark, { CourseNumber } from "../host/HostMark";
 import OpenLink from "../OpenLink";
@@ -31,8 +31,6 @@ import {
   pageOf,
   withPlans,
 } from "./options";
-
-const none = () => Promise.resolve<OpenPlan[]>([]);
 
 export const LABEL = "Search courses, clubs and events";
 
@@ -54,7 +52,7 @@ export default function SearchPanel({ onClose }: { onClose: () => void }) {
   const id = useId();
 
   const query = term.trim();
-  const { data: plans } = useResource(isSignedIn ? fetchPlans : none, "");
+  const { data: plans } = useData(isSignedIn ? "me/plans" : "", fetchPlans);
   const own = useMemo(() => ownOptions(courses, clubs, plans ?? []), [courses, clubs, plans]);
   const options = useMemo(
     () =>

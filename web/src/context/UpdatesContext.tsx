@@ -1,17 +1,9 @@
 "use client";
 
-import {
-  createContext,
-  type ReactNode,
-  useCallback,
-  useContext,
-  useEffect,
-  useRef,
-  useState,
-} from "react";
+import { createContext, type ReactNode, useCallback, useContext, useEffect, useRef } from "react";
 import { fetchUpdates, seeUpdates, type Updates } from "~/app/utils/api/updates";
+import { LIVE, useData } from "~/app/data/useData";
 import { useAuth } from "./AuthContext";
-import { useCalendar } from "./CalendarContext";
 
 type UpdatesContextType = {
   /** Not there until they are loaded, or could not be. The day waits for that, so that nothing moves once it is drawn. */
@@ -19,52 +11,20 @@ type UpdatesContextType = {
   see: (ids: number[]) => void;
 };
 
-const UpdatesContext = createContext<UpdatesContextType>({ see: () => undefined });
+const NONE: Updates["updates"] = [];
 
-/** Coming back after so long is opening the app again. */
-const AWAY = 10 * 60_000;
+const UpdatesContext = createContext<UpdatesContextType>({ see: () => undefined });
 
 /** What changed for the person. */
 export function UpdatesProvider({ children }: { children: ReactNode }) {
-  const { version, refresh } = useCalendar();
   const { isSignedIn } = useAuth();
-  const [loaded, setLoaded] = useState<Updates>();
+  const { data: loaded, error } = useData(isSignedIn ? "updates" : "", fetchUpdates, LIVE);
   const seen = useRef(new Set<number>());
 
-  // Again after every change that the person makes, because it can be an answer.
+  // One that changed since is not what they saw.
   useEffect(() => {
-    if (!isSignedIn) return;
-    let isCurrent = true;
-    const load = async () => {
-      try {
-        const answer = await fetchUpdates();
-        if (!isCurrent) return;
-        // One that changed since is not what they saw.
-        seen.current = new Set();
-        setLoaded(answer);
-      } catch (error) {
-        console.error("Failed to load what changed", error);
-        if (isCurrent) setLoaded((before) => before ?? { at: "", updates: [] });
-      }
-    };
-    void load();
-    return () => {
-      isCurrent = false;
-    };
-  }, [version, isSignedIn]);
-
-  useEffect(() => {
-    let left = Date.now();
-    const onChange = () => {
-      if (document.visibilityState === "hidden") {
-        left = Date.now();
-      } else if (Date.now() - left > AWAY) {
-        refresh();
-      }
-    };
-    document.addEventListener("visibilitychange", onChange);
-    return () => document.removeEventListener("visibilitychange", onChange);
-  }, [refresh]);
+    seen.current = new Set();
+  }, [loaded]);
 
   const at = loaded?.at;
   const see = useCallback(
@@ -81,7 +41,7 @@ export function UpdatesProvider({ children }: { children: ReactNode }) {
   );
 
   return (
-    <UpdatesContext.Provider value={{ updates: loaded?.updates, see }}>
+    <UpdatesContext.Provider value={{ updates: loaded?.updates ?? (error && NONE), see }}>
       {children}
     </UpdatesContext.Provider>
   );

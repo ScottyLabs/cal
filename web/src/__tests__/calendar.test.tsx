@@ -82,7 +82,7 @@ const SESSIONS = [
 /** The calendar with what is beside it, as in the frame. */
 function Page({ host }: { host?: number }) {
   const { open } = useOpen();
-  useOpenHost(host);
+  useOpenHost(host, true);
   return (
     <>
       <main>

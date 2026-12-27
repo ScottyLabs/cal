@@ -6,7 +6,7 @@ import { type CSSProperties, useEffect, useState } from "react";
 import CampusMap from "../components/place/CampusMap";
 import { useAwake } from "../hooks/useAwake";
 import { useNow } from "../hooks/useNow";
-import { useResource } from "../hooks/useResource";
+import { useData } from "../data/useData";
 import { fetchNextEvents } from "../utils/api/events";
 import { formatStart } from "../utils/calendarUtils";
 import { isScreenPath } from "../utils/open";
@@ -20,7 +20,7 @@ const inkOf = (index: number) => INKS[index % INKS.length]!;
 const inked = (index: number) => ({ "--ink-of": inkOf(index) }) as CSSProperties;
 
 const TURN = 5000;
-const REFRESH = 5 * 60_000;
+const NEXT = { fresh: 60_000, every: 5 * 60_000 };
 
 /** The rows one after the other, each for some seconds. */
 function useTurn(count: number) {
@@ -48,23 +48,12 @@ export default function ScreenPage() {
   const router = useRouter();
   // The server has another clock, and maybe another timezone.
   const [isHere, setIsHere] = useState(false);
-  const [round, setRound] = useState(0);
-  const [events, setEvents] = useState<Awaited<ReturnType<typeof fetchNextEvents>>>();
-  const { data, error } = useResource(fetchNextEvents, String(round));
+  const { data: events, error } = useData("all/next", fetchNextEvents, NEXT);
   const rows = nextRows(events ?? [], now);
   const chosen = useTurn(rows.length);
   useAwake();
 
   useEffect(() => setIsHere(true), []);
-
-  // The last answer stays up while the next one loads, or when that fails.
-  useEffect(() => {
-    if (data) setEvents(data);
-  }, [data]);
-  useEffect(() => {
-    const timer = setInterval(() => setRound((n) => n + 1), REFRESH);
-    return () => clearInterval(timer);
-  }, []);
 
   // Back to the map that it was opened from.
   useEffect(() => {

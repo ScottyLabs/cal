@@ -6,6 +6,7 @@ import type { Metadata, Viewport } from "next";
 import { headers } from "next/headers";
 import { preconnect } from "react-dom";
 import ThemeProvider from "@components/ThemeProvider";
+import PhoneProvider from "@components/frame/PhoneProvider";
 import Shell from "@components/frame/Shell";
 import { AuthProvider } from "~/context/AuthContext";
 import PostHogPageViews from "@components/PostHogPageViews";
@@ -43,7 +44,10 @@ export const viewport: Viewport = {
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   // The API links or creates the users row itself on the first authenticated call (AuthProvider asks for /me), so nothing is sent from here.
   const profile = await getSessionProfile();
-  const nonce = (await headers()).get(NONCE) ?? undefined;
+  const asked = await headers();
+  const nonce = asked.get(NONCE) ?? undefined;
+  // Or a phone gets the page of a computer, shows nothing of it, and draws its own once the scripts are there.
+  const isPhone = /iPhone|Android.+Mobile/.test(asked.get("user-agent") ?? "");
   // Logos are on nearly every page, and the way there is ready when the list of them comes.
   preconnect(LOGO_FILES);
 
@@ -56,7 +60,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             apiHost={process.env.PUBLIC_POSTHOG_HOST}
           />
           <ThemeProvider nonce={nonce}>
-            <Shell>{children}</Shell>
+            <PhoneProvider isPhone={isPhone}>
+              <Shell>{children}</Shell>
+            </PhoneProvider>
           </ThemeProvider>
         </body>
       </html>
