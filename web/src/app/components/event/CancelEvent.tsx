@@ -3,6 +3,7 @@ import { useRouter } from "next/navigation";
 import { useCalendar } from "~/context/CalendarContext";
 import { useDraft } from "~/context/DraftContext";
 import type { EventType } from "../../types/EventType";
+import { tooOften } from "../../utils/api/api";
 import { deleteEvent } from "../../utils/api/events";
 import { onlyOn, people } from "../../utils/dates";
 import { sourceOf } from "../../utils/event";
@@ -35,7 +36,9 @@ export default function CancelEvent({ event }: { event: EventType }) {
           submit={`${verb} event`}
           dismiss="Keep event"
           danger
-          onFail={() => `Couldn't ${verb.toLowerCase()} the event. Try again.`}
+          onFail={(error) =>
+            tooOften(error) ?? `Couldn't ${verb.toLowerCase()} the event. Try again.`
+          }
           onClose={() => setIsAsking(false)}
           onSubmit={async () => {
             await deleteEvent(event.id, {

@@ -32,6 +32,7 @@ from app.models.event_page import (
 )
 from app.models.goes_on import ONLY_HERE, family, find_next
 from app.models.going import anyone_goes, day_key, day_of, load_answers
+from app.models.limits import count_action, count_message
 from app.models.models import (
     CalendarSource,
     Category,
@@ -91,7 +92,6 @@ PATTERN = ("count", "until", "by_day", "by_month_day", "by_month")
 MAX_TIMES = 200
 MAX_SPOTS = 2000
 MAX_AGE = timedelta(days=5 * 365)
-OWN_EVENTS_PER_DAY = 10
 # As many as the web app can draw: utils/poster.ts.
 POSTERS = 32
 
@@ -229,18 +229,6 @@ def where(db, data: dict) -> tuple[int, int]:
     return org_id, category_id
 
 
-def _check_enough_today(db, host: Organization) -> None:
-    """Someone can add a few events of their own a day."""
-    if host.type != "PERSON":
-        return
-    recent = db.query(Event).filter(
-        Event.org_id == host.id,
-        Event.created_at > datetime.now(timezone.utc) - timedelta(days=1),
-    )
-    if recent.count() >= OWN_EVENTS_PER_DAY:
-        abort(429, f"You can add {OWN_EVENTS_PER_DAY} events of your own a day")
-
-
 def _save_repeats(db, event: Event, rule: RecurrenceRule, repeats: dict) -> None:
     save_recurrence_rule(
         db,
@@ -285,7 +273,6 @@ def create_event():
     data = body()
     org_id, category_id = where(db, data)
     host = db.get(Organization, org_id)
-    _check_enough_today(db, host)
 
     if missing := [name for name in REQUIRED if data.get(name) is None]:
         abort(400, f"Missing required fields: {', '.join(missing)}")
@@ -307,6 +294,8 @@ def add_event(
     db, host: Organization, fields: dict[str, Any], repeats: dict | None = None
 ) -> Event:
     """A new event with its dates. `fields`: from checked(), with the category."""
+    if host.type == "PERSON":
+        count_action(db, "event")
     event = Event(
         **fields,
         org_id=host.id,
@@ -403,6 +392,8 @@ def update_event(event_id: int):
     message = message_of(data)
     # The lock keeps someone from going while a guest list is turned on.
     event = find_edited(db, event_id, lock=True)
+    if message:
+        count_message(db, event, "Save without a message.")
     known, spots = None, event.spots
 
     if dates := _dates_arg(db, event, data):
@@ -521,6 +512,8 @@ def delete_event(event_id: int):
     data = body() if request.content_length else {}
     message = message_of(data)
     event = find_edited(db, event_id, lock=True)
+    if message:
+        count_message(db, event, "Cancel without a message.")
     if dates := _dates_arg(db, event, data):
         shown, only = dates
         if (skip_date if only else end_before)(db, event, shown):

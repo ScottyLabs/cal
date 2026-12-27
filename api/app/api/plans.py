@@ -11,6 +11,7 @@ from sqlalchemy import func, select
 
 from app.api.events import add_event, checked, where
 from app.api.request import body
+from app.models.limits import count_action
 from app.models.models import (
     Category,
     Event,
@@ -25,7 +26,9 @@ from app.models.plan import (
     QUARTER,
     about,
     answers_of,
+    asked_now,
     days_of,
+    is_over,
     merged,
     open_plans,
 )
@@ -37,7 +40,6 @@ plans_bp = Blueprint("plans", __name__)
 
 MAX_DAYS = 14
 MAX_PEOPLE = 50
-PLANS_PER_DAY = 20
 MIDNIGHT = 24 * 60
 # In a day. Even every other quarter of an hour is less.
 MAX_SPANS = MIDNIGHT // QUARTER
@@ -107,13 +109,7 @@ def create_plan():
     category_id = None
     if data.get("org_id") is not None or data.get("category_id") is not None:
         _, category_id = where(db, data)
-    recent = select(func.count(Plan.id)).where(
-        Plan.user_id == me().id,
-        Plan.created_at > datetime.now(timezone.utc) - timedelta(days=1),
-    )
-    if (db.scalar(recent) or 0) >= PLANS_PER_DAY:
-        abort(429, f"You can look for {PLANS_PER_DAY} times a day")
-
+    count_action(db, "plan")
     plan = Plan(
         **fields,
         token=secrets.token_urlsafe(12),
@@ -123,7 +119,7 @@ def create_plan():
     _set_when(plan, data)
     db.add(plan)
     db.flush()
-    db.add(PlanAnswer(plan_id=plan.id, user_id=me().id, busy={}))
+    db.add(PlanAnswer(plan_id=plan.id, user_id=me().id, busy={}, asked=asked_now(plan)))
     db.commit()
     return jsonify({"token": plan.token}), 201
 
@@ -137,11 +133,11 @@ def get_plans():
 @plans_bp.get("/plans/<token>")
 @public
 def get_plan(token: str):
-    """What it is about, for anyone with the link. Who is free when is for people who are signed in. With the `version` that someone has already as `known`, nothing until there is another one."""
+    """What it is about, for anyone with the link. Who is free when is for people who are signed in, until its days are over. With the `version` that someone has already as `known`, nothing until there is another one."""
     db = g.db
     plan = _find(db, token)
     user = current_user()
-    if not user or plan.event_id:
+    if not user or plan.event_id or is_over(plan):
         return jsonify(about(db, plan))
     answer = {**about(db, plan), **answers_of(db, plan, user)}
     # Of all that it says, because people get busy without answering again.
@@ -154,19 +150,12 @@ def get_plan(token: str):
 
 @plans_bp.patch("/plans/<token>")
 def update_plan(token: str):
-    """Other days, hours or another length, all of them at once. Answers stay."""
+    """Other days, hours or another length, all of them at once. Answers stay, for what they were about. Whoever changes it has answered."""
     db = g.db
     plan = _find_own(db, token)
-    before = plan.first_day, plan.last_day, plan.day_start, plan.day_end
     _set_when(plan, body())
-    first, last, start, end = before
-    if (
-        plan.first_day < first
-        or plan.last_day > last
-        or plan.day_start < start
-        or plan.day_end > end
-    ):
-        plan.widened_at = datetime.now(timezone.utc)
+    if own := db.get(PlanAnswer, (plan.id, me().id)):
+        own.asked = asked_now(plan)
     db.commit()
     return "", 204
 
@@ -198,6 +187,8 @@ def put_answer(token: str):
     ):
         abort(400, "busy must have a list of times for each day")
     plan = _find_open(db, token)
+    if is_over(plan):
+        abort(409, "These days are over")
     # The days can have changed since the page was opened.
     busy = {day: merged(busy[day]) for day in days_of(plan) if busy.get(day)}
     answer = db.get(PlanAnswer, (plan.id, me().id))
@@ -207,7 +198,8 @@ def put_answer(token: str):
             abort(409, f"{MAX_PEOPLE} people have answered already")
         answer = PlanAnswer(plan_id=plan.id, user_id=me().id)
         db.add(answer)
-    answer.busy, answer.answered_at = busy, datetime.now(timezone.utc)
+    answer.busy, answer.asked = busy, asked_now(plan)
+    answer.answered_at = datetime.now(timezone.utc)
     db.commit()
     return "", 204
 

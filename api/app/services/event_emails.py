@@ -225,7 +225,12 @@ def mail_updates(db: Session) -> None:
 def _write(db: Session, news: News, buildings: list[Place]) -> dict:
     update, shown = news.update, news.shown
     is_added = update.kind in ("in", "time")
-    reply_to = update.facts.get("reply_to")
+    facts = {name: update.facts[name] for name in ("reply_to",) if name in update.facts}
+    # Who is named in it, so that it can be deleted with their account.
+    if quote := update.facts.get("quote"):
+        facts["by_id"] = quote[2]
+    elif by_id := update.facts.get("by_id") or (news.claim and news.claim.user_id):
+        facts["by_id"] = by_id
     return to_send(
         _letter(db, news, buildings),
         update.kind,
@@ -233,7 +238,7 @@ def _write(db: Session, news: News, buildings: list[Place]) -> dict:
         f"update:{update.id}:{update.ready_at.isoformat()}",
         user_id=update.user_id,
         event_id=update.event_id,
-        facts={"reply_to": reply_to} if reply_to else {},
+        facts=facts,
         ics=_file([shown]) if shown and is_added else None,
     )
 
@@ -251,6 +256,8 @@ def _letter(db: Session, news: News, buildings: list[Place]) -> Letter:
         raise ValueError(f"Update {update.id} is about nothing")
     if kind == "host":
         return _host(shown, org)
+    if kind == "cohost" and org:
+        return _new_host(shown, org)
     if kind == "message":
         return _message(shown, facts)
 
@@ -367,6 +374,19 @@ def _message(shown: EventOccurrence, facts: dict) -> Letter:
         quote=facts["quote"],
         buttons=[Link("View event page", event_url(shown))],
         why=f"You're receiving this because you signed up for {shown.title}. {replies}",
+    )
+
+
+def _new_host(shown: EventOccurrence, host: Organization) -> Letter:
+    title = f"{host.name} now hosts {shown.title} too"
+    return Letter(
+        subject=title,
+        preview=str(when(shown)),
+        title=title,
+        facts=[str(when(shown)), place_name(shown.location, None)],
+        text="They can see your name and email. If you don't want that, take your name off the list.",
+        buttons=[Link("View event page", event_url(shown))],
+        why=f"You get this because you signed up for {shown.title}.",
     )
 
 

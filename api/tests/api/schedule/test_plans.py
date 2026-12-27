@@ -10,6 +10,7 @@ from app.api import plans
 from app.models.models import (
     Event,
     EventOccurrence,
+    Plan,
     PlanAnswer,
     Schedule,
     ScheduleOrg,
@@ -19,7 +20,7 @@ from app.models.models import (
 from app.models.schedule import this_semester
 
 from ..conftest import ALICE, BOB
-from .test_hosting import TODAY, api, at, host, hosted, student
+from .test_hosting import TODAY, WEEK, api, at, host, hosted, student
 
 DAY = TODAY + timedelta(days=1)
 A, B = student(1), student(2)
@@ -182,18 +183,49 @@ def test_only_who_asks_can_change_it(api, plan, answer):
     assert api("GET", plan).status_code == 404
 
 
-def test_says_who_has_not_seen_the_days_that_were_added(api, plan, answer):
+def test_says_when_someone_is_free_only_for_what_they_answered_about(
+    api, host, plan, answer
+):
+    """Or whoever asks could read a whole semester of someone who answered about one afternoon."""
+    for day in (DAY, DAY + WEEK):
+        for hour in (11, 20):
+            host(A, title=f"Private {day} {hour}", start=at(day, hour))
     answer(A)
 
-    def old():
-        people = api("GET", plan, BOB).get_json()["people"]
-        return [person["before_change"] for person in people]
+    def seen(**when):
+        assert api("PATCH", plan, BOB, **{**WHEN, **when}).status_code == 204
+        people = api("GET", plan, B).get_json()["people"]
+        return [(person["asked"], person["busy"]) for person in people]
 
-    api("PATCH", plan, BOB, **{**WHEN, "last_day": WHEN["first_day"]})
-    assert old() == [False, False]
-    api("PATCH", plan, BOB, **WHEN)
-    answer(BOB)
-    assert old() == [False, True]
+    first, next_ = DAY.isoformat(), (DAY + WEEK).isoformat()
+    morning = {"last_day": first, "day_end": 720}
+    both = ({first: [540, 720]}, {first: [[660, 720]]})
+    # Who asks has answered about what they ask. Each only until they are asked about more.
+    assert seen(**morning) == [
+        ({first: [540, 720]}, {}),
+        ({first: [540, 1320]}, both[1]),
+    ]
+    answer(A)
+    assert seen(**morning)[1] == both
+    assert seen(last_day=first)[1] == both
+    assert seen(first_day=next_, last_day=next_) == [
+        ({next_: [540, 1320]}, {}),
+        ({}, {}),
+    ]
+    answer(A)
+    assert seen(first_day=next_, last_day=next_)[1][1] == {
+        next_: [[660, 720], [1200, 1260]]
+    }
+
+
+def test_says_nothing_of_anyone_once_its_days_are_over(api, db, plan, answer):
+    answer(A)
+    over = {"first_day": TODAY - WEEK, "last_day": TODAY - timedelta(days=1)}
+    db.query(Plan).update(over)
+    db.commit()
+    for user in (A, B, BOB):
+        assert not api("GET", plan, user).get_json().keys() & {"people", "you"}
+    assert answer(B) == 409
 
 
 def test_becomes_an_event_of_everyone_who_answered(db, api, plan, answer):
@@ -247,8 +279,6 @@ def test_the_time_is_one_that_was_asked_about(api, plan, hour):
     assert api("POST", f"{plan}/event", BOB, start=start).status_code == 400
 
 
-def test_has_its_limits(make, api, plan, answer, monkeypatch):
+def test_has_room_for_so_many_people(api, plan, answer, monkeypatch):
     monkeypatch.setattr(plans, "MAX_PEOPLE", 2)
     assert [answer(A), answer(B), answer(A)] == [204, 409, 204]
-    monkeypatch.setattr(plans, "PLANS_PER_DAY", 1)
-    assert make().status_code == 429

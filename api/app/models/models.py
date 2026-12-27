@@ -262,6 +262,18 @@ class User(Base):
     )
 
 
+class DeletedAccount(Base):
+    """So that a device where someone is still signed in does not make their account again. When they sign in again, this is deleted."""
+
+    __tablename__ = "deleted_accounts"
+
+    # A hash of the `sub` of their Keycloak account.
+    who: Mapped[str] = mapped_column(Text, primary_key=True)
+    at: Mapped[datetime.datetime] = mapped_column(
+        DateTime(True), server_default=func.now()
+    )
+
+
 class Admin(Base):
     __tablename__ = "admins"
     __table_args__ = (
@@ -463,6 +475,7 @@ class SyncedEvent(Base):
             ["user_id"],
             ["users.id"],
             onupdate="CASCADE",
+            ondelete="CASCADE",
             name="synced_events_user_id_fkey",
         ),
         # PrimaryKeyConstraint('id', name='synced_events_pkey')
@@ -579,6 +592,8 @@ class Event(Base):
     # The place that its text names, for an event whose source does not say where it is. It is a reading and never a fact, see place_in_text().
     place_in_text: Mapped[Optional[str]] = mapped_column(Text)
     source_url: Mapped[Optional[str]] = mapped_column(Text)
+    # Of an online meeting, from a linked calendar. Only for those who go and those who hold it.
+    meeting_url: Mapped[Optional[str]] = mapped_column(Text)
     # "class" for a class section, "exam" for a final exam, and "event" for all others.
     kind: Mapped[str] = mapped_column(Text, server_default=text("'event'"))
     # When the first list was made that no longer had it. One list can be wrong, the next one decides.
@@ -1287,10 +1302,6 @@ class Plan(Base):
     created_at: Mapped[datetime.datetime] = mapped_column(
         DateTime(True), server_default=text("now()")
     )
-    # When days or hours were last added, about which earlier answers say nothing.
-    widened_at: Mapped[datetime.datetime] = mapped_column(
-        DateTime(True), server_default=text("now()")
-    )
     # What it became. That can be deleted since, and its page says so.
     event_id: Mapped[Optional[int]] = mapped_column(BigInteger)
 
@@ -1318,6 +1329,8 @@ class PlanAnswer(Base):
     user_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
     # Only what they marked: {"2027-01-19": [[540, 660]]}, in minutes from midnight. Their classes and events are read from their schedule each time.
     busy: Mapped[dict] = mapped_column(JSONB)
+    # The days and hours that they answered about: {"2027-01-19": [540, 1320]}. Of any other time nobody learns whether they are free.
+    asked: Mapped[dict] = mapped_column(JSONB, server_default=text("'{}'"))
     answered_at: Mapped[datetime.datetime] = mapped_column(
         DateTime(True), server_default=text("now()")
     )
@@ -1432,13 +1445,13 @@ class Update(Base):
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
     user_id: Mapped[int] = mapped_column(BigInteger)
-    # "moved", "canceled", "in" and "waiting" for a spot, "time", "message", "host" and "claim" for what they are asked, "decided" for what they asked.
+    # "moved", "canceled", "in" and "waiting" for a spot, "time", "message", "cohost" for a second host that joined, "host" and "claim" for what they are asked, "decided" for what they asked.
     kind: Mapped[str] = mapped_column(Text)
     # There may be no such event any more.
     event_id: Mapped[Optional[int]] = mapped_column(BigInteger)
     # The date of the event, which it follows when that moves. Nothing for a request to host all of it.
     start_datetime: Mapped[Optional[datetime.datetime]] = mapped_column(DateTime(True))
-    # Who is asked. Not the host of a canceled event, because this is deleted with it.
+    # Who is asked, or joined as a host. Not the host of a canceled event, because this is deleted with it.
     org_id: Mapped[Optional[int]] = mapped_column(BigInteger)
     claim_id: Mapped[Optional[int]] = mapped_column(BigInteger)
     facts: Mapped[dict] = mapped_column(JSONB, server_default=literal_column("'{}'"))

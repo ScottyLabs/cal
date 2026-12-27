@@ -8,17 +8,17 @@ from app.api.events import find_shown
 from app.api.request import body, day_arg, message_of
 from app.models.event_page import find_date
 from app.models.going import day_of, who_goes
+from app.models.limits import count_message
 from app.models.models import Event, EventOccurrence, User
 from app.models.user import name_of
 from app.services.email import is_on
-from app.services.updates import messages_today, tell_guests
+from app.services.updates import tell_guests
 from app.utils.auth import me, runs_event
 from app.utils.date import parse_day
 
 guests_bp = Blueprint("guests", __name__)
 
 MAX_GUEST_MESSAGE = 2000
-MESSAGES_PER_DAY = 3
 
 
 def _find_guests(
@@ -78,8 +78,7 @@ def write_to_guests(event_id: int):
     # One after the other, or two at once would both be the last one of the day.
     shown, in_line = _find_guests(db, event_id, day, lock=True)
     event = shown.event
-    if messages_today(db, event) >= MESSAGES_PER_DAY:
-        abort(429, f"You can write to the guests {MESSAGES_PER_DAY} times a day")
+    count_message(db, event)
     to = in_line if data.get("waiting") else in_line[: event.spots]
     to = [id_ for id_ in to if id_ != me().id]
     if not to:

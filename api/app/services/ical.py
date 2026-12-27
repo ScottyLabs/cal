@@ -27,6 +27,7 @@ from app.services.public_page import (
 )
 from app.services.save_events import Change, Listing, Repeats, in_order, sync
 from app.utils.date import DEFAULT_TZ, TIMEZONES, infer_semester_from_datetime
+from app.utils.text import clean, meeting_link, without_meeting
 
 log = logging.getLogger(__name__)
 
@@ -201,10 +202,12 @@ def _read_event(uid: str, components: list[Component], zone: ZoneInfo) -> Entry 
     if own in TIMEZONES - {"UTC", "GMT", "Etc/UTC", "Etc/GMT"}:
         zone = ZoneInfo(own)
     start, end = _start_and_end(base, zone)
+    place, about = _text(base, "LOCATION"), _text(base, "DESCRIPTION")
     fields = {
         "title": _text(base, "SUMMARY") or "Untitled event",
-        "description": _text(base, "DESCRIPTION") or None,
-        "location": _text(base, "LOCATION"),
+        "description": clean(about),
+        "location": without_meeting(place),
+        "meeting_url": meeting_link(place, about),
         "start_datetime": start,
         "end_datetime": end,
         "is_all_day": not isinstance(_value(base, "DTSTART"), datetime),
@@ -295,8 +298,8 @@ def _read_change(component: Component, zone: ZoneInfo) -> Change:
         start,
         end,
         _text(component, "SUMMARY") or None,
-        _text(component, "DESCRIPTION"),
-        _text(component, "LOCATION"),
+        clean(_text(component, "DESCRIPTION")) or "",
+        without_meeting(_text(component, "LOCATION")),
     )
 
 

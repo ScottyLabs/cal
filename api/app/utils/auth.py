@@ -17,6 +17,7 @@ bulk_create_admins), otherwise a new row is created. See `resolve_user`.
 
 from __future__ import annotations
 
+import hashlib
 import logging
 import os
 import re
@@ -31,6 +32,7 @@ from sqlalchemy.exc import IntegrityError
 
 from app.models.models import (
     Admin,
+    DeletedAccount,
     Event,
     EventHost,
     GoingDate,
@@ -51,6 +53,12 @@ ANDREW_DOMAIN = "andrew.cmu.edu"
 # The realm username of a CMU login is the Andrew ID (the localpart of the CMU
 # UPN, same as LDAP uid).
 _ANDREW_ID = re.compile(r"^[a-z0-9]+$")
+
+
+# The web app signs the person out when it reads this.
+ACCOUNT_DELETED = "This account was deleted"
+# The server of the web app sends it once, right after someone signed in.
+JUST_SIGNED_IN = "X-Just-Signed-In"
 
 
 class AuthError(Exception):
@@ -175,8 +183,13 @@ def _linkable_emails(claims: dict) -> list[str]:
     return emails
 
 
-def resolve_user(db, claims: dict) -> User:
-    """Map verified claims to a users row, linking or creating it on first sight."""
+def hash_of(sub: str) -> str:
+    """What is kept of an account that was deleted."""
+    return hashlib.sha256(sub.encode()).hexdigest()
+
+
+def resolve_user(db, claims: dict, is_new_session: bool = False) -> User:
+    """Map verified claims to a users row, linking or creating it on first sight. One that was deleted is only made again for someone who just signed in: a token does not say that, because Keycloak gives a new one to every device that still has a session."""
     sub = claims["sub"]
     user = db.query(User).filter(User.oidc_sub == sub).one_or_none()
     if user is not None:
@@ -184,6 +197,10 @@ def resolve_user(db, claims: dict) -> User:
         return user
 
     starts_to_write(db)
+    if gone := db.get(DeletedAccount, hash_of(sub)):
+        if not is_new_session:
+            raise AuthError(ACCOUNT_DELETED)
+        db.delete(gone)
     emails = _linkable_emails(claims)
     if not emails:
         raise AuthError("Your account has no CMU identity to sign in with", status=403)
@@ -322,7 +339,8 @@ def authenticate_request():
         # that is the web client's cue to refresh and retry.
         claims = verifier.verify(token)
         try:
-            g.user = resolve_user(g.db, claims)
+            is_new_session = request.headers.get(JUST_SIGNED_IN) is not None
+            g.user = resolve_user(g.db, claims, is_new_session)
         except AuthError as err:
             # A valid token that maps to no user must not blank the whole app:
             # public routes fall back to the anonymous view.

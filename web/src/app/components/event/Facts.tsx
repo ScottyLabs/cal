@@ -30,6 +30,21 @@ function Moved({ text, message }: { text: string; message?: string | null }) {
   );
 }
 
+/** The link of an online meeting, for those who go. */
+function Meeting({ page: { meeting_url: url } }: { page: EventPage }) {
+  if (!url) return <span className="block">The meeting link will be here once you're going</span>;
+  return (
+    <a
+      href={url}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="tap block w-fit underline-offset-[3px] hover:text-ink hover:underline"
+    >
+      Join meeting
+    </a>
+  );
+}
+
 type Props = {
   session: Session;
   /** What else is on that week, once that is known. */
@@ -79,6 +94,7 @@ export default function Facts({ session, sessions, page, isHosting, isPage }: Pr
             />
           </b>
         )}
+        {page?.has_meeting && <Meeting page={page} />}
       </Fact>
       {page && <Coming page={page} session={session} />}
       {isHosting

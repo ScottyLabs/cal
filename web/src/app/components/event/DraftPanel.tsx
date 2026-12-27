@@ -8,7 +8,7 @@ import { useDraft } from "~/context/DraftContext";
 import { useSchedule } from "~/context/ScheduleContext";
 import { useToast } from "~/context/ToastContext";
 import type { EventType } from "../../types/EventType";
-import { ApiError, statusOf } from "../../utils/api/api";
+import { ApiError, tooOften } from "../../utils/api/api";
 import { createEvent, savePicture, updateEvent } from "../../utils/api/events";
 import { createPlan } from "../../utils/api/plans";
 import { formatLongDay } from "../../utils/calendarUtils";
@@ -50,7 +50,6 @@ const EXISTS = "An event with this name, time and location already exists.";
 /** The API says no to these for a reason that the person can do something about. */
 const REASONS: Record<number, string> = {
   409: "You can't add sign-ups once people are going. Choose another option to save.",
-  429: "You've reached the limit of 10 events a day. Try again tomorrow.",
 };
 
 type Host = { id: number; name: string };
@@ -141,10 +140,9 @@ function DraftForm({ draft, first, event }: FormProps) {
       if (JSON.stringify(cohost ?? null) !== JSON.stringify(first.cohost ?? null)) {
         await saveCohost(id, cohost).catch((error) => {
           console.error("Failed to save the second host", error);
-          let what = "we couldn't remove the co-host. Edit the event to try again.";
-          if (cohost) what = `we couldn't invite ${cohost.name}. Edit the event to try again.`;
-          if (statusOf(error) === 429) what = "you've invited 10 hosts today. Try again tomorrow.";
-          toast({ message: `Event saved, but ${what}` });
+          let what = "Event saved, but we couldn't remove the co-host.";
+          if (cohost) what = `Event saved, but we couldn't invite ${cohost.name}.`;
+          toast({ message: `${what} ${tooOften(error) ?? "Edit the event to try again."}` });
         });
       }
       done();
@@ -161,11 +159,10 @@ function DraftForm({ draft, first, event }: FormProps) {
     } catch (error) {
       console.error("Failed to save the event", error);
       const { status: code = 0, answer } = error instanceof ApiError ? error : new ApiError();
-      let reason = REASONS[code];
+      let reason = tooOften(error) ?? REASONS[code];
       if (answer?.error?.includes("already exists")) reason = EXISTS;
       if (answer?.error?.includes("already on that day")) reason = TAKEN;
       const what = draft.find ? "create the link" : `${isNew ? "publish" : "save"} the event`;
-      if (draft.find && code === 429) reason = "You've created 20 links today. Try again tomorrow.";
       setStatus({ problem: reason ?? `Couldn't ${what}. Try again.` });
     }
   };

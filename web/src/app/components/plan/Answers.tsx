@@ -6,7 +6,16 @@ import { formatMinutes } from "../../utils/dateService";
 import { fromKey, timeOn } from "../../utils/days";
 import { changePlan, chooseTime, deleteAnswer, deletePlan, type Plan } from "../../utils/api/plans";
 import { pathOf, planPath } from "../../utils/open";
-import { bestTimes, daysOf, freeAt, type Person, type Time, whoIsMissing } from "../../utils/plan";
+import {
+  bestTimes,
+  daysOf,
+  freeAt,
+  hasAnswered,
+  type Person,
+  type PlanWhen,
+  type Time,
+  whoIsMissing,
+} from "../../utils/plan";
 import { type Clock, clockOf, toInstant } from "../../utils/when";
 import { LINK } from "../event/Host";
 import { useShareLink } from "../event/useShare";
@@ -21,18 +30,25 @@ const clock = (minutes: number) =>
 
 type PersonProps = {
   person: Person;
-  /** Not free at the time that is pointed at or chosen. */
-  isMissing: boolean;
+  /** The time that is pointed at or chosen. */
+  time?: Time;
+  when: PlanWhen;
   onEdit: () => void;
   onRemove?: () => void;
 };
 
-function PersonRow({ person, isMissing, onEdit, onRemove }: PersonProps) {
-  const { is_you: isYou, name, has_classes: hasClasses, before_change: isOld } = person;
+function PersonRow({ person, time, when, onEdit, onRemove }: PersonProps) {
+  const { is_you: isYou, name, has_classes: hasClasses } = person;
+  const isMissing = !!time && freeAt([person], time).length === 0;
+  const { day_start: from, day_end: to } = when;
+  // Of the chosen time, or without one of all that is asked now.
+  const times = time ? [time] : daysOf(when).map((day) => ({ day, from, to }));
+  const isKnown = times.every((one) => hasAnswered(person, one));
   let note = "";
   if (!hasClasses) note = "No classes added";
-  if (isOld) note = isYou ? "Check the new times" : "Hasn't seen the new times";
   if (isMissing) note = "Not free";
+  if (!isKnown)
+    note = `${isYou ? "You haven't" : "Hasn't"} answered for ${time ? "this time" : "these days"} yet`;
   return (
     <li className="flex min-h-[35px] items-center gap-3 max-md:min-h-11">
       <span className={`min-w-0 flex-1 truncate ${isMissing ? "text-muted" : "font-semibold"}`}>
@@ -91,7 +107,6 @@ export default function Answers({ token, plan, reload, onEdit }: Props) {
   const isSame = (time: Time) => time.day === chosen?.day && time.from === chosen.from;
 
   const looked = pointed ?? chosen;
-  const free = looked ? freeAt(people, looked) : people;
   const missing = chosen ? people.filter((p) => !freeAt(people, chosen).includes(p)) : [];
   // In more than a week there are two Thursdays.
   const isLong = daysOf(plan).length > 7;
@@ -206,7 +221,8 @@ export default function Answers({ token, plan, reload, onEdit }: Props) {
             <PersonRow
               key={person.id}
               person={person}
-              isMissing={!free.includes(person)}
+              time={looked}
+              when={plan}
               onEdit={onEdit}
               onRemove={isYours ? () => setDialog({ remove: person }) : undefined}
             />

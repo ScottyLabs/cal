@@ -552,6 +552,16 @@ def _create_cmucal_calendar(service) -> str:
     return service.calendars().insert(body=calendar).execute()["id"]
 
 
+def remove_calendar(credentials, calendar_id: str) -> None:
+    """The one that we made in their account. They can have deleted it themselves."""
+    try:
+        service = build_calendar_service(credentials)
+        service.calendars().delete(calendarId=calendar_id).execute()
+    except HttpError as e:
+        if e.status_code not in GONE:
+            raise
+
+
 def credentials_to_dict(credentials):
     # The session cookie is signed, not encrypted, so keep the app's own secret out.
     return json.loads(credentials.to_json(strip=["client_id", "client_secret"]))

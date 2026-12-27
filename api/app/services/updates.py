@@ -6,7 +6,7 @@ from collections.abc import Iterable
 from datetime import date, datetime, timedelta, timezone
 from typing import Any, NamedTuple
 
-from sqlalchemy import func, select, tuple_
+from sqlalchemy import select, tuple_
 from sqlalchemy.orm import Session
 
 from app.models.event_occurrence import Changes, Move
@@ -185,7 +185,8 @@ def forget(db: Session, event: Event, day: date | None, user_id: int) -> None:
 # ---- What a host changes
 
 
-Quote = tuple[str, str]
+# The message, who signs it, and the id of who wrote it.
+Quote = tuple[str, str, int]
 
 
 def _signature(db: Session, event: Event, by: User) -> str:
@@ -202,7 +203,7 @@ def quote_of(
     db: Session, event: Event, by: User | None, message: str | None
 ) -> Quote | None:
     """What the host said, and who that is. Call it before the event is deleted."""
-    return (message, _signature(db, event, by)) if message and by else None
+    return (message, _signature(db, event, by), by.id) if message and by else None
 
 
 def tell_changes(
@@ -384,20 +385,8 @@ def tell_time(db: Session, event: Event, users: Iterable[User], by: User) -> Non
             [user.id for user in users],
             event_id=event.id,
             start_datetime=shown.start_datetime,
-            facts={"by": name_of(by)},
+            facts={"by": name_of(by), "by_id": by.id},
         )
-
-
-def messages_today(db: Session, event: Event) -> int:
-    """How many the hosts sent to the guests of this event."""
-    yesterday = datetime.now(timezone.utc) - timedelta(days=1)
-    # One message is ready for everyone at the same moment.
-    found = select(func.count(Update.ready_at.distinct())).where(
-        Update.event_id == event.id,
-        Update.kind == "message",
-        Update.ready_at > yesterday,
-    )
-    return db.scalar(found) or 0
 
 
 def tell_guests(
@@ -419,6 +408,26 @@ def tell_guests(
         start_datetime=shown.start_datetime,
         facts=facts,
     )
+
+
+def tell_new_host(db: Session, event: Event, second: EventHost, by: User) -> None:
+    """Call it once a second host has agreed. Whoever signed up before was told who sees their name and email, and it was not among them."""
+    if not event.guest_list:
+        return
+    in_line = load_answers(db, [event.id])
+    people = {
+        id_
+        for shown in dates_to_come(db, [event.id])
+        for id_ in in_line(event.id, day_key(shown))
+    }
+    told = select(Update.user_id).where(
+        Update.event_id == event.id,
+        Update.kind == "cohost",
+        Update.org_id == second.org_id,
+    )
+    people -= {by.id, *db.scalars(told)}
+    facts = {"by_id": by.id}
+    _add(db, "cohost", people, event_id=event.id, org_id=second.org_id, facts=facts)
 
 
 # ---- Requests
@@ -453,7 +462,8 @@ def tell_host_asked(db: Session, event: Event, second: EventHost, by: User) -> N
         Update.org_id.is_not_distinct_from(second.org_id),
     )
     people -= set(db.scalars(told))
-    _add(db, "host", people, event_id=event.id, org_id=second.org_id)
+    facts = {"by_id": by.id}
+    _add(db, "host", people, event_id=event.id, org_id=second.org_id, facts=facts)
 
 
 def tell_asked(db: Session, claim: Claim, by: User) -> None:

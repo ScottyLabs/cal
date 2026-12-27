@@ -127,6 +127,9 @@ class FakeGoogle:
             calendar_id = self._new_id("calendar")
             self.calendars[calendar_id] = {}
             return 200, {"id": calendar_id}
+        if method == "DELETE" and path.count("/") == 1:
+            self.calendars.pop(unquote(path[1:]))
+            return 204, {}
         match = re.fullmatch(r"/([^/]+)/events(?:/([^/]+))?", path)
         assert match, path
         calendar_id, event_id = match.groups()

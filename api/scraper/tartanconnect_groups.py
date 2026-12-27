@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.models.models import Admin, Organization
 from app.models.picture import is_uploaded
-from scraper.text import clean, fix_encoding
+from app.utils.text import clean, fix_encoding
 
 log = logging.getLogger(__name__)
 

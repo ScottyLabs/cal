@@ -1,4 +1,4 @@
-"""When the people who answered a plan are free. Everyone with its link sees their names and when each is busy, and only they themselves see with what."""
+"""When the people who answered a plan are free. Everyone with its link sees their names and when each is busy, for the days and hours that they answered about, and only they themselves see with what."""
 
 from collections import defaultdict
 from collections.abc import Iterable, Iterator
@@ -35,6 +35,15 @@ Busy = dict[str, list[list[int]]]
 def days_of(plan: Plan) -> list[str]:
     count = (plan.last_day - plan.first_day).days + 1
     return [(plan.first_day + i * DAY).isoformat() for i in range(count)]
+
+
+def asked_now(plan: Plan) -> dict[str, list[int]]:
+    """What someone who answers now is asked about, see PlanAnswer."""
+    return {day: [plan.day_start, plan.day_end] for day in days_of(plan)}
+
+
+def is_over(plan: Plan) -> bool:
+    return plan.last_day < datetime.now(ZoneInfo(plan.event_timezone)).date()
 
 
 def merged(spans: Iterable[Iterable[int]]) -> list[list[int]]:
@@ -184,14 +193,25 @@ def answers_of(db: Session, plan: Plan, user: User) -> dict:
         busy = answers[user_id].busy if user_id in answers else {}
         return {day: busy[day] for day in days_of(plan) if day in busy}
 
+    def asked_of(user_id: int) -> dict[str, list[int]]:
+        """What they answered about of what is asked now."""
+        asked = answers[user_id].asked
+        return {day: asked[day] for day in days_of(plan) if day in asked}
+
     def busy_of(user_id: int) -> Busy:
         spans = defaultdict(list, {d: list(s) for d, s in marked(user_id).items()})
         for day, sessions in taken[user_id].items():
             spans[day] += [[s["start"], s["end"]] for s in sessions]
-        return {day: merged(found) for day, found in spans.items() if found}
-
-    def before_change(user_id: int) -> bool:
-        return answers[user_id].answered_at < plan.widened_at
+        busy = {}
+        for day, (first, last) in asked_of(user_id).items():
+            asked = [
+                [max(start, first), min(end, last)]
+                for start, end in spans[day]
+                if start < last and end > first
+            ]
+            if asked:
+                busy[day] = merged(asked)
+        return busy
 
     # Whoever asks is first, and the others keep their place when they answer again.
     in_order = sorted(
@@ -211,7 +231,7 @@ def answers_of(db: Session, plan: Plan, user: User) -> dict:
                 "is_you": user_id == user.id,
                 "busy": busy_of(user_id),
                 "has_classes": user_id in with_classes,
-                "before_change": before_change(user_id),
+                "asked": asked_of(user_id),
             }
             for user_id in in_order
         ],

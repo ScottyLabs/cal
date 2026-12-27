@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 from app.models.models import AgentRun, Event, Organization
 from app.services.save_events import Listing, ensure_categories, identity, sync
 from app.utils.date import DEFAULT_TZ, infer_semester_from_datetime
+from app.utils.text import clean
 from scraper.rank import TARTANCONNECT, rank
 from scraper.tartanconnect_groups import (
     BASE_URL,
@@ -24,7 +25,7 @@ from scraper.tartanconnect_groups import (
     parse_groups,
     save_groups,
 )
-from scraper.text import clean, is_event, tidy_place
+from scraper.text import is_event, tidy_place
 from scraper.web import fetch
 
 log = logging.getLogger(__name__)

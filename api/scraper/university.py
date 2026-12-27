@@ -14,9 +14,10 @@ from sqlalchemy.orm import Session
 from app.models.models import AgentRun, Event, Organization
 from app.services.save_events import Listing, ensure_categories, identity, sync
 from app.utils.date import DEFAULT_TZ, infer_semester_from_datetime
+from app.utils.text import clean
 from scraper.rank import UNIVERSITY, rank
 from scraper.sasc import sasc, text_lines
-from scraper.text import clean, tidy_place
+from scraper.text import tidy_place
 from scraper.web import fetch
 
 FEED_URL = (

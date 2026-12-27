@@ -1,4 +1,4 @@
-import { api, ApiError, apiGet } from "./api";
+import { api, ApiError, apiGet, tooOften } from "./api";
 
 /** Someone who asks to run a host. Without an `org_id` it is a club that is not here yet. */
 export interface Claim {
@@ -28,5 +28,5 @@ export const decideClaim = (id: number, approve: boolean) => api.post(`/claims/$
 export function refusal(error: unknown, otherwise: string): Refusal {
   return error instanceof ApiError && error.status === 409
     ? (error.answer as Refusal)
-    : { error: otherwise };
+    : { error: tooOften(error) ?? otherwise };
 }
