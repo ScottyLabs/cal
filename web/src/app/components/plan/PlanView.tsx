@@ -11,6 +11,7 @@ import { fromKey } from "../../utils/days";
 import { pathOf, planPath } from "../../utils/open";
 import { placeText } from "../../utils/places";
 import { lengthOf, rangeOf } from "../../utils/plan";
+import { clockOf } from "../../utils/when";
 import { buttonClass } from "../ui/Button";
 import { LoadError, Skeleton } from "../ui/States";
 import Answer from "./Answer";
@@ -100,7 +101,8 @@ export default function PlanView({ token }: { token: string }) {
       </div>
     );
   }
-  if (!about || eventId || (isSignedIn && !plan)) {
+  const isOver = !!about && about.last_day < clockOf(new Date().toISOString(), about.timezone).date;
+  if (!about || eventId || (isSignedIn && !plan && !isOver)) {
     return (
       <div aria-busy className="space-y-4 px-[30px] pt-6 max-md:px-[18px]">
         <Skeleton className="h-4 w-48" />
@@ -116,7 +118,8 @@ export default function PlanView({ token }: { token: string }) {
       <div className="plan-head">
         <Head about={about} isYours={!!plan?.is_yours} />
       </div>
-      {!isSignedIn && <SignIn token={token} about={about} />}
+      {isOver && !plan && <p className="plan-aside">These days have passed.</p>}
+      {!isSignedIn && !isOver && <SignIn token={token} about={about} />}
       {plan && isAnswering && (
         <Answer token={token} plan={plan} reload={reload} onDone={() => setIsEditing(false)} />
       )}

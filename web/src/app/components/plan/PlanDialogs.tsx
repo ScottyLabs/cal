@@ -2,6 +2,7 @@ import { useState } from "react";
 import { formatMinutes } from "../../utils/dateService";
 import { formatDay } from "../../utils/calendarUtils";
 import { fromKey } from "../../utils/days";
+import { tooOften } from "../../utils/api/api";
 import type { Plan } from "../../utils/api/plans";
 import {
   freeAt,
@@ -24,7 +25,7 @@ export function ChooseTime({ plan, time, ...props }: Props & { plan: Plan; time:
     <FormModal
       title={`${formatDay(fromKey(time.day))}, ${formatMinutes(time.from, time.to)}`}
       submit="Choose time"
-      onFail={() => "Couldn't create the event. Try again."}
+      onFail={(error) => tooOften(error) ?? "Couldn't create the event. Try again."}
       {...props}
     >
       <p>

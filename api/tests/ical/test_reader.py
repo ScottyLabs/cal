@@ -367,3 +367,22 @@ def test_a_series_that_ended_long_ago_is_over():
     )
     assert feed.too_old == {"counted", "extra"}
     assert {entry.uid for entry in feed.entries} == {"many", "endless"}
+
+
+def test_a_link_to_a_meeting_is_kept_apart(db, link):
+    """Whoever goes sees it, and nobody else."""
+    zoom = "https://cmu.zoom.us/j/123?pwd=abc"
+    about = f"Weekly call.<br>Join Zoom Meeting {zoom}\\nPasscode: 5521\\nDial +1 412 555 0100\\nOne tap mobile +14125550100\\,\\,123#\\nBring notes."
+    found = link(
+        calendar(
+            event("a", TODAY, f"LOCATION:{zoom}", f"DESCRIPTION:{about}"),
+            event("b", TODAY, f"LOCATION:GHC 4401 or {zoom}"),
+            event("c", TODAY, "LOCATION:Zoom Room, Hunt", "DESCRIPTION:Hi"),
+        )
+    )
+    assert {id_: (e.location, e.meeting_url) for id_, e in found.items()} == {
+        "a": ("Online", zoom),
+        "b": ("GHC 4401", zoom),
+        "c": ("Zoom Room, Hunt", None),
+    }
+    assert found["a"].description == "Weekly call.\n\nBring notes."

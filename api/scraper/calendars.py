@@ -12,7 +12,7 @@ from app.services.save_events import Listing, ensure_categories, identity, sync
 from app.utils.date import infer_semester_from_datetime
 from scraper import university
 from scraper.rank import ART, COMPUTER_SCIENCE, LIBRARIES, rank
-from scraper.text import clean, is_event, tidy_place
+from scraper.text import is_event, tidy_place
 from scraper.web import fetch
 
 
@@ -89,7 +89,6 @@ def save(name: str, db: Session, run: AgentRun, entries: list[ical.Entry]) -> No
                 {
                     **entry.fields,
                     "location": tidy_place(entry.fields["location"]),
-                    "description": clean(entry.fields["description"] or ""),
                     "topics": list(calendar.topics),
                     "org_id": org_id,
                     "category_id": category_id,

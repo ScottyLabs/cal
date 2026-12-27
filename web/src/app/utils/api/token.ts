@@ -25,6 +25,15 @@ export function onSignedOut(handler: () => void): void {
   signedOutHandler = handler;
 }
 
+/** Signs out a browser whose account is gone. */
+export async function endSession(): Promise<void> {
+  if (!hasSession) return;
+  hasSession = false;
+  cached = null;
+  await fetch("/api/auth/logout", { method: "POST", credentials: "same-origin" });
+  signedOutHandler?.();
+}
+
 export function clearAccessToken(): void {
   cached = null;
 }

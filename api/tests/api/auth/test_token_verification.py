@@ -64,3 +64,15 @@ def test_settings_from_env():
     assert "User-Agent" in v.jwks.headers  # Cloudflare 403s urllib's default
     with pytest.raises(RuntimeError, match="OIDC_CLIENT_ID"):
         TokenVerifier.from_env({"KEYCLOAK_URL": "x", "KEYCLOAK_REALM": "y"})
+
+
+def test_keys_that_nobody_has_do_not_keep_asking_keycloak(
+    client, bearer, attacker_key, verifier, jwks
+):
+    """Anyone can send such a token, and all of ScottyLabs shares it."""
+    asked = []
+    verifier.jwks.fetch_data = lambda: asked.append(1) or jwks
+    for n in range(10):
+        headers = bearer(key=attacker_key, kid=f"unknown-{n}")
+        assert client.get("/api/clubs", headers=headers).status_code == 401
+    assert len(asked) <= 2

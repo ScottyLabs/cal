@@ -2,9 +2,11 @@
 
 import { ThemeProvider as NextThemesProvider } from "next-themes";
 
-export default function ThemeProvider({ children }: { children: React.ReactNode }) {
+type Props = { /** For its script, see policy.ts. */ nonce?: string; children: React.ReactNode };
+
+export default function ThemeProvider({ nonce, children }: Props) {
   return (
-    <NextThemesProvider attribute="class" defaultTheme="system">
+    <NextThemesProvider attribute="class" defaultTheme="system" nonce={nonce}>
       {children}
     </NextThemesProvider>
   );

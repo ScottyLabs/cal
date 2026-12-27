@@ -11,7 +11,7 @@ from app.api.organizations import find_org
 from app.api.request import body
 from app.models.goes_on import family
 from app.models.going import day_of
-from app.models.limits import HOSTS_ASKED_A_DAY, count_action
+from app.models.limits import count_action
 from app.models.models import (
     Admin,
     EventHost,
@@ -19,7 +19,7 @@ from app.models.models import (
 )
 from app.models.organization import own_host
 from app.models.user import name_of
-from app.services.updates import tell_host_asked
+from app.services.updates import tell_host_asked, tell_new_host
 from app.utils.auth import (
     can_answer_for,
     can_edit_category,
@@ -73,9 +73,9 @@ def ask_host(event_id: int):
     asked.agreed = False
     if can_answer_for(db, asked):
         _agree(db, asked)
+        tell_new_host(db, event, asked, me())
     else:
-        most = HOSTS_ASKED_A_DAY
-        count_action(db, "host", most, f"You can ask {most} hosts a day")
+        count_action(db, "host")
         tell_host_asked(db, event, asked, me())
     if asked.org_id == event.org_id:
         abort(409, "This is the host of the event already")
@@ -108,6 +108,8 @@ def agree(event_id: int):
         _agree(db, each)
     if second.org_id == second.event.org_id:
         abort(409, "This is the host of the event already")
+    for each in _and_later(db, second):
+        tell_new_host(db, each.event, each, me())
     db.commit()
     return "", 204
 

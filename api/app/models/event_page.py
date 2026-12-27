@@ -178,6 +178,8 @@ def event_page(
         "host": host_to_dict(hosts[0]),
         "cohost": host_to_dict(hosts[1]) if len(hosts) > 1 else None,
         "source_url": public_source(event),
+        "has_meeting": event.meeting_url is not None,
+        "meeting_url": event.meeting_url if is_told else None,
         "is_linked": event.calendar_source_id is not None,
         "all_day": event.is_all_day,
         "timezone": event.event_timezone,

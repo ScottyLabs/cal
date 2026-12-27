@@ -1,14 +1,24 @@
 """The person who is signed in."""
 
+import logging
 from datetime import datetime, timedelta, timezone
 
-from flask import Blueprint, abort, g, jsonify
+from flask import Blueprint, abort, g, jsonify, session
 from sqlalchemy import or_
 
 from app.api.request import body
 from app.models.models import Admin, Category, Feedback, Organization, User
 from app.models.user import name_of
+from app.services.account import delete_account
+from app.services.google_service import (
+    fetch_user_credentials,
+    one_sync,
+    remove_calendar,
+    revoke_user_google_credentials,
+)
 from app.utils.auth import ORG_ROLES, is_site_admin, me
+
+log = logging.getLogger(__name__)
 
 me_bp = Blueprint("me", __name__)
 
@@ -30,6 +40,31 @@ def get_me():
             "is_site_admin": is_site_admin(),
         }
     )
+
+
+@me_bp.delete("/me")
+def delete_me():
+    """The account of the caller, and what is about them. The calendar that we made in their Google account goes first, if that is connected: without it we could not get there any more."""
+    db, user = g.db, me()
+    credentials = fetch_user_credentials()
+    with one_sync(db, user.id):
+        db.refresh(user)
+        if credentials and user.calendar_id:
+            calendar_id = user.calendar_id
+            db.commit()
+            try:
+                remove_calendar(credentials, calendar_id)
+            except Exception:
+                log.exception("Could not remove a calendar from Google")
+                abort(502, "Could not remove the calendar from Google")
+        delete_account(db, user)
+        db.commit()
+    try:
+        revoke_user_google_credentials()
+    except Exception:
+        log.exception("Could not disconnect Google from an account that was deleted")
+    session.clear()
+    return "", 204
 
 
 def _run_by_me(query):

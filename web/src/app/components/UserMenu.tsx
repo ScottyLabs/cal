@@ -4,6 +4,7 @@ import { type ReactNode, useState } from "react";
 import { Menu, MenuButton, MenuItem as HeadlessItem } from "@headlessui/react";
 import { useTheme } from "next-themes";
 import { useAuth } from "~/context/AuthContext";
+import DeleteAccount from "./DeleteAccount";
 import EmailSettings from "./EmailSettings";
 import FeedbackModal from "./FeedbackModal";
 import Icon from "./ui/Icon";
@@ -44,7 +45,7 @@ type Props = {
   onHost: () => void;
   /** Whether CMU Cal sends emails. */
   hasEmail?: boolean;
-  google: { label: string; loading: boolean; open: () => void };
+  google: { label: string; loading: boolean; isConnected: boolean; open: () => void };
   /** On a phone, which has no sidebar: the items of the schedules. The theme is then here too. */
   schedules?: ReactNode;
 };
@@ -53,6 +54,7 @@ export default function UserMenu({ managed, onHost, hasEmail = false, google, sc
   const { user, signOut } = useAuth();
   const [feedbackOpen, setFeedbackOpen] = useState(false);
   const [emailOpen, setEmailOpen] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
 
   if (!user) return null;
 
@@ -100,9 +102,15 @@ export default function UserMenu({ managed, onHost, hasEmail = false, google, sc
           <MenuDivider />
           {schedules && <ThemeChoice />}
           <MenuItem onClick={() => void signOut()}>Sign out</MenuItem>
+          <MenuItem onClick={() => setIsDeleting(true)}>
+            <span className="text-muted">Delete account</span>
+          </MenuItem>
         </div>
       </MenuItems>
       {emailOpen && <EmailSettings onClose={() => setEmailOpen(false)} />}
+      {isDeleting && (
+        <DeleteAccount hasGoogle={google.isConnected} onClose={() => setIsDeleting(false)} />
+      )}
       {feedbackOpen && <FeedbackModal onClose={() => setFeedbackOpen(false)} />}
     </Menu>
   );

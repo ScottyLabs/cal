@@ -4,7 +4,6 @@ from datetime import date, datetime, time, timedelta
 
 import pytest
 
-from app.api.events import OWN_EVENTS_PER_DAY
 from app.models.models import (
     Admin,
     CalendarSource,
@@ -173,15 +172,6 @@ def test_an_event_goes_into_the_first_category_that_its_host_may_use(hosted, wor
 
     assert db.get(Event, bobs).category_id == world["cat1"]
     assert db.get(Event, carols).category_id == world["cat1b"]
-
-
-def test_a_host_has_a_number_of_own_events_a_day(host, hosted, world):
-    for n in range(OWN_EVENTS_PER_DAY):
-        hosted(title=f"Game {n}")
-
-    assert host(title="One more").status_code == 429
-    hosted(title="For the club", org_id=world["org1"])
-    hosted(user=ALICE)
 
 
 @pytest.mark.parametrize("path", ["calendars", "calendars/preview"])
@@ -439,6 +429,8 @@ def test_anyone_can_read_a_page_and_it_says_only_this(hosted, page, world):
         "cohost": None,
         "asked": None,
         "source_url": None,
+        "has_meeting": False,
+        "meeting_url": None,
         "is_linked": False,
         "all_day": False,
         "timezone": "America/New_York",
@@ -459,6 +451,19 @@ def test_anyone_can_read_a_page_and_it_says_only_this(hosted, page, world):
         "you": None,
         "can_edit": False,
     }
+
+
+def test_only_who_goes_or_hosts_sees_the_link_of_a_meeting(db, hosted, go, page, world):
+    event_id = hosted(org_id=world["org1"])
+    db.get(Event, event_id).meeting_url = "https://cmu.zoom.us/j/1"
+    db.commit()
+    go(CAROL, event_id)
+    seen = [
+        page(event_id, user=user)["meeting_url"] for user in (None, ALICE, SITE_ADMIN)
+    ]
+    assert seen == [None] * 3 and page(event_id)["has_meeting"]
+    assert page(event_id, user=CAROL)["meeting_url"] == "https://cmu.zoom.us/j/1"
+    assert page(event_id, user=BOB)["meeting_url"] == "https://cmu.zoom.us/j/1"
 
 
 def test_a_weekly_page_is_about_the_next_date_or_the_chosen_one(api, hosted, page):

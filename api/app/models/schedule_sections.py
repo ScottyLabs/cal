@@ -104,7 +104,8 @@ def for_other_calendars(event: Event, shown) -> tuple[str, str | None, str | Non
     """The title, place and description where nothing else says that it is a class. `shown` has them: the event, or one date of it."""
     place = event.room or shown.location
     if not event.is_class:
-        return shown.title, place, shown.description
+        about = "\n\n".join(filter(None, (shown.description, event.meeting_url)))
+        return shown.title, place, about or None
     # "Pittsburgh, Pennsylvania" is only the campus. A room has a number.
     if not event.room and not re.search(r"\d", place):
         place = None

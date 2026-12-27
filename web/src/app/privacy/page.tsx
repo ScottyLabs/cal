@@ -21,9 +21,20 @@ export default function PrivacyPage() {
         show your calendar, and nothing is sold or used for ads.
       </p>
       <Part title="What we store">
-        <p>Your name, email and Andrew ID, from your CMU sign-in.</p>
+        <p>
+          Your name, email and Andrew ID, from your CMU sign-in. If someone adds you to a club or
+          invites you to host an event before that, we store the Andrew ID they entered.
+        </p>
         <p>The courses, sections and clubs you follow, and the events you're going to.</p>
-        <p>Events you host, requests to manage a club, and feedback you send.</p>
+        <p>
+          Events you host and their posters, messages you send to guests, requests to manage a club,
+          and feedback you send.
+        </p>
+        <p>When you're busy, if you respond to a "Find a time" link.</p>
+        <p>
+          Which emails and updates you got. We delete those and canceled events after 90 days, and
+          "Find a time" links 30 days after their last day.
+        </p>
       </Part>
       <Part title="What other people see">
         <p>
@@ -32,12 +43,20 @@ export default function PrivacyPage() {
         </p>
         <p>
           When you sign up for an event on CMU Cal, its hosts see your name and email. We tell you
-          before you sign up.
+          before you sign up, and again if a co-host joins later.
         </p>
-        <p>If you host an event under your own name, anyone can see your name on it.</p>
         <p>
-          If you respond to a "Find a time" link, people with that link can see your name and when
-          you're free, but not your classes or events.
+          If you host an event under your own name, anyone who can see the event can see your name
+          on it.
+        </p>
+        <p>
+          Only people with the link can see an event that isn't listed. ScottyLabs members who
+          maintain CMU Cal can open and edit any event, but they don't see who signed up.
+        </p>
+        <p>
+          If you respond to a "Find a time" link, people with that link can see your name, whether
+          you've added classes, and when you're free at the times you were asked about. They can't
+          see what your classes or events are. Once the days are over, nobody can see it.
         </p>
         <p>
           Clubs can see when their followers are free, as rounded numbers and only with 10 or more
@@ -49,31 +68,48 @@ export default function PrivacyPage() {
           If you connect Google Calendar, we add a CMU Cal calendar to your account and keep it up
           to date. Events from your other calendars are only shown to you and never stored. If you
           add them to a "Find a time" response, we store the times you're busy, but not what the
-          events are. You can disconnect at any time from the account menu.
+          events are. You can disconnect at any time from the account menu. Signing out disconnects
+          that browser.
         </p>
       </Part>
       <Part title="Email">
         <p>
-          We email you when you sign up for an event, when an event you're going to is moved or
-          canceled, when its hosts send a message, and when a time is chosen for an event you
-          responded to. Hosts also get the number of people coming, and can turn that off. Reminders
-          are off until you turn them on.
+          We email you when you sign up for an event or get a spot, when an event you're going to is
+          moved or canceled, when its hosts send a message or a co-host joins, and when a time is
+          chosen for an event you responded to. We also email you when someone invites you to host
+          an event or to manage your club, and when your own request is answered.
+        </p>
+        <p>
+          Hosts also get the number of people coming, and can turn that off. All other emails are
+          off until you turn them on.
         </p>
       </Part>
       <Part title="Files you upload">
         <p>
           An AI service reads images of your schedule and of posters to fill in the details. PDFs
-          are read without AI, and we don't keep your schedule. A poster stays with its event, and
-          anyone who can see the event can see it.
+          are read without AI. We don't keep the image or PDF of your schedule. A poster stays with
+          its event, and anyone who can see the event can see it.
         </p>
       </Part>
       <Part title="Page views">
-        <p>We use PostHog to count page views. We don't record clicks or your screen.</p>
+        <p>
+          We use PostHog to count page views, without your name and without anything that recognizes
+          you the next time. We don't record clicks or your screen.
+        </p>
       </Part>
       <Part title="Delete your data">
         <p>
-          Choose Send feedback in the account menu and ask us to delete your account. We remove
-          everything above.
+          Choose Delete account in the account menu. We delete everything above from CMU Cal right
+          away, and cancel the events you host. Events you wrote for a club stay with the club.
+          Copies can remain in backups of our database and in past page views.
+        </p>
+        <p>
+          If Google Calendar is connected, we also remove the CMU Cal calendar from your Google
+          account. Otherwise, you can delete it in Google Calendar.
+        </p>
+        <p>
+          For 90 days we keep a code that isn't your name or Andrew ID, so that a device where
+          you're still signed in doesn't create your account again.
         </p>
       </Part>
     </article>

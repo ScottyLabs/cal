@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 
 from app.models.event_occurrence import extend_occurrences
 from app.models.models import AgentRun
+from app.services.clean_up import clean_up
 from app.services.db import get_session
 from app.utils.date import today
 from scraper import (
@@ -89,6 +90,8 @@ JOBS = {
         Job("campus", campus.read, campus.save, every=timedelta(weeks=1)),
         # Not a site: the dates of events that repeat for longer than the dates we have.
         Job("later-dates", lambda today: None, lambda db, *_: extend_occurrences(db)),
+        # Nor this.
+        Job("clean-up", lambda today: None, lambda db, *_: clean_up(db)),
     )
 }
 

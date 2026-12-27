@@ -70,6 +70,9 @@ def _is_true(news: News, role: str | None) -> bool:
         if second.andrew_id:
             return news.reader.andrew_id == second.andrew_id
         return role in ORG_ROLES
+    if update.kind == "cohost":
+        second = shown.event.second
+        return bool(second and second.agreed and second.org_id == update.org_id)
     if update.kind == "moved":
         return shown.start_datetime != datetime.fromisoformat(
             update.facts["was"]
@@ -179,6 +182,8 @@ def _change_to_dict(news: News) -> dict[str, Any]:
     if update.kind == "host":
         # Nobody for the person themselves.
         change["asked"] = org and org.name
+    if update.kind == "cohost" and org:
+        change["by"] = org.name
     if claim and news.asker and update.kind == "claim":
         change |= {
             "claim_id": claim.id,

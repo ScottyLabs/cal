@@ -6,7 +6,7 @@ import axios, {
   isAxiosError,
 } from "axios";
 
-import { clearAccessToken, getAccessToken } from "./token";
+import { clearAccessToken, endSession, getAccessToken } from "./token";
 
 export const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL;
 
@@ -44,9 +44,14 @@ function withBearer(instance: AxiosInstance): void {
     return config;
   });
 
-  instance.interceptors.response.use(undefined, async (error: AxiosError) => {
+  instance.interceptors.response.use(undefined, async (error: AxiosError<{ error?: string }>) => {
     const config = error.config as RetryableConfig | undefined;
     const challenge = String(error.response?.headers?.["www-authenticate"] ?? "");
+    // It was deleted on another device.
+    if (error.response?.data?.error === "This account was deleted") {
+      await endSession();
+      throw error;
+    }
     if (
       error.response?.status === 401 &&
       config &&
@@ -79,6 +84,10 @@ export class ApiError extends Error {
 }
 
 export const statusOf = (error: unknown) => (error instanceof ApiError ? error.status : undefined);
+
+/** Why the person has to wait, in words of the API, when they did something too often. */
+export const tooOften = (error: unknown) =>
+  error instanceof ApiError && error.status === 429 ? error.answer?.error : undefined;
 
 /** What the API finds wrong with the link of a calendar, in words for people. Not all of its other answers are. */
 export const linkProblem = (error: unknown) =>

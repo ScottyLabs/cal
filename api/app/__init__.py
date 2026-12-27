@@ -56,6 +56,19 @@ def create_app():
 
         init_auth(app)
 
+    @app.after_request
+    def say_what_it_is(response):
+        """Nothing that the API sends is a page with something in it, but the one to unsubscribe, which has rules of its own."""
+        rules = {
+            "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'",
+            "X-Content-Type-Options": "nosniff",
+            "Referrer-Policy": "no-referrer",
+            "Strict-Transport-Security": "max-age=31536000",
+        }
+        for name, rule in rules.items():
+            response.headers.setdefault(name, rule)
+        return response
+
     @app.teardown_request
     def close_db(exc):
         db = g.pop("db", None)

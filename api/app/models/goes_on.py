@@ -142,6 +142,13 @@ def family(db: Session, event: Event) -> list[Event]:
     return [event, *db.scalars(later.order_by(Event.start_datetime))]
 
 
+def whole_series(db: Session, event: Event) -> list[Event]:
+    """Also those that it goes on with."""
+    first = event.follows_id or event.id
+    parts = select(Event).where(or_(Event.id == first, Event.follows_id == first))
+    return list(db.scalars(parts))
+
+
 def find_next(db: Session, event_id: int) -> int | None:
     """The id of what goes on with an event that is gone."""
     later = select(Event.id).where(Event.follows_id == event_id)

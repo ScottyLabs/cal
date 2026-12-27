@@ -24,7 +24,7 @@ dependencies = [
   "psycopg2-binary",
 
   # Auth and settings
-  "PyJWT",
+  "PyJWT>=2.15",
   "python-dotenv",
 
   # Scraper

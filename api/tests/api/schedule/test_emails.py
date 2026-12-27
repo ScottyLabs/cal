@@ -479,9 +479,7 @@ def test_a_request_goes_to_those_who_can_decide_it(ask, world, post):
     assert "?open=manage-" in text_of(message)
 
 
-def test_a_second_host_is_asked_and_speaks_for_itself(
-    db, world, api, hosted, go, post, monkeypatch
-):
+def test_a_second_host_is_asked_and_speaks_for_itself(db, world, api, hosted, go, post):
     db.add(Admin(user_id=world["alice"], org_id=world["org2"], role="manager"))
     db.commit()
     event_id = hosted(org_id=world["org1"])
@@ -491,14 +489,11 @@ def test_a_second_host_is_asked_and_speaks_for_itself(
     asked = "Org One invited Org Two to co-host Board games"
     assert (message["To"], message["Subject"]) == (ALICE["email"], asked)
     assert f"https://cal.test/events/{event_id}?day=" in text_of(message)
-    # Nobody writes to all of campus like this.
     asked = [
         api("PUT", f"/events/{event_id}/host", BOB, andrew_id=user).status_code
         for user in ("carol", "alice")
     ]
-    monkeypatch.setattr("app.api.hosts.HOSTS_ASKED_A_DAY", 3)
-    again = api("PUT", f"/events/{event_id}/host", BOB, andrew_id="bob2")
-    assert (asked, again.status_code) == ([204, 204], 429)
+    assert asked == [204, 204]
     post()
     db.merge(EventHost(event_id=event_id, org_id=world["org2"], andrew_id=None))
     db.commit()

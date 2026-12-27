@@ -16,7 +16,7 @@ Can't find your club? Search for it in **Clubs** and select **Add a club**.
 
 Events that you post on TartanConnect appear automatically within a day. For everything else, choose one:
 
-- **If you keep a Google or Outlook calendar:** select **Manage**, then **Link** beside **Calendars**, and paste its public link. In Google Calendar, first turn on "Make available to public" in the settings of that calendar. Changes sync every few hours, so keep editing the calendar you already have.
+- **If you keep a Google or Outlook calendar:** select **Manage**, then **Link** beside **Calendars**, and paste its public link. In Google Calendar, first turn on "Make available to public" in the settings of that calendar. Changes sync every few hours, so keep editing the calendar you already have. Only people who are going see a Zoom link in it, and passcodes are left out.
 - **If you don't:** select the empty poster, **New event**, on your page. A weekly meeting is one event with "Repeat weekly". To ask people to sign up, select **No sign-up needed** and choose **Sign up on CMU Cal**. You can set a number of spots, with a waitlist after that, and a deadline. You'll see who signed up. If you already have a poster, **Upload poster** shows it on the event and fills in the details from it.
 - **To hold an event again:** open the last one and select **Duplicate**. Everything is copied, and you can change the date before you publish. You'll find it under **Past events** on your page.
 

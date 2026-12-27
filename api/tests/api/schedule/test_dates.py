@@ -505,6 +505,18 @@ def test_the_last_date_takes_the_event_with_it(series, cancel, go, api, db):
     assert (answer["day"], answer["message"]) == (SOON.isoformat(), "Bye")
 
 
+def test_hiding_one_part_of_a_series_hides_all_of_it(series, change, edit, page, api):
+    event_id = series()
+    middle = change(event_id, DATES[1], False, title="Chess")
+    last = change(middle, DATES[2], False, title="Go")
+    for is_listed in (False, True):
+        assert edit(middle, is_listed=is_listed).status_code == 200
+        parts = [page(id_, user=BOB) for id_ in (event_id, middle, last)]
+        assert {part["is_listed"] for part in parts} == {is_listed}
+        # With one link.
+        assert len({part["key"] for part in parts}) == 1
+
+
 def test_a_link_to_a_canceled_date_of_the_next_series(series, change, cancel, go, api):
     event_id = series()
     later = change(event_id, DATES[2], False, title="Chess")

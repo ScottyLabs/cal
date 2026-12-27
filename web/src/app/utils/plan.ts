@@ -22,8 +22,8 @@ export type Person = {
   is_you: boolean;
   busy: Busy;
   has_classes: boolean;
-  /** Days or hours were added since. */
-  before_change: boolean;
+  /** The days and hours they answered about. Of any other time nobody knows whether they are free. */
+  asked: Record<string, Span>;
 };
 
 const HOUR = 60;
@@ -119,15 +119,28 @@ export const cellsOf = ({ day_start: start, day_end: end }: PlanWhen) =>
 export type Time = { day: string; from: number; to: number };
 export type Block = Time & { free: Person[] };
 
-export const freeAt = (people: Person[], { day, from, to }: Time) =>
-  people.filter(({ busy }) => !busy[day]?.some(([a, b]) => a < to && b > from));
+/** Whether they answered about all of this time. */
+export const hasAnswered = ({ asked }: Person, { day, from, to }: Time) => {
+  const [first, last] = asked[day] ?? [0, 0];
+  return first <= from && last >= to;
+};
+
+/** Those who said that they are free. */
+export const freeAt = (people: Person[], time: Time) =>
+  people.filter(
+    (person) =>
+      hasAnswered(person, time) &&
+      !person.busy[time.day]?.some(([a, b]) => a < time.to && b > time.from),
+  );
 
 const same = (some: Person[], others: Person[]) =>
   some.length === others.length && some.every(({ id }, i) => others[i]!.id === id);
 
 /** A day in parts, each with the same people free all through it. */
 export function blocksOn(day: string, people: Person[], { day_start, day_end }: PlanWhen) {
-  const edges = people.flatMap(({ busy }) => busy[day] ?? []).flat();
+  const edges = people
+    .flatMap(({ busy, asked }) => [...(busy[day] ?? []), asked[day] ?? []])
+    .flat();
   const inside = edges.filter((at) => at > day_start && at < day_end);
   const cuts = [...new Set([day_start, ...inside, day_end])].sort((a, b) => a - b);
   const blocks: Block[] = [];

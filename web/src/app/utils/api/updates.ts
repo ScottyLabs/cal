@@ -19,6 +19,8 @@ export type Change = { quote?: string } & (
   /** `by` chose a time for an event that had none. */
   | { kind: "time"; by: string }
   | { kind: "message"; by: string }
+  /** `by` hosts it too now, and sees who signed up. */
+  | { kind: "cohost"; by: string }
   /** To host it together. `asked` is one of their courses or clubs, or null for they themselves. */
   | { kind: "host"; asked: string | null }
   /** Someone asks to manage a course or club of theirs. */

@@ -2,7 +2,8 @@
 
 import pytest
 
-from app.models.models import Admin, Category, Claim, Organization, User
+from app.models.limits import BETWEEN_CLAIMS
+from app.models.models import Action, Admin, Category, Claim, Organization, User
 from tests.api.conftest import ALICE, BOB, CAROL, SITE_ADMIN
 
 
@@ -78,6 +79,10 @@ def test_a_declined_claim_gives_nothing_and_can_be_made_again(
     assert decide(ask(org_id=world["org2"]), SITE_ADMIN, False).status_code == 204
     assert _access(db, world["alice"], world["org2"]) is None
     assert pending(SITE_ADMIN) == []
+    # Its people have some peace first.
+    assert ask(org_id=world["org2"]).status_code == 429
+    db.query(Action).update({"at": Action.at - BETWEEN_CLAIMS})
+    db.commit()
     assert ask(org_id=world["org2"]).status_code == 201
 
 

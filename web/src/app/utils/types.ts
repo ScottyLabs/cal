@@ -368,6 +368,9 @@ export interface EventPage {
   /** One that was asked to and has not answered, for its people and those of the first. Of a person only the Andrew ID is known. */
   asked: (Omit<EventHost, "id"> & { id: number | null; can_answer: boolean }) | null;
   source_url: string | null;
+  /** Whether it has the link of an online meeting, which is only there for those who go. */
+  has_meeting: boolean;
+  meeting_url: string | null;
   /** It comes from a calendar that the host linked. */
   is_linked: boolean;
   all_day: boolean;

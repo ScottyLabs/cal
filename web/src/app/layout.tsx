@@ -3,11 +3,13 @@ import "~/styles/frame.css";
 import "~/styles/poster.css";
 
 import type { Metadata, Viewport } from "next";
+import { headers } from "next/headers";
 import ThemeProvider from "@components/ThemeProvider";
 import Shell from "@components/frame/Shell";
 import { AuthProvider } from "~/context/AuthContext";
 import PostHogPageViews from "@components/PostHogPageViews";
 import { getSessionProfile } from "~/server/auth/current";
+import { NONCE } from "~/server/policy";
 import { archivo } from "./fonts/archivo";
 import { pageTitle } from "./utils/pageTitle";
 
@@ -38,6 +40,7 @@ export const viewport: Viewport = {
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   // The API links or creates the users row itself on the first authenticated call (AuthProvider asks for /me), so nothing is sent from here.
   const profile = await getSessionProfile();
+  const nonce = (await headers()).get(NONCE) ?? undefined;
 
   return (
     <AuthProvider initialUser={profile}>
@@ -47,7 +50,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             apiKey={process.env.PUBLIC_POSTHOG_KEY}
             apiHost={process.env.PUBLIC_POSTHOG_HOST}
           />
-          <ThemeProvider>
+          <ThemeProvider nonce={nonce}>
             <Shell>{children}</Shell>
           </ThemeProvider>
         </body>

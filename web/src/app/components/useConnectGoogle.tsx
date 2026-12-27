@@ -233,6 +233,7 @@ export function useConnectGoogle() {
       </Modal>
     ),
     loading: connection === "loading",
+    isConnected: connection === "connected",
     label:
       connection === "none"
         ? "Connect Google Calendar"

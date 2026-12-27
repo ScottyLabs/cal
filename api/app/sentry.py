@@ -2,6 +2,8 @@ import json
 import logging
 import os
 
+from app.utils.address import without_secrets
+
 log = logging.getLogger(__name__)
 
 
@@ -11,6 +13,14 @@ def get_sentry_dsn() -> str | None:
     if not value.startswith("{"):
         return value or None
     return json.loads(value).get("public")
+
+
+def _without_who(event, _hint):
+    """Of the request only its method and address: a body can have a message, and a query the key of an event."""
+    if request := event.get("request"):
+        address = without_secrets(request.get("url", "").partition("?")[0])
+        event["request"] = {"method": request.get("method"), "url": address}
+    return event
 
 
 def init_sentry(environment: str) -> None:
@@ -31,6 +41,7 @@ def init_sentry(environment: str) -> None:
             send_default_pii=False,
             # They can be tokens: of a person's Google account, or of ours.
             include_local_variables=False,
+            before_send=_without_who,
         )
     except (BadDsn, ValueError):
         # The value is a credential, so leave it out of the log.

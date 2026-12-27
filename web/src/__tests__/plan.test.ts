@@ -30,7 +30,7 @@ const people = (...busy: Busy[]) =>
       Object.entries(of).map(([day, spans]) => [day, spans.map(([a, b]) => [a * 60, b * 60])]),
     ),
     has_classes: true,
-    before_change: false,
+    asked: { [TUE]: [0, 24 * 60], [WED]: [0, 24 * 60] },
   }));
 const said = (found: ReturnType<typeof bestTimes>) =>
   found.map(
@@ -78,6 +78,17 @@ it("suggests nothing at night unless someone asks about the night", () => {
 it("suggests nothing that suits nobody", () => {
   const all = people({ [TUE]: [[9, 13]] }, { [WED]: [[9, 13]] });
   expect(bestTimes(all, when, BEFORE)).toEqual([]);
+});
+
+it("takes nobody for free at a time that they did not answer about", () => {
+  const [a, b] = people({}, {});
+  const asked = { [TUE]: [9 * 60, 11 * 60] as [number, number] };
+  const all = [a!, { ...b!, asked }];
+  expect(blocksOn(TUE, all, when).map(({ to, free }) => [to / 60, free.length])).toEqual([
+    [11, 2],
+    [13, 1],
+  ]);
+  expect(said(bestTimes(all, when, BEFORE))).toEqual(["19 9 "]);
 });
 
 it("keeps the event in the block that was pointed at, where it fits", () => {

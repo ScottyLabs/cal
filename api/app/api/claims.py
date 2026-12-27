@@ -8,6 +8,7 @@ from app.api.request import body
 from app.models.admin import create_admin, get_admin_by_org_and_user
 from app.models.category import get_or_create_categories
 from app.models.claim import runs_whole_org
+from app.models.limits import count_claim
 from app.models.models import Admin, Claim, Organization, User
 from app.models.organization import create_organization
 from app.services.updates import tell_asked, tell_decided
@@ -87,6 +88,7 @@ def create_claim():
     db.add(claim)
     try:
         db.flush()
+        count_claim(db, claim.org_id)
         tell_asked(db, claim, me())
         db.commit()
     except IntegrityError:

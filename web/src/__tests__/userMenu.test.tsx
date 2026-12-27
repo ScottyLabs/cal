@@ -23,7 +23,12 @@ beforeEach(() => {
   vi.spyOn(console, "error").mockImplementation(() => undefined);
 });
 
-const google = { label: "Connect Google Calendar", loading: false, open: vi.fn() };
+const google = {
+  label: "Connect Google Calendar",
+  loading: false,
+  isConnected: false,
+  open: vi.fn(),
+};
 
 function openMenu(schedules?: ReactNode) {
   render(

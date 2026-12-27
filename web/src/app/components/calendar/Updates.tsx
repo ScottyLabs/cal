@@ -90,6 +90,10 @@ function Said({ change, update: { host, date } }: { change: Change; update: Upda
           {change.by} chose <Strong>{date && formatStart(startOf(date))}</Strong>
         </span>
       );
+    case "cohost":
+      return (
+        <span className="block">{change.by} is now a co-host, and can see your name and email</span>
+      );
     case "host":
       return (
         <span className="block">
