@@ -1,4 +1,5 @@
 import { BUILDINGS, NAMED_ROOMS } from "./buildings";
+import type { Session } from "./session";
 
 export type Place = {
   kind: "room" | "building" | "online" | "address" | "source" | "unknown" | "text";
@@ -11,6 +12,8 @@ export type Place = {
   building?: string;
   /** What `text` leaves out of it: "Doherty Hall, floor 1". */
   detail?: string;
+  /** Its source does not say where it is, but its text names this place. Always say so beside it. */
+  isInText?: boolean;
 };
 
 // What imports have when there is no place: words for it, and the city of a course section without a room.
@@ -169,8 +172,26 @@ export function placeOf(location: string, campus = PITTSBURGH): Place {
   return { kind: "text", text };
 }
 
+const isKnown = ({ kind }: Place) => kind !== "unknown" && kind !== "source";
+
 /** The place in a line of other text, and nothing when it is not known. */
 export function placeText(location: string) {
-  const { kind, text } = placeOf(location);
-  return kind === "unknown" || kind === "source" ? "" : text;
+  const place = placeOf(location);
+  return isKnown(place) ? place.text : "";
+}
+
+type Located = Pick<Session, "location" | "campus" | "place_in_text">;
+
+/** Where an event is, as its source says, or else as its text does. */
+export function whereOf({ location, campus, place_in_text }: Located): Place {
+  const place = placeOf(location, campus);
+  if (isKnown(place) || !place_in_text) return place;
+  return { ...placeOf(place_in_text), isInText: true };
+}
+
+/** The same in a line of a list. */
+export function whereText(session: Located) {
+  const place = whereOf(session);
+  if (!isKnown(place)) return "";
+  return place.isInText ? `${place.text} (from the description)` : place.text;
 }

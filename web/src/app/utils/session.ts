@@ -18,6 +18,8 @@ export type Session = {
   all_day: boolean;
   timezone: string;
   location: string;
+  /** The place that its text names, when `location` does not say where it is. */
+  place_in_text?: string | null;
   host_id: number;
   host: string;
   /** Of a club, when it has one. */

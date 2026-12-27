@@ -83,6 +83,7 @@ def _date_to_dict(occurrence: EventOccurrence) -> dict:
         "start": occurrence.start_datetime.isoformat(),
         "end": occurrence.end_datetime.isoformat(),
         "location": occurrence.location,
+        "place_in_text": occurrence.event.place_in_text,
         "moved_from": occurrence.moved_from and occurrence.moved_from.isoformat(),
         "moved_message": occurrence.moved_message,
     }
@@ -134,6 +135,8 @@ def event_page(
         "id": event.id,
         "title": shown.title,
         "description": shown.description,
+        "audience": event.audience,
+        "topics": event.topics or [],
         "host": {
             "id": host.id,
             "name": host.name,

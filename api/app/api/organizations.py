@@ -21,7 +21,6 @@ from app.models.models import (
 )
 from app.models.schedule_sections import IS_CLASS
 from app.models.series import group_series
-from app.models.topics import is_for_everyone
 from app.utils.auth import (
     ORG_ROLES,
     can_manage_org,
@@ -143,6 +142,11 @@ def delete_organization(org_id: int):
     return "", 204
 
 
+def is_for_everyone(audience: str | None) -> bool:
+    """Not only for members."""
+    return audience == "Open to everyone." or "No membership" in (audience or "")
+
+
 @orgs_bp.get("/organizations/<int:org_id>/summary")
 @public
 def get_summary(org_id: int):
@@ -159,7 +163,7 @@ def get_summary(org_id: int):
             EventOccurrence.end_datetime,
             EventOccurrence.is_all_day,
             EventOccurrence.location,
-            EventOccurrence.description,
+            Event.audience,
             Event.event_timezone,
             Event.guest_list,
             Event.is_listed,
@@ -193,7 +197,7 @@ def get_summary(org_id: int):
             "join_url": org.join_url,
             **host_standing(db, org_id, "TartanConnect" if on_tartanconnect else None),
             "logo": org.logo_url,
-            "is_open": any(is_for_everyone(row.description) for row in rows),
+            "is_open": any(is_for_everyone(row.audience) for row in rows),
             "upcoming": upcoming,
             "past": [] if upcoming else past,
         }

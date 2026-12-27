@@ -2,7 +2,7 @@ import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import Place from "../app/components/Place";
 import { matches } from "../app/utils/event";
-import { placeOf, placeText } from "../app/utils/places";
+import { placeOf, placeText, whereOf, whereText } from "../app/utils/places";
 import type { Session } from "../app/utils/session";
 
 const MAPS = "https://cmumaps.com/";
@@ -146,7 +146,7 @@ it("leads to a door, to the building when that is open to everyone, and else to 
 
 describe("Place", () => {
   it("links the room, and directions to its building", () => {
-    render(<Place location="Doherty Hall 1211" />);
+    render(<Place place={placeOf("Doherty Hall 1211")} />);
     expect(screen.getByRole("link", { name: "DH 1211" })).toHaveAttribute("href", `${MAPS}DH-1211`);
     expect(screen.getByRole("link", { name: "Directions to DH 1211" })).toHaveAttribute(
       "href",
@@ -155,23 +155,26 @@ describe("Place", () => {
   });
 
   it("links the source of a place that is only shown there", () => {
-    const { rerender, container } = render(<Place location="See TartanConnect" />);
+    const { rerender, container } = render(<Place place={placeOf("See TartanConnect")} />);
     expect(container).toHaveTextContent("See location on TartanConnect");
     expect(screen.queryByRole("link")).not.toBeInTheDocument();
 
     const page = "https://tartanconnect.cmu.edu/rsvp_boot?id=1936256";
-    rerender(<Place location="See TartanConnect" sourceUrl={page} />);
+    rerender(<Place place={placeOf("See TartanConnect")} sourceUrl={page} />);
     expect(screen.getByRole("link", { name: "See location on TartanConnect" })).toHaveAttribute(
       "href",
       page,
     );
   });
 
-  it("is only text when compact, and nothing when the place is not known", () => {
-    const { rerender, container } = render(<Place location="Doherty Hall 1211" compact />);
-    expect(container.innerHTML).toBe("DH 1211");
-    rerender(<Place location="Pittsburgh, Pennsylvania" compact />);
-    expect(container).toBeEmptyDOMElement();
+  it("says when only the text of the event names the place", () => {
+    const session = { location: "See TartanConnect", place_in_text: "Class of '89 Room, CUC" };
+    const { container } = render(<Place place={whereOf(session)} />);
+    expect(container).toHaveTextContent("From the description");
+    expect(whereOf(session).building).toBe("CUC");
+    expect(whereText(session)).toBe("Class of '89 Room, CUC (from the description)");
+    // What the source says wins.
+    expect(whereText({ ...session, location: "DH 1212" })).toBe("DH 1212");
   });
 });
 
@@ -179,11 +182,13 @@ it("finds an event by the short and the long name of its building", () => {
   const session = { title: "Chess", host: "Chess Club", location: "Doherty Hall 1211" } as Session;
   expect(matches(session, "dh 1211")).toBe(true);
   expect(matches(session, "doherty")).toBe(true);
-  expect(matches({ ...session, location: "See TartanConnect" }, "tartanconnect")).toBe(false);
+  const hidden = { ...session, location: "See TartanConnect", place_in_text: "Highmark Center" };
+  expect(matches(hidden, "tartanconnect")).toBe(false);
+  expect(matches(hidden, "highmark")).toBe(true);
 });
 
 it("looks for the room of a class on its campus", () => {
-  render(<Place location="CMB 1185" campus="Doha, Qatar" />);
+  render(<Place place={placeOf("CMB 1185", "Doha, Qatar")} />);
   const url = new URL(screen.getByRole<HTMLAnchorElement>("link", { name: "CMB 1185" }).href);
   expect(url.searchParams.get("query")).toBe("CMB 1185, Carnegie Mellon University, Doha, Qatar");
 });

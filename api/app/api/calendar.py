@@ -32,7 +32,6 @@ from app.models.schedule_sections import (
     schedule_sections,
     section_of,
 )
-from app.models.topics import topics_of
 from app.services.event_emails import forget_unsent, tell_signed_up
 from app.utils.auth import listed_for, me, public
 from app.utils.date import DEFAULT_TZ, parse_day
@@ -134,7 +133,8 @@ def _sessions(
             Event.is_listed,
             Event.poster,
             Event.picture,
-            Event.description,
+            Event.topics,
+            Event.place_in_text,
             Organization.name.label("host"),
             Organization.type.label("host_type"),
             Organization.logo_url,
@@ -199,7 +199,8 @@ def _sessions(
             session["course_id"] = course_id
         else:
             session["logo"] = row.logo_url
-            session["topics"] = topics_of(row.description, row.source_url, row.host)
+            session["topics"] = row.topics or []
+            session["place_in_text"] = row.place_in_text
         sessions.append(session)
     return sessions
 

@@ -7,7 +7,7 @@ import Button from "@components/ui/Button";
 import { BUILDINGS } from "../utils/buildings";
 import { formatStart } from "../utils/calendarUtils";
 import { hostStyle } from "../utils/orgColors";
-import { placeText } from "../utils/places";
+import { whereText } from "../utils/places";
 import { endOf, keyOf, startOf, titleOf } from "../utils/session";
 import type { Filter, Listed } from "./days";
 import { counted, type Group, type Placed } from "./onCampus";
@@ -15,7 +15,7 @@ import { EventRow } from "./Row";
 
 /** "Wiegand Gym, until 9 PM" */
 function aboutOf({ session, building }: Placed) {
-  const place = placeText(session.location);
+  const place = whereText(session);
   const [start, end] = [startOf(session), endOf(session)];
   // Some do not say when they end.
   const time = end > start ? `until ${formatStart(end)}` : `at ${formatStart(start)}`;

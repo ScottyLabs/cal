@@ -20,7 +20,7 @@ NOON = datetime.now(DEFAULT_TZ).replace(hour=12, minute=0, second=0, microsecond
 def listing(id, title="Practice", days=7, place="Wiegand Gym", group="Fencing Club"):
     start = NOON + timedelta(days=days)
     end = start + timedelta(hours=2)
-    return Post(str(id), title, group, start, end, place, ["Fitness"])
+    return Post(str(id), title, group, start, end, place, None, ["Fitness"])
 
 
 def link(id):
@@ -29,10 +29,12 @@ def link(id):
 
 @pytest.fixture
 def run(db, agent_run):
-    def run(*listings, groups=(), made=timedelta(hours=1), no_events=()):
-        """`made`: how long from now, so that by itself the feed knows of every stored event."""
+    first = datetime.now(timezone.utc)
+
+    def run(*listings, groups=(), made=0, no_events=()):
+        """`made`: which feed it is. An event is gone when a later one lacks it too."""
         urls = {link(id) for id in no_events} | {post.url for post in listings}
-        feed = Feed(list(listings), urls, datetime.now(timezone.utc) + made)
+        feed = Feed(list(listings), urls, first + timedelta(hours=made))
         tartanconnect.save(db, agent_run("tartanconnect"), (list(groups), feed))
         db.expire_all()
 
@@ -117,7 +119,8 @@ def test_an_event_that_is_gone_is_deleted_unless_it_is_over(
     final = go(stored(2))
     first = stored(3).id
 
-    run(listing(2, title="Final"))
+    for made in (0, 1):
+        run(listing(2, title="Final"), made=made)
 
     assert shown(db).keys() == {final, first}
     assert goes_to() == {final}
@@ -128,20 +131,28 @@ def test_a_short_list_deletes_nothing(db, run, logs):
     run(*everything)
 
     run(*everything[:5])
+    run(*everything[:5], made=1)
 
     assert db.query(Event).count() == 39
     assert "34 events are missing" in logs.text
 
 
-@pytest.mark.parametrize("made", [timedelta(days=-3), timedelta(hours=-1)])
-def test_only_a_feed_that_is_new_enough_says_that_an_event_is_gone(db, run, made):
-    """An old one says nothing, and none knows of what was stored after it was made."""
-    run(listing(1), listing(2, days=8), listing(3, days=9))
+def test_an_event_is_gone_when_two_feeds_lack_it(db, run, stored):
+    def ids():
+        return {event.source_url for event in db.query(Event)}
 
-    # The second is in the feed, but only a hold now.
-    run(listing(1), made=made, no_events=[2])
+    run(listing(1), listing(2, days=8), listing(3, days=9), listing(4, days=10))
 
-    assert {event.source_url for event in db.query(Event)} == {link(1), link(3)}
+    # The second is still in the feed, but only a hold now.
+    run(listing(1), no_events=[2])
+    assert ids() == {link(1), link(3), link(4)}
+    # The same feed again says nothing new.
+    run(listing(1), no_events=[2])
+    run(listing(1), listing(4, days=10), made=1)
+    assert ids() == {link(1), link(4)}
+    # It was back, so this is the first time again.
+    run(listing(1), made=2)
+    assert ids() == {link(1), link(4)}
 
 
 def test_dates_of_a_series_move_one_by_one(db, run, stored, go, goes_to):
@@ -150,6 +161,7 @@ def test_dates_of_a_series_move_one_by_one(db, run, stored, go, goes_to):
 
     # The first two trade places, and the third is no longer listed.
     run(listing(1, days=14), listing(2, days=7))
+    run(listing(1, days=14), listing(2, days=7), made=1)
     assert {id: date[1] for id, date in shown(db).items()} == {ids[0]: 14, ids[1]: 7}
 
     # Everything a week later, and a new date where the first one was.

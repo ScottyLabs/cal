@@ -341,6 +341,8 @@ export interface EventDate {
   start: string;
   end: string;
   location: string;
+  /** The place that its text names, when `location` does not say where it is. */
+  place_in_text?: string | null;
   /** When it would have been, for people who knew that, and what the host said about it. */
   moved_from: string | null;
   moved_message?: string | null;
@@ -351,6 +353,9 @@ export interface EventPage {
   id: number;
   title: string;
   description: string | null;
+  /** Who can come, in a sentence, and what it is about, as its source says. */
+  audience?: string | null;
+  topics?: string[];
   host: {
     id: number;
     name: string;

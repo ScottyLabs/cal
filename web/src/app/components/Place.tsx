@@ -1,13 +1,9 @@
-import { placeOf, placeText } from "../utils/places";
+import type { Place as Where } from "../utils/places";
 
 type Props = {
-  location: string;
-  /** Of a class. */
-  campus?: string;
+  place: Where;
   /** The page of the event at its source, for a place that is only shown there. */
   sourceUrl?: string;
-  /** Text without links for a block of the calendar, and nothing when the place is not known. */
-  compact?: boolean;
   /** Says the building and floor under it. The way there is under the drawing, then. */
   isDrawn?: boolean;
 };
@@ -15,10 +11,8 @@ type Props = {
 const LINK = "underline-offset-[3px] hover:underline";
 
 /** Where an event is, with a link to it and to directions when it is on campus. */
-export default function Place({ location, campus, sourceUrl, compact, isDrawn }: Props) {
-  if (compact) return placeText(location) || null;
-
-  const { kind, text, href, directions, detail } = placeOf(location, campus);
+export default function Place({ place, sourceUrl, isDrawn }: Props) {
+  const { kind, text, href, directions, detail, isInText } = place;
   const link = kind === "source" ? sourceUrl : href;
   return (
     <>
@@ -30,6 +24,7 @@ export default function Place({ location, campus, sourceUrl, compact, isDrawn }:
         text
       )}
       {isDrawn && detail && <span className="block font-normal text-muted">{detail}</span>}
+      {isInText && <span className="block font-normal text-muted">From the description</span>}
       {!isDrawn && directions && (
         <a
           href={directions}

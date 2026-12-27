@@ -99,6 +99,7 @@ export default function ClassMeeting({
   // Also on the way back to their own section, from one that is only for this week.
   const isSwap = !going && !!own && (!every || !own.every);
   const times = otherTimes(session, sessions);
+  const place = placeOf(location, campus);
 
   return (
     <>
@@ -109,11 +110,7 @@ export default function ClassMeeting({
         </Line>
         <Line icon="pin">
           <b className="font-semibold text-ink">
-            <Place
-              location={location}
-              campus={campus}
-              isDrawn={isOnMap(placeOf(location, campus))}
-            />
+            <Place place={place} isDrawn={isOnMap(place)} />
           </b>
         </Line>
         {!going && !isOver && (

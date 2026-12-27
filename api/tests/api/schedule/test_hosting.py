@@ -421,6 +421,7 @@ def test_anyone_can_read_a_page_and_it_says_only_this(hosted, page, world):
         "start": start.isoformat(),
         "end": (start + timedelta(hours=1)).isoformat(),
         "location": "Tepper 1300",
+        "place_in_text": None,
         "moved_from": None,
         "moved_message": None,
     }
@@ -435,6 +436,8 @@ def test_anyone_can_read_a_page_and_it_says_only_this(hosted, page, world):
         "id": event_id,
         "title": "Board games",
         "description": "Bring one",
+        "audience": None,
+        "topics": [],
         "host": {
             "id": world["org1"],
             "name": "Org One",

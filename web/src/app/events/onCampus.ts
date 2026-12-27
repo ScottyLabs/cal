@@ -1,7 +1,7 @@
 import { MAP } from "../utils/campusMap";
 import { addDays, dayKey, fromKey, minutesOn } from "../utils/days";
 import { groupBy } from "../utils/helpers";
-import { placeOf } from "../utils/places";
+import { whereOf } from "../utils/places";
 import { endOf, hasHours, startOf } from "../utils/session";
 import type { Listed } from "./days";
 
@@ -27,7 +27,7 @@ export type Placed = Listed & {
 };
 
 function buildingOf({ session }: Listed) {
-  const { building } = placeOf(session.location, session.campus);
+  const { building } = whereOf(session);
   return building && building in MAP ? building : undefined;
 }
 
