@@ -102,6 +102,17 @@ export default function Sidebar() {
 
   return (
     <aside className="relative no-scrollbar flex min-h-0 flex-col overflow-y-auto pb-1 pl-3.5 pr-3 pt-1.5">
+      <a
+        href="#main"
+        className="sr-only z-10 rounded-control bg-ink font-semibold text-surface focus:not-sr-only focus:absolute focus:left-3 focus:top-2.5 focus:px-3 focus:py-2"
+        onClick={(e) => {
+          // The address already says what is open.
+          e.preventDefault();
+          document.querySelector<HTMLElement>("#main")?.focus();
+        }}
+      >
+        Skip to content
+      </a>
       <div className="flex h-[38px] flex-shrink-0 items-center">
         <Link href="/" className="flex items-center gap-[9px] rounded-control">
           <img src="/logo.svg" alt="" className="h-[21px] w-[21px]" />
