@@ -3,6 +3,28 @@
 {%- macro line(style, class="ink", space=0) -%}
 <tr><td class="{{ class }}" style="{{ font }}{{ style }}padding:{{ space }}px 0 0;">{{ caller() }}</td></tr>
 {%- endmacro -%}
+{%- macro heading(text) -%}
+{% call line("font-size:15px;line-height:20px;font-weight:bold;color:#16171a;", space=28) %}{{ text }}{% endcall %}
+{%- endmacro -%}
+{#- What is on one day, or beside something else, from the top down. -#}
+{%- macro stack(parts) -%}
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="table-layout:fixed;">
+{% for part in parts %}
+{% if part.lines is defined %}
+{{ block(part) }}
+{% elif part.lanes %}
+<tr><td height="{{ part.height }}" valign="top" style="height:{{ part.height }}px;font-size:0;line-height:0;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="table-layout:fixed;"><tr>{% for lane in part.lanes %}<td valign="top" style="font-size:0;line-height:0;{{ '' if loop.first else 'padding-left:1px;' }}">{{ stack(lane) }}</td>{% endfor %}</tr></table></td></tr>
+{% else %}
+<tr><td height="{{ part.height }}" style="height:{{ part.height }}px;font-size:0;line-height:0;">&nbsp;</td></tr>
+{% endif %}
+{% endfor %}
+</table>
+{%- endmacro -%}
+{%- macro block(part) -%}
+{%- set paper, text = part.ink.light -%}
+{# nosemgrep: generic.html-templates.security.var-in-href.var-in-href #}
+<tr><td class="{{ part.ink.name }}" height="{{ part.height }}" valign="top" bgcolor="{{ paper }}" style="{{ font }}height:{{ part.height }}px;background:{{ paper }};color:{{ text }};border-radius:4px;font-size:11px;line-height:13px;mso-line-height-rule:exactly;"><a href="{{ part.url }}" title="{{ part.label }}" aria-label="{{ part.label }}" style="display:block;height:{{ part.height - 2 }}px;overflow:hidden;white-space:nowrap;padding:2px 0 0 3px;color:{{ text }};font-weight:bold;letter-spacing:-0.2px;text-decoration:none;">{% for text in part.lines %}{{ text }}{% if not loop.last %}<br>{% endif %}{% endfor %}</a></td></tr>
+{%- endmacro -%}
 <!DOCTYPE html>
 <html lang="en" xmlns:o="urn:schemas-microsoft-com:office:office">
 <head>
@@ -28,6 +50,13 @@ a { color: inherit; }
   .muted { color: #a4a6b0 !important; }
   .faint { color: #8b8d98 !important; }
   .rule { border-color: #2c2e35 !important; }
+  .fill { background: #1f2026 !important; }
+{% if letter.week %}
+{% for ink in letter.week.inks %}
+  .{{ ink.name }} { background: {{ ink.dark[0] }} !important; }
+  .{{ ink.name }} a { color: {{ ink.dark[1] }} !important; }
+{% endfor %}
+{% endif %}
   .main { background: #f1f1f3 !important; border-color: #f1f1f3 !important; }
   .main a { color: #15161a !important; }
   .other { border-color: #4a4d57 !important; }
@@ -76,6 +105,22 @@ a { color: inherit; }
 {% if letter.map %}
 <tr><td class="muted" style="{{ font }}font-size:14px;line-height:20px;color:#5b5d66;padding:12px 0 0;"><img src="{{ letter.map.url }}" alt="{{ letter.map.alt }}" width="416" style="display:block;width:100%;max-width:416px;height:auto;border:0;"></td></tr>
 {% endif %}
+{% if letter.week %}
+<tr><td style="padding:20px 0 0;"><table role="presentation" width="100%" cellpadding="0" cellspacing="2" border="0" style="table-layout:fixed;">
+<tr><td width="16" style="font-size:0;line-height:0;">&nbsp;</td>{% for day in letter.week.days %}<td class="faint" style="{{ font }}font-size:11px;line-height:14px;color:#686a73;padding:0 0 4px 3px;">{{ day.name }}<br><b class="ink" style="font-size:17px;line-height:20px;letter-spacing:-0.4px;color:#16171a;">{{ day.number }}</b></td>{% endfor %}</tr>
+{% if letter.week.days | map(attribute="all_day") | select | list %}
+<tr><td width="16" style="font-size:0;line-height:0;">&nbsp;</td>{% for day in letter.week.days %}<td valign="top" style="font-size:0;line-height:0;">{% if day.all_day %}{{ stack(day.all_day) }}{% else %}&nbsp;{% endif %}</td>{% endfor %}</tr>
+{% endif %}
+<tr><td width="16" valign="top"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+{% for hour, height in letter.week.hours %}
+<tr><td class="faint" align="right" height="{{ height }}" valign="top" style="{{ font }}height:{{ height }}px;font-size:11px;line-height:11px;color:#686a73;">{{ hour }}</td></tr>
+{% endfor %}
+</table></td>{% for day in letter.week.days %}<td class="fill" height="{{ letter.week.height }}" valign="top" bgcolor="#f3f3f4" style="height:{{ letter.week.height }}px;background:#f3f3f4;font-size:0;line-height:0;">{% if day.spans %}{{ stack(day.spans) }}{% else %}&nbsp;{% endif %}</td>{% endfor %}</tr>
+</table></td></tr>
+{% endif %}
+{% if letter.rows_title and letter.rows %}
+{{ heading(letter.rows_title) }}
+{% endif %}
 {% if letter.rows %}
 <tr><td style="padding:16px 0 0;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
 {% for row in letter.rows %}
@@ -84,6 +129,18 @@ a { color: inherit; }
 <tr><td class="faint rule" width="92" valign="top" style="{{ font }}font-size:14px;line-height:20px;color:#686a73;border-top:1px solid #dcdde1;padding:10px 12px 10px 0;">{{ row.time }}</td><td class="muted rule" valign="top" style="{{ font }}font-size:14px;line-height:20px;color:#5b5d66;border-top:1px solid #dcdde1;padding:10px 0;"><a class="ink" href="{{ row.title.url }}" style="color:#16171a;font-weight:bold;text-decoration:none;">{{ row.title.text }}</a><br>{{ row.detail }}</td></tr>
 {% endfor %}
 </table></td></tr>
+{% endif %}
+{% if letter.posters %}
+{{ heading(letter.posters_title) }}
+<tr><td style="padding:12px 0 0;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="table-layout:fixed;"><tr>
+{% for poster in letter.posters %}
+{# nosemgrep: generic.html-templates.security.var-in-href.var-in-href #}
+<td class="muted" width="33%" valign="top" style="{{ font }}font-size:12px;line-height:16px;color:#5b5d66;padding:0 8px 0 0;"><a class="ink" href="{{ poster.url }}" style="display:block;color:#16171a;font-weight:bold;text-decoration:none;"><img src="{{ poster.picture.url }}" alt="{{ poster.picture.alt }}" width="130" style="display:block;width:100%;max-width:130px;height:auto;border:0;border-radius:4px;"></a><div style="padding:6px 0 0;">{{ poster.note }}</div></td>
+{% endfor %}
+{% for _ in range(3 - letter.posters | length) %}
+<td width="33%" style="font-size:0;line-height:0;">&nbsp;</td>
+{% endfor %}
+</tr></table></td></tr>
 {% endif %}
 {% if letter.quote %}
 {% call line("font-size:15px;line-height:22px;color:#16171a;", space=20) %}"{% for part in letter.quote[0].splitlines() %}{{ part }}{% if not loop.last %}<br>{% endif %}{% endfor %}"{% endcall %}

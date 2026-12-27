@@ -2,7 +2,7 @@
 
 import os
 import re
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from typing import NamedTuple
 from urllib.parse import urlencode, urlsplit
 from zoneinfo import ZoneInfo
@@ -22,7 +22,7 @@ def clock(at: datetime) -> str:
     return f"{at.hour % 12 or 12}{minutes} {at:%p}"
 
 
-def long_day(at: datetime) -> str:
+def long_day(at: date) -> str:
     """ "Friday, January 22"."""
     return f"{at:%A, %B} {at.day}"
 

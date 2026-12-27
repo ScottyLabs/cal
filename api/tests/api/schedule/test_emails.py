@@ -616,20 +616,22 @@ def test_the_host_hears_how_many_come(api, hosted, sign_up, evening, db, world):
 # --- Turning them off ---
 
 
-def test_which_emails_someone_gets(api):
+def test_which_emails_someone_gets(api, monkeypatch):
     assert api("GET", "/me/emails").status_code == 401
-    start = {"reminders": False, "week": False, "counts": True, "is_on": True}
+    start = {"reminders": False, "counts": True, "is_on": True}
     assert api("GET", "/me/emails", A).json == start
     changed = api("PATCH", "/me/emails", A, reminders=True).json
     assert changed == api("GET", "/me/emails", A).json == {**start, "reminders": True}
-    for bad in ({"reminders": 1}, {"moved": False}):
+    for bad in ({"reminders": 1}, {"moved": False}, {"week": True}):
         assert api("PATCH", "/me/emails", A, **bad).status_code == 400
     assert api("GET", "/me/emails", B).json == start
+    monkeypatch.setenv("EMAIL_WEEK", "on")
+    assert api("PATCH", "/me/emails", B, week=True).json == {**start, "week": True}
 
 
 def test_unsubscribing_takes_a_click_and_no_sign_in(api, client, hosted, go, evening):
     go(A, hosted())
-    api("PATCH", "/me/emails", A, reminders=True, week=True)
+    api("PATCH", "/me/emails", A, reminders=True)
     [message] = evening()
     url = message["List-Unsubscribe"].strip("<>")
     assert url in text_of(message)
@@ -644,7 +646,6 @@ def test_unsubscribing_takes_a_click_and_no_sign_in(api, client, hosted, go, eve
     assert client.post(path, data={"List-Unsubscribe": "One-Click"}).status_code == 200
     assert api("GET", "/me/emails", A).json == {
         "reminders": False,
-        "week": True,
         "counts": True,
         "is_on": True,
     }

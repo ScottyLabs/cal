@@ -9,21 +9,24 @@ import Switch from "./ui/Switch";
 
 const load = () => getMyEmails();
 
-const KINDS = [
-  {
-    name: "reminders",
+const KINDS = {
+  week: {
+    title: "Your week",
+    about: "An email every Sunday evening, with what's new from your clubs",
+  },
+  reminders: {
     title: "Tomorrow's events",
     about: "The evening before, what you're going to",
   },
-  {
-    name: "counts",
+  counts: {
     title: "Sign-ups for events you host",
     about: "The evening before, how many people are coming",
   },
-] as const;
+};
+const NAMES = ["week", "reminders", "counts"] as const;
 
-/** Which emails the person gets, besides those about something they signed up for. Each switch is saved at once. */
-export default function EmailSettings({ onClose }: { onClose: () => void }) {
+/** Which emails the person gets. A change is saved at once. */
+export function useMyEmails() {
   const { data, error, retry } = useResource(load, "emails");
   const [changed, setChanged] = useState<Partial<MyEmails>>({});
   const [hasFailed, setHasFailed] = useState(false);
@@ -40,35 +43,53 @@ export default function EmailSettings({ onClose }: { onClose: () => void }) {
       setHasFailed(true);
     }
   };
+  return { emails: data && { ...data, ...changed }, error, retry, change, hasFailed };
+}
 
-  const emails = data && { ...data, ...changed };
+type SwitchesProps = { names?: readonly (typeof NAMES)[number][] } & Pick<
+  ReturnType<typeof useMyEmails>,
+  "emails" | "change" | "hasFailed"
+>;
+
+/** Those of `names` that are sent. */
+export function EmailSwitches({ names = NAMES, emails, change, hasFailed }: SwitchesProps) {
   return (
-    <Modal show title="Email" onClose={onClose}>
-      {error && <LoadError onRetry={retry}>Couldn't load your settings.</LoadError>}
-      {!emails && !error && <Skeleton className="h-24 w-full" />}
-      {emails && (
-        <div className="divide-y divide-line">
-          {KINDS.map(({ name, title, about }) => (
+    <>
+      <div className="divide-y divide-line">
+        {names
+          .filter((name) => emails?.[name] !== undefined)
+          .map((name) => (
             <div key={name} className="py-1.5">
               <Switch
                 label={
                   <span>
-                    <b className="block font-semibold">{title}</b>
-                    <span className="block text-13 text-muted">{about}</span>
+                    <b className="block font-semibold">{KINDS[name].title}</b>
+                    <span className="block text-13 text-muted">{KINDS[name].about}</span>
                   </span>
                 }
-                checked={emails[name]}
+                checked={!!emails?.[name]}
                 onChange={(on) => void change({ [name]: on })}
               />
             </div>
           ))}
-        </div>
-      )}
+      </div>
       {hasFailed && (
         <p role="alert" className="mt-2 text-now">
           Couldn't save your change. Try again.
         </p>
       )}
+    </>
+  );
+}
+
+/** Which emails the person gets, besides those about something they signed up for. */
+export default function EmailSettings({ onClose }: { onClose: () => void }) {
+  const mine = useMyEmails();
+  return (
+    <Modal show title="Email" onClose={onClose}>
+      {mine.error && <LoadError onRetry={mine.retry}>Couldn't load your settings.</LoadError>}
+      {!mine.emails && !mine.error && <Skeleton className="h-24 w-full" />}
+      <EmailSwitches {...mine} />
       <p className="mt-3 text-muted">
         You always get an email when something you're going to moves or is canceled.
       </p>

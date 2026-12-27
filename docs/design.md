@@ -28,7 +28,7 @@ The same four everywhere: the week, the day, a course page, the phone.
 | Bracket at the side of the day | drop in at any point, such as office hours. Label it with the course number and "OH" |
 | Hatched | your free time. Clicking it lists everything that fits |
 
-- **Go** fills an outline in. That is the one moment that gets an animation of its own.
+- **Go** fills an outline in. That is the one moment that gets an animation of its own. When setup is finished, the whole week fills in the same way, once, in the order of its days, beside "Welcome to CMU Cal".
 - Selected is the full color. What does not matter right now fades, it does not disappear.
 - Red is now, and a clash. A clash also says so in words: "Overlaps 15-122 Lec 2". So does a walk that there is no time for: "12 min walk to TEP, 10 min break". A walk with enough time is never red.
 

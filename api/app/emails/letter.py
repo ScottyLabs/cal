@@ -7,6 +7,8 @@ from typing import NamedTuple
 
 from jinja2 import Environment, FileSystemLoader, StrictUndefined
 
+from app.emails.week import Week
+
 # Flask has no part in this, because the thread that writes emails has no request.
 # nosemgrep: python.flask.security.xss.audit.direct-use-of-jinja2.direct-use-of-jinja2
 TEMPLATES = Environment(
@@ -29,6 +31,13 @@ class Picture(NamedTuple):
     url: str
     # Says the same in words.
     alt: str
+
+
+class Poster(NamedTuple):
+    picture: Picture
+    url: str
+    # Under it.
+    note: str
 
 
 class Row(NamedTuple):
@@ -55,7 +64,13 @@ class Letter:
     # The first is bold.
     facts: list[str] = field(default_factory=list)
     map: Picture | None = None
+    week: Week | None = None
+    # Over the rows.
+    rows_title: str | None = None
     rows: list[Row] = field(default_factory=list)
+    # Up to three, beside each other.
+    posters_title: str | None = None
+    posters: list[Poster] = field(default_factory=list)
     # What a person wrote, and who.
     quote: Sequence[str] | None = None
     text: str | None = None

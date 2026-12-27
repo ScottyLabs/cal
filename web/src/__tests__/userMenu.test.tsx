@@ -113,7 +113,7 @@ it("says how many people wait for an answer", async () => {
 });
 
 describe("which emails I get", () => {
-  const mine = { reminders: false, week: false, counts: true, is_on: true };
+  const mine = { reminders: false, counts: true, is_on: true };
   const get = vi.spyOn(api, "get");
   const patch = vi.spyOn(api, "patch");
   const reminders = () => screen.findByRole("switch", { name: /^Tomorrow's events/ });
@@ -145,7 +145,7 @@ describe("which emails I get", () => {
     open(true);
     fireEvent.click(await screen.findByRole("menuitem", { name: "Email" }));
     expect(await reminders()).toHaveAttribute("aria-checked", "false");
-    // The weekly one does not exist yet.
+    // Nobody hears of the weekly one while the API does not have it.
     expect(screen.getAllByRole("switch")).toHaveLength(2);
     fireEvent.click(await reminders());
     expect(await reminders()).toHaveAttribute("aria-checked", "true");

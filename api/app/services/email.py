@@ -61,6 +61,11 @@ UNSENT = and_(Email.attempts == 0, Email.next_try.isnot(None))
 # ---- Settings
 
 
+def kinds() -> set[str]:
+    """Those of the SWITCHES that are sent. Not every sending service allows a weekly email, so it has a setting of its own."""
+    return SWITCHES.keys() - ({"week"} if os.getenv("EMAIL_WEEK") != "on" else set())
+
+
 def is_on() -> bool:
     if os.getenv("EMAIL_DIR"):
         return True
@@ -251,10 +256,11 @@ def _keep_sending() -> None:
     # These write emails with this module.
     from app.services.evening_emails import tell_about_tomorrow
     from app.services.event_emails import tell_the_line
+    from app.services.week_email import tell_about_the_week
 
     while True:
         # One that fails does not keep the others from running.
-        for job in (tell_the_line, tell_about_tomorrow, send_due):
+        for job in (tell_the_line, tell_about_tomorrow, tell_about_the_week, send_due):
             db = get_session()
             try:
                 job(db)

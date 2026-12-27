@@ -25,6 +25,19 @@ Now: {{ letter.large }}
 {% endfor %}
 
 {% endif %}
+{% if letter.week %}
+{% for day, dates in letter.week.text %}
+{{ day }}
+{% for date in dates %}
+{{ date }}
+{% endfor %}
+
+{% endfor %}
+{% endif %}
+{% if letter.rows_title and letter.rows %}
+{{ letter.rows_title }}
+
+{% endif %}
 {% for row in letter.rows %}
 {{ row.time }}
 {{ row.title.text }}
@@ -32,6 +45,16 @@ Now: {{ letter.large }}
 {{ row.title.url }}
 
 {% endfor %}
+{% if letter.posters %}
+{{ letter.posters_title }}
+
+{% for poster in letter.posters %}
+{{ poster.picture.alt }}
+{{ poster.note }}
+{{ poster.url }}
+
+{% endfor %}
+{% endif %}
 {% if letter.quote %}
 "{{ letter.quote[0] }}"
 {{ letter.quote[1] }}

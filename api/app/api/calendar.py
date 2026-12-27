@@ -33,6 +33,7 @@ from app.models.schedule_sections import (
     schedule_sections,
     section_of,
 )
+from app.models.suggestions import first_weeks, load_person, open_dates, suggest
 from app.models.topics import topics_of
 from app.services.event_emails import forget_unsent, tell_signed_up
 from app.utils.auth import listed_for, me, public
@@ -45,6 +46,9 @@ calendar_bp = Blueprint("calendar_bp", __name__)
 # Six weeks of a month, and a day on both sides for people in other timezones.
 MAX_DAYS = 44
 MAX_CHANGES = 100
+
+# More than are shown, because some can overlap with the person's own Google Calendar.
+MOST_SUGGESTED = 6
 
 COURSE_NUMBER = re.compile(r"\b(\d\d)-?(\d{3})\b")
 
@@ -106,6 +110,29 @@ def get_calendar():
     return jsonify(
         _sessions(db, first, last, shown, courses, going)
         + canceled_sessions(db, user.id, first, last)
+    )
+
+
+@calendar_bp.get("/calendar/suggested")
+def get_suggested():
+    """A few events for someone who is new, the best first: in their first two weeks on campus, when they are free. As on the calendar, each with a `reason`. Often there are none."""
+    db = g.db
+    person = load_person(db, me())
+    first, last = first_weeks(db, person)
+    found = suggest(db, person, open_dates(db, first, last), MOST_SUGGESTED)
+    shown = EventOccurrence.id.in_([one.date.id for one in found])
+    sessions = {
+        (session["event_id"], session["start"]): session
+        for session in _sessions(db, first, last, shown, going=person.going)
+    }
+    return jsonify(
+        [
+            {
+                **sessions[one.date.event_id, one.date.start_datetime.isoformat()],
+                "reason": one.reason,
+            }
+            for one in found
+        ]
     )
 
 
