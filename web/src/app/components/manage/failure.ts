@@ -10,7 +10,7 @@ export const failure = (otherwise: string) => (error: unknown) => {
   if (error instanceof Rejected) return error.message;
   const status = statusOf(error);
   if (!status) {
-    return "Couldn't connect. Check your internet and try again.";
+    return "Couldn't connect. Check your internet connection and try again.";
   }
   if (status === 403) return "You no longer have access. Ask an admin of this page.";
   if (status === 404) return "This was already removed. Refresh the page.";

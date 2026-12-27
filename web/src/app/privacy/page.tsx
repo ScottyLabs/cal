@@ -70,8 +70,7 @@ export default function PrivacyPage() {
       </Part>
       <Part title="Page views">
         <p>
-          We count page views with PostHog to see what gets used. We don't record clicks or your
-          screen.
+          We use PostHog to count page views. We don't record clicks or your screen.
         </p>
       </Part>
       <Part title="Delete your data">

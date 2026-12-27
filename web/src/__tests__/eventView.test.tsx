@@ -711,7 +711,7 @@ describe("a guest list", () => {
       await write("Bring a mug");
       fireEvent.click(screen.getByRole("checkbox", { name: "Include 6 people on the waitlist" }));
       fireEvent.click(screen.getByRole("checkbox", { name: "Let guests reply to you by email" }));
-      expect(screen.getByText(/^Goes to 46 people/)).toBeInTheDocument();
+      expect(screen.getByText(/^46 people will see this/)).toBeInTheDocument();
       click("Send");
       expect(await screen.findByText(/3 times a day/)).toBeInTheDocument();
       expect(vi.mocked(messageGuests).mock.lastCall![1]).toMatchObject({
