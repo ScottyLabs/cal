@@ -27,7 +27,7 @@ from app.models.plan import (
     open_plans,
     version_of,
 )
-from app.services.event_emails import tell_time
+from app.services.updates import tell_time
 from app.utils.auth import current_user, me, public
 from app.utils.date import ensure_aware_datetime, parse_day
 
@@ -264,7 +264,7 @@ def choose_time(token: str):
     db.query(PlanAnswer).filter_by(plan_id=plan.id).delete()
     db.flush()
     others = db.scalars(select(User).where(User.id.in_(guests), User.id != me().id))
-    tell_time(db, event, list(others), me())
+    tell_time(db, event, others, me())
     db.commit()
     return jsonify({"event_id": event.id}), 201
 

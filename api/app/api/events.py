@@ -26,7 +26,7 @@ from app.models.event_dates import (
 )
 from app.models.event_occurrence import Changes, build_occurrences
 from app.models.event_page import all_dates, event_page, find_date, host_to_dict
-from app.models.going import anyone_goes, day_of, load_answers
+from app.models.going import anyone_goes, day_key, day_of, load_answers
 from app.models.models import (
     CalendarSource,
     Category,
@@ -44,14 +44,8 @@ from app.models.recurrence_rule import (
     recurrence_rule_to_dict,
     save_recurrence_rule,
 )
-from app.services.email import is_on
-from app.services.event_emails import (
-    day_key,
-    quote_of,
-    tell_canceled,
-    tell_changes,
-)
 from app.services.save_events import keep_going
+from app.services.updates import quote_of, tell_canceled, tell_changes, tell_spots
 from app.utils.auth import (
     can_answer_for,
     can_edit_category,
@@ -380,7 +374,6 @@ def get_event(event_id: int):
                 "agreed": second.agreed,
             },
             "tells": _count_told(db, event, shown),
-            "has_email": is_on(),
         }
     )
 
@@ -410,14 +403,14 @@ def update_event(event_id: int):
 
     `dates` says for which dates, see _dates_arg, and the times are then those of that date. From one date on, the series ends the day before and another one starts there: the answer has its id. What is the same for every date, such as the number of spots, is changed for the whole event.
 
-    When it moves, or loses dates, everyone who goes gets an email, with the `message`.
+    When it moves, or loses dates, everyone who goes hears of it, with the `message`.
     """
     db = g.db
     data = body()
     message = message_of(data)
     # The lock keeps someone from going while a guest list is turned on.
     event = find_edited(db, event_id, lock=True)
-    known = None
+    known, spots = None, event.spots
 
     if dates := _dates_arg(db, event, data):
         shown, only = dates
@@ -453,6 +446,8 @@ def update_event(event_id: int):
     event.last_updated_at = datetime.now(timezone.utc)
     changes = _build_dates(db, event, message, known)
     tell_changes(db, [event.id], changes, me(), message)
+    if event.spots != spots:
+        tell_spots(db, event, spots, me())
     db.commit()
     return jsonify(event.as_dict())
 
@@ -526,7 +521,7 @@ def _change_all(db, event: Event, fields: dict[str, Any], data: dict) -> None:
 
 @events_bp.delete("/events/<int:event_id>")
 def delete_event(event_id: int):
-    """All of it, or with `dates` in the body only those, see _dates_arg. Everyone who goes keeps them as canceled and gets an email, with the `message`. What nobody goes to leaves no trace."""
+    """All of it, or with `dates` in the body only those, see _dates_arg. Everyone who goes keeps them as canceled and hears of it, with the `message`. What nobody goes to leaves no trace."""
     db = g.db
     data = body() if request.content_length else {}
     message = message_of(data)

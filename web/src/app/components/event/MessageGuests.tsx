@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useAuth } from "~/context/AuthContext";
 import { useToast } from "~/context/ToastContext";
 import { statusOf } from "../../utils/api/api";
-import { emailGuests } from "../../utils/api/events";
+import { messageGuests } from "../../utils/api/events";
 import { people } from "../../utils/dates";
 import type { Session } from "../../utils/session";
 import type { GuestList } from "../../utils/types";
@@ -36,12 +36,15 @@ function Check({
 }
 
 /** One message to everyone who signed up for this date. */
-export default function EmailGuests({
+export default function MessageGuests({
   session,
   guests,
+  hasEmail,
 }: {
   session: Session;
   guests: GuestList["guests"];
+  /** Otherwise they only see it in the app, and cannot answer. */
+  hasEmail: boolean;
 }) {
   const { dbUser } = useAuth();
   const toast = useToast();
@@ -58,21 +61,21 @@ export default function EmailGuests({
   return (
     <>
       <button type="button" className={LINK} onClick={() => setIsOpen(true)}>
-        Email guests
+        Message guests
       </button>
       {isOpen && (
         <FormModal
-          title="Email guests"
+          title="Message guests"
           submit="Send"
           disabled={!message.trim() || tooLong}
           onFail={(error) =>
             statusOf(error) === 429
-              ? "You can email your guests 3 times a day. Try again tomorrow."
+              ? "You can message your guests 3 times a day. Try again tomorrow."
               : "Couldn't send your message. Try again."
           }
           onClose={() => setIsOpen(false)}
           onSubmit={async () => {
-            const { sent } = await emailGuests(session.event_id, {
+            const { sent } = await messageGuests(session.event_id, {
               day: session.day,
               message: message.trim(),
               waiting: toWaitlist,
@@ -83,7 +86,8 @@ export default function EmailGuests({
           }}
         >
           <p className="text-muted">
-            Goes to {people(count)}, with your name. The subject is {session.title}.
+            Goes to {people(count)}, with your name. They'll see it in CMU Cal
+            {hasEmail && " or get an email"}.
           </p>
           <Field
             label="Message"
@@ -106,9 +110,11 @@ export default function EmailGuests({
                 {`Also to ${people(inLine)} on the waitlist`}
               </Check>
             )}
-            <Check checked={canReply} onChange={setCanReply}>
-              Replies go to your email
-            </Check>
+            {hasEmail && (
+              <Check checked={canReply} onChange={setCanReply}>
+                Replies go to your email
+              </Check>
+            )}
           </div>
         </FormModal>
       )}

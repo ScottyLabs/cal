@@ -39,7 +39,7 @@ The app draws time well. This stage lets it draw **place**, lets a host run a wh
 | 11 | Setup ends with somewhere to go | Built |  |
 | 12 | Posters for real walls | Built |  |
 | 13 | Find a time | Built |  |
-| 14 | Updates | Designed | 6 |
+| 14 | Updates | Built |  |
 
 In this order. 3 and 4 come before email because they decide what there is to say.
 
@@ -240,8 +240,11 @@ Any event can be printed: its poster on a full page, with a QR code that leads t
 
 **How**
 
-- Until now nothing was written down while email was off. Each update is written down once, in the same transaction as what it is about, and shown from there. Email is one way to deliver it. What was seen before its email went out needs no email.
-- When email is turned on, updates from before that are not sent.
+- `updates` has one row for each person and change, written in the same transaction, whether email is on or not. It only has what they knew before, such as the old time. What is true now is read when it is shown (`api/app/models/update.py`), so a change that was taken back, a request that anyone answered and an event that is over are gone by themselves.
+- Who hears of what is decided in `services/updates.py`. A row that nobody saw or got as an email still changes with its event. After that, the next change is another row.
+- Email is one way to deliver it: the letter is written when it is sent, and not at all for what was seen in the app. Rows from before email was on are never sent.
+- A visit begins when the app is opened, or looked at again after ten minutes. What was seen in it stays until the next one, in every tab that has it open.
+- The day is drawn once it is known what is above it, so nothing moves afterwards.
 
 ## Later: your semester as a poster
 

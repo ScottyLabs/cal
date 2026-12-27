@@ -91,7 +91,8 @@ export default function EmailSettings({ onClose }: { onClose: () => void }) {
       {!mine.emails && !mine.error && <Skeleton className="h-24 w-full" />}
       <EmailSwitches {...mine} />
       <p className="mt-3 text-muted">
-        You always get an email when something you're going to moves or is canceled.
+        You also get an email when something you're going to moves or is canceled, unless you saw it
+        here first.
       </p>
     </Modal>
   );

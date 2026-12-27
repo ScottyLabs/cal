@@ -1,0 +1,57 @@
+import type { Session } from "../session";
+import type { EventHost } from "../types";
+import { api, apiGet } from "./api";
+
+/** One thing that changed. `quote` is what a person wrote. */
+export type Change = { quote?: string } & (
+  | {
+      kind: "moved";
+      /** When and where it was, as the person knew it. */
+      was: string;
+      was_place: string;
+      /** Its later dates moved too. */
+      later: boolean;
+    }
+  /** With so many more dates. */
+  | { kind: "canceled"; more: number }
+  /** Got a spot, or lost it. */
+  | { kind: "in" | "waiting" }
+  /** `by` chose a time for an event that had none. */
+  | { kind: "time"; by: string }
+  | { kind: "message"; by: string }
+  /** To host it together. `asked` is one of their courses or clubs, or null for they themselves. */
+  | { kind: "host"; asked: string | null }
+  /** Someone asks to manage a course or club of theirs. */
+  | { kind: "claim"; claim_id: number; by: string; andrew_id: string }
+  /** What became of their own request. */
+  | { kind: "decided"; approved: boolean }
+);
+
+type UpdateDate = Pick<
+  Session,
+  "event_id" | "day" | "start" | "end" | "all_day" | "timezone" | "location"
+>;
+
+/** All that changed about one date of an event, or about a request. */
+export type Update = {
+  /** What is seen with it. What asks for an answer is not among them. */
+  ids: number[];
+  title: string;
+  /** Null for a club that was asked for and never added. */
+  host: EventHost | null;
+  date: UpdateDate | null;
+  changes: Change[];
+};
+
+/** `at` is the time of the answer, on the clock of the API. */
+export type Updates = { at: string; updates: Update[] };
+
+// Whoever waits longer sees them the next time.
+const TIMEOUT = 5000;
+
+/** What is new. What was seen after `since` is still there. */
+export const fetchUpdates = (since?: string) =>
+  apiGet<Updates>("/me/updates", { params: { since }, timeout: TIMEOUT });
+
+/** They were on the screen as they were `at` that time. */
+export const seeUpdates = (ids: number[], at: string) => api.post("/me/updates/seen", { ids, at });

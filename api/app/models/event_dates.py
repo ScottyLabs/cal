@@ -12,7 +12,6 @@ from app.models.event_occurrence import dates_in_rule
 from app.models.event_page import signup_end
 from app.models.going import day_of
 from app.models.models import (
-    Email,
     Event,
     EventHost,
     EventOccurrence,
@@ -21,6 +20,7 @@ from app.models.models import (
     GoingDate,
     RecurrenceExdate,
     RecurrenceRule,
+    Update,
     UserSavedEvent,
 )
 from app.models.recurrence_rule import get_rrule_from_db_rule, recurrence_rule_to_dict
@@ -226,10 +226,11 @@ def _move_people(
                 user_id=saved.user_id, event_id=later.id, saved_at=saved.saved_at
             )
         )
-    # What they were told about these dates.
-    for email in db.query(Email).filter_by(event_id=event.id):
-        if email.facts.get("day") in {day.isoformat() for day in days}:
-            email.event_id = later.id
+    db.execute(
+        update(Update)
+        .where(Update.event_id == event.id, Update.start_datetime.in_(starts))
+        .values(event_id=later.id)
+    )
 
 
 def family(db: Session, event: Event) -> list[Event]:

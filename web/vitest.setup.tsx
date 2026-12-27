@@ -110,6 +110,12 @@ vi.mock("~/app/utils/api/schedules", async (importOriginal) => ({
     Promise.resolve({ schedule_id: 1, name: "Spring 2027", courses: [], clubs: [] }),
 }));
 
+// The day waits for them; the tests about updates replace this.
+vi.mock("~/app/utils/api/updates", () => ({
+  fetchUpdates: vi.fn(() => Promise.resolve({ at: "2027-02-02T15:00:00Z", updates: [] })),
+  seeUpdates: vi.fn(() => Promise.resolve()),
+}));
+
 // The day and an open event ask for the walks; the tests about places replace this.
 vi.mock("~/app/utils/api/places", () => ({
   fetchPlaces: vi.fn(() => Promise.resolve([])),

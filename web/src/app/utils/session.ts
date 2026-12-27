@@ -59,7 +59,9 @@ export type Session = {
 const DAY = 24 * 3600_000;
 
 /** An all-day event is on the same day everywhere, so it gets the midnights of the person looking. */
-export function onSameDay(session: Session): Session {
+export function onSameDay<T extends Pick<Session, "start" | "end" | "all_day" | "timezone">>(
+  session: T,
+): T {
   if (!session.all_day) return session;
   const local = (date: string) =>
     new Date(dayjs(date).tz(session.timezone).format("YYYY-MM-DDTHH:mm:ss")).toISOString();
@@ -73,11 +75,11 @@ export function onSameDay(session: Session): Session {
 
 export const keyOf = (session: Session) => `${session.event_id}/${session.start}`;
 
-export const startOf = (session: Session) => new Date(session.start);
-export const endOf = (session: Session) => new Date(session.end);
+export const startOf = (session: Pick<Session, "start">) => new Date(session.start);
+export const endOf = (session: Pick<Session, "end">) => new Date(session.end);
 
 /** All-day events and sales that run for weeks are not somewhere to be at a time. */
-export const hasHours = (session: Session) =>
+export const hasHours = (session: Pick<Session, "start" | "end" | "all_day">) =>
   !session.all_day && Date.parse(session.end) - Date.parse(session.start) < DAY;
 
 export const isLecture = (session: Session) => !!session.section?.startsWith("Lec");

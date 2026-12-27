@@ -1,13 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import AddClub from "../app/components/AddClub";
+import Providers from "../app/components/frame/Providers";
 import HostStatus from "../app/components/HostStatus";
 import Requests from "../app/components/manage/Requests";
 import { api, ApiError } from "../app/utils/api/api";
 import type { Claim } from "../app/utils/api/claims";
 import type { HostStanding } from "../app/utils/types";
 import { useAuth } from "../context/AuthContext";
-import { ToastProvider } from "../context/ToastContext";
 
 // oxlint-disable-next-line react-hooks/rules-of-hooks -- a mock, the same everywhere
 const auth = useAuth();
@@ -165,7 +165,7 @@ describe("requests", () => {
       const answer = answers.shift() ?? [];
       return answer instanceof Error ? Promise.reject(answer) : Promise.resolve({ data: answer });
     });
-    return render(<Requests hostId={hostId} />, { wrapper: ToastProvider });
+    return render(<Requests hostId={hostId} />, { wrapper: Providers });
   }
 
   it("say who asks, as what, and for which club", async () => {

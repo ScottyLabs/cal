@@ -19,7 +19,7 @@ from app.models.models import (
 )
 from app.models.organization import own_host
 from app.models.user import get_user_by_email, name_of
-from app.services.host_emails import asked_today, tell_host_asked
+from app.services.updates import asked_today, tell_host_asked
 from app.utils.auth import (
     ANDREW_DOMAIN,
     can_answer_for,
@@ -68,7 +68,7 @@ def ask_host(event_id: int):
     second = event.second
     if not second or second.org_id != host.id:
         agreed = can_answer_for(db, host)
-        # Each gets an email.
+        # Each hears of it.
         if not agreed and asked_today(db, event) >= ASKED_PER_DAY:
             abort(429, f"You can ask {ASKED_PER_DAY} hosts a day for one event")
         db.merge(EventHost(event_id=event_id, org_id=host.id, agreed=agreed))

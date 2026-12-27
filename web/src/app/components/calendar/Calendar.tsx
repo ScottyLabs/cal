@@ -4,6 +4,7 @@ import { type CSSProperties, type ReactNode, useEffect, useMemo, useState } from
 import { useSearchParams } from "next/navigation";
 import { useCalendar, useSessions } from "~/context/CalendarContext";
 import { useSchedule } from "~/context/ScheduleContext";
+import { useUpdates } from "~/context/UpdatesContext";
 import "~/styles/calendar.css";
 import { useHasPanel, useIsMobile } from "../../hooks/useIsMobile";
 import { useOpen } from "../../hooks/useOpen";
@@ -21,6 +22,7 @@ import { RowsLoading } from "./DayPanel";
 import MonthGrid from "./MonthGrid";
 import { isOpenHelp } from "./placement";
 import TimeGrid from "./TimeGrid";
+import Updates from "./Updates";
 import { useSwipe } from "./useSwipe";
 import WeekStrip from "./WeekStrip";
 
@@ -68,6 +70,7 @@ function useDayInAddress(day: string) {
 export default function Calendar() {
   const { day: inView, goTo, host, selected } = useCalendar();
   const { followed } = useSchedule();
+  const { updates } = useUpdates();
   const { open, close } = useOpen();
   const isPhone = useIsMobile();
   const hasPanel = useHasPanel();
@@ -146,8 +149,13 @@ export default function Calendar() {
         className="relative slides h-full overflow-y-auto px-[18px] pb-10 pt-2 no-scrollbar"
       >
         <div className="mx-auto max-w-[640px]">
-          <DatesOfDay day={inView} />
-          {loading ? <RowsLoading /> : <DayList day={day} sessions={sessions} />}
+          {updates && (
+            <>
+              <Updates />
+              <DatesOfDay day={inView} />
+            </>
+          )}
+          {loading || !updates ? <RowsLoading /> : <DayList day={day} sessions={sessions} />}
         </div>
       </div>
     );

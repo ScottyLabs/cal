@@ -3,11 +3,12 @@
 # ruff: noqa: F401, F811
 
 import pytest
-from sqlalchemy import event
+from sqlalchemy import event, update
 
-from app.models.models import Course, Event
+from app.models.models import Course, Event, Update
+from app.services.updates import HOLD
 
-from ..conftest import ALICE
+from ..conftest import ALICE, BOB
 from .test_hosting import TODAY, WEEK, api, go, host, hosted, student
 
 
@@ -34,6 +35,7 @@ def trips(engine):
         ("/schedule", 3),
         ("/courses/15-122", 6),
         ("/organizations/{host}/summary", 5),
+        ("/me/updates", 2),
     ],
 )
 def test_no_more_queries_than(
@@ -49,6 +51,9 @@ def test_no_more_queries_than(
         id = hosted(title=f"Game {n}", guest_list=True, spots=1)
         for user in (student(1), ALICE):
             assert go(user, id, guest_list=True).status_code == 204
+        api("PATCH", f"/events/{id}", BOB, location="Wean 5")
+    db.execute(update(Update).values(ready_at=Update.ready_at - HOLD))
+    db.commit()
 
     host_id = db.get_one(Event, id).org_id
     trips.clear()

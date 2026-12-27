@@ -58,6 +58,13 @@ def day_of(start: datetime, tz: str) -> date:
     return start.astimezone(ZoneInfo(tz)).date()
 
 
+def day_key(shown: EventOccurrence) -> date | None:
+    """The day as in Going: none for an event with one date, which can move."""
+    if not shown.event.recurrence_rules:
+        return None
+    return day_of(shown.start_datetime, shown.event.event_timezone)
+
+
 @dataclass
 class Going:
     # Events gone to on all their dates.

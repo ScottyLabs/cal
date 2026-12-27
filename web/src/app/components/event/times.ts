@@ -29,11 +29,15 @@ export const posterOf = (session: Session): PosterEvent => ({
   picture: session.picture,
 });
 
-/** "Moved from 5 PM", or with its day when that is another one. */
+/** "5 PM", or with its day when that is another one than that of `other`: "Fri, Jan 22, 5 PM". */
+export function momentOf(at: Date, other: Date, withTime: boolean) {
+  const day = formatDay(at) === formatDay(other) ? "" : formatDay(at);
+  return [day, withTime ? formatStart(at) : ""].filter(Boolean).join(", ");
+}
+
+/** "Moved from 5 PM" */
 export function movedFrom(session: Session) {
   if (!session.moved_from || endOf(session) < new Date()) return undefined;
-  const [before, start] = [new Date(session.moved_from), startOf(session)];
-  const time = hasHours(session) ? formatStart(before) : "";
-  const day = formatDay(before) === formatDay(start) ? "" : formatDay(before);
-  return `Moved from ${[day, time].filter(Boolean).join(", ")}`;
+  const before = new Date(session.moved_from);
+  return `Moved from ${momentOf(before, startOf(session), hasHours(session))}`;
 }

@@ -1,12 +1,14 @@
 "use client";
 
 import { useCalendar } from "~/context/CalendarContext";
+import { useUpdates } from "~/context/UpdatesContext";
 import { useNow } from "../../hooks/useNow";
 import { dayName, formatLongDay } from "../../utils/calendarUtils";
 import { fromKey } from "../../utils/days";
 import { LoadError, Skeleton } from "../ui/States";
 import { DatesOfDay } from "./AcademicDates";
 import DayList from "./DayList";
+import Updates from "./Updates";
 import { useWeek } from "./useWeek";
 
 /** Rows of a list that is on its way. */
@@ -24,8 +26,9 @@ export function RowsLoading() {
 export default function DayPanel() {
   const { day } = useCalendar();
   const { sessions, loading, failed, retry } = useWeek(day);
+  const { updates } = useUpdates();
   const now = useNow();
-  if (!day) return null;
+  if (!day || !updates) return null;
   const date = fromKey(day);
   const name = dayName(date, now);
   const longDay = formatLongDay(date);
@@ -35,6 +38,7 @@ export default function DayPanel() {
       aria-label="Day"
       className="relative no-scrollbar h-full overflow-y-auto px-5 pb-7 pt-[17px]"
     >
+      <Updates />
       <h2 className="title">{name}</h2>
       {/* "February 5" under "Friday" */}
       <p className="mb-3.5 mt-[3px] text-muted">{longDay.replace(`${name}, `, "")}</p>

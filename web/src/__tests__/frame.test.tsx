@@ -72,17 +72,14 @@ it("keeps the dialog of Google Calendar open when the window becomes a phone", a
   expect(screen.getByRole("dialog", { name: /Google Calendar/ })).toBeInTheDocument();
 });
 
-it("leads the people of a club to its page, with who waits for an answer", async () => {
+it("leads the people of a club to its page", async () => {
   vi.stubGlobal("innerWidth", 1280);
-  vi.mocked(api.get).mockImplementation((path) => {
-    const answers: Record<string, object[]> = {
-      "/me/organizations": [{ id: 4, name: "Origami Club", type: "CLUB" }],
-      "/claims": [{ id: 1, org_id: 4 }],
-    };
-    return Promise.resolve({ data: answers[path] ?? [] });
-  });
+  const clubs = [{ id: 4, name: "Origami Club", type: "CLUB" }];
+  vi.mocked(api.get).mockImplementation((path) =>
+    Promise.resolve({ data: path === "/me/organizations" ? clubs : [] }),
+  );
   await show("Page");
-  fireEvent.click(await screen.findByRole("button", { name: "Account, 1 to review" }));
-  const item = await screen.findByRole("menuitem", { name: /^Manage Origami Club.*1 to review/ });
+  fireEvent.click(await screen.findByRole("button", { name: "Account" }));
+  const item = await screen.findByRole("menuitem", { name: "Manage Origami Club" });
   expect(item).toHaveAttribute("href", "/clubs/4?open=manage-4");
 });

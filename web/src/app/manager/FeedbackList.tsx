@@ -1,9 +1,9 @@
 import { useState } from "react";
 import Button from "@components/ui/Button";
-import { useAccountReload } from "@components/frame/Account";
 import Part from "@components/host/Part";
 import Rows from "@components/manage/Rows";
 import { LoadError } from "@components/ui/States";
+import { useCalendar } from "~/context/CalendarContext";
 import { useToast } from "~/context/ToastContext";
 import { useResource } from "../hooks/useResource";
 import { finishFeedback, getFeedback } from "../utils/api/feedback";
@@ -27,14 +27,14 @@ export default function FeedbackList() {
   const { data, error, retry } = useResource(getFeedback, "");
   const [done, setDone] = useState<number[]>([]);
   const toast = useToast();
-  const reloadAccount = useAccountReload();
+  const { refresh } = useCalendar();
   const shown = data?.filter(({ id }) => !done.includes(id)) ?? [];
 
   const finish = async (id: number) => {
     setDone((prev) => [...prev, id]);
     try {
       await finishFeedback(id);
-      reloadAccount();
+      refresh();
     } catch (err) {
       console.error("Failed to finish the feedback:", err);
       setDone((prev) => prev.filter((other) => other !== id));
