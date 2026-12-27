@@ -1,9 +1,9 @@
 """Reads what others list about campus into the database.
 
-python -m scraper                            when each source was read last
+python -m scraper --status                   how each source is doing
 python -m scraper classes tutoring           read these now
 python -m scraper classes --dry-run          say what would change, and write nothing
-python -m scraper --due                      what the API does every hour
+python -m scraper --due                      what the API does every few minutes
 """
 
 import argparse
@@ -15,7 +15,8 @@ ENV = load_env()
 
 from app.sentry import init_sentry
 from app.services.db import get_session, init_db
-from scraper.jobs import JOBS, last_run, run, run_due
+from scraper.health import status
+from scraper.jobs import JOBS, run_all, run_due, try_out
 
 
 def main() -> None:
@@ -26,7 +27,9 @@ def main() -> None:
     )
     parser.add_argument("source", nargs="*", help=", ".join(JOBS))
     parser.add_argument("--dry-run", action="store_true")
-    parser.add_argument("--due", action="store_true")
+    what = parser.add_mutually_exclusive_group()
+    what.add_argument("--due", action="store_true")
+    what.add_argument("--status", action="store_true")
     args = parser.parse_args()
     if unknown := set(args.source) - JOBS.keys():
         parser.error(
@@ -40,15 +43,16 @@ def main() -> None:
     init_db()
     if args.due:
         run_due()
-    elif args.source:
-        for name in args.source:
-            run(JOBS[name], dry_run=args.dry_run)
+    elif args.source and not args.status:
+        jobs = [JOBS[name] for name in args.source]
+        if args.dry_run:
+            for job in jobs:
+                try_out(job)
+        else:
+            run_all(jobs, by_hand=True)
     else:
-        db = get_session()
-        for job in JOBS.values():
-            last = last_run(db, job)
-            print(f"{job.name:26}{f'{last:%Y-%m-%d %H:%M} UTC' if last else 'never'}")
-        db.close()
+        with get_session() as db:
+            print(status(db, JOBS.values()))
 
 
 if __name__ == "__main__":

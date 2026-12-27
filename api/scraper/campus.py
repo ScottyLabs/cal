@@ -4,11 +4,13 @@ import logging
 import re
 import time
 from collections import Counter
+from collections.abc import Iterator
 from datetime import date, datetime, timezone
+from itertools import islice
 from typing import Any
 
 import requests
-from sqlalchemy import delete, func, or_, select
+from sqlalchemy import delete, or_, select
 from sqlalchemy.orm import Session
 
 from app.models.models import AgentRun, Place, Walk
@@ -18,9 +20,10 @@ from scraper.web import fetch
 log = logging.getLogger(__name__)
 
 URL = "https://api.cmumaps.com"
-# Seconds before every question about a way, and for how many seconds one run asks. The next run goes on.
-PAUSE = 1
+# For how many seconds one run asks for walks. The next run goes on.
 ASK_FOR = 600
+# Walks that are saved at once.
+PORTION = 25
 
 # CMU Maps has none. The middle of each is from OpenStreetMap, and then comes the nearest point on a path that CMU Maps knows.
 OUTDOORS = {
@@ -57,21 +60,29 @@ _ROOM_NAME = re.compile(
 _NUMBER = re.compile(r"(LL|[A-FM]|\d)\d{2,4}[A-Z]{0,2}")
 
 
-def read(today: date) -> tuple[list[dict], list[dict]]:
-    """The places, and the walks there was time for."""
+def read(today: date) -> Iterator[tuple[list[dict], list[dict]]]:
+    """All places, first with the doors we know and then with those of today. Then the walks there is time for, in portions."""
     buildings = fetch(f"{URL}/buildings").json()
     # It has no list of rooms, but the code of a building finds all that are in it.
     search = {"query": ",".join(buildings), "n": 20000}
     places = parse(buildings, fetch(f"{URL}/search", params=search).json())
     with get_session() as db:
-        before = db.scalar(select(func.count()).select_from(Place)) or 0
+        doors = {
+            code: door for code, door in db.execute(select(Place.code, Place.door))
+        }
         asked = {(w.start, w.end): w.asked_at for w in db.scalars(select(Walk))}
-    if len(places) < before * 0.8:
-        raise RuntimeError(f"CMU Maps has {len(places)} places and had {before}")
-    for place in places:
-        if place["kind"] == "building":
-            place["door"] = find_door(place["code"])
-    return places, ask_walks(places, asked)
+    if len(places) < len(doors) * 0.8:
+        raise RuntimeError(f"CMU Maps has {len(places)} places and had {len(doors)}")
+    with_doors = [place for place in places if place["kind"] == "building"]
+    for place in with_doors:
+        place["door"] = doors.get(place["code"])
+    yield places, []
+    for place in with_doors:
+        place["door"] = find_door(place["code"])
+    yield places, []
+    walks = ask_walks(places, asked)
+    while portion := list(islice(walks, PORTION)):
+        yield [], portion
 
 
 def parse(buildings: dict[str, dict], found: list[dict]) -> list[dict]:
@@ -149,7 +160,6 @@ def _room(room: dict) -> dict[str, Any] | None:
 
 def find_way(start: str, end: str) -> dict | None:
     """The shortest one, or nothing if CMU Maps knows none."""
-    time.sleep(PAUSE)
     try:
         ways = fetch(f"{URL}/path/public", params={"start": start, "end": end}).json()
     except requests.HTTPError as error:
@@ -169,7 +179,9 @@ def find_door(code: str) -> str | None:
     return None
 
 
-def ask_walks(places: list[dict], asked: dict[tuple[str, str], datetime]) -> list[dict]:
+def ask_walks(
+    places: list[dict], asked: dict[tuple[str, str], datetime]
+) -> Iterator[dict]:
     """First the walks that were never asked for, from those between the buildings with the most rooms on, and then the oldest."""
     rooms = Counter(p["building"] for p in places if p["kind"] == "room")
     ends = {p["code"]: p["door"] for p in places if p["door"]}
@@ -179,35 +191,32 @@ def ask_walks(places: list[dict], asked: dict[tuple[str, str], datetime]) -> lis
     pairs.sort(key=lambda pair: asked.get(pair, never))
 
     stop = time.monotonic() + ASK_FOR
-    walks = []
     for start, end in pairs:
         if time.monotonic() > stop:
-            break
+            return
         try:
             way = find_way(ends[start] if start in OUTDOORS else start, ends[end])
         except requests.RequestException as error:
             log.warning("CMU Maps stopped answering: %s", error)
-            break
-        walks.append(
-            {
-                "start": start,
-                "end": end,
-                "meters": round(way["distance"]) if way else None,
-                "asked_at": datetime.now(timezone.utc),
-            }
-        )
-    log.info("Asked for %s of %s walks", len(walks), len(pairs))
-    return walks
+            return
+        yield {
+            "start": start,
+            "end": end,
+            "meters": round(way["distance"]) if way else None,
+            "asked_at": datetime.now(timezone.utc),
+        }
 
 
 def save(db: Session, run: AgentRun, found: tuple[list[dict], list[dict]]) -> None:
     places, walks = found
-    db.execute(delete(Place))
-    db.add_all(Place(**place) for place in places)
-    codes = [place["code"] for place in places if place["kind"] != "room"]
-    db.execute(
-        delete(Walk).where(or_(Walk.start.not_in(codes), Walk.end.not_in(codes)))
-    )
+    if places:
+        db.execute(delete(Place))
+        db.add_all(Place(**place) for place in places)
+        codes = [place["code"] for place in places if place["kind"] != "room"]
+        db.execute(
+            delete(Walk).where(or_(Walk.start.not_in(codes), Walk.end.not_in(codes)))
+        )
+        run.numbers = {"found": len(places)}
     for walk in walks:
         db.merge(Walk(**walk))
     db.flush()

@@ -15,6 +15,11 @@ TIMEZONES = {
 }
 
 
+def today() -> date:
+    """In Pittsburgh. The server is on UTC."""
+    return datetime.now(DEFAULT_TZ).date()
+
+
 def parse_day(value) -> date | None:
     """The date in "2027-01-31", or None for anything else."""
     try:

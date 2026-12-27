@@ -1,6 +1,6 @@
 # Scraper
 
-Reads what others list about campus and makes our database say the same. In production the API runs it every hour (`app/services/scraping.py`), and each source is read once a day, `campus` and `course-info` once a week.
+Reads what others list about campus and makes our database say the same. In production the API looks every ten minutes what is due (`app/services/scraping.py`). Each source is read once a day, `campus` and `course-info` once a week.
 
 | Source | What | From |
 | -- | -- | -- |
@@ -17,19 +17,23 @@ Reads what others list about campus and makes our database say the same. In prod
 Run it from `api/`, with `SUPABASE_DB_URL` set:
 
 ```
-uv run python -m scraper                      # when each source was read last
+uv run python -m scraper --status             # how each source is doing
 uv run python -m scraper classes --dry-run    # what would change
 uv run python -m scraper classes              # change it
 ```
 
 ## How it works
 
-- `jobs.py` is the list of sources. Each has a `read`, which asks the site and never writes to the database, and a `save`, which never touches the site.
+- `jobs.py` is the list of sources and runs them. Each has a `read`, which asks the site and never writes to the database, and a `save`, which never touches the site.
 - `app/services/save_events.py` is the only code that writes events from elsewhere, linked calendars too. `sync()` compares what is listed with what is stored and writes only what differs. An event that changes keeps its row, and so who goes there.
-- A run saves all of a source or nothing. When a page is missing, for another semester or not as expected, `read` raises, everything stays as it was, and it is tried again an hour later. Sentry gets the error.
+- A run saves all of a source or nothing. When a page is missing, for another semester or not as expected, `read` raises, everything stays as it was, and it is tried again an hour later. Sentry gets the error, but for a site that is only away.
+- Jobs run side by side. `fetch()` in `web.py` asks each site for one page at a time, with a second between them, and only one job saves at a time. A job may ask for 20 minutes.
+- Every page is kept in `scrape_pages` as soon as it is there. A deploy can stop a run at any time: three minutes later its claim in `agent_runs` ends, and the next run reads the pages it has from there and asks for the rest.
+- If no page of a source has changed, nothing is parsed or saved. Once a week, and after a change in this folder or in `app/services`, it is done anyway.
+- `agent_runs` has what each run found and how long it took. `health.py` reports a source that gives less than half of what it gave before, or was not read for three times its interval.
 - If many events are missing at once, the list is taken for incomplete and none are deleted.
 - What a manager edited is left alone.
-- `campus` asks for one walk at a time, for ten minutes each week, first those we do not have and then the oldest. The doors that `web/src/app/utils/buildings.ts` lists are found the same way.
+- `campus` saves the places first. Then it asks for walks for ten minutes each week, first those we do not have and then the oldest, and saves them in portions: its `read` yields them. The doors that `web/src/app/utils/buildings.ts` lists are found the same way.
 - `final-exams` reads the text of a PDF that people make by hand. It does nothing while the PDF only says when the schedule will be posted, or has a semester that is not in `CALENDARS`. It refuses one of which it cannot read more than 1 in 50 lines, or cannot find the sections of more than 1 in 10. The sections of an exam are in the title of its event, see `schedule_sections.py`.
 
 To add a source, write a file with `read` and `save` and add it to `JOBS`.
