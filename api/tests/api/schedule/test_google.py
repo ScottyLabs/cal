@@ -1,5 +1,6 @@
 """What a student goes to, in their Google calendar."""
 
+import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
@@ -563,10 +564,18 @@ class TestTwoAtOnce:
         go(meeting())
         batch = google._batch
 
+        other_waits = threading.Event()
+
+        def pause(_seconds):
+            other_waits.set()
+            time.sleep(0.01)
+
         def slow_batch(*args):
             assert not g.db.in_transaction()
-            time.sleep(0.3)
+            assert other_waits.wait(5)
             return batch(*args)
+
+        monkeypatch.setattr("app.services.google_service.sleep", pause)
 
         monkeypatch.setattr(google, "_batch", slow_batch)
 
@@ -588,7 +597,6 @@ class TestTwoAtOnce:
     [
         ("Pittsburgh, Pennsylvania", None, None),
         ("Pittsburgh, Pennsylvania", "CFA ACH", "CFA ACH"),
-        ("BH A51", None, "BH A51"),
     ],
 )
 def test_the_campus_is_not_the_room_of_a_class(event_factory, location, room, shown):

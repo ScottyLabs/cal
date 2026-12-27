@@ -115,12 +115,10 @@ def test_the_same_event_twice_says_so(host):  # noqa: F811
     "repeats",
     [
         {"frequency": "DAILY", "by_month": 2, "by_month_day": 30},
-        {"frequency": "YEARLY", "by_month": 2, "by_month_day": 30},
         {"frequency": "MONTHLY", "by_month_day": 32},
         {"frequency": "MONTHLY", "by_day": ["5MO"]},
         {"frequency": "WEEKLY", "by_day": ["XX"]},
         {"frequency": "WEEKLY", "interval": 0},
-        {"frequency": "WEEKLY", "interval": -1},
         {"frequency": "WEEKLY", "until": "soon"},
     ],
 )

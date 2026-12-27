@@ -115,38 +115,40 @@ def test_every_route_but_the_public_ones_needs_a_token(auth_app, client):
     assert open_to_all == PUBLIC
 
 
-@pytest.mark.parametrize("method, path, body", PRIVILEGED_ROUTES)
-def test_user_without_a_role_gets_403(client, world, db, bearer, method, path, body):
+def _answers(client, world, routes, headers):
+    return {
+        (method, path): _call(client, world, method, path, body, headers).status_code
+        for method, path, body in routes
+    }
+
+
+def test_user_without_a_role_gets_403(client, world, db, bearer):
+    db.get(Event, world["ev1"]).guest_list = True
+    db.commit()
     before = _snapshot(db)
-    resp = _call(client, world, method, path, body, headers=bearer(**ALICE))
-    assert resp.status_code == 403, (path, resp.status_code, resp.get_json())
+    answers = _answers(client, world, PRIVILEGED_ROUTES, bearer(**ALICE))
+    assert answers == dict.fromkeys(answers, 403)
     assert _snapshot(db) == before
 
 
 # --- Org admins act on their own org only -------------------------------------
 
 
-@pytest.mark.parametrize(
-    "method, path, body",
-    [
-        ("DELETE", "/api/events/{ev2}", None),
-        ("PATCH", "/api/events/{ev2}", {"title": "x"}),
-        ("POST", "/api/organizations/{org2}/categories", {"name": "x"}),
-        ("DELETE", "/api/organizations/{org2}", None),
-        ("PATCH", "/api/organizations/{org2}/calendars/{cs2}", {"active": False}),
-        ("GET", "/api/organizations/{org2}/calendars", None),
-        ("POST", "/api/organizations/{org2}/people", {"emails": [ALICE["email"]]}),
-        # An org1 calendar addressed through org2's path.
-        ("DELETE", "/api/organizations/{org2}/calendars/{cs1}", None),
-        ("POST", "/api/events", {"org_id": "{org2}", "category_id": "{cat2}"}),
-    ],
-)
-def test_org_admin_cannot_reach_other_orgs(
-    client, world, db, bearer, method, path, body
-):
+def test_org_admin_cannot_reach_other_orgs(client, world, db, bearer):
+    """The same requests to the other club. Its calendar is not one that Bob can name."""
     before = _snapshot(db)
-    resp = _call(client, world, method, path, body, headers=bearer(**BOB))
-    assert resp.status_code in (403, 404), (path, resp.status_code)
+    others = {
+        "org1": world["org2"],
+        "cat1": world["cat2"],
+        "ev1": world["ev2"],
+        "cs1": world["cs2"],
+    }
+    headers = bearer(**BOB)
+    answers = _answers(client, {**world, **others}, PRIVILEGED_ROUTES, headers)
+    assert answers == dict.fromkeys(answers, 403)
+    # An org1 calendar addressed through org2's path.
+    path = "/api/organizations/{org2}/calendars/{cs1}"
+    assert _call(client, world, "DELETE", path, None, headers).status_code == 404
     assert _snapshot(db) == before
 
 

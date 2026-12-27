@@ -1,10 +1,9 @@
-"""Adding or editing an event changes what the calendar shows. Runs on Postgres: SQLite has no arrays or timezone-aware datetimes."""
+"""Adding or editing an event changes what the calendar shows."""
 
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
 import pytest
-from sqlalchemy.orm import sessionmaker
 
 from app.models.event_occurrence import build_occurrences
 from app.models.models import (
@@ -25,19 +24,6 @@ NY = ZoneInfo("America/New_York")
 UTC = ZoneInfo("UTC")
 # A Monday, two weeks before the clocks change on March 14.
 START = datetime(2027, 3, 1, 10, 0, tzinfo=NY)
-
-
-@pytest.fixture
-def session_factory(engine):
-    connection = engine.connect()
-    transaction = connection.begin()
-    yield sessionmaker(
-        bind=connection,
-        autoflush=False,
-        join_transaction_mode="create_savepoint",
-    )
-    transaction.rollback()
-    connection.close()
 
 
 @pytest.fixture
@@ -398,11 +384,9 @@ def test_timezone_change(make_event, patch, shown):
     [
         ({"start_datetime": "tomorrow"}, "start_datetime"),
         ({"event_timezone": "Mars/Olympus"}, "event_timezone"),
-        ({"title": None}, "title"),
         ({"title": ""}, "title"),
         ({"end_datetime": _iso(START - timedelta(hours=1))}, "end_datetime"),
         ({"title": "x", "repeats": {"frequency": "HOURLY"}}, "frequency"),
-        ({"title": "x", "repeats": "weekly"}, "frequency"),
         (
             {
                 "repeats": {

@@ -1,7 +1,6 @@
-"""What the manager page relies on. Against Postgres, for its cascades and array columns."""
+"""What the manager page relies on."""
 
 import pytest
-from sqlalchemy.orm import sessionmaker
 
 from app.models.models import Admin, CalendarSource, Event
 from app.services.calendar_sync import (
@@ -24,15 +23,6 @@ DTSTART:20270114T230000Z
 DTEND:20270115T000000Z
 SUMMARY:{uid}
 END:VEVENT"""
-
-
-@pytest.fixture
-def session_factory(engine):
-    connection = engine.connect()
-    transaction = connection.begin()
-    yield sessionmaker(bind=connection, join_transaction_mode="create_savepoint")
-    transaction.rollback()
-    connection.close()
 
 
 def _person(world, user):

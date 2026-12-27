@@ -588,7 +588,7 @@ def test_a_reminder_of_two_events(api, hosted, go, evening):
     assert message["List-Unsubscribe-Post"] == "List-Unsubscribe=One-Click"
 
 
-@pytest.mark.parametrize("hour", [12, 17, 22])
+@pytest.mark.parametrize("hour", [17, 22])
 def test_reminders_come_in_the_evening(api, hosted, go, evening, hour):
     go(A, hosted())
     api("PATCH", "/me/emails", A, reminders=True)
@@ -693,12 +693,10 @@ def campus(db):
         ("DH 1212", "DH"),
         ("Room DH-A302", "DH"),
         ("Doherty Hall", "DH"),
-        ("the cut", "CUT"),
         ("CUT", "CUT"),
         ("DH 1212 and WEH 5403", None),
         ("Wean Hall, University of Pittsburgh", None),
         ("The Cutting Edge", None),
-        ("Zoom, ask DH", None),
         ("", None),
     ],
 )

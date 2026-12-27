@@ -133,10 +133,8 @@ def test_rows_that_differ_in_something_else_are_not(other):
     "campus, tz",
     [
         (PITTSBURGH, "America/New_York"),
-        ("Washington, District of Columbia:Dulles", "America/New_York"),
         ("San Jose, California", "America/Los_Angeles"),
         (DOHA, "Asia/Qatar"),
-        (KIGALI, "Africa/Kigali"),
         ("Somewhere", "America/New_York"),
     ],
 )

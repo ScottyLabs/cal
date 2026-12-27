@@ -12,7 +12,7 @@ from app.services.public_page import TooLarge, TooSlow, Unreachable, get_public
 @pytest.mark.parametrize(
     "url",
     [
-        "http://127.0.0.1:8080/a.ics",
+        "http://127.0.0.1/a.ics",
         "http://[::1]/a.ics",
         "http://10.0.0.5/a.ics",
         "http://1.1.1.1:22/",
@@ -53,7 +53,7 @@ def site(monkeypatch):
             pass
 
     server = HTTPServer(("127.0.0.1", 0), Handler)
-    threading.Thread(target=server.serve_forever, daemon=True).start()
+    threading.Thread(target=server.serve_forever, args=(0.01,), daemon=True).start()
     real = public_page._address_of
     monkeypatch.setattr(
         public_page,
@@ -104,7 +104,7 @@ def test_it_stops_at_its_limits(site, monkeypatch):
 def test_a_site_that_sends_a_byte_at_a_time(site, monkeypatch):
     pages, _, url = site
     pages["/drip"] = (200, {}, [b"x"] * 60)
-    monkeypatch.setattr(public_page, "PATIENCE", 0.3)
+    monkeypatch.setattr(public_page, "PATIENCE", 0.1)
     began = time.monotonic()
     with pytest.raises(TooSlow):
         get_public(f"{url}/drip")

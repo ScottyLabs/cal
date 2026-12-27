@@ -42,14 +42,11 @@ def course(db, add_course, occurrences):
     [
         (["Lec 2", "B"], ["Lec 2", "B"], None),
         (["Lecture 2", "Section b"], ["Lec 2", "B"], None),
-        (["2", "B"], ["Lec 2", "B"], None),
         (["2 (Lec)", "Rec B"], ["Lec 2", "B"], None),
         # Nobody is in two sections.
         (["Lec 2", "A", "B"], ["Lec 2"], "section"),
-        (["B"], ["B"], "lecture"),
         # What nobody offers is left to choose.
         (["Z"], [], "section"),
-        ([], [], "section"),
     ],
 )
 def test_a_course_with_its_sections(

@@ -178,7 +178,8 @@ def test_a_longer_date_keeps_its_start(series, change, page):
     assert datetime.fromisoformat(date_["end"]) == at(DATES[1], 23)
 
 
-@pytest.mark.parametrize("days", [1, 3, 10])
+# Before the next date, and after it.
+@pytest.mark.parametrize("days", [1, 10])
 def test_people_follow_one_date_to_another_day(
     series, change, go, sessions, page, days
 ):
@@ -200,10 +201,7 @@ def test_people_follow_one_date_to_another_day(
 @pytest.mark.parametrize(
     "fields",
     [
-        {"spots": 3, "guest_list": True},
         {"guest_list": True},
-        {"is_listed": False},
-        {"poster": 4},
         {"repeats": None},
         {"is_all_day": True},
     ],

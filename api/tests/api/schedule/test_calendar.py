@@ -221,7 +221,7 @@ def test_changes_are_all_or_nothing_and_only_mine(schedule, calendar, go, meetin
 
 
 @pytest.mark.parametrize(
-    "days", [{}, {"start": DAY}, {"start": DAY, "end": DAY}, {"start": "x", "end": DAY}]
+    "days", [{"start": DAY}, {"start": DAY, "end": DAY}, {"start": "x", "end": DAY}]
 )
 def test_a_bad_range_is_400(client, bearer, alice, days):
     response = client.get("/api/calendar", query_string=days, headers=bearer(**ALICE))

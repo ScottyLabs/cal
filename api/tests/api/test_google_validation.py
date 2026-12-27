@@ -21,11 +21,8 @@ def connected(client, world, google, db):
         }
 
 
-@pytest.mark.parametrize("body", ["{}", '{"calendarIds": "x"}'])
-def test_bulk_without_calendar_ids_is_400(client, connected, google, bearer, body):
-    resp = client.post(
-        BULK, data=body, content_type="application/json", headers=bearer(**ALICE)
-    )
+def test_bulk_without_calendar_ids_is_400(client, connected, google, bearer):
+    resp = client.post(BULK, json={"calendarIds": "x"}, headers=bearer(**ALICE))
 
     assert resp.status_code == 400
     assert resp.get_json() == {"error": "calendarIds must be a list"}

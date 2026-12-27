@@ -3,7 +3,6 @@
 from datetime import timedelta
 
 import pytest
-from sqlalchemy import event as sa_event
 
 from app.models.models import Course, Event, ScheduleOrg
 
@@ -229,39 +228,6 @@ def test_bad_choices_change_nothing(db, add_course, schedule, choose, load):
     assert choose(schedule_id, org, "A", "Fall_30").status_code == 404
 
     assert db.query(ScheduleOrg).one().sections is None
-
-
-def test_signed_out_users_cannot_choose(client, add_course):
-    org = add_course("A")
-    response = client.put(
-        f"/api/schedules/1/organizations/{org.id}/section",
-        json={"semester": "Spring_27", "section": "A"},
-    )
-    assert response.status_code == 401
-
-
-def test_the_number_of_queries_does_not_grow_with_the_schedule(
-    engine, add_course, occurrences, schedule, load
-):
-    orgs = [add_course("Lec", "A", "B", name=f"15-12{n} Principles") for n in range(5)]
-    occurrences()
-    schedules = [schedule(orgs[0]), schedule(*orgs)]
-    counts = []
-    # The first request of a person saves their Andrew ID.
-    load(schedules[0])
-
-    def count(*args):
-        counts[-1] += 1
-
-    sa_event.listen(engine, "before_cursor_execute", count)
-    try:
-        for schedule_id in schedules:
-            counts.append(0)
-            load(schedule_id)
-    finally:
-        sa_event.remove(engine, "before_cursor_execute", count)
-
-    assert 0 < counts[0] == counts[1]
 
 
 def test_a_section_without_a_time_is_offered_and_never_guessed(

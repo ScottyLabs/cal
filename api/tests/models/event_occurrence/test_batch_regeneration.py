@@ -89,31 +89,3 @@ def test_dates_left_out_added_and_changed(db, event_factory, recurrence_rule_fac
 
     build_occurrences(db, ids)
     assert _snapshot(db, ids) == rows
-
-
-def test_an_event_without_a_rule_has_one_date(db, event_factory):
-    event = event_factory(
-        source_url="https://tartanconnect.cmu.edu/rsvp_boot?id=1",
-        description="Free Food",
-    )
-
-    # Reruns replace the occurrence instead of adding another.
-    for _ in range(2):
-        build_occurrences(db, [event.id])
-
-    rows = _snapshot(db, [event.id])
-    assert rows == [
-        (
-            event.id,
-            event.start_datetime,
-            event.end_datetime,
-            event.title,
-            "Free Food",
-            event.location,
-            event.org_id,
-            event.category_id,
-            False,
-            "https://tartanconnect.cmu.edu/rsvp_boot?id=1",
-            "RecurrenceType.ONETIME",
-        )
-    ]

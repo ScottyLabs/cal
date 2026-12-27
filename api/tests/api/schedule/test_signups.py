@@ -3,12 +3,12 @@
 # ruff: noqa: F401, F811
 
 import re
-import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 
 import pytest
 from icalendar import Calendar
+from sqlalchemy import text
 from sqlalchemy.orm import sessionmaker
 
 from app.models.free_times import _going
@@ -427,7 +427,7 @@ class TestTwoAtOnce:
             session.commit()
 
     def test_who_is_told_that_they_are_in_stays_in(
-        self, auth_app, bearer, hosted, go, page, line, db
+        self, auth_app, engine, bearer, hosted, go, line, db
     ):
         event_id = hosted(guest_list=True, spots=1)
         for user in (A, B):
@@ -444,8 +444,13 @@ class TestTwoAtOnce:
         db.get(Event, event_id, with_for_update={"read": True})
         with ThreadPoolExecutor(1) as pool:
             answer = pool.submit(ask)
-            time.sleep(0.5)
-            assert not answer.done()
+            waits = text(
+                "SELECT count(*) FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND datname = current_database()"
+            )
+            with engine.connect() as other:
+                while not other.scalar(waits):
+                    assert not answer.done()
+                    other.rollback()
             now = datetime.now(timezone.utc)
             db.add(UserSavedEvent(user_id=b, event_id=event_id, saved_at=now))
             db.commit()

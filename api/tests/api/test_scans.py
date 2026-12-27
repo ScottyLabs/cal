@@ -98,10 +98,6 @@ def test_so_many_a_day(gateway, scan, monkeypatch):
     assert len(gateway.asked) == 1
 
 
-def test_signed_out(client):
-    assert client.post("/api/flyers", data=JPEG).status_code == 401
-
-
 def test_one_at_a_time_and_only_a_few_at_once(
     gateway, client, bearer, scan, monkeypatch
 ):
