@@ -55,6 +55,7 @@ def test_nobody_gets_a_room_without_signing_in(app, client, db, course, bearer):
                 "feeds.get_feed",
                 "events.get_picture",
                 "emails.unsubscribe",
+                "plans.get_plan",
             )
             expected = 404 if by_link else 401
             assert response.status_code == expected, rule.rule

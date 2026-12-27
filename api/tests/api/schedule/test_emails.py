@@ -787,6 +787,20 @@ def test_one_of_each(
     db.commit()
     keep("reminder-two", messages=evening())
 
+    when = {
+        "first_day": SOON.isoformat(),
+        "last_day": SOON.isoformat(),
+        "day_start": 540,
+        "day_end": 1320,
+        "minutes": 60,
+    }
+    asked = {"title": "15-440 project", "location": "GHC 4401", **when}
+    plan = api("POST", "/plans", BOB, event_timezone="America/New_York", **asked)
+    link = f"/plans/{plan.get_json()['token']}"
+    assert api("PUT", f"{link}/answer", A, busy={}).status_code == 204
+    api("POST", f"{link}/event", BOB, start=at(SOON, 16).isoformat())
+    keep("time", messages=post())
+
     claims = [
         ask(A, org_id=world["org1"], note="I'm the new treasurer"),
         ask(A, org_id=world["org2"], note="I'm the president"),

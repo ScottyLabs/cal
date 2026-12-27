@@ -14,6 +14,7 @@ import {
   scanFlyer,
   updateEvent,
 } from "../app/utils/api/events";
+import { createPlan, fetchPlans } from "../app/utils/api/plans";
 import { getFreeTimes } from "../app/utils/api/organizations";
 import { getMyCategories } from "../app/utils/api/users";
 import toJpeg, { toPoster } from "../app/utils/toJpeg";
@@ -25,6 +26,7 @@ import Providers from "../app/components/frame/Providers";
 vi.hoisted(() => (process.env.TZ = "America/New_York"));
 vi.mock("../app/utils/api/calendar");
 vi.mock("../app/utils/api/events");
+vi.mock("../app/utils/api/plans");
 vi.mock("../app/utils/api/users");
 vi.mock("../app/utils/toJpeg");
 vi.mock("../app/utils/api/organizations", async (importOriginal) => ({
@@ -156,6 +158,7 @@ beforeEach(() => {
   vi.spyOn(console, "error").mockImplementation(() => undefined);
   vi.mocked(fetchSessions).mockResolvedValue([]);
   vi.mocked(getMyCategories).mockResolvedValue([]);
+  vi.mocked(fetchPlans).mockResolvedValue([]);
   vi.mocked(createEvent).mockResolvedValue({ event_id: 7 });
   vi.mocked(updateEvent).mockResolvedValue(gbm);
   vi.mocked(getFreeTimes).mockResolvedValue(undefined);
@@ -1007,6 +1010,35 @@ it("leads to where rooms are booked, until there is a location", async () => {
   expect(book).toHaveAttribute("href", "https://25live.collegenet.com/pro/cmu#!/home/event/form");
   type("Location", "Rangos 1");
   expect(book).not.toBeInTheDocument();
+});
+
+it("can ask people when they are free, in place of a time", async () => {
+  vi.mocked(createPlan).mockResolvedValue({ token: "abc" });
+  await open("Host");
+  type("Event name", "15-440 project");
+  click("Find a time");
+  expect(screen.getByTestId("block")).toBeEmptyDOMElement();
+  type("First day", "2027-01-19");
+  type("Last day", "2027-02-19");
+  click("Create link");
+  expect(screen.getByRole("alert")).toHaveTextContent("Choose 14 days at most.");
+  type("Last day", "2027-01-23");
+  click("1.5 hours");
+  click("Create link");
+
+  await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/events/find/abc"));
+  expect(createPlan).toHaveBeenCalledWith({
+    title: "15-440 project",
+    description: "",
+    location: "",
+    event_timezone: "America/New_York",
+    minutes: 90,
+    first_day: "2027-01-19",
+    last_day: "2027-01-23",
+    day_start: 9 * 60,
+    day_end: 22 * 60,
+  });
+  expect(createEvent).not.toHaveBeenCalled();
 });
 
 describe("when followers are free", () => {

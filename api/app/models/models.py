@@ -1137,6 +1137,83 @@ class Cancellation(Base):
     message: Mapped[Optional[str]] = mapped_column(Text)
 
 
+class Plan(Base):
+    """An event that has no time yet. Whoever has its link says when they are free."""
+
+    __tablename__ = "plans"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["user_id"], ["users.id"], ondelete="CASCADE", name="plans_user_id_fkey"
+        ),
+        ForeignKeyConstraint(
+            ["category_id"],
+            ["categories.id"],
+            ondelete="CASCADE",
+            name="plans_category_id_fkey",
+        ),
+        UniqueConstraint("token", name="plans_token_key"),
+        Index("plans_user_id_idx", "user_id"),
+        Index("plans_category_id_idx", "category_id"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
+    # In its link, which is all that anyone needs to see it.
+    token: Mapped[str] = mapped_column(Text)
+    # Who made it, and chooses the time.
+    user_id: Mapped[int] = mapped_column(BigInteger)
+    # Of the club or course that will hold the event. Without one, whoever made it does.
+    category_id: Mapped[Optional[int]] = mapped_column(BigInteger)
+    title: Mapped[str] = mapped_column(Text)
+    location: Mapped[str] = mapped_column(Text)
+    description: Mapped[str] = mapped_column(Text)
+    poster: Mapped[Optional[int]] = mapped_column(SmallInteger)
+    # How long the event will be.
+    minutes: Mapped[int] = mapped_column(SmallInteger)
+    # The days and hours that are asked about, on the clock of `event_timezone`. The hours are in minutes from midnight.
+    first_day: Mapped[datetime.date] = mapped_column(Date)
+    last_day: Mapped[datetime.date] = mapped_column(Date)
+    day_start: Mapped[int] = mapped_column(SmallInteger)
+    day_end: Mapped[int] = mapped_column(SmallInteger)
+    event_timezone: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime.datetime] = mapped_column(
+        DateTime(True), server_default=text("now()")
+    )
+    # When days or hours were last added, about which earlier answers say nothing.
+    widened_at: Mapped[datetime.datetime] = mapped_column(
+        DateTime(True), server_default=text("now()")
+    )
+    # What it became. That can be deleted since, and its page says so.
+    event_id: Mapped[Optional[int]] = mapped_column(BigInteger)
+
+
+class PlanAnswer(Base):
+    __tablename__ = "plan_answers"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["plan_id"],
+            ["plans.id"],
+            ondelete="CASCADE",
+            name="plan_answers_plan_id_fkey",
+        ),
+        ForeignKeyConstraint(
+            ["user_id"],
+            ["users.id"],
+            ondelete="CASCADE",
+            name="plan_answers_user_id_fkey",
+        ),
+        PrimaryKeyConstraint("plan_id", "user_id", name="plan_answers_pkey"),
+        Index("plan_answers_user_id_idx", "user_id"),
+    )
+
+    plan_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    user_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    # Only what they marked: {"2027-01-19": [[540, 660]]}, in minutes from midnight. Their classes and events are read from their schedule each time.
+    busy: Mapped[dict] = mapped_column(JSONB)
+    answered_at: Mapped[datetime.datetime] = mapped_column(
+        DateTime(True), server_default=text("now()")
+    )
+
+
 class Claim(Base):
     """Someone asks to run a host. Without an org_id the host is not here yet, and approving creates it."""
 

@@ -36,6 +36,10 @@ export default function PrivacyPage() {
         </p>
         <p>If you host an event under your own name, anyone can see your name on it.</p>
         <p>
+          If you share when you're free to find a time, people with that link see your name and
+          those times, but not your classes or events.
+        </p>
+        <p>
           Clubs can see when their followers are free, as rounded numbers and only with 10 or more
           followers.
         </p>
@@ -43,15 +47,17 @@ export default function PrivacyPage() {
       <Part title="Google Calendar">
         <p>
           If you connect Google Calendar, we add a CMU Cal calendar to your account and keep it up
-          to date. Events from your other calendars are only shown to you and never stored. You can
-          disconnect at any time from the account menu.
+          to date. Events from your other calendars are only shown to you and never stored. If you
+          add them when you share when you're free, we store when you're busy, but not what the
+          events are. You can disconnect at any time from the account menu.
         </p>
       </Part>
       <Part title="Email">
         <p>
           We email you when you sign up for an event, when an event you're going to changes or is
-          canceled, and when its hosts write to their guests. Hosts also get the number of people
-          coming, and can turn that off. Reminders are off until you turn them on.
+          canceled, when its hosts write to their guests, and when a time is chosen that you
+          answered for. Hosts also get the number of people coming, and can turn that off. Reminders
+          are off until you turn them on.
         </p>
       </Part>
       <Part title="Files you upload">

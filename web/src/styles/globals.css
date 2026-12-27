@@ -132,6 +132,44 @@
     display: none;
   }
 
+  /* An event that has no time yet: its days, and beside them what to do. On a phone and beside someone's setup, one below the other. */
+  .plan {
+    @apply flex min-h-full flex-col gap-x-[30px] px-[18px] pb-8 pt-5 md:px-[30px] md:pb-6 md:pt-6;
+  }
+
+  .plan-head {
+    @apply mb-6 max-md:mb-4;
+  }
+
+  .plan-days {
+    @apply min-w-0 flex-1;
+  }
+
+  .plan-aside {
+    @apply flex-shrink-0 max-lg:mt-5;
+  }
+
+  @screen lg {
+    .plan {
+      @apply grid h-full pr-0;
+      grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) auto;
+    }
+
+    .plan > * {
+      grid-column: 1;
+    }
+
+    /* In a low window only the hours scroll. */
+    .plan-days {
+      @apply min-h-0;
+    }
+
+    .plan > .plan-aside {
+      grid-area: 1 / 2 / 3;
+      @apply relative -my-6 w-[330px] overflow-y-auto border-l border-line px-5 py-5;
+    }
+  }
+
   .toast {
     animation: toast 0.25s cubic-bezier(0.2, 0.8, 0.2, 1);
   }

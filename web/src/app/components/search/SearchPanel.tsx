@@ -1,20 +1,36 @@
 "use client";
 
-import { type KeyboardEvent, useEffect, useId, useMemo, useRef, useState } from "react";
+import {
+  type KeyboardEvent,
+  type MouseEvent,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useAuth } from "~/context/AuthContext";
 import { useSchedule } from "~/context/ScheduleContext";
 import { useOpen } from "../../hooks/useOpen";
+import { useResource } from "../../hooks/useResource";
 import { search } from "../../utils/api/search";
-import { pathOf } from "../../utils/open";
+import { fetchPlans, type OpenPlan } from "../../utils/api/plans";
+import { leave } from "../../utils/leaving";
 import HostMark, { CourseNumber } from "../host/HostMark";
 import OpenLink from "../OpenLink";
+import Icon from "../ui/Icon";
 import { LoadError } from "../ui/States";
-import { closeOptions, foundOptions, type Option, ownOptions } from "./options";
+import { closeOptions, foundOptions, type Option, ownOptions, pageOf, withPlans } from "./options";
+
+const none = () => Promise.resolve<OpenPlan[]>([]);
 
 export const LABEL = "Search courses, clubs and events";
 
-/** The search box and what it finds. Until something is typed, the person's own courses and clubs. */
+/** The search box and what it finds. Until something is typed, the person's own courses and clubs, and what they still have to find a time for. */
 export default function SearchPanel({ onClose }: { onClose: () => void }) {
+  const { isSignedIn } = useAuth();
   const { courses, clubs } = useSchedule();
   const [term, setTerm] = useState("");
   const [attempt, setAttempt] = useState(0);
@@ -30,16 +46,20 @@ export default function SearchPanel({ onClose }: { onClose: () => void }) {
   const id = useId();
 
   const query = term.trim();
-  const own = useMemo(() => ownOptions(courses, clubs), [courses, clubs]);
-  const options = found?.options ?? own;
+  const { data: plans } = useResource(isSignedIn ? fetchPlans : none, "");
+  const own = useMemo(() => ownOptions(courses, clubs, plans ?? []), [courses, clubs, plans]);
+  const options = useMemo(
+    () => (found ? withPlans(found.options, plans ?? [], found.term) : own),
+    [found, plans, own],
+  );
   const isAnswered = query === (found?.term ?? "");
   const failed = query !== "" && failedTerm === query;
   const optionId = (index: number) => `${id}-${index}`;
 
-  const choose = ({ to }: Option, wide: boolean) => {
+  const choose = (option: Option, wide: boolean) => {
     onClose();
-    if (wide) router.push(pathOf(to)!);
-    else show(to);
+    if ("to" in option && !wide) show(option.to);
+    else leave(() => router.push(pageOf(option)));
   };
 
   useEffect(() => {
@@ -134,38 +154,52 @@ export default function SearchPanel({ onClose }: { onClose: () => void }) {
           aria-label={found ? "Results" : "Your courses and clubs"}
           className="relative max-h-[min(560px,76vh)] overflow-y-auto p-1.5 empty:hidden"
         >
-          {options.map(({ to, host, title, note }, index) => (
-            <OpenLink
-              key={`${to.kind} ${pathOf(to)}`}
-              to={to}
-              id={optionId(index)}
-              role="option"
-              tabIndex={-1}
-              aria-selected={index === active}
-              onMouseMove={() => setActive(index)}
-              onClick={(e) => {
+          {options.map((option, index) => {
+            const { title, note } = option;
+            const line = {
+              id: optionId(index),
+              role: "option",
+              tabIndex: -1,
+              "aria-selected": index === active,
+              onMouseMove: () => setActive(index),
+              onClick: (e: MouseEvent) => {
                 // The page then opens in a new tab, and the search stays for the next one.
                 if (!e.metaKey && !e.ctrlKey) onClose();
-              }}
-              className="flex items-center gap-3 rounded-control px-3.5 py-2 aria-selected:bg-fill-strong"
-            >
-              {to.kind !== "course" && <HostMark {...host} size={24} />}
-              <span className="min-w-0 truncate font-medium">
-                {to.kind === "course" && (
-                  <>
-                    <CourseNumber id={host.id} number={to.number} size={16} />
-                    {"\u2002"}
-                  </>
-                )}
-                {title}
-                {to.kind === "event" && <span className="sr-only">, {host.name}</span>}
-              </span>
-              <span className="ml-auto flex-shrink-0 text-muted">{note}</span>
-            </OpenLink>
-          ))}
+              },
+              className:
+                "flex items-center gap-3 rounded-control px-3.5 py-2 aria-selected:bg-fill-strong",
+            };
+            const end = <span className="ml-auto flex-shrink-0 text-muted">{note}</span>;
+            if (!("to" in option)) {
+              return (
+                <Link key={option.path} href={option.path} {...line}>
+                  <Icon name="clock" className="mx-1 text-faint" />
+                  <span className="min-w-0 truncate font-medium">{title}</span>
+                  {end}
+                </Link>
+              );
+            }
+            const { to, host } = option;
+            return (
+              <OpenLink key={`${to.kind} ${pageOf(option)}`} to={to} {...line}>
+                {to.kind !== "course" && <HostMark {...host} size={24} />}
+                <span className="min-w-0 truncate font-medium">
+                  {to.kind === "course" && (
+                    <>
+                      <CourseNumber id={host.id} number={to.number} size={16} />
+                      {"\u2002"}
+                    </>
+                  )}
+                  {title}
+                  {to.kind === "event" && <span className="sr-only">, {host.name}</span>}
+                </span>
+                {end}
+              </OpenLink>
+            );
+          })}
         </div>
       )}
-      {!failed && found?.options.length === 0 && (
+      {!failed && found && options.length === 0 && (
         <p role="status" className="px-5 py-5 text-muted">
           No results
         </p>

@@ -33,6 +33,7 @@ PUBLIC = {
     "/api/organizations/<int:org_id>/summary",
     "/api/pictures/<int:event_id>/<picture>",
     "/api/places",
+    "/api/plans/<token>",
     "/api/search",
     "/api/walks",
 }

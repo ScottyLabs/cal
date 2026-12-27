@@ -70,6 +70,10 @@ export function pathOf(open: Open): string | undefined {
 export const isHostOrEventPath = (pathname: string) =>
   /^\/(courses|clubs|events)\/[^/]+/.test(pathname);
 
+/** An event that has no time yet. Someone new sets up beside it, so that their classes are in it. */
+export const planPath = (token: string) => `/events/find/${token}`;
+export const isPlanPath = (pathname: string) => pathname.startsWith(planPath(""));
+
 /** Where someone who is not signed in is welcomed, because there is nothing to show without knowing who they are. */
 export const isPersonalPath = (pathname: string) => /^\/($|(manager|week)\b)/.test(pathname);
 

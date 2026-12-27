@@ -47,6 +47,8 @@ log = logging.getLogger(__name__)
 
 # What someone was told about their place in line.
 LINE = ("signed_up", "waiting", "in")
+# What is not true any more once someone leaves, or the event is canceled.
+OF_DATE = (*LINE, "time", "moved")
 # So long a host can still change it again, or take it back, before anyone hears of it.
 HOLD = timedelta(minutes=5)
 # An import that changes more events than this has probably read something wrong.
@@ -216,24 +218,14 @@ def _line_email(
         text=text,
         why="You get this because you signed up on CMU Cal. The hosts see your name and email.",
     )
-    view = Link("View event page", event_url(shown))
-    # A connected Google Calendar has it by itself, and a link can only add one date.
-    if waits or later or db.get_one(User, user_id).calendar_id:
-        letter.buttons = [view]
-    else:
-        letter.buttons = [Link("Add to Google Calendar", google_url(shown))]
-        letter.link = view
+    has_it = waits or later or db.get_one(User, user_id).calendar_id
+    _link(letter, shown, can_add=not has_it)
     draw(letter, shown, buildings)
     if later:
         rule = event.recurrence_rules[0]
         weekly = how_it_repeats(rule.frequency, rule.interval) == "weekly"
         letter.facts.insert(1, "Every week" if weekly else "And its later dates")
 
-    ics = None
-    if not waits:
-        calendar = calendar_file(dates)
-        calendar.add("method", "PUBLISH")
-        ics = calendar.to_ical().decode()
     return to_send(
         letter,
         kind,
@@ -241,8 +233,56 @@ def _line_email(
         user_id=user_id,
         event_id=event.id,
         facts={"since": since, "day": day},
-        ics=ics,
+        ics=None if waits else _file(dates),
     )
+
+
+def _link(letter: Letter, shown: EventOccurrence, can_add: bool) -> None:
+    """To its page, and into Google Calendar. A connected one has it by itself, and a link can only add one date."""
+    view = Link("View event page", event_url(shown))
+    if can_add:
+        letter.buttons = [Link("Add to Google Calendar", google_url(shown))]
+        letter.link = view
+    else:
+        letter.buttons = [view]
+
+
+def _file(dates: list[EventOccurrence]) -> str:
+    calendar = calendar_file(dates)
+    calendar.add("method", "PUBLISH")
+    return calendar.to_ical().decode()
+
+
+def tell_time(db: Session, event: Event, users: list[User], by: User) -> None:
+    """Call it once `by` chose a time for an event, for those who had said when they are free."""
+    shown = find_date(event, None)
+    if not is_on() or not shown:
+        return
+    buildings = load_buildings(db)
+    time = when(shown)
+    emails = []
+    for user in users:
+        letter = Letter(
+            subject=f"{shown.title}: {short_day(time.start)}, {clock(time.start)}",
+            preview=_glance(shown),
+            title=f"{name_of(by)} chose a time",
+            text="It's on your calendar on CMU Cal.",
+            why="You get this because you shared when you're free on CMU Cal.",
+        )
+        _link(letter, shown, can_add=not user.calendar_id)
+        draw(letter, shown, buildings)
+        emails.append(
+            to_send(
+                letter,
+                "time",
+                f"time:{event.id}:{user.id}",
+                user_id=user.id,
+                event_id=event.id,
+                facts={"day": None},
+                ics=_file([shown]),
+            )
+        )
+    queue(db, emails)
 
 
 def _glance(shown: EventOccurrence) -> str:
@@ -257,7 +297,7 @@ def forget_unsent(db: Session, event: Event, day: date | None, user_id: int) -> 
         .where(
             Email.event_id == event.id,
             Email.user_id == user_id,
-            Email.kind.in_((*LINE, "moved")),
+            Email.kind.in_(OF_DATE),
             UNSENT,
         )
         .with_for_update()
@@ -552,7 +592,7 @@ def _forget_canceled(db: Session, rows: list[Cancellation]) -> None:
         select(Email)
         .where(
             Email.event_id.in_({row.event_id for row in rows}),
-            Email.kind.in_((*LINE, "moved")),
+            Email.kind.in_(OF_DATE),
             UNSENT,
         )
         .with_for_update()

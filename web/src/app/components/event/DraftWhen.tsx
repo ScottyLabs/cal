@@ -1,13 +1,19 @@
 import { useId, useState } from "react";
+import Link from "next/link";
 import { useSessions } from "~/context/CalendarContext";
 import { useIsMobile } from "../../hooks/useIsMobile";
+import { useResource } from "../../hooks/useResource";
+import { fetchPlans } from "../../utils/api/plans";
 import { formatBlockHours, formatLongDay, formatStart } from "../../utils/calendarUtils";
 import { zoneName } from "../../utils/dateService";
 import { addDays, dayKey, fromKey, startOfWeek } from "../../utils/days";
 import { type Draft, isTimed, timesOf, zoneCity } from "../../utils/draft";
 import { moveDays } from "../../utils/recurrence";
+import { planPath } from "../../utils/open";
+import { newWhen } from "../../utils/plan";
 import { endOf, hasHours, startOf } from "../../utils/session";
 import { moveEndDate, moveEndTime, moveStart, setAllDay, type When } from "../../utils/when";
+import WhenFields from "../plan/WhenFields";
 import Icon from "../ui/Icon";
 import { LINK } from "./Host";
 
@@ -51,6 +57,30 @@ function Others({ draft, eventId }: { draft: Draft; eventId?: number }) {
   );
 }
 
+/** Those that the person made before and that have no time yet, for who lost the link. */
+function OwnPlans() {
+  const { data = [] } = useResource(fetchPlans, "");
+  const own = data.filter(({ is_yours: isYours }) => isYours);
+  if (own.length === 0) return null;
+  return (
+    <ul aria-label="Still open" className="mt-3 divide-y divide-line border-y border-line">
+      {own.map(({ token, title, answers }) => (
+        <li key={token}>
+          <Link
+            href={planPath(token)}
+            className="flex gap-3 py-2 underline-offset-[3px] hover:underline max-md:py-2.5"
+          >
+            <span className="min-w-0 flex-1 truncate font-semibold">{title}</span>
+            <span className="flex-shrink-0 text-muted">
+              {answers === 0 ? "No answers yet" : `${answers} answer${answers === 1 ? "" : "s"}`}
+            </span>
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 type Props = {
   draft: Draft;
   eventId?: number;
@@ -58,11 +88,13 @@ type Props = {
   onChange: (change: Partial<Draft>) => void;
 };
 
-/** When it is, in words. They open the fields, which a phone always shows. */
+/** When it is, in words. They open the fields, which a phone always shows. A new event can ask people when they are free instead. */
 export default function DraftWhen({ draft, eventId, error, onChange }: Props) {
   const isMobile = useIsMobile();
   const id = useId();
-  const { when, timeZone, repeat } = draft;
+  const { when, find, timeZone, repeat } = draft;
+  // What was asked about stays while someone looks at the other way.
+  const [asked, setAsked] = useState(find ?? newWhen);
   const [isOpened, setIsOpened] = useState(false);
   const [endsLater, setEndsLater] = useState(when.endDateChosen);
   const isOpen = isMobile || isOpened || !!error;
@@ -77,10 +109,49 @@ export default function DraftWhen({ draft, eventId, error, onChange }: Props) {
   } as const;
   const text = textOf(draft);
 
+  const ways = (
+    <div role="group" aria-label="When" className="mb-1.5 flex gap-4">
+      {[
+        { name: "Pick a time", isChosen: !find, choose: () => onChange({ find: undefined }) },
+        { name: "Find a time", isChosen: !!find, choose: () => onChange({ find: asked }) },
+      ].map(({ name, isChosen, choose }) => (
+        <button
+          key={name}
+          type="button"
+          aria-pressed={isChosen}
+          className={`${LINK} aria-pressed:font-semibold aria-pressed:text-ink aria-pressed:no-underline`}
+          onClick={choose}
+        >
+          {name}
+        </button>
+      ))}
+    </div>
+  );
+  if (find) {
+    return (
+      <div className="grid grid-cols-[22px_minmax(0,1fr)] items-start">
+        <Icon name="clock" className="mt-px text-faint" />
+        <div className="min-w-0">
+          {ways}
+          <WhenFields
+            when={find}
+            error={error}
+            onChange={(next) => {
+              setAsked(next);
+              onChange({ find: next });
+            }}
+          />
+          <OwnPlans />
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="grid grid-cols-[22px_minmax(0,1fr)] items-start">
       <Icon name="clock" className="mt-px text-faint" />
       <div className="min-w-0">
+        {!eventId && ways}
         {isMobile ? (
           <b className="block font-semibold">{text}</b>
         ) : (
