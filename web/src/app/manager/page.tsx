@@ -9,7 +9,7 @@ import Icon from "@components/ui/Icon";
 import { Empty, LoadError, Skeleton } from "@components/ui/States";
 import { useAuth } from "~/context/AuthContext";
 import { useIsMobile } from "../hooks/useIsMobile";
-import { getMyOrganizations } from "../utils/api/organizations";
+import { getMyOrganizations, getOrgSummary } from "../utils/api/organizations";
 import type { Org } from "../utils/types";
 import ClubList from "./ClubList";
 import ClubManager, { ClubSkeleton } from "./ClubManager";
@@ -21,6 +21,7 @@ export default function ManagerPage() {
   const { dbUser } = useAuth();
   const isMobile = useIsMobile();
   const [clubs, setClubs] = useState<Org[]>();
+  const [visited, setVisited] = useState<Org>();
   const [failed, setFailed] = useState(false);
   const [approvals, setApprovals] = useState(0);
 
@@ -41,6 +42,20 @@ export default function ManagerPage() {
     void load();
   }, [load]);
 
+  // A page that a site admin does not run is not among theirs.
+  const visit = !!orgParam && !!dbUser?.is_site_admin && clubs?.every(({ id }) => id !== +orgParam);
+  useEffect(() => {
+    if (!visit) return;
+    getOrgSummary(orgParam)
+      .then(({ org_id, name, type, logo }) =>
+        setVisited({ id: org_id, name, type: type as Org["type"], logo }),
+      )
+      .catch((error) => {
+        console.error("Failed to load the page of", orgParam, error);
+        setFailed(true);
+      });
+  }, [visit, orgParam]);
+
   if (failed) {
     return (
       <Page>
@@ -48,7 +63,7 @@ export default function ManagerPage() {
       </Page>
     );
   }
-  if (!clubs) {
+  if (!clubs || (visit && visited?.id !== +orgParam)) {
     return (
       <Page>
         <Skeleton className="h-7 w-56" />
@@ -59,7 +74,7 @@ export default function ManagerPage() {
 
   const isOnly = clubs.length === 1;
   const club = orgParam
-    ? clubs.find((org) => org.id === Number(orgParam))
+    ? [...clubs, ...(visited ? [visited] : [])].find((org) => org.id === Number(orgParam))
     : isOnly || !isMobile
       ? clubs[0]
       : undefined;

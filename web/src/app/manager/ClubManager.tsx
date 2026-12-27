@@ -109,9 +109,9 @@ export default function ClubManager({ org, onGone }: { org: Org; onGone: () => v
   }
 
   const me = data.people.find((person) => person.user_id === dbUser.id);
-  const canManage = me?.role === "admin" && me.category_id === null;
+  const canManage = dbUser.is_site_admin || (me?.role === "admin" && me.category_id === null);
   const canEdit = (categoryId: number | null) =>
-    me !== undefined && (me.category_id === null || me.category_id === categoryId);
+    canManage || (me !== undefined && (me.category_id === null || me.category_id === categoryId));
   const categories = data.categories.filter((category) => canEdit(category.id));
   const canAdd = categories.length > 0;
   const sectionProps = { org, data, canEdit, reload };

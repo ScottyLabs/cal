@@ -3,14 +3,15 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useRouter } from "next/navigation";
 import ManagerPage from "../app/manager/page";
 import { getClaims } from "../app/utils/api/claims";
-import { getMyOrganizations } from "../app/utils/api/organizations";
-import type { Org } from "../app/utils/types";
+import { getMyOrganizations, getOrgSummary } from "../app/utils/api/organizations";
+import type { Org, OrgSummary } from "../app/utils/types";
 import { useAuth } from "../context/AuthContext";
 import Providers from "../app/components/frame/Providers";
 
 vi.mock("../app/utils/api/organizations", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   getMyOrganizations: vi.fn(),
+  getOrgSummary: vi.fn(),
 }));
 vi.mock("../app/utils/api/claims");
 vi.mock("../app/manager/ClubManager", () => ({
@@ -98,6 +99,24 @@ describe("ManagerPage", () => {
     expect(await screen.findByRole("button", { name: "Approve Ada Lee for KGB" })).toBeEnabled();
     expect(screen.getByText("You don't manage any clubs or courses yet.")).toBeInTheDocument();
     expect(replace).not.toHaveBeenCalled();
+  });
+
+  it("opens a course that nobody runs for a site admin", async () => {
+    const me = useAuth().dbUser!;
+    me.is_site_admin = true;
+    onTestFinished(() => void (me.is_site_admin = false));
+    vi.mocked(getMyOrganizations).mockResolvedValue(runs(7));
+    vi.mocked(getOrgSummary).mockResolvedValue({
+      org_id: 698,
+      name: "15-213 Computer Systems",
+      type: "COURSE",
+      logo: null,
+    } as OrgSummary);
+    open("?org=698");
+    expect(
+      await screen.findByRole("heading", { name: "15-213 Computer Systems" }),
+    ).toBeInTheDocument();
+    expect(getOrgSummary).toHaveBeenCalledWith("698");
   });
 
   it("offers another try when the clubs do not load", async () => {
