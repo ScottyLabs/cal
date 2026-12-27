@@ -12,6 +12,7 @@ import {
   unauthorizeGoogle,
 } from "../utils/api/googleCalendar";
 import { ownSession } from "../utils/calendarUtils";
+import { inBrowser } from "../utils/kept";
 import type { CalendarFields } from "../utils/types";
 import GoogleAccess from "./GoogleAccess";
 import Modal from "./Modal";
@@ -55,7 +56,7 @@ export function useConnectGoogle() {
         return why;
       }
       const others = (await listGoogleCalendars()).sort((a, b) => rank(a) - rank(b));
-      const saved = JSON.parse(localStorage.getItem(shownKey) ?? "null") as string[] | null;
+      const saved = JSON.parse(inBrowser.get(shownKey) ?? "null") as string[] | null;
       const known = saved?.filter((id) => others.some((other) => other.id === id));
       setCalendars(others);
       // None of those chosen before are there in another Google account.
@@ -121,7 +122,7 @@ export function useConnectGoogle() {
 
   const toggle = (id: string) => {
     const next = shownIds.includes(id) ? shownIds.filter((x) => x !== id) : [...shownIds, id];
-    localStorage.setItem(shownKey, JSON.stringify(next));
+    inBrowser.set(shownKey, JSON.stringify(next));
     setShownIds(next);
   };
 
@@ -130,7 +131,7 @@ export function useConnectGoogle() {
     setNotice(null);
     try {
       await unauthorizeGoogle();
-      localStorage.removeItem(shownKey);
+      inBrowser.remove(shownKey);
       setIsGoogleConnected(false);
       setGcalEvents([]);
       setConnection("none");

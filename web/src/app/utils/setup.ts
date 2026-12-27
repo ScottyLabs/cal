@@ -3,6 +3,7 @@ import { usePathname } from "next/navigation";
 import { useAuth } from "~/context/AuthContext";
 import { useSchedule } from "~/context/ScheduleContext";
 import { finishSetup } from "./api/schedules";
+import { inTab } from "./kept";
 import { isPlanPath } from "./open";
 
 /** "term" is for someone who comes back in a new semester, and only has to add courses. */
@@ -40,7 +41,7 @@ export function askForCourses(path: string) {
 
 function save(user: string, step: Exclude<SetupStep, "add"> | "done") {
   const isEnd = step === "welcome";
-  sessionStorage.setItem(key(user), isEnd ? "done" : step);
+  inTab.set(key(user), isEnd ? "done" : step);
   welcomed = isEnd ? user : "";
   isFilling = isEnd;
   notify();
@@ -75,7 +76,7 @@ export function useSetup() {
   );
   const saved = useSyncExternalStore(
     subscribe,
-    () => (user && welcomed === user ? "welcome" : sessionStorage.getItem(key(user))),
+    () => (user && welcomed === user ? "welcome" : inTab.get(key(user))),
     () => null,
   );
   const first = setup && (setup === "first" ? "courses" : "term");
