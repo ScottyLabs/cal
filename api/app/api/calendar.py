@@ -5,7 +5,7 @@ from datetime import date, datetime, time, timezone
 from flask import Blueprint, abort, g, jsonify, request
 from sqlalchemy import and_, or_, select
 
-from app.api.request import body, day_arg, for_a_while
+from app.api.request import body, day_arg, for_a_while, short_list
 from app.models.cancellation import canceled_sessions
 from app.models.event_page import find_date, signup_end
 from app.models.going import (
@@ -43,6 +43,7 @@ calendar_bp = Blueprint("calendar_bp", __name__)
 
 # Six weeks of a month, and a day on both sides for people in other timezones.
 MAX_DAYS = 44
+MAX_CHANGES = 100
 
 COURSE_NUMBER = re.compile(r"\b(\d\d)-?(\d{3})\b")
 
@@ -225,9 +226,7 @@ def put_going():
     Without a `day`, or for an event that happens once, a change is about the whole event. Going to one with a guest list takes `"guest_list": true` in the change: the person was told that the host will see their name. When all spots are taken, they are on the waitlist.
     """
     data = body()
-    changes = data.get("changes")
-    if not isinstance(changes, list) or not all(isinstance(c, dict) for c in changes):
-        abort(400, "changes must be a list")
+    changes = short_list(data, "changes", dict, MAX_CHANGES)
     if not isinstance(data.get("schedule_id"), int | None):
         abort(400, "schedule_id must be an integer")
     for change in changes:

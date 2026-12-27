@@ -4,7 +4,7 @@ import logging
 
 from flask import Blueprint, abort, current_app, g, jsonify, redirect, request, session
 
-from app.api.request import body
+from app.api.request import body, short_list
 from app.models.going import schedule_going
 from app.models.models import User
 from app.models.schedule import current_schedule
@@ -23,6 +23,8 @@ from app.utils.auth import me, public
 log = logging.getLogger(__name__)
 
 google_bp = Blueprint("google", __name__)
+
+MAX_CALENDARS = 100
 
 
 def _safe_redirect(url):
@@ -135,9 +137,7 @@ def list_calendars():
 
 @google_bp.post("/google/calendar/events/bulk")
 def bulk_events():
-    calendar_ids = body().get("calendarIds")
-    if not isinstance(calendar_ids, list):
-        abort(400, "calendarIds must be a list")
+    calendar_ids = short_list(body(), "calendarIds", str, MAX_CALENDARS)
     creds = fetch_user_credentials()
     if not creds:
         abort(401, "Unauthorized")

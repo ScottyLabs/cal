@@ -36,16 +36,15 @@ def _count(user_id: int) -> int:
     return _today[1][user_id]
 
 
-def _read(reader: Callable[[bytes], T]) -> T:
-    """What `reader` finds in the JPEG that is the body. It is not kept."""
-    jpeg = jpeg_body(MAX_BYTES)
+def _read(reader: Callable[[bytes], T], file: bytes) -> T:
+    """What `reader` finds in the file, which is not kept."""
     if _count(me().id) > A_DAY:
         abort(
             429, f"You've reached today's limit of {A_DAY} uploads. Try again tomorrow."
         )
     try:
         with one_at_a_time():
-            return reader(jpeg)
+            return reader(file)
     except Unavailable:
         log.exception("Could not read a picture")
         abort(503, "Pictures can't be read right now")
@@ -54,7 +53,7 @@ def _read(reader: Callable[[bytes], T]) -> T:
 @scans_bp.post("/flyers")
 def scan_flyer():
     """What it says. Nothing is saved."""
-    flyer = _read(read_flyer)
+    flyer = _read(read_flyer, jpeg_body(MAX_BYTES))
     if flyer is None:
         abort(422, "This is not the flyer of an event")
     return jsonify(flyer)
@@ -68,9 +67,9 @@ def scan_schedule(schedule_id: int):
     if not schedule:
         abort(404, "Schedule not found")
     if request.mimetype == "application/pdf":
-        seen = class_schedule.read_pdf(small_body(MAX_BYTES))
+        seen = _read(class_schedule.read_pdf, small_body(MAX_BYTES))
     else:
-        seen = _read(class_schedule.read)
+        seen = _read(class_schedule.read, jpeg_body(MAX_BYTES))
     try:
         result = class_schedule.add(db, schedule, seen)
     except class_schedule.OtherSemester as error:

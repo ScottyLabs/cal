@@ -9,6 +9,7 @@ from werkzeug.middleware.proxy_fix import ProxyFix
 from app.env import load_env
 from app.services.db import get_session
 
+log = logging.getLogger(__name__)
 logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
@@ -16,6 +17,7 @@ logging.basicConfig(
 
 ENV = load_env()
 
+from app.api.request import Number, check_address
 from app.config import DevelopmentConfig, ProductionConfig, TestingConfig
 from app.sentry import init_sentry
 from app.services.db import init_db
@@ -24,9 +26,13 @@ from app.services.db import init_db
 def create_app():
     # Governance writes SENTRY_DSN for the prod profile only, so dev, CI and tests run without it and never report.
     init_sentry(ENV)
+    if ENV == "production" and not os.getenv("SECRET_KEY"):
+        log.error("SECRET_KEY is not set, so every restart ends the Google sessions")
 
     app = Flask(__name__)
     app.url_map.strict_slashes = False
+    app.url_map.converters["int"] = Number
+    app.before_request(check_address)
 
     if ENV == "production":
         app.config.from_object(ProductionConfig)
@@ -83,7 +89,7 @@ def create_app():
             o.strip()
             for o in os.getenv(
                 "CORS_ALLOWED_ORIGINS",
-                "http://localhost:3000,https://cmucal.vercel.app,http://cmucal.com,https://cal.scottylabs.org",
+                "http://localhost:3000,https://cmucal.com",
             ).split(",")
         ]
         app.config["CORS_ORIGINS"] = origins

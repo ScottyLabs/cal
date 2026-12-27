@@ -15,6 +15,7 @@ from app.services.public_page import TooLarge, TooSlow, Unreachable, get_public
         "http://127.0.0.1:8080/a.ics",
         "http://[::1]/a.ics",
         "http://10.0.0.5/a.ics",
+        "http://1.1.1.1:22/",
         "http://169.254.169.254/latest/meta-data",
         # Two readers of links do not agree on the host of these.
         "http://127.0.0.1:8080\\@example.com/",

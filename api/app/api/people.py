@@ -3,7 +3,7 @@
 from flask import Blueprint, abort, g, jsonify
 
 from app.api.organizations import find_org
-from app.api.request import body
+from app.api.request import body, short_list
 from app.models.models import Admin, Category, User
 from app.models.user import andrew_id_of, get_user_by_email
 from app.utils.auth import (
@@ -14,6 +14,8 @@ from app.utils.auth import (
 )
 
 people_bp = Blueprint("people", __name__)
+
+MOST_AT_ONCE = 100
 
 
 def _role(data: dict, otherwise: str | None) -> str:
@@ -82,9 +84,7 @@ def add_people(org_id: int):
         abort(403, "Only the student runs their own page")
     data = body()
     role = _role(data, "admin")
-    emails = data.get("emails")
-    if not isinstance(emails, list) or not all(isinstance(e, str) for e in emails):
-        abort(400, "emails must be a list of addresses")
+    emails = short_list(data, "emails", str, MOST_AT_ONCE)
     emails = list(dict.fromkeys(filter(None, (e.strip().lower() for e in emails))))
     if not emails:
         abort(400, "No emails provided")

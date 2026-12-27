@@ -26,6 +26,7 @@ from app.utils.auth import (
     ORG_ROLES,
     can_manage_org,
     current_user,
+    is_site_admin,
     listed_for,
     org_admin_record,
     public,
@@ -45,6 +46,15 @@ def find_org(db, org_id: int) -> Organization:
     if not org:
         abort(404, "Organization not found")
     return org
+
+
+def on_tartanconnect(org: Organization) -> bool:
+    return (org.join_url or "").startswith(TARTANCONNECT_URL)
+
+
+def is_imported(org: Organization) -> bool:
+    """The next import would make it again, under another id and without its followers."""
+    return org.type not in ("CLUB", "PERSON") or on_tartanconnect(org)
 
 
 @orgs_bp.get("/organizations/<int:org_id>")
@@ -135,10 +145,11 @@ def delete_organization(org_id: int):
     db = g.db
     if not can_manage_org(db, org_id):
         abort(403)
+    if is_imported(find_org(db, org_id)) and not is_site_admin():
+        abort(403, "Only a site admin can delete a page that is imported")
     remember_canceled(db, db.scalars(select(Event.id).where(Event.org_id == org_id)))
     # The database deletes everything in the org; the session would try to null its keys instead.
-    if not db.query(Organization).filter_by(id=org_id).delete():
-        abort(404, "Organization not found")
+    db.query(Organization).filter_by(id=org_id).delete()
     db.commit()
     return "", 204
 
@@ -181,7 +192,6 @@ def get_summary(org_id: int):
         .all()
     )
     upcoming, past = group_series(rows, how_events_repeat(db, rows), now)
-    on_tartanconnect = (org.join_url or "").startswith(TARTANCONNECT_URL)
     return jsonify(
         {
             "org_id": org.id,
@@ -191,7 +201,9 @@ def get_summary(org_id: int):
             "tags": org.tags or [],
             "website": org.website,
             "join_url": org.join_url,
-            **host_standing(db, org_id, "TartanConnect" if on_tartanconnect else None),
+            **host_standing(
+                db, org_id, "TartanConnect" if on_tartanconnect(org) else None
+            ),
             "logo": org.logo_url,
             "is_open": any(is_for_everyone(row.description) for row in rows),
             "upcoming": upcoming,
@@ -237,6 +249,8 @@ def delete_category(org_id: int, category_id: int):
     events = select(Event.id).where(
         Event.category_id == category_id, Event.org_id == org_id
     )
+    if db.scalar(events.where(IS_CLASS).limit(1)) and not is_site_admin():
+        abort(403, "Only a site admin can delete classes")
     remember_canceled(db, db.scalars(events))
     if not db.query(Category).filter_by(id=category_id, org_id=org_id).delete():
         abort(404, "Category not found")

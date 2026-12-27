@@ -101,15 +101,25 @@ def test_signed_out(client):
     assert client.post("/api/flyers", data=JPEG).status_code == 401
 
 
-def test_one_at_a_time(gateway, scan, monkeypatch):
+def test_one_at_a_time_and_only_a_few_at_once(
+    gateway, client, bearer, scan, monkeypatch
+):
     answers = []
 
     def slow(jpeg):
         answers.append(scan().status_code)
+        if len(answers) == 1:
+            other = bearer(sub="kc-other", email="other@andrew.cmu.edu")
+            client.post("/api/flyers", data=JPEG, headers=other)
+        else:
+            third = bearer(sub="kc-third", email="third@andrew.cmu.edu")
+            answers.append(
+                client.post("/api/flyers", data=JPEG, headers=third).status_code
+            )
         return SAYS
 
     monkeypatch.setattr(scans, "read_flyer", slow)
     assert scan().status_code == 200
-    assert answers == [429]
+    assert answers == [429, 429, 503]
     # The next one is welcome.
     assert scan().status_code == 200
