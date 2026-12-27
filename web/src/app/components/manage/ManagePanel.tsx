@@ -94,7 +94,7 @@ export default function ManagePanel({ id }: { id: number }) {
   return (
     <>
       <h2 className="title break-words pr-8">Manage {shortName(host.name)}</h2>
-      {hasAll && <Requests hostId={id} onDecided={refresh} />}
+      {hasAll && <Requests hostId={id} />}
       <Calendars {...parts} />
       <People
         {...parts}

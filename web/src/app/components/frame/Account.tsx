@@ -6,12 +6,9 @@ import { useAuth } from "~/context/AuthContext";
 import { useDraft } from "~/context/DraftContext";
 import { useIsMobile } from "../../hooks/useIsMobile";
 import { useResource } from "../../hooks/useResource";
-import { getFeedback } from "../../utils/api/feedback";
-import { getClaims } from "../../utils/api/claims";
-import { getHostRequests } from "../../utils/api/events";
 import { getMyOrganizations, shortName } from "../../utils/api/organizations";
 import { getMyEmails } from "../../utils/api/users";
-import { managePath, pathOf } from "../../utils/open";
+import { managePath } from "../../utils/open";
 import { MenuItems } from "../ui/Menu";
 import { useConnectGoogle } from "../useConnectGoogle";
 import { type Schedules, useSchedules } from "../useSchedules";
@@ -20,39 +17,21 @@ import UserMenu, { type Managed } from "../UserMenu";
 type AccountContextType = {
   schedules: Schedules;
   google: ReturnType<typeof useConnectGoogle>;
-  /** What they can manage, with how many people wait for an answer there. */
+  /** What they can manage. */
   managed: Managed[];
   /** Whether CMU Cal sends emails, so that there is something to choose. */
   hasEmail: boolean;
-  /** After what they can manage changed, or someone got an answer. */
+  /** After what they can manage changed. */
   reload: () => void;
 };
 
-const REVIEW = "Requests and feedback";
-
-/** Their courses and clubs, the events that they are asked to host, and for site admins who asks to manage one and what people sent. */
+/** Their courses and clubs, and for site admins who asks to manage one and what people sent. */
 async function loadManaged(who: string): Promise<Managed[]> {
-  const isSiteAdmin = who === "admin";
-  const hosts = await getMyOrganizations();
-  const [claims, hosting] = await Promise.all([
-    isSiteAdmin || hosts.length > 0 ? getClaims() : [],
-    getHostRequests(),
-  ]);
-  const asked = [...claims, ...hosting.filter(({ is_you }) => !is_you)];
-  const pages = hosts.map((host) => ({
+  const pages = (await getMyOrganizations()).map((host) => ({
     label: `Manage ${shortName(host.name)}`,
     href: managePath(host),
-    // A site admin has all of them in one place.
-    waiting: isSiteAdmin ? 0 : asked.filter(({ org_id }) => org_id === host.id).length,
   }));
-  for (const { is_you, host, event_id: id, day } of hosting) {
-    if (!is_you) continue;
-    const href = pathOf({ kind: "event", id, day })!;
-    pages.push({ label: `${host} asked you to host`, href, waiting: 1 });
-  }
-  if (!isSiteAdmin) return pages;
-  const waiting = asked.length + (await getFeedback()).length;
-  return [...pages, { label: REVIEW, href: "/manager", waiting }];
+  return who === "admin" ? [...pages, { label: "Requests and feedback", href: "/manager" }] : pages;
 }
 
 const NONE: Managed[] = [];
@@ -88,10 +67,6 @@ export function AccountProvider({ children }: { children: ReactNode }) {
 const nothing = () => undefined;
 
 export const useAccountReload = () => useContext(AccountContext)?.reload ?? nothing;
-
-/** How many requests and how much feedback wait for a site admin, once that is known. */
-export const useWaiting = () =>
-  useContext(AccountContext)?.managed.find(({ label }) => label === REVIEW)?.waiting;
 
 export const useSubscribe = () => useContext(AccountContext)?.schedules.subscribe ?? nothing;
 

@@ -1,0 +1,200 @@
+"""What the app shows above the day, without any email."""
+
+# ruff: noqa: F401, F811
+
+from datetime import datetime
+
+import pytest
+from sqlalchemy import update
+
+from app.models.models import Admin, Email, Update, User
+from app.services.email import send_due
+from app.services.event_emails import mail_updates
+from app.services.updates import HOLD
+from app.utils.date import DEFAULT_TZ
+
+from ..conftest import ALICE, BOB, CAROL, SITE_ADMIN
+from .test_hosting import WEEK, api, at, edit, go, host, hosted
+from .test_signups import SOON, A, B, C, sign_up, times
+
+
+@pytest.fixture
+def later(db):
+    """After the time in which a host can take something back."""
+
+    def run():
+        db.execute(update(Update).values(ready_at=Update.ready_at - HOLD))
+        db.commit()
+
+    return run
+
+
+@pytest.fixture
+def look(api):
+    """The answer for someone who opens the app, or who has it open `since` then."""
+
+    def get(user, since=None):
+        params = f"?since={since.replace('+', '%2B')}" if since else ""
+        response = api("GET", f"/me/updates{params}", user)
+        assert response.status_code == 200, response.get_json()
+        return response.json
+
+    return get
+
+
+@pytest.fixture
+def kinds(look):
+    def get(user, since=None):
+        return [
+            [change["kind"] for change in row["changes"]]
+            for row in look(user, since)["updates"]
+        ]
+
+    return get
+
+
+@pytest.fixture
+def see(api):
+    def post(user, answer):
+        ids = [id_ for row in answer["updates"] for id_ in row["ids"]]
+        response = api("POST", "/me/updates/seen", user, ids=ids, at=answer["at"])
+        assert response.status_code == 204, response.get_json()
+
+    return post
+
+
+def time(moment):
+    return f"{datetime.fromisoformat(moment).astimezone(DEFAULT_TZ):%H:%M}"
+
+
+def test_a_move_is_shown_once_it_can_no_longer_be_taken_back(
+    hosted, go, edit, look, kinds, later
+):
+    event_id = hosted()
+    for user in (A, B, BOB):
+        go(user, event_id)
+    edit(event_id, **times(at(SOON, 20)), message="The kitchen is busy")
+    assert kinds(A) == []
+    later()
+    edit(event_id, **times(at(SOON, 21)))
+    later()
+    go(B, event_id, going=False)
+    [row] = look(A)["updates"]
+    [change] = row["changes"]
+    assert (row["title"], row["date"]["event_id"]) == ("Board games", event_id)
+    assert (time(change["was"]), time(row["date"]["start"])) == ("18:00", "21:00")
+    assert change["quote"] == "The kitchen is busy"
+    # Neither whoever did it, nor whoever left.
+    assert kinds(BOB) == kinds(B) == []
+
+    edit(event_id, **times(at(SOON)))
+    later()
+    assert kinds(A) == []
+
+
+def test_all_that_changed_about_a_date_is_one_row(
+    api, hosted, sign_up, go, edit, kinds, later
+):
+    event_id = hosted(guest_list=True, spots=1, weekly=True)
+    other = SOON + WEEK
+    for day in (SOON, other):
+        sign_up(event_id, A, B, C, day=day)
+        go(A, event_id, day, going=False)
+    message = {"day": other.isoformat(), "message": "Bring a mug"}
+    api("POST", f"/events/{event_id}/guests/message", BOB, **message)
+    # From there on it is another series, and what they were told goes with it.
+    dates = {"from": other.isoformat(), "only": False}
+    edit(event_id, dates=dates, location="Wean 5")
+    later()
+    assert kinds(B) == [["in"], ["in", "message", "moved"]]
+    assert kinds(C) == [["moved"]]
+
+    dates = {"from": SOON.isoformat(), "only": True}
+    api("DELETE", f"/events/{event_id}", BOB, dates=dates)
+    later()
+    assert kinds(B)[0] == ["canceled"]
+
+
+def test_a_spot_that_is_lost_again_before_they_heard_is_nothing(
+    hosted, sign_up, edit, look, kinds, see
+):
+    event_id = hosted(guest_list=True, spots=1)
+    sign_up(event_id, A, B)
+    edit(event_id, spots=2)
+    edit(event_id, spots=1)
+    assert kinds(B) == []
+    edit(event_id, spots=2)
+    see(B, look(B))
+    edit(event_id, spots=1)
+    assert kinds(B) == [["waiting"]]
+
+
+def test_what_was_seen_is_gone_the_next_time(hosted, go, edit, look, kinds, see, later):
+    event_id = hosted()
+    go(A, event_id)
+    edit(event_id, **times(at(SOON, 20)))
+    later()
+    first = look(A)
+    see(B, first)
+    assert kinds(A) == [["moved"]]
+
+    # It changed once more after it was loaded, so that is not what they saw.
+    edit(event_id, **times(at(SOON, 21)))
+    see(A, first)
+    later()
+    second = look(A)
+    [change] = second["updates"][0]["changes"]
+    assert time(change["was"]) == "18:00"
+
+    see(A, second)
+    assert kinds(A) == []
+    assert kinds(A, since=first["at"]) == [["moved"]]
+    # The next one starts from what they saw.
+    edit(event_id, **times(at(SOON, 22)))
+    later()
+    [change] = look(A)["updates"][0]["changes"]
+    assert time(change["was"]) == "21:00"
+
+
+def test_a_request_stays_until_anyone_answers_it(
+    db, api, world, hosted, look, kinds, see
+):
+    db.add(Admin(user_id=world["carol"], org_id=world["org2"], role="admin"))
+    db.add(Admin(user_id=world["bob"], org_id=world["org2"], role="admin"))
+    db.commit()
+    claim = {"org_id": world["org2"], "note": "treasurer"}
+    asked = api("POST", "/claims", ALICE, **claim)
+    event_id = hosted(user=ALICE)
+    api("PUT", f"/events/{event_id}/host", ALICE, org_id=world["org2"])
+    see(BOB, look(BOB))
+    assert kinds(BOB) == kinds(CAROL) == [["host"], ["claim"]]
+    # They find it in the account menu.
+    assert kinds(SITE_ADMIN) == []
+
+    api("POST", f"/claims/{asked.json['id']}", BOB, approve=True)
+    api("DELETE", f"/events/{event_id}/host", BOB)
+    assert kinds(BOB) == kinds(CAROL) == []
+    [row] = look(ALICE)["updates"]
+    assert row["changes"] == [{"kind": "decided", "approved": True}]
+
+
+def test_turning_email_on_sends_nothing_from_before(
+    db, hosted, go, edit, look, see, later, monkeypatch, tmp_path
+):
+    event_id = hosted()
+    go(A, event_id)
+    go(B, event_id)
+    edit(event_id, **times(at(SOON, 20)))
+    monkeypatch.setenv("EMAIL_DIR", str(tmp_path))
+    later()
+    mail_updates(db)
+    assert db.query(Email).count() == 0
+
+    edit(event_id, **times(at(SOON, 21)))
+    later()
+    # Whoever saw it in the app needs no email.
+    see(A, look(A))
+    mail_updates(db)
+    send_due(db)
+    [email] = db.query(Email)
+    assert db.get_one(User, email.user_id).email == B["email"]

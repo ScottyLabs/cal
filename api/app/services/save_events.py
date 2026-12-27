@@ -33,8 +33,8 @@ from app.models.models import (
     RecurrenceRule,
     UserSavedEvent,
 )
-from app.services.event_emails import tell_changes
 from app.services.place_in_text import UNKNOWN, place_in_text
+from app.services.updates import tell_changes
 
 log = logging.getLogger(__name__)
 

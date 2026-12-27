@@ -99,6 +99,7 @@ An event that has no time yet has its days drawn as ink: the more people are fre
 - **Computer:** sidebar, main sheet, side panel. The sheets touch, with a thin line between them. Opening something fills the side panel, and the calendar stays in view.
 - **Tablet, below 1100px:** the page gets all the room beside the sidebar. What is opened lies over it, and a day is a list like on a phone.
 - **Phone:** one day as a list in order of time, with the week above it. Tabs at the bottom. Opening something covers the screen.
+- **Updates** are above the day, and only when there are some: what changed for the person since they last looked. A row is like one of the day, in the same columns, with its date in place of the time: the number, and under it the weekday, or the month when it is another one. Then the host, the title and what changed, the old time crossed out and the new one beside it. "Moved" and "Canceled" are red, nothing else is. A request has its two buttons right there. There is no bell, no number and no list of old ones.
 - What the university says about a day, such as a break or a deadline, is plain text under its date. A thin line shows how long a break goes on. It is not an event: no color, no box, nothing to go to.
 - Lists are divided by thin lines. Shadows only on things that float: search, menus, messages.
 - Corners: 4px on blocks and posters (`rounded`), 7px on controls (`rounded-control`), 10px on sheets, menus and dialogs (`rounded-sheet`). "Go" is a pill and a logo is a rounded square. There are no others.

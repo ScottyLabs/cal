@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 import FeedbackList from "../app/manager/FeedbackList";
 import { api } from "../app/utils/api/api";
-import { ToastProvider } from "../context/ToastContext";
+import Providers from "../app/components/frame/Providers";
 
 const sent = (id: number, message: string, page: string) => ({
   id,
@@ -25,9 +25,9 @@ beforeEach(() => {
 
 const show = () =>
   render(
-    <ToastProvider>
+    <Providers>
       <FeedbackList />
-    </ToastProvider>,
+    </Providers>,
   );
 const done = () => screen.getAllByRole("button", { name: /^Mark feedback from .* as done$/ });
 

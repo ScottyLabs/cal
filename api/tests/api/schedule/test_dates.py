@@ -8,7 +8,6 @@ from email.utils import parsedate_to_datetime
 import pytest
 
 from app.models.models import (
-    Email,
     Event,
     EventOverride,
     EventPicture,
@@ -646,7 +645,7 @@ def test_a_wrong_read_does_not_send_a_wave(listed, go, post, caplog, number, sen
 def write(api):
     def send(event_id, user=BOB, day=SOON, message="Bring a mug", **more):
         body = {"day": day.isoformat(), "message": message, **more}
-        return api("POST", f"/events/{event_id}/guests/email", user, **body)
+        return api("POST", f"/events/{event_id}/guests/message", user, **body)
 
     return send
 
@@ -699,19 +698,13 @@ def test_only_the_hosts_write_to_guests(hosted, sign_up, write, world, api):
         assert write(event_id, **bad).status_code == 400
 
 
-def test_without_email_nobody_is_promised_one(
-    monkeypatch, api, hosted, sign_up, write, db
-):
+def test_without_email_nobody_is_promised_one(monkeypatch, api, hosted):
     event_id = hosted(guest_list=True)
-    sign_up(event_id, A)
 
     def says():
-        paths = (f"/events/{event_id}", f"/events/{event_id}/guests")
-        found = [api("GET", path, BOB).json["has_email"] for path in paths]
-        return [*found, api("GET", "/me/emails", BOB).json["is_on"]]
+        guests = api("GET", f"/events/{event_id}/guests", BOB).json
+        return guests["has_email"], api("GET", "/me/emails", BOB).json["is_on"]
 
-    assert says() == [True, True, True]
+    assert says() == (True, True)
     monkeypatch.delenv("EMAIL_DIR")
-    assert says() == [False, False, False]
-    assert write(event_id).status_code == 503
-    assert db.query(Email).filter_by(kind="message").count() == 0
+    assert says() == (False, False)

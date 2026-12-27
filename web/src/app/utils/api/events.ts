@@ -83,5 +83,5 @@ export const deleteEvent = (eventId: number, change: ChangeOfDates = {}) =>
 type GuestMessage = { day: string; message: string; waiting: boolean; can_reply: boolean };
 
 /** To everyone with a spot on that day, and to those `waiting` too. Says to how many. */
-export const emailGuests = (eventId: number, message: GuestMessage) =>
-  apiPost<{ sent: number }>(`/events/${eventId}/guests/email`, message);
+export const messageGuests = (eventId: number, message: GuestMessage) =>
+  apiPost<{ sent: number }>(`/events/${eventId}/guests/message`, message);

@@ -23,13 +23,15 @@ from app.models.models import (
     EventHost,
     Organization,
     Place,
+    Update,
     User,
 )
 from app.services import evening_emails
 from app.services.email import send_due
 from app.services.evening_emails import tell_about_tomorrow
-from app.services.event_emails import HOLD, tell_the_line
+from app.services.event_emails import mail_updates
 from app.services.save_events import Listing, sync
+from app.services.updates import HOLD
 from app.utils.date import DEFAULT_TZ
 
 from ..conftest import ALICE, BOB, CAROL, SITE_ADMIN
@@ -78,12 +80,8 @@ def post(db, read):
     def run(later=False):
         db.expire_all()
         if later:
-            db.execute(
-                update(Email)
-                .where(Email.next_try.isnot(None))
-                .values(next_try=Email.next_try - HOLD)
-            )
-        tell_the_line(db)
+            db.execute(update(Update).values(ready_at=Update.ready_at - HOLD))
+        mail_updates(db)
         send_due(db)
         db.commit()
         return read()
@@ -222,16 +220,6 @@ def test_more_spots_and_fewer(hosted, sign_up, edit, post):
         ("1", "You're in: Board games"),
         ("2", "You're in: Board games"),
     ]
-
-
-def test_a_deleted_account_makes_room(db, hosted, sign_up, post):
-    event_id = hosted(guest_list=True, spots=1)
-    sign_up(event_id, A, B)
-    post()
-    db.query(User).filter_by(email=A["email"]).delete()
-    db.commit()
-    assert told(post()) == [("1", "You're in: Board games")]
-    assert db.query(Email).count() == 2
 
 
 def test_each_date_of_a_series_has_its_own_line(hosted, sign_up, go, post):

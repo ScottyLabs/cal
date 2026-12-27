@@ -69,9 +69,7 @@ export default function CancelEvent({ event }: { event: EventType }) {
           {count > 0 ? (
             <>
               <p className="text-muted">
-                {`${people(count)} ${count === 1 ? "is" : "are"} ${isSignUp ? "signed up" : "going"}. They `}
-                {event.has_email && "get an email, and "}
-                {"see it crossed out on their calendar."}
+                {`${people(count)} ${count === 1 ? "is" : "are"} ${isSignUp ? "signed up" : "going"}. We'll tell them, and it stays crossed out on their calendar.`}
               </p>
               <HostMessage value={message} onChange={setMessage} />
             </>

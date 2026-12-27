@@ -75,13 +75,12 @@ function Next({ session, sessions, rhythm, canGo }: NextProps) {
   );
 }
 
-/** Under its poster, for the people who host it: "40 of 40, 6 waiting", "34 going" or "0 going". */
+/** Under its poster, for the people who host it: "40 of 40, 6 waiting" or "34 going". */
 function noteOf({ people }: Series) {
   if (!people) return;
   const { going, waiting, spots, is_listed } = people;
-  const count = spots === null ? `${going} going` : `${going} of ${spots}`;
   return [
-    going === 0 && spots === null ? "0 going" : count,
+    spots === null ? `${going} going` : `${going} of ${spots}`,
     ...(waiting > 0 ? [`${waiting} waiting`] : []),
     ...(is_listed ? [] : ["link only"]),
   ].join(", ");

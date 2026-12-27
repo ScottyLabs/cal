@@ -36,8 +36,8 @@ function ThemeChoice() {
   );
 }
 
-/** The page of a course or club, or what site admins review, and how many people wait for an answer there. */
-export type Managed = { label: string; href: string; waiting: number };
+/** The page of a course or club, or what site admins review. */
+export type Managed = { label: string; href: string };
 
 type Props = {
   managed: Managed[];
@@ -55,31 +55,19 @@ export default function UserMenu({ managed, onHost, hasEmail = false, google, sc
   const [emailOpen, setEmailOpen] = useState(false);
 
   if (!user) return null;
-  const requests = managed.reduce((sum, page) => sum + page.waiting, 0);
-  const toReview = (count: number) => count > 0 && `${count} to review`;
-  const waiting = toReview(requests);
 
   return (
     <Menu>
       {schedules ? (
         <MenuButton
-          aria-label={["Account", waiting].filter(Boolean).join(", ")}
-          className={`relative ${buttonClass({ variant: "quiet", size: "icon" })}`}
+          aria-label="Account"
+          className={buttonClass({ variant: "quiet", size: "icon" })}
         >
           <Icon name="people" size={19} />
-          {waiting && <span className="absolute right-1 top-1.5 h-2 w-2 rounded-full bg-now" />}
         </MenuButton>
       ) : (
         <MenuButton className="flex-shrink-0 rounded text-12 text-faint hover:text-ink">
           Account
-          {waiting && (
-            <>
-              <b aria-hidden className="ml-1.5 font-semibold text-now">
-                {requests}
-              </b>
-              <span className="sr-only">, {waiting}</span>
-            </>
-          )}
         </MenuButton>
       )}
       <MenuItems>
@@ -103,15 +91,9 @@ export default function UserMenu({ managed, onHost, hasEmail = false, google, sc
           ) : (
             <MenuItem href="/screen">Campus screen</MenuItem>
           )}
-          {managed.map(({ label, href, waiting: count }) => (
+          {managed.map(({ label, href }) => (
             <MenuItem key={href} href={href}>
               <span className="truncate">{label}</span>
-              {count > 0 && (
-                <span className="font-semibold text-now">
-                  <span aria-hidden>{count}</span>
-                  <span className="sr-only">, {toReview(count)}</span>
-                </span>
-              )}
             </MenuItem>
           ))}
           <MenuItem onClick={() => setFeedbackOpen(true)}>Send feedback</MenuItem>

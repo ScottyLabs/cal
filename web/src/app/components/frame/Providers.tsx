@@ -6,6 +6,7 @@ import { DraftProvider } from "~/context/DraftContext";
 import { GcalEventsProvider } from "~/context/GCalEventsContext";
 import { ScheduleProvider } from "~/context/ScheduleContext";
 import { ToastProvider } from "~/context/ToastContext";
+import { UpdatesProvider } from "~/context/UpdatesContext";
 
 /** What the pages of the app share. The front page has none of it. */
 export default function Providers({ children }: { children: ReactNode }) {
@@ -14,7 +15,9 @@ export default function Providers({ children }: { children: ReactNode }) {
       <GcalEventsProvider>
         <ScheduleProvider>
           <CalendarProvider>
-            <DraftProvider>{children}</DraftProvider>
+            <UpdatesProvider>
+              <DraftProvider>{children}</DraftProvider>
+            </UpdatesProvider>
           </CalendarProvider>
         </ScheduleProvider>
       </GcalEventsProvider>

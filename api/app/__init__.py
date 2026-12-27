@@ -88,6 +88,7 @@ def create_app():
         from app.api.scans import scans_bp
         from app.api.schedules import schedules_bp
         from app.api.search import search_bp
+        from app.api.updates import updates_bp
 
         origins = [
             o.strip()
@@ -136,6 +137,7 @@ def create_app():
             scans_bp,
             schedules_bp,
             search_bp,
+            updates_bp,
         ):
             app.register_blueprint(blueprint, url_prefix="/api")
 

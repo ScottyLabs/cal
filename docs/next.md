@@ -39,6 +39,7 @@ The app draws time well. This stage lets it draw **place**, lets a host run a wh
 | 11 | Setup ends with somewhere to go | Built |  |
 | 12 | Posters for real walls | Built |  |
 | 13 | Find a time | Built |  |
+| 14 | Updates | Built |  |
 
 In this order. 3 and 4 come before email because they decide what there is to say.
 
@@ -220,6 +221,30 @@ Any event can be printed: its poster on a full page, with a QR code that leads t
 - Changes of the others show within seconds, without a reload. The page asks whether there is another version, and mostly gets an empty answer.
 - Whoever made or answered one finds it again in the search, by its name or before typing anything. Their own are also in the form, below "Find a time". There is no list of them anywhere else, and once there is a time it is on the calendar.
 - When days or hours are added, the page says who has not seen them yet.
+
+## 14. Updates
+
+![Three updates above today, one, and none](images/next-updates.png)
+
+**What people get.** What changed for them since they last looked, above their day: something they go to moved or was canceled, a spot opened up, the time was chosen, a host wrote to them, someone asks them something. With nothing new the panel is as it always was.
+
+**Not an inbox.** No bell, no number, no page, no history, no "mark all as read". It never says that a club posted something: that is for the weekly email.
+
+**Rules**
+
+- Only about oneself, and never about what someone did themselves.
+- A row is the date, the host and what changed, as in the list of the day: the old time crossed out, the new one beside it. It opens the event on that date.
+- Read is seen: what was on the screen is gone the next time. What asks for an answer stays until it has one, and is answered right there.
+- What is over is gone. Several changes of one event are one row, and one that was taken back is none.
+- On a phone it is above the day.
+
+**How**
+
+- `updates` has one row for each person and change, written in the same transaction, whether email is on or not. It only has what they knew before, such as the old time. What is true now is read when it is shown (`api/app/models/update.py`), so a change that was taken back, a request that anyone answered and an event that is over are gone by themselves.
+- Who hears of what is decided in `services/updates.py`. A row that nobody saw or got as an email still changes with its event. After that, the next change is another row.
+- Email is one way to deliver it: the letter is written when it is sent, and not at all for what was seen in the app. Rows from before email was on are never sent.
+- A visit begins when the app is opened, or looked at again after ten minutes. What was seen in it stays until the next one, in every tab that has it open.
+- The day is drawn once it is known what is above it, so nothing moves afterwards.
 
 ## Later: your semester as a poster
 

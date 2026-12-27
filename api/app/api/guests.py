@@ -11,7 +11,7 @@ from app.models.going import day_of, who_goes
 from app.models.models import Event, EventOccurrence, User
 from app.models.user import name_of
 from app.services.email import is_on
-from app.services.event_emails import messages_today, tell_guests
+from app.services.updates import messages_today, tell_guests
 from app.utils.auth import me, runs_event
 from app.utils.date import parse_day
 
@@ -41,7 +41,7 @@ def _find_guests(
 
 @guests_bp.get("/events/<int:event_id>/guests")
 def get_guests(event_id: int):
-    """Who signed up for the next date of an event, or for the one on `day` (YYYY-MM-DD), in the order they did. `waiting`: all spots were taken. `has_email`: whether the host can write to them, see email_guests."""
+    """Who signed up for the next date of an event, or for the one on `day` (YYYY-MM-DD), in the order they did. `waiting`: all spots were taken. `has_email`: whether they can answer a message by email, see write_to_guests."""
     db = g.db
     shown, in_line = _find_guests(db, event_id, day_arg("day"))
     event = shown.event
@@ -62,9 +62,9 @@ def get_guests(event_id: int):
     )
 
 
-@guests_bp.post("/events/<int:event_id>/guests/email")
-def email_guests(event_id: int):
-    """Sends {"day", "message"} to everyone who has a spot on that day, and with `waiting` to the waitlist too. With `can_reply` the answers go to the caller, whose address the guests then see."""
+@guests_bp.post("/events/<int:event_id>/guests/message")
+def write_to_guests(event_id: int):
+    """Sends {"day", "message"} to everyone who has a spot on that day, and with `waiting` to the waitlist too. With `can_reply` they can answer the email that they get, and then see the address of the caller."""
     db = g.db
     data = body()
     message = message_of(data, MAX_GUEST_MESSAGE)
@@ -75,13 +75,11 @@ def email_guests(event_id: int):
             abort(400, f"{name} must be true or false")
     if not (day := parse_day(data.get("day"))):
         abort(400, "day must be a date")
-    if not is_on():
-        abort(503, "Emails are not set up")
     # One after the other, or two at once would both be the last one of the day.
     shown, in_line = _find_guests(db, event_id, day, lock=True)
     event = shown.event
     if messages_today(db, event) >= MESSAGES_PER_DAY:
-        abort(429, f"You can email the guests {MESSAGES_PER_DAY} times a day")
+        abort(429, f"You can write to the guests {MESSAGES_PER_DAY} times a day")
     to = in_line if data.get("waiting") else in_line[: event.spots]
     to = [id_ for id_ in to if id_ != me().id]
     if not to:

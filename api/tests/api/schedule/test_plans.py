@@ -8,12 +8,12 @@ import pytest
 
 from app.api import plans
 from app.models.models import (
-    Email,
     Event,
     EventOccurrence,
     PlanAnswer,
     Schedule,
     ScheduleOrg,
+    Update,
     UserSavedEvent,
 )
 from app.models.schedule import this_semester
@@ -184,10 +184,7 @@ def test_says_who_has_not_seen_the_days_that_were_added(api, plan, answer):
     assert old() == [False, True]
 
 
-def test_becomes_an_event_of_everyone_who_answered(
-    db, api, plan, answer, monkeypatch, tmp_path
-):
-    monkeypatch.setenv("EMAIL_DIR", str(tmp_path))
+def test_becomes_an_event_of_everyone_who_answered(db, api, plan, answer):
     answer(A)
     answer(B, [720, 780])
 
@@ -201,7 +198,7 @@ def test_becomes_an_event_of_everyone_who_answered(
     # Bob holds it, so he is there anyway.
     guests = {row.user_id for row in db.query(UserSavedEvent)}
     assert len(guests) == 2
-    assert {(e.kind, e.user_id) for e in db.query(Email)} == {
+    assert {(e.kind, e.user_id) for e in db.query(Update)} == {
         ("time", id_) for id_ in guests
     }
     for user in (A, BOB):

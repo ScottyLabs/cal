@@ -1,10 +1,10 @@
 import { type ReactNode, useCallback, useEffect, useState } from "react";
+import { useCalendar } from "~/context/CalendarContext";
 import { useToast } from "~/context/ToastContext";
 import { decideClaim, getClaims, refusal } from "../../utils/api/claims";
 import { acceptHosting, getHostRequests, removeHost } from "../../utils/api/events";
 import { formatDay } from "../../utils/calendarUtils";
 import { fromKey } from "../../utils/days";
-import { useAccountReload } from "../frame/Account";
 import Part from "../host/Part";
 import OpenLink from "../OpenLink";
 import Button from "../ui/Button";
@@ -72,16 +72,15 @@ async function loadRequests(hostId?: number): Promise<Request[]> {
 type Props = {
   /** Only those for this course or club. */
   hostId?: number;
-  onDecided?: () => void;
 };
 
 /** Who asks to run a course or club, to add a club, or to hold an event together. Takes no space when nobody does. */
-export default function Requests({ hostId, onDecided }: Props) {
+export default function Requests({ hostId }: Props) {
   const [requests, setRequests] = useState<Request[]>([]);
   const [failed, setFailed] = useState(false);
   const [isBusy, setIsBusy] = useState(false);
+  const { refresh } = useCalendar();
   const toast = useToast();
-  const reloadAccount = useAccountReload();
 
   const load = useCallback(async () => {
     try {
@@ -103,8 +102,7 @@ export default function Requests({ hostId, onDecided }: Props) {
       toast({ message: refusal(err, "Couldn't save your answer. Try again.").error });
     }
     await load();
-    reloadAccount();
-    onDecided?.();
+    refresh();
     setIsBusy(false);
   };
 

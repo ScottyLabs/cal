@@ -641,7 +641,7 @@ describe("an event that is there", () => {
 });
 
 describe("one date of a series", () => {
-  const told = { tells: { date: 40, later: 40 }, has_email: true };
+  const told = { tells: { date: 40, later: 40 } };
   const LATER = { from: "2027-01-14", only: false };
   const dialog = async (name: string) => within(await screen.findByRole("dialog", { name }));
   const choices = async () =>
@@ -703,7 +703,7 @@ describe("one date of a series", () => {
   });
 
   it("says for each choice how many hear of it, when that is not the same", async () => {
-    await edit({ recurrence_rule: onThursdays, tells: { date: 1, later: 12 }, has_email: true });
+    await edit({ recurrence_rule: onThursdays, tells: { date: 1, later: 12 } });
     type("Location", "Rangos");
     click("Save");
     expect(await choices()).toEqual([
@@ -711,15 +711,6 @@ describe("one date of a series", () => {
       "This and all later datesRangos instead of DH 1212. Tells 12 people.",
     ]);
     expect(screen.getByLabelText("Add a message:")).toBeInTheDocument();
-  });
-
-  it("does not promise an email when there is none", async () => {
-    await edit({ recurrence_rule: onThursdays, ...told, has_email: false });
-    type("Location", "Rangos");
-    click("Save");
-    expect(
-      await screen.findByLabelText("40 people will see it on their calendar. Add a message:"),
-    ).toBeInTheDocument();
   });
 
   it("does not ask for a message when nobody hears of the change", async () => {
@@ -785,7 +776,7 @@ describe("one date of a series", () => {
   it("is canceled, and those who go are told", async () => {
     vi.mocked(deleteEvent).mockResolvedValue(undefined);
     const tells = { date: 0, later: 12 };
-    await edit({ recurrence_rule: onThursdays, tells, has_email: true, guest_list: true });
+    await edit({ recurrence_rule: onThursdays, tells, guest_list: true });
     click("Cancel event");
     // Nobody goes to this one.
     const shown = await dialog("Delete GBM?");
@@ -796,7 +787,7 @@ describe("one date of a series", () => {
     const canceling = await dialog("Cancel GBM?");
     expect(
       canceling.getByText(
-        "12 people are signed up. They get an email, and see it crossed out on their calendar.",
+        "12 people are signed up. We'll tell them, and it stays crossed out on their calendar.",
       ),
     ).toBeInTheDocument();
     write("No food");

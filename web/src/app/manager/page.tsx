@@ -2,12 +2,15 @@
 
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { PhoneAccount, useWaiting } from "@components/frame/Account";
+import { PhoneAccount } from "@components/frame/Account";
 import Requests from "@components/manage/Requests";
 import { Empty, LoadError, Skeleton } from "@components/ui/States";
 import { useAuth } from "~/context/AuthContext";
+import { useCalendar } from "~/context/CalendarContext";
 import { useResource } from "../hooks/useResource";
 import { getClaims } from "../utils/api/claims";
+import { getHostRequests } from "../utils/api/events";
+import { getFeedback } from "../utils/api/feedback";
 import { getMyOrganizations } from "../utils/api/organizations";
 import { managePath } from "../utils/open";
 import FeedbackList from "./FeedbackList";
@@ -32,10 +35,30 @@ function ToTheirPage() {
   );
 }
 
+async function isNothing() {
+  const lists = await Promise.all([getClaims(), getHostRequests(), getFeedback()]);
+  return lists.every(({ length }) => length === 0);
+}
+
+function Review() {
+  const { version } = useCalendar();
+  const { data: isDone } = useResource(isNothing, "", version);
+  return (
+    <>
+      <Requests />
+      <FeedbackList />
+      {isDone && (
+        <div className="pt-3">
+          <Empty>Nothing to review</Empty>
+        </div>
+      )}
+    </>
+  );
+}
+
 /** What only site admins have. */
 export default function ManagerPage() {
   const { dbUser } = useAuth();
-  const waiting = useWaiting();
   return (
     <>
       <header className="sticky top-0 z-10 flex h-[60px] items-center border-b border-line bg-surface px-[22px] max-md:h-14 max-md:pl-[18px] max-md:pr-2">
@@ -46,15 +69,7 @@ export default function ManagerPage() {
       </header>
       <div className="max-w-3xl px-[22px] pb-10 max-md:px-[18px]">
         {dbUser?.is_site_admin ? (
-          <>
-            <Requests />
-            <FeedbackList />
-            {waiting === 0 && (
-              <div className="pt-3">
-                <Empty>Nothing to review</Empty>
-              </div>
-            )}
-          </>
+          <Review />
         ) : (
           dbUser && (
             <div className="pt-6">

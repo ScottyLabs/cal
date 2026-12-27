@@ -1,0 +1,435 @@
+"""Who hears of what: every change is written down once for each person that it is about. models/update.py has what the app shows of it, and event_emails.py what an email says."""
+
+import logging
+from collections import Counter
+from collections.abc import Iterable
+from datetime import date, datetime, timedelta, timezone
+from typing import Any, NamedTuple
+
+from sqlalchemy import func, select, tuple_
+from sqlalchemy.orm import Session
+
+from app.models.event_occurrence import Changes, Move
+from app.models.event_page import find_date
+from app.models.going import (
+    day_key,
+    day_of,
+    load_answers,
+    same_title,
+    stands_alone,
+)
+from app.models.hosts import hosts_of
+from app.models.models import (
+    Admin,
+    Cancellation,
+    Claim,
+    Event,
+    EventOccurrence,
+    Organization,
+    Update,
+    User,
+)
+from app.models.organization import own_host_name
+from app.models.update import same_place
+from app.models.user import name_of
+from app.services.email import is_on
+from app.services.event_emails import forget_confirmations
+from app.utils.auth import ORG_ROLES
+
+log = logging.getLogger(__name__)
+
+# So long a host can still change it again, or take it back, before anyone hears of it.
+HOLD = timedelta(minutes=5)
+# An import that changes more events than this has probably read something wrong.
+MOST_TOLD = 5
+
+
+def _add(
+    db: Session,
+    kind: str,
+    user_ids: Iterable[int],
+    hold: timedelta = timedelta(0),
+    **columns: Any,
+) -> None:
+    ready_at = datetime.now(timezone.utc) + hold
+    db.add_all(
+        Update(
+            kind=kind, user_id=user_id, ready_at=ready_at, by_email=is_on(), **columns
+        )
+        for user_id in user_ids
+    )
+
+
+def _unseen(db: Session, *which) -> list[Update]:
+    """Those about a date of an event. They can still change, because nobody saw them in the app."""
+    return list(
+        db.scalars(
+            select(Update)
+            .where(Update.seen_at.is_(None), Update.start_datetime.isnot(None), *which)
+            .order_by(Update.id)
+            .with_for_update()
+        )
+    )
+
+
+def _count_today(db: Session, what, event: Event, kind: str) -> int:
+    """How many different ones there were in the last 24 hours."""
+    yesterday = datetime.now(timezone.utc) - timedelta(days=1)
+    found = select(func.count(what.distinct())).where(
+        Update.event_id == event.id, Update.kind == kind, Update.ready_at > yesterday
+    )
+    return db.scalar(found) or 0
+
+
+def dates_to_come(db: Session, event_ids: Iterable[int]) -> list[EventOccurrence]:
+    now = datetime.now(timezone.utc)
+    return list(
+        db.scalars(
+            select(EventOccurrence)
+            .where(
+                EventOccurrence.event_id.in_(event_ids),
+                EventOccurrence.start_datetime > now,
+            )
+            .order_by(EventOccurrence.start_datetime, EventOccurrence.id)
+        )
+    )
+
+
+# ---- Spots
+
+
+class Line(NamedTuple):
+    """Everyone who said yes to a date, in the order they did. The first `spots` of them are in."""
+
+    shown: EventOccurrence
+    people: list[int]
+    spots: int | None
+
+
+Lines = dict[tuple[int, datetime], Line]
+
+
+def load_lines(db: Session, events: Iterable[Event]) -> Lines:
+    spots = {event.id: event.spots for event in events}
+    if not spots:
+        return {}
+    in_line = load_answers(db, spots)
+    return {
+        (shown.event_id, shown.start_datetime): Line(
+            shown,
+            list(in_line(shown.event_id, day_key(shown))),
+            spots[shown.event_id],
+        )
+        for shown in dates_to_come(db, spots)
+    }
+
+
+def tell_line(db: Session, before: Lines, after: Lines, by: User) -> None:
+    """Whoever got or lost a spot. Who goes every time hears about one date at a time."""
+    found: dict[tuple[int, int], tuple[str, datetime]] = {}
+    for at, (shown, people, spots) in after.items():
+        if at not in before:
+            continue
+        _, were, had = before[at]
+        was_in, is_in = set(were[:had]), set(people[:spots])
+        own = [host.unique_name for host in hosts_of(shown.event)]
+        for id_ in people:
+            same = id_ not in were or (id_ in was_in) == (id_ in is_in)
+            if same or id_ == by.id:
+                continue
+            # Who holds an event under their own name is there anyway.
+            if own_host_name(id_) not in own:
+                kind = "in" if id_ in is_in else "waiting"
+                found.setdefault((shown.event_id, id_), (kind, shown.start_datetime))
+    if not found:
+        return
+    held = {
+        (update.event_id, update.user_id, update.start_datetime): update
+        for update in _unseen(
+            db,
+            Update.kind.in_(("in", "waiting")),
+            tuple_(Update.event_id, Update.user_id).in_(found),
+        )
+    }
+    for (event_id, user_id), (kind, start) in found.items():
+        last = held.get((event_id, user_id, start))
+        if last:
+            db.delete(last)
+        # Whoever never heard of the last change knows nothing that this one changes.
+        if not last or last.emailed_at:
+            _add(db, kind, [user_id], event_id=event_id, start_datetime=start)
+
+
+def tell_spots(db: Session, event: Event, had: int | None, by: User) -> None:
+    """Call it after the number of spots changed."""
+    after = load_lines(db, [event])
+    before = {at: line._replace(spots=had) for at, line in after.items()}
+    tell_line(db, before, after, by)
+
+
+def forget(db: Session, event: Event, day: date | None, user_id: int) -> None:
+    """Call it when someone leaves: what they have not heard is nothing to them any more."""
+    ids = [event.id] if day or stands_alone(event) else same_title(event)
+    if not event.recurrence_rules:
+        day = None
+    forget_confirmations(db, [(event.id, day)], user_id)
+    for update in _unseen(db, Update.user_id == user_id, Update.event_id.in_(ids)):
+        start = update.start_datetime
+        if not day or start and day_of(start, event.event_timezone) == day:
+            db.delete(update)
+
+
+# ---- What a host changes
+
+
+Quote = tuple[str, str]
+
+
+def _signature(db: Session, event: Event, by: User) -> str:
+    """Who wrote a message, and for which of the hosts. A site admin does not speak for one."""
+    for host in hosts_of(event):
+        admin = db.get(Admin, (by.id, host.id))
+        if admin and admin.role in ORG_ROLES:
+            name = name_of(by)
+            return name if name == host.name else f"{name}, {host.name}"
+    return "CMU Cal"
+
+
+def quote_of(
+    db: Session, event: Event, by: User | None, message: str | None
+) -> Quote | None:
+    """What the host said, and who that is. Call it before the event is deleted."""
+    return (message, _signature(db, event, by)) if message and by else None
+
+
+def tell_changes(
+    db: Session,
+    event_ids: Iterable[int],
+    changes: Changes,
+    by: User | None = None,
+    message: str | None = None,
+) -> None:
+    """Call it with what build_occurrences() gave. `by`: whoever changed it, if it was not an import."""
+    moves, canceled = changes
+    if by is None:
+        # An import can write the same place in another way.
+        moves = [move for move in moves if move.start != move.was]
+        canceled = _not_listed_again(db, canceled)
+        titles = select(Event.org_id, Event.title).where(
+            Event.id.in_({move.event_id for move in moves})
+        )
+        moved = {tuple(row) for row in db.execute(titles)}
+        gone = {(row.org_id, row.title) for row in canceled}
+        if len(moved | gone) > MOST_TOLD:
+            log.error(
+                "An import moved %s and canceled %s events that people go to. That may be a mistake, so nobody was told",
+                len(moved),
+                len(gone),
+            )
+            return
+    event = db.get_one(Event, next(iter(event_ids))) if message else None
+    quote = quote_of(db, event, by, message) if event else None
+    tell_canceled(db, canceled, by, quote)
+    _tell_moved(db, moves, by, quote)
+
+
+def _not_listed_again(db: Session, canceled: list[Cancellation]) -> list[Cancellation]:
+    """Without those that are still on: some sites give an event another number."""
+    same = tuple_(
+        EventOccurrence.org_id, EventOccurrence.title, EventOccurrence.start_datetime
+    )
+    wanted = {(row.org_id, row.title, row.start_datetime) for row in canceled}
+    still_on = {
+        tuple(row) for row in db.execute(select(*same.clauses).where(same.in_(wanted)))
+    }
+    return [
+        row
+        for row in canceled
+        if (row.org_id, row.title, row.start_datetime) not in still_on
+    ]
+
+
+def _tell_moved(
+    db: Session, moves: list[Move], by: User | None, quote: Quote | None
+) -> None:
+    now = datetime.now(timezone.utc)
+    moves = [
+        move
+        for move in moves
+        if move.was_end > now
+        and (move.start != move.was or not same_place(move.was_place, move.place))
+    ]
+    if not moves:
+        return
+    ids = {move.event_id for move in moves}
+    to = {(move.event_id, move.start): move for move in moves}
+    dates = {
+        at: shown
+        for shown in dates_to_come(db, ids)
+        # Those who go to one week of another section see it on their calendar.
+        if (at := (shown.event_id, shown.start_datetime)) in to
+        and not shown.event.is_class
+    }
+    in_line = load_answers(db, ids)
+    people = {at: in_line(at[0], day_key(shown)) for at, shown in dates.items()}
+
+    def series(user_id: int, shown: EventOccurrence) -> tuple:
+        return user_id, shown.org_id, shown.title
+
+    # Who goes every time hears of the next date, not of each.
+    count = Counter(series(id_, dates[at]) for at in dates for id_ in people[at])
+    told = {(by.id, shown.org_id, shown.title) for shown in dates.values() if by}
+    was = {(move.event_id, move.was): move for move in moves}
+    for update in _unseen(db, Update.event_id.in_(ids)):
+        move = was.get((update.event_id or 0, update.start_datetime or now))
+        if not move:
+            continue
+        # Whatever it is about, it follows its date.
+        update.start_datetime = move.start
+        shown = dates.get((move.event_id, move.start))
+        if update.kind != "moved" or not shown:
+            continue
+        who = series(update.user_id, shown)
+        if who in told:
+            db.delete(update)
+            continue
+        told.add(who)
+        # What an email said is what they know. Otherwise it is what it was at first.
+        facts = _before(move) if update.emailed_at else update.facts
+        later = facts.get("later") or count[who] > 1
+        update.facts = {**facts, "later": later, **({"quote": quote} if quote else {})}
+        update.ready_at, update.emailed_at = now + HOLD, None
+        update.by_email = is_on()
+
+    for at, shown in dates.items():
+        for id_ in people[at]:
+            who = series(id_, shown)
+            if who in told:
+                continue
+            told.add(who)
+            facts = {**_before(to[at]), "later": count[who] > 1, "quote": quote}
+            _add(
+                db,
+                "moved",
+                [id_],
+                HOLD,
+                event_id=shown.event_id,
+                start_datetime=shown.start_datetime,
+                facts=facts,
+            )
+
+
+def _before(move: Move) -> dict:
+    return {"was": move.was.isoformat(), "was_place": move.was_place}
+
+
+def tell_canceled(
+    db: Session, canceled: list[Cancellation], by: User | None, quote: Quote | None
+) -> None:
+    """`canceled`: from remember_canceled() for an event that a person deletes, with quote_of() before."""
+    forget_confirmations(
+        db,
+        {
+            (row.event_id, day_of(row.start_datetime, row.event_timezone))
+            for row in canceled
+        },
+    )
+    theirs: dict[tuple, list[Cancellation]] = {}
+    for row in sorted(canceled, key=lambda row: (row.start_datetime, row.event_id)):
+        if not by or row.user_id != by.id:
+            who = (row.user_id, row.org_id, row.title)
+            theirs.setdefault(who, []).append(row)
+    for first, *others in theirs.values():
+        _add(
+            db,
+            "canceled",
+            [first.user_id],
+            HOLD,
+            event_id=first.event_id,
+            start_datetime=first.start_datetime,
+            org_id=first.org_id,
+            facts={"more": len(others), "quote": quote},
+        )
+
+
+def tell_time(db: Session, event: Event, users: Iterable[User], by: User) -> None:
+    """Call it once `by` chose a time for an event, for those who had said when they are free."""
+    if shown := find_date(event, None):
+        _add(
+            db,
+            "time",
+            [user.id for user in users],
+            event_id=event.id,
+            start_datetime=shown.start_datetime,
+            facts={"by": name_of(by)},
+        )
+
+
+def messages_today(db: Session, event: Event) -> int:
+    """How many the hosts sent to the guests of this event."""
+    # One message is ready for everyone at the same moment.
+    return _count_today(db, Update.ready_at, event, "message")
+
+
+def tell_guests(
+    db: Session,
+    shown: EventOccurrence,
+    user_ids: list[int],
+    by: User,
+    message: str,
+    can_reply: bool,
+) -> None:
+    facts: dict[str, Any] = {"quote": quote_of(db, shown.event, by, message)}
+    if can_reply:
+        facts |= {"by": name_of(by), "reply_to": by.email}
+    _add(
+        db,
+        "message",
+        user_ids,
+        event_id=shown.event_id,
+        start_datetime=shown.start_datetime,
+        facts=facts,
+    )
+
+
+# ---- Requests
+
+
+def _people_of(
+    db: Session, org_id: int, roles: Iterable[str], but: User
+) -> Iterable[int]:
+    """Who runs all of it."""
+    return db.scalars(
+        select(Admin.user_id).where(
+            Admin.org_id == org_id,
+            Admin.role.in_(roles),
+            Admin.category_id.is_(None),
+            Admin.user_id != but.id,
+        )
+    ).all()
+
+
+def asked_today(db: Session, event: Event) -> int:
+    """How many hosts were asked to hold this event."""
+    return _count_today(db, Update.org_id, event, "host")
+
+
+def tell_host_asked(db: Session, event: Event, host: Organization, by: User) -> None:
+    """Everyone who can answer for it. Asked again, nobody hears of it twice."""
+    told = select(Update.user_id).where(
+        Update.event_id == event.id, Update.kind == "host", Update.org_id == host.id
+    )
+    people = set(_people_of(db, host.id, ORG_ROLES, by)) - set(db.scalars(told))
+    _add(db, "host", people, event_id=event.id, org_id=host.id)
+
+
+def tell_asked(db: Session, claim: Claim, by: User) -> None:
+    """The admins of the host. Without any, site admins find the request in the account menu."""
+    if claim.org_id:
+        people = _people_of(db, claim.org_id, ["admin"], by)
+        _add(db, "claim", people, org_id=claim.org_id, claim_id=claim.id)
+
+
+def tell_decided(db: Session, claim: Claim, by: User) -> None:
+    if claim.user_id != by.id:
+        _add(db, "decided", [claim.user_id], org_id=claim.org_id, claim_id=claim.id)

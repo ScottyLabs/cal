@@ -30,6 +30,10 @@ Every query is a trip of about 20 ms, so load what a page needs with joins, once
 
 Classes, clubs and campus events are read every day, see the [scraper](scraper/README.md).
 
+## Updates
+
+What changes for someone, such as an event that moved or a request to manage their club, is written into `updates` by `app/services/updates.py`, in the same transaction as the change and whether email is on or not. A row only has what they knew before. `app/models/update.py` compares that with what is true now, for the app and for the email.
+
 ## Emails
 
-`app/services/email.py` sends what is in the `emails` table, in production only and once all of `EMAIL_FROM`, `EMAIL_INBOX`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME` and `SMTP_PASSWORD` are there. Emails only go to people with an account. `EMAIL_INBOX` is where their answers go, and never gets one of ours. To see emails on your laptop, set `EMAIL_DIR` to a folder, and each one is written there as an `.eml` file. The weekly email is only there with `EMAIL_WEEK=on`, and until then the app does not mention it. For one of every other kind, as HTML too, set `MAIL_EXAMPLES` to a folder and run the tests of `tests/api/schedule/test_emails.py`.
+`app/services/email.py` sends what is in the `emails` table: a letter for each update that nobody has seen in the app, and what is only ever an email, such as a sign-up or a reminder. It does so in production only and once all of `EMAIL_FROM`, `EMAIL_INBOX`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME` and `SMTP_PASSWORD` are there. Emails only go to people with an account. `EMAIL_INBOX` is where their answers go, and never gets one of ours. To see emails on your laptop, set `EMAIL_DIR` to a folder, and each one is written there as an `.eml` file. The weekly email is only there with `EMAIL_WEEK=on`, and until then the app does not mention it. For one of every other kind, as HTML too, set `MAIL_EXAMPLES` to a folder and run the tests of `tests/api/schedule/test_emails.py`.

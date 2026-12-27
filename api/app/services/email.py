@@ -1,4 +1,4 @@
-"""Sends emails. What has something to say puts them in a table, in its own transaction, and a thread sends them every half minute.
+"""Sends emails. What has something to say puts them in a table, and a thread sends them every half minute.
 
 Emails go out in production once all SETTINGS are there. In tests and development EMAIL_DIR is a folder that gets them instead. Otherwise email is off, and nothing is put in the table.
 """
@@ -102,9 +102,8 @@ def to_send(
     event_id: int | None = None,
     facts: dict | None = None,
     ics: str | None = None,
-    hold: timedelta = timedelta(0),
 ) -> dict:
-    """The columns of an Email. `hold`: how long it can still change."""
+    """The columns of an Email."""
     return {
         "key": key,
         "kind": kind,
@@ -113,7 +112,7 @@ def to_send(
         "ics": ics,
         "event_id": event_id,
         "facts": facts or {},
-        "next_try": datetime.now(timezone.utc) + hold,
+        "next_try": datetime.now(timezone.utc),
     }
 
 
@@ -255,12 +254,12 @@ def send_due(db: Session) -> None:
 def _keep_sending() -> None:
     # These write emails with this module.
     from app.services.evening_emails import tell_about_tomorrow
-    from app.services.event_emails import tell_the_line
+    from app.services.event_emails import mail_updates
     from app.services.week_email import tell_about_the_week
 
     while True:
         # One that fails does not keep the others from running.
-        for job in (tell_the_line, tell_about_tomorrow, tell_about_the_week, send_due):
+        for job in (mail_updates, tell_about_tomorrow, tell_about_the_week, send_due):
             db = get_session()
             try:
                 job(db)

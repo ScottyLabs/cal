@@ -1339,8 +1339,63 @@ class Claim(Base):
     decided_at: Mapped[Optional[datetime.datetime]] = mapped_column(DateTime(True))
 
 
+class Update(Base):
+    """Something that changed for one person, written in the same transaction as the change. It has what they knew before, and models/update.py finds what is true now. The app shows it above their day, and an email is one way to deliver it."""
+
+    __tablename__ = "updates"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["user_id"], ["users.id"], ondelete="CASCADE", name="updates_user_id_fkey"
+        ),
+        ForeignKeyConstraint(
+            ["org_id"],
+            ["organizations.id"],
+            ondelete="CASCADE",
+            name="updates_org_id_fkey",
+        ),
+        ForeignKeyConstraint(
+            ["claim_id"],
+            ["claims.id"],
+            ondelete="CASCADE",
+            name="updates_claim_id_fkey",
+        ),
+        Index("updates_user_id_idx", "user_id"),
+        Index("updates_event_id_idx", "event_id"),
+        Index("updates_org_id_idx", "org_id"),
+        Index("updates_claim_id_idx", "claim_id"),
+        Index(
+            "updates_to_mail_idx",
+            "ready_at",
+            postgresql_where=text(
+                "by_email AND emailed_at IS NULL AND seen_at IS NULL"
+            ),
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
+    user_id: Mapped[int] = mapped_column(BigInteger)
+    # "moved", "canceled", "in" and "waiting" for a spot, "time", "message", "host" and "claim" for what they are asked, "decided" for what they asked.
+    kind: Mapped[str] = mapped_column(Text)
+    # There may be no such event any more.
+    event_id: Mapped[Optional[int]] = mapped_column(BigInteger)
+    # The date of the event, which it follows when that moves. Nothing for a request to host all of it.
+    start_datetime: Mapped[Optional[datetime.datetime]] = mapped_column(DateTime(True))
+    # Of a canceled event, or who is asked.
+    org_id: Mapped[Optional[int]] = mapped_column(BigInteger)
+    claim_id: Mapped[Optional[int]] = mapped_column(BigInteger)
+    facts: Mapped[dict] = mapped_column(JSONB, server_default=literal_column("'{}'"))
+    # Until then it can be taken back, and nobody hears of it.
+    ready_at: Mapped[datetime.datetime] = mapped_column(
+        DateTime(True), server_default=func.now()
+    )
+    seen_at: Mapped[Optional[datetime.datetime]] = mapped_column(DateTime(True))
+    # Not one from before email was set up.
+    by_email: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
+    emailed_at: Mapped[Optional[datetime.datetime]] = mapped_column(DateTime(True))
+
+
 class Email(Base):
-    """One email to one person, written in the same transaction as what it is about. services/email.py sends it."""
+    """One email to one person, ready to be sent. services/email.py does that."""
 
     __tablename__ = "emails"
     __table_args__ = (
@@ -1364,9 +1419,8 @@ class Email(Base):
     text: Mapped[str] = mapped_column(Text)
     html: Mapped[str] = mapped_column(Text)
     ics: Mapped[Optional[str]] = mapped_column(Text)
-    # There may be no such event any more.
     event_id: Mapped[Optional[int]] = mapped_column(BigInteger)
-    # What the next email about this event has to know, such as the time before it moved.
+    # What is still asked about it: the "day" of a sign-up, who gets the answer ("reply_to"), and what was "suggested".
     facts: Mapped[dict] = mapped_column(JSONB, server_default=literal_column("'{}'"))
     created_at: Mapped[datetime.datetime] = mapped_column(
         DateTime(True), server_default=func.now()

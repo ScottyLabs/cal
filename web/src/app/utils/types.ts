@@ -413,7 +413,7 @@ export type CanceledPage = {
 
 export interface GuestList {
   day: string;
-  /** Whether the host can write to them. */
+  /** Whether they can answer a message of the host by email. */
   has_email: boolean;
   /** In the order they signed up. Those who wait for a spot come last. */
   guests: { name: string; email: string; waiting: boolean }[];

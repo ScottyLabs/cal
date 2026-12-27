@@ -220,8 +220,7 @@ def test_a_server_that_is_down_is_not_the_fault_of_an_email(
     assert len(server.sent) == 2
 
 
-def test_what_is_held_or_taken_by_another_worker_stays(db, server, put, state):
-    put("held", hold=timedelta(minutes=5))
+def test_what_is_taken_by_another_worker_stays(db, server, put, state):
     put("taken")
     state("taken").next_try += LEASE
     db.commit()

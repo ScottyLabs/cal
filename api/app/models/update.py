@@ -1,0 +1,208 @@
+"""What changed for people, as it is now. An Update only has what someone knew before, so what was taken back, answered or is over says nothing any more."""
+
+from datetime import datetime, timezone
+from typing import Any, NamedTuple
+
+from sqlalchemy import and_, func, select
+from sqlalchemy.orm import Session, aliased, joinedload
+
+from app.models.event_page import host_to_dict
+from app.models.going import day_of
+from app.models.models import (
+    Admin,
+    CalendarSource,
+    Cancellation,
+    Claim,
+    Event,
+    EventHost,
+    EventOccurrence,
+    Organization,
+    Update,
+    User,
+)
+from app.models.user import andrew_id_of, name_of
+from app.utils.auth import ORG_ROLES
+
+# These stay until someone answers.
+ASKS = ("host", "claim")
+
+
+class News(NamedTuple):
+    update: Update
+    # The date it is about, unless it is canceled.
+    shown: EventOccurrence | None
+    canceled: Cancellation | None
+    # Of a canceled event, or who is asked.
+    org: Organization | None
+    claim: Claim | None
+    # Who wrote the claim.
+    asker: User | None
+
+    @property
+    def date(self) -> EventOccurrence | Cancellation | None:
+        return self.canceled or self.shown
+
+    @property
+    def host(self) -> Organization | None:
+        return self.shown.event.org if self.shown else self.org
+
+
+def same_place(one: str, other: str) -> bool:
+    return one.split() == other.split()
+
+
+def _is_true(news: News, role: str | None) -> bool:
+    update, shown, claim = news.update, news.shown, news.claim
+    if update.kind == "canceled":
+        return news.canceled is not None
+    if update.kind == "decided":
+        return claim is not None
+    if update.kind == "claim":
+        return claim is not None and claim.status == "pending" and role == "admin"
+    if not shown or not shown.event.is_switched_on:
+        return False
+    if update.kind == "host":
+        second = shown.event.second
+        is_open = second and not second.agreed and second.org_id == update.org_id
+        return bool(is_open) and role in ORG_ROLES
+    if update.kind == "moved":
+        return shown.start_datetime != datetime.fromisoformat(
+            update.facts["was"]
+        ) or not same_place(shown.location, update.facts["was_place"])
+    return True
+
+
+def load_news(db: Session, *which) -> list[News]:
+    """Those of `which` that are still true, in the order they happened."""
+    now = datetime.now(timezone.utc)
+    coming = aliased(EventOccurrence)
+    next_start = (
+        select(func.min(coming.start_datetime))
+        .where(coming.event_id == Update.event_id, coming.end_datetime > now)
+        .correlate(Update)
+        .scalar_subquery()
+    )
+    rows = db.execute(
+        select(
+            Update, EventOccurrence, Cancellation, Organization, Claim, User, Admin.role
+        )
+        .select_from(Update)
+        .outerjoin(
+            EventOccurrence,
+            and_(
+                EventOccurrence.event_id == Update.event_id,
+                EventOccurrence.start_datetime
+                == func.coalesce(Update.start_datetime, next_start),
+                EventOccurrence.end_datetime > now,
+                Update.kind != "canceled",
+            ),
+        )
+        .outerjoin(
+            Cancellation,
+            and_(
+                Cancellation.event_id == Update.event_id,
+                Cancellation.start_datetime == Update.start_datetime,
+                Cancellation.user_id == Update.user_id,
+                Cancellation.end_datetime > now,
+                Update.kind == "canceled",
+            ),
+        )
+        .outerjoin(Organization, Organization.id == Update.org_id)
+        .outerjoin(Claim, Claim.id == Update.claim_id)
+        .outerjoin(User, User.id == Claim.user_id)
+        .outerjoin(
+            Admin,
+            and_(
+                Admin.user_id == Update.user_id,
+                Admin.org_id == Update.org_id,
+                Admin.category_id.is_(None),
+            ),
+        )
+        .options(
+            joinedload(EventOccurrence.event).options(
+                joinedload(Event.org),
+                joinedload(Event.second).joinedload(EventHost.org),
+                joinedload(Event.calendar_source).load_only(CalendarSource.active),
+            )
+        )
+        .where(*which)
+        .order_by(Update.id)
+    )
+    found = {row.Update.id: (News(*row[:-1]), row.role) for row in rows}
+    return [news for news, role in found.values() if _is_true(news, role)]
+
+
+def _change_to_dict(news: News) -> dict[str, Any]:
+    update, org, claim = news.update, news.org, news.claim
+    said = ("was", "was_place", "later", "more", "by")
+    change = {
+        "kind": update.kind,
+        **{name: update.facts[name] for name in said if name in update.facts},
+    }
+    if quote := update.facts.get("quote"):
+        change["quote"] = quote[0]
+        if update.kind == "message":
+            change["by"] = quote[1]
+    if update.kind == "host":
+        # Nobody for the person themselves.
+        change["asked"] = org.name if org and org.type != "PERSON" else None
+    if claim and news.asker and update.kind == "claim":
+        change |= {
+            "claim_id": claim.id,
+            "by": name_of(news.asker),
+            "andrew_id": andrew_id_of(news.asker),
+            "quote": claim.note,
+        }
+    if claim and update.kind == "decided":
+        change |= {"approved": claim.status == "approved"}
+    return change
+
+
+def _date_to_dict(date: EventOccurrence | Cancellation) -> dict[str, Any]:
+    is_canceled = isinstance(date, Cancellation)
+    zone = date.event_timezone if is_canceled else date.event.event_timezone
+    return {
+        "event_id": date.event_id,
+        "day": day_of(date.start_datetime, zone).isoformat(),
+        "start": date.start_datetime.isoformat(),
+        "end": date.end_datetime.isoformat(),
+        "all_day": date.is_all_day,
+        "timezone": zone,
+        "location": date.location,
+    }
+
+
+def news_to_dicts(news: list[News]) -> list[dict[str, Any]]:
+    """One for each date of an event, soonest first, then what has no date. `ids`: what is seen with it."""
+    groups: dict[tuple, list[News]] = {}
+    for item in news:
+        date = item.date
+        about = (date.start_datetime, date.event_id) if date else (item.update.id,)
+        groups.setdefault(about, []).append(item)
+
+    found = []
+    for about in sorted(groups, key=lambda key: (len(key) == 1, key)):
+        items = groups[about]
+        date, host, claim = items[-1].date, items[-1].host, items[-1].claim
+        # Of each kind only the last, but all that a host wrote.
+        last = {
+            (item.update.kind, item.update.kind == "message" and item.update.id): item
+            for item in items
+        }
+        # Who hears of a time for the first time knew no other.
+        if any(kind == "time" for kind, _ in last):
+            last.pop(("moved", False), None)
+        found.append(
+            {
+                "ids": [i.update.id for i in items if i.update.kind not in ASKS],
+                "title": date.title
+                if date
+                else host.name
+                if host
+                else claim and claim.name,
+                "host": host and host_to_dict(host),
+                "date": date and _date_to_dict(date),
+                "changes": [_change_to_dict(item) for item in last.values()],
+            }
+        )
+    return found

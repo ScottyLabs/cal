@@ -7,9 +7,9 @@ import { fetchGuests } from "../../utils/api/events";
 import type { EventPage, GuestList as Guests } from "../../utils/types";
 import { endOf } from "../../utils/session";
 import { LoadError } from "../ui/States";
-import EmailGuests from "./EmailGuests";
 import { fileName, toCsv, toLines } from "./guests";
 import { LINK } from "./Host";
+import MessageGuests from "./MessageGuests";
 import type { EventData } from "./useEvent";
 
 /** Nothing for site admins, who can edit the event but do not see who comes. */
@@ -157,8 +157,8 @@ export default function GuestList({
       )}
       {guests.length > 0 && (
         <p className="mt-5 flex flex-wrap gap-x-4 gap-y-2">
-          {hasEmail && endOf(session) > new Date() && (
-            <EmailGuests session={session} guests={guests} />
+          {endOf(session) > new Date() && (
+            <MessageGuests session={session} guests={guests} hasEmail={hasEmail} />
           )}
           <button type="button" className={LINK} onClick={() => void copy()}>
             Copy list

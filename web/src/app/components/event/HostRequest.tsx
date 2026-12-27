@@ -3,7 +3,6 @@ import { useCalendar } from "~/context/CalendarContext";
 import { useToast } from "~/context/ToastContext";
 import { acceptHosting, removeHost } from "../../utils/api/events";
 import type { EventPage } from "../../utils/types";
-import { useAccountReload } from "../frame/Account";
 import Button from "../ui/Button";
 
 type Props = { page: EventPage & { asked: NonNullable<EventPage["asked"]> } };
@@ -11,7 +10,6 @@ type Props = { page: EventPage & { asked: NonNullable<EventPage["asked"]> } };
 /** Another host was asked to hold it too. Its people answer here. */
 export default function HostRequest({ page: { id, host, asked } }: Props) {
   const { refresh } = useCalendar();
-  const reloadAccount = useAccountReload();
   const toast = useToast();
   const [isBusy, setIsBusy] = useState(false);
   if (!asked.can_answer) {
@@ -23,7 +21,6 @@ export default function HostRequest({ page: { id, host, asked } }: Props) {
     try {
       await send(id);
       refresh();
-      reloadAccount();
     } catch (error) {
       console.error("Failed to answer who hosts", id, error);
       toast({ message: "Couldn't save your answer. Try again." });

@@ -29,9 +29,7 @@ function Choice({ title, disabled, onChoose, children }: ChoiceProps) {
   );
 }
 
-/** "Tells 40 people", or without email who sees it on their calendar. */
-const reach = (count: number, hasEmail?: boolean) =>
-  hasEmail ? `Tells ${people(count)}` : `${people(count)} will see it on their calendar`;
+const reach = (count: number) => `Tells ${people(count)}`;
 
 type Props = {
   draft: Draft;
@@ -51,15 +49,15 @@ export function hasToAsk(draft: Draft, first: Draft, event: EventType) {
 export default function SaveDates({ draft, first, event, onSave, onClose }: Props) {
   const [message, setMessage] = useState("");
   const { fitsOneDate, isNews } = changesOf(draft, first);
-  const { day, has_email: hasEmail, tells = { date: 0, later: 0 } } = event;
+  const { day, tells = { date: 0, later: 0 } } = event;
   const isAsked = isNews && tells.later > 0;
   // When it is the same for both, it is said once.
   const differs = isAsked && !!day && tells.date !== tells.later;
   const withReach = (change: string, count: number) =>
-    differs && count > 0 ? `${change}. ${reach(count, hasEmail)}.` : change;
+    differs && count > 0 ? `${change}. ${reach(count)}.` : change;
   const say = isAsked && (
     <HostMessage
-      label={differs ? "Add a message:" : `${reach(tells.later, hasEmail)}. Add a message:`}
+      label={differs ? "Add a message:" : `${reach(tells.later)}. Add a message:`}
       value={message}
       onChange={setMessage}
     />

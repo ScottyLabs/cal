@@ -33,7 +33,8 @@ from app.models.schedule_sections import (
     section_of,
 )
 from app.models.suggestions import first_weeks, load_person, open_dates, suggest
-from app.services.event_emails import forget_unsent, tell_signed_up
+from app.services.event_emails import confirm
+from app.services.updates import forget, load_lines, tell_line
 from app.utils.auth import listed_for, me, public
 from app.utils.date import DEFAULT_TZ, parse_day
 
@@ -261,6 +262,9 @@ def put_going():
         .order_by(Event.id)
         .with_for_update(read=True, of=Event)
     }
+    left = {change["event_id"] for change in changes if not change["going"]}
+    limited = [event for event in events.values() if event.id in left and event.spots]
+    lines = load_lines(db, limited)
     for change in changes:
         event = events.get(change["event_id"])
         if not event:
@@ -283,8 +287,9 @@ def put_going():
                 abort(400, str(error))
         db.flush()
         if change["going"]:
-            tell_signed_up(db, event, day, me())
+            confirm(db, event, day, me())
         else:
-            forget_unsent(db, event, day, me().id)
+            forget(db, event, day, me().id)
+    tell_line(db, lines, load_lines(db, limited), me())
     db.commit()
     return "", 204

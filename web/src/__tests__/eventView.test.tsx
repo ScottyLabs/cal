@@ -6,7 +6,7 @@ import OpenPanel from "../app/components/frame/OpenPanel";
 import EventView from "../app/components/event/EventView";
 import { EventRow } from "../app/events/Row";
 import { fetchSessions, saveGoing } from "../app/utils/api/calendar";
-import { acceptHosting, emailGuests, fetchEventPage, fetchGuests } from "../app/utils/api/events";
+import { acceptHosting, messageGuests, fetchEventPage, fetchGuests } from "../app/utils/api/events";
 import { fetchWalks } from "../app/utils/api/places";
 import { getOrgSummary } from "../app/utils/api/organizations";
 import type { Session } from "../app/utils/session";
@@ -680,12 +680,12 @@ describe("a guest list", () => {
 
   describe("can be written to", () => {
     const write = async (message: string) => {
-      click("Email guests");
+      click("Message guests");
       fireEvent.change(await screen.findByLabelText("Message"), { target: { value: message } });
     };
 
     it("everyone who has a spot", async () => {
-      vi.mocked(emailGuests).mockResolvedValue({ sent: 40 });
+      vi.mocked(messageGuests).mockResolvedValue({ sent: 40 });
       isHosted(40, 6);
       await openPanel();
       await list();
@@ -695,7 +695,7 @@ describe("a guest list", () => {
       fireEvent.change(screen.getByLabelText("Message"), { target: { value: "Bring a mug " } });
       click("Send");
       expect(await screen.findByText("Sent to 40 people")).toBeInTheDocument();
-      expect(emailGuests).toHaveBeenCalledWith(5, {
+      expect(messageGuests).toHaveBeenCalledWith(5, {
         day: "2027-02-06",
         message: "Bring a mug",
         waiting: false,
@@ -704,7 +704,7 @@ describe("a guest list", () => {
     });
 
     it("and those who wait, who can then answer me", async () => {
-      vi.mocked(emailGuests).mockRejectedValue(new ApiError(429));
+      vi.mocked(messageGuests).mockRejectedValue(new ApiError(429));
       isHosted(40, 6);
       await openPanel();
       await list();
@@ -714,22 +714,20 @@ describe("a guest list", () => {
       expect(screen.getByText(/^Goes to 46 people/)).toBeInTheDocument();
       click("Send");
       expect(await screen.findByText(/3 times a day/)).toBeInTheDocument();
-      expect(vi.mocked(emailGuests).mock.lastCall![1]).toMatchObject({
+      expect(vi.mocked(messageGuests).mock.lastCall![1]).toMatchObject({
         waiting: true,
         can_reply: true,
       });
     });
 
-    it.each([
-      ["emails are not set up", { has_email: false }],
-      ["nobody but me signed up", { guests: [{ ...guests(1)[0]!, email: "test@andrew.cmu.edu" }] }],
-    ])("but not when %s", async (_, more) => {
+    it("but not when nobody but me signed up", async () => {
       isHosted(3);
-      const found = { day: "2027-02-06", has_email: true, guests: guests(3), ...more };
+      const me = { ...guests(1)[0]!, email: "test@andrew.cmu.edu" };
+      const found = { day: "2027-02-06", has_email: true, guests: [me] };
       vi.mocked(fetchGuests).mockResolvedValue(found);
       await openPanel();
       await list();
-      expect(screen.queryByRole("button", { name: "Email guests" })).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Message guests" })).not.toBeInTheDocument();
     });
   });
 
