@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useResource } from "../../hooks/useResource";
 import { askHost, removeHost } from "../../utils/api/events";
-import type { Cohost } from "../../utils/draft";
+import type { Cohost as SecondHost } from "../../utils/draft";
 import { loadClubNames, loadCourseNames } from "../../utils/names";
 import { findOrgs, toOption } from "../../utils/orgSearch";
 import HostMark from "../host/HostMark";
@@ -12,7 +12,7 @@ import { HostName } from "./DraftHosts";
 import { quietLink } from "../ui/links";
 
 /** Asks them, or takes the one that was there off. */
-export const saveCohost = (eventId: number, cohost?: Cohost | null) => {
+export const saveCohost = (eventId: number, cohost?: SecondHost | null) => {
   if (!cohost) return removeHost(eventId);
   return askHost(
     eventId,
@@ -35,11 +35,12 @@ const ROW =
 type ChooseProps = {
   /** The first host. */
   hostId?: number;
-  onChoose: (cohost: Cohost) => void;
+  onChoose: (cohost: SecondHost) => void;
   onClose: () => void;
 };
 
-function Choose({ hostId, onChoose, onClose }: ChooseProps) {
+/** Whom to ask. They hear of it once the event is saved. */
+export function ChooseCohost({ hostId, onChoose, onClose }: ChooseProps) {
   const [term, setTerm] = useState("");
   const { data, error, retry } = useResource(load, "");
   const found = data
@@ -103,51 +104,23 @@ function Choose({ hostId, onChoose, onClose }: ChooseProps) {
   );
 }
 
-type Props = {
-  value?: Cohost | null;
-  hostId?: number;
-  onChange: (cohost: Cohost | null) => void;
-};
-
-/** A second host, who is asked once the event is saved. */
-export default function DraftCohost({ value, hostId, onChange }: Props) {
-  const [isChoosing, setIsChoosing] = useState(false);
-  if (value) {
-    return (
-      <p className="mt-1.5 flex min-h-8 items-center gap-[7px]">
-        <span className="text-muted">with</span>
-        <span className="flex min-w-0 items-center gap-[7px] font-semibold">
-          {value.id === undefined ? value.name : <HostName id={value.id} name={value.name} />}
-        </span>
-        {value.agreed === false && <span className="text-faint">Invite pending</span>}
-        <button
-          type="button"
-          aria-label={`Remove ${value.name}`}
-          className={`${quietLink} ml-auto flex-shrink-0`}
-          onClick={() => onChange(null)}
-        >
-          Remove
-        </button>
-      </p>
-    );
-  }
+/** The second host, below the first. */
+export function Cohost({ value, onRemove }: { value: SecondHost; onRemove: () => void }) {
   return (
-    <>
-      <p className="mt-1.5">
-        <button type="button" className={quietLink} onClick={() => setIsChoosing(true)}>
-          Add co-host
-        </button>
+    <div className="mt-2">
+      <p className="flex items-center gap-[7px] font-semibold">
+        <span className="font-normal text-muted">with</span>
+        {value.id === undefined ? value.name : <HostName id={value.id} name={value.name} />}
       </p>
-      {isChoosing && (
-        <Choose
-          hostId={hostId}
-          onChoose={(cohost) => {
-            onChange(cohost);
-            setIsChoosing(false);
-          }}
-          onClose={() => setIsChoosing(false)}
-        />
-      )}
-    </>
+      {value.agreed === false && <span className="mr-3 text-faint">Invite pending</span>}
+      <button
+        type="button"
+        aria-label={`Remove ${value.name}`}
+        className={`${quietLink} flex-shrink-0`}
+        onClick={onRemove}
+      >
+        Remove
+      </button>
+    </div>
   );
 }

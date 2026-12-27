@@ -6,10 +6,19 @@ import OpenPanel from "../app/components/frame/OpenPanel";
 import EventView from "../app/components/event/EventView";
 import { EventRow } from "../app/events/Row";
 import { fetchSessions, saveGoing } from "../app/utils/api/calendar";
-import { acceptHosting, messageGuests, fetchEventPage, fetchGuests } from "../app/utils/api/events";
+import {
+  acceptHosting,
+  deleteEvent,
+  fetchEvent,
+  fetchEventPage,
+  fetchGuests,
+  messageGuests,
+} from "../app/utils/api/events";
 import { fetchWalks } from "../app/utils/api/places";
 import { getOrgSummary } from "../app/utils/api/organizations";
 import type { Session } from "../app/utils/session";
+import type { EventType } from "../app/types/EventType";
+import type { RecurrenceRule } from "../app/utils/recurrence";
 import type { EventPage, OrgSummary } from "../app/utils/types";
 import { useAuth } from "../context/AuthContext";
 import { useCalendar } from "../context/CalendarContext";
@@ -140,6 +149,11 @@ async function openPage(day?: string) {
 
 const button = (name: string | RegExp) => screen.getByRole("button", { name });
 const click = (name: string | RegExp) => fireEvent.click(button(name));
+/** Opens the menu at the end of the row, and chooses this. */
+const more = async (name: string) => {
+  click("More options");
+  fireEvent.click(await screen.findByRole("menuitem", { name }));
+};
 const section = (name: string) => within(screen.getByText(name).closest("section")!);
 const saved = () => vi.mocked(saveGoing).mock.calls.map(([, changes]) => changes);
 
@@ -176,7 +190,8 @@ describe("an event", () => {
       "href",
       "https://games.test/rules",
     );
-    expect(screen.getByRole("link", { name: "View event page" })).toHaveAttribute(
+    click("More options");
+    expect(await screen.findByRole("menuitem", { name: "View event page" })).toHaveAttribute(
       "href",
       "/events/5?day=2027-02-06",
     );
@@ -637,8 +652,9 @@ describe("a guest list", () => {
     isHosted(40, 6);
     await openPanel();
     const shown = await list();
-    expect(shown.getByText("40").parentElement).toHaveTextContent("40 of 40 signed up");
-    expect(shown.getByText("6 on the waitlist, 11 for the first time")).toBeInTheDocument();
+    expect(shown.getByText("40").parentElement).toHaveTextContent(
+      "40of 40 signed up, 6 on the waitlist, 11 for the first time",
+    );
     expect([marks("taken"), marks("free"), marks("waiting")].map((m) => m.length)).toEqual([
       40, 0, 6,
     ]);
@@ -650,7 +666,7 @@ describe("a guest list", () => {
     isHosted(23, 0, { first_time: 0 });
     await openPanel();
     const shown = await list();
-    expect(shown.getByText("23").parentElement).toHaveTextContent("23 of 40 signed up");
+    expect(shown.getByText("23").parentElement).toHaveTextContent(/^23of 40 signed up$/);
     expect([marks("taken").length, marks("free").length]).toEqual([23, 17]);
     expect(shown.queryByText(/waitlist|first time/)).not.toBeInTheDocument();
   });
@@ -659,10 +675,10 @@ describe("a guest list", () => {
     isHosted(40, 2);
     await openPanel();
     const shown = await list();
-    const first = Array.from({ length: 6 }, (_, i) => `Guest ${i + 1}`);
+    const first = Array.from({ length: 4 }, (_, i) => `Guest ${i + 1}`);
     expect(names(shown)).toEqual([...first, "Guest 41", "Guest 42"]);
     expect(shown.getByRole("heading", { name: "Waitlist" })).toBeInTheDocument();
-    click("34 more");
+    click("36 more");
     expect(names(shown)).toHaveLength(42);
     expect(screen.queryByRole("button", { name: /more$/ })).not.toBeInTheDocument();
   });
@@ -673,8 +689,9 @@ describe("a guest list", () => {
     isHosted(1, 1);
     await openPanel();
     await list();
-    expect(button("Download list")).toBeInTheDocument();
-    click("Copy list");
+    click("Guest list");
+    expect(await screen.findByRole("menuitem", { name: "Download list" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("menuitem", { name: "Copy list" }));
     expect(writeText).toHaveBeenCalledWith(
       "Guest 1\tguest1@andrew.cmu.edu\tSigned up\nGuest 2\tguest2@andrew.cmu.edu\tOn the waitlist",
     );
@@ -739,10 +756,9 @@ describe("the page of an event", () => {
     expect(screen.getByRole("heading", { level: 1 })).toHaveAccessibleName(
       /^Board Games, ?Saturday, February 6, ?1 - 3 PM$/,
     );
-    expect(screen.getByRole("link", { name: "Calendar" })).toHaveAttribute(
-      "href",
-      "/?open=event-5.2027-02-06",
-    );
+    expect(screen.getByRole("link", { name: "Events" })).toHaveAttribute("href", "/events");
+    await more("Show on calendar");
+    expect(useRouter().push).toHaveBeenCalledWith("/?open=event-5.2027-02-06");
     expect(await screen.findByText("We play games. All are welcome!")).toBeInTheDocument();
   });
 
@@ -773,7 +789,7 @@ describe("the page of an event", () => {
     Object.assign(useAuth(), { isSignedIn: false });
     isAbout({ you: null });
     await openPage();
-    expect(screen.queryByRole("link", { name: "Calendar" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Events" })).not.toBeInTheDocument();
     expect(screen.queryByText(/You are free/)).not.toBeInTheDocument();
     click("Sign in to attend");
     expect(useAuth().signIn).toHaveBeenCalled();
@@ -785,14 +801,14 @@ describe("the page of an event", () => {
     const share = vi.fn().mockResolvedValue(undefined);
     vi.stubGlobal("navigator", { ...navigator, clipboard: { writeText }, share });
     await openPage();
-    click("Copy link");
+    await more("Copy link");
     const url = `${window.location.origin}/events/5?day=2027-02-06`;
     expect(writeText).toHaveBeenCalledWith(url);
     act(() => {
       window.innerWidth = 390;
       window.dispatchEvent(new Event("resize"));
     });
-    fireEvent.click(await screen.findByRole("button", { name: "Share" }));
+    await more("Share");
     expect(share).toHaveBeenCalledWith({ title: "Board Games", url });
     vi.unstubAllGlobals();
   });
@@ -808,6 +824,7 @@ describe("the page of an event", () => {
     await openPage();
     expect(screen.getByText("Hosted by you")).toBeInTheDocument();
     expect(button("Edit")).toBeInTheDocument();
+    expect(button("Copy link")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Go" })).not.toBeInTheDocument();
   });
 
@@ -834,10 +851,57 @@ describe("the page of an event", () => {
     await openPage();
     expect(screen.queryByRole("link", { name: "KGB" })).not.toBeInTheDocument();
     isAbout({ cohost: kgb });
+    expect(screen.queryByRole("button", { name: /^Go/ })).not.toBeInTheDocument();
     click("Accept co-hosting Board Games");
     expect(acceptHosting).toHaveBeenCalledWith(5);
     expect(await screen.findByRole("link", { name: /KGB$/ })).toHaveAttribute("href", "/clubs/4");
     expect(screen.getByRole("link", { name: /Board Game Club/ })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /^Accept/ })).not.toBeInTheDocument();
+    expect(button("Go")).toBeInTheDocument();
+  });
+});
+
+describe("taking an event down", () => {
+  const dialog = async (name: string) => within(await screen.findByRole("dialog", { name }));
+  const isMine = (event: Partial<EventType>, repeats: EventPage["repeats"]) => {
+    isAbout({ can_edit: true, going: 0, repeats, you: { ...page.you!, hosting: true } });
+    vi.mocked(deleteEvent).mockResolvedValue(undefined);
+    vi.mocked(fetchEvent).mockResolvedValue({ id: 5, title: "GBM", ...event } as EventType);
+  };
+
+  it("deletes one that nobody goes to, once I say so", async () => {
+    has({ ...games, repeats: null });
+    isMine({ source_url: "https://tartanconnect.cmu.edu/rsvp?id=1" }, null);
+    await openPage();
+    await more("Delete event");
+    const shown = await dialog("Delete GBM?");
+    expect(shown.getByText(/This can't be undone/)).toBeInTheDocument();
+    expect(shown.getByText(/Delete it there too, or it will come back/)).toBeInTheDocument();
+    expect(shown.queryByRole("textbox")).not.toBeInTheDocument();
+    fireEvent.click(shown.getByRole("button", { name: "Delete event" }));
+    await waitFor(() => expect(useRouter().replace).toHaveBeenCalledWith("/"));
+    expect(deleteEvent).toHaveBeenCalledWith(5, {});
+  });
+
+  it("cancels the dates I choose, and tells those who go", async () => {
+    const recurrence_rule = { frequency: "WEEKLY" } as RecurrenceRule;
+    isMine({ tells: { date: 0, later: 12 }, guest_list: true, recurrence_rule }, "weekly");
+    await openPanel();
+    await more("Cancel event");
+    // Nobody goes to this one.
+    const shown = await dialog("Delete GBM?");
+    expect(fetchEvent).toHaveBeenCalledWith(5, "2027-02-06");
+    expect(shown.getByRole("radio", { name: "Only Saturday, February 6" })).toBeChecked();
+
+    fireEvent.click(shown.getByRole("radio", { name: "This and all later dates" }));
+    const canceling = await dialog("Cancel GBM?");
+    expect(canceling.getByText(/^12 people are signed up. They'll be notified/)).toBeVisible();
+    fireEvent.change(canceling.getByRole("textbox"), { target: { value: "No food" } });
+    fireEvent.click(canceling.getByRole("button", { name: "Cancel event" }));
+    await waitFor(() => expect(window.location.search).toBe(""));
+    expect(deleteEvent).toHaveBeenCalledWith(5, {
+      dates: { from: "2027-02-06", only: false },
+      message: "No food",
+    });
   });
 });

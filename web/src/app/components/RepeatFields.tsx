@@ -1,7 +1,6 @@
 import {
   choose,
   DAYS,
-  describeRepeat,
   type Frequency,
   lastPossibleDay,
   type MonthDay,
@@ -48,32 +47,28 @@ export default function RepeatFields({ repeat, startDate, onChange, error }: Pro
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="grid grid-cols-[minmax(0,1fr)_9.5rem] items-start gap-2">
-        <div className={choice === "none" || choice === "custom" ? "col-span-2" : ""}>
-          <Field label="Repeats">
-            {(control) => (
-              <select
-                {...control}
-                aria-invalid={error ? true : undefined}
-                className={inputClass}
-                value={choice}
-                onChange={(e) =>
-                  onChange(choose(repeat, e.target.value as Repeat["choice"], startDate))
-                }
-              >
-                <option value="none">Does not repeat</option>
-                {(["weekly", "biweekly", "monthly"] as const).map((preset) => (
-                  <option key={preset} value={preset}>
-                    {presetName(preset, startDate)}
-                  </option>
-                ))}
-                <option value="custom">Custom</option>
-              </select>
-            )}
-          </Field>
-        </div>
-        {choice !== "none" && choice !== "custom" && <Field label="End date">{until}</Field>}
-      </div>
+      <Field label="Repeats">
+        {(control) => (
+          <select
+            {...control}
+            aria-invalid={error ? true : undefined}
+            className={inputClass}
+            value={choice}
+            onChange={(e) =>
+              onChange(choose(repeat, e.target.value as Repeat["choice"], startDate))
+            }
+          >
+            <option value="none">Does not repeat</option>
+            {(["weekly", "biweekly", "monthly"] as const).map((preset) => (
+              <option key={preset} value={preset}>
+                {presetName(preset, startDate)}
+              </option>
+            ))}
+            <option value="custom">Custom</option>
+          </select>
+        )}
+      </Field>
+      {choice !== "none" && choice !== "custom" && <Field label="End date">{until}</Field>}
 
       {choice === "custom" && (
         <>
@@ -178,12 +173,9 @@ export default function RepeatFields({ repeat, startDate, onChange, error }: Pro
         </>
       )}
 
-      {choice !== "none" && (
-        <p
-          role={error ? "alert" : undefined}
-          className={`-mt-2 text-13 ${error ? "text-now" : "text-muted"}`}
-        >
-          {error ?? describeRepeat(repeat, startDate)}
+      {error && (
+        <p role="alert" className="-mt-2 text-now">
+          {error}
         </p>
       )}
     </div>

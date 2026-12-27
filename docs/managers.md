@@ -17,10 +17,10 @@ Can't find your club? Open **Clubs** and select **Add a club** beside the search
 Events that you post on TartanConnect appear automatically within a day. For everything else, choose one:
 
 - **If you keep a Google or Outlook calendar:** select **Manage**, then **Link** beside **Calendars**, and paste its public link. In Google Calendar, first turn on "Make available to public" in the settings of that calendar. Changes sync every few hours, so keep editing the calendar you already have. Only people who are going see a Zoom link in it, and passcodes are left out.
-- **If you don't:** select the empty poster, **New event**, on your page. A weekly meeting is one event with "Repeat weekly". To ask people to sign up, select **No sign-up needed** and choose **Sign up on CMU Cal**. You can set a number of spots, with a waitlist after that, and a deadline. You'll see who signed up. The people who run the club take no spot and are not on that list. If you already have a poster, **Upload poster** shows it on the event and fills in the details from it.
-- **To hold an event again:** open the last one and select **Duplicate**. Everything is copied, and you can change the date before you publish. You'll find it under **Past events** on your page.
+- **If you don't:** select the empty poster, **New event**, on your page. For a weekly meeting, select **Repeat weekly**. To ask people to sign up, select **Anyone can come** and choose **Sign up here**. You can set a number of spots, with a waitlist after that, and a deadline. You'll see who signed up. The people who run the club take no spot and are not on that list. If you already have a poster, **Upload** shows it on the event and fills in the details from it.
+- **To hold an event again:** open the last one, select **...** and then **Duplicate**. Everything is copied, and you can change the date before you publish. You'll find it under **Past events** on your page.
 
-To host an event with another club, a course or a person, select **Add co-host** when you create or edit it. Once they accept, the event appears on both pages, and both hosts can edit it and see who signed up. If someone invites your club, you'll see it under **Updates** on your calendar and in **Manage**.
+To host an event with another club, a course or a person, select the host when you create or edit it, and then **Add co-host**. Once they accept, the event appears on both pages, and both hosts can edit it and see who signed up. If someone invites your club, you'll see it under **Updates** on your calendar and in **Manage**.
 
 Events you publish here are also added to your own calendar. The other people who run your club see them outlined on theirs, and can select **Go** if they'll be there.
 
@@ -36,7 +36,7 @@ Under **People** in **Manage**, add others by their Andrew ID. Someone who **can
 
 ## Fix something
 
-- **An event is canceled:** select **Edit**, then **Cancel event**. For a weekly event, choose only that date, or that date and all later ones. Anyone going will be notified and see your message.
+- **An event is canceled:** open it, select **...** and then **Cancel event**. For a weekly event, choose only that date, or that date and all later ones. Anyone going will be notified and see your message.
 - **One date is different:** open that date and select **Edit**. When you save, choose whether to change only that date or all later ones too.
 - **Your description is missing or wrong:** select **Manage**, then **Edit** beside **About**. After that, TartanConnect no longer updates it. The same goes for a logo you upload.
 - **An event is wrong:** if it comes from TartanConnect or a linked calendar, fix it there. You can also select **Edit** here, but then it stops updating from its source. Adding sign-ups or a poster doesn't change that.

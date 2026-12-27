@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Menu, MenuButton } from "@headlessui/react";
 import { useCalendar } from "~/context/CalendarContext";
 import { useToast } from "~/context/ToastContext";
 import { useResource } from "../../hooks/useResource";
@@ -6,7 +7,8 @@ import { fetchGuests } from "../../utils/api/events";
 import { campusNow } from "../../utils/clock";
 import type { EventPage, GuestList as Guests } from "../../utils/types";
 import { endOf } from "../../utils/session";
-import { LoadError } from "../ui/States";
+import { MenuItem, MenuItems } from "../ui/Menu";
+import { LoadError, Skeleton } from "../ui/States";
 import { fileName, toCsv, toLines } from "./guests";
 import { quietLink } from "../ui/links";
 import More from "../ui/More";
@@ -60,7 +62,7 @@ function Marks({ taken, spots, waiting }: { taken: number; spots: number; waitin
   );
 }
 
-const SHOWN = 6;
+const SHOWN = 4;
 
 function Names({ guests }: Pick<Guests, "guests">) {
   const [isAll, setIsAll] = useState(false);
@@ -103,12 +105,13 @@ export default function GuestList({
       </section>
     );
   }
-  if (!data) return null;
+  if (!data) return <Skeleton className="mt-7 h-[34px] w-44" />;
 
   const { guests, has_email: hasEmail } = data;
   const coming = guests.filter(({ waiting }) => !waiting);
   const inLine = guests.filter(({ waiting }) => waiting);
-  const note = [
+  const count = [
+    `${spots === null ? "" : `of ${spots} `}signed up`,
     ...(inLine.length > 0 ? [`${inLine.length} on the waitlist`] : []),
     ...(firstTime ? [`${firstTime} for the first time`] : []),
   ].join(", ");
@@ -125,14 +128,27 @@ export default function GuestList({
 
   return (
     <section aria-label="Guest list" className="mt-7">
-      <p className="leading-none">
-        <span className="num text-40 leading-[34px] compressed">{coming.length}</span>{" "}
-        <span className="ml-0.5 text-14 text-muted">
-          {spots !== null && `of ${spots} `}signed up
-        </span>
+      <p className="flex items-baseline gap-2">
+        <span className="num text-40 leading-[34px] compressed">{coming.length}</span>
+        <span className="min-w-0 text-14 leading-[18px]">{count}</span>
       </p>
       {spots !== null && <Marks taken={coming.length} spots={spots} waiting={inLine.length} />}
-      {note && <p className="mt-1.5 text-muted">{note}</p>}
+      {guests.length > 0 && (
+        <div className="mt-3.5 flex items-center">
+          {endOf(session) > campusNow() && (
+            <MessageGuests session={session} guests={guests} hasEmail={hasEmail} />
+          )}
+          <Menu>
+            <MenuButton className={`${quietLink} ml-auto`}>Guest list</MenuButton>
+            <MenuItems>
+              <MenuItem onClick={() => void copy()}>Copy list</MenuItem>
+              <MenuItem onClick={() => download(fileName(session), toCsv(guests))}>
+                Download list
+              </MenuItem>
+            </MenuItems>
+          </Menu>
+        </div>
+      )}
       {coming.length > 0 && (
         <div className="mt-3">
           <Names guests={coming} />
@@ -142,23 +158,6 @@ export default function GuestList({
         <Part title="Waitlist">
           <Names guests={inLine} />
         </Part>
-      )}
-      {guests.length > 0 && (
-        <p className="mt-5 flex flex-wrap gap-x-4 gap-y-2">
-          {endOf(session) > campusNow() && (
-            <MessageGuests session={session} guests={guests} hasEmail={hasEmail} />
-          )}
-          <button type="button" className={quietLink} onClick={() => void copy()}>
-            Copy list
-          </button>
-          <button
-            type="button"
-            className={quietLink}
-            onClick={() => download(fileName(session), toCsv(guests))}
-          >
-            Download list
-          </button>
-        </p>
       )}
     </section>
   );

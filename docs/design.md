@@ -81,7 +81,11 @@ Every course and club has a home, with its name as large as it goes. That page a
 - **A club begins with its next events**, as posters. Under each: "You're free" or what it overlaps, how often and where. The next one has its "Go" there too. Below them is the week of the next event, with your own in gray behind it, only with the hours that are used, and only when it holds three things or one is in the way of something of yours. Beside them is what the club is, its tags last. With nothing planned it says so in a sentence, and then what it did before. Its panel has the same order.
 - **A course begins with its week**, because there the week is the answer: "11 of 14 fit your schedule". Office hours come before finals. Its events are posters below.
 
-Its own people run it on the same page. Under each poster they see how many are going, after the last one is an empty poster for the next event, and **Manage** opens beside it. An event has for them what they do with it: copy its link, edit it, who is coming, the other dates. The map and what else the club holds are there to win guests.
+Its own people run it on the same page. Under each poster they see how many are going, after the last one is an empty poster for the next event, and **Manage** opens beside it.
+
+An event is the same in the panel and on its page, and in the same order for everyone: its poster with title and host, when, where with the way there, who comes and whether it fits, one row of things to do, the map, what it is about, its other dates, what else its host holds, and last where it comes from. The row has one main button: "Go", or for who holds it "Copy link". After it are "Edit" for who can, and a menu with everything else. Who holds it has the number and names of the guests right under the row. An invite to co-host takes the place of "Go" until it is answered.
+
+Hosting an event looks like the event it will be: the poster with the name and host beside it, then one line each for when, where, who, how often and what about, with the same icons. A line says how it is and opens in place, one at a time. What is wrong opens by itself, and nothing is lost when a line closes. The button that publishes stays in sight, under a sentence about who sees it.
 
 ## Posters
 
@@ -117,7 +121,7 @@ An event that has no time yet has its days drawn as ink: the more people are fre
 - Controls are 32px high, 40px on a phone. The main action of a panel is 42px. "Go" is a pill in every list, and nothing else is one.
 - A link by itself is gray, and black when pointed at. Only one inside a sentence is underlined.
 - One of a few ways to see something is a word, and the chosen one is bold. A value in a form is a gray box, and the chosen one is black.
-- Yes and no to a request are an outlined button and a word, because there can be several and none is the main action.
+- Yes and no to a request are an outlined button and a word, because there can be several and none is the main action. In the event itself "Accept" is.
 - Whether something is for one date or all later ones is chosen first and saved with a button.
 - Shadows only on things that float: search, menus, messages.
 - Corners: 4px on blocks and posters (`rounded`), 7px on controls (`rounded-control`), 10px on sheets, menus and dialogs (`rounded-sheet`). "Go" is a pill and a logo is a rounded square. There are no others.
@@ -145,7 +149,6 @@ Write what the person can see or do, in the words they already use. If a line so
 | Choose this section, All sections | Set as my section, Every section |
 | 12 going, 3 for the first time | 3 first-timers |
 | Couldn't load results. | Search isn't working right now. |
-| Add a deadline | Add a last day |
 | Add co-host, invited you to co-host | Add another host, asks you to host this together |
 | 3 responses, Remove my response | 3 answers, Remove my answer |
 | Duplicate | Use again |
@@ -187,6 +190,7 @@ Colors, sizes and corners are Tailwind classes. The config replaces the defaults
 | `shadow-float`, `shadow-outline` | what floats, the outline of a button |
 
 - `ui/Button`: `primary` for the one main action, `outline` or `neutral` for the others, `quiet` in a bar, `chip` for a value in a form, `host` when it is on. `buttonClass()` makes a link look the same. `ui/links`: `quietLink` by itself, `textLink` in a sentence, `nameLink` for a name in black.
+- `ui/WordInput`: a day or a time in words, which is the field of the browser while it is changed. `event/DraftLine`: a line that opens in place.
 - `GoButton`: going to an event. `FollowButton`: following a host. `YesOrNo`: the answer to a request. `event/WhichDates`: one date or all later ones.
 - `HostEventButton`: "Host an event" in the bar of the calendar and of the events. It is black, unless something with a main action is open beside it.
 - `UserMenu`: the one menu, from `MenuGroup` and `MenuItem` of `ui/Menu`. The `note` of an item says how it is now.

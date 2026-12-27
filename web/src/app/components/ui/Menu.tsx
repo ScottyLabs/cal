@@ -51,11 +51,13 @@ type ItemProps = {
   | {
       /** The menu stays open after `preventDefault`. */ onClick: (e: MouseEvent) => void;
       href?: never;
+      isNewTab?: never;
     }
-  | { href: string; onClick?: never }
+  | { href: string; isNewTab?: boolean; onClick?: never }
 );
 
-export function MenuItem({ children, note, danger = false, onClick, href }: ItemProps) {
+export function MenuItem(props: ItemProps) {
+  const { children, note, danger = false, onClick, href, isNewTab } = props;
   const content = (
     <>
       {children}
@@ -70,7 +72,11 @@ export function MenuItem({ children, note, danger = false, onClick, href }: Item
   return (
     <HeadlessItem>
       {href ? (
-        <Link href={href} className={itemClass(danger)}>
+        <Link
+          href={href}
+          className={itemClass(danger)}
+          {...(isNewTab && { target: "_blank", rel: "noopener noreferrer" })}
+        >
           {content}
         </Link>
       ) : (
