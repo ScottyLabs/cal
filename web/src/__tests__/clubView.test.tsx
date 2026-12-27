@@ -214,7 +214,7 @@ describe("for its own people", () => {
     ];
     open(clubOf({ yours: true, followers: 214, upcoming }), { size: "page" });
     expect(await screen.findByText("214 followers")).toBeInTheDocument();
-    for (const count of ["3 going", "40 of 40, 6 waiting", "0 going, link only"]) {
+    for (const count of ["3 going", "40 of 40, 6 waiting", "Link only"]) {
       expect(screen.getByText(count)).toBeInTheDocument();
     }
     expect(await button("Manage")).toBeInTheDocument();

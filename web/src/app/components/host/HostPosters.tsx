@@ -19,15 +19,16 @@ import { inSpans, nextDay, sessionOf, SPAN } from "./upcoming";
 /** Two rows on a laptop, with the empty one. */
 const SHOWN = 9;
 
-/** For the people who host it: "40 of 40, 6 waiting" or "34 going". */
+/** For the people who host it: "40 of 40, 6 waiting" or "34 going". Nothing while nobody does. */
 function countOf({ people }: Series) {
   if (!people) return;
   const { going, waiting, spots, is_listed } = people;
-  return [
-    spots === null ? `${going} going` : `${going} of ${spots}`,
+  const count = [
+    ...(spots === null ? (going > 0 ? [`${going} going`] : []) : [`${going} of ${spots}`]),
     ...(waiting > 0 ? [`${waiting} waiting`] : []),
     ...(is_listed ? [] : ["link only"]),
   ].join(", ");
+  return count.charAt(0).toUpperCase() + count.slice(1);
 }
 
 /** Whether it fits. `sessions`: what else is on then. */
