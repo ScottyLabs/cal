@@ -17,7 +17,13 @@ from app.errors.ical import ICalFetchError
 from app.models.enums import FrequencyType
 from app.models.event_occurrence import HORIZON
 from app.models.models import CalendarSource, Event
-from app.services.public_page import TooLarge, TooSlow, Unreachable, get_public
+from app.services.public_page import (
+    Page,
+    TooLarge,
+    TooSlow,
+    Unreachable,
+    get_public,
+)
 from app.services.save_events import Change, Listing, Repeats, in_order, sync
 from app.utils.date import DEFAULT_TZ, infer_semester_from_datetime
 
@@ -36,6 +42,12 @@ SIMPLE_RULE = {
     *("FREQ", "INTERVAL", "COUNT", "UNTIL", "WKST"),
     *("BYDAY", "BYMONTH", "BYMONTHDAY"),
 }
+LONGEST = {
+    "DAILY": timedelta(days=1),
+    "WEEKLY": timedelta(days=7),
+    "MONTHLY": timedelta(days=31),
+    "YEARLY": timedelta(days=366),
+}
 RULE = SIMPLE_RULE | {"BYSETPOS", "BYWEEKNO", "BYYEARDAY"}
 
 
@@ -53,6 +65,8 @@ class Feed(NamedTuple):
     # The UIDs of events that are over for long, and of those that could not be read.
     too_old: set[str]
     unreadable: set[str]
+    # What to check before linking it, when the titles do not say enough.
+    lines: tuple[str, ...] = ()
 
 
 def is_secret_google_link(url: str) -> bool:
@@ -62,8 +76,8 @@ def is_secret_google_link(url: str) -> bool:
 # ---- Getting it
 
 
-def fetch(url: str) -> str:
-    """The text behind a link, or an ICalFetchError that says to a person why not."""
+def fetch(url: str) -> Page:
+    """What is behind a link, or an ICalFetchError that says to a person why not."""
     try:
         page = get_public(re.sub(r"^webcal://", "https://", url.strip()))
     except TooSlow:
@@ -82,9 +96,7 @@ def fetch(url: str) -> str:
         raise ICalFetchError(
             "The calendar's website isn't responding. Try again in a few minutes."
         )
-    if "text/html" in page.content_type:
-        raise ICalFetchError("This link opens a web page, not a calendar.")
-    return page.text
+    return page
 
 
 # ---- Reading it
@@ -285,10 +297,12 @@ def _is_over(entry: Entry) -> bool:
     repeats, limit = entry.repeats, datetime.now(timezone.utc) - RECENT
     if not repeats:
         return entry.fields["end_datetime"] < limit
-    if repeats.extra:
-        return max(repeats.extra) < limit
-    if repeats.count:
+    if any(day >= limit for day in repeats.extra):
         return False
+    if repeats.count:
+        # With several days a week it is over sooner.
+        length = LONGEST[repeats.frequency] * repeats.interval * (repeats.count - 1)
+        return repeats.start + length < limit
     return repeats.until is not None and repeats.until < limit
 
 
@@ -304,6 +318,7 @@ def preview(feed: Feed) -> dict:
         "events": len(feed.entries),
         "too_old": len(feed.too_old),
         "unreadable": len(feed.unreadable),
+        "lines": feed.lines,
         "titles": list(dict.fromkeys(fields["title"] for fields in latest))[:3],
     }
 

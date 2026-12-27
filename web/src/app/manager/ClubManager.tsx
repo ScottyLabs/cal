@@ -148,6 +148,7 @@ export default function ClubManager({ org, onGone }: { org: Org; onGone: () => v
           }}
           selectedCategory={uploadCategories[0]}
           categories={uploadCategories}
+          isCourse={org.type === "COURSE"}
         />
       )}
       {dialog === "delete" && (

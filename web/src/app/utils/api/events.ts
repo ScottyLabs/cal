@@ -1,7 +1,8 @@
-import { apiGet, apiPost, apiPatch, apiDelete } from "./api";
+import { api, apiGet, apiPost, apiPatch, apiDelete } from "./api";
 import { EventPayloadType, CreateEventResponse, ClassPage, EventPage, GuestList } from "../types";
 import { EventType } from "../../types/EventType";
 import type { ListedEvent } from "../event";
+import type { Flyer } from "../flyer";
 
 export const fetchEvent = (eventId: number) => apiGet<EventType>(`/events/${eventId}`);
 
@@ -35,6 +36,10 @@ export const fetchNextEvents = () => apiGet<NextEvent[]>("/events/next");
 
 export const createEvent = (payload: EventPayloadType) =>
   apiPost<CreateEventResponse>("/events", payload);
+
+/** What the flyer of an event says. The picture is not kept. */
+export const scanFlyer = async (jpeg: Blob) =>
+  (await api.post<Flyer>("/flyers", jpeg, { headers: { "Content-Type": "image/jpeg" } })).data;
 
 /** Only what is in it changes. */
 export const updateEvent = (eventId: number, changes: Partial<EventPayloadType>) =>

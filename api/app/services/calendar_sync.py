@@ -8,9 +8,10 @@ from datetime import datetime, timedelta, timezone
 from sqlalchemy import or_
 
 from app.errors.ical import ICalFetchError
-from app.models.models import CalendarSource
-from app.services import ical
+from app.models.models import CalendarSource, Organization
+from app.services import course_page, ical
 from app.services.db import get_session
+from app.services.ical import Feed
 
 log = logging.getLogger(__name__)
 
@@ -19,6 +20,18 @@ SECONDS_BETWEEN_CHECKS = 600
 
 def next_sync(source: CalendarSource) -> datetime:
     return datetime.now(timezone.utc) + timedelta(seconds=source.fetch_interval_seconds)
+
+
+def read_link(
+    url: str, org: Organization, known: dict | None = None
+) -> tuple[Feed, dict | None]:
+    """The events behind a link, or an ICalFetchError. For a course it can be a web page. `known` is what the last time gave for that."""
+    page = ical.fetch(url)
+    if "text/html" not in page.content_type:
+        return ical.read(page.text), None
+    if org.type != "COURSE":
+        raise ICalFetchError("This link opens a web page, not a calendar.")
+    return course_page.read(page.text, known)
 
 
 def import_calendar(source_id: int) -> None:
@@ -33,7 +46,9 @@ def import_calendar(source_id: int) -> None:
 
         error = None
         try:
-            ical.save(db, source, ical.read(ical.fetch(source.url)))
+            org = db.get_one(Organization, source.org_id)
+            feed, source.page = read_link(source.url, org, source.page)
+            ical.save(db, source, feed)
             source.last_sync_status = "ok"
             source.last_fetched_at = datetime.now(timezone.utc)
         except ICalFetchError as reason:

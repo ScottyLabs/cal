@@ -11,7 +11,7 @@ from app.api.request import body
 from app.errors.ical import ICalFetchError
 from app.models.models import CalendarSource, Category, Event
 from app.services import ical
-from app.services.calendar_sync import import_calendar, next_sync
+from app.services.calendar_sync import import_calendar, next_sync, read_link
 from app.services.ical import (
     SECRET_LINK_MESSAGE,
     is_secret_google_link,
@@ -90,7 +90,8 @@ def preview_calendar(org_id: int):
     """What linking would copy, or why it cannot. Writes nothing."""
     url, _ = _new_link(g.db, org_id)
     try:
-        return jsonify(ical.preview(ical.read(ical.fetch(url))))
+        feed, _ = read_link(url, find_org(g.db, org_id))
+        return jsonify(ical.preview(feed))
     except ICalFetchError as error:
         abort(400, error.message)
 

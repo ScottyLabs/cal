@@ -16,13 +16,13 @@ const category = {
 };
 const LINK = "https://calendar.google.com/calendar/ical/x/public/basic.ics";
 
-function findEvents(link: string) {
+function findEvents(link: string, isCourse = false) {
   render(
     <Providers>
-      <ModalEventLink categories={[category]} onClose={vi.fn()} />
+      <ModalEventLink categories={[category]} isCourse={isCourse} onClose={vi.fn()} />
     </Providers>,
   );
-  fireEvent.change(screen.getByLabelText("Calendar link"), { target: { value: link } });
+  fireEvent.change(screen.getByLabelText(/link$/), { target: { value: link } });
   fireEvent.click(screen.getByRole("button", { name: "Find events" }));
 }
 
@@ -38,6 +38,7 @@ it("shows what a calendar holds, imports it, and says how many events came in", 
     too_old: 2,
     unreadable: 1,
     titles: ["GBM", "Paper fair"],
+    lines: [],
   });
   vi.mocked(linkCalendar).mockResolvedValue({ id: 3 });
   vi.mocked(getImport)
@@ -54,6 +55,21 @@ it("shows what a calendar holds, imports it, and says how many events came in", 
   expect(await screen.findByText(/^12 events added to/, {}, { timeout: 4000 })).toBeInTheDocument();
   expect(linkCalendar).toHaveBeenCalledWith(2, { url: LINK, category_id: 5 });
   expect(getImport).toHaveBeenCalledWith(2, 3);
+});
+
+it("shows the office hours of a course to check", async () => {
+  const lines = ["Mon, Wed 6 - 9 PM, GHC 6501", "Tue 4 - 5 PM"];
+  vi.mocked(previewCalendar).mockResolvedValue({
+    name: "Office hours",
+    events: 2,
+    too_old: 0,
+    unreadable: 0,
+    titles: ["Office hours"],
+    lines,
+  });
+  findEvents("https://www.cs.cmu.edu/~213/", true);
+  expect(await screen.findByText("2 events")).toBeInTheDocument();
+  expect(screen.getAllByRole("listitem").map((line) => line.textContent)).toEqual(lines);
 });
 
 it("says why a calendar cannot be read, and keeps the link", async () => {

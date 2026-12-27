@@ -270,6 +270,8 @@ export type CalendarPreview = {
   too_old: number;
   unreadable: number;
   titles: string[];
+  /** What to check, when all of the titles are the same: the office hours of a course. */
+  lines: string[];
 };
 
 export type CalendarImport = { status: string; events: number };

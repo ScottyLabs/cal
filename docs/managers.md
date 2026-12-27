@@ -15,9 +15,13 @@ Your club is not there? Search for it in **Clubs** and select **Add a club**.
 Events that you post on TartanConnect show up by themselves within a day. For everything else, choose one:
 
 - **You keep a Google or Outlook calendar:** select **Link calendar** and paste its public link. In Google Calendar, first turn on "Make available to public" in the settings of that calendar. Changes sync every few hours, so keep editing the calendar you already have.
-- **You don't:** select **Host an event** on the calendar. A weekly meeting is one event with "Repeat weekly". Turn on **Guest list** if people should sign up. You then see who is coming.
+- **You don't:** select **Host an event** on the calendar. A weekly meeting is one event with "Repeat weekly". Turn on **Guest list** if people should sign up. You then see who is coming. If you already have a flyer, **Scan flyer** fills in the details from a picture of it. The picture is not saved.
 
 Post an event in one place only. An event on TartanConnect that is also in a linked calendar can show up twice.
+
+## For courses
+
+Course staff get access the same way, from the page of the course. Then select **Link calendar** and paste the page that lists your office hours, or the calendar you keep them in. Check the times and import them. When you change the page, CMU Cal follows within a few hours, also next semester. Office hours are left out on days without classes.
 
 ## Share the work
 

@@ -6,9 +6,16 @@ import OpenPanel from "../app/components/frame/OpenPanel";
 import OpenLink from "../app/components/OpenLink";
 import type { EventType } from "../app/types/EventType";
 import { fetchSessions } from "../app/utils/api/calendar";
-import { createEvent, deleteEvent, fetchEvent, updateEvent } from "../app/utils/api/events";
+import {
+  createEvent,
+  deleteEvent,
+  fetchEvent,
+  scanFlyer,
+  updateEvent,
+} from "../app/utils/api/events";
 import { getFreeTimes } from "../app/utils/api/organizations";
 import { getMyCategories } from "../app/utils/api/users";
+import { toJpeg } from "../app/utils/flyer";
 import type { Session } from "../app/utils/session";
 import { useDraft } from "../context/DraftContext";
 import Providers from "../app/components/frame/Providers";
@@ -18,6 +25,10 @@ vi.hoisted(() => (process.env.TZ = "America/New_York"));
 vi.mock("../app/utils/api/calendar");
 vi.mock("../app/utils/api/events");
 vi.mock("../app/utils/api/users");
+vi.mock("../app/utils/flyer", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  toJpeg: vi.fn(),
+}));
 vi.mock("../app/utils/api/organizations", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   getFreeTimes: vi.fn(),
@@ -110,6 +121,22 @@ async function edit(changes: Partial<EventType> = {}) {
   await screen.findByRole("button", { name: "Save" });
 }
 
+const flyer = {
+  title: "Origami Night",
+  date: "2027-01-22",
+  start_time: "18:30",
+  end_time: "20:00",
+  weekly: false,
+  location: "DH 1212",
+  description: "Free food",
+};
+const scan = () =>
+  act(async () => {
+    fireEvent.change(screen.getByLabelText("Flyer"), {
+      target: { files: [new File([], "a.jpg")] },
+    });
+  });
+
 const refuse = (status: number, error?: string) => new ApiError(status, { error });
 
 beforeEach(() => {
@@ -158,6 +185,59 @@ describe("a new event", () => {
     expect(field("Event name")).toHaveValue("Dumpling night");
     expect(screen.getByTestId("block")).toHaveTextContent("Dumpling night Fri Jan 15 2027 20:00");
     expect(screen.getByRole("button", { name: "Friday, January 15, 8 - 9 PM" })).toBeVisible();
+  });
+
+  it("is filled in from its flyer", async () => {
+    vi.mocked(toJpeg).mockResolvedValue(new Blob());
+    vi.mocked(scanFlyer).mockResolvedValue({ ...flyer, weekly: true });
+    await open("Drag Thursday");
+    await scan();
+    expect(await screen.findByText("Check the details below.")).toBeInTheDocument();
+    expect(field("Event name")).toHaveValue("Origami Night");
+    expect(field("Location")).toHaveValue("DH 1212");
+    expect(screen.getByRole("button", { name: "Friday, January 22, 6:30 - 8 PM" })).toBeVisible();
+    expect(screen.getByText("Every Friday until Apr 30")).toBeInTheDocument();
+  });
+
+  it("keeps what the flyer does not say, and names it", async () => {
+    vi.mocked(toJpeg).mockResolvedValue(new Blob());
+    vi.mocked(scanFlyer).mockResolvedValue({
+      ...flyer,
+      start_time: "",
+      end_time: "",
+      location: "",
+    });
+    await open("Drag Thursday");
+    type("Location", "Morewood");
+    await scan();
+    expect(
+      await screen.findByText("No time or location on the flyer. Add it below."),
+    ).toBeInTheDocument();
+    expect(field("Location")).toHaveValue("Morewood");
+    expect(screen.getByRole("button", { name: "Friday, January 22, 6 - 7:30 PM" })).toBeVisible();
+  });
+
+  it.each([
+    [422, "Couldn't find an event in this picture."],
+    [429, "You've reached the limit of 20 scans a day."],
+    [503, "Couldn't scan the flyer. Try again."],
+  ])("says why a flyer cannot be scanned: %i", async (status, message) => {
+    vi.mocked(toJpeg).mockResolvedValue(new Blob());
+    vi.mocked(scanFlyer).mockRejectedValue(refuse(status));
+    await open("Drag Thursday");
+    type("Event name", "GBM");
+    await scan();
+    expect(await screen.findByText(message)).toBeInTheDocument();
+    expect(field("Event name")).toHaveValue("GBM");
+    expect(screen.getByRole("button", { name: "Scan flyer" })).toBeEnabled();
+  });
+
+  it("says that a file is not a picture", async () => {
+    vi.mocked(toJpeg).mockRejectedValue(new Error("no"));
+    await open("Drag Thursday");
+    await scan();
+    expect(await screen.findByText(/Couldn't open this file/)).toBeInTheDocument();
+    expect(scanFlyer).not.toHaveBeenCalled();
   });
 
   it("is for a club I run, every week, with a guest list", async () => {

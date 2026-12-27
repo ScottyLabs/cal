@@ -328,6 +328,8 @@ class CalendarSource(Base):
     last_sync_status: Mapped[Optional[str]] = mapped_column(Text)
     last_error: Mapped[Optional[str]] = mapped_column(Text)
     next_due_at: Mapped[Optional[datetime.datetime]] = mapped_column(DateTime(True))
+    # Of a web page: the version of its text, and what the AI found in it.
+    page: Mapped[Optional[dict]] = mapped_column(JSONB)
     created_at: Mapped[datetime.datetime] = mapped_column(
         DateTime(True), server_default=text("now()")
     )

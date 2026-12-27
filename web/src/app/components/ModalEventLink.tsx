@@ -14,6 +14,8 @@ import Field, { inputClass } from "./ui/Field";
 type Props = {
   categories: CategoryOrg[];
   selectedCategory?: CategoryOrg;
+  /** Its website can be linked too. */
+  isCourse?: boolean;
   onClose: () => void;
 };
 
@@ -27,7 +29,7 @@ type Step =
 const count = (events: number) => `${events} ${events === 1 ? "event" : "events"}`;
 
 /** Copies the events of a public calendar: paste a link, see what is in it, import. */
-export default function ModalEventLink({ categories, selectedCategory, onClose }: Props) {
+export default function ModalEventLink({ categories, selectedCategory, isCourse, onClose }: Props) {
   const [category, setCategory] = useState(selectedCategory ?? defaultCategory(categories));
   const [link, setLink] = useState("");
   const [step, setStep] = useState<Step>({ name: "link" });
@@ -136,12 +138,18 @@ export default function ModalEventLink({ categories, selectedCategory, onClose }
           onSubmit={(e) => void look(e)}
         >
           <p className="text-muted">
-            Import events from a public calendar. Changes sync every few hours.
+            {isCourse
+              ? "Import office hours from your course website, or events from a public calendar. Changes sync every few hours."
+              : "Import events from a public calendar. Changes sync every few hours."}
           </p>
           <Field
-            label="Calendar link"
+            label={isCourse ? "Website or calendar link" : "Calendar link"}
             error={linkError}
-            hint="In your Google Calendar settings, turn on Make available to public, then copy the calendar link."
+            hint={
+              isCourse
+                ? "Use the page that lists your office hours."
+                : "In your Google Calendar settings, turn on Make available to public, then copy the calendar link."
+            }
           >
             {(control) => (
               <input
@@ -149,7 +157,9 @@ export default function ModalEventLink({ categories, selectedCategory, onClose }
                 data-autofocus
                 type="url"
                 className={inputClass}
-                placeholder="https://calendar.google.com/..."
+                placeholder={
+                  isCourse ? "https://www.cs.cmu.edu/~..." : "https://calendar.google.com/..."
+                }
                 value={link}
                 onChange={(e) => {
                   setLink(e.target.value);
@@ -174,10 +184,21 @@ export default function ModalEventLink({ categories, selectedCategory, onClose }
           ) : (
             <>
               <p className="text-15 font-semibold">{step.found.name || "Your calendar"}</p>
+              {step.found.lines.length > 0 && (
+                <ul className="mb-1">
+                  {step.found.lines.map((line) => (
+                    <li key={line}>{line}</li>
+                  ))}
+                </ul>
+              )}
               <p>
                 {count(step.found.events)}
-                {step.found.titles.length > 0 && `: ${step.found.titles.join(", ")}`}
-                {step.found.events > step.found.titles.length && "..."}
+                {step.found.lines.length === 0 &&
+                  step.found.titles.length > 0 &&
+                  `: ${step.found.titles.join(", ")}`}
+                {step.found.lines.length === 0 &&
+                  step.found.events > step.found.titles.length &&
+                  "..."}
               </p>
               {step.found.too_old > 0 && (
                 <p className="text-muted">
