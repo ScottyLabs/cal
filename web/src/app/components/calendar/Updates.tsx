@@ -269,6 +269,10 @@ function Row({ update, isSameDay }: { update: Update; isSameDay: boolean }) {
 /** Two beside each other. */
 const ACROSS = "md:grid-cols-[50px_minmax(0,1fr)_50px_minmax(0,1fr)]";
 
+/** What tells two requests for the same club apart. */
+const claimOf = ({ changes }: Update) =>
+  changes.map((change) => change.kind === "claim" && change.claim_id).join();
+
 const MOMENT = 1000;
 
 /** Whether someone can see the middle of it, which nothing else covers. */
@@ -309,7 +313,7 @@ export default function Updates({ isAcross = false }: { isAcross?: boolean }) {
             key={
               update.date
                 ? `${update.date.event_id}/${update.date.start}`
-                : `${update.title}/${update.ids[0]}`
+                : `${update.title}/${update.ids[0] ?? claimOf(update)}`
             }
             update={update}
             isSameDay={!isAcross && !!update.date && updates[i - 1]?.date?.day === update.date.day}

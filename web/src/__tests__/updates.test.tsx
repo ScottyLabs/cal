@@ -124,11 +124,17 @@ it("has seen what was on the screen for a moment, and nothing under something el
 
 it("is answered right there", async () => {
   const post = vi.spyOn(api, "post").mockResolvedValue({ data: {} });
-  answer(asked);
+  const { changes } = asked;
+  const alsoAsked = { ...asked, changes: [{ ...changes[0]!, claim_id: 8, by: "Bo Li" }] } as Update;
+  answer(asked, alsoAsked);
   show();
   await rows();
-  answer();
+  answer(alsoAsked);
   fireEvent.click(screen.getByRole("button", { name: "Approve Ada Lee for KGB" }));
-  await waitFor(() => expect(screen.queryByText("Updates")).not.toBeInTheDocument());
+  await waitFor(async () => expect(await rows()).toHaveLength(1));
   expect(post).toHaveBeenCalledWith("/claims/7", { approve: true });
+  answer();
+  fireEvent.click(screen.getByRole("button", { name: "Approve Bo Li for KGB" }));
+  await waitFor(() => expect(screen.queryByText("Updates")).not.toBeInTheDocument());
+  expect(post).toHaveBeenLastCalledWith("/claims/8", { approve: true });
 });
