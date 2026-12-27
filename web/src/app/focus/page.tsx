@@ -8,8 +8,10 @@ import { campusOn, type Stop, stopsOn, tonightOf } from "@components/focus/stops
 import { useAuth } from "~/context/AuthContext";
 import { useSessions } from "~/context/CalendarContext";
 import { useAwake } from "../hooks/useAwake";
+import { useKnowsWhenFree } from "../hooks/useKnowsWhenFree";
 import { useNow } from "../hooks/useNow";
 import { addDays, dayKey, fromKey } from "../utils/days";
+import { askForCourses } from "../utils/setup";
 import "~/styles/focus.css";
 
 /** In minutes, before something starts. */
@@ -59,6 +61,7 @@ export default function FocusPage() {
   const router = useRouter();
   const shape = useShape();
   const isTouched = useIsTouched();
+  const knowsWhenFree = useKnowsWhenFree();
   useAwake();
 
   const today = dayKey(now);
@@ -87,10 +90,24 @@ export default function FocusPage() {
   }, [now]);
 
   let title;
+  let ask;
   if (!isSignedIn) title = "On campus today";
   // Without an answer the day only looks free.
   else if (sessions.length === 0 && (loading || failed))
     title = failed ? "Couldn't load your day" : "";
+  else if (!knowsWhenFree) {
+    ask = (
+      <button
+        type="button"
+        onClick={() => {
+          askForCourses("/");
+          router.push("/");
+        }}
+      >
+        Add your courses
+      </button>
+    );
+  }
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -112,6 +129,7 @@ export default function FocusPage() {
         tonight={tonightOf(sessions, now)}
         shape={shape}
         title={title}
+        ask={ask}
       />
       {leaving && !isBusy && <Leave stop={leaving} now={now} from={standsAt(leaving)} />}
       <div className={`focus-controls ${isTouched ? "" : "is-idle"}`}>

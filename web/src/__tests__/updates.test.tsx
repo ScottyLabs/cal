@@ -132,7 +132,7 @@ it("says what changed", async () => {
   const [row] = await rows();
   const link = within(row!).getByRole("link");
   expect(link).toHaveTextContent(
-    `Late Night DumplingsYou're in. A spot opened upMoved 7 PM 8 PMDH 1212 WEH 5403"The kitchen is busy."`,
+    `Late Night DumplingsYou're in. A spot opened up.Moved 7 PM 8 PMDH 1212 WEH 5403"The kitchen is busy."`,
   );
   expect(link).toHaveAttribute("href", "/events/5?day=2027-02-05");
 });

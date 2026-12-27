@@ -15,6 +15,12 @@ import type { EventData } from "./useEvent";
 /** The main button of the row, which takes the room that is left. */
 export const MAIN = "min-w-0 flex-1 !px-2";
 
+/** On the button for every date, before and after. */
+const EVERY = {
+  weekly: ["Go every week", "Every week"],
+  other: ["Go to all dates", "All dates"],
+} as const;
+
 type Props = {
   event: EventData;
   /** What else is in the row. */
@@ -22,7 +28,7 @@ type Props = {
 };
 
 /** Going to this date, or to all of them. Where people sign up, what the host will see is said first. */
-export default function Answer({ event: { session, page, loading }, children }: Props) {
+export default function Answer({ event: { session, page }, children }: Props) {
   const { go } = useCalendar();
   const { isSignedIn } = useAuth();
   const color = useHostColor()(belongsTo(session));
@@ -49,16 +55,14 @@ export default function Answer({ event: { session, page, loading }, children }: 
   const told = isSignUp && ({ guest_list: true, isFull: spots?.isFull } as const);
   const place = page?.you?.waiting ?? spots?.waiting;
   let ask = "Go";
-  if (link) ask = "Add to calendar";
-  if (isSignUp) ask = spots?.isFull ? "Join waitlist" : "Sign up";
+  const isFull = isSignUp && !!spots?.isFull;
+  if (isSignUp) ask = isFull ? "Join waitlist" : "Sign up";
   let label = ask;
   // "Sign in to sign up" is a riddle.
-  if (!isSignedIn) {
-    label = `Sign in to ${ask === "Go" || ask === "Sign up" ? "attend" : ask.toLowerCase()}`;
-  }
+  if (!isSignedIn) label = `Sign in to ${isFull ? "join the waitlist" : "attend"}`;
   if (going) label = isSignUp ? "Signed up" : "Going";
   if (waiting) label = `On the waitlist${place ? `, ${ordinal(place)} in line` : ""}`;
-  let look: "host" | "outline" | "quiet" | "primary" = link ? "quiet" : "primary";
+  let look: "host" | "outline" | "primary" = link ? "outline" : "primary";
   if (going) look = "host";
   if (waiting) look = "outline";
   const canGoEach = page ? canGoEvery(page) : !isSignUp;
@@ -85,8 +89,6 @@ export default function Answer({ event: { session, page, loading }, children }: 
           className={MAIN}
           style={hostStyle(color)}
           aria-pressed={isIn}
-          // Until the page is there, nobody knows whether it is full or closed.
-          disabled={isSignUp && !isIn && loading}
           onClick={() => {
             setHadSpot(!isIn && spots && !spots.isFull ? keyOf(session) : undefined);
             // Someone else gets it at once.
@@ -105,8 +107,7 @@ export default function Answer({ event: { session, page, loading }, children }: 
             aria-pressed={every}
             onClick={() => void go({ session, going: !every, every: true, ...told })}
           >
-            {!every && "Go "}
-            {repeats === "weekly" ? "every week" : "to all dates"}
+            {EVERY[repeats][every ? 1 : 0]}
           </Button>
         )}
         {!link && children}

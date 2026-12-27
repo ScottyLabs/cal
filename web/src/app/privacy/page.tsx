@@ -68,8 +68,8 @@ export default function PrivacyPage() {
           If you connect Google Calendar, we add a CMU Cal calendar to your account and keep it up
           to date. Events from your other calendars are only shown to you and never stored. If you
           add them to a "Find a time" response, we store the times you're busy, but not what the
-          events are. You can disconnect at any time from the account menu. Signing out disconnects
-          that browser.
+          events are. You can disconnect at any time from the account menu. Signing out also
+          disconnects Google Calendar in that browser.
         </p>
       </Part>
       <Part title="Email">

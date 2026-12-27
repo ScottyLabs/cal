@@ -20,7 +20,7 @@ function Invite({ page: { host, guest_list }, asked }: Asked) {
       <b className="font-semibold text-ink">
         {host.name} invited {asked.kind === "person" ? "you" : asked.name} to co-host.
       </b>{" "}
-      If you accept, {haveBothPages && "it's on both pages, and "}you can edit it
+      If you accept, {haveBothPages && "the event will appear on both pages, and "}you can edit it
       {guest_list && " and see who signed up"}.
     </p>
   );

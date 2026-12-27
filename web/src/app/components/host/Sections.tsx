@@ -183,7 +183,9 @@ function Week(props: WeekProps) {
   const isUndecided = ({ sections, isChoice }: Kind) =>
     isChoice && !sections.some((section) => chosen.includes(section.name));
   const isOpen = isSignedIn && week.kinds.some(isUndecided);
-  const ask = isAskedAbove ? undefined : "Choose your section";
+  const [missing, ...more] = week.kinds.filter(isUndecided);
+  const what = missing && more.length === 0 ? missing.name.toLowerCase() : "section";
+  const ask = isAskedAbove ? undefined : `Choose your ${what}`;
   const title = name ?? (isOpen ? ask : "All sections");
   const about = when ?? (name ? undefined : semesterName(semester));
   // The hours are on the clock of the campus, which can be another one than that of the person looking.

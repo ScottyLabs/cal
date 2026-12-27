@@ -138,7 +138,7 @@ export default function ScreenPage() {
           </svg>
           <p>
             <b>See all events</b>
-            <span>Scan to add them to your calendar</span>
+            <span>Scan to open CMU Cal</span>
           </p>
           <Link href="/">cmucal.com</Link>
         </footer>

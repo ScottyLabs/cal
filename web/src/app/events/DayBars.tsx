@@ -93,10 +93,12 @@ export default function DayBars({ moment: { day, minutes }, first, bars, count, 
           const name = formatStart(timeOn(fromKey(day), time));
           const at =
             time === first ? "" : time === MIDNIGHT ? "-translate-x-full" : "-translate-x-1/2";
+          // Beside the first and the last, which are longer.
+          const isTight = time === first + every * 60 || time === MIDNIGHT - every * 60;
           return (
             <span
               key={time}
-              className={`absolute whitespace-nowrap ${at}`}
+              className={`absolute whitespace-nowrap ${at} ${isTight ? "max-[359px]:hidden" : ""}`}
               style={{ left: share(time) }}
             >
               {time === first || time % (MIDNIGHT / 2) === 0 ? name : name.replace(/ [AP]M/, "")}

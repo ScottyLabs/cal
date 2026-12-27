@@ -1,7 +1,9 @@
 import type { Session } from "../app/utils/session";
 import type {
+  CanceledPage,
   ClassSection,
   CourseSummary,
+  CoursesClubsResponse,
   CourseTerm,
   OrgSummary,
   SectionMeeting,
@@ -44,6 +46,19 @@ export const term = (sections: ClassSection[], rest: Partial<CourseTerm> = {}): 
   missing: [],
   ...rest,
 });
+
+/** Whoever follows this has classes in their week, so that it is known when they are free. */
+export const WITH_CLASSES: CoursesClubsResponse = {
+  schedule_id: 1,
+  courses: [
+    {
+      org_id: 90,
+      name: "90-100 Known",
+      terms: [term([section("A", [])], { chosen: ["A"] })],
+    },
+  ],
+  clubs: [],
+};
 
 const standing = { managed: false, yours: false, claimed: false, declined: false };
 
@@ -131,5 +146,21 @@ export const sessionOf = (event: Series, rest: Partial<Session> = {}): Session =
   kind: "event",
   semester: undefined,
   campus: undefined,
+  ...rest,
+});
+
+/** A date of an event that does not happen. */
+export const canceledOf = (rest: Partial<CanceledPage> = {}): CanceledPage => ({
+  canceled: "Board Games",
+  host: "KGB",
+  org: null,
+  day: "2027-02-06",
+  start: "2027-02-06T23:00:00Z",
+  end: "2027-02-07T01:00:00Z",
+  all_day: false,
+  timezone: "America/New_York",
+  poster: null,
+  is_listed: true,
+  message: null,
   ...rest,
 });

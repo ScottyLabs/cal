@@ -79,7 +79,7 @@ describe("the week of a course", () => {
   it.each([
     [course(["Lec 1", "B"]), "Lecture 1, Recitation B"],
     [course(["F"], { sections: [section("F")] }), "Section F"],
-    [course(["Lec 1"], { needs: "section" }), "Choose your section"],
+    [course(["Lec 1"], { needs: "section" }), "Choose your recitation"],
     [course([]), "Classes hidden"],
     [{ ...course([]), terms: [] }, "Not offered this semester"],
   ])("says which sections the person is in: %#", (followed, text) => {

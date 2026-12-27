@@ -12,6 +12,17 @@
   @apply fixed right-4 top-4 z-10;
 }
 
+/* On a phone the sheet is as wide as the screen, and the button above it. */
+@media (max-width: 767px) {
+  .print-page {
+    @apply flex-col items-end justify-start gap-4 p-4;
+  }
+
+  .print-actions {
+    @apply static;
+  }
+}
+
 .print-sheet {
   container-type: inline-size;
   aspect-ratio: 8.5 / 11;

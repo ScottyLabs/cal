@@ -11,13 +11,15 @@ type Props = {
   host: string;
   /** The one that the host uploaded, as a data URL. It is then where ours has its drawing. */
   picture?: string;
+  /** It does not happen: its title is crossed out, and it fades. */
+  isCanceled?: boolean;
 };
 
 /** A poster on its side. next/og knows neither the widths of a font nor text in a drawing. */
-export default function PosterImage({ event, host, picture }: Props) {
+export default function PosterImage({ event, host, picture, isCanceled = false }: Props) {
   const { kind, paper, text, shape } = posterStyle(event);
   const { title, start, end, allDay } = event;
-  return (
+  const poster = (
     <div
       style={{
         display: "flex",
@@ -72,6 +74,7 @@ export default function PosterImage({ event, host, picture }: Props) {
           fontSize: (picture ? BESIDE_PICTURE : SIZES)[sizeOf(title)],
           lineHeight: 0.98,
           letterSpacing: "-0.028em",
+          textDecoration: isCanceled ? "line-through" : "none",
         }}
       >
         {title}
@@ -99,6 +102,25 @@ export default function PosterImage({ event, host, picture }: Props) {
         >
           {host}
         </span>
+      </div>
+    </div>
+  );
+  if (!isCanceled) return poster;
+  return (
+    <div style={{ display: "flex", width: "100%", height: "100%", background: "#ffffff" }}>
+      <div style={{ display: "flex", width: "100%", height: "100%", opacity: 0.4 }}>{poster}</div>
+      <div
+        style={{
+          position: "absolute",
+          left: 60,
+          bottom: 210,
+          color: "#ba102c",
+          fontFamily: "Archivo",
+          fontSize: 76,
+          letterSpacing: "-0.028em",
+        }}
+      >
+        Canceled
       </div>
     </div>
   );

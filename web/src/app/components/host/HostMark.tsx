@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useHostColor } from "../../hooks/useHostColor";
 import { shortName } from "../../utils/api/organizations";
-import { logoSources } from "../../utils/logo";
+import { initialOf, logoSources } from "../../utils/logo";
 import { hostStyle } from "../../utils/orgColors";
 
 type NumberProps = { id: number; number: string; size: number; className?: string };
@@ -20,8 +20,6 @@ export function CourseNumber({ id, number, size, className = "" }: NumberProps) 
     </span>
   );
 }
-
-const initial = (name: string) => name.replace(/^(CMU|The|Carnegie Mellon) /, "")[0] ?? "";
 
 type LogoProps = {
   id: number;
@@ -63,7 +61,7 @@ export function ClubLogo({ id, name, logo, size, isLarge = false }: LogoProps) {
       className={`num host-full flex items-center justify-center leading-none ${box}`}
       style={{ ...hostStyle(color), width: size, height: size, fontSize: size * 0.42 }}
     >
-      {initial(name)}
+      {initialOf(name)}
     </span>
   );
 }

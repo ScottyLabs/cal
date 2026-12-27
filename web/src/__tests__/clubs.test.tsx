@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import ClubsPage from "../app/clubs/page";
-import { findClubs, type Kind, toSearchable } from "../app/clubs/search";
+import { findClubs, type Kind, similarTo, toSearchable } from "../app/clubs/search";
 import { memory } from "../app/hooks/useRemembered";
 import { api } from "../app/utils/api/api";
 import { getSchedule } from "../app/utils/api/schedules";
@@ -43,6 +43,23 @@ const clubs = [games, polo, agape, anime];
 
 const names = (term: string, kind: Kind = "", from = clubs) =>
   findClubs(from.map(toSearchable), term, kind).map(({ name }) => name);
+
+describe("similarTo", () => {
+  const dance = (name: string) => club(name, { tags: ["Dance", "Social"] });
+  const many = Array.from({ length: 20 }, (_, i) => club(`Social ${i}`, { tags: ["Social"] }));
+
+  it("names at most three that share what is rare, and not itself", () => {
+    const troupes = ["Bhangra", "Soulstylz", "Dancers", "Raasta", "Tanz"].map(dance);
+    const found = similarTo(troupes[0]!.id, [...many, ...troupes]);
+    expect(found).toHaveLength(3);
+    expect(found.every((one) => one.tags.includes("Dance") && one !== troupes[0])).toBe(true);
+  });
+
+  it("names none when all they share is what every club says", () => {
+    const only = dance("Bhangra");
+    expect(similarTo(only.id, [only, ...many])).toEqual([]);
+  });
+});
 
 describe("findClubs", () => {
   it("puts a match in the name before one in the tags, and those before the description", () => {

@@ -29,7 +29,9 @@ function Title({ title: [name, rest] }: Pick<Props, "title">) {
   return (
     <>
       {name}{" "}
-      <span className="if-roomy font-normal text-faint max-md:text-20 md:ml-[3px]">{rest}</span>
+      <span className="if-roomy font-normal text-faint max-md:text-20 max-[359px]:hidden md:ml-[3px]">
+        {rest}
+      </span>
     </>
   );
 }
@@ -103,12 +105,12 @@ export function PhoneBar(props: Props) {
   const { title, view, isToday, onView, onStep, onToday, onUpdates } = props;
   return (
     <>
-      <div className="flex h-14 flex-shrink-0 items-center gap-1 pl-[18px] pr-2">
+      <div className="flex h-14 flex-shrink-0 items-center gap-1 pl-[18px] pr-2 max-[359px]:gap-0 max-[359px]:pl-3.5 max-[359px]:pr-1">
         <h1 aria-live="polite" className="mr-auto min-w-0">
           <button
             type="button"
             aria-label={`${title.join(" ")}, show ${view === "month" ? "the day" : "the month"}`}
-            className="title block max-w-full truncate !leading-[44px]"
+            className="title block max-w-full truncate !leading-[44px] max-[359px]:text-20"
             onClick={() => onView(view === "month" ? "day" : "month")}
           >
             <Title title={title} />

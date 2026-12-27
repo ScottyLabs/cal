@@ -74,14 +74,14 @@ function Said({ change, update: { host, date } }: { change: Change; update: Upda
     case "in":
       return (
         <span className="block">
-          <Strong>You're in.</Strong> A spot opened up
+          <Strong>You're in.</Strong> A spot opened up.
         </span>
       );
     case "waiting":
       return (
         <span className="block">
           <Strong>You're on the waitlist.</Strong>{" "}
-          {change.held ? "You no longer manage this event" : "The number of spots was reduced"}
+          {change.held ? "You no longer manage this event." : "The number of spots was reduced."}
         </span>
       );
     case "gone":

@@ -91,7 +91,7 @@ export default function UserMenu(props: Props) {
             <MenuItem onClick={google.open} note={google.isConnected && "Connected"}>
               {google.label}
             </MenuItem>
-            <MenuItem onClick={subscribe}>Apple, Outlook and others</MenuItem>
+            <MenuItem onClick={subscribe}>Add to another calendar</MenuItem>
           </MenuGroup>
           {(managed.length > 0 || isAdmin) && (
             <MenuGroup title="You manage">

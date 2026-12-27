@@ -1,6 +1,7 @@
 import dayjs from "dayjs";
 import timezone from "dayjs/plugin/timezone";
 import utc from "dayjs/plugin/utc";
+import { askFor } from "../utils/sections";
 import type { ClassSection, Course, ListedCourse } from "../utils/types";
 
 dayjs.extend(utc);
@@ -55,7 +56,7 @@ export function weekOfFollowed(course: Course): Meeting[] {
 export function sectionsText(course: Course) {
   const term = termOf(course);
   if (!term) return "Not offered this semester";
-  if (term.needs) return `Choose your ${term.needs}`;
+  if (term.needs) return askFor(term);
   if (term.chosen.length === 0) return "Classes hidden";
   const hasLectures = term.sections.some(({ is_lecture }) => is_lecture);
   return term.chosen

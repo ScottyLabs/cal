@@ -9,8 +9,8 @@ import { DayOfWeek } from "../calendar/DayNumber";
 const HOUR = "[--hour:36px] md:[--hour:46px]";
 const LOW = "[--hour:24px]";
 const WEEK = 7;
-/** With more days than this on a phone, or than a week elsewhere, a day has its name below its number. */
-const ROOMY = 5;
+/** With more days than this on a phone, on the narrowest ones, or than a week elsewhere, a day has its name below its number. */
+const [ROOMY, NARROW] = [5, 4];
 
 /** Where hours of a day are drawn. */
 export function boxOf(when: PlanWhen, from: number, to: number) {
@@ -55,7 +55,9 @@ type Props = {
 /** The days that are asked about beside each other, with their hours. On a narrow screen many of them scroll sideways. */
 export default function Hours({ when, label, ref, onKeyDown, isLow, children }: Props) {
   const days = daysOf(when);
-  const isRoomy = days.length <= (useIsMobile() ? ROOMY : WEEK);
+  const isPhone = useIsMobile();
+  const isNarrow = useIsMobile(360);
+  const isRoomy = days.length <= (isNarrow ? NARROW : isPhone ? ROOMY : WEEK);
   const { day_start: start, day_end: end } = when;
   const step = end - start > 8 * 60 ? 120 : 60;
   const hours = Array.from({ length: (24 * 60) / step + 1 }, (_, i) => i * step).filter(

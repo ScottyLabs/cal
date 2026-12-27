@@ -1,4 +1,10 @@
-import { formatBlockHours, formatDay, formatLongDay, formatStart } from "../../utils/calendarUtils";
+import {
+  formatBlockHours,
+  formatDay,
+  formatLongDay,
+  formatStart,
+  unbroken,
+} from "../../utils/calendarUtils";
 import { campusNow, clockName, onCampus } from "../../utils/clock";
 import type { PosterEvent } from "../../utils/poster";
 import { endOf, hasHours, type Session, startOf } from "../../utils/session";
@@ -16,8 +22,7 @@ export function timesOf(session: Session): [string, string] {
   if (hasHours(session)) return [day, formatBlockHours(start, end) + suffix];
   return [
     `${day}, ${formatStart(start)}`,
-    // "12 PM" stays on one line.
-    `Until ${formatLongDay(end)}, ${formatStart(end).replace(" ", "\u00A0")}${suffix}`,
+    `Until ${formatLongDay(end)}, ${unbroken(formatStart(end))}${suffix}`,
   ];
 }
 

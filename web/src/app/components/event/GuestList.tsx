@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { Menu, MenuButton } from "@headlessui/react";
 import { useCalendar } from "~/context/CalendarContext";
 import { useToast } from "~/context/ToastContext";
@@ -11,6 +11,8 @@ import { MenuItem, MenuItems } from "../ui/Menu";
 import { LoadError, Skeleton } from "../ui/States";
 import { fileName, toCsv, toLines } from "./guests";
 import { quietLink } from "../ui/links";
+import { buttonClass } from "../ui/Button";
+import Icon from "../ui/Icon";
 import More from "../ui/More";
 import Part from "../ui/Part";
 import { Rows } from "../ui/Row";
@@ -91,18 +93,24 @@ function Names({ guests }: Pick<Guests, "guests">) {
 export default function GuestList({
   event: { session },
   page: { spots, first_time: firstTime },
+  children,
 }: {
   event: EventData;
   page: EventPage;
+  /** What comes after it, which waits until it is known how long it is. */
+  children: ReactNode;
 }) {
   const toast = useToast();
   const { version } = useCalendar();
   const { data, error, retry } = useResource(load, `${session.event_id}/${session.day}`, version);
   if (error) {
     return (
-      <section aria-label="Guest list" className="mt-7">
-        <LoadError onRetry={retry}>Couldn't load the guest list.</LoadError>
-      </section>
+      <>
+        <section aria-label="Guest list" className="mt-7">
+          <LoadError onRetry={retry}>Couldn't load the guest list.</LoadError>
+        </section>
+        {children}
+      </>
     );
   }
   if (!data) return <Skeleton className="mt-7 h-[34px] w-44" />;
@@ -127,38 +135,46 @@ export default function GuestList({
   };
 
   return (
-    <section aria-label="Guest list" className="mt-7">
-      <p className="flex items-baseline gap-2">
-        <span className="num text-40 leading-[34px] compressed">{coming.length}</span>
-        <span className="min-w-0 text-14 leading-[18px]">{count}</span>
-      </p>
-      {spots !== null && <Marks taken={coming.length} spots={spots} waiting={inLine.length} />}
-      {guests.length > 0 && (
-        <div className="mt-3.5 flex items-center">
-          {endOf(session) > campusNow() && (
-            <MessageGuests session={session} guests={guests} hasEmail={hasEmail} />
-          )}
-          <Menu>
-            <MenuButton className={`${quietLink} ml-auto`}>Guest list</MenuButton>
-            <MenuItems>
-              <MenuItem onClick={() => void copy()}>Copy list</MenuItem>
-              <MenuItem onClick={() => download(fileName(session), toCsv(guests))}>
-                Download list
-              </MenuItem>
-            </MenuItems>
-          </Menu>
-        </div>
-      )}
-      {coming.length > 0 && (
-        <div className="mt-3">
-          <Names guests={coming} />
-        </div>
-      )}
-      {inLine.length > 0 && (
-        <Part title="Waitlist">
-          <Names guests={inLine} />
-        </Part>
-      )}
-    </section>
+    <>
+      <section aria-label="Guest list" className="mt-7">
+        <p className="flex items-baseline gap-2">
+          <span className="num text-40 leading-[34px] compressed">{coming.length}</span>
+          <span className="min-w-0 text-14 leading-[18px]">{count}</span>
+        </p>
+        {spots !== null && <Marks taken={coming.length} spots={spots} waiting={inLine.length} />}
+        {guests.length > 0 && (
+          <div className="mt-3.5 flex items-center">
+            {endOf(session) > campusNow() && (
+              <MessageGuests session={session} guests={guests} hasEmail={hasEmail} />
+            )}
+            <Menu>
+              <MenuButton
+                aria-label="Guest list options"
+                className={`${buttonClass({ variant: "faint", size: "icon" })} -mr-2 ml-auto`}
+              >
+                <Icon name="more" />
+              </MenuButton>
+              <MenuItems>
+                <MenuItem onClick={() => void copy()}>Copy list</MenuItem>
+                <MenuItem onClick={() => download(fileName(session), toCsv(guests))}>
+                  Download list
+                </MenuItem>
+              </MenuItems>
+            </Menu>
+          </div>
+        )}
+        {coming.length > 0 && (
+          <div className="mt-3">
+            <Names guests={coming} />
+          </div>
+        )}
+        {inLine.length > 0 && (
+          <Part title="Waitlist">
+            <Names guests={inLine} />
+          </Part>
+        )}
+      </section>
+      {children}
+    </>
   );
 }

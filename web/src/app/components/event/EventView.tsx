@@ -16,6 +16,7 @@ import OpenLink from "../OpenLink";
 import { buttonClass } from "../ui/Button";
 import Icon from "../ui/Icon";
 import { LoadError, Skeleton } from "../ui/States";
+import CanceledView from "./CanceledView";
 import Details from "./Details";
 import Host from "./Host";
 import { quietLink } from "../ui/links";
@@ -161,7 +162,7 @@ export default function EventView({ id, day, linkKey, size }: Props) {
   const router = useRouter();
   const { replace } = useOpen();
   const { isSignedIn } = useAuth();
-  const { event, classOf, canceled, error, retry } = useEvent(id, day, linkKey);
+  const { event, classOf, canceled, host, error, retry } = useEvent(id, day, linkKey);
   const isPage = size === "page";
 
   // A class is on the page of its course.
@@ -174,34 +175,8 @@ export default function EventView({ id, day, linkKey, size }: Props) {
 
   const inset = isPage ? "px-11 pt-7 max-md:px-[18px]" : "";
   if (canceled) {
-    return (
-      <div className={isPage ? "px-11 pb-10 pt-3 max-md:px-[18px]" : "pr-8"}>
-        {isPage && isSignedIn && <Back className="-ml-3 mb-3 h-9" />}
-        <h1 className="title">
-          <s>{canceled.canceled}</s>
-        </h1>
-        <p className="mt-1 text-muted">{canceled.host}</p>
-        <p className="mt-4 font-semibold text-now">
-          This event was canceled. It was scheduled for {formatLongDay(fromKey(canceled.day))}.
-        </p>
-        {canceled.message && (
-          <p className="mt-3 whitespace-pre-line break-words">"{canceled.message}"</p>
-        )}
-        {canceled.next && (
-          <OpenLink
-            to={{
-              kind: "event",
-              id: canceled.next.event_id,
-              day: canceled.next.day,
-              key: canceled.next.key,
-            }}
-            className={`${quietLink} mt-4`}
-          >
-            Next: {formatLongDay(fromKey(canceled.next.day))}
-          </OpenLink>
-        )}
-      </div>
-    );
+    const back = isSignedIn && <Back className="-ml-3 h-9" />;
+    return <CanceledView canceled={canceled} host={host} size={size} back={back} />;
   }
   if (classOf || (!event && !error)) return <Loading size={size} />;
   if (isPage && error === "missing") notFound();

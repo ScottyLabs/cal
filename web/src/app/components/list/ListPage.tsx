@@ -60,7 +60,7 @@ export default function ListPage(props: Props) {
           <SearchInput
             label={search.label}
             placeholder={search.placeholder}
-            className="w-[220px] min-w-[120px] max-md:ml-auto max-md:w-[164px] max-md:min-w-[76px]"
+            className={`w-[220px] min-w-[120px] max-md:w-[164px] max-md:min-w-[76px] ${views ? "search-folds max-md:ml-auto" : "max-md:ml-2"}`}
             autoComplete="off"
             value={search.term}
             onChange={(e) => search.onChange(e.target.value)}

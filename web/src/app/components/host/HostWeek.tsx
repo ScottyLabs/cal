@@ -53,7 +53,7 @@ export default function HostWeek({ size, days, from, to, style }: Props) {
           ...style,
           "--days": days.length,
           "--hours": count,
-          ...(isLarge && { "--hour": `${hourHeight(count)}px` }),
+          ...(isLarge && { "--wide-hour": `${hourHeight(count)}px` }),
         } as CSSProperties
       }
     >

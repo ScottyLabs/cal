@@ -6,6 +6,7 @@ import { memory } from "../app/hooks/useRemembered";
 import { api } from "../app/utils/api/api";
 import type { Session } from "../app/utils/session";
 import { getSchedule } from "../app/utils/api/schedules";
+import { section, term } from "./hosts";
 import Providers from "../app/components/frame/Providers";
 
 vi.mock("../app/utils/api/schedules", () => ({ getSchedule: vi.fn() }));
@@ -70,7 +71,13 @@ beforeEach(() => {
   vi.spyOn(console, "error").mockImplementation(() => undefined);
   vi.mocked(getSchedule).mockResolvedValue({
     schedule_id: 1,
-    courses: [{ org_id: 1, name: "15-122 Principles of Imperative Computation", terms: [] }],
+    courses: [
+      {
+        org_id: 1,
+        name: "15-122 Principles of Imperative Computation",
+        terms: [term([section("A", [])], { chosen: ["A"] })],
+      },
+    ],
     clubs: [{ org_id: 8, name: "ScottyLabs", logo: null }],
   });
   // Like the API: everything that touches the days asked for.
@@ -367,7 +374,8 @@ it("has the day at the top of the list beside it: what the person goes to, and h
   ];
   open();
   const day = within(await screen.findByRole("region", { name: "Your day" }));
-  const rows = () => day.getAllByRole("listitem").map((row) => row.textContent);
+  const rows = () =>
+    day.getAllByRole("listitem").map((row) => row.textContent.replaceAll("\u00A0", " "));
   expect(await day.findByText("1 event fits")).toBeInTheDocument();
   expect(day.getByRole("heading", { name: "Your Tuesday" })).toBeInTheDocument();
   expect(rows()).toEqual(["10 AMFree for the rest of the day1 event fits"]);

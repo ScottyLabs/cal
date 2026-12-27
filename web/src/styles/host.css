@@ -11,6 +11,11 @@
   @apply flex flex-wrap items-end gap-4 pb-[22px] pt-1;
 }
 
+/* At the right edge wherever it is not as wide as the page. */
+.host-follow {
+  @apply md:ml-auto md:w-[150px] md:flex-shrink-0;
+}
+
 .host-title {
   font-size: 54px;
   line-height: 52px;
@@ -84,10 +89,6 @@
     @apply flex-nowrap gap-6 pb-[34px] pt-3.5;
   }
 
-  .host-follow {
-    @apply ml-auto w-[150px] flex-shrink-0;
-  }
-
   .host-title {
     font-size: 104px;
     line-height: 92px;
@@ -125,13 +126,6 @@
   display: grid;
   grid-template-columns: 24px repeat(var(--days), minmax(0, 1fr));
   column-gap: 3px;
-}
-
-/* Room for a finger. */
-@media (max-width: 767px) {
-  .week {
-    --hour: 28px;
-  }
 }
 
 .week-day-name {
@@ -214,7 +208,35 @@ a.week-block:hover,
 }
 
 .week-large {
+  --hour: var(--wide-hour);
   grid-template-columns: 34px repeat(var(--days), minmax(0, 1fr));
+}
+
+/* A class of 50 minutes is as high as a finger. */
+@media (max-width: 767px) {
+  .week {
+    --hour: 51px;
+  }
+}
+
+/* The sections at one time, as they fit in its width. */
+.week-label {
+  container-type: inline-size;
+  @apply block w-full;
+}
+
+.week-short {
+  @apply hidden;
+}
+
+@container (max-width: 76px) {
+  .week-names {
+    @apply hidden;
+  }
+
+  .week-short {
+    @apply inline;
+  }
 }
 
 .week-large .week-day {

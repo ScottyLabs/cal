@@ -65,38 +65,45 @@ async function loadRequests(hostId: string): Promise<Request[]> {
 type Props = {
   /** Only those for this course or club. */
   hostId?: number;
+  /** What comes after them, which waits until it is known whether there are any. */
+  children?: ReactNode;
 };
 
 /** Who asks to run a course or club, to add a club, or to hold an event together. Takes no space when nobody does. */
-export default function Requests({ hostId }: Props) {
+export default function Requests({ hostId, children }: Props) {
   const { version } = useCalendar();
   const {
-    data: requests = [],
+    data: requests,
     error,
     retry,
   } = useResource(loadRequests, hostId === undefined ? "" : String(hostId), version);
 
-  if (requests.length === 0 && !error) return null;
+  if (!requests && !error) return null;
   return (
-    <Part title="Requests">
-      {error && <LoadError onRetry={retry}>Couldn't load requests.</LoadError>}
-      <Rows>
-        {requests.map(({ key, title, to, lines, about, yes, answer }) => (
-          <Row
-            key={key}
-            isFlush
-            title={title}
-            to={to}
-            below={<YesOrNo yes={yes} about={about} onAnswer={answer} />}
-          >
-            {lines.map((line) => (
-              <span key={line} className="block">
-                {line}
-              </span>
+    <>
+      {requests?.length !== 0 && (
+        <Part title="Requests">
+          {error && <LoadError onRetry={retry}>Couldn't load requests.</LoadError>}
+          <Rows>
+            {requests?.map(({ key, title, to, lines, about, yes, answer }) => (
+              <Row
+                key={key}
+                isFlush
+                title={title}
+                to={to}
+                below={<YesOrNo yes={yes} about={about} onAnswer={answer} />}
+              >
+                {lines.map((line) => (
+                  <span key={line} className="block">
+                    {line}
+                  </span>
+                ))}
+              </Row>
             ))}
-          </Row>
-        ))}
-      </Rows>
-    </Part>
+          </Rows>
+        </Part>
+      )}
+      {children}
+    </>
   );
 }

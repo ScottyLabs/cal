@@ -7,6 +7,7 @@ import {
   meetingsOf,
   type Slot,
 } from "../../utils/courseWeek";
+import { useKnowsWhenFree } from "../../hooks/useKnowsWhenFree";
 import { formatMinutes } from "../../utils/dateService";
 import LabeledFact from "./LabeledFact";
 import type { Size } from "./HostWeek";
@@ -31,21 +32,24 @@ export type Instead = Pick<Slot, "day" | "start" | "end"> & {
 /** The lecture or recitation of the person, or how many there are to choose from. */
 export default function KindFact({ size, kind, week, chosen, overlaps, instead }: Props) {
   const { isSignedIn } = useAuth();
+  const knowsWhenFree = useKnowsWhenFree();
   const { sections, name } = kind;
   const isPage = size === "page";
   const only = sections.length === 1 ? sections[0] : undefined;
   const section = sections.find((other) => chosen.includes(other.name)) ?? only;
   const numbers = section ? overlaps.get(section.name)! : [];
+  // "Lec" alone says no more than the label.
+  const hasLetter = section?.name !== "Lec";
   const free = sections.filter((other) => overlaps.get(other.name)!.length === 0).length;
 
   return (
     <LabeledFact size={size} label={name}>
       {section ? (
         <>
-          {isPage && <strong className="num">{section.name}</strong>}
+          {isPage && hasLetter && <strong className="num">{section.name}</strong>}
           {meetingsOf(section).map(({ days, hours, room }, index) => (
             <p key={`${days} ${hours}`}>
-              {!isPage && index === 0 && (
+              {!isPage && hasLetter && index === 0 && (
                 <>
                   <b className="font-semibold">{section.name}</b>,{" "}
                 </>
@@ -57,7 +61,7 @@ export default function KindFact({ size, kind, week, chosen, overlaps, instead }
           ))}
           {section.meetings.length === 0 && (
             <p>
-              {!isPage && <b className="font-semibold">{section.name}, </b>}
+              {!isPage && hasLetter && <b className="font-semibold">{section.name}, </b>}
               Time TBA
             </p>
           )}
@@ -74,13 +78,11 @@ export default function KindFact({ size, kind, week, chosen, overlaps, instead }
       ) : (
         <p className="text-muted">
           {isSignedIn
-            ? isPage
-              ? "Choose a section"
-              : "No section chosen"
-            : `${sections.length} sections`}
+            ? `Choose your ${name.toLowerCase()}`
+            : `${sections.length} ${name.toLowerCase()}s`}
         </p>
       )}
-      {isPage && isSignedIn && !only && (
+      {isPage && isSignedIn && knowsWhenFree && !only && (
         <p className="text-faint">
           {free} of {sections.length} {free === 1 ? "fits" : "fit"} your schedule
         </p>

@@ -19,6 +19,8 @@ type Props = {
   withTitle?: boolean;
   /** Fills its box, for the page of an event. */
   tall?: boolean;
+  /** It does not happen: its title is crossed out, and it fades. */
+  isCanceled?: boolean;
   /** Over it on a phone, on the same paper. */
   above?: ReactNode;
   className?: string;
@@ -30,6 +32,7 @@ export default function Poster({
   mark,
   withTitle = true,
   tall = false,
+  isCanceled = false,
   above,
   className = "",
 }: Props) {
@@ -41,7 +44,7 @@ export default function Poster({
   const onPaper = (poster: ReactNode) =>
     tall ? (
       <span
-        className="host-full block overflow-hidden md:h-full"
+        className={`host-full block overflow-hidden md:h-full ${isCanceled ? "opacity-40" : ""}`}
         style={{
           ...hostStyle(picture ? paperOf(picture) : paper),
           ...(!picture && { color: text }),
@@ -67,14 +70,18 @@ export default function Poster({
   return onPaper(
     <span
       aria-hidden
-      className={`poster ${tall ? "poster-tall" : ""} ${className}`}
+      className={`poster ${tall ? "poster-tall" : isCanceled ? "opacity-40" : ""} ${className}`}
       style={{ background: paper, color: text }}
     >
       <svg viewBox={`0 0 ${W} ${height}`} preserveAspectRatio="xMidYMid slice">
         <Art event={event} height={height} text={text} shape={shape} paper={paper} />
       </svg>
       {withTitle && (
-        <span className={`poster-title poster-${sizeOf(title)}`}>{title || "New event"}</span>
+        <span
+          className={`poster-title poster-${sizeOf(title)} ${isCanceled ? "line-through" : ""}`}
+        >
+          {title || "New event"}
+        </span>
       )}
       <span className="poster-date">
         {formatDay(start)}

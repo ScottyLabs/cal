@@ -28,6 +28,43 @@ export const namesOf = (tags: string[]) => [
   ...new Set(tags.map((tag) => NAMES.find((name) => KINDS[name].includes(tag)) ?? tag)),
 ];
 
+/** What clubs of every kind say of themselves. */
+const VAGUE = new Set([
+  "Social",
+  "Educational",
+  "Professional",
+  "Professional/Academic",
+  "Grad-focused",
+  "General Interest",
+  "Diversity",
+  "Signature Event/Tradition",
+]);
+const SIMILAR = 3;
+/** Of what two clubs say, how much is the same at least. */
+const ENOUGH = 0.4;
+
+/** The clubs that have the most tags in common with this one, where a rare tag counts more. Of those that are as close, first the ones that meet soon, which are in front in `clubs`. */
+export function similarTo(id: number, clubs: ClubListing[]) {
+  const own = clubs.find((club) => club.id === id)?.tags ?? [];
+  const weightOf = (tags: string[]) =>
+    tags
+      .map((tag) => Math.log(clubs.length / clubs.filter((club) => club.tags.includes(tag)).length))
+      .reduce((sum, weight) => sum + weight, 0);
+  return clubs
+    .filter(
+      (club) => club.id !== id && club.tags.some((tag) => own.includes(tag) && !VAGUE.has(tag)),
+    )
+    .map((club) => {
+      const shared = club.tags.filter((tag) => own.includes(tag));
+      const all = [...new Set([...own, ...club.tags])];
+      return { club, likeness: weightOf(shared) / weightOf(all) };
+    })
+    .filter(({ likeness }) => likeness >= ENOUGH)
+    .sort((a, b) => b.likeness - a.likeness)
+    .slice(0, SIMILAR)
+    .map(({ club }) => club);
+}
+
 // Case, accents and punctuation do not matter: "mens" finds "Men's".
 const wordsOf = (text: string) =>
   text

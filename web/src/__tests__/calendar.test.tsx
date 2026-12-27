@@ -112,7 +112,7 @@ const press = (name: string) => fireEvent.click(week().getByRole("button", { nam
 const lines = (list: HTMLElement) =>
   within(list)
     .getAllByRole("listitem")
-    .map((item) => (item.lastElementChild ?? item).textContent);
+    .map((item) => (item.lastElementChild ?? item).textContent.replaceAll("\u00A0", " "));
 
 beforeEach(() => {
   localStorage.clear();

@@ -282,10 +282,10 @@ it("opens the sections of a course that was just added, and shows them in their 
   await add("76-101");
   await waitFor(() => expect(inView("Host")).toHaveTextContent("2"));
   const toggle = (name: string) => screen.getByRole("button", { name });
-  expect(toggle("76-101: Choose a section")).toHaveAttribute("aria-expanded", "true");
-  expect(toggle("15-122: Choose a section")).toHaveAttribute("aria-expanded", "false");
+  expect(toggle("76-101: Choose your section")).toHaveAttribute("aria-expanded", "true");
+  expect(toggle("15-122: Choose your section")).toHaveAttribute("aria-expanded", "false");
 
-  press("15-122: Choose a section");
+  press("15-122: Choose your section");
   const row = screen.getByRole("button", { name: "Remove 15-122" }).closest("li")!;
   const put = vi.spyOn(api, "put").mockResolvedValue({ data: {} });
   // Both meet at the same time, so the map asks which one.

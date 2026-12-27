@@ -58,11 +58,14 @@ export type EventData = {
   session: Session;
   /** What else is on that week, once that is known. */
   sessions?: Session[];
+  /** That is still on its way. */
+  isWeekLoading: boolean;
   page?: EventPage;
   /** The page is on its way. */
   loading: boolean;
   /** Of a club or campus group. */
   host?: OrgSummary;
+  isHostLoading: boolean;
   /** The person is one of those who hold it. */
   isHosting: boolean;
   /** Under their own name. */
@@ -96,26 +99,28 @@ export function useEvent(id: number, day?: string, key?: string) {
   const known = found ?? (isShown(last.current) ? last.current : undefined);
   const session = known ?? (page && sessionOf(page));
 
-  const kind = page?.host.kind;
-  const { data: host } = useResource(
-    loadHost,
-    kind === "club" || kind === "group" ? String(page!.host.id) : "",
-  );
+  const canceled = data && "canceled" in data ? data : undefined;
+  const from = page?.host ?? canceled?.org;
+  const hostId = from && ["club", "group"].includes(from.kind) ? String(from.id) : "";
+  const { data: host, error: hostError } = useResource(loadHost, hostId);
 
   const event: EventData | undefined = session && {
     // Its link can have changed since the calendar was loaded.
     session: { ...session, key: page ? page.key : session.key, logo: session.logo ?? host?.logo },
     sessions: isSignedIn && !loading && !failed ? sessions : undefined,
+    isWeekLoading: isSignedIn && loading,
     page,
     loading: !data && !error,
     host,
+    isHostLoading: !!hostId && !host && !hostError,
     isHosting: page ? !!page.you?.hosting : !!session.hosting,
     isOwn: !!page?.you?.hosting && page.host.kind === "person",
   };
   return {
     event,
     classOf: data && "class_of" in data ? data.class_of : undefined,
-    canceled: data && "canceled" in data ? data : undefined,
+    canceled,
+    host,
     error,
     retry,
   };

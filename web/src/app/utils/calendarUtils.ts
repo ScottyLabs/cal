@@ -44,6 +44,9 @@ export const formatMonthDay = (date: Date) =>
 export const formatStart = (date: Date) =>
   timeFormat.format(date).replace(":00", "").replaceAll(/\s/gu, " ");
 
+/** Keeps "10 PM" on one line, for a time at the end of a sentence. */
+export const unbroken = (text: string) => text.replaceAll(/ ([AP]M)\b/g, "\u00A0$1");
+
 /** "6:30 - 8 PM", fast enough for every block of a week. */
 export const formatBlockHours = (start: Date, end: Date) =>
   timeFormat

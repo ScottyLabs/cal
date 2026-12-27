@@ -50,7 +50,7 @@ function EditAbout({
   const isLink = !website.trim() || /^https?:\/\/\S+$/.test(website.trim());
   return (
     <FormModal
-      title="About your club"
+      title="Edit description"
       submit="Save"
       disabled={!isLink}
       onFail={failure("Couldn't save your changes. Try again.")}

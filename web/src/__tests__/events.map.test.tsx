@@ -8,6 +8,7 @@ import EventsPage from "../app/events/page";
 import { memory } from "../app/hooks/useRemembered";
 import { api } from "../app/utils/api/api";
 import { getSchedule } from "../app/utils/api/schedules";
+import { section, term } from "./hosts";
 import type { Session } from "../app/utils/session";
 
 vi.mock("../app/utils/api/schedules", () => ({
@@ -80,7 +81,13 @@ beforeEach(() => {
   ];
   vi.mocked(getSchedule).mockResolvedValue({
     schedule_id: 1,
-    courses: [{ org_id: 1, name: "15-122 Principles of Imperative Computation", terms: [] }],
+    courses: [
+      {
+        org_id: 1,
+        name: "15-122 Principles of Imperative Computation",
+        terms: [term([section("A", [])], { chosen: ["A"] })],
+      },
+    ],
     clubs: [],
   });
   vi.spyOn(api, "get").mockImplementation((path, config) => {
@@ -121,7 +128,7 @@ const buildings = () =>
       heading.textContent,
       ...within(heading.parentElement!)
         .queryAllByRole("link")
-        .map((link) => link.textContent),
+        .map((link) => link.textContent.replaceAll("\u00A0", " ")),
     ]);
 const shape = (code: string) =>
   document.querySelector<SVGElement>(`path[data-building="${code}"]`)!;

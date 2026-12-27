@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { largeLogo } from "./logo";
 
 const LONGEST = 200;
 
@@ -20,19 +19,37 @@ export async function fetchPublic<T>(path: string): Promise<T | undefined> {
   return response.ok ? ((await response.json()) as T) : undefined;
 }
 
-/** The title and the preview of a link that is shared. */
-export function previewOf(title: string, about?: string | null, logo?: string | null): Metadata {
+type Preview = {
+  title: string;
+  about?: string | null;
+  /** The address of its picture, and what that says. */
+  picture: string;
+  alt: string;
+  /** Its own address, where that says more than the one that was shared. */
+  url?: string;
+  /** Only for people with the link, so not for those who search the web. */
+  isPrivate?: boolean;
+};
+
+/** The title and the preview of a link that is shared: every one has a poster. */
+export function previewOf({ title, about, picture, alt, url, isPrivate }: Preview): Metadata {
   const text = about?.replaceAll(/\s+/g, " ").trim();
   const description =
     text && text.length > LONGEST ? `${text.slice(0, LONGEST).replace(/\s\S*$/, "")}...` : text;
+  const images = [{ url: picture, width: 1200, height: 630, alt }];
   return {
+    metadataBase: new URL(process.env.APP_URL!),
     title,
     description,
+    ...(isPrivate && { robots: { index: false } }),
     openGraph: {
+      type: "website",
+      siteName: "CMU Cal",
       title,
       description,
-      siteName: "CMU Cal",
-      ...(logo && { images: [largeLogo(logo)] }),
+      images,
+      ...(url && { url }),
     },
+    twitter: { card: "summary_large_image", title, description, images },
   };
 }

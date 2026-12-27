@@ -32,7 +32,8 @@ const subscribe = (listener: () => void) => {
   };
 };
 
-function add(path: string) {
+/** Asks for their courses beside the page with this path. */
+export function askForCourses(path: string) {
   adding = path;
   notify();
 }
@@ -85,8 +86,8 @@ export function useSetup() {
   if (isAdding) step = "add";
 
   const stay = (at: SetupStep | null) => {
-    if (at === "add") add(pathname);
-    else if (isAdding) add("");
+    if (at === "add") askForCourses(pathname);
+    else if (isAdding) askForCourses("");
     else if (at) save(user, at);
   };
   const go = (next: SetupStep | "done") => {
@@ -98,7 +99,7 @@ export function useSetup() {
     const steps = entry()?.before ?? 0;
     // It is over, so Back is not for its steps any more.
     if (steps > 0) window.history.go(-steps);
-    if (isAdding) return add("");
+    if (isAdding) return askForCourses("");
     save(user, next);
     if (!currentScheduleId) return;
     finishSetup(currentScheduleId).catch((error: unknown) => {

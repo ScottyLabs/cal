@@ -6,13 +6,15 @@ import DayRow from "@components/calendar/DayRow";
 import SessionRow from "@components/calendar/SessionRow";
 import Button from "@components/ui/Button";
 import Part from "@components/ui/Part";
+import { useKnowsWhenFree } from "../hooks/useKnowsWhenFree";
 import { BUILDINGS } from "../utils/buildings";
-import { formatStart } from "../utils/calendarUtils";
+import { formatStart, unbroken } from "../utils/calendarUtils";
 import { hostStyle } from "../utils/orgColors";
 import { whereText } from "../utils/places";
 import { endOf, keyOf, startOf, titleOf } from "../utils/session";
 import { eventsOf, type Filter, type Listed } from "./days";
 import { counted, type Group, type Placed } from "./onCampus";
+import SignInLine from "./SignInLine";
 
 /** "Wiegand Gym, until 9 PM" */
 function aboutOf({ session, building }: Placed) {
@@ -21,7 +23,7 @@ function aboutOf({ session, building }: Placed) {
   // Some do not say when they end.
   const time = end > start ? `until ${formatStart(end)}` : `at ${formatStart(start)}`;
   const about = place && place !== building ? `${place}, ${time}` : time;
-  return about.charAt(0).toUpperCase() + about.slice(1);
+  return unbroken(about.charAt(0).toUpperCase() + about.slice(1));
 }
 
 const Rows = ({ events }: { events: Placed[] }) => (
@@ -61,11 +63,12 @@ type Props = {
 export default function PlaceList(props: Props) {
   const { groups, inks, allDay, isToday, filter, term, only, onAll, children } = props;
   const { isSignedIn } = useAuth();
+  const knowsWhenFree = useKnowsWhenFree();
   usePointing();
   const events = groups.flatMap((group) => group.events);
   const fitting = events.filter(({ overlap }) => !overlap).length;
   // One that overlaps says so itself, and with that filter all of them fit.
-  const saysFit = isSignedIn && filter.whose !== "fits" && events.length > 1;
+  const saysFit = isSignedIn && knowsWhenFree && filter.whose !== "fits" && events.length > 1;
   const place = only ? ` in ${only}` : "";
   const none = `No ${eventsOf(filter)}${place}${term && ` match "${term}"`}`;
 
@@ -78,6 +81,7 @@ export default function PlaceList(props: Props) {
               <h2 className="title break-words">
                 {events.length > 0 ? `${counted(events.length)}${place}` : none}
               </h2>
+              {!isSignedIn && <SignInLine className="mt-[3px]" />}
               {saysFit && (
                 <p className="mt-[3px] text-muted">
                   {`${fitting || "None"} ${fitting === 1 ? "fits" : "fit"} your schedule`}

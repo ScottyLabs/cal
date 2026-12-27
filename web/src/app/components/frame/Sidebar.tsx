@@ -10,7 +10,7 @@ import { useOpen } from "../../hooks/useOpen";
 import { formatStart } from "../../utils/calendarUtils";
 import { addDays, dayKey } from "../../utils/days";
 import { endOf, hasHours, hostIds, type Session, startOf } from "../../utils/session";
-import { isUndecided } from "../../utils/sections";
+import { askFor } from "../../utils/sections";
 import { shortName } from "../../utils/api/organizations";
 import { weekday } from "../calendar/DayNumber";
 import { ClubLogo, CourseNumber } from "../host/HostMark";
@@ -150,6 +150,7 @@ export default function Sidebar() {
         <ul>
           {courses.map((course) => {
             const number = shortName(course.name);
+            const left = course.terms.find(({ needs }) => needs);
             return (
               <li key={course.org_id}>
                 <OpenLink
@@ -160,9 +161,7 @@ export default function Sidebar() {
                   <span className="min-w-0 flex-1">
                     <CourseNumber id={course.org_id} number={number} size={17} className="block" />
                     <span className="mt-px block truncate text-12 leading-[15px] text-faint group-aria-[current=true]:text-muted">
-                      {isUndecided(course)
-                        ? "Choose your section"
-                        : course.name.slice(number.length + 1)}
+                      {left ? askFor(left) : course.name.slice(number.length + 1)}
                     </span>
                   </span>
                   <span className="self-start">

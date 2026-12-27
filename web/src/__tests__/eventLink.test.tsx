@@ -3,6 +3,8 @@ import { NextRequest } from "next/server";
 import { beforeEach, expect, it, vi } from "vitest";
 import { generateMetadata } from "../app/events/[id]/page";
 import { GET } from "../app/events/[id]/poster/route";
+import { GET as drawPlan } from "../app/events/find/[token]/poster/route";
+import { canceledOf } from "./hosts";
 
 // The server is not in Pittsburgh.
 vi.hoisted(() => (process.env.TZ = "UTC"));
@@ -18,7 +20,7 @@ const page = {
 const answer = vi.fn<typeof fetch>();
 // What draws the image loads its own parts with fetch.
 const realFetch = globalThis.fetch;
-const isApi = (url: unknown) => String(url).includes("/events/");
+const isApi = (url: unknown) => /\/(events|plans)\//.test(String(url));
 
 const metadata = (id: string, day?: string) =>
   generateMetadata({ params: Promise.resolve({ id }), searchParams: Promise.resolve({ day }) });
@@ -75,11 +77,31 @@ it.each(["Board Games", "Robotics", "ReadMe Pitch", "Taste of Pittsburgh: dumpli
   30_000,
 );
 
-it("an old link to a date that was canceled still opens", async () => {
-  const canceled = { canceled: "Board Games", host: "KGB", day: "2027-02-06", message: null };
-  answer.mockImplementation(async () => Response.json(canceled));
-  expect(await metadata("5", "2027-02-06")).toEqual({ title: "Canceled: Board Games" });
-  expect((await poster("5")).status).toBe(404);
+it("an old link to a date that was canceled says so, also on its poster", async () => {
+  answer.mockImplementation(async () => Response.json(canceledOf({ is_listed: false })));
+  const { title, openGraph, robots } = await metadata("5-1f0c", "2027-02-06");
+  expect(title).toBe("Canceled: Board Games");
+  expect(openGraph).toMatchObject({
+    description: "It was scheduled for Saturday, February 6.",
+    images: [{ url: "/events/5-1f0c/poster?day=2027-02-06" }],
+  });
+  expect(robots).toEqual({ index: false });
+  expect((await poster("5-1f0c")).status).toBe(200);
+});
+
+it("a link to find a time shows what it is for, and is not kept on the way", async () => {
+  const plan = {
+    title: "15-440 project",
+    asks: "Jamie Park",
+    minutes: 60,
+    first_day: "2027-01-19",
+    last_day: "2027-01-23",
+  };
+  answer.mockImplementation(async () => Response.json(plan));
+  const response = await drawPlan(new Request("https://cal.test"), {
+    params: Promise.resolve({ token: "abc" }),
+  });
+  expect(response.headers.get("cache-control")).toBe("private, no-store");
 });
 
 it("a class or something that is not an event has no poster", async () => {

@@ -416,8 +416,17 @@ export type ClassPage = { class_of: string };
 export type CanceledPage = {
   canceled: string;
   host: string;
+  /** Its page. Nothing for a person, or when it is gone. */
+  org: EventHost | null;
   /** YYYY-MM-DD */
   day: string;
+  start: string;
+  end: string;
+  all_day: boolean;
+  timezone: string;
+  /** See PosterEvent. */
+  poster: number | null;
+  is_listed: boolean;
   /** What the host said about it, for those who wanted to go. */
   message: string | null;
   /** The next date that is still on, which `useEvent` looks up. */

@@ -93,7 +93,7 @@ function Course({ course, event, day, size }: Omit<Props, "number"> & { course: 
   const { followed } = useSchedule();
   const canManage = useCanManage(course);
   const { day: dayInView, version } = useCalendar();
-  const { data: host } = useResource(getOrgSummary, String(org_id), version);
+  const { data: host, error: hostError } = useResource(getOrgSummary, String(org_id), version);
   const events = (host?.upcoming ?? []).filter((event) => isCourseEvent(event, help));
   const isMobile = useIsMobile();
   const show = useShowClasses();
@@ -133,28 +133,35 @@ function Course({ course, event, day, size }: Omit<Props, "number"> & { course: 
           </>
         )}
       </div>
-      <div className={`mt-[26px] empty:hidden ${isPage ? "max-w-[520px]" : ""}`}>
-        <ComingHelp courseId={org_id} number={number} help={help} />
-      </div>
-      {host && (
-        <div className={`mt-[26px] empty:hidden ${isPage ? "host-columns" : ""}`}>
-          {isPage ? (
-            <HostPosters org={host} upcoming={events} canHost={canManage} />
-          ) : (
-            <ComingUp org={host} upcoming={events} />
-          )}
-        </div>
-      )}
-      {(course.about || course.website) && (
-        <div className={`mt-[26px] ${isPage ? "max-w-[620px]" : ""}`}>
-          <Part title="About">
-            <CourseAbout course={course} />
-          </Part>
-        </div>
-      )}
-      <div className="mt-[26px]">
-        <HostStatus host={{ ...course, name: `${number} ${name}` }} kind="course" isPage={isPage} />
-      </div>
+      <ComingHelp courseId={org_id} number={number} help={help} isPage={isPage}>
+        {(host || hostError) && (
+          <>
+            {host && (
+              <div className={`mt-[26px] empty:hidden ${isPage ? "host-columns" : ""}`}>
+                {isPage ? (
+                  <HostPosters org={host} upcoming={events} canHost={canManage} />
+                ) : (
+                  <ComingUp org={host} upcoming={events} />
+                )}
+              </div>
+            )}
+            {(course.about || course.website) && (
+              <div className={`mt-[26px] ${isPage ? "max-w-[620px]" : ""}`}>
+                <Part title="About">
+                  <CourseAbout course={course} />
+                </Part>
+              </div>
+            )}
+            <div className="mt-[26px]">
+              <HostStatus
+                host={{ ...course, name: `${number} ${name}` }}
+                kind="course"
+                isPage={isPage}
+              />
+            </div>
+          </>
+        )}
+      </ComingHelp>
     </>
   );
 }
@@ -177,6 +184,8 @@ function Loading({ size, number }: Pick<Props, "size" | "number">) {
 /** A course: every section and all its help, in a week. */
 export default function CourseView({ number, event, day, size }: Props) {
   const { version } = useCalendar();
+  // Which sections are theirs is known with it, and is drawn at once.
+  const { loading: isStarting } = useSchedule();
   const today = useToday();
   const {
     data: course,
@@ -196,10 +205,12 @@ export default function CourseView({ number, event, day, size }: Props) {
   if (error === "missing" && size === "page") notFound();
   return (
     <Layout size={size} number={course?.number ?? number} course={course}>
-      {course && <Course key={course.org_id} course={course} event={event} day={day} size={size} />}
+      {course && !isStarting && (
+        <Course key={course.org_id} course={course} event={event} day={day} size={size} />
+      )}
       {error === "missing" && <Empty>Course not found</Empty>}
       {error === "failed" && <LoadError onRetry={retry}>Couldn't load this course.</LoadError>}
-      {!course && !error && <Loading size={size} number={number} />}
+      {(!course || isStarting) && !error && <Loading size={size} number={number} />}
     </Layout>
   );
 }

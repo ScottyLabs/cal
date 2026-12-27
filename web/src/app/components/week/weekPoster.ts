@@ -62,8 +62,7 @@ export function weekOf(days: Date[], sessions: Session[], withEvents: boolean): 
         ? session.every
         : session.going && (session.kind === "class" || (withEvents && session.kind === "event"))),
   );
-  const [sunday, ...others] = days;
-  const drawn = [...others, sunday!]
+  const drawn = days
     .map((day) => ({
       day,
       items: shown
@@ -74,7 +73,8 @@ export function weekOf(days: Date[], sessions: Session[], withEvents: boolean): 
           return {
             start,
             end: Math.min(24 * 60, end),
-            name: shortName(session.host),
+            // Not the name of a person: it is the event that they hold.
+            name: session.is_personal ? session.title : shortName(session.host),
             place: placeText(session.location),
             host: belongsTo(session),
           };
@@ -254,7 +254,10 @@ const NOTE = 17;
 /** The name does not get smaller than this for them. */
 const READABLE = 20;
 
-/** The name as large as it fits. The time and the place are beside it, or below it where a class is long or shares its hour. The place goes first where they leave the name no room, then the time. */
+/** Higher than this, a block has a line below its name. */
+const TWO_LINES = 56;
+
+/** The name as large as it fits. In a short block the time and the place are beside it. A longer one has the time below, and one that is long or shares its hour both. The place goes first where they leave the name no room, then the time: never a place alone. */
 function drawText(
   g: CanvasRenderingContext2D,
   { name, place, start, end, lanes }: Block,
@@ -264,15 +267,13 @@ function drawText(
 ) {
   const setNote = () => setFont(600, NOTE, "semi-condensed");
   const wide = (text: string) => g.measureText(text).width;
-  const isBelow = height >= 100 || lanes > 1;
   const words = name.split(" ");
 
-  /** The name in lines, beside or above these notes. A long one gets smaller until all of it is there. */
-  const fit = (notes: string[]) => {
+  /** The name in lines, with these notes to its right and below it. A long one gets smaller until all of it is there. */
+  const fit = (beside: string[], below: string[]) => {
     setNote();
-    const beside = isBelow ? 0 : Math.max(0, ...notes.map((text) => wide(text) + 8));
-    const inside = width - 20 - beside;
-    const free = height - 10 - (isBelow && notes.length > 0 ? notes.length * (NOTE + 4) + 4 : 0);
+    const inside = width - 20 - Math.max(0, ...beside.map((text) => wide(text) + 8));
+    const free = height - 10 - (below.length > 0 ? below.length * (NOTE + 4) + 4 : 0);
     const largest = Math.max(1, Math.min(46, free));
     setFont(700, largest, "condensed");
     let letters = Math.min(largest, (largest * inside) / Math.max(...words.map(wide)));
@@ -286,20 +287,28 @@ function drawText(
       lines = fitted();
     }
     const room = Math.max(1, Math.floor(free / (letters * 0.98)));
-    return { notes, letters, lines: lines.slice(0, room) };
+    return { beside, below, letters, lines: lines.slice(0, room) };
   };
 
   setNote();
-  const most = isBelow ? width - 20 : width * 0.46;
-  const time = [formatMinutes(start, end).replaceAll(/ [AP]M/g, "")].filter(
-    (text) => wide(text) <= most,
-  );
-  /** Or only its building, where that is all there is room for. */
-  const where = [place, placeOf(place).building ?? ""].find((text) => text && wide(text) <= most);
-  const alone = fit([]);
-  const { notes, letters, lines } =
-    (isFull ? [[...time, ...(where ? [where] : [])], time] : [])
-      .map(fit)
+  const [half, whole] = [width * 0.46, width - 20];
+  const time = formatMinutes(start, end).replaceAll(/ [AP]M/g, "");
+  /** The place in so much room, or only its building. */
+  const placeIn = (room: number) =>
+    [place, placeOf(place).building ?? ""].filter((text) => text && wide(text) <= room).slice(0, 1);
+  // What each has beside the name, and what below it, best first.
+  const options: [beside: string[], below: string[]][] = [];
+  if (isFull && (height >= 100 || lanes > 1)) {
+    if (wide(time) <= whole) options.push([[], [time, ...placeIn(whole)]], [[], [time]]);
+  } else if (isFull) {
+    if (height >= TWO_LINES && wide(time) <= whole)
+      options.push([placeIn(half), [time]], [[], [time]]);
+    if (wide(time) <= half) options.push([[time, ...placeIn(half)], []], [[time], []]);
+  }
+  const alone = fit([], []);
+  const { beside, below, letters, lines } =
+    options
+      .map((option) => fit(...option))
       .find((option) => option.letters >= Math.min(READABLE, alone.letters)) ?? alone;
 
   setFont(700, letters, "condensed");
@@ -307,14 +316,11 @@ function drawText(
     g.fillText(line, x + 10, top + letters * 0.78 + 9 + row * letters * 0.98),
   );
   setNote();
-  if (isBelow) {
-    const below = top + 9 + lines.length * letters * 0.98 + NOTE;
-    notes.forEach((text, row) => g.fillText(text, x + 11, below + row * (NOTE + 4)));
-    return;
-  }
+  const under = top + 9 + lines.length * letters * 0.98 + NOTE;
+  below.forEach((text, row) => g.fillText(text, x + 11, under + row * (NOTE + 4)));
   g.textAlign = "right";
   // In a short block they share its height.
   const step = Math.min(NOTE + 4, (height - 8) / 2);
-  notes.forEach((text, row) => g.fillText(text, x + width - 9, top + NOTE + 3 + row * step));
+  beside.forEach((text, row) => g.fillText(text, x + width - 9, top + NOTE + 3 + row * step));
   g.textAlign = "left";
 }

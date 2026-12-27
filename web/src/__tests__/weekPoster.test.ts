@@ -65,6 +65,17 @@ describe("the poster of a week", () => {
     expect(drawn.flatMap(({ blocks }) => blocks)).toMatchObject([{ start: 660 }]);
   });
 
+  it("begins on Sunday, and calls what someone holds by its own name and not by theirs", () => {
+    const dinner = { title: "Dinner", host: "Jamie Park", is_personal: true };
+    const sunday = { day: "2027-01-31", start: "2027-01-31T18:00:00", end: "2027-01-31T19:00:00" };
+    const { days: drawn } = weekOf(
+      days,
+      [session(1, "18:00", "19:00", { ...dinner, ...sunday })],
+      true,
+    );
+    expect(drawn[0]).toMatchObject({ name: "Sun", blocks: [{ name: "Dinner" }] });
+  });
+
   it("leaves out what is private, open or not at a time, and clubs when asked", () => {
     const sessions = [
       session(2, "18:00", "19:00", { kind: "own", title: "Doctor" }),
