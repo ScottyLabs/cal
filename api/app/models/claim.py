@@ -1,6 +1,7 @@
 from sqlalchemy import exists, select
+from sqlalchemy.orm import with_expression
 
-from app.models.models import Admin, Claim, User
+from app.models.models import Admin, Claim, Organization, User
 from app.utils.auth import ORG_ROLES, current_user
 
 
@@ -17,8 +18,10 @@ def managed_org_ids():
     )
 
 
-def is_managed(db, org_id: int | None) -> bool:
-    return db.scalar(select(exists(managed_org_ids().where(Admin.org_id == org_id))))
+def with_managed():
+    """Loads Organization.is_managed with it."""
+    managed = Organization.id.in_(managed_org_ids())
+    return with_expression(Organization.is_managed, managed)
 
 
 def host_standing(db, org_id: int, source: str | None) -> dict:

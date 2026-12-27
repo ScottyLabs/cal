@@ -30,7 +30,13 @@ from sqlalchemy import (
 )
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.ext.hybrid import hybrid_property
-from sqlalchemy.orm import Mapped, mapped_column, relationship, validates
+from sqlalchemy.orm import (
+    Mapped,
+    mapped_column,
+    query_expression,
+    relationship,
+    validates,
+)
 
 from app.models.enums import FrequencyType, RecurrenceType
 from app.services.db import Base
@@ -138,6 +144,8 @@ class Organization(Base):
     # Where someone new joins or gets in touch.
     join_url: Mapped[Optional[str]] = mapped_column(Text)
     logo_url: Mapped[Optional[str]] = mapped_column(Text)
+    # Only there with with_managed().
+    is_managed: Mapped[Optional[bool]] = query_expression()
 
     admins: Mapped[List["Admin"]] = relationship("Admin", back_populates="org")
     courses: Mapped[List["Course"]] = relationship("Course", back_populates="org")

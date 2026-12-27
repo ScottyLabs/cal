@@ -47,7 +47,8 @@ def _new_link(db, org_id: int) -> tuple[str, int]:
     if category_id is None:
         if not is_org_member(db, org_id):
             abort(403)
-        category_id = default_category_id(db, org_id, me())
+        # What a course links is mostly that.
+        category_id = default_category_id(db, org, me(), "Office hours")
     category = db.get(Category, category_id)
     if not category or category.org_id != org_id:
         abort(400, "Category does not belong to that org")

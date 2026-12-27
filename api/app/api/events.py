@@ -10,7 +10,7 @@ from sqlalchemy.orm import joinedload
 
 from app.api.request import body, day_arg, jpeg_body, message_of
 from app.models.cancellation import find_canceled, remember_canceled
-from app.models.claim import is_managed
+from app.models.claim import with_managed
 from app.models.days_off import keep_days_off, skip_days_off, skips_days_off
 from app.models.enums import FrequencyType
 from app.models.event_dates import (
@@ -368,8 +368,8 @@ def get_event(event_id: int):
     }
     if rule and request.args.get("day"):
         fields = as_of(event, shown)
-    if rule:
-        fields["recurrence_rule"]["skips_days_off"] = skips_days_off(event)
+    if pattern := fields["recurrence_rule"]:
+        pattern["skips_days_off"] = skips_days_off(event)
     return jsonify(
         {
             **fields,
@@ -615,8 +615,8 @@ def find_shown(db, event_id: int) -> Event | None:
         Event,
         event_id,
         options=[
-            joinedload(Event.org),
-            joinedload(Event.second).joinedload(EventHost.org),
+            joinedload(Event.org).options(with_managed()),
+            joinedload(Event.second).joinedload(EventHost.org).options(with_managed()),
             joinedload(Event.recurrence_rules),
             joinedload(Event.calendar_source).load_only(CalendarSource.active),
         ],
@@ -660,9 +660,7 @@ def get_event_page(event_id: int):
     return jsonify(
         {
             **page,
-            "managed_by": [
-                host.name for host in hosts_of(event) if is_managed(db, host.id)
-            ],
+            "managed_by": [host.name for host in hosts_of(event) if host.is_managed],
             "asked": _asked_host(db, event, can_edit),
         }
     )
@@ -680,5 +678,5 @@ def _asked_host(db, event: Event, can_edit: bool) -> dict | None:
         **second_to_dict(second),
         "can_answer": can_answer,
         # Without anyone there, nobody hears of the invite.
-        "is_managed": bool(second.andrew_id or is_managed(db, second.org_id)),
+        "is_managed": bool(second.andrew_id or second.org and second.org.is_managed),
     }
