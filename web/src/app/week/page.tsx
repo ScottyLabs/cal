@@ -16,7 +16,7 @@ import { useRemembered } from "../hooks/useRemembered";
 import { formatLongDay } from "../utils/calendarUtils";
 import { campusNow } from "../utils/clock";
 import { addDays, dayKey, daysFrom, fromKey, startOfWeek } from "../utils/days";
-import { PALETTE } from "../utils/orgColors";
+import { onPaper, PALETTE } from "../utils/orgColors";
 
 const DETAILS: Record<Detail, string> = {
   all: "Everything",
@@ -127,8 +127,8 @@ export default function WeekPage() {
             className="aspect-[4/5] max-h-full max-w-full self-start rounded bg-fill"
           />
         </div>
-        <div className="flex w-[300px] flex-shrink-0 flex-col justify-end max-xl:justify-start max-lg:w-[240px] max-md:w-auto">
-          <h1 className="narrow mb-[22px] text-40 font-bold leading-[42px] tracking-tighter max-md:mb-3 max-md:mt-[22px] max-md:text-28 max-md:leading-8">
+        <div className="flex w-[300px] flex-shrink-0 flex-col max-lg:w-[240px] max-md:w-auto">
+          <h1 className="narrow mb-[22px] text-40 font-bold md:-mt-2 leading-[42px] tracking-tighter max-md:mb-3 max-md:mt-[22px] max-md:text-28 max-md:leading-8">
             Share your week
           </h1>
           <OneOf
@@ -169,7 +169,7 @@ export default function WeekPage() {
                   <span
                     key={ink}
                     className={`w-[7px] ${bar === 1 ? "h-[25px]" : "h-4"}`}
-                    style={{ background: ink }}
+                    style={{ background: onPaper(ink, color) }}
                   />
                 ))}
               </button>

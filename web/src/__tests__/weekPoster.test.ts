@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { weekOf } from "@components/week/weekPoster";
+import { PAPERS, weekOf } from "@components/week/weekPoster";
+import { contrast, onPaper, PALETTE, textOn } from "../app/utils/orgColors";
 import type { Session } from "../app/utils/session";
 
 const days = Array.from({ length: 7 }, (_, i) => new Date(2027, 0, 31 + i));
@@ -79,4 +80,13 @@ describe("the poster of a week", () => {
     expect(all.to).toBe(22 * 60);
     expect(weekOf(days, sessions, false).days.flatMap(({ blocks }) => blocks)).toEqual([]);
   });
+});
+
+it.each(PAPERS)("can be read on %s, in the color of every course", (paper, text) => {
+  expect(contrast(paper, text)).toBeGreaterThan(4.5);
+  for (const color of PALETTE) {
+    const shown = onPaper(color, paper);
+    expect(contrast(shown, textOn(shown))).toBeGreaterThan(4.5);
+    expect(contrast(shown, paper)).toBeGreaterThan(1.8);
+  }
 });

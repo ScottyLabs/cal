@@ -17,17 +17,46 @@ export const INKS = {
   dark: ["#d42a39", "#0077ba", "#fdb515", "#1d7a6c", "#e98a3a", "#7c8fe0", "#719f94", "#ef9aa0"],
 } as const;
 
-/** Too light for white text on it, and for its own text on white: white has less than 4.5 to 1 on it. */
-function isLight(color: string) {
-  const [red, green, blue] = [1, 3, 5].map((at) => {
-    const share = parseInt(color.slice(at, at + 2), 16) / 255;
+const partsOf = (color: string) =>
+  [1, 3, 5].map((at) => parseInt(color.slice(at, at + 2), 16)) as [number, number, number];
+
+/** How light it is to the eye, from 0 to 1. */
+function lightOf(color: string) {
+  const [red, green, blue] = partsOf(color).map((part) => {
+    const share = part / 255;
     return share <= 0.04045 ? share / 12.92 : ((share + 0.055) / 1.055) ** 2.4;
   });
-  return 0.2126 * red! + 0.7152 * green! + 0.0722 * blue! > 1.05 / 4.5 - 0.05;
+  return 0.2126 * red! + 0.7152 * green! + 0.0722 * blue!;
 }
+
+/** From 1 for the same color to 21 for black on white. */
+export function contrast(a: string, b: string) {
+  const [dark, light] = [lightOf(a), lightOf(b)].sort((x, y) => x - y);
+  return (light! + 0.05) / (dark! + 0.05);
+}
+
+const [READABLE, VISIBLE] = [4.5, 1.8];
+
+/** Too light for white text on it, and for its own text on white. */
+const isLight = (color: string) => contrast(color, "#ffffff") < READABLE;
 
 /** The color of text on a color, as #rrggbb. */
 export const textOn = (color: string) => (isLight(color) ? "#16171a" : "#ffffff");
+
+const mix = (color: string, other: string, share: number) =>
+  `#${partsOf(color)
+    .map((part, i) => Math.round(part + (partsOf(other)[i]! - part) * share))
+    .map((part) => part.toString(16).padStart(2, "0"))
+    .join("")}`;
+
+/** The color itself where it can be told from the paper, or else the nearest lighter or darker one that can, and that has readable text. */
+export function onPaper(color: string, paper: string) {
+  const toward = contrast(paper, "#ffffff") < READABLE ? "#000000" : "#ffffff";
+  const steps = Array.from({ length: 21 }, (_, i) => mix(color, toward, i / 20));
+  return steps.find(
+    (step) => contrast(step, paper) >= VISIBLE && contrast(step, textOn(step)) >= READABLE,
+  )!;
+}
 
 /** What is from the person's own calendar, or has no host. */
 const NO_HOST_COLOR = "#5b5d66";

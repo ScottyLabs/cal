@@ -2,18 +2,20 @@ import { shortName } from "../../utils/api/organizations";
 import { formatMinutes } from "../../utils/dateService";
 import { groupBy } from "../../utils/helpers";
 import { inLanes } from "../../utils/lanes";
-import { textOn } from "../../utils/orgColors";
+import { onPaper, textOn } from "../../utils/orgColors";
 import { belongsTo, endOf, hasHours, isExam, type Session, startOf } from "../../utils/session";
 import { dayKey, minutesOn } from "../../utils/days";
 import { placeOf, placeText } from "../../utils/places";
 import { buildingOf } from "../skyline/buildings";
 import { weekday } from "../calendar/DayNumber";
 
-/** Paper, and the text on it. Every course and club keeps the color it has in the app, and all of those are readable on these. */
+/** Paper, and the text on it. */
 export const PAPERS = [
   ["#f3ead2", "#16171a"],
   ["#ffffff", "#16171a"],
   ["#16171a", "#ffffff"],
+  ["#043673", "#fdb515"],
+  ["#fdb515", "#182c4b"],
 ] as const;
 
 export const WIDTH = 1080;
@@ -137,8 +139,9 @@ type Options = {
 
 /** Draws a week as a poster of WIDTH by HEIGHT, in flat ink. */
 export function drawWeek(g: CanvasRenderingContext2D, week: Week, options: Options) {
-  const { title, name, colorOf, detail, font } = options;
+  const { title, name, detail, font } = options;
   const [paper, text] = PAPERS[options.paper]!;
+  const colorOf = (host: number) => onPaper(options.colorOf(host), paper);
   const setFont = (weight: number, size: number, stretch: CanvasFontStretch) => {
     g.font = `${weight} ${size}px ${font}`;
     // Safari does not know it, and gets the normal width.
@@ -248,60 +251,70 @@ type SetFont = (weight: number, size: number, stretch: CanvasFontStretch) => voi
 /** The smaller text of a block. */
 const NOTE = 17;
 
-/** The name as large as it fits. The time and the place are beside it, or below it where a class is long. */
+/** The name does not get smaller than this for them. */
+const READABLE = 20;
+
+/** The name as large as it fits. The time and the place are beside it, or below it where a class is long or shares its hour. The place goes first where they leave the name no room, then the time. */
 function drawText(
   g: CanvasRenderingContext2D,
-  { name, place, start, end }: Block,
+  { name, place, start, end, lanes }: Block,
   { x, top, width, height }: Box,
   isFull: boolean,
   setFont: SetFont,
 ) {
-  const right = x + width - 9;
   const setNote = () => setFont(600, NOTE, "semi-condensed");
-  setNote();
   const wide = (text: string) => g.measureText(text).width;
-  const time = formatMinutes(start, end).replaceAll(/ [AP]M/g, "");
-  /** The place, or its building where that is all there is room for. */
-  const notesIn = (room: number) =>
-    [time, [place, placeOf(place).building ?? ""].find((text) => wide(text) <= room) ?? ""].filter(
-      (text) => text && wide(text) <= room,
-    );
-  const isTall = height >= 100;
-  const notes = isFull ? notesIn(isTall ? width - 20 : width * 0.46) : [];
-  const beside = isTall ? 0 : Math.max(0, ...notes.map(wide));
-  const inside = width - 20 - (beside > 0 ? beside + 8 : 0);
-  const free = height - 10 - (isTall ? notes.length * (NOTE + 4) + 4 : 0);
-
+  const isBelow = height >= 100 || lanes > 1;
   const words = name.split(" ");
-  const largest = Math.min(46, free);
-  setFont(700, largest, "condensed");
-  const widest = Math.max(...words.map(wide));
-  let letters = Math.min(largest, (largest * inside) / widest);
-  const fitted = () => {
-    setFont(700, letters, "condensed");
-    return linesOf(g, words, inside);
+
+  /** The name in lines, beside or above these notes. A long one gets smaller until all of it is there. */
+  const fit = (notes: string[]) => {
+    setNote();
+    const beside = isBelow ? 0 : Math.max(0, ...notes.map((text) => wide(text) + 8));
+    const inside = width - 20 - beside;
+    const free = height - 10 - (isBelow && notes.length > 0 ? notes.length * (NOTE + 4) + 4 : 0);
+    const largest = Math.max(1, Math.min(46, free));
+    setFont(700, largest, "condensed");
+    let letters = Math.min(largest, (largest * inside) / Math.max(...words.map(wide)));
+    const fitted = () => {
+      setFont(700, letters, "condensed");
+      return linesOf(g, words, inside);
+    };
+    let lines = fitted();
+    while (lines.length * letters * 0.98 > free && letters > SMALLEST) {
+      letters *= 0.92;
+      lines = fitted();
+    }
+    const room = Math.max(1, Math.floor(free / (letters * 0.98)));
+    return { notes, letters, lines: lines.slice(0, room) };
   };
-  // A long name gets smaller until all of it is there.
-  let lines = fitted();
-  while (lines.length * letters * 0.98 > free && letters > SMALLEST) {
-    letters *= 0.92;
-    lines = fitted();
-  }
-  const room = Math.max(1, Math.floor(free / (letters * 0.98)));
-  const shown = lines.slice(0, room);
-  shown.forEach((line, row) =>
+
+  setNote();
+  const most = isBelow ? width - 20 : width * 0.46;
+  const time = [formatMinutes(start, end).replaceAll(/ [AP]M/g, "")].filter(
+    (text) => wide(text) <= most,
+  );
+  /** Or only its building, where that is all there is room for. */
+  const where = [place, placeOf(place).building ?? ""].find((text) => text && wide(text) <= most);
+  const alone = fit([]);
+  const { notes, letters, lines } =
+    (isFull ? [[...time, ...(where ? [where] : [])], time] : [])
+      .map(fit)
+      .find((option) => option.letters >= Math.min(READABLE, alone.letters)) ?? alone;
+
+  setFont(700, letters, "condensed");
+  lines.forEach((line, row) =>
     g.fillText(line, x + 10, top + letters * 0.78 + 9 + row * letters * 0.98),
   );
-
   setNote();
-  if (isTall) {
-    const below = top + 9 + shown.length * letters * 0.98 + NOTE;
+  if (isBelow) {
+    const below = top + 9 + lines.length * letters * 0.98 + NOTE;
     notes.forEach((text, row) => g.fillText(text, x + 11, below + row * (NOTE + 4)));
     return;
   }
   g.textAlign = "right";
   // In a short block they share its height.
   const step = Math.min(NOTE + 4, (height - 8) / 2);
-  notes.forEach((text, row) => g.fillText(text, right, top + NOTE + 3 + row * step));
+  notes.forEach((text, row) => g.fillText(text, x + width - 9, top + NOTE + 3 + row * step));
   g.textAlign = "left";
 }
