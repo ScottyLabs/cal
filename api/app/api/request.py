@@ -10,6 +10,7 @@ from werkzeug.exceptions import HTTPException, RequestEntityTooLarge
 from werkzeug.routing import IntegerConverter
 
 from app.env import detect_env
+from app.models.picture import MOST_PIXELS, jpeg_size
 from app.utils.auth import me
 from app.utils.date import parse_day
 
@@ -104,8 +105,11 @@ MAX_PICTURE = 700_000
 
 def jpeg_body(largest: int = MAX_PICTURE) -> bytes:
     jpeg = small_body(largest)
-    if not jpeg.startswith(b"\xff\xd8\xff"):
+    size = jpeg_size(jpeg)
+    if not size or min(size) == 0:
         abort(400, "Body must be a JPEG")
+    if max(size) > MOST_PIXELS:
+        abort(400, f"The picture can have at most {MOST_PIXELS} pixels on a side")
     return jpeg
 
 

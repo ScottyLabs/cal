@@ -35,7 +35,7 @@ from app.models.schedule_sections import (
 from app.models.suggestions import first_weeks, load_person, open_dates, suggest
 from app.services.event_emails import confirm
 from app.services.updates import forget, load_lines, tell_line
-from app.utils.auth import listed_for, me, public
+from app.utils.auth import can_open, listed_for, me, public
 from app.utils.date import DEFAULT_TZ, parse_day
 
 log = logging.getLogger(__name__)
@@ -157,6 +157,7 @@ def _sessions(
         day = day_of(date_.start_datetime, event.event_timezone)
         session = {
             "event_id": event.id,
+            "key": event.key,
             "day": day.isoformat(),
             "title": date_.title,
             "start": date_.start_datetime.isoformat(),
@@ -218,9 +219,9 @@ def _check_open(event: Event, day: date | None) -> None:
 
 @calendar_bp.put("/calendar/going")
 def put_going():
-    """Applies {"schedule_id", "changes": [{"event_id", "day", "going"}]} in order, all or nothing.
+    """Applies {"schedule_id", "changes": [{"event_id", "key", "day", "going"}]} in order, all or nothing.
 
-    Without a `day`, or for an event that happens once, a change is about the whole event. Going to one with a guest list takes `"guest_list": true` in the change: the person was told that the host will see their name. When all spots are taken, they are on the waitlist.
+    `key`: from the link of an event that is not listed. Without a `day`, or for an event that happens once, a change is about the whole event. Going to one with a guest list takes `"guest_list": true` in the change: the person was told that the host will see their name. When all spots are taken, they are on the waitlist.
     """
     data = body()
     changes = short_list(data, "changes", dict, MAX_CHANGES)
@@ -233,6 +234,8 @@ def put_going():
             abort(400, "going must be true or false")
         if change.get("day") is not None and not parse_day(change["day"]):
             abort(400, "day must be a date")
+        if not isinstance(change.get("key"), str | None):
+            abort(400, "key must be text")
 
     db = g.db
     # Two devices can save the same change at once. Others may write what this person hears of meanwhile: they can hold the event that this waits for.
@@ -267,7 +270,7 @@ def put_going():
     lines = load_lines(db, limited)
     for change in changes:
         event = events.get(change["event_id"])
-        if not event:
+        if not event or not can_open(db, event, change.get("key")):
             abort(404, "Event not found")
         if (
             event.guest_list

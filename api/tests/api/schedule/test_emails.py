@@ -485,11 +485,11 @@ def test_a_second_host_is_asked_and_speaks_for_itself(
         api("PUT", f"/events/{event_id}/host", BOB, andrew_id=user).status_code
         for user in ("carol", "alice")
     ]
-    monkeypatch.setattr("app.api.hosts.ASKED_PER_DAY", 3)
+    monkeypatch.setattr("app.api.hosts.HOSTS_ASKED_A_DAY", 3)
     again = api("PUT", f"/events/{event_id}/host", BOB, andrew_id="bob2")
     assert (asked, again.status_code) == ([204, 204], 429)
     post()
-    db.merge(EventHost(event_id=event_id, org_id=world["org2"]))
+    db.merge(EventHost(event_id=event_id, org_id=world["org2"], andrew_id=None))
     db.commit()
 
     api("POST", f"/events/{event_id}/host", ALICE)

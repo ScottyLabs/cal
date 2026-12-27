@@ -6,8 +6,9 @@ from flask import g
 
 from app.api import scans
 from app.services import ai
+from tests.pictures import jpeg
 
-JPEG = b"\xff\xd8\xff\xe0 a picture"
+JPEG = jpeg()
 SAYS = {
     "title": " Origami Night ",
     "date": "2027-01-21",

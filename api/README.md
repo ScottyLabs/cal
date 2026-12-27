@@ -26,6 +26,10 @@ Apply it with `deno task migrate`. To undo the latest one, ask the tech lead, th
 
 Every query is a trip of about 20 ms, so load what a page needs with joins, once. `tests/api/schedule/test_trips.py` has a highest number for the pages that people wait for. A GET runs without a transaction and cannot save anything, unless it calls `starts_to_write()` first. Nothing waits for another site with a transaction open.
 
+## Who may see and do what
+
+`app/utils/auth.py` has all of it. An event that is not listed is only there for people with the key in its link, see `can_open()`, so every link to an event is made by `event_path()` here and `linkIdOf()` in the web app. What others hear of can only be done so many times a day, see `app/models/limits.py`.
+
 ## Scraped data
 
 Classes, clubs and campus events are read every day, see the [scraper](scraper/README.md).

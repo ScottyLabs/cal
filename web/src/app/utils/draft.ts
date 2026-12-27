@@ -99,6 +99,9 @@ export function newDraft(times?: Times, category?: CategoryOrg): Draft {
   };
 }
 
+const cohostOf = ({ id, name, andrew_id, agreed }: NonNullable<EventType["cohost"]>): Cohost =>
+  andrew_id ? { andrewId: andrew_id, name, agreed } : { id: id!, name, agreed };
+
 /** `event` as `fetchEvent` returns it. */
 export function draftOf(event: EventType): Draft {
   const timeZone = event.event_timezone ?? "America/New_York";
@@ -121,11 +124,7 @@ export function draftOf(event: EventType): Draft {
     isListed: event.is_listed ?? true,
     poster: event.poster,
     picture: event.picture,
-    cohost: event.cohost && {
-      id: event.cohost.id,
-      name: event.cohost.name,
-      agreed: event.cohost.agreed,
-    },
+    cohost: event.cohost && cohostOf(event.cohost),
   };
 }
 

@@ -12,6 +12,8 @@ export type SecondHost = { id: number; name: string; logo?: string | null };
 /** One event on one date, as the calendar API returns it. */
 export type Session = {
   event_id: number;
+  /** In the link of an event that only people with the link can see. */
+  key?: string | null;
   /** YYYY-MM-DD in the event's timezone. */
   day: string;
   title: string;
@@ -195,8 +197,14 @@ export function isVisible(session: Session, { followed, host, campuses, selected
   return session.kind !== "class" && isFollowed(session, followed);
 }
 
-/** A change to what the person goes to. Without a day it is about every date. `guest_list`: they were told that the host will see their name, without which the API refuses to sign them up. */
-export type Change = { event_id: number; day?: string; going: boolean; guest_list?: boolean };
+/** A change to what the person goes to. `key` is that of the session. Without a day it is about every date. `guest_list`: they were told that the host will see their name, without which the API refuses to sign them up. */
+export type Change = {
+  event_id: number;
+  key?: string;
+  day?: string;
+  going: boolean;
+  guest_list?: boolean;
+};
 
 const isSameSeries = (a: Session, b: Session) =>
   a.event_id === b.event_id || (a.kind === "event" && !!a.repeats && sameThing(a, b));

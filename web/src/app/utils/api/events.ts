@@ -17,9 +17,9 @@ import { paperOf, pictureUrl } from "../poster";
 export const fetchEvent = (eventId: number, day?: string) =>
   apiGet<EventType>(`/events/${eventId}`, { params: { day } });
 
-/** About its next date, or the one on `day` (YYYY-MM-DD). A 404 when the event or that date is gone. */
-export const fetchEventPage = (eventId: number, day?: string) =>
-  apiGet<EventPage | ClassPage | CanceledPage>(`/events/${eventId}/page`, { params: { day } });
+/** About its next date, or the one on `day` (YYYY-MM-DD). A 404 when the event or that date is gone, or when it needs another `key`. */
+export const fetchEventPage = ({ id, key }: { id: number; key?: string }, day?: string) =>
+  apiGet<EventPage | ClassPage | CanceledPage>(`/events/${id}/page`, { params: { day, key } });
 
 /** Who signed up, for the people who run the host. */
 export const fetchGuests = (eventId: number, day?: string) =>

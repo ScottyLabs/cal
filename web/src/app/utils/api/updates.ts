@@ -29,7 +29,7 @@ export type Change = { quote?: string } & (
 
 type UpdateDate = Pick<
   Session,
-  "event_id" | "day" | "start" | "end" | "all_day" | "timezone" | "location"
+  "event_id" | "key" | "day" | "start" | "end" | "all_day" | "timezone" | "location"
 >;
 
 /** All that changed about one date of an event, or about a request. */

@@ -8,7 +8,7 @@ import { useDraft } from "~/context/DraftContext";
 import { useSchedule } from "~/context/ScheduleContext";
 import { useToast } from "~/context/ToastContext";
 import type { EventType } from "../../types/EventType";
-import { ApiError } from "../../utils/api/api";
+import { ApiError, statusOf } from "../../utils/api/api";
 import { createEvent, savePicture, updateEvent } from "../../utils/api/events";
 import { createPlan } from "../../utils/api/plans";
 import { formatLongDay } from "../../utils/calendarUtils";
@@ -103,13 +103,15 @@ function DraftForm({ draft, first, event }: FormProps) {
     else void save("", event?.day ? { from: event.day, only: false } : undefined);
   };
 
-  /** Gives the id of the event that was edited, or of the one that goes on from there. */
+  /** Gives the event that was edited, or the one that goes on from there. */
   const update = async ({ id }: EventType, message: string, dates?: Dates) => {
     const changes = dates?.only ? toUpdateOne(draft, first) : toUpdate(draft, first);
     const said = message.trim();
-    return (
-      await updateEvent(id, { ...changes, ...(dates && { dates }), ...(said && { message: said }) })
-    ).id;
+    return updateEvent(id, {
+      ...changes,
+      ...(dates && { dates }),
+      ...(said && { message: said }),
+    });
   };
 
   const save = async (message: string, dates?: Dates) => {
@@ -122,9 +124,10 @@ function DraftForm({ draft, first, event }: FormProps) {
         router.replace(planPath(token));
         return;
       }
-      const id = event
+      const saved = event
         ? await update(event, message, dates)
-        : (await createEvent(toCreate(draft))).event_id;
+        : await createEvent(toCreate(draft));
+      const id = "id" in saved ? saved.id : saved.event_id;
       if ((draft.picture ?? null) !== (first.picture ?? null)) {
         // The event itself is saved by now.
         await savePicture(id, draft.picture ?? null).catch((error) => {
@@ -138,18 +141,22 @@ function DraftForm({ draft, first, event }: FormProps) {
       if (JSON.stringify(cohost ?? null) !== JSON.stringify(first.cohost ?? null)) {
         await saveCohost(id, cohost).catch((error) => {
           console.error("Failed to save the second host", error);
-          toast({
-            message: cohost
-              ? `Event saved, but we couldn't ask ${cohost.name}. Edit the event to try again.`
-              : "Event saved, but the other host is still on it. Edit the event to try again.",
-          });
+          let what = "the other host is still on it. Edit the event to try again.";
+          if (cohost) what = `we couldn't ask ${cohost.name}. Edit the event to try again.`;
+          if (statusOf(error) === 429) what = "you've asked 10 hosts today. Try again tomorrow.";
+          toast({ message: `Event saved, but ${what}` });
         });
       }
       done();
       refresh();
       // Back would lead to a form with nothing in it.
       router.replace(
-        pathOf({ kind: "event", id, day: isRepeating(draft) ? startDate : undefined })!,
+        pathOf({
+          kind: "event",
+          id,
+          key: saved.key,
+          day: isRepeating(draft) ? startDate : undefined,
+        })!,
       );
     } catch (error) {
       console.error("Failed to save the event", error);
@@ -267,6 +274,7 @@ function DraftForm({ draft, first, event }: FormProps) {
           <DraftWho
             draft={draft}
             first={first}
+            isNew={isNew}
             errors={{ spots: shown.spots, closes: shown.closes, link: shown.link }}
             onChange={change}
           />

@@ -208,7 +208,8 @@ def test_becomes_an_event_of_everyone_who_answered(db, api, plan, answer):
 
     # From now on the link leads there, and a second click makes no second one.
     assert api("GET", plan).get_json()["event_id"] == event.id
-    assert choose(12).get_json() == {"event_id": event.id}
+    assert api("GET", plan).get_json()["event_key"] == event.key
+    assert choose(12).get_json() == {"event_id": event.id, "key": event.key}
     assert db.query(PlanAnswer).count() == 0
     assert answer(A) == 409
 

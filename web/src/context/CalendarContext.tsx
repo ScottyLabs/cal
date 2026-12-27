@@ -79,6 +79,7 @@ const SYNC_AFTER = 1500;
 
 const toChange = ({ session, going, every, guest_list }: Step): Change => ({
   event_id: session.event_id,
+  ...(session.key && { key: session.key }),
   going,
   ...(!every && { day: session.day }),
   ...(guest_list && { guest_list }),

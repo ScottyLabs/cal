@@ -167,7 +167,7 @@ type AboutProps = { update: Update; className: string; children: ReactNode };
 /** Opens the event on its date, or what the request is about. */
 function About({ update: { date, host, changes }, className, children }: AboutProps) {
   if (date) {
-    const event = { kind: "event", id: date.event_id, day: date.day } as const;
+    const event = { kind: "event", id: date.event_id, day: date.day, key: date.key } as const;
     return (
       <OpenLink to={event} className={className}>
         {children}

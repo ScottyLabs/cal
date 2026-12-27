@@ -10,7 +10,7 @@ export const metadata: Metadata = { title: "Print poster", robots: { index: fals
 /** The poster of an event on a sheet of paper, with a code that leads back to it. */
 export default async function PrintPage({ params, searchParams }: Props) {
   const [{ id }, { day }] = await Promise.all([params, searchParams]);
-  const event = /^\d+$/.test(id) ? await loadEvent(id, day) : undefined;
+  const event = await loadEvent(id, day);
   if (!event || "class_of" in event) notFound();
   const link = `${process.env.APP_URL}/events/${id}${day ? `?day=${day}` : ""}`;
   return <PrintPoster page={event} link={link} />;

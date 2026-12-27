@@ -240,7 +240,7 @@ def _write(db: Session, news: News, buildings: list[Place]) -> dict:
 
 
 def _letter(db: Session, news: News, buildings: list[Place]) -> Letter:
-    update, shown, canceled, org, claim, asker = news
+    update, shown, canceled, org, claim, asker, _ = news
     kind, facts = update.kind, update.facts
     if canceled:
         return _canceled(canceled, facts)
@@ -250,7 +250,7 @@ def _letter(db: Session, news: News, buildings: list[Place]) -> Letter:
         return _decided(claim, org)
     if not shown:
         raise ValueError(f"Update {update.id} is about nothing")
-    if org:
+    if kind == "host":
         return _host(shown, org)
     if kind == "message":
         return _message(shown, facts)
@@ -371,12 +371,12 @@ def _message(shown: EventOccurrence, facts: dict) -> Letter:
 # ---- Requests
 
 
-def _host(shown: EventOccurrence, host: Organization) -> Letter:
-    is_person = host.type == "PERSON"
-    asked = "you" if is_person else host.name
+def _host(shown: EventOccurrence, host: Organization | None) -> Letter:
+    """`host`: the club or course that is asked, or nobody for the person themselves."""
+    asked = host.name if host else "you"
     title = f"{shown.event.org.name} asked {asked} to host {shown.title}"
     text = "If you accept, your name is on the event, and you can edit it and see who signed up."
-    if not is_person:
+    if host:
         text = f"If you accept, the event is on the page of {host.name} too. Its people can edit it and see who signed up."
     return Letter(
         subject=title,
@@ -385,9 +385,9 @@ def _host(shown: EventOccurrence, host: Organization) -> Letter:
         facts=[str(when(shown)), place_name(shown.location, None)],
         text=text,
         buttons=[Link("Review request", event_url(shown))],
-        why="You get this because they asked you."
-        if is_person
-        else f"You get this because you manage {host.name}.",
+        why=f"You get this because you manage {host.name}."
+        if host
+        else "You get this because they asked you.",
     )
 
 

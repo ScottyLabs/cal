@@ -207,6 +207,16 @@ def test_what_cannot_be_claimed(ask, db, body, status):
     assert db.query(Claim).count() == 0
 
 
+def test_nobody_else_gets_to_run_the_page_of_a_person(ask, decide, world, db):
+    org = db.get(Organization, world["org2"])
+    claim = ask(org_id=org.id)
+    org.type = "PERSON"
+    db.commit()
+    assert ask(CAROL, org_id=org.id).status_code == 403
+    assert decide(claim, SITE_ADMIN).status_code == 403
+    assert _access(db, world["alice"], org.id) is None
+
+
 def test_a_host_is_managed_once_someone_with_all_of_it_signed_in(
     client, summary, world, db
 ):

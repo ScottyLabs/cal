@@ -24,6 +24,7 @@ claims_bp = Blueprint("claims", __name__)
 
 MAX_NAME_LENGTH = 200
 MAX_NOTE_LENGTH = 500
+NOT_A_PERSON = "Only the student runs their own page"
 
 
 def _bad(message: str):
@@ -73,8 +74,11 @@ def create_claim():
         org_id = data["org_id"]
         if not isinstance(org_id, int):
             return _bad("org_id must be an integer")
-        if not db.get(Organization, org_id):
+        org = db.get(Organization, org_id)
+        if not org:
             return jsonify({"error": "Organization not found"}), 404
+        if org.type == "PERSON":
+            return forbidden(NOT_A_PERSON)
         admin = org_admin_record(db, org_id)
         if admin and admin.category_id is None:
             return jsonify({"error": "You already manage this page"}), 409
@@ -141,6 +145,9 @@ def decide_claim(claim_id: int):
         return jsonify({"error": f"This request was already {claim.status}"}), 409
 
     if data["approve"]:
+        org = claim.org_id and db.get(Organization, claim.org_id)
+        if org and org.type == "PERSON":
+            return forbidden(NOT_A_PERSON)
         if claim.org_id is None:
             if taken := _taken(db, claim.name):
                 return taken

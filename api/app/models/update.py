@@ -38,6 +38,7 @@ class News(NamedTuple):
     claim: Claim | None
     # Who wrote the claim.
     asker: User | None
+    reader: User
 
     @property
     def date(self) -> EventOccurrence | Cancellation | None:
@@ -64,8 +65,11 @@ def _is_true(news: News, role: str | None) -> bool:
         return False
     if update.kind == "host":
         second = shown.event.second
-        is_open = second and not second.agreed and second.org_id == update.org_id
-        return bool(is_open) and role in ORG_ROLES
+        if not second or second.agreed or second.org_id != update.org_id:
+            return False
+        if second.andrew_id:
+            return news.reader.andrew_id == second.andrew_id
+        return role in ORG_ROLES
     if update.kind == "moved":
         return shown.start_datetime != datetime.fromisoformat(
             update.facts["was"]
@@ -76,7 +80,7 @@ def _is_true(news: News, role: str | None) -> bool:
 def load_news(db: Session, *which) -> list[News]:
     """Those of `which` that are still true, in the order they happened."""
     now = datetime.now(timezone.utc)
-    coming = aliased(EventOccurrence)
+    coming, reader = aliased(EventOccurrence), aliased(User)
     next_start = (
         select(func.min(coming.start_datetime))
         .where(coming.event_id == Update.event_id, coming.end_datetime > now)
@@ -85,9 +89,17 @@ def load_news(db: Session, *which) -> list[News]:
     )
     rows = db.execute(
         select(
-            Update, EventOccurrence, Cancellation, Organization, Claim, User, Admin.role
+            Update,
+            EventOccurrence,
+            Cancellation,
+            Organization,
+            Claim,
+            User,
+            reader,
+            Admin.role,
         )
         .select_from(Update)
+        .join(reader, reader.id == Update.user_id)
         .outerjoin(
             EventOccurrence,
             and_(
@@ -162,7 +174,7 @@ def _change_to_dict(news: News) -> dict[str, Any]:
             change["by"] = quote[1]
     if update.kind == "host":
         # Nobody for the person themselves.
-        change["asked"] = org.name if org and org.type != "PERSON" else None
+        change["asked"] = org and org.name
     if claim and news.asker and update.kind == "claim":
         change |= {
             "claim_id": claim.id,
@@ -180,6 +192,7 @@ def _date_to_dict(date: EventOccurrence | Cancellation) -> dict[str, Any]:
     zone = date.event_timezone if is_canceled else date.event.event_timezone
     return {
         "event_id": date.event_id,
+        "key": date.link_key if is_canceled else date.event.key,
         "day": day_of(date.start_datetime, zone).isoformat(),
         "start": date.start_datetime.isoformat(),
         "end": date.end_datetime.isoformat(),

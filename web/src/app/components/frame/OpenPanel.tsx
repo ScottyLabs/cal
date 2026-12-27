@@ -47,7 +47,7 @@ export default function OpenPanel() {
     case "event":
       return (
         <Panel key={open.id} label="Event">
-          <EventView id={open.id} day={open.day} size="panel" />
+          <EventView id={open.id} day={open.day} linkKey={open.key ?? undefined} size="panel" />
         </Panel>
       );
     case "own":

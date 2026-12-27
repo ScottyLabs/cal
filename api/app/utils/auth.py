@@ -20,15 +20,24 @@ from __future__ import annotations
 import logging
 import os
 import re
+import secrets
 from collections.abc import Iterable
 from typing import Optional
 
 import jwt
 from flask import current_app, g, jsonify, request
-from sqlalchemy import and_, exists, func, or_
+from sqlalchemy import and_, exists, func, or_, select
 from sqlalchemy.exc import IntegrityError
 
-from app.models.models import Admin, Event, EventHost, User
+from app.models.models import (
+    Admin,
+    Event,
+    EventHost,
+    GoingDate,
+    Update,
+    User,
+    UserSavedEvent,
+)
 from app.services.db import starts_to_write
 
 log = logging.getLogger(__name__)
@@ -253,6 +262,9 @@ def _learn_andrew_id(db, user: User, claims: dict) -> None:
                 db.delete(access)
             else:
                 access.user_id = user.id
+        # Who has no account hears of nothing, so they were not told that they were asked.
+        for asked in db.query(EventHost).filter_by(andrew_id=andrew_id, agreed=False):
+            db.add(Update(kind="host", user_id=user.id, event_id=asked.event_id))
         db.commit()
     except IntegrityError:
         # Another request just did the same, or the ID belongs to another account.
@@ -426,11 +438,44 @@ def can_edit_event(db, event: Event) -> bool:
     return is_site_admin() or runs_event(db, event)
 
 
-def can_answer_for(db, org) -> bool:
-    """Whether the caller can agree that a host holds an event with another. Nobody but themselves for a person."""
-    if is_site_admin() and org.type != "PERSON":
+def can_answer_for(db, second: EventHost) -> bool:
+    """Whether the caller can agree that the second host of an event holds it. Nobody but themselves for a person."""
+    if second.andrew_id:
+        user = current_user()
+        return user is not None and user.andrew_id == second.andrew_id
+    return is_site_admin() or runs_category(db, second.org_id, None)
+
+
+def can_open(db, event: Event, key: str | None) -> bool:
+    """Whether the caller may see an event. One that is only for people with the link is there for whoever has its key, can edit it, is asked to hold it, or goes."""
+    if event.is_listed or has_key(event.link_key, key):
         return True
-    return runs_category(db, org.id, None)
+    user = current_user()
+    if user is None:
+        return False
+    goes = select(
+        or_(
+            exists().where(
+                UserSavedEvent.user_id == user.id, UserSavedEvent.event_id == event.id
+            ),
+            exists().where(
+                GoingDate.user_id == user.id,
+                GoingDate.event_id == event.id,
+                GoingDate.going,
+            ),
+        )
+    )
+    return (
+        can_edit_event(db, event)
+        or (event.second is not None and can_answer_for(db, event.second))
+        or db.scalar(goes)
+    )
+
+
+def has_key(wanted: str | None, key: str | None) -> bool:
+    return bool(wanted and key) and secrets.compare_digest(
+        str(wanted).encode(), str(key).encode()
+    )
 
 
 def is_run_by_admin():

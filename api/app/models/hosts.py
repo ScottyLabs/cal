@@ -48,7 +48,8 @@ def held_by(org_ids, event_id=Event.id):
 
 def hosts_of(event: Event) -> list[Organization]:
     second = event.second
-    return [event.org, *([second.org] if second and second.agreed else [])]
+    agreed = [second.org] if second and second.agreed and second.org else []
+    return [event.org, *agreed]
 
 
 def other_host(event: Event, org_id: int) -> dict | None:

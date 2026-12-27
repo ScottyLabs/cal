@@ -161,7 +161,7 @@ beforeEach(() => {
   vi.mocked(fetchSessions).mockResolvedValue([]);
   vi.mocked(getMyCategories).mockResolvedValue([]);
   vi.mocked(fetchPlans).mockResolvedValue([]);
-  vi.mocked(createEvent).mockResolvedValue({ event_id: 7 });
+  vi.mocked(createEvent).mockResolvedValue({ event_id: 7, key: null });
   vi.mocked(updateEvent).mockResolvedValue(gbm);
   vi.mocked(getFreeTimes).mockResolvedValue(undefined);
 });

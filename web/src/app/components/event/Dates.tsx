@@ -59,6 +59,7 @@ export function OtherTimes({ session, sessions }: { session: Session; sessions: 
 const sessionOf = (series: Series, host: OrgSummary): Session =>
   onSameDay({
     event_id: series.event_id,
+    key: series.key,
     day: series.day,
     title: series.title,
     start: series.start_datetime,
@@ -124,10 +125,10 @@ export function MoreDates({ page }: { page: EventPage }) {
   return (
     <Part title="More dates">
       <ul className="flex flex-wrap gap-2">
-        {shown.map(({ event_id: id, day, start }) => (
+        {shown.map(({ event_id: id, key, day, start }) => (
           <li key={start}>
             <OpenLink
-              to={{ kind: "event", id, day }}
+              to={{ kind: "event", id, day, key }}
               className="flex h-[29px] items-center rounded-control bg-fill px-2.5 hover:bg-fill-strong max-md:h-10 max-md:px-3"
             >
               {formatDay(new Date(start))}

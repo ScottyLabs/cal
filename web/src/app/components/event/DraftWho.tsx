@@ -19,6 +19,7 @@ type Props = {
   draft: Draft;
   /** As it is saved. */
   first: Draft;
+  isNew: boolean;
   errors: Errors;
   onChange: (change: Partial<Draft>) => void;
 };
@@ -205,7 +206,7 @@ function Choice({ name, title, isChosen, onChoose, children }: ChoiceProps) {
 }
 
 /** Who can come, in one line. It opens the ways to sign up. */
-export default function DraftWho({ draft, first, errors, onChange }: Props) {
+export default function DraftWho({ draft, first, isNew, errors, onChange }: Props) {
   const id = useId();
   const [isOpened, setIsOpened] = useState(false);
   const { signUp, spots, signUpLink, isListed } = draft;
@@ -283,7 +284,13 @@ export default function DraftWho({ draft, first, errors, onChange }: Props) {
                 label={
                   <span>
                     <b className="block font-semibold">Only people with the link</b>
-                    <span className="block text-13 text-muted">Not listed on CMU Cal</span>
+                    <span className="block text-13 text-muted">
+                      Not listed on CMU Cal
+                      {!isNew &&
+                        first.isListed &&
+                        !isListed &&
+                        ". Links you shared before stop working."}
+                    </span>
                   </span>
                 }
                 checked={!isListed}

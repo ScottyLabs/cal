@@ -4,9 +4,9 @@ import { pathOf } from "../../utils/open";
 import type { Session } from "../../utils/session";
 
 /** Sends the link of an event: with what the phone has for that, or by copying it. */
-export function useShare({ event_id: id, day, title, repeats }: Session) {
+export function useShare({ event_id: id, key, day, title, repeats }: Session) {
   // What happens once keeps its link when it moves to another day.
-  return useShareLink(title, pathOf({ kind: "event", id, day: repeats ? day : undefined })!);
+  return useShareLink(title, pathOf({ kind: "event", id, key, day: repeats ? day : undefined })!);
 }
 
 export function useShareLink(title: string, path: string) {

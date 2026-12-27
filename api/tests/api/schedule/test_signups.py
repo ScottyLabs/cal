@@ -130,7 +130,7 @@ def test_what_a_host_writes_comes_back(api, hosted, edit, page):
     }
     assert edit(event_id, signup_url="https://forms.test").status_code == 400
     assert edit(event_id, **elsewhere).status_code == 200
-    assert elsewhere.items() <= page(event_id).items()
+    assert elsewhere.items() <= page(event_id, user=BOB).items()
 
 
 # --- The line ---
@@ -309,16 +309,13 @@ def test_an_import_leaves_sign_ups_alone(db, hosted, sign_up, line, world):
     event.source_url, event.user_edited = source, None
     db.commit()
     closes = at(SOON, 12)
-    chosen = {
-        "guest_list": True,
-        "spots": 1,
-        "signup_closes": closes,
-        "is_listed": False,
-    }
+    chosen = {"guest_list": True, "spots": 1, "signup_closes": closes}
     for name, value in chosen.items():
         setattr(event, name, value)
     db.commit()
     sign_up(event_id, B, A)
+    chosen["is_listed"] = event.is_listed = False
+    db.commit()
 
     names = ("org_id", "category_id", "event_timezone", "is_all_day", "semester")
     fields = {name: getattr(event, name) for name in names}
@@ -557,16 +554,16 @@ def test_an_unlisted_event_is_on_no_list(app, client, api, bearer, db, unlisted)
                 "course_id": event.org_id,
                 "minutes": 60,
             }
-            for headers in ({}, bearer(**follower), bearer(**SITE_ADMIN)):
+            for user in (None, follower, SITE_ADMIN):
+                headers = bearer(**user) if user else {}
                 response = client.get(path, query_string=query, headers=headers)
                 assert response.status_code < 500, rule.rule
                 if response.status_code == 200:
                     asked.add(rule.endpoint)
-                by_link = rule.endpoint == "events.get_event_page"
-                can_edit = rule.endpoint == "events.get_event"
-                if not (by_link or can_edit):
+                # Site admins can edit every event.
+                is_own = rule.endpoint in ("events.get_event_page", "events.get_event")
+                if not (is_own and user is SITE_ADMIN):
                     assert SECRET not in response.text, rule.rule
-        assert client.get(f"/api/events/{event.id}/page").json["title"] == SECRET
     assert {
         "calendar_bp.get_calendar",
         "calendar_bp.get_campus_calendar",
@@ -638,9 +635,10 @@ def test_who_goes_or_hosts_has_an_unlisted_event(
     names = api("GET", f"/organizations/{world['org1']}/summary", BOB).text
     assert '"One"' in names
 
-    go(ALICE, first)
-    go(CAROL, second, guest_list=True)
-    go(ALICE, second, guest_list=True)
+    keys = {id_: db.get(Event, id_).key for id_ in (first, second)}
+    go(ALICE, first, key=keys[first])
+    go(CAROL, second, key=keys[second], guest_list=True)
+    go(ALICE, second, key=keys[second], guest_list=True)
     assert sessions(first, ALICE) == {day: (True, False)}
     assert sessions(second, ALICE) == {day: (False, True)}
     copies = google_copies(db, going_of(ALICE))
@@ -650,12 +648,46 @@ def test_who_goes_or_hosts_has_an_unlisted_event(
     assert "SUMMARY:One" in client.get(f"/api/feeds/{token}.ics").text
 
 
+def test_an_unlisted_event_needs_its_link(api, db, hosted, go, edit):
+    """Its number alone says nothing, also once it is canceled. Whoever goes, holds it or is asked to does not need the key."""
+    event_id = hosted(user=BOB, is_listed=False, title=SECRET)
+    key = db.get(Event, event_id).key
+
+    def seen(user=None, with_key=""):
+        query = f"?key={with_key}" if with_key else ""
+        page = api("GET", f"/events/{event_id}/page{query}", user)
+        assert (SECRET in page.text) is (page.status_code == 200)
+        return page.status_code == 200
+
+    assert not seen() and not seen(ALICE) and not seen(with_key="x")
+    assert seen(with_key=key) and seen(BOB)
+    assert api("GET", f"/events/{event_id}", ALICE).status_code == 404
+    assert go(ALICE, event_id).status_code == 404
+
+    api("PUT", f"/events/{event_id}/host", BOB, andrew_id="carol")
+    assert seen(CAROL)
+    api("DELETE", f"/events/{event_id}/host", BOB)
+    assert not seen(CAROL)
+    assert go(ALICE, event_id, key=key).status_code == 204
+    assert seen(ALICE)
+
+    # Listed for a while, it needs no key, and then the same one again.
+    edit(event_id, is_listed=True)
+    assert seen()
+    edit(event_id, is_listed=False)
+    assert not seen() and seen(with_key=key)
+
+    api("DELETE", f"/events/{event_id}", BOB)
+    assert not seen() and not seen(CAROL)
+    assert seen(with_key=key) and seen(ALICE) and seen(BOB)
+
+
 def test_a_title_does_not_lead_to_an_unlisted_date(hosted, go, page, sessions, edit):
     listed = [hosted(start=at(SOON + n * WEEK)) for n in range(3)]
     hidden = hosted(start=at(SOON + 3 * WEEK), is_listed=False)
     assert [d["event_id"] for d in page(listed[0])["next_dates"]] == listed
-    assert [d["event_id"] for d in page(hidden)["next_dates"]] == [hidden]
-    assert page(hidden)["repeats"] is None
+    assert [d["event_id"] for d in page(hidden, user=BOB)["next_dates"]] == [hidden]
+    assert page(hidden, user=BOB)["repeats"] is None
     go(ALICE, listed[0])
     assert sessions(hidden, ALICE) == {}
 

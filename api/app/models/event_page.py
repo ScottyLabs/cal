@@ -19,6 +19,7 @@ from app.models.going import (
 from app.models.hosts import hosts_of
 from app.models.models import (
     Event,
+    EventHost,
     EventOccurrence,
     Organization,
     User,
@@ -46,6 +47,20 @@ def host_to_dict(host: Organization) -> dict:
         "logo": host.logo_url,
         "kind": KINDS.get(host.type, "group"),
         "course_number": host.name.split(" ")[0] if host.type == "COURSE" else None,
+    }
+
+
+def second_to_dict(second: EventHost) -> dict:
+    """Also one that has not agreed. Of a person who is only asked, nothing is known but what the first host typed."""
+    if second.org:
+        return {**host_to_dict(second.org), "andrew_id": second.andrew_id}
+    return {
+        "id": None,
+        "name": second.andrew_id,
+        "logo": None,
+        "kind": "person",
+        "course_number": None,
+        "andrew_id": second.andrew_id,
     }
 
 
@@ -88,9 +103,11 @@ def all_dates(db: Session, event: Event) -> list[EventOccurrence]:
     return dates
 
 
-def _date_to_dict(occurrence: EventOccurrence) -> dict:
+def _date_to_dict(occurrence: EventOccurrence, is_told: bool) -> dict:
+    """`is_told`: whether a message of the host is for them too."""
     return {
         "event_id": occurrence.event_id,
+        "key": occurrence.event.key,
         "day": day_of(
             occurrence.start_datetime, occurrence.event.event_timezone
         ).isoformat(),
@@ -99,7 +116,7 @@ def _date_to_dict(occurrence: EventOccurrence) -> dict:
         "location": occurrence.location,
         "place_in_text": occurrence.event.place_in_text,
         "moved_from": occurrence.moved_from and occurrence.moved_from.isoformat(),
-        "moved_message": occurrence.moved_message,
+        "moved_message": occurrence.moved_message if is_told else None,
     }
 
 
@@ -135,11 +152,12 @@ def event_page(
     def count(number: int) -> int | None:
         return number if runs or number >= MIN_COUNT else None
 
-    you = None
+    you, is_told = None, runs
     if user:
         going, limited = said_by(db, user.id, set(), event.id)
         if limited and user.id in in_line[event.spots :]:
             going.wait({(event.id, day if rule else None)})
+        is_told = runs or bool(going.event_ids or going.waiting)
         each = going.by_title if repeats and not rule else going.series
         you = {
             "going": going.on(event.id, day),
@@ -152,6 +170,7 @@ def event_page(
 
     return {
         "id": event.id,
+        "key": event.key,
         "title": shown.title,
         "description": shown.description,
         "audience": event.audience,
@@ -163,10 +182,10 @@ def event_page(
         "all_day": event.is_all_day,
         "timezone": event.event_timezone,
         "repeats": repeats,
-        "date": _date_to_dict(shown),
-        "next_dates": [_date_to_dict(o) for o in dates if o.end_datetime > now][
-            :NEXT_DATES
-        ],
+        "date": _date_to_dict(shown, is_told),
+        "next_dates": [
+            _date_to_dict(o, is_told) for o in dates if o.end_datetime > now
+        ][:NEXT_DATES],
         "guest_list": event.guest_list,
         "spots": event.spots,
         # Said even when it is one person, because people need to know what is left.

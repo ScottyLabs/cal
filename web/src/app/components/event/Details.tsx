@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useAuth } from "~/context/AuthContext";
 import { useDraft } from "~/context/DraftContext";
 import { hasPage, plainText } from "../../utils/event";
+import { linkIdOf, openOf } from "../../utils/open";
 import { endOf, titleOf } from "../../utils/session";
 import PageLink from "../host/PageLink";
 import PlaceMap from "../place/PlaceMap";
@@ -63,7 +64,7 @@ function Links({ event: { session, page, isHosting }, size }: Props) {
       )}
       {page.can_edit && (
         <a
-          href={`/events/${session.event_id}/print?day=${session.day}`}
+          href={`/events/${linkIdOf({ id: session.event_id, key: session.key })}/print?day=${session.day}`}
           target="_blank"
           rel="noopener noreferrer"
           className={LINK}
@@ -140,11 +141,7 @@ export default function Details({ event, size }: Props) {
       </div>
       {page?.asked && <HostRequest page={{ ...page, asked: page.asked }} />}
       {isHosting ? <HostActions event={event} /> : !isOver && <Answer event={event} />}
-      {!isPage && !isHelp && (
-        <PageLink to={{ kind: "event", id: session.event_id, day: session.day }}>
-          View event page
-        </PageLink>
-      )}
+      {!isPage && !isHelp && <PageLink to={openOf(session)}>View event page</PageLink>}
       <PlaceMap session={session} sessions={sessions} isPage={isPage} />
       {page?.can_edit && page.guest_list && <GuestList event={event} page={page} />}
       {about && (

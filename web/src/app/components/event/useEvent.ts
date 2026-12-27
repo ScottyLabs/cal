@@ -6,16 +6,18 @@ import { statusOf } from "../../utils/api/api";
 import { fetchEventPage } from "../../utils/api/events";
 import { getOrgSummary } from "../../utils/api/organizations";
 import { addDays, dayKey, fromKey, startOfWeek } from "../../utils/days";
+import { fromLinkId, linkIdOf } from "../../utils/open";
 import { onSameDay, type Session } from "../../utils/session";
 import type { EventPage, OrgSummary } from "../../utils/types";
 
 /** An event that moved to another day is shown there. */
 const loadPage = async (key: string) => {
-  const [id, day] = key.split("/");
+  const [linkId, day] = key.split("/");
+  const event = fromLinkId(linkId!)!;
   try {
-    return await fetchEventPage(Number(id), day || undefined);
+    return await fetchEventPage(event, day || undefined);
   } catch (error) {
-    if (day && statusOf(error) === 404) return fetchEventPage(Number(id));
+    if (day && statusOf(error) === 404) return fetchEventPage(event);
     throw error;
   }
 };
@@ -59,10 +61,14 @@ export type EventData = {
 };
 
 /** One date of an event: at once from the calendar when it is there, and then with what only its page has. */
-export function useEvent(id: number, day?: string) {
+export function useEvent(id: number, day?: string, key?: string) {
   const { isSignedIn } = useAuth();
   const { selected, version } = useCalendar();
-  const { data, error, retry } = useResource(loadPage, `${id}/${day ?? ""}`, version);
+  const { data, error, retry } = useResource(
+    loadPage,
+    `${linkIdOf({ id, key })}/${day ?? ""}`,
+    version,
+  );
   const page = data && "id" in data ? data : undefined;
   const shownDay = page?.date.day ?? day;
   const week = shownDay && startOfWeek(fromKey(shownDay));
@@ -88,7 +94,8 @@ export function useEvent(id: number, day?: string) {
   );
 
   const event: EventData | undefined = session && {
-    session: { ...session, logo: session.logo ?? host?.logo },
+    // Its link can have changed since the calendar was loaded.
+    session: { ...session, key: page ? page.key : session.key, logo: session.logo ?? host?.logo },
     sessions: isSignedIn && !loading && !failed ? sessions : undefined,
     page,
     loading: !data && !error,

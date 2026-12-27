@@ -7,10 +7,11 @@ import pytest
 from app.models.models import Course
 from app.services import ai, class_schedule
 
+from ...pictures import jpeg
 from ..conftest import ALICE
 from .conftest import DOHA
 
-JPEG = b"\xff\xd8\xff\xe0 a picture"
+JPEG = jpeg()
 
 
 @pytest.fixture

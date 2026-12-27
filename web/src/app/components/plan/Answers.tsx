@@ -102,10 +102,10 @@ export default function Answers({ token, plan, reload, onEdit }: Props) {
       : fromKey(day).toLocaleDateString("en-US", { weekday: "long" });
   const choose = async ({ day, from }: Time) => {
     const start = toInstant({ date: day, time: clock(from) }, timezone);
-    const { event_id: id } = await chooseTime(token, start);
+    const { event_id: id, key } = await chooseTime(token, start);
     refresh();
     goTo(fromKey(day));
-    router.replace(pathOf({ kind: "event", id })!);
+    router.replace(pathOf({ kind: "event", id, key })!);
   };
   const close = () => setDialog(undefined);
 
