@@ -44,7 +44,7 @@ from app.models.recurrence_rule import (
     recurrence_rule_to_dict,
     save_recurrence_rule,
 )
-from app.models.schedule_sections import SOC_SOURCE_URL
+from app.models.schedule_sections import CLASS_SOURCES
 from app.services.email import is_on
 from app.services.event_emails import day_key, tell_canceled, tell_changes
 from app.services.save_events import keep_going
@@ -530,14 +530,17 @@ def delete_event(event_id: int):
 
 
 def _find_edited(db, event_id: int, lock: bool = False) -> Event:
-    """One that the caller can change. Classes are the same as in the Schedule of Classes, which every page of a course relies on."""
+    """One that the caller can change. Classes and final exams are the same as in the lists of the university, which every page of a course relies on."""
     event = db.get(Event, event_id, with_for_update=lock or None)
     if not event:
         abort(404, "Event not found")
     if not can_edit_category(db, event.org_id, event.category_id):
         abort(403)
-    if event.source_url == SOC_SOURCE_URL:
-        abort(400, "Classes come from the Schedule of Classes")
+    if event.source_url in CLASS_SOURCES:
+        abort(
+            400,
+            "Classes come from the Schedule of Classes, and final exams from the university",
+        )
     return event
 
 
@@ -602,7 +605,7 @@ def find_shown(db, event_id: int) -> Event:
 @events_bp.get("/events/<int:event_id>/page")
 @public
 def get_event_page(event_id: int):
-    """Everything the page of an event says, about its next date or the one on `day` (YYYY-MM-DD). When a host changed it from some date on, a link from before leads to the series that goes on. For a class section, only its course: {"class_of": "15-122"}. For a date that was canceled, only that, see find_canceled."""
+    """Everything the page of an event says, about its next date or the one on `day` (YYYY-MM-DD). When a host changed it from some date on, a link from before leads to the series that goes on. For a class section or a final exam, only its course: {"class_of": "15-122"}. For a date that was canceled, only that, see find_canceled."""
     db = g.db
     day = day_arg("day")
     if not db.get(Event, event_id):
@@ -611,7 +614,7 @@ def get_event_page(event_id: int):
         )
         return jsonify(canceled) if canceled else abort(404, "Event not found")
     event = find_shown(db, event_id)
-    if event.source_url == SOC_SOURCE_URL:
+    if event.source_url in CLASS_SOURCES:
         return jsonify({"class_of": event.org.name.split(" ")[0]})
     shown = find_date(event, day)
     if not shown or (not day and shown.end_datetime < datetime.now(timezone.utc)):

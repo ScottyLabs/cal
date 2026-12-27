@@ -9,6 +9,7 @@ import { placeOf, placeText } from "../../utils/places";
 import { isLecture as isLectureName } from "../../utils/sections";
 import {
   endOf,
+  isExam,
   keyOf,
   otherTimes,
   overlapOf,
@@ -18,6 +19,7 @@ import {
   titleOf,
 } from "../../utils/session";
 import { useSectionName } from "../calendar/useSectionName";
+import { LINK } from "../event/Host";
 import Place from "../Place";
 import PlaceMap, { isOnMap } from "../place/PlaceMap";
 import Button from "../ui/Button";
@@ -29,6 +31,7 @@ import More from "./More";
 import { dayLabel } from "./dayLabel";
 
 const SHOWN = 6;
+const EXAM_SCHEDULE = "https://www.cmu.edu/hub/docs/final-exams.pdf";
 
 /** "Recitation C, DH 1211, or L": going to one of them is going to the first. */
 const choicesOf = ([first, ...others]: Session[], nameOf: (session: Session) => string) =>
@@ -90,9 +93,9 @@ export default function ClassMeeting({
     same.filter((other) => other.every && !other.going),
     session,
   );
-  const hasChosen = chosenIn(semester).some(
-    (name) => isLectureName(name) === isLectureName(section),
-  );
+  const isFinal = isExam(session);
+  const hasChosen =
+    isFinal || chosenIn(semester).some((name) => isLectureName(name) === isLectureName(section));
   // Also on the way back to their own section, from one that is only for this week.
   const isSwap = !going && !!own && (!every || !own.every);
   const times = otherTimes(session, sessions);
@@ -160,6 +163,14 @@ export default function ClassMeeting({
         </p>
       )}
       <PlaceMap session={session} sessions={sessions} isPage={false} />
+      {isFinal && (
+        <p className="mt-2 text-faint">
+          Source:{" "}
+          <a href={EXAM_SCHEDULE} target="_blank" rel="noopener noreferrer" className={LINK}>
+            Final exam schedule
+          </a>
+        </p>
+      )}
       {hasChosen && times.length > 0 && (
         <Part title="Other sections this week">
           <ul className="space-y-[3px]">

@@ -17,6 +17,8 @@ from app.models.models import (
 )
 from app.models.schedule_sections import (
     SOC_SOURCE_URL,
+    event_ids,
+    final_exams,
     group_sections,
     resolve_choices,
     untimed_sections,
@@ -64,6 +66,7 @@ def _class_ids(db: Session, schedules: dict[int, Schedule]) -> dict[int, set[int
     ):
         events[event.org_id].append(event)
     untimed = untimed_sections(db, events)
+    exams = final_exams(db, events)
     terms = {
         org_id: group_sections(of_org, untimed.get(org_id))
         for org_id, of_org in events.items()
@@ -72,9 +75,7 @@ def _class_ids(db: Session, schedules: dict[int, Schedule]) -> dict[int, set[int
     in_schedule = defaultdict(set)
     for link in links:
         choices = resolve_choices(terms.get(link.org_id, {}), link.sections)
-        for choice in choices.values():
-            for section in choice.chosen:
-                in_schedule[link.schedule_id].update(e.id for e in section.events)
+        in_schedule[link.schedule_id] |= event_ids(choices, exams[link.org_id])
     return {user_id: in_schedule[s.id] for user_id, s in schedules.items()}
 
 

@@ -29,7 +29,7 @@ from app.models.models import (
     RecurrenceRule,
     UserSavedEvent,
 )
-from app.models.schedule_sections import SOC_SOURCE_URL
+from app.models.schedule_sections import CLASS_SOURCES
 from app.services.event_emails import tell_changes
 
 log = logging.getLogger(__name__)
@@ -205,7 +205,7 @@ def sync(
 
     canceled = remember_canceled(db, [row.id for row in gone])
     # Those who go to one week of another section see it on their calendar.
-    classes = {row.id for row in gone if row.source_url == SOC_SOURCE_URL}
+    classes = {row.id for row in gone if row.source_url in CLASS_SOURCES}
     for row in gone:
         log.info("Deleted %s (%s)", row.title, row.start_datetime.date())
     db.execute(

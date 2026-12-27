@@ -56,6 +56,12 @@ it("stops where the person goes, once for what is at the same time", () => {
   ]);
 });
 
+it("says that a final exam is one", () => {
+  const final = { ...lecture, section: "Final exam", location: "TEP 1403" };
+  const [stop] = stopsOn([final], DAY);
+  expect([stop!.name, stop!.place]).toEqual(["15-122 Final exam", "TEP 1403"]);
+});
+
 it("shows someone without an account what is on campus, in one building after the other", () => {
   const same = { ...games, event_id: 3, title: "Trivia", location: "GHC 4401" };
   const unknown = session(4, `${DAY}T12:00`, { kind: "event", location: "TBA" });

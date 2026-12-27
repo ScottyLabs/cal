@@ -20,6 +20,11 @@ from app.models.models import Course, Event, RecurrenceRule, Schedule
 
 # Every class section from the Schedule of Classes carries this source_url, and nothing else does.
 SOC_SOURCE_URL = "https://enr-apps.as.cmu.edu/open/SOC/SOCServlet/completeSchedule"
+# And every final exam this one. It is an event of its course like a class, but not a section to choose. "15122 Final exam" is for everyone in the course on its campus, and "15122 Final exam Lec 1, Lec 2" for these sections.
+EXAMS_URL = "https://www.cmu.edu/hub/docs/final-exams.pdf"
+EXAM = "Final exam"
+CLASS_SOURCES = (SOC_SOURCE_URL, EXAMS_URL)
+IS_CLASS = func.coalesce(Event.source_url.in_(CLASS_SOURCES), False)
 
 DAYS = ("SU", "MO", "TU", "WE", "TH", "FR", "SA")
 
@@ -101,19 +106,39 @@ def class_events(db, org_ids) -> list[Event]:
 def for_other_calendars(event: Event, shown) -> tuple[str, str | None, str | None]:
     """The title, place and description where nothing else says that it is a class. `shown` has them: the event, or one date of it."""
     place = event.room or shown.location
-    if event.source_url != SOC_SOURCE_URL:
+    if event.source_url not in CLASS_SOURCES:
         return shown.title, place, shown.description
     # "Pittsburgh, Pennsylvania" is only the campus. A room has a number.
     if not event.room and not re.search(r"\d", place):
         place = None
     # "Principles of Imperative Computation :: 15122 Lec 2"
     name = (shown.description or "").partition(" :: ")[0]
-    return f"{shown.title[:2]}-{shown.title[2:]}", place, name or None
+    title = f"{shown.title[:2]}-{shown.title[2:5]} {section_of(shown.title)}"
+    return title, place, name or None
 
 
 def section_of(title: str) -> str:
-    """ "15122 Lec 1" is "Lec 1"."""
-    return title.split(" ", 1)[-1]
+    """ "15122 Lec 1" is "Lec 1". Every final exam is only "Final exam"."""
+    name = title.split(" ", 1)[-1]
+    return EXAM if name.startswith(EXAM) else name
+
+
+def exam_sections(title: str) -> list[str]:
+    """ "15122 Final exam Lec 1, Lec 2" is for "Lec 1" and "Lec 2", and "15122 Final exam" for everyone."""
+    names = title.partition(EXAM)[2].strip()
+    return names.split(", ") if names else []
+
+
+def final_exams(db, org_ids) -> dict[int, list[Event]]:
+    """{org id: the final exams of a course, soonest first}"""
+    exams = defaultdict(list)
+    for event in db.scalars(
+        select(Event)
+        .where(Event.org_id.in_(org_ids), Event.source_url == EXAMS_URL)
+        .order_by(Event.start_datetime, Event.id)
+    ):
+        exams[event.org_id].append(event)
+    return exams
 
 
 def untimed_sections(db, org_ids) -> dict[int, dict]:
@@ -143,9 +168,12 @@ def group_sections(events: Iterable[Event], untimed: dict | None = None) -> Term
     }
 
 
-def is_current(sections: list[Section]) -> bool:
+def is_current(semester: str, sections: list[Section], exams: list[Event]) -> bool:
+    """Until its last class, or its final exam. `exams`: those of the course."""
     now = datetime.now(timezone.utc)
-    return any(section.ends_at >= now for section in sections)
+    return any(section.ends_at >= now for section in sections) or any(
+        exam.semester == semester and exam.end_datetime >= now for exam in exams
+    )
 
 
 def current_semester(db) -> str | None:
@@ -222,6 +250,24 @@ def resolve_choices(
     }
 
 
+def event_ids(choices: dict[str, Choice], exams: list[Event]) -> set[int]:
+    """The classes and the final exams of the chosen sections. `exams`: those of the course."""
+    classes = {
+        event.id
+        for choice in choices.values()
+        for section in choice.chosen
+        for event in section.events
+    }
+    return classes | {
+        exam.id
+        for exam in exams
+        if exam.semester in choices
+        for section in choices[exam.semester].chosen
+        if section.location == exam.location
+        and section.name in (exam_sections(exam.title) or [section.name])
+    }
+
+
 def pick_section(sections: list[Section], picked: list[str], name: str) -> list[str]:
     """`picked` with this section in place of the one of its kind."""
     section = next(section for section in sections if section.name == name)
@@ -236,7 +282,7 @@ def pick_section(sections: list[Section], picked: list[str], name: str) -> list[
 
 
 def schedule_sections(db, schedule: Schedule) -> tuple[set[int], dict[int, list]]:
-    """The events of the sections chosen in a schedule, and the sections to choose from by org id."""
+    """The events of the sections chosen in a schedule, with their final exams, and the sections to choose from by org id."""
     by_org: dict[int, list[Event]] = {
         link.org_id: [] for link in schedule.schedule_orgs
     }
@@ -244,17 +290,13 @@ def schedule_sections(db, schedule: Schedule) -> tuple[set[int], dict[int, list]
         by_org[event.org_id].append(event)
 
     untimed = untimed_sections(db, by_org)
+    exams = final_exams(db, by_org)
     chosen_ids = set()
     terms_by_org = {}
     for link in schedule.schedule_orgs:
         terms = group_sections(by_org[link.org_id], untimed.get(link.org_id))
         choices = resolve_choices(terms, link.sections)
-        chosen_ids.update(
-            event.id
-            for choice in choices.values()
-            for section in choice.chosen
-            for event in section.events
-        )
+        chosen_ids |= event_ids(choices, exams[link.org_id])
         terms_by_org[link.org_id] = [
             {
                 "semester": semester,
@@ -264,6 +306,6 @@ def schedule_sections(db, schedule: Schedule) -> tuple[set[int], dict[int, list]
                 "missing": choices[semester].missing,
             }
             for semester, sections in terms.items()
-            if is_current(sections)
+            if is_current(semester, sections, exams[link.org_id])
         ]
     return chosen_ids, terms_by_org

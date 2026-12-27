@@ -1,5 +1,6 @@
 import { addDays, dayKey, fromKey, startOfWeek } from "./days";
 import { groupBy } from "./helpers";
+import { EXAM } from "./session";
 import type { ClassSection, Course, CourseTerm } from "./types";
 
 /** "Spring_27" -> "Spring 2027", "Summer1_27" -> "Summer 1 2027". */
@@ -8,11 +9,12 @@ export const semesterName = (semester: string) =>
 
 export const isLecture = (name: string) => name.startsWith("Lec");
 
-/** "Lecture 2", "Recitation B" where the course has lectures too, "Section F" where it does not. */
-export const sectionName = (name: string, hasLectures: boolean) =>
-  isLecture(name)
-    ? name.replace("Lec", "Lecture")
-    : `${hasLectures ? "Recitation" : "Section"} ${name}`;
+/** "Lecture 2", "Recitation B" where the course has lectures too, "Section F" where it does not. A final exam is only that. */
+export function sectionName(name: string, hasLectures: boolean) {
+  if (name === EXAM) return name;
+  if (isLecture(name)) return name.replace("Lec", "Lecture");
+  return `${hasLectures ? "Recitation" : "Section"} ${name}`;
+}
 
 /** For a section that exists, and whose time is not known yet. */
 export const timeTba = ({ meetings }: ClassSection) => (meetings.length === 0 ? " (time TBA)" : "");
