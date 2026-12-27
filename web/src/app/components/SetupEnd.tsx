@@ -14,6 +14,7 @@ import { placeText } from "../utils/places";
 import { endOf, keyOf, overlapOf, startOf } from "../utils/session";
 import { setSetupStep, useIsFilling } from "../utils/setup";
 import type { Club, Course } from "../utils/types";
+import { EmailSwitches, useMyEmails } from "./EmailSettings";
 import { weekday } from "./calendar/DayNumber";
 import DayShape from "./calendar/DayShape";
 import { useWeek } from "./calendar/useWeek";
@@ -114,7 +115,7 @@ function Events() {
   const shown = found.filter((session) => !overlapOf(session, own)).slice(0, SHOWN);
   if (loading || shown.length === 0) return null;
   return (
-    <section className="mt-7">
+    <section className="mt-7 [&+div]:mt-0">
       <h2 className="heading mb-2.5">
         {withClasses(courses).length > 0 ? "Events when you're free" : "Upcoming events"}
       </h2>
@@ -127,6 +128,17 @@ function Events() {
           })}
       </ul>
     </section>
+  );
+}
+
+/** Asked once. Later it is in the account menu. */
+function WeeklyEmail() {
+  const mine = useMyEmails();
+  if (!mine.emails?.is_on || mine.emails.week === undefined) return null;
+  return (
+    <div className="mt-7 border-y border-line">
+      <EmailSwitches names={["week"]} {...mine} />
+    </div>
   );
 }
 
@@ -163,6 +175,7 @@ export default function SetupEnd() {
       <p className="mt-3 text-balance text-14 leading-5 text-muted">{haveText(courses, clubs)}</p>
       {isMobile && <SmallWeek />}
       <Events />
+      <WeeklyEmail />
     </SetupSheet>
   );
 }

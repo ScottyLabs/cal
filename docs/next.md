@@ -33,7 +33,7 @@ The app draws time well. This stage lets it draw **place**, lets a host run a wh
 | 5 | Email | Built, waits for its settings | the `sl-cal` group, see below |
 | 6 | A club's page, run in place | Designed |  |
 | 7 | Courses: finals and what it is about | Built | the exam schedule, by March 1 |
-| 8 | Weekly email | Designed | 5, and a yes from devops |
+| 8 | Weekly email | Built, off | 5, and a yes from devops, then `EMAIL_WEEK=on` |
 | 9 | Focus: your day as a living poster | Live soon |  |
 | 10 | Share your week, with names, times and places | Live soon |  |
 | 11 | Setup ends with somewhere to go | Built |  |
@@ -173,13 +173,15 @@ In this order. 3 and 4 come before email because they decide what there is to sa
 
 ## 8. Weekly email
 
-Sunday evening, for who turned it on. Setup asks once, in its last step.
+Sunday evening, for who turned it on. Setup asks once, at its end. While `EMAIL_WEEK` is not on, nothing in the app mentions it.
 
 1. The week, drawn: seven columns with your classes and events in their colors.
 1. New from your clubs since last Sunday.
 1. Up to three posters you might like, each with the true reason: "You're free, like Board Game Club".
 
-A suggestion has to fit the free time of the person and have a place and a poster. Then it counts what it has in common with what they follow and went to, and how many are going. Nothing good enough means the part is left out, and an empty week sends no email.
+A suggestion has to fit the free time of the person and have a place and a poster. Then it counts what it has in common with what they follow and went to, and how many are going. Nothing good enough means the part is left out, and an empty week sends no email. The same event is not suggested again for eight weeks.
+
+The week is drawn as a table and not as a picture. Outlook hides pictures until someone asks for them. A picture of a schedule would need an address that works without signing in, and Gmail keeps a copy of what is there. The text of a table also turns dark with the rest, leads to its event, and can be read aloud. The posters are pictures, because they are public.
 
 ## 9. Setup ends with somewhere to go
 

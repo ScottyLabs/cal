@@ -4,8 +4,8 @@ import { CategoryOrg } from "../types";
 /** Where the person can put an event, besides under their own name. */
 export const getMyCategories = () => apiGet<CategoryOrg[]>("/me/categories");
 
-/** The emails that can be turned off, and whether any are sent at all. */
-export type MyEmails = { reminders: boolean; week: boolean; counts: boolean; is_on: boolean };
+/** The emails that can be turned off, and whether any are sent at all. `week` is missing while there is no weekly email. */
+export type MyEmails = { reminders: boolean; week?: boolean; counts: boolean; is_on: boolean };
 
 export const getMyEmails = () => apiGet<MyEmails>("/me/emails");
 
