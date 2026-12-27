@@ -11,6 +11,7 @@ from sqlalchemy.orm import contains_eager, joinedload
 
 from app.api.request import the_same_for_all
 from app.models.claim import host_standing, managed_org_ids
+from app.models.days_off import is_off
 from app.models.going import how_events_repeat
 from app.models.hosts import HELD, SECOND, held_by, one_is, second_of, with_second
 from app.models.models import (
@@ -189,7 +190,12 @@ def academic_dates():
     dates = g.db.query(AcademicDate).filter(AcademicDate.day >= since)
     return jsonify(
         [
-            {"day": d.day.isoformat(), "name": d.name, "note": d.note}
+            {
+                "day": d.day.isoformat(),
+                "name": d.name,
+                "note": d.note,
+                "is_off": is_off(d),
+            }
             for d in dates.order_by(AcademicDate.day, AcademicDate.name)
         ]
     )
@@ -344,10 +350,12 @@ def courses():
 @the_same_for_all(600)
 def course_names():
     """Every course there ever was, for finding one by its number or title."""
-    rows = g.db.query(Organization.id, Organization.name).filter(
-        Organization.type == "COURSE"
+    rows = g.db.query(
+        Organization.id, Organization.name, Organization.id.in_(managed_org_ids())
+    ).filter(Organization.type == "COURSE")
+    return jsonify(
+        [{"id": id, "name": name, "managed": managed} for id, name, managed in rows]
     )
-    return jsonify([{"id": id, "name": name} for id, name in rows])
 
 
 def _find_help(db, course: Course) -> list[dict]:

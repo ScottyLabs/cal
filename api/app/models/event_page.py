@@ -27,7 +27,6 @@ from app.models.models import (
 from app.models.picture import picture_path
 from app.models.recurrence_rule import get_rrule_from_db_rule, how_it_repeats
 
-NEXT_DATES = 8
 # Fewer people than this could be picked out.
 MIN_COUNT = 3
 
@@ -186,7 +185,7 @@ def event_page(
         "date": _date_to_dict(shown, is_told),
         "next_dates": [
             _date_to_dict(o, is_told) for o in dates if o.end_datetime > now
-        ][:NEXT_DATES],
+        ],
         "guest_list": event.guest_list,
         "spots": event.spots,
         # Said even when it is one person, because people need to know what is left.

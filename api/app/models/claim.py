@@ -17,6 +17,10 @@ def managed_org_ids():
     )
 
 
+def is_managed(db, org_id: int | None) -> bool:
+    return db.scalar(select(exists(managed_org_ids().where(Admin.org_id == org_id))))
+
+
 def host_standing(db, org_id: int, source: str | None) -> dict:
     """Who keeps a host's page right, and what the caller has to do with it. `source` is where its information comes from."""
     user = current_user()

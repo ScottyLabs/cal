@@ -427,6 +427,7 @@ def test_anyone_can_read_a_page_and_it_says_only_this(hosted, page, world):
             "course_number": None,
         },
         "cohost": None,
+        "is_managed": True,
         "asked": None,
         "source_url": None,
         "has_meeting": False,
@@ -492,7 +493,7 @@ def test_dates_of_a_meeting_posted_one_by_one_are_together(hosted, page):
 
     assert body["repeats"] == "weekly"
     assert body["date"]["event_id"] == ids[1]
-    assert [d["event_id"] for d in body["next_dates"]] == ids[:8]
+    assert [d["event_id"] for d in body["next_dates"]] == ids
 
 
 def test_an_old_link_to_an_event_that_moved_shows_it(hosted, edit, page):

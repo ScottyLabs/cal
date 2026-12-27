@@ -87,7 +87,7 @@ def _forget_what_they_sent(db: Session, user: User, host: Organization | None) -
         Update.facts["by_id"].astext == str(user.id),
     )
     for sent in db.scalars(select(Update).where(is_theirs)):
-        if sent.kind == "message":
+        if sent.kind in ("message", "problem"):
             db.delete(sent)
             continue
         facts = {name: sent.facts[name] for name in sent.facts if name != "quote"}

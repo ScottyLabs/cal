@@ -227,7 +227,7 @@ def news_to_dicts(news: list[News]) -> list[dict[str, Any]]:
         last = {
             (
                 "in" if item.update.kind == "waiting" else item.update.kind,
-                item.update.kind == "message" and item.update.id,
+                item.update.kind in ("message", "problem") and item.update.id,
             ): item
             for item in items
         }

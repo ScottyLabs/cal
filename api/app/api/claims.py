@@ -10,7 +10,7 @@ from app.models.hosts import held_by
 from app.models.limits import count_claim
 from app.models.models import Admin, Claim, Organization, User
 from app.models.organization import first_category
-from app.services.updates import lines_move, tell_asked, tell_decided
+from app.services.updates import lines_move, tell_asked, tell_decided, tell_invites
 from app.utils.auth import (
     can_manage_org,
     forbidden,
@@ -171,5 +171,7 @@ def decide_claim(claim_id: int):
     claim.decided_by = me().id
     claim.decided_at = datetime.now(timezone.utc)
     tell_decided(db, claim, me())
+    if data["approve"]:
+        tell_invites(db, claim)
     db.commit()
     return "", 204
