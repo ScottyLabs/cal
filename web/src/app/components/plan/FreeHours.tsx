@@ -89,7 +89,7 @@ export default function FreeHours({ when, people, chosen, onChoose, onPoint }: P
                     data-to={to}
                     tabIndex={keyOf(block) === current ? 0 : -1}
                     aria-label={said(block)}
-                    className={`absolute inset-x-0 flex flex-col items-start overflow-hidden border-b border-surface px-2 text-left transition-[background-color] duration-300 focus-visible:z-[2] focus-visible:rounded max-md:px-1.5 ${to - from >= LARGE ? "pt-[5px]" : "pt-[3px]"}`}
+                    className={`absolute inset-x-0 flex flex-col items-start overflow-hidden border-b border-surface forced-colors:border px-2 text-left transition-[background-color] duration-300 focus-visible:z-[2] focus-visible:rounded max-md:px-1.5 ${to - from >= LARGE ? "pt-[5px]" : "pt-[3px]"}`}
                     style={{ ...boxOf(when, from, to), ...look(free.length) }}
                     onFocus={() => setAt(keyOf(block))}
                     onClick={(e) => choose(e, block)}
@@ -155,7 +155,7 @@ function Chosen({ when, time, people, look, count, hours }: ChosenProps) {
   return (
     <div
       aria-hidden
-      className={`pointer-events-none absolute inset-x-0 z-[1] overflow-hidden rounded px-2 ${isLarge ? "pt-[5px]" : "pt-[3px]"} shadow-[0_0_0_2.5px_rgb(var(--surface)),0_0_0_5px_rgb(var(--ink))] max-md:px-1.5`}
+      className={`pointer-events-none absolute inset-x-0 z-[1] overflow-hidden rounded px-2 forced-colors:border-4 ${isLarge ? "pt-[5px]" : "pt-[3px]"} shadow-[0_0_0_2.5px_rgb(var(--surface)),0_0_0_5px_rgb(var(--ink))] max-md:px-1.5`}
       style={{ ...boxOf(when, time.from, time.to), ...look(free) }}
     >
       <p

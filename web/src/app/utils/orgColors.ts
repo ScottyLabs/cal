@@ -1,4 +1,5 @@
 import type { CSSProperties } from "react";
+import { inBrowser } from "./kept";
 
 export const PALETTE = [
   "#0077ba",
@@ -84,10 +85,9 @@ const COLORS = "colors";
 
 /** The colors that this browser gave out before. */
 export const savedColors = () =>
-  new Map(JSON.parse(localStorage.getItem(COLORS) ?? "[]") as [number, string][]);
+  new Map(JSON.parse(inBrowser.get(COLORS) ?? "[]") as [number, string][]);
 
-export const saveColors = (colors: Colors) =>
-  localStorage.setItem(COLORS, JSON.stringify([...colors]));
+export const saveColors = (colors: Colors) => inBrowser.set(COLORS, JSON.stringify([...colors]));
 
 /** Sets the color for `host-tint`, `host-full` and `host-number` of globals.css. */
 export const hostStyle = (color: string) =>

@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { pictureFrom } from "~/server/linkPicture";
 import { logoSources } from "../../utils/logo";
 import { fetchPublic, previewOf } from "../../utils/shared";
+import { canonical } from "~/server/found";
 import type { OrgSummary } from "../../utils/types";
 
 type Params = { params: Promise<{ id: string }> };
@@ -18,7 +19,10 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const { name, description: about, logo } = org;
   // Its poster is asked for next, and needs it soon.
   if (logo) void pictureFrom(logoSources(logo, true)[0]!);
-  return previewOf({ title: name, about, picture: `/clubs/${id}/poster`, alt: name });
+  return {
+    ...canonical(`/clubs/${id}`),
+    ...previewOf({ title: name, about, picture: `/clubs/${id}/poster`, alt: name }),
+  };
 }
 
 export default async function ClubLayout({ children, params }: Params & { children: ReactNode }) {

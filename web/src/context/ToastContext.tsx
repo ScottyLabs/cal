@@ -14,18 +14,53 @@ export function useToast() {
   return show;
 }
 
+const SHOWN = 6000;
+
+/** It stays while someone is on it, with the pointer or the keyboard. */
+function Message({ message, action, onClose }: Toast & { onClose: () => void }) {
+  const [isHeld, setIsHeld] = useState(false);
+  useEffect(() => {
+    if (isHeld) return;
+    const timer = setTimeout(onClose, SHOWN);
+    return () => clearTimeout(timer);
+  }, [isHeld, onClose]);
+
+  return (
+    <div
+      className="toast pointer-events-auto flex items-center gap-[18px] rounded-control bg-ink px-4 py-[11px] font-medium text-surface shadow-float"
+      onMouseEnter={() => setIsHeld(true)}
+      onMouseLeave={() => setIsHeld(false)}
+      onFocus={() => setIsHeld(true)}
+      onBlur={() => setIsHeld(false)}
+    >
+      <span>{message}</span>
+      {action && (
+        <button
+          type="button"
+          className="-my-3 py-3 font-bold underline underline-offset-[3px]"
+          onClick={() => {
+            action.onClick();
+            onClose();
+          }}
+        >
+          {action.label}
+        </button>
+      )}
+    </div>
+  );
+}
+
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toast, setToast] = useState<Toast | null>(null);
   const [body, setBody] = useState<HTMLElement | null>(null);
-  const show = useCallback((next: Toast) => setToast(next), []);
+  const [number, setNumber] = useState(0);
+  const show = useCallback((next: Toast) => {
+    setToast(next);
+    setNumber((n) => n + 1);
+  }, []);
+  const close = useCallback(() => setToast(null), []);
 
   useEffect(() => setBody(document.body), []);
-
-  useEffect(() => {
-    if (!toast) return;
-    const timer = setTimeout(() => setToast(null), 6000);
-    return () => clearTimeout(timer);
-  }, [toast]);
 
   return (
     <ToastContext.Provider value={show}>
@@ -37,23 +72,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             role="status"
             className="pointer-events-none fixed inset-x-2.5 bottom-[26px] z-[60] flex justify-center max-md:bottom-auto max-md:top-2.5"
           >
-            {toast && (
-              <div className="toast pointer-events-auto flex items-center gap-[18px] rounded-control bg-ink px-4 py-[11px] font-medium text-surface shadow-float">
-                <span>{toast.message}</span>
-                {toast.action && (
-                  <button
-                    type="button"
-                    className="-my-3 py-3 font-bold underline underline-offset-[3px]"
-                    onClick={() => {
-                      toast.action?.onClick();
-                      setToast(null);
-                    }}
-                  >
-                    {toast.action.label}
-                  </button>
-                )}
-              </div>
-            )}
+            {toast && <Message key={number} {...toast} onClose={close} />}
           </div>,
           body,
         )}

@@ -32,10 +32,12 @@ export default function FollowButton({ orgId, name, primary = false }: Props) {
   };
 
   const props = {
-    disabled: loading || failed || saving,
+    disabled: loading || failed,
+    // Not `disabled`, which would take the keyboard away from it.
+    "aria-disabled": saving,
     "aria-pressed": isFollowed,
     "aria-label": `${label} ${shortName(name)}`,
-    onClick: () => void toggle(),
+    onClick: () => void (saving || toggle()),
   };
   if (primary) {
     return (
@@ -54,7 +56,7 @@ export default function FollowButton({ orgId, name, primary = false }: Props) {
   return (
     <button
       type="button"
-      className="tap rounded text-13 font-semibold text-faint hover:text-ink disabled:opacity-50 aria-pressed:text-ink"
+      className="tap rounded text-13 font-semibold text-faint hover:text-ink disabled:opacity-50 aria-disabled:opacity-50 aria-pressed:text-ink"
       {...props}
     >
       {label}

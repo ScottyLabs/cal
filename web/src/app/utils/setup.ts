@@ -3,6 +3,7 @@ import { usePathname } from "next/navigation";
 import { useAuth } from "~/context/AuthContext";
 import { useSchedule } from "~/context/ScheduleContext";
 import { finishSetup } from "./api/schedules";
+import { inTab } from "./kept";
 import { isPlanPath } from "./open";
 
 /** "term" is for someone who comes back in a new semester, and only has to add courses. */
@@ -40,7 +41,7 @@ export function askForCourses(path: string) {
 
 function save(user: string, step: Exclude<SetupStep, "add"> | "done") {
   const isEnd = step === "welcome";
-  sessionStorage.setItem(key(user), isEnd ? "done" : step);
+  inTab.set(key(user), isEnd ? "done" : step);
   welcomed = isEnd ? user : "";
   isFilling = isEnd;
   notify();
@@ -75,7 +76,7 @@ export function useSetup() {
   );
   const saved = useSyncExternalStore(
     subscribe,
-    () => (user && welcomed === user ? "welcome" : sessionStorage.getItem(key(user))),
+    () => (user && welcomed === user ? "welcome" : inTab.get(key(user))),
     () => null,
   );
   const first = setup && (setup === "first" ? "courses" : "term");
@@ -89,6 +90,10 @@ export function useSetup() {
     if (at === "add") askForCourses(pathname);
     else if (isAdding) askForCourses("");
     else if (at) save(user, at);
+  };
+  /** From now on it is this tab that knows the step, also once there are classes. Whoever went on already stays there. */
+  const begin = () => {
+    if (step && step !== "add" && !inTab.get(key(user))) save(user, step);
   };
   const go = (next: SetupStep | "done") => {
     const isEnd = next === "welcome" || next === "done";
@@ -112,7 +117,7 @@ export function useSetup() {
     if (entry()?.before) window.history.back();
     else stay(to);
   };
-  return { step, go, stay, back };
+  return { step, begin, go, stay, back };
 }
 
 /** Follows the browser back and forth while a step is shown. */

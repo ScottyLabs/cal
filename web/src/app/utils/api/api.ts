@@ -114,8 +114,13 @@ api.interceptors.response.use(undefined, (error: unknown) => {
   throw new ApiError(error.response?.status, error.response?.data, { cause: error });
 });
 
+/** After so long, the person hears that it did not work. */
+const PATIENCE = 15_000;
+/** For what the page can do without, but waits for so that nothing moves later. */
+export const NOT_LONG = { timeout: 5000 };
+
 export const apiGet = async <T>(path: string, config?: AxiosRequestConfig) =>
-  (await api.get<T>(path, config)).data;
+  (await api.get<T>(path, { timeout: PATIENCE, ...config })).data;
 
 export const apiPost = async <T>(path: string, body: unknown) =>
   (await api.post<T>(path, body)).data;

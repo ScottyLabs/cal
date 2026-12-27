@@ -153,6 +153,8 @@ export default function Sidebar() {
           <Link
             key={href}
             href={hrefFrom(pathname, href)}
+            // With all of the page, so that it opens at once, and without a connection.
+            prefetch
             aria-current={placeOf(pathname) === href ? "page" : undefined}
             className="flex h-8 items-center gap-2.5 rounded-control text-14 font-medium text-muted hover:text-ink aria-[current=page]:font-semibold aria-[current=page]:text-ink"
           >

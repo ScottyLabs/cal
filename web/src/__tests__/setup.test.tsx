@@ -100,7 +100,21 @@ const show = () =>
       </Frame>
     </Providers>,
   );
-const heading = (name: string) => screen.findByRole("heading", { level: 1, name });
+const heading = (name: string) =>
+  screen.findByRole(
+    "heading",
+    { level: 1, name },
+    {
+      onTimeout: () => {
+        const texts = (role: string) => screen.queryAllByRole(role).map((one) => one.textContent);
+        const kept = Object.entries(sessionStorage).join(" ");
+        const at = JSON.stringify(window.history.state);
+        return new Error(
+          `No "${name}" but ${texts("heading").join(" / ")} with ${texts("button").join(" / ")}, kept ${kept}, at ${at} of ${window.history.length}`,
+        );
+      },
+    },
+  );
 const press = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
 const isOver = () =>
   waitFor(() =>
@@ -160,7 +174,9 @@ beforeEach(() => {
       });
     });
 });
-afterEach(() => {
+afterEach(async () => {
+  // A step back in the history arrives later, and is not for the next test.
+  await new Promise((resolve) => setTimeout(resolve));
   vi.unstubAllEnvs();
   vi.useRealTimers();
 });
@@ -323,6 +339,24 @@ it("goes back a step with the browser, and leaves no steps behind", async () => 
   press("Skip setup");
   await isOver();
   await waitFor(() => expect(window.history.state).toMatchObject({ setup: { before: 0 } }));
+});
+
+it("takes a click at the moment it is there", async () => {
+  const clicked = new Promise<void>((resolve) => {
+    const observer = new MutationObserver(() => {
+      const button = [...document.querySelectorAll("button")].find(
+        ({ textContent }) => textContent === "Next",
+      );
+      if (!button) return;
+      observer.disconnect();
+      button.click();
+      resolve();
+    });
+    observer.observe(document.body, { childList: true, subtree: true });
+  });
+  show();
+  await waitFor(() => clicked);
+  await heading("Follow clubs");
 });
 
 it("takes a double click for one, also where the button changes its words", async () => {

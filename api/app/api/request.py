@@ -140,6 +140,10 @@ def for_a_while(response, seconds: int):
     return response
 
 
+# In the environment of a request of services/warming.py, which makes an answer again before it is too old, so that no visitor waits for it.
+RENEWS = "cal.renews"
+RENEWED_EVERY = 45
+
 # {name of a view: (until when, its answer)}
 _kept: dict[str, tuple[float, bytes]] = {}
 
@@ -152,7 +156,8 @@ def the_same_for_all(seconds: int):
         def answer():
             now = time.monotonic()
             until, data = _kept.get(view.__name__, (now, b""))
-            if until <= now:
+            early = RENEWED_EVERY if RENEWS in request.environ else 0
+            if until <= now + early:
                 until, data = now + seconds, view().get_data()
                 if detect_env() == "production":
                     _kept[view.__name__] = until, data

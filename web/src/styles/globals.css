@@ -199,6 +199,33 @@
   }
 }
 
+/* A high contrast theme takes backgrounds and shadows away, and with them what is drawn. */
+@media (forced-colors: active) {
+  .session,
+  .host-tint,
+  .host-full,
+  .draft-block {
+    border: 1px solid;
+  }
+
+  .session.is-open {
+    border-style: dashed;
+  }
+
+  .session.host-full {
+    border-width: 3px;
+  }
+
+  [data-bar] {
+    background: CanvasText;
+  }
+
+  [data-bar].bg-ink,
+  [data-bar] ~ .bg-now {
+    background: Highlight;
+  }
+}
+
 @layer utilities {
   /* Archivo gets narrower where there is less room. */
   .narrow {

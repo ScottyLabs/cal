@@ -117,7 +117,7 @@ export default function TimeGrid({ days, shown, all, isLoading, onDay }: Props) 
             {allDay.map((list, i) => (
               <div key={dayKey(days[i]!)} className="min-w-0 flex-1 space-y-0.5 pl-px pr-0.5">
                 {list.map((session) => (
-                  <SessionLine key={keyOf(session)} sessions={[session]} />
+                  <SessionLine key={keyOf(session)} sessions={[session]} day={days[i]!} />
                 ))}
               </div>
             ))}

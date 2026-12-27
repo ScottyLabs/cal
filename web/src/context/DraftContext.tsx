@@ -29,6 +29,7 @@ import {
   type Times,
 } from "~/app/utils/draft";
 import { newWhen } from "~/app/utils/plan";
+import { inTab } from "~/app/utils/kept";
 import { askBefore, leave } from "~/app/utils/leaving";
 import { fromParam } from "~/app/utils/open";
 import type { PosterEvent } from "~/app/utils/poster";
@@ -74,7 +75,7 @@ type DraftContextType = {
 const DraftContext = createContext<DraftContextType | null>(null);
 
 function readKept(key: string): Writing | undefined {
-  const text = sessionStorage.getItem(key);
+  const text = inTab.get(key);
   return text ? (JSON.parse(text) as Writing) : undefined;
 }
 
@@ -184,12 +185,12 @@ export function DraftProvider({ children }: { children: ReactNode }) {
   const done = useCallback(() => {
     unsaved.current = false;
     setWriting(undefined);
-    sessionStorage.removeItem(kept);
+    inTab.remove(kept);
   }, [kept]);
 
   // The session can end while someone writes. After signing in again, and after a reload, it is still there.
   useEffect(() => {
-    if (isUnsaved) sessionStorage.setItem(kept, JSON.stringify(writing));
+    if (isUnsaved) inTab.set(kept, JSON.stringify(writing));
   }, [kept, isUnsaved, writing]);
 
   // Opened by its address, there is nothing yet. After it was left, there is nothing any more.

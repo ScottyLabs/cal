@@ -86,13 +86,13 @@ describe("who runs a host", () => {
 
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     expect(post).toHaveBeenCalledWith("/claims", { org_id: 4, note: "president" });
-    expect(button("Request pending")).toBeDisabled();
+    expect(button("Request pending")).toHaveAttribute("aria-disabled", "true");
 
     // The side panel shows another club in the same place.
     rerender(show({}, "club", { org_id: 5, name: "KGB" }));
     expect(button("Is this your club?")).toBeEnabled();
     rerender(show({ claimed: true }, "club", { org_id: 5, name: "KGB" }));
-    expect(button("Request pending")).toBeDisabled();
+    expect(button("Request pending")).toHaveAttribute("aria-disabled", "true");
   });
 
   it("keeps what was written when sending fails", async () => {

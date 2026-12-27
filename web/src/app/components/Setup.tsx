@@ -170,7 +170,7 @@ function ClubsStep() {
 }
 
 function Questions({ step }: { step: Question }) {
-  const { go, stay, back } = useSetup();
+  const { begin, go, stay, back } = useSetup();
   useBackInSetup(stay);
   const { courses, term } = useSchedule();
   const { day } = useCalendar();
@@ -190,7 +190,7 @@ function Questions({ step }: { step: Question }) {
 
   // Classes that they add are no reason to stop here.
   useEffect(() => {
-    if (step !== "add") stay(step);
+    begin();
     // oxlint-disable-next-line react-hooks/exhaustive-deps -- once it is shown
   }, []);
 

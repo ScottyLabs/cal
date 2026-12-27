@@ -5,7 +5,7 @@ import { useSchedule } from "~/context/ScheduleContext";
 import { statusOf } from "../../utils/api/api";
 import { fetchPlan, type Plan, type PlanAbout } from "../../utils/api/plans";
 
-const SECONDS_BETWEEN = 4;
+const SECONDS_BETWEEN = 10;
 
 /** `about` for anyone, and the `plan` once someone is signed in. While the page is in view, it asks for new answers. */
 export function usePlan(token: string) {
