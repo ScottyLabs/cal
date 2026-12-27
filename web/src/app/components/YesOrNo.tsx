@@ -20,6 +20,7 @@ export default function YesOrNo({ yes, about, onAnswer, isMain = false }: Props)
   const [isBusy, setIsBusy] = useState(false);
 
   const answer = async (isYes: boolean) => {
+    if (isBusy) return;
     setIsBusy(true);
     try {
       await onAnswer(isYes);
@@ -37,7 +38,7 @@ export default function YesOrNo({ yes, about, onAnswer, isMain = false }: Props)
         variant={isMain ? "primary" : "outline"}
         className={isMain ? "flex-1" : ""}
         aria-label={`${yes} ${about}`}
-        disabled={isBusy}
+        aria-disabled={isBusy}
         onClick={() => void answer(true)}
       >
         {yes}
@@ -46,7 +47,7 @@ export default function YesOrNo({ yes, about, onAnswer, isMain = false }: Props)
         size={isMain ? "lg" : "sm"}
         variant={isMain ? "neutral" : "quiet"}
         aria-label={`Decline ${about}`}
-        disabled={isBusy}
+        aria-disabled={isBusy}
         onClick={() => void answer(false)}
       >
         Decline

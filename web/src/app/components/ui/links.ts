@@ -1,6 +1,6 @@
 /** A link or button that is a few words by itself: gray, and black when pointed at. */
 export const quietLink =
-  "tap inline-flex items-center rounded font-medium text-muted hover:text-ink disabled:pointer-events-none";
+  "tap inline-flex items-center rounded font-medium text-muted hover:text-ink disabled:pointer-events-none aria-disabled:pointer-events-none";
 
 /** One inside a sentence. */
 export const textLink =

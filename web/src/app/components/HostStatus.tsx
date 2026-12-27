@@ -69,10 +69,11 @@ export default function HostStatus({ host, kind, isPage = false }: Props) {
         <button
           type="button"
           className={quietLink}
-          disabled={isWaiting}
-          onClick={() =>
-            isSignedIn ? setIsAsking(true) : signIn(`${window.location.pathname}?${ASKS}`)
-          }
+          aria-disabled={isWaiting}
+          onClick={() => {
+            if (isSignedIn) setIsAsking(!isWaiting);
+            else signIn(`${window.location.pathname}?${ASKS}`);
+          }}
         >
           {isWaiting ? "Request pending" : host.declined ? "Send another request" : ask}
         </button>

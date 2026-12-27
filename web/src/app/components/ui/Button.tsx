@@ -33,7 +33,7 @@ type Style = { variant?: keyof typeof VARIANTS; size?: keyof typeof SIZES };
 
 /** For links that look like buttons. */
 export function buttonClass({ variant = "neutral", size = "md" }: Style = {}) {
-  return `inline-flex flex-shrink-0 items-center justify-center gap-1.5 whitespace-nowrap transition disabled:cursor-not-allowed disabled:opacity-50 ${VARIANTS[variant]} ${SIZES[size]}`;
+  return `inline-flex flex-shrink-0 items-center justify-center gap-1.5 whitespace-nowrap transition disabled:cursor-not-allowed disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:opacity-50 ${VARIANTS[variant]} ${SIZES[size]}`;
 }
 
 export default function Button({
