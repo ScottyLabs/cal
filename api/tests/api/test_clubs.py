@@ -150,7 +150,7 @@ def test_the_number_of_queries_does_not_grow_with_the_clubs(
     queries.clear()
 
     assert len(directory()) == 5
-    assert len([query for query in queries if query.startswith("SELECT")]) == 3
+    assert len([query for query in queries if query.startswith("SELECT")]) == 4
 
 
 def test_events_of_a_switched_off_calendar_are_left_out(
@@ -188,6 +188,8 @@ def test_a_page_has_what_the_club_is_and_how_to_join(summary, club, db):
         "source": None,
         "yours": False,
         "claimed": False,
+        "declined": False,
+        "is_open": False,
         "logo": "https://logo.test",
         "upcoming": [],
         "past": [],

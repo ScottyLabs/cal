@@ -8,6 +8,7 @@ from datetime import datetime
 from zoneinfo import ZoneInfo
 
 from app.models.going import day_of
+from app.models.picture import picture_path
 from app.models.schedule_sections import DAYS
 
 # Fewer dates than this are not a habit.
@@ -99,6 +100,7 @@ def _to_dict(
         "event_timezone": row.event_timezone,
         "location": row.location,
         "poster": row.poster,
+        "picture": picture_path(row.event_id, row.picture),
         "repeats": repeats.get(row.event_id),
         "more_dates": more_dates,
         "usual_days": days,

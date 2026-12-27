@@ -37,9 +37,9 @@ MUTATING_ROUTES = [
     ("PATCH", "/api/organizations/{org1}/calendars/{cs1}", {"active": False}),
     ("DELETE", "/api/organizations/{org1}/calendars/{cs1}", None),
     # schedules.py and me.py
-    ("POST", "/api/schedules", {"name": "x"}),
-    ("PATCH", "/api/schedules/1", {"name": "x"}),
-    ("DELETE", "/api/schedules/1", None),
+    ("GET", "/api/schedule", None),
+    ("PUT", "/api/events/1/picture", None),
+    ("GET", "/api/feedback", None),
     ("POST", "/api/schedules/1/feed", None),
     ("DELETE", "/api/schedules/1/feed", None),
     ("PUT", "/api/schedules/1/organizations/1", None),

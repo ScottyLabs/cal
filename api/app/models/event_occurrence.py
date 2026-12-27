@@ -10,7 +10,7 @@ from sqlalchemy import insert, or_
 from sqlalchemy.orm import selectinload
 
 from app.models.enums import RecurrenceType
-from app.models.going import day_of
+from app.models.going import anyone_goes, day_of
 from app.models.models import (
     Event,
     EventOccurrence,
@@ -47,6 +47,7 @@ def build_occurrences(db, event_ids: Iterable[int]) -> None:
     now = datetime.now(timezone.utc)
     rows = [row for event in events for row in occurrences_of(event, now)]
     _move_answers(db, events, rows)
+    _mark_moved(db, events, rows, now)
     db.query(EventOccurrence).filter(EventOccurrence.event_id.in_(ids)).delete(
         synchronize_session=False
     )
@@ -122,6 +123,43 @@ def _move_answers(db, events: list[Event], rows: list[dict]) -> None:
     db.flush()
 
 
+def _mark_moved(db, events: list[Event], rows: list[dict], now: datetime) -> None:
+    """Says of the next dates when they would have been, where someone wanted to go. A host who only corrects a new event has told nobody yet."""
+    soon = now + timedelta(days=14)
+    before = defaultdict(list)
+    ids = [event.id for event in events]
+    for date_ in db.query(EventOccurrence).filter(EventOccurrence.event_id.in_(ids)):
+        before[date_.event_id].append(date_)
+    told = {event.id for event in events if before[event.id] and anyone_goes(db, event)}
+    after = defaultdict(list)
+    for row in rows:
+        if row["event_id"] in told:
+            after[row["event_id"]].append(row)
+    for id_, dates in after.items():
+        stays = {date_.start_datetime: date_.moved_from for date_ in before[id_]}
+        starts = {row["start_datetime"] for row in dates}
+        left = [date_ for date_ in before[id_] if date_.start_datetime not in starts]
+        for row in dates:
+            start = row["start_datetime"]
+            if start in stays:
+                row["moved_from"] = stays[start]
+                continue
+            is_once = len(before[id_]) == 1 and len(dates) == 1
+            if start < now or not (is_once or start < soon):
+                continue
+            near = [
+                date_
+                for date_ in left
+                if is_once or abs(date_.start_datetime - start) < timedelta(days=4)
+            ]
+            if near:
+                old = min(near, key=lambda d: abs(d.start_datetime - start))
+                left.remove(old)
+                first = old.moved_from or old.start_datetime
+                # Back where it was is not moved.
+                row["moved_from"] = None if first == start else first
+
+
 def _moved(old: set[date], new: set[date]) -> dict[date, date]:
     """{day: the one it moved to}. A meeting moves within its week, to the nearest day that is new."""
     left, places = {}, new - old
@@ -191,6 +229,7 @@ def _row(event: Event, start: datetime, end: datetime, recurrence: str) -> dict:
         "title": event.title,
         "start_datetime": start,
         "end_datetime": end,
+        "moved_from": None,
         "event_saved_at": event.last_updated_at,
         "recurrence": recurrence,
         "is_all_day": event.is_all_day,

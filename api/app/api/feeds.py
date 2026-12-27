@@ -30,7 +30,7 @@ def get_feed(token: str):
     # RFC 5545 asks for both. Outlook rejects files without them.
     calendar.add("prodid", "-//ScottyLabs//CMUCal//EN")
     calendar.add("version", "2.0")
-    calendar.add("x-wr-calname", f"CMU Cal, {schedule.name}")
+    calendar.add("x-wr-calname", "CMU Cal")
     calendar.add("refresh-interval", REFRESH, parameters={"VALUE": "DURATION"})
     # For Outlook, which has its own name for it.
     calendar.add("x-published-ttl", "PT4H")

@@ -24,7 +24,8 @@ from app.models.models import (
     RecurrenceRule,
     User,
 )
-from app.models.schedule import find_schedule
+from app.models.picture import picture_path
+from app.models.schedule import current_schedule, find_schedule
 from app.models.schedule_sections import (
     SOC_SOURCE_URL,
     schedule_sections,
@@ -115,6 +116,7 @@ def _sessions(
             EventOccurrence.title,
             EventOccurrence.start_datetime,
             EventOccurrence.end_datetime,
+            EventOccurrence.moved_from,
             EventOccurrence.is_all_day,
             EventOccurrence.location,
             EventOccurrence.org_id,
@@ -124,6 +126,7 @@ def _sessions(
             Event.room,
             Event.guest_list,
             Event.poster,
+            Event.picture,
             Event.description,
             Organization.name.label("host"),
             Organization.type.label("host_type"),
@@ -163,8 +166,10 @@ def _sessions(
                 row.event_id, day_of(row.start_datetime, row.event_timezone)
             ),
             "every": row.event_id in going.series,
+            "moved_from": row.moved_from and row.moved_from.isoformat(),
             "guest_list": row.guest_list,
             "poster": row.poster,
+            "picture": picture_path(row.event_id, row.picture),
         }
         if session["repeats"] and not row.frequency:
             session["every"] = row.event_id in going.by_title
@@ -215,8 +220,10 @@ def put_going():
     db = g.db
     # Two devices can save the same change at once.
     db.get(User, me().id, with_for_update=True)
-    schedule = find_schedule(db, me(), data.get("schedule_id"))
-    if not schedule:
+    schedule_id = data.get("schedule_id")
+    if schedule_id is None:
+        schedule, _ = current_schedule(db, me())
+    elif not (schedule := find_schedule(db, me(), schedule_id)):
         abort(404, "Schedule not found")
     for change in changes:
         # The lock keeps a guest list from being turned on meanwhile.

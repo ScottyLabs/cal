@@ -15,6 +15,7 @@ from app.models.going import (
     who_goes,
 )
 from app.models.models import CalendarSource, Event, EventOccurrence, User
+from app.models.picture import picture_path
 from app.models.recurrence_rule import how_it_repeats
 
 NEXT_DATES = 8
@@ -68,6 +69,7 @@ def _date_to_dict(occurrence: EventOccurrence) -> dict:
         "start": occurrence.start_datetime.isoformat(),
         "end": occurrence.end_datetime.isoformat(),
         "location": occurrence.location,
+        "moved_from": occurrence.moved_from and occurrence.moved_from.isoformat(),
     }
 
 
@@ -116,6 +118,7 @@ def event_page(
             "course_number": host.name.split(" ")[0] if host.type == "COURSE" else None,
         },
         "source_url": public_source(event),
+        "is_linked": event.calendar_source_id is not None,
         "all_day": event.is_all_day,
         "timezone": event.event_timezone,
         "repeats": repeats,
@@ -125,6 +128,7 @@ def event_page(
         ],
         "guest_list": event.guest_list,
         "poster": event.poster,
+        "picture": picture_path(event.id, event.picture),
         "going": count(len(people)),
         "first_time": count(newcomers),
         "you": you,

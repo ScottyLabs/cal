@@ -26,6 +26,16 @@ def day_arg(name: str) -> date | None:
     return day
 
 
+def jpeg_body(largest: int) -> bytes:
+    """The picture that is the body, of at most this many bytes."""
+    if (request.content_length or 0) > largest:
+        abort(413, "The picture is too large")
+    jpeg = request.get_data(cache=False)
+    if not jpeg.startswith(b"\xff\xd8\xff"):
+        abort(400, "Body must be a JPEG")
+    return jpeg
+
+
 _busy: set[int] = set()
 
 

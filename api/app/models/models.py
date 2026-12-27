@@ -11,6 +11,7 @@ from sqlalchemy import (
     ForeignKeyConstraint,
     Identity,
     Index,
+    LargeBinary,
     PrimaryKeyConstraint,
     SmallInteger,
     Text,
@@ -358,6 +359,7 @@ class Schedule(Base):
             ["user_id"], ["users.id"], ondelete="CASCADE", name="schedules_user_id_fkey"
         ),
         # PrimaryKeyConstraint('id', name='schedules_pkey')
+        Index("schedules_user_semester_key", "user_id", "semester", unique=True),
     )
 
     id: Mapped[int] = mapped_column(
@@ -377,7 +379,9 @@ class Schedule(Base):
     )
     user_id: Mapped[int] = mapped_column(BigInteger)
     name: Mapped[Optional[str]] = mapped_column(Text)
-    # In the address of its feed, for other calendar apps. Whoever has it can read the schedule.
+    # "Spring_27". A person has one for each semester. Those without one are from before that, and nobody sees them.
+    semester: Mapped[Optional[str]] = mapped_column(Text)
+    # In the address of its feed, for other calendar apps. Whoever has it can read the schedule. It goes on to the schedule of the next semester.
     feed_token: Mapped[Optional[str]] = mapped_column(Text, unique=True)
 
     user: Mapped["User"] = relationship("User", back_populates="schedules")
@@ -518,6 +522,8 @@ class Event(Base):
     guest_list: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
     # Which of the POSTERS the host picked. Without one it follows from the title.
     poster: Mapped[Optional[int]] = mapped_column(SmallInteger)
+    # In the address of the poster that the host uploaded. Another picture has another one, so that each can be kept for good.
+    picture: Mapped[Optional[str]] = mapped_column(Text)
 
     calendar_source: Mapped[Optional["CalendarSource"]] = relationship(
         "CalendarSource", back_populates="events"
@@ -633,6 +639,8 @@ class EventOccurrence(Base):
     )
     start_datetime: Mapped[datetime.datetime] = mapped_column(DateTime(True))
     end_datetime: Mapped[datetime.datetime] = mapped_column(DateTime(True))
+    # When it would have been, for people who wanted to go before it moved.
+    moved_from: Mapped[Optional[datetime.datetime]] = mapped_column(DateTime(True))
     location: Mapped[str] = mapped_column(Text)
     is_all_day: Mapped[bool] = mapped_column(Boolean)
     user_edited: Mapped[Optional[list]] = mapped_column(ARRAY(BigInteger()))
@@ -955,6 +963,25 @@ class Feedback(Base):
     created_at: Mapped[datetime.datetime] = mapped_column(
         DateTime(True), server_default=text("now()")
     )
+    # A site admin has dealt with it.
+    done_at: Mapped[Optional[datetime.datetime]] = mapped_column(DateTime(True))
+
+
+class EventPicture(Base):
+    """The poster of an event, as its host uploaded it."""
+
+    __tablename__ = "event_pictures"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["event_id"],
+            ["events.id"],
+            ondelete="CASCADE",
+            name="event_pictures_event_id_fkey",
+        ),
+    )
+
+    event_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    jpeg: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
 
 
 class Cancellation(Base):

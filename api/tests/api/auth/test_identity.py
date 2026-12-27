@@ -65,15 +65,20 @@ def test_me_returns_the_token_owner(client, world, bearer):
 
 
 def test_someone_elses_id_is_ignored_when_reading(client, world, bearer, db):
-    db.add(Schedule(user_id=world["bob"], name="Bob's"))
+    db.add(Schedule(user_id=world["bob"], semester="Spring_27"))
     db.commit()
     path = f"/api/schedule?user_id={world['bob']}"
-    assert "schedule_id" not in client.get(path, headers=bearer(**ALICE)).get_json()
-    assert "schedule_id" in client.get(path, headers=bearer(**BOB)).get_json()
+    alices, bobs = (
+        client.get(path, headers=bearer(**who)).get_json()["schedule_id"]
+        for who in (ALICE, BOB)
+    )
+    assert alices != bobs
 
 
 def test_someone_elses_id_is_ignored_when_going(client, world, bearer, db):
-    db.add_all(Schedule(user_id=world[who], name="Mine") for who in ("alice", "bob"))
+    db.add_all(
+        Schedule(user_id=world[who], semester="Spring_27") for who in ("alice", "bob")
+    )
     db.commit()
     resp = client.put(
         "/api/calendar/going",
@@ -88,24 +93,13 @@ def test_someone_elses_id_is_ignored_when_going(client, world, bearer, db):
     assert [(r.user_id, r.event_id) for r in rows] == [(world["alice"], world["ev1"])]
 
 
-def test_body_user_id_is_ignored_when_creating_a_schedule(client, world, bearer, db):
-    resp = client.post(
-        "/api/schedules",
-        json={"user_id": world["bob"], "name": "Mine"},
-        headers=bearer(**ALICE),
-    )
-    assert resp.status_code == 201
-    assert db.query(Schedule).one().user_id == world["alice"]
-
-
 def test_cannot_touch_someone_elses_schedule(client, world, bearer, db):
-    bobs = Schedule(user_id=world["bob"], name="Bob's")
+    bobs = Schedule(user_id=world["bob"], semester="Spring_27")
     db.add(bobs)
     db.commit()
     sid = bobs.id
 
     for method, path in [
-        ("DELETE", f"/api/schedules/{sid}"),
         ("POST", f"/api/schedules/{sid}/feed"),
         ("PUT", f"/api/schedules/{sid}/organizations/{world['org1']}"),
         ("DELETE", f"/api/schedules/{sid}/organizations/{world['org1']}"),

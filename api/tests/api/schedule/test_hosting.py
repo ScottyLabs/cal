@@ -87,7 +87,7 @@ def go(api):
 
     def put(user, event_id, day=None, going=True, **change):
         if user["sub"] not in ready:
-            api("POST", "/schedules", user, name="Spring")
+            api("GET", "/schedule", user)
             ready.add(user["sub"])
         if day:
             change["day"] = day.isoformat()
@@ -398,6 +398,7 @@ def test_anyone_can_read_a_page_and_it_says_only_this(hosted, page, world):
         "start": start.isoformat(),
         "end": (start + timedelta(hours=1)).isoformat(),
         "location": "Tepper 1300",
+        "moved_from": None,
     }
 
     body = page(event_id)
@@ -417,6 +418,7 @@ def test_anyone_can_read_a_page_and_it_says_only_this(hosted, page, world):
             "course_number": None,
         },
         "source_url": None,
+        "is_linked": False,
         "all_day": False,
         "timezone": "America/New_York",
         "repeats": None,
@@ -424,6 +426,7 @@ def test_anyone_can_read_a_page_and_it_says_only_this(hosted, page, world):
         "next_dates": [day],
         "guest_list": False,
         "poster": None,
+        "picture": None,
         "going": None,
         "first_time": None,
         "you": None,
@@ -598,3 +601,83 @@ def test_an_event_of_a_calendar_that_was_switched_off_has_no_page(
     assert api("PATCH", calendar, BOB, active=False).status_code == 200
 
     assert api("GET", f"/events/{event_id}/page").status_code == 404
+
+
+# --- Posters ---
+
+JPEG = b"\xff\xd8\xff\xe0 a poster"
+
+
+@pytest.fixture
+def upload(client, bearer):
+    def put(event_id, user=BOB, body=JPEG):
+        path = f"/api/events/{event_id}/picture"
+        return client.put(path, data=body, headers=bearer(**user))
+
+    return put
+
+
+def test_a_poster_of_ones_own(client, api, hosted, page, upload):
+    event_id = hosted()
+    picture = upload(event_id).get_json()["picture"]
+    assert page(event_id)["picture"] == picture
+
+    response = client.get(f"/api/pictures/{picture}")
+    assert (response.data, response.mimetype) == (JPEG, "image/jpeg")
+    assert "max-age=31536000" in response.headers["Cache-Control"]
+
+    # Another one has another address, so nobody sees the old one.
+    assert upload(event_id).get_json()["picture"] != picture
+    assert client.get(f"/api/pictures/{picture}").status_code == 404
+
+    assert api("DELETE", f"/events/{event_id}/picture", BOB).status_code == 204
+    assert page(event_id)["picture"] is None
+
+
+def test_only_the_host_changes_the_poster(hosted, upload):
+    event_id = hosted()
+    assert upload(event_id, ALICE).status_code == 403
+    assert upload(event_id, body=b"<svg onload=alert(1)>").status_code == 400
+    assert upload(event_id, body=JPEG + b"0" * 800_000).status_code == 413
+
+
+# --- Moved ---
+
+
+def test_who_goes_sees_that_it_moved(api, hosted, go, page):
+    start = at(TODAY + timedelta(days=3))
+    event_id = hosted(start=start)
+
+    def move(to):
+        times = {
+            "start_datetime": to.isoformat(),
+            "end_datetime": (to + timedelta(hours=1)).isoformat(),
+        }
+        assert api("PATCH", f"/events/{event_id}", BOB, **times).status_code == 200
+        return page(event_id)["date"]["moved_from"]
+
+    # Nobody was told of the first time.
+    assert move(start + timedelta(hours=1)) is None
+    go(ALICE, event_id)
+    told = start + timedelta(hours=1)
+    assert datetime.fromisoformat(move(start + timedelta(hours=2))) == told
+    # It says the time that people knew, not the one in between.
+    assert datetime.fromisoformat(move(start + timedelta(days=1))) == told
+    assert move(told) is None
+
+
+def test_a_series_that_moves_says_so_for_the_next_dates(api, hosted, go):
+    event_id = hosted(weekly=True)
+    go(ALICE, event_id)
+    start = at(TODAY + timedelta(days=1), 19)
+    times = {
+        "start_datetime": start.isoformat(),
+        "end_datetime": (start + timedelta(hours=1)).isoformat(),
+    }
+    assert api("PATCH", f"/events/{event_id}", BOB, **times).status_code == 200
+    found = api(
+        "GET", f"/calendar?start={TODAY}&end={TODAY + 5 * WEEK}", ALICE
+    ).get_json()
+    marked = [s["moved_from"] is not None for s in found if s["event_id"] == event_id]
+    assert marked[:2] == [True, True]
+    assert not any(marked[2:])
