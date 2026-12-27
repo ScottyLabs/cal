@@ -2,19 +2,18 @@ import { shortName } from "../../utils/api/organizations";
 import { formatMinutes } from "../../utils/dateService";
 import { groupBy } from "../../utils/helpers";
 import { inLanes } from "../../utils/lanes";
-import { belongsTo, endOf, hasHours, type Session, startOf } from "../../utils/session";
+import { textOn } from "../../utils/orgColors";
+import { belongsTo, endOf, hasHours, isExam, type Session, startOf } from "../../utils/session";
 import { dayKey, minutesOn } from "../../utils/days";
 import { placeOf, placeText } from "../../utils/places";
 import { buildingOf } from "../skyline/buildings";
 import { weekday } from "../calendar/DayNumber";
 
-/** Paper, text, and the blocks. */
-export const WEEK_INKS = [
-  ["#e4dac4", "#16171a", ["#c41230", "#043673", "#007bc0", "#fdb515", "#1f4c4c", "#ef9aa0"]],
-  ["#043673", "#fdb515", ["#fdb515", "#ef3a47", "#e4dac4", "#5aa9dd", "#ef9aa0", "#ffffff"]],
-  ["#c41230", "#f3ead2", ["#f3ead2", "#fdb515", "#16171a", "#ef9aa0", "#043673", "#ffffff"]],
-  ["#fdb515", "#182c4b", ["#182c4b", "#c41230", "#ffffff", "#007bc0", "#1f4c4c", "#b80f2b"]],
-  ["#16171a", "#ffffff", ["#fdb515", "#ef3a47", "#5aa9dd", "#ffffff", "#719f94", "#ef9aa0"]],
+/** Paper, and the text on it. Every course and club keeps the color it has in the app, and all of those are readable on these. */
+export const PAPERS = [
+  ["#f3ead2", "#16171a"],
+  ["#ffffff", "#16171a"],
+  ["#16171a", "#ffffff"],
 ] as const;
 
 export const WIDTH = 1080;
@@ -37,8 +36,8 @@ type Block = {
   name: string;
   /** "GHC 4401" */
   place: string;
-  /** Which of its colors: the same for all of a course or club. */
-  ink: number;
+  /** The id of the course or club, which gives it its color. */
+  host: number;
   lane: number;
   lanes: number;
 };
@@ -47,20 +46,20 @@ export type Week = {
   from: number;
   to: number;
   /** The courses in full: ["15-122", "Principles of Imperative Computation"]. */
-  courses: { number: string; name: string; ink: number }[];
+  courses: { number: string; name: string; host: number }[];
   /** Each building the person is in that week, with a room in it, and for how many minutes. */
-  buildings: { place: string; ink: number; minutes: number }[];
+  buildings: { place: string; host: number; minutes: number }[];
 };
 
-/** What the person goes to that week, without their own Google events and without help to drop in to. A weekend is only there with something on it. */
+/** Their own sections as they are every week, also when they go to another one this time, and the events they go to that week, without their own Google events and without help to drop in to. A weekend is only there with something on it. */
 export function weekOf(days: Date[], sessions: Session[], withEvents: boolean): Week {
   const shown = sessions.filter(
     (session) =>
-      session.going &&
       hasHours(session) &&
-      (session.kind === "class" || (withEvents && session.kind === "event")),
+      (session.kind === "class" && !isExam(session)
+        ? session.every
+        : session.going && (session.kind === "class" || (withEvents && session.kind === "event"))),
   );
-  const owners = [...new Set(shown.map(belongsTo))];
   const [sunday, ...others] = days;
   const drawn = [...others, sunday!]
     .map((day) => ({
@@ -75,7 +74,7 @@ export function weekOf(days: Date[], sessions: Session[], withEvents: boolean): 
             end: Math.min(24 * 60, end),
             name: shortName(session.host),
             place: placeText(session.location),
-            ink: owners.indexOf(belongsTo(session)),
+            host: belongsTo(session),
           };
         }),
     }))
@@ -87,7 +86,7 @@ export function weekOf(days: Date[], sessions: Session[], withEvents: boolean): 
   ).map(([first]) => {
     const number = shortName(first!.host);
     const name = first!.host.slice(number.length + 1);
-    return { number, name, ink: owners.indexOf(belongsTo(first!)) };
+    return { number, name, host: belongsTo(first!) };
   });
   const buildings = groupBy(
     all.filter(({ place }) => placeOf(place).building),
@@ -95,7 +94,7 @@ export function weekOf(days: Date[], sessions: Session[], withEvents: boolean): 
   )
     .map((group) => ({
       place: group[0]!.place,
-      ink: group[0]!.ink,
+      host: group[0]!.host,
       minutes: group.reduce((sum, { start, end }) => sum + end - start, 0),
     }))
     .sort((a, b) => b.minutes - a.minutes);
@@ -111,11 +110,6 @@ export function weekOf(days: Date[], sessions: Session[], withEvents: boolean): 
   };
 }
 
-const isLight = (hex: string) => {
-  const [r, g, b] = [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16));
-  return r! * 0.299 + g! * 0.587 + b! * 0.114 > 140;
-};
-
 /** The words in as few lines as fit. */
 function linesOf(g: CanvasRenderingContext2D, words: string[], width: number) {
   const lines: string[] = [];
@@ -130,20 +124,21 @@ function linesOf(g: CanvasRenderingContext2D, words: string[], width: number) {
 /** How much a poster says. */
 export type Detail = "all" | "numbers" | "none";
 type Options = {
-  /** "Spring 2027" */
+  /** "Week of February 1" */
   title: string;
   /** Of the person, when it is to be there. */
   name?: string;
-  ink: number;
+  /** One of PAPERS. */
+  paper: number;
+  colorOf: (host: number) => string;
   detail: Detail;
   font: string;
 };
 
 /** Draws a week as a poster of WIDTH by HEIGHT, in flat ink. */
 export function drawWeek(g: CanvasRenderingContext2D, week: Week, options: Options) {
-  const { title, name, ink, detail, font } = options;
-  const [paper, text, colors] = WEEK_INKS[ink]!;
-  const colorOf = (index: number) => colors[index % colors.length]!;
+  const { title, name, colorOf, detail, font } = options;
+  const [paper, text] = PAPERS[options.paper]!;
   const setFont = (weight: number, size: number, stretch: CanvasFontStretch) => {
     g.font = `${weight} ${size}px ${font}`;
     // Safari does not know it, and gets the normal width.
@@ -156,7 +151,7 @@ export function drawWeek(g: CanvasRenderingContext2D, week: Week, options: Optio
   g.fillStyle = text;
   g.textAlign = "left";
 
-  // The name as wide as the poster, and the semester above it.
+  // The name as wide as the poster, and the week above it.
   const headline = name ?? title;
   g.letterSpacing = "-6px";
   setFont(800, 178, "semi-condensed");
@@ -193,24 +188,24 @@ export function drawWeek(g: CanvasRenderingContext2D, week: Week, options: Optio
       const [x, top] = [left + block.lane * share, y(block.start)];
       const width = share - (block.lanes > 1 ? 4 : 0);
       const height = y(block.end) - top - 4;
-      const color = colorOf(block.ink);
+      const color = colorOf(block.host);
       g.fillStyle = color;
       g.fillRect(x, top, width, height);
       if (detail !== "none") {
-        g.fillStyle = isLight(color) ? "#16171a" : "#ffffff";
+        g.fillStyle = textOn(color);
         drawText(g, block, { x, top, width, height }, isFull, setFont);
       }
     }
   });
 
-  week.courses.slice(0, rows * 2).forEach(({ number, name: course, ink: index }, i) => {
+  week.courses.slice(0, rows * 2).forEach(({ number, name: course, host }, i) => {
     const half = inside / 2;
     const [x, line] = [MARGIN + (i % 2) * half, list + Math.floor(i / 2) * LINE];
     setFont(700, 25, "condensed");
     const wide = 84;
-    g.fillStyle = colorOf(index);
+    g.fillStyle = colorOf(host);
     g.fillRect(x, line, wide, 30);
-    g.fillStyle = isLight(colorOf(index)) ? "#16171a" : "#ffffff";
+    g.fillStyle = textOn(colorOf(host));
     g.fillText(number, x + 8, line + 24);
     g.fillStyle = text;
     setFont(600, 23, "semi-condensed");
@@ -222,14 +217,14 @@ export function drawWeek(g: CanvasRenderingContext2D, week: Week, options: Optio
   const gap = 26;
   const room = inside - gap * (standing.length - 1);
   let x = MARGIN;
-  for (const { place, ink: index, minutes } of standing) {
+  for (const { place, host, minutes } of standing) {
     const width = Math.min(TALL * 3.4, Math.max(TALL * 0.55, (minutes / total) * room));
     if (x + width > WIDTH - MARGIN + 1) break;
     const { walls, windows } = buildingOf(place, (width / TALL) * 100);
     g.save();
     g.translate(x, HEIGHT - TALL);
     g.scale(TALL / 100, TALL / 100);
-    g.fillStyle = colorOf(index);
+    g.fillStyle = colorOf(host);
     const [front, holes] = [new Path2D(walls), new Path2D(windows)];
     g.fill(front);
     g.fillStyle = paper;
