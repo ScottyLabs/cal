@@ -34,8 +34,10 @@ The app draws time well. This stage lets it draw **place**, lets a host run a wh
 | 6 | A club's page, run in place | Designed |  |
 | 7 | Courses: finals and what it is about | Designed | the exam schedule, by March 1 |
 | 8 | Weekly email | Designed | 5, and a yes from devops |
-| 9 | Setup ends with somewhere to go | Designed |  |
-| 10 | Posters for real walls | Designed |  |
+| 9 | Focus: your day as a living poster | Live soon |  |
+| 10 | Share your week, with names, times and places | Live soon |  |
+| 11 | Setup ends with somewhere to go | Designed |  |
+| 12 | Posters for real walls | Designed |  |
 
 In this order. 3 and 4 come before email because they decide what there is to say.
 

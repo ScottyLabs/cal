@@ -11,7 +11,7 @@ import { MenuDivider, MenuItem } from "./ui/Menu";
 export type Schedules = {
   /** The semester that is shown, once it is known. */
   term?: string;
-  /** To look at another semester, and to have the schedule in another calendar app. */
+  /** To look at another semester, and to have the schedule somewhere else. */
   items: ReactNode;
   dialog: ReactNode;
   subscribe: () => void;
@@ -47,6 +47,7 @@ export function useSchedules(): Schedules {
           </>
         )}
         <MenuItem onClick={() => setIsSubscribing(true)}>Add to your calendar</MenuItem>
+        <MenuItem href="/week">Share your week</MenuItem>
       </>
     ),
     dialog: isSubscribing && newest && (

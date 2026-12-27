@@ -55,7 +55,7 @@ it("has nothing to choose in the first semester", async () => {
   semesters = [{ id: 2, name: "Spring 2027" }];
   renderMenu();
   fireEvent.click(await trigger("Spring 2027"));
-  expect(await screen.findAllByRole("menuitem")).toHaveLength(1);
+  expect(await screen.findAllByRole("menuitem")).toHaveLength(2);
 });
 
 it("puts the schedule in another calendar app, until the link is turned off", async () => {

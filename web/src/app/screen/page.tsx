@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type CSSProperties, useEffect, useState } from "react";
+import { useAwake } from "../hooks/useAwake";
 import { useNow } from "../hooks/useNow";
 import { useResource } from "../hooks/useResource";
 import { fetchNextEvents } from "../utils/api/events";
@@ -27,27 +28,6 @@ function useTurn(count: number) {
     return () => clearInterval(timer);
   }, []);
   return count > 0 ? turn % count : -1;
-}
-
-/** Keeps the screen on, where the browser can. It lets go when the page is hidden. */
-function useAwake() {
-  useEffect(() => {
-    let isGone = false;
-    let lock: WakeLockSentinel | undefined;
-    const ask = async () => {
-      if (document.visibilityState !== "visible") return;
-      lock = await navigator.wakeLock?.request("screen").catch(() => undefined);
-      if (isGone) void lock?.release();
-    };
-    const onChange = () => void ask();
-    onChange();
-    document.addEventListener("visibilitychange", onChange);
-    return () => {
-      isGone = true;
-      void lock?.release();
-      document.removeEventListener("visibilitychange", onChange);
-    };
-  }, []);
 }
 
 function CampusMap({ rows, chosen }: { rows: Row[]; chosen: number }) {

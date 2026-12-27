@@ -91,7 +91,7 @@ export default function UserMenu({ canManage, requests = 0, onHost, google, sche
           {!google.loading && <MenuItem onClick={google.open}>{google.label}</MenuItem>}
           <MenuItem onClick={onHost}>Host an event</MenuItem>
           {schedules ? (
-            <MenuItem href="/week">Share your week</MenuItem>
+            <MenuItem href="/focus">Focus</MenuItem>
           ) : (
             <MenuItem href="/screen">Campus screen</MenuItem>
           )}

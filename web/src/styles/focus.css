@@ -1,0 +1,310 @@
+/* The day as a poster, for a screen on a desk. Its sizes are shares of the screen, to be read from across a room. */
+.focus {
+  --ground: 21vh;
+  /* As TALL in Horizon.tsx. */
+  --tall: 23vh;
+  background: var(--paper);
+  color: var(--text);
+  transition:
+    background-color 30s linear,
+    color 30s linear;
+  @apply relative h-full overflow-hidden;
+}
+
+/* The sun goes down behind the horizon, and behind the time. */
+.focus-sky {
+  bottom: var(--ground);
+  border-bottom: 2px solid var(--text);
+  @apply absolute inset-x-0 top-0 overflow-hidden;
+}
+
+.focus-sun,
+.focus-moon {
+  left: var(--here);
+  width: 44vmin;
+  height: 44vmin;
+  bottom: var(--up);
+  transform: translate(-50%, 50%);
+  transition:
+    left 30s linear,
+    bottom 30s linear;
+  @apply absolute rounded-full;
+}
+
+.focus-sun {
+  background: var(--light);
+}
+
+.focus-moon {
+  width: 24vmin;
+  height: 24vmin;
+}
+
+.focus-moon {
+  fill: var(--light);
+}
+
+.focus-moon-dark {
+  fill: color-mix(in oklab, var(--text) 9%, var(--paper));
+}
+
+.focus-star {
+  width: 0.7vmin;
+  height: 0.7vmin;
+  background: var(--text);
+  @apply absolute rounded-full;
+}
+
+.focus-words {
+  left: 3vw;
+  right: 3vw;
+  top: 4.4vh;
+  font-size: min(2.5vw, 4.4vh);
+  line-height: 1;
+  font-stretch: 88%;
+  @apply absolute z-10 flex justify-between font-bold tracking-tight;
+}
+
+/* As wide as the screen, or as high as the sky lets it be. Its feet are behind the buildings. */
+.focus-time {
+  left: 2.2vw;
+  bottom: 11vh;
+  font-size: min(41vw, 76vh);
+  line-height: 0.72;
+  font-stretch: 72%;
+  letter-spacing: -0.05em;
+  color: var(--time);
+  @apply absolute font-extrabold;
+}
+
+.focus-mirror {
+  left: var(--here);
+  top: calc(100% - var(--ground));
+  width: 40vmin;
+  height: var(--ground);
+  transform: translateX(-50%);
+  transition: left 30s linear;
+  @apply absolute;
+}
+
+.focus-mirror i {
+  height: 0.7vh;
+  background: var(--light);
+  @apply absolute left-1/2 block -translate-x-1/2;
+}
+
+.focus-mirror i:nth-child(1) {
+  top: 1.8vh;
+  width: 92%;
+}
+.focus-mirror i:nth-child(2) {
+  top: 4.2vh;
+  width: 74%;
+}
+.focus-mirror i:nth-child(3) {
+  top: 7vh;
+  width: 80%;
+}
+.focus-mirror i:nth-child(4) {
+  top: 10.2vh;
+  width: 52%;
+}
+.focus-mirror i:nth-child(5) {
+  top: 13.8vh;
+  width: 40%;
+}
+.focus-mirror i:nth-child(6) {
+  top: 17.8vh;
+  width: 20%;
+}
+
+.focus-day {
+  top: calc(100% - var(--ground));
+  @apply absolute inset-x-0;
+}
+
+.focus-day li {
+  @apply absolute whitespace-nowrap;
+}
+
+.focus-day svg {
+  bottom: 100%;
+  height: var(--tall);
+  @apply absolute left-0 w-full overflow-visible;
+}
+
+.focus-day .walls {
+  fill: var(--building);
+}
+
+.focus-day .windows {
+  fill: var(--paper);
+}
+
+/* Someone is in. */
+.focus-day .is-now .windows {
+  fill: var(--light);
+}
+
+.focus-day .is-over .walls {
+  fill: color-mix(in oklab, var(--building) 30%, var(--paper));
+}
+
+/* The light on the water ends at the words. */
+.focus-day p {
+  background: var(--paper);
+  transition: background-color 30s linear;
+  /* So that no stub of a line is left beside them. */
+  box-shadow:
+    -0.9vw 0 var(--paper),
+    0.9vw 0 var(--paper);
+  @apply mt-[1.4vh] w-max;
+}
+
+.focus-day .is-over p {
+  color: color-mix(in oklab, var(--text) 45%, var(--paper));
+}
+
+.focus-day time {
+  font-size: min(2.9vw, 5.2vh);
+  line-height: 1.1;
+  font-stretch: 72%;
+  letter-spacing: -0.02em;
+  @apply block font-bold;
+}
+
+.focus-day b,
+.focus-day span {
+  font-size: min(1.2vw, 2.1vh);
+  line-height: 1.35;
+  @apply block truncate font-semibold;
+}
+
+.focus-day span {
+  color: color-mix(in oklab, var(--text) 72%, var(--paper));
+  font-stretch: 88%;
+  @apply font-medium;
+}
+
+.focus-day .is-over span {
+  color: inherit;
+}
+
+/* They are gone when nobody moves the mouse. */
+.focus-address {
+  right: 3vw;
+  bottom: 3.2vh;
+  font-size: min(1.3vw, 2.3vh);
+  line-height: 1;
+  @apply absolute font-semibold;
+}
+
+.focus-controls {
+  @apply absolute bottom-3 left-3 flex gap-1.5 transition-opacity duration-300;
+}
+
+.focus-controls.is-idle:not(:focus-within) {
+  @apply opacity-0;
+}
+
+.focus-controls button {
+  @apply h-9 rounded-control bg-surface px-3.5 text-13 font-semibold text-ink;
+}
+
+/* Upright, a day has fewer hours and larger words. */
+@media (max-aspect-ratio: 1) {
+  .focus-words {
+    font-size: 5vw;
+    @apply flex-col gap-[1vh];
+  }
+
+  .focus-time {
+    font-size: 45vw;
+  }
+
+  .focus-day time {
+    font-size: 6vw;
+  }
+
+  .focus-day b,
+  .focus-day span,
+  .focus-address {
+    font-size: 2.9vw;
+  }
+}
+
+/* Its color opens from where the building stands on the horizon. */
+.focus-leave {
+  padding: 5vh 3vw;
+  animation: focus-open 1.6s cubic-bezier(0.6, 0, 0.2, 1);
+  @apply absolute inset-0 z-10 overflow-hidden;
+}
+
+@keyframes focus-open {
+  from {
+    clip-path: circle(0 at var(--from) 70%);
+  }
+
+  to {
+    clip-path: circle(130% at var(--from) 70%);
+  }
+}
+
+.focus-leave p {
+  font-size: min(5vw, 9vh);
+  line-height: 1;
+  font-stretch: 88%;
+  @apply flex justify-between font-bold tracking-tight;
+}
+
+.focus-leave > b {
+  font-size: min(33vw, 60vh);
+  line-height: 0.74;
+  font-stretch: 72%;
+  margin: 7vh 0 0 -0.03em;
+  letter-spacing: -0.045em;
+  @apply block whitespace-nowrap font-extrabold;
+}
+
+.focus-leave p:last-child {
+  bottom: 5vh;
+  left: 3vw;
+  @apply absolute;
+}
+
+/* It stands on the edge of the screen, with the lights on. */
+.focus-leave div {
+  right: 3vw;
+  height: 40vh;
+  aspect-ratio: 1.35;
+  @apply absolute bottom-0;
+}
+
+.focus-leave svg {
+  @apply h-full w-full overflow-visible;
+}
+
+.focus-leave .walls {
+  fill: var(--on-host);
+}
+
+.focus-leave .windows {
+  fill: var(--host);
+}
+
+/* The name of a club is longer than a number. */
+.focus-leave.is-long > b {
+  font-size: min(13vw, 24vh);
+  line-height: 0.92;
+  white-space: normal;
+}
+
+@media (max-aspect-ratio: 1) {
+  .focus-leave p {
+    font-size: 8vw;
+  }
+
+  .focus-leave div {
+    height: 26vh;
+  }
+}
