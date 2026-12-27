@@ -48,6 +48,7 @@ it.each([390, 1280])("has one menu with everything, %i wide", async (width) => {
   );
   await show(<PhoneAccount />);
   expect(await menu()).toEqual([
+    "Find a time",
     "Share your week",
     "Connect Google Calendar",
     "Add to another calendar",

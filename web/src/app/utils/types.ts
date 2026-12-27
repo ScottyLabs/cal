@@ -193,6 +193,8 @@ export interface HelpHours {
   end: string;
   timezone: string;
   location: string;
+  /** The next one on each of `days`. */
+  dates: Pick<EventDate, "event_id" | "key" | "day">[];
 }
 
 /** A final exam that is still to come. */
@@ -347,8 +349,9 @@ export interface HostRequest {
   title: string;
   /** Who asks. */
   host: string;
-  /** Who is asked: one of their clubs or courses. Null for they themselves. */
+  /** Who is asked: one of their clubs or courses, or for a site admin one that nobody runs. Null for they themselves. */
   org_id: number | null;
+  asked: string | null;
   is_you: boolean;
 }
 
@@ -366,7 +369,11 @@ export interface EventPage {
   /** The second one, which holds it together with the first. */
   cohost: EventHost | null;
   /** One that was asked to and has not answered, for its people and those of the first. Of a person only the Andrew ID is known. */
-  asked: (Omit<EventHost, "id"> & { id: number | null; can_answer: boolean }) | null;
+  asked:
+    | (Omit<EventHost, "id"> & { id: number | null; can_answer: boolean; is_managed: boolean })
+    | null;
+  /** Those of its hosts that are run by their own people. */
+  managed_by: string[];
   source_url: string | null;
   /** Whether it has the link of an online meeting, which is only there for those who go. */
   has_meeting: boolean;
@@ -377,7 +384,7 @@ export interface EventPage {
   timezone: string;
   repeats: "weekly" | "other" | null;
   date: EventDate;
-  /** Up to 8, soonest first. */
+  /** All that are still to come, soonest first. */
   next_dates: EventDate[];
   /** Going is signing up, and the people who run the host see the name and email. Say so before they do. */
   guest_list: boolean;

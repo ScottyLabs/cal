@@ -33,6 +33,10 @@ const summary = courseOf({
       end: "20:00",
       timezone: "America/New_York",
       location: "GHC 4301",
+      dates: [
+        { event_id: 61, day: "2027-01-25" },
+        { event_id: 61, day: "2027-01-28" },
+      ],
     },
     {
       title: "Tutoring",
@@ -41,6 +45,7 @@ const summary = courseOf({
       end: "16:00",
       timezone: "America/New_York",
       location: "Remote",
+      dates: [{ event_id: 62, day: "2027-01-24" }],
     },
   ],
 });
@@ -294,10 +299,12 @@ it("shows a page to someone who is not signed in, with only the public request",
   auth.isSignedIn = false;
   show({ size: "page" });
   await title();
-  expect(vi.mocked(api.get).mock.calls.map(([path]) => path)).toEqual([
-    "/courses/15-122",
-    "/organizations/3/summary",
-  ]);
+  await waitFor(() =>
+    expect(vi.mocked(api.get).mock.calls.map(([path]) => path)).toEqual([
+      "/courses/15-122",
+      "/organizations/3/summary",
+    ]),
+  );
   expect(getSchedule).not.toHaveBeenCalled();
   expect(screen.queryByRole("link", { name: "Show on calendar" })).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Follow 15-122" }));

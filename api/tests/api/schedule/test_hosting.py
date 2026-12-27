@@ -427,7 +427,7 @@ def test_anyone_can_read_a_page_and_it_says_only_this(hosted, page, world):
             "course_number": None,
         },
         "cohost": None,
-        "is_managed": True,
+        "managed_by": ["Org One"],
         "asked": None,
         "source_url": None,
         "has_meeting": False,

@@ -65,6 +65,41 @@ export function similarTo(id: number, clubs: ClubListing[]) {
     .map(({ club }) => club);
 }
 
+/** Always the same number for a text, and another one for each. */
+function hash(text: string) {
+  let value = 2166136261;
+  for (const letter of text) value = Math.imul(value ^ letter.codePointAt(0)!, 16777619);
+  // Texts that only differ at their end are far apart too.
+  value = Math.imul(value ^ (value >>> 15), 2246822507);
+  return (value ^ (value >>> 13)) >>> 0;
+}
+
+/** Some clubs to begin with: those with something coming first, in turn of each kind. Everyone has others, and the same ones every time. */
+export function suggestClubs(clubs: ClubListing[], person: string, count: number) {
+  const order = (what: string | number) => hash(`${person}/${what}`);
+  const left = [...clubs].sort((a, b) => order(a.id) - order(b.id));
+  const kindsOf = ({ tags }: ClubListing) =>
+    NAMES.filter((kind) => KINDS[kind].some((tag) => tags.includes(tag)));
+  // Some are of no kind.
+  const kinds = [...NAMES, ""].sort((a, b) => order(a) - order(b));
+  const found: ClubListing[] = [];
+  for (const isWanted of [({ next }: ClubListing) => !!next, () => true]) {
+    let before = -1;
+    while (found.length < count && before < found.length) {
+      before = found.length;
+      for (const kind of kinds) {
+        const at = left.findIndex(
+          (club) =>
+            isWanted(club) &&
+            (kind ? kindsOf(club).includes(kind as KindName) : kindsOf(club).length === 0),
+        );
+        if (at >= 0 && found.length < count) found.push(...left.splice(at, 1));
+      }
+    }
+  }
+  return found;
+}
+
 // Case, accents and punctuation do not matter: "mens" finds "Men's".
 const wordsOf = (text: string) =>
   text

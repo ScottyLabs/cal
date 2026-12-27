@@ -12,8 +12,8 @@ const MAX_LENGTH = 2000;
 
 type Props = {
   title?: string;
-  /** The event it is about, in place of the page. */
-  about?: string;
+  /** The event it is about, in place of the page, and who holds it if they hear of it. */
+  about?: { event_id: number; day: string; key?: string | null; title: string; hosts?: string };
   onClose: () => void;
 };
 
@@ -31,7 +31,9 @@ export default function FeedbackModal({ title = "Send feedback", about, onClose 
       onFail={() => `Couldn't send your ${about ? "report" : "feedback"}. Try again.`}
       onClose={onClose}
       onSubmit={async () => {
-        await apiPost("/feedback", { message, page: about ?? page });
+        const event = about && { event_id: about.event_id, day: about.day, key: about.key };
+        const name = about && `event ${about.event_id}, ${about.title}, ${about.day}`;
+        await apiPost("/feedback", { message, page: name ?? page, ...event });
         toast({ message: about ? "Report sent" : "Feedback sent" });
       }}
     >
@@ -51,6 +53,10 @@ export default function FeedbackModal({ title = "Send feedback", about, onClose 
         )}
       </Field>
       <p className="mt-3 text-muted">
+        {about &&
+          (about.hosts
+            ? `This goes to ${about.hosts} without your name, and to the CMU Cal team with your name. `
+            : "This goes to the CMU Cal team with your name. ")}
         <a href="/privacy" target="_blank" className={textLink}>
           Privacy and your data
         </a>

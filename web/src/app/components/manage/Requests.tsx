@@ -50,12 +50,12 @@ async function loadRequests(hostId: string): Promise<Request[]> {
     ...hosting
       // A person answers on the page of the event.
       .filter(({ org_id, is_you }) => !is_you && isHere(org_id))
-      .map(({ event_id: id, key, day, title, host }): Request => ({
+      .map(({ event_id: id, key, day, title, host, asked }): Request => ({
         key: `host/${id}`,
         title,
         to: { kind: "event", id, day, key },
-        lines: [formatDay(fromKey(day)), `${host} invited you to co-host`],
-        about: `co-hosting ${title}`,
+        lines: [formatDay(fromKey(day)), `${host} invited ${asked} to co-host`],
+        about: `${asked} co-hosting ${title}`,
         yes: "Accept",
         answer: (isYes) => (isYes ? acceptHosting(id) : removeHost(id)),
       })),

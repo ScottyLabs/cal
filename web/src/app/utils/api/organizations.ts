@@ -35,7 +35,8 @@ export const addOrgToSchedule = (scheduleId: number, orgId: number) =>
 export const removeOrgFromSchedule = (scheduleId: number, orgId: number) =>
   apiDelete(`/schedules/${scheduleId}/organizations/${orgId}`);
 
-export const getCourseNames = () => apiGet<{ id: number; name: string }[]>("/courses/names");
+export const getCourseNames = () =>
+  apiGet<{ id: number; name: string; managed: boolean }[]>("/courses/names");
 
 export const getPeople = (orgId: number) => apiGet<AdminInOrg[]>(`/organizations/${orgId}/people`);
 

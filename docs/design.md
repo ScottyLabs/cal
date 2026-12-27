@@ -108,16 +108,16 @@ An event that has no time yet has its days drawn as ink: the more people are fre
 ## Layout
 
 - **Computer:** sidebar, main sheet, side panel. The sheets touch, with a thin line between them. Opening something fills the side panel, and the calendar stays in view.
-- **The sidebar** has the four places, then your courses and clubs, which scroll, then who you are. Clubs that you manage come first. Nothing in it is a number that does not help to choose.
+- **The sidebar** has the four places, then your courses and clubs, which scroll, then who you are. Those that you manage come first and say so. Nothing in it is a number that does not help to choose.
 - **One menu** has all that is about the person: under their name at the foot of the sidebar, and at the top right on a phone. Its groups are the semesters, your week, what you manage, settings, and leaving. What belongs to a page is on that page and not in the menu.
 - **What fills the screen is opened from what it enlarges**: Focus from the bar of the calendar, on a phone from today, and the screen for a hallway from the map.
 - **Beside all events is your own day**: only what you go to, and how many events fit between. It is the day at the top of the list, and follows as you scroll. Without classes or a Google Calendar it asks for them, because then nobody knows when you are free. Then nothing in the app says "You're free" (`useKnowsWhenFree`), and Focus asks too. Signed out there is no such panel: the wall has the room, under one line about what signing in adds.
-- Filters that answer two questions, whose and what kind, stand 30px apart. One of each can be on, and pressing it again turns it off.
+- Filters that answer two questions, whose and what kind, stand 30px apart. One of each can be on, and pressing it again turns it off. Where there are more than fit, the edge cuts one, so that it shows.
 - **Tablet, below 1100px:** the page gets all the room beside the sidebar. What is opened lies over it, and a day is a list like on a phone.
 - **Phone:** one day as a list in order of time, with the week above it. Tabs at the bottom. Opening something covers the screen.
 - **Times are those of campus**, for everyone. A class at 9 AM is at 9 AM also for someone who is home over break, and today is the day it is in Pittsburgh. Someone whose own clock is another one reads "Pittsburgh time" once beside a list, and "EST" in the corner of the week and after the time of an event. In Doha and Kigali it is their clock.
 - **Updates** are above the day on the calendar, and only when there are some: what changed for the person. A request comes first. There are three at most, then "2 more". A week or month without a day beside it has the word "Updates" in its bar, which opens the day with them. Each stays through the day that they saw it, and when it is about that day or the next, until that is over. A row is like one of the day, in the same columns, with its date in place of the time. Then the host, the title and what changed, the old time crossed out and the new one beside it. "Moved" and "Canceled" are red. A request has its two answers right there. There is no bell, no number and no list of old ones.
-- What the university says about a day, such as a break or a deadline, is plain text under its date. A thin line shows how long a break goes on. It is not an event: no color, no box, nothing to go to.
+- What the university says about a day, such as a break or a deadline, is plain text under its date. A thin line shows how long a break goes on. It is not an event: no color, no box, nothing to go to. On the list of events only days without classes have it, because clubs may not meet then. A series that runs over them says so, with "Skip" beside it.
 - What is on its way has quiet gray shapes where it will be, and only when that takes a moment. Nothing moves once it is drawn: what comes below something that is not there yet waits for it.
 - **A day is its number, then its weekday**: beside it where there is room, under it where there is not. "22 Fri", never "Fri 22". In a list of dates it stands in the column of the time, with the month under it when that is another one, and once for several rows of one day.
 - **A row is the same in every list**: the time, date or building in a column of 50px, the mark, the title, its lines, and at the end the one thing to do with it. Rows in order of time fill when pointed at. Others are divided by thin lines.
@@ -157,6 +157,7 @@ Write what the person can see or do, in the words they already use. If a line so
 | 3 responses, Remove my response | 3 answers, Remove my answer |
 | Duplicate | Use again |
 | 12 people will be notified. | Tells 12 people, We'll tell them |
+| Nobody manages this club on CMU Cal yet | This club is unclaimed |
 | You're receiving this because you host this event. | You get this because you host this event. |
 
 - Sentence case. Contractions. No exclamation marks, no jokes in errors.

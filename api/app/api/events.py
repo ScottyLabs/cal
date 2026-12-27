@@ -660,7 +660,9 @@ def get_event_page(event_id: int):
     return jsonify(
         {
             **page,
-            "is_managed": any(is_managed(db, host.id) for host in hosts_of(event)),
+            "managed_by": [
+                host.name for host in hosts_of(event) if is_managed(db, host.id)
+            ],
             "asked": _asked_host(db, event, can_edit),
         }
     )

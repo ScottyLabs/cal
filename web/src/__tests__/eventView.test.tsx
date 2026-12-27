@@ -55,6 +55,7 @@ const page: EventPage = {
   description: "Bring a friend. Rules at https://games.test/rules.",
   host: { id: 9, name: "Board Game Club", logo: null, kind: "club", course_number: null },
   cohost: null,
+  managed_by: [],
   asked: null,
   source_url: null,
   has_meeting: false,
@@ -864,7 +865,7 @@ describe("the page of an event", () => {
   it("of an event by two names both, once the second has accepted", async () => {
     const kgb = { id: 4, name: "KGB", logo: null, kind: "club", course_number: null } as const;
     has();
-    isAbout({ asked: { ...kgb, can_answer: true } });
+    isAbout({ asked: { ...kgb, can_answer: true, is_managed: true } });
     await openPage();
     expect(screen.queryByRole("link", { name: "KGB" })).not.toBeInTheDocument();
     isAbout({ cohost: kgb });

@@ -24,8 +24,8 @@ export type Open =
   | { kind: "day" }
   /** Free time on a day, in minutes from midnight. */
   | { kind: "free"; day: string; start: number; end: number }
-  /** The event being written. */
-  | { kind: "draft" };
+  /** The event being written. `find`: a new one starts by asking others for a time. */
+  | { kind: "draft"; find?: boolean };
 
 const DAY = String.raw`\d{4}-\d\d-\d\d`;
 const COURSE = new RegExp(String.raw`^(\d\d-\d{3})(?:\.(\d+)\.(${DAY}))?$`);
@@ -51,8 +51,9 @@ export function toParam(open: Open): string {
       return `event-${linkIdOf(open)}${open.day ? `.${open.day}` : ""}`;
     case "free":
       return `free-${open.day}.${open.start}.${open.end}`;
-    case "day":
     case "draft":
+      return open.find ? "find" : open.kind;
+    case "day":
       return open.kind;
     case "club":
     case "manage":
@@ -64,6 +65,7 @@ export function toParam(open: Open): string {
 export function fromParam(param: string | null): Open | null {
   if (!param) return null;
   if (param === "draft" || param === "day") return { kind: param };
+  if (param === "find") return { kind: "draft", find: true };
   const course = COURSE.exec(param);
   if (course) {
     const [, number, event, day] = course;
@@ -99,6 +101,9 @@ export const managePath = (host: { id: number; name: string }) =>
 /** The page of one course, club or event, which anyone can read. */
 export const isHostOrEventPath = (pathname: string) =>
   /^\/(courses|clubs|events)\/[^/]+/.test(pathname);
+
+/** Where one starts. */
+export const FIND_PATH = "/?open=find";
 
 /** An event that has no time yet. Someone new can add their courses beside it, so that their classes are in it. */
 export const planPath = (token: string) => `/events/find/${token}`;

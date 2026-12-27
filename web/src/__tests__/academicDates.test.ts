@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { datesFor, stretchesIn } from "../app/utils/academicDates";
+import { datesFor, daysOffIn, stretchesIn } from "../app/utils/academicDates";
 import { daysFrom, fromKey } from "../app/utils/days";
 import type { Course } from "../app/utils/types";
 
@@ -37,4 +37,21 @@ it("joins days in a row, within what is shown", () => {
     { name: "Final exams", from: 3, to: 3 },
     { name: "Reading day", from: 2, to: 2 },
   ]);
+});
+
+it("names the breaks that a series runs into, but not the one it starts in", () => {
+  const off = (days: string[], name: string) =>
+    days.map((day) => ({ day: `2027-${day}`, name, note: null, is_off: true }));
+  const holiday = off(["01-18"], "Martin Luther King Jr. Day");
+  const spring = off(["03-08", "03-09", "03-10"], "Spring Break");
+  const carnival = off(["04-15", "04-16"], "Spring Carnival");
+  const dates = [...holiday, ...DATES, ...spring, ...carnival];
+
+  expect(daysOffIn(["2027-01-18", "2027-01-25", "2027-03-08"], dates)).toBe(
+    "Spring Break, March 8 - 10",
+  );
+  expect(daysOffIn(["2027-03-04", "2027-03-10", "2027-04-15"], dates)).toBe(
+    "Spring Break and Spring Carnival",
+  );
+  expect(daysOffIn(["2027-02-01", "2027-02-10"], dates)).toBeUndefined();
 });

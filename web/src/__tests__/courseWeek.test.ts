@@ -13,6 +13,7 @@ const help = (days: HelpHours["days"], start: string, end: string): HelpHours =>
   end,
   timezone: "America/New_York",
   location: "GHC 4301",
+  dates: days.map((day) => ({ event_id: Number(start.slice(0, 2)), day })),
 });
 
 it("puts help that follows or overlaps together, also after midnight", () => {
@@ -24,9 +25,9 @@ it("puts help that follows or overlaps together, also after midnight", () => {
       help(["MO"], "22:00", "01:00"),
     ]),
   ).toEqual([
-    { day: "SU", start: 1020, end: 1080 },
-    { day: "MO", start: 1020, end: 1200 },
-    { day: "MO", start: 1320, end: 1500 },
+    { day: "SU", start: 1020, end: 1080, date: { event_id: 17, day: "SU" } },
+    { day: "MO", start: 1020, end: 1200, date: { event_id: 17, day: "MO" } },
+    { day: "MO", start: 1320, end: 1500, date: { event_id: 22, day: "MO" } },
   ]);
 });
 

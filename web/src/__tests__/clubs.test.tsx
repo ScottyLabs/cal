@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import ClubsPage from "../app/clubs/page";
-import { findClubs, type Kind, similarTo, toSearchable } from "../app/clubs/search";
+import { findClubs, type Kind, similarTo, suggestClubs, toSearchable } from "../app/clubs/search";
 import { memory } from "../app/hooks/useRemembered";
 import { api } from "../app/utils/api/api";
 import { getSchedule } from "../app/utils/api/schedules";
@@ -201,4 +201,24 @@ describe("ClubsPage", () => {
     expect(await screen.findByText('No clubs match "chess"')).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Add a club" })).toBeInTheDocument();
   });
+});
+
+it("suggests other clubs to everyone, with something coming and of every kind", () => {
+  const next = games.next;
+  const sports = Array.from({ length: 12 }, (_, i) =>
+    club(`Team ${i}`, { tags: ["Club Sports/Recreation"], next }),
+  );
+  const dance = Array.from({ length: 3 }, (_, i) =>
+    club(`Dance ${i}`, { tags: ["Dance-focused"], next }),
+  );
+  const quiet = club("Quiet Club", { tags: ["Music-focused"] });
+  const all = [quiet, ...sports, ...dance];
+  const names = (person: string, from = all) =>
+    suggestClubs(from, person, 6).map((one) => one.name);
+
+  expect(names("a")).toEqual(names("a", [...all].reverse()));
+  expect(names("a")).not.toEqual(names("b"));
+  expect(names("a").filter((name) => name.startsWith("Dance"))).toHaveLength(3);
+  expect(names("a")).not.toContain("Quiet Club");
+  expect(suggestClubs(all, "a", 99)).toHaveLength(all.length);
 });

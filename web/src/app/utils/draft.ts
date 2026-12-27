@@ -59,10 +59,12 @@ export type Draft = {
 };
 
 /** A person is asked by their Andrew ID. */
-export type Cohost = { name: string; agreed?: boolean } & (
-  | { id: number; andrewId?: undefined }
-  | { id?: undefined; andrewId: string }
-);
+export type Cohost = {
+  name: string;
+  agreed?: boolean;
+  /** Off when nobody runs it here, so that nobody can agree. */
+  isManaged?: boolean;
+} & ({ id: number; andrewId?: undefined } | { id?: undefined; andrewId: string });
 
 export type Times = { start: Date; end: Date };
 

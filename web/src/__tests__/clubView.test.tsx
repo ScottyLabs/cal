@@ -206,7 +206,7 @@ describe("the page", () => {
       ]),
     );
     expect(screen.queryByText(/You are free|Overlaps/)).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /Is this your/ })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Is this your club?" })).toBeInTheDocument();
   });
 });
 

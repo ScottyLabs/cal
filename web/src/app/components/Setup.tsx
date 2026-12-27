@@ -1,9 +1,11 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { useAuth } from "~/context/AuthContext";
 import { useCalendar, useOpenHost } from "~/context/CalendarContext";
 import { useGcalEvents } from "~/context/GCalEventsContext";
 import { useSchedule } from "~/context/ScheduleContext";
+import { suggestClubs } from "../clubs/search";
 import { useClubs } from "../hooks/useClubs";
 import { useShowClasses } from "../hooks/useShowClasses";
 import { shortName } from "../utils/api/organizations";
@@ -121,10 +123,14 @@ function ClubRow({ club: { id, name, logo, about, next } }: { club: ClubListing 
 
 function ClubsStep() {
   const { clubs, failed, retry } = useClubs();
+  const { user } = useAuth();
   const { followed } = useSchedule();
   const [query, setQuery] = useState("");
   const all = clubs ?? [];
-  const suggested = all.slice(0, CLUBS_SHOWN);
+  const suggested = useMemo(
+    () => suggestClubs(clubs ?? [], user?.sub ?? "", CLUBS_SHOWN),
+    [clubs, user?.sub],
+  );
   const found = findOrgs(
     all.map(({ id, name, tags, about }) => toOption(id, name, [...tags, about].join(" "))),
     query,

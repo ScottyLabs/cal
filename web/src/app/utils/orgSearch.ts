@@ -46,7 +46,7 @@ function testsFor(word: string) {
 }
 
 /** The best matches first: the start of the number or title, the start of words, inside words, then the description. With a typo, what comes close. */
-export function findOrgs(options: OrgOption[], query: string, limit = RESULTS): OrgOption[] {
+export function findOrgs<T extends OrgOption>(options: T[], query: string, limit = RESULTS): T[] {
   const key = toKey(query).trim();
   if (!key) return [];
   const words = key.split(/ +/).map(testsFor);
@@ -59,7 +59,7 @@ export function findOrgs(options: OrgOption[], query: string, limit = RESULTS): 
     return 4;
   };
 
-  const ranked: OrgOption[][] = [[], [], [], []];
+  const ranked: T[][] = [[], [], [], []];
   for (const option of options) ranked[rank(option)]?.push(option);
   const found = ranked.flat();
   return (found.length > 0 ? found : findClose(options, key)).slice(0, limit);
@@ -82,7 +82,7 @@ function typosIn(word: string, text: string) {
 }
 
 /** "boardgames", and "imperitive". Short words have too many others close to them. */
-function findClose(options: OrgOption[], key: string): OrgOption[] {
+function findClose<T extends OrgOption>(options: T[], key: string): T[] {
   const joined = key.replaceAll(" ", "");
   if (joined.length < 5 || /^\d+$/.test(joined)) return [];
   const words = key.split(/ +/);

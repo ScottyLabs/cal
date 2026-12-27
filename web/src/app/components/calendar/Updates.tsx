@@ -122,6 +122,8 @@ function Said({ change, update: { host, date } }: { change: Change; update: Upda
       );
     case "message":
       return <span className="block">From {change.by}</span>;
+    case "problem":
+      return <span className="block">Someone reported a problem</span>;
   }
 }
 

@@ -1,8 +1,11 @@
-import { dayName, helpKinds, helpOnDays, otherZone } from "../../utils/courseWeek";
+import { Fragment } from "react";
+import { dayName, helpKinds, helpOnDays, openHelp, otherZone } from "../../utils/courseWeek";
 import { formatMinutes } from "../../utils/dateService";
 import { groupBy } from "../../utils/helpers";
 import { placeText } from "../../utils/places";
 import type { HelpHours } from "../../utils/types";
+import OpenLink from "../OpenLink";
+import { nameLink } from "../ui/links";
 import LabeledFact from "./LabeledFact";
 import type { Size } from "./HostWeek";
 
@@ -29,7 +32,18 @@ export default function HelpFacts({ size, help }: { size: Size; help: HelpHours[
           const { start, end } = days[0]!;
           return (
             <p key={`${zone} ${start} ${end}`}>
-              {days.map(({ day }) => dayName(day)).join(" ")}
+              {days.map((hours, i) => (
+                <Fragment key={hours.day}>
+                  {i > 0 && " "}
+                  <OpenLink
+                    to={openHelp(hours)}
+                    aria-label={`${dayName(hours.day)}, ${label}`}
+                    className={nameLink}
+                  >
+                    {dayName(hours.day)}
+                  </OpenLink>
+                </Fragment>
+              ))}
               {size === "page" && ","} {formatMinutes(start, end)}
               {zone && ` ${zone}`}
             </p>

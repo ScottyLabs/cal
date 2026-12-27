@@ -4,7 +4,9 @@ import {
   type Busy,
   type CourseWeek,
   dayName,
+  type HelpOnDay,
   type OnDay,
+  openHelp,
   type Slot,
   timesOf,
   WEEKDAYS,
@@ -15,6 +17,7 @@ import { addDays, dayKey } from "../../utils/days";
 import { inLanes, meet } from "../../utils/lanes";
 import { hostStyle } from "../../utils/orgColors";
 import { haveLectures, sectionName } from "../../utils/sections";
+import OpenLink from "../OpenLink";
 import HostWeek, { BusyTimes, hoursAround, placeAt, type Size } from "./HostWeek";
 
 const WEEKEND = new Set(["SU", "SA"]);
@@ -31,7 +34,7 @@ type Props = {
   isYours: IsYours;
   /** The courses each section overlaps, by its name. */
   overlaps: Map<string, string[]>;
-  help: OnDay[];
+  help: HelpOnDay[];
   /** "OH" */
   helpLabel: string;
   busy: Busy[];
@@ -95,7 +98,7 @@ export default function SectionMap(props: Props) {
         const date = sunday && addDays(sunday, WEEKDAYS.indexOf(day));
         const helpToday = help
           .filter((hours) => hours.day === day)
-          .map(({ start, end }) => ({ start, end: Math.min(end, to * 60) }));
+          .map((hours) => ({ ...hours, end: Math.min(hours.end, to * 60) }));
         return {
           name: dayName(day),
           date,
@@ -124,15 +127,18 @@ export default function SectionMap(props: Props) {
                 ),
               )}
               {helpToday.map((hours) => (
-                <div
+                <OpenLink
                   key={hours.start}
+                  to={openHelp(hours)}
+                  // Its line beside the week leads there too.
                   aria-hidden
+                  tabIndex={-1}
                   title={formatMinutes(hours.start, hours.end)}
                   className="week-help"
                   style={placeAt(hours, from)}
                 >
                   <span>{helpLabel}</span>
-                </div>
+                </OpenLink>
               ))}
             </>
           ),

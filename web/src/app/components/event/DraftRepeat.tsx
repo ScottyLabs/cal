@@ -1,5 +1,7 @@
+import { useCalendar } from "~/context/CalendarContext";
+import { daysOffIn } from "../../utils/academicDates";
 import type { Draft } from "../../utils/draft";
-import { choose, describeRepeat } from "../../utils/recurrence";
+import { choose, datesOf, describeRepeat } from "../../utils/recurrence";
 import RepeatFields from "../RepeatFields";
 import Fact from "../ui/Fact";
 import { quietLink } from "../ui/links";
@@ -17,6 +19,7 @@ type Props = {
 /** Whether it repeats. Every week is one click, and anything else is inside. */
 export default function DraftRepeat({ draft, first, error, line, onChange }: Props) {
   const { repeat, when } = draft;
+  const { academicDates } = useCalendar();
   if (!repeat) {
     return (
       <Fact icon="calendar">
@@ -26,6 +29,7 @@ export default function DraftRepeat({ draft, first, error, line, onChange }: Pro
   }
   if (!when.startDate) return null;
   const isOn = repeat.choice !== "none";
+  const off = daysOffIn(datesOf(repeat, when.startDate), academicDates);
   return (
     <DraftLine
       {...line}
@@ -44,7 +48,27 @@ export default function DraftRepeat({ draft, first, error, line, onChange }: Pro
           </button>
         )
       }
-      notes={!isOn && first.repeat?.choice !== "none" && <p>Later dates will be removed.</p>}
+      notes={
+        <>
+          {!isOn && first.repeat?.choice !== "none" && <p>Later dates will be removed.</p>}
+          {off && (
+            <p className="flex items-start gap-3">
+              <span className="min-w-0 flex-1">
+                {repeat.skipsDaysOff ? "Skips" : "Includes"} {off}
+              </span>
+              <button
+                type="button"
+                className={`${quietLink} flex-shrink-0`}
+                onClick={() =>
+                  onChange({ repeat: { ...repeat, skipsDaysOff: !repeat.skipsDaysOff } })
+                }
+              >
+                {repeat.skipsDaysOff ? "Include" : "Skip"}
+              </button>
+            </p>
+          )}
+        </>
+      }
     >
       <RepeatFields
         repeat={repeat}

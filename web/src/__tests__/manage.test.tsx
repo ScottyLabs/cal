@@ -128,14 +128,23 @@ describe("who may do what", () => {
 });
 
 it("answers another host for this club only", async () => {
-  const gala = { event_id: 8, day: "2027-01-22", title: "Gala", host: "KGB", is_you: false };
+  const gala = {
+    event_id: 8,
+    day: "2027-01-22",
+    title: "Gala",
+    host: "KGB",
+    asked: "Origami Club",
+    is_you: false,
+  };
   const requests = [
     { ...gala, org_id: 4 },
     { ...gala, event_id: 9, title: "Ball", org_id: 5 },
   ];
   vi.mocked(getHostRequests).mockResolvedValue(requests);
   await open({ people: [person(1, "me", "manager", null)] });
-  fireEvent.click(await screen.findByRole("button", { name: "Accept co-hosting Gala" }));
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Accept Origami Club co-hosting Gala" }),
+  );
   expect(acceptHosting).toHaveBeenCalledWith(8);
   expect(screen.queryByText("Ball")).not.toBeInTheDocument();
 });

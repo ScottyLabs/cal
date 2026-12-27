@@ -139,7 +139,10 @@ export function MoreDates({ page }: { page: EventPage }) {
   const [all, setAll] = useState(false);
   const dates = page.next_dates.filter(({ start }) => start !== page.date.start);
   if (dates.length === 0) return null;
-  const shown = dates.slice(0, all ? undefined : FIRST);
+  // Those after the one that is open, and near the end the last ones.
+  const next = dates.findIndex(({ start }) => start > page.date.start);
+  const from = Math.max(0, Math.min(next < 0 ? Infinity : next, dates.length - FIRST));
+  const shown = all ? dates : dates.slice(from, from + FIRST);
   return (
     <Part title="More dates">
       <ul className="flex flex-wrap gap-2">

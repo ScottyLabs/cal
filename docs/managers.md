@@ -4,7 +4,7 @@ Your club is probably on [cmucal.com](https://cmucal.com) already, with its even
 
 ## Get access
 
-1. Sign in with your CMU account and open **Clubs**. Find your club and select **Is this your club?**
+1. Open **Clubs**, find your club and select **Is this your club?** Sign in with your CMU account if you haven't.
 1. Enter your role, such as "President", and send the request. We review each one.
 1. Once you're approved, your page has **Manage** at the top. The club is also first under **Your clubs**, and in the menu under your name.
 
@@ -17,10 +17,10 @@ Can't find your club? Open **Clubs** and select **Add a club** beside the search
 Events that you post on TartanConnect appear automatically within a day. For everything else, choose one:
 
 - **If you keep a Google or Outlook calendar:** select **Manage**, then **Link** beside **Calendars**, and paste its public link. In Google Calendar, first turn on "Make available to public" in the settings of that calendar. Changes sync every few hours, so keep editing the calendar you already have. Only people who are going see a Zoom link in it, and passcodes are left out.
-- **If you don't:** select the empty poster, **New event**, on your page. For a weekly meeting, select **Repeat weekly**. To ask people to sign up, select **Anyone can come** and choose **Sign up here**. You can set a number of spots, with a waitlist after that, and a deadline. You'll see who signed up. The people who run the club take no spot and are not on that list. If you already have a poster, **Upload** shows it on the event and fills in the details from it.
+- **If you don't:** select the empty poster, **New event**, on your page. For a weekly meeting, select **Repeat weekly**. If it runs over a break, select **Skip** to leave those dates out. To ask people to sign up, select **Anyone can come** and choose **Sign up here**. You can set a number of spots, with a waitlist after that, and a deadline. You'll see who signed up. The people who run the club take no spot and are not on that list. If you already have a poster, **Upload** shows it on the event and fills in the details from it.
 - **To hold an event again:** open the last one, select **...** and then **Duplicate**. Everything is copied, and you can change the date before you publish. You'll find it under **Past events** on your page.
 
-To host an event with another club, a course or a person, select the host when you create or edit it, and then **Add co-host**. Once they accept, the event appears on both pages, and both hosts can edit it and see who signed up. If someone invites your club, you'll see it under **Updates** on your calendar and in **Manage**.
+To host an event with another club, a course or a person, select the host when you create or edit it, and then **Add co-host**. Once they accept, the event appears on both pages, and both hosts can edit it and see who signed up. If someone invites your club, you'll see it under **Updates** on your calendar and in **Manage**. If nobody manages the club you invite yet, send them the link to their page. They can accept once they manage it.
 
 Events you publish here are also added to your own calendar. The other people who run your club see them outlined on theirs, and can select **Go** if they'll be there.
 
@@ -28,13 +28,15 @@ Post each event in one place only. If it's on TartanConnect and in a linked cale
 
 ## For courses
 
-Course staff get access the same way, from the page of the course. Then select **Manage** and **Link**, and paste the page that lists your office hours, or the calendar you keep them in. Check the times and import them. When you change the page, CMU Cal updates within a few hours, next semester too if the page says which semester it's for. If it doesn't, link it again each semester. Office hours are left out on days without classes. For a review session or another event, select the empty poster, **New event**, below the week.
+Course staff get access the same way, from the page of the course. Then select **Manage** and **Link**, and paste the page that lists your office hours, or the calendar you keep them in. Check the times and import them. When you change the page, CMU Cal updates within a few hours, next semester too if the page says which semester it's for. If it doesn't, link it again each semester. Office hours are left out on days without classes. For office hours without a page, a review session or another event, select the empty poster, **New event**, below the week. Put who holds the office hours in the name, such as "Office hours - Priya". To change them later, select them on the page of the course.
 
 ## Add other people
 
 Under **People** in **Manage**, add others by their Andrew ID. Someone who **can host** can add and edit events, link calendars and see who signed up. An **admin** can also add people, edit the page and delete it. Courses and clubs from TartanConnect can't be deleted. Select a person's role to change it. Before you graduate, make the next president an admin.
 
 ## Fix something
+
+When someone reports a problem with one of your events, you'll see what they wrote under **Updates**, without their name.
 
 - **An event is canceled:** open it, select **...** and then **Cancel event**. For a weekly event, choose only that date, or that date and all later ones. Anyone going will be notified and see your message.
 - **One date is different:** open that date and select **Edit**. When you save, choose whether to change only that date or all later ones too.

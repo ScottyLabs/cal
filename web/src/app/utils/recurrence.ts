@@ -16,6 +16,8 @@ export type RecurrenceRule = {
   by_day: string[] | null; // "TH", or "2TH" for the second Thursday of a month and "-1TH" for the last
   by_month: number | null;
   by_month_day: number | null;
+  /** It leaves out breaks and holidays, which the API knows. */
+  skips_days_off?: boolean;
 };
 
 /** The day of a month: its number, "the second Thursday" or "the last Thursday". */
@@ -39,6 +41,7 @@ export type Repeat = {
   /** Without an end, as only an imported event can. Any end that is chosen takes its place. */
   goesOn?: boolean;
   count: number;
+  skipsDaysOff?: boolean;
 };
 
 export const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
@@ -183,7 +186,39 @@ export function toRule(repeat: Repeat, startDate: string, timeZone: string): Rec
     by_month: frequency === "YEARLY" ? first.month() + 1 : null,
     by_month_day:
       frequency === "YEARLY" || (frequency === "MONTHLY" && !byDay) ? first.date() : null,
+    // Otherwise the API leaves that as it is.
+    ...(repeat.skipsDaysOff !== undefined && { skips_days_off: repeat.skipsDaysOff }),
   };
+}
+
+/** All of its dates that the API makes, with those that it leaves out. */
+export function datesOf(repeat: Repeat, startDate: string): string[] {
+  const { frequency, interval, days, monthDay } = patternOf(repeat, startDate);
+  if (repeat.choice === "none" || !startDate || !(interval >= 1)) return [];
+  const isCounted = repeat.choice === "custom" && repeat.ends === "after";
+  const until = isCounted || repeat.goesOn ? lastPossibleDay() : untilOf(repeat, startDate);
+  const first = day(startDate);
+  const monday = (date: Dayjs) => date.subtract((date.day() + 6) % 7, "day");
+  const months = (date: Dayjs) => (date.year() - first.year()) * 12 + date.month() - first.month();
+  const nth = weekOfMonth(startDate, monthDay);
+  const isOnDay = (date: Dayjs) =>
+    monthDay === "date"
+      ? date.date() === first.date()
+      : date.day() === first.day() &&
+        (nth < 0 ? isLastOfMonth(iso(date)) : Math.ceil(date.date() / 7) === nth);
+  const fits: Record<Frequency, (date: Dayjs) => boolean> = {
+    DAILY: (date) => date.diff(first, "day") % interval === 0,
+    WEEKLY: (date) =>
+      days.includes(date.day()) && monday(date).diff(monday(first), "week") % interval === 0,
+    MONTHLY: (date) => months(date) % interval === 0 && isOnDay(date),
+    YEARLY: (date) => months(date) % (12 * interval) === 0 && date.date() === first.date(),
+  };
+  const dates: string[] = [];
+  for (let date = first; iso(date) <= until; date = date.add(1, "day")) {
+    if (fits[frequency](date)) dates.push(iso(date));
+    if (isCounted && dates.length === repeat.count) break;
+  }
+  return dates;
 }
 
 const daysOf = (rule: RecurrenceRule) =>
@@ -200,6 +235,7 @@ export function fromRule(rule: RecurrenceRule, startDate: string, timeZone: stri
     until: rule.until ? dayjs(rule.until).tz(timeZone).format("YYYY-MM-DD") : null,
     count: rule.count ?? base.count,
     ...(!rule.until && !rule.count && { goesOn: true }),
+    ...(rule.skips_days_off && { skipsDaysOff: true }),
   };
   const custom = {
     frequency: rule.frequency,
