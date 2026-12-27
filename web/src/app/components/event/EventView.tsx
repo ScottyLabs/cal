@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { type ReactNode, useEffect } from "react";
 import Link from "next/link";
 import { notFound, useRouter } from "next/navigation";
 import { useAuth } from "~/context/AuthContext";
@@ -80,7 +80,7 @@ const Back = ({ className }: { className: string }) => (
   </span>
 );
 
-function PageView({ event }: { event: EventData }) {
+function PageView({ event, children }: { event: EventData; children: ReactNode }) {
   const { session } = event;
   const [day, hours] = timesOf(session);
   const isMobile = useIsMobile();
@@ -101,6 +101,7 @@ function PageView({ event }: { event: EventData }) {
           <div className="h-[90px] max-md:h-5" />
         )}
         <div className="max-w-[460px]">
+          {children}
           <Host event={event} size="page" />
           <h1 className="text-40 font-bold leading-[42px] tracking-tighter narrow [text-wrap:balance] max-xl:text-28 max-xl:leading-8">
             {/* It is on a poster of ours, which is hidden from screen readers. */}
@@ -217,24 +218,20 @@ export default function EventView({ id, day, linkKey, size }: Props) {
   }
 
   const isMoved = day !== undefined && event.session.day !== day;
+  const notes = (isMoved || error) && (
+    <div className="mb-4 pr-8">
+      {isMoved && (
+        <p className="text-muted">This event was moved from {formatLongDay(fromKey(day))}.</p>
+      )}
+      {error && <LoadError onRetry={retry}>Couldn't load some details.</LoadError>}
+    </div>
+  );
+  if (isPage) return <PageView event={event}>{notes}</PageView>;
   return (
     <>
-      {(isMoved || error) && (
-        <div className={`${inset} mb-4 pr-8`}>
-          {isMoved && (
-            <p className="text-muted">This event was moved from {formatLongDay(fromKey(day))}.</p>
-          )}
-          {error && <LoadError onRetry={retry}>Couldn't load some details.</LoadError>}
-        </div>
-      )}
-      {isPage ? (
-        <PageView event={event} />
-      ) : (
-        <>
-          <PanelHead event={event} />
-          <Details event={event} size="panel" />
-        </>
-      )}
+      {notes}
+      <PanelHead event={event} />
+      <Details event={event} size="panel" />
     </>
   );
 }
