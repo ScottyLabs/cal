@@ -21,6 +21,7 @@ from scraper import (
     academic_dates,
     calendars,
     campus,
+    class_days,
     classes,
     course_info,
     course_sites,
@@ -75,6 +76,7 @@ JOBS = {
             Job(name, partial(calendars.read, name), partial(calendars.save, name))
             for name in calendars.CALENDARS
         ),
+        Job("class-days", class_days.read, class_days.save),
         Job("academic-dates", academic_dates.read, academic_dates.save),
         Job("course-sites", course_sites.read, course_sites.save),
         Job("final-exams", final_exams.read, final_exams.save),

@@ -23,6 +23,8 @@ from app.services.db import get_session
 
 # Seconds between two requests to one site, from the end of the first.
 PAUSE = 1
+# What robots.txt asks for.
+PAUSES = {"www.qatar.cmu.edu": 10}
 # Seconds that one job may ask for. What it has by then is kept.
 LIMIT = 20 * 60
 # Halves of a list that were read further apart may not fit together.
@@ -81,13 +83,14 @@ def fetch(url: str, **kwargs) -> requests.Response:
 
 
 def _ask(url: str, **kwargs) -> requests.Response:
-    site = _sites.setdefault(urlsplit(url).netloc, Site())
+    host = urlsplit(url).netloc
+    site = _sites.setdefault(host, Site())
     with site.lock:
         time.sleep(max(0, site.free_at - time.monotonic()))
         try:
             response = session.get(url, timeout=(10, 120), **kwargs)
         finally:
-            site.free_at = time.monotonic() + PAUSE
+            site.free_at = time.monotonic() + PAUSES.get(host, PAUSE)
     response.raise_for_status()
     return response
 

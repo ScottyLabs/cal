@@ -6,6 +6,7 @@ Reads what others list about campus and makes our database say the same. In prod
 | -- | -- | -- |
 | `tartanconnect` | Clubs, campus groups and their events | https://tartanconnect.cmu.edu: the list of groups and the public calendar feed |
 | `classes` | Courses and when their sections meet | The public Schedule of Classes |
+| `class-days` | The first and last day of classes, minis and breaks of each semester | The calendars that the campuses post, see below |
 | `supplemental-instruction`, `tutoring` | Weekly sessions | https://www.cmu.edu/student-success |
 | `university` | Concerts, plays, home games, workshops, and the talks of the departments in `HOSTS` | https://events.cmu.edu |
 | `libraries`, `school-of-art`, `computer-science` | Their events | The iCal feeds in `calendars.py` |
@@ -42,13 +43,26 @@ uv run python -m scraper classes              # change it
 - Descriptions lose the sentences with the link or the password of an online meeting (`clean()` in `text.py`).
 - What a manager edited is left alone.
 - `campus` saves the places first. Then it asks for walks for ten minutes each week, first those we do not have and then the oldest, and saves them in portions: its `read` yields them. The doors that `web/src/app/utils/buildings.ts` lists are found the same way.
-- `final-exams` reads the text of a PDF that people make by hand. It does nothing while the PDF only says when the schedule will be posted, or has a semester that is not in `CALENDARS`. It refuses one of which it cannot read more than 1 in 50 lines, or cannot find the sections of more than 1 in 10. The sections of an exam are in the title of its event, see `schedule_sections.py`.
+- `final-exams` reads the text of a PDF that people make by hand. It does nothing while the PDF only says when the schedule will be posted, or has a semester whose class days are not known. It refuses one of which it cannot read more than 1 in 50 lines, or cannot find the sections of more than 1 in 10. The sections of an exam are in the title of its event, see `schedule_sections.py`.
 
 To add a source, write a file with `read` and `save` and add it to `JOBS`. One with an iCal feed only needs a line in `CALENDARS`. Look at its robots.txt first.
 
-## Once a year
+## When classes meet
 
-`CALENDARS` in `semester.py` has the first and last day of classes and the breaks of each semester. Add the next ones when the HUB publishes them, from the links there. Two months before they run out, `classes` starts to log an error every day.
+`class-days` reads what each campus posts, and `calendars()` in `semester.py` has it for all who need it:
+
+- **Pittsburgh** from the Academic Calendar of https://events.cmu.edu. That has a year only from July or August on, so until then the table "Class Meeting Days" on https://www.cmu.edu/hub/calendar/ counts, which is there a year or two before. Where they differ the calendar is right: in 2026 the Spring Carnival moved, and the table stayed as it was. Both must have as many class days.
+- **Doha and Kigali** from the PDFs that their pages link to. Kigali posts the next year in June. A PDF also says how many Mondays, Tuesdays and so on each mini has, and one that does not add up is refused. Until there are dates, and for all other campuses, those of Pittsburgh count.
+- **Heinz** has no classes on the last day of mini 1 and 3. That is a rule in `class_days.py`, not read. It was so in 2024 and in 2026, but not in 2022.
+
+What cannot be right (a mini of three weeks, a semester that begins two weeks later than the year before) is refused, and what was known before stays. A semester that was read stays when it is no longer posted. Classes follow a changed date within a week.
+
+Someone has to act only when Sentry says one of these:
+
+- "Class days of Spring_28 in Kigali, Rwanda: ...": the dates and the totals in the PDF differ. Expect it for Kigali: it would have refused Spring 2024, 2025 and 2026. For Doha it was one semester in ten, Spring 2024. Look at the PDF, ask the campus if it is not clear, and write the semester into `TYPED_IN` in `semester.py`. It comes before what is read.
+- "The class days are not known: ...": a campus has not posted what it had posted by then in other years, or posts it elsewhere. `classes` says so every day, for Pittsburgh half a year before.
+
+Look once a year, in August, whether the calendar of Heinz College still has no classes on those two Fridays.
 
 ## Rooms
 

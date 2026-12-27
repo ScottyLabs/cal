@@ -7,9 +7,9 @@ import pytest
 from app.models.dates import dates_of
 from app.models.models import Course, Event, GoingDate
 from app.utils.date import DEFAULT_TZ
-from scraper import final_exams, semester
+from scraper import final_exams
 from scraper.final_exams import Exam, parse, room, save
-from scraper.semester import PITTSBURGH
+from scraper.semester import PITTSBURGH, get_academic_calendar
 
 FIXTURES = pathlib.Path(__file__).parent / "fixtures"
 DOHA = "Doha, Qatar"
@@ -22,15 +22,15 @@ def text(name):
 
 
 @pytest.fixture(autouse=True)
-def past_semesters(monkeypatch):
-    calendar = semester.CALENDARS["Fall_26"][PITTSBURGH]
+def past_semesters(class_days):
+    calendar = class_days["Fall_26"][PITTSBURGH]
     for label, last_day in (
         ("Fall_23", date(2023, 12, 8)),
         ("Fall_24", date(2024, 12, 6)),
         ("Spring_26", date(2026, 4, 24)),
     ):
         past = {PITTSBURGH: replace(calendar, last_day=last_day)}
-        monkeypatch.setitem(semester.CALENDARS, label, past)
+        class_days[label] = past
 
 
 def at(*when):
@@ -306,5 +306,5 @@ def test_exams_that_match_no_section_are_left_out(add_course, read, logs):
 
 
 def test_a_semester_has_its_exams_until_two_weeks_after_its_classes():
-    last = semester.CALENDARS["Spring_27"][PITTSBURGH].last_day
+    last = get_academic_calendar("Spring_27").last_day
     assert date(2027, 5, 11) - last < timedelta(days=14)

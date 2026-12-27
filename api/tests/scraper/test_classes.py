@@ -111,7 +111,7 @@ def test_a_semester_that_is_not_posted_yet_is_left_out(posted):
 
 
 def test_it_says_when_the_dates_of_the_next_semester_are_missing():
-    with pytest.raises(RuntimeError, match="add the dates"):
+    with pytest.raises(RuntimeError, match="not known"):
         classes.read(date(2030, 1, 1))
 
 
@@ -171,6 +171,8 @@ def test_a_letter_is_a_recitation_only_next_to_a_lecture_on_its_campus():
     [
         ("Fall_26", PITTSBURGH, {"M": 13, "T": 13, "W": 13, "R": 13, "F": 13}),
         ("Spring_27", PITTSBURGH, {"M": 13, "T": 14, "W": 14, "R": 13, "F": 13}),
+        ("Fall_27", PITTSBURGH, {"M": 13, "T": 13, "W": 13, "R": 13, "F": 13}),
+        ("Spring_28", PITTSBURGH, {"M": 13, "T": 14, "W": 14, "R": 13, "F": 13}),
         ("Fall_26", DOHA, {"U": 13, "M": 13, "T": 14, "W": 13, "R": 13}),
         # The Qatar PDF heads this semester S-14, M-14, but its minis (7+6 each) and its total of 65 give 13.
         ("Spring_27", DOHA, {"U": 13, "M": 13, "T": 13, "W": 13, "R": 13}),

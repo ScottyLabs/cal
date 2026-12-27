@@ -25,7 +25,7 @@ from app.services.save_events import (
 )
 from app.utils.date import DEFAULT_TZ
 from scraper.classes import same_section
-from scraper.semester import CALENDARS, PITTSBURGH, get_academic_calendar
+from scraper.semester import PITTSBURGH, calendars, get_academic_calendar
 from scraper.web import fetch
 
 log = logging.getLogger(__name__)
@@ -239,11 +239,11 @@ def read(program: Program, today: dt.date) -> Schedule | None:
     try:
         schedule = program.parse(fetch(program.url).content)
     except NotPosted:
-        calendars = (campuses[PITTSBURGH] for campuses in CALENDARS.values())
+        semesters = (campuses[PITTSBURGH] for campuses in calendars().values())
         # SASC starts in the second week of classes.
         if any(
             c.first_day + dt.timedelta(weeks=3) <= today <= c.last_day
-            for c in calendars
+            for c in semesters
         ):
             raise
         log.info("%s is not posted yet", program.name)
