@@ -9,7 +9,7 @@ export async function fetchPublic<T>(path: string): Promise<T | undefined> {
   let response: Response;
   try {
     response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}${path}`, {
-      next: { revalidate: 3600 },
+      cache: "no-store",
       signal: AbortSignal.timeout(3000),
     });
   } catch {
