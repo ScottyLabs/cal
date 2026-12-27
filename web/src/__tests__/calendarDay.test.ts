@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { agendaOf } from "~/app/components/calendar/agenda";
-import { fitting, freeOn } from "~/app/components/calendar/free";
+import { fitting, freeOn, wholly } from "~/app/components/calendar/free";
 import { layoutDay } from "~/app/components/calendar/placement";
 import { keyOf, type Session } from "~/app/utils/session";
 
@@ -210,6 +210,9 @@ describe("free time", () => {
       titles([whole, late]),
     );
     expect(titles(fits([whole, before]))).toEqual(titles([before, whole]));
+    // To say how many fit, what overlaps the next class does not count.
+    const all = [...mine, late, whole, help(12, 14)];
+    expect(wholly(fits(all), all)).toEqual([whole]);
   });
 
   test("fits help to drop in to for half an hour, only of what I follow", () => {

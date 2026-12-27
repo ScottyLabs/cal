@@ -6,7 +6,7 @@ from itertools import groupby
 from zoneinfo import ZoneInfo
 
 from flask import Blueprint, abort, g, jsonify
-from sqlalchemy import and_, exists, func, or_, select
+from sqlalchemy import and_, exists, or_, select
 from sqlalchemy.orm import contains_eager, joinedload
 
 from app.api.request import the_same_for_all
@@ -193,21 +193,6 @@ def academic_dates():
             for d in dates.order_by(AcademicDate.day, AcademicDate.name)
         ]
     )
-
-
-@campus_bp.get("/counts")
-@public
-@the_same_for_all(600)
-def counts():
-    """How many courses and clubs there are to look through"""
-    db = g.db
-    courses = (
-        db.query(func.count(Event.org_id.distinct()))
-        .filter(Event.kind == "class", Event.semester == current_semester(db))
-        .scalar()
-    )
-    clubs = db.query(Organization).filter(Organization.type == "CLUB").count()
-    return jsonify({"courses": courses, "clubs": clubs})
 
 
 @campus_bp.get("/clubs")

@@ -6,7 +6,7 @@ Your club is probably on [cmucal.com](https://cmucal.com) already, with its even
 
 1. Sign in with your CMU account and open **Clubs**. Find your club and select **Is this your club?**
 1. Enter your role, such as "President", and send the request. We review each one.
-1. Once you're approved, your page has **Manage** at the top. It is also in the account menu.
+1. Once you're approved, your page has **Manage** at the top. The club is also first under **Your clubs**, and in the menu under your name.
 
 **Manage** opens beside your page. There you can link calendars, add people, and change the description and logo. The page itself shows how many people are going to each event.
 
@@ -20,7 +20,7 @@ Events that you post on TartanConnect appear automatically within a day. For eve
 - **If you don't:** select the empty poster, **New event**, on your page. A weekly meeting is one event with "Repeat weekly". To ask people to sign up, select **No sign-up needed** and choose **Sign up on CMU Cal**. You can set a number of spots, with a waitlist after that, and a deadline. You'll see who signed up. The people who run the club take no spot and are not on that list. If you already have a poster, **Upload poster** shows it on the event and fills in the details from it.
 - **To hold an event again:** open the last one and select **Duplicate**. Everything is copied, and you can change the date before you publish. You'll find it under **Past events** on your page.
 
-To host an event with another club, a course or a person, select **Add co-host** when you create or edit it. Once they accept, the event appears on both pages, and both hosts can edit it and see who signed up. If someone invites your club, you'll see it above your day and in **Manage**.
+To host an event with another club, a course or a person, select **Add co-host** when you create or edit it. Once they accept, the event appears on both pages, and both hosts can edit it and see who signed up. If someone invites your club, you'll see it under **Updates** on your calendar and in **Manage**.
 
 Events you publish here are also added to your own calendar. The other people who run your club see them outlined on theirs, and can select **Go** if they'll be there.
 

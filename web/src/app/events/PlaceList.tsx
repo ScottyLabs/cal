@@ -11,7 +11,7 @@ import { formatStart } from "../utils/calendarUtils";
 import { hostStyle } from "../utils/orgColors";
 import { whereText } from "../utils/places";
 import { endOf, keyOf, startOf, titleOf } from "../utils/session";
-import type { Filter, Listed } from "./days";
+import { eventsOf, type Filter, type Listed } from "./days";
 import { counted, type Group, type Placed } from "./onCampus";
 
 /** "Wiegand Gym, until 9 PM" */
@@ -42,48 +42,54 @@ const Rows = ({ events }: { events: Placed[] }) => (
 const GROUP = "grid grid-cols-[50px_minmax(0,1fr)] border-t border-line py-[5px]";
 
 type Props = {
-  /** "7:10 PM" */
-  time: string;
   groups: Group[];
   inks: ReadonlyMap<string, string>;
   /** What goes on all day or for weeks. */
   allDay: Listed[];
   isToday: boolean;
   filter: Filter;
+  /** What is searched for. */
+  term: string;
   /** The only building that is shown. */
   only?: string;
   onAll: () => void;
-  /** In place of the events: they are loading, or there are none. */
+  /** In place of the events: they are loading, or could not be. */
   children?: ReactNode;
 };
 
 /** What is on at the time of the map, by building. */
 export default function PlaceList(props: Props) {
-  const { time, groups, inks, allDay, isToday, filter, only, onAll, children } = props;
+  const { groups, inks, allDay, isToday, filter, term, only, onAll, children } = props;
   const { isSignedIn } = useAuth();
   usePointing();
   const events = groups.flatMap((group) => group.events);
   const fitting = events.filter(({ overlap }) => !overlap).length;
   // One that overlaps says so itself, and with that filter all of them fit.
-  const saysFit = isSignedIn && filter !== "fits" && events.length > 1;
-  const count = [
-    `${counted(events.length)}${only ? ` in ${only}` : ""}`,
-    saysFit && `${fitting || "none"} ${fitting === 1 ? "fits" : "fit"} your schedule`,
-  ];
+  const saysFit = isSignedIn && filter.whose !== "fits" && events.length > 1;
+  const place = only ? ` in ${only}` : "";
+  const none = `No ${eventsOf(filter)}${place}${term && ` match "${term}"`}`;
 
   return (
     <section aria-label="On the map">
-      <div className="flex items-start gap-2">
-        <h2 className="title mr-auto min-w-0">Happening at {time}</h2>
-        {only && (
-          <Button variant="outline" size="sm" className="-my-1" onClick={onAll}>
-            Show all
-          </Button>
-        )}
-      </div>
       {children ?? (
         <>
-          <p className="mb-4 mt-0.5 text-muted">{count.filter(Boolean).join(", ")}</p>
+          <div className="mb-3.5 flex items-start gap-2">
+            <div className="mr-auto min-w-0">
+              <h2 className="title break-words">
+                {events.length > 0 ? `${counted(events.length)}${place}` : none}
+              </h2>
+              {saysFit && (
+                <p className="mt-[3px] text-muted">
+                  {`${fitting || "None"} ${fitting === 1 ? "fits" : "fit"} your schedule`}
+                </p>
+              )}
+            </div>
+            {only && (
+              <Button variant="outline" size="sm" className="-my-1" onClick={onAll}>
+                Show all
+              </Button>
+            )}
+          </div>
           <ul>
             {groups.map(({ building, apart, events: own }) => {
               const ink = building && inks.get(building);

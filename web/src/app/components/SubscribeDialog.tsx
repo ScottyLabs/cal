@@ -10,9 +10,9 @@ const apps = (feed: string) => {
   const webcal = feed.replace(/^https?:/, "webcal:");
   const outlook = new URLSearchParams({ url: feed, name: "CMU Cal" });
   return {
-    "Google Calendar": `https://calendar.google.com/calendar/render?cid=${encodeURIComponent(webcal)}`,
     "Apple Calendar": webcal,
     Outlook: `https://outlook.office.com/calendar/0/addfromweb?${outlook.toString()}`,
+    "Google Calendar": `https://calendar.google.com/calendar/render?cid=${encodeURIComponent(webcal)}`,
   };
 };
 

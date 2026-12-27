@@ -25,7 +25,7 @@ export default function ViewChoice() {
       options={VIEWS}
       value={current}
       onChange={show}
-      className="ml-5 mr-auto gap-4 text-14 max-md:ml-3 max-md:gap-3 max-md:pr-2 max-md:text-15"
+      className="ml-5 mr-auto gap-4 pr-3 text-14 max-md:ml-3 max-md:gap-3 max-md:pr-2 max-md:text-15"
     />
   );
 }

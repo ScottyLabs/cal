@@ -20,9 +20,6 @@ export const getFreeTimes = async (orgId: number, start: string, minutes: number
   return times ? { ...times, host: orgId, start } : undefined;
 };
 
-/** How many courses and clubs there are to look through. */
-export const getCounts = () => apiGet<{ courses: number; clubs: number }>("/counts");
-
 /** What its page says about it. Empty is none. */
 export const updateOrganization = (
   orgId: number,

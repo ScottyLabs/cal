@@ -218,7 +218,9 @@
     @apply flex-col gap-[1vh];
   }
 
+  /* Above the buildings, which would cover it here. */
   .focus-time {
+    bottom: calc(var(--tall) + 4vh);
     font-size: 45vw;
   }
 

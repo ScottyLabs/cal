@@ -170,6 +170,8 @@ afterEach(() => {
 const start = async () => {
   show();
   await heading("Add your courses");
+  // Its effects come a moment after its heading, and nobody is faster than that.
+  await act(async () => {});
 };
 const add = async (number: string) => {
   fireEvent.change(screen.getByRole("combobox"), { target: { value: number } });
@@ -184,7 +186,7 @@ const elsewhere = () => {
 };
 const isQuiet = async () => {
   const { unmount } = elsewhere();
-  await screen.findByRole("button", { name: "Schedule: Spring 2027" });
+  await screen.findByRole("button", { name: /^Account, .*Spring 2027$/ });
   await isOver();
   unmount();
 };
@@ -266,7 +268,7 @@ it("goes on where it was after a reload, and ends with a welcome that is there o
   again.unmount();
 
   show();
-  await screen.findByRole("button", { name: "Schedule: Spring 2027" });
+  await screen.findByRole("button", { name: /^Account, .*Spring 2027$/ });
   await isOver();
 });
 

@@ -1,9 +1,10 @@
 import Link from "next/link";
-import { useOpen } from "../../hooks/useOpen";
 import { PhoneAccount } from "../frame/Account";
+import HostEventButton from "../HostEventButton";
 import GlobalSearch from "../search/GlobalSearch";
 import Button, { buttonClass } from "../ui/Button";
 import Icon from "../ui/Icon";
+import { quietLink } from "../ui/links";
 
 export type View = "day" | "week" | "month";
 const NAMES = { day: "Day", week: "Week", month: "Month" };
@@ -20,6 +21,8 @@ type Props = {
   onView: (view: View) => void;
   onStep: (direction: 1 | -1) => void;
   onToday: () => void;
+  /** Opens the day with what changed, when something did and no day is there. */
+  onUpdates?: () => void;
 };
 
 function Title({ title: [name, rest] }: Pick<Props, "title">) {
@@ -52,18 +55,21 @@ export function Arrows({ view, onStep }: Pick<Props, "view" | "onStep">) {
 
 /** What the calendar shows, and the ways to another time. */
 export default function CalendarBar(props: Props) {
-  const { title, view, views, isToday, onView, onStep, onToday } = props;
-  const { show } = useOpen();
+  const { title, view, views, isToday, onView, onStep, onToday, onUpdates } = props;
   return (
     <div className="calendar-bar">
       <h1 aria-live="polite" className="title mr-auto truncate">
         <Title title={title} />
       </h1>
-      {view === "week" && (
-        <Link href="/focus" className={`${CONTROL} if-roomy`}>
-          Focus
-        </Link>
+      {/* The first, so that nothing beside it moves when it comes. */}
+      {onUpdates && (
+        <Button variant="quiet" size="sm" onClick={onUpdates}>
+          Updates
+        </Button>
       )}
+      <Link href="/focus" className={CONTROL}>
+        Focus
+      </Link>
       <span className="relative flex-shrink-0">
         <select
           aria-label="View"
@@ -87,50 +93,51 @@ export default function CalendarBar(props: Props) {
         Today
       </Button>
       <Arrows view={view} onStep={onStep} />
-      <Button
-        variant="primary"
-        aria-label="Host an event"
-        className="ml-2"
-        onClick={() => show({ kind: "draft" })}
-      >
-        <span className="if-roomy">Host an event</span>
-        <Icon name="plus" className="if-tight" />
-      </Button>
+      <HostEventButton />
     </div>
   );
 }
 
 /** The same on a phone, where the title is the way to the month and back. */
-export function PhoneBar({ title, view, isToday, onView, onStep, onToday }: Props) {
-  const { show } = useOpen();
+export function PhoneBar(props: Props) {
+  const { title, view, isToday, onView, onStep, onToday, onUpdates } = props;
   return (
-    <div className="flex h-14 flex-shrink-0 items-center gap-1 pl-[18px] pr-2">
-      <h1 aria-live="polite" className="mr-auto min-w-0">
+    <>
+      <div className="flex h-14 flex-shrink-0 items-center gap-1 pl-[18px] pr-2">
+        <h1 aria-live="polite" className="mr-auto min-w-0">
+          <button
+            type="button"
+            aria-label={`${title.join(" ")}, show ${view === "month" ? "the day" : "the month"}`}
+            className="title block max-w-full truncate !leading-[44px]"
+            onClick={() => onView(view === "month" ? "day" : "month")}
+          >
+            <Title title={title} />
+          </button>
+        </h1>
+        {!isToday && (
+          <Button variant="quiet" size="sm" onClick={onToday}>
+            Today
+          </Button>
+        )}
+        {isToday && view === "day" && (
+          <Link href="/focus" className={CONTROL}>
+            Focus
+          </Link>
+        )}
+        {view === "month" && <Arrows view={view} onStep={onStep} />}
+        <GlobalSearch />
+        <HostEventButton />
+        <PhoneAccount />
+      </div>
+      {onUpdates && (
         <button
           type="button"
-          aria-label={`${title.join(" ")}, show ${view === "month" ? "the day" : "the month"}`}
-          className="title block max-w-full truncate !leading-[44px]"
-          onClick={() => onView(view === "month" ? "day" : "month")}
+          className={`${quietLink} mb-3 ml-[18px] self-start`}
+          onClick={onUpdates}
         >
-          <Title title={title} />
+          Updates
         </button>
-      </h1>
-      {!isToday && (
-        <Button variant="quiet" size="sm" onClick={onToday}>
-          Today
-        </Button>
       )}
-      {view === "month" && <Arrows view={view} onStep={onStep} />}
-      <GlobalSearch />
-      <Button
-        variant="quiet"
-        size="icon"
-        aria-label="Host an event"
-        onClick={() => show({ kind: "draft" })}
-      >
-        <Icon name="plus" size={19} />
-      </Button>
-      <PhoneAccount />
-    </div>
+    </>
   );
 }

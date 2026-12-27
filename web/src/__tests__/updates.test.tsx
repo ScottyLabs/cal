@@ -79,16 +79,45 @@ it("draws the day only once it is known what is above it", async () => {
 });
 
 it.each([
-  [900, 1],
-  // The day is beside it, which has them.
-  [1440, 0],
-])("has them above the week where there is no day beside it, %i wide", async (width, count) => {
+  ["a week without a day beside it", 900, "/", [moved], 1],
+  ["a month on a phone", 390, "/?view=month", [moved], 1],
+  ["nothing that changed", 900, "/", [], 0],
+  ["the day beside it, which has them", 1440, "/", [moved], 0],
+  ["the day itself", 900, "/?view=day", [moved], 0],
+])("has the word for them in the bar with %s", async (_, width, path, updates, count) => {
   vi.stubGlobal("innerWidth", width);
-  answer(moved);
+  window.history.replaceState(null, "", path);
+  answer(...updates);
   render(<Calendar />, { wrapper: Providers });
-  await screen.findByRole("button", { name: "Next week" });
+  await screen.findAllByRole("button", { name: /^Next/ });
   await act(async () => {});
-  expect(screen.queryAllByRole("heading", { name: "Updates" })).toHaveLength(count);
+  const words = screen.queryAllByRole("button", { name: "Updates" });
+  expect(words).toHaveLength(count);
+  words.forEach((word) => fireEvent.click(word));
+  if (count) expect(window.location.search).toBe(width < 768 ? "?view=day" : "?open=day");
+});
+
+it("has what waits for an answer first, and three until more are asked for", async () => {
+  const date = moved.date!;
+  const event = (id: number): Update => ({ ...moved, ids: [id], date: { ...date, event_id: id } });
+  answer(event(11), event(12), event(13), asked);
+  document.elementFromPoint = () => null;
+  show();
+  expect((await rows()).map((row) => /KGB|Dumplings/.exec(row.textContent)![0])).toEqual([
+    "KGB",
+    "Dumplings",
+    "Dumplings",
+  ]);
+  fireEvent.click(screen.getByRole("button", { name: "1 more" }));
+  expect(await rows()).toHaveLength(4);
+});
+
+it("is only on the calendar", async () => {
+  window.history.replaceState(null, "", "/courses");
+  answer(moved);
+  show();
+  expect(await screen.findByRole("heading", { name: "Today" })).toBeInTheDocument();
+  expect(screen.queryByText("Updates")).not.toBeInTheDocument();
 });
 
 it("still has the day when they could not be loaded", async () => {
@@ -116,7 +145,7 @@ it("has seen what was on the screen for a moment, and nothing under something el
   const all = await rows();
   await act(() => vi.advanceTimersByTimeAsync(5000));
   expect(seeUpdates).not.toHaveBeenCalled();
-  inView.mockImplementation(() => within(all[1]!).getByRole("link"));
+  inView.mockImplementation(() => within(all[2]!).getByRole("link"));
   await act(() => vi.advanceTimersByTimeAsync(3000));
   expect(vi.mocked(seeUpdates).mock.calls).toEqual([[[3], AT]]);
   expect(await rows()).toHaveLength(3);

@@ -37,7 +37,8 @@ function renderMenu() {
   );
 }
 
-const trigger = (name: string) => screen.findByRole("button", { name: `Schedule: ${name}` });
+const trigger = (name: string) =>
+  screen.findByRole("button", { name: `Account, Test User, ${name}` });
 
 async function choose(from: string, item: string) {
   fireEvent.click(await trigger(from));
@@ -55,7 +56,7 @@ it("has nothing to choose in the first semester", async () => {
   semesters = [{ id: 2, name: "Spring 2027" }];
   renderMenu();
   fireEvent.click(await trigger("Spring 2027"));
-  expect(await screen.findAllByRole("menuitem")).toHaveLength(2);
+  expect((await screen.findAllByRole("menuitem"))[0]).toHaveTextContent("Share your week");
 });
 
 it("puts the schedule in another calendar app, until the link is turned off", async () => {
@@ -66,7 +67,7 @@ it("puts the schedule in another calendar app, until the link is turned off", as
   renderMenu();
   // Whichever is shown, other apps get the newest.
   await choose("Spring 2027", "Fall 2026");
-  await choose("Fall 2026", "Add to another calendar");
+  await choose("Fall 2026", "Apple, Outlook and others");
 
   const feed = `${API_BASE_URL}/feeds/abc.ics`;
   const google = await screen.findByRole("link", { name: "Google Calendar" });

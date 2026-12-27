@@ -136,12 +136,12 @@ const key = (name: string, times = 1) => {
 it("opens at now, with what is on by building", async () => {
   open();
   await loaded();
-  expect(screen.getByText("7:10")).toBeInTheDocument();
-  expect(screen.getByText("PM, Friday, January 22")).toBeInTheDocument();
+  expect(screen.getByText("7:10")).toHaveTextContent("7:10 PM");
+  expect(screen.getByText("Friday, January 22")).toBeInTheDocument();
   expect(says()).toBe("7:10 PM, 5 events");
   expect(lit()).toEqual(["CUC", "GHC", "TEP"]);
-  expect(within(list()).getByRole("heading", { name: "Happening at 7:10 PM" })).toBeInTheDocument();
-  expect(within(list()).getByText("5 events, 5 fit your schedule")).toBeInTheDocument();
+  expect(within(list()).getByRole("heading", { name: "5 events" })).toBeInTheDocument();
+  expect(within(list()).getByText("5 fit your schedule")).toBeInTheDocument();
   expect(buildings()).toEqual([
     ["CUC", "Swing danceWiegand Gym, until 9 PM", "Board gamesUntil 10 PM"],
     ["TEP", "Venture nightSimmons Auditorium, until 8:30 PM"],
@@ -179,7 +179,7 @@ it("lights buildings up and lets them go dark, each in its own ink", async () =>
   expect(["CUC", "GHC", "TEP"].map(ink)).toEqual(before);
   key("PageUp", 2);
   expect(lit()).toEqual([]);
-  expect(within(list()).getByText("No events at 10 PM")).toBeInTheDocument();
+  expect(within(list()).getByRole("heading", { name: "No events" })).toBeInTheDocument();
   key("End");
   expect(says()).toBe("11:50 PM, no events");
   key("Home");
@@ -223,7 +223,7 @@ it("keeps the day and the time in the address, and opens there", async () => {
   open("/events?view=map&day=2027-01-22&time=20:00");
   await screen.findByRole("link", { name: /Movie/ });
   expect(says()).toBe("8 PM, 5 events");
-  expect(screen.getByText("PM, Friday, January 22")).toBeInTheDocument();
+  expect(screen.getByText("Friday, January 22")).toBeInTheDocument();
 });
 
 it("goes to another day at the same time", async () => {
@@ -231,7 +231,7 @@ it("goes to another day at the same time", async () => {
   open();
   await loaded();
   fireEvent.click(screen.getByRole("button", { name: "Next day" }));
-  expect(await screen.findByText("PM, Saturday, January 23")).toBeInTheDocument();
+  expect(await screen.findByText("Saturday, January 23")).toBeInTheDocument();
   expect(says()).toBe("7:10 PM, 1 event");
   expect(lit()).toEqual(["TCS"]);
   // It is not today there.
@@ -252,7 +252,7 @@ it("shows only the building that is tapped, until it is tapped again", async () 
   expect(shape("TEP")).not.toHaveClass("opacity-25");
 
   key("PageUp", 2);
-  expect(within(list()).getByText("No events in TEP at 9:10 PM")).toBeInTheDocument();
+  expect(within(list()).getByText("No events in TEP")).toBeInTheDocument();
   key("PageDown", 2);
   fireEvent.click(shape("TEP"));
   expect(buildings()).toHaveLength(4);
@@ -285,7 +285,7 @@ it("says what fits the schedule, and what overlaps it", async () => {
   open();
   expect(await loaded()).toHaveTextContent("Overlaps 15-122");
   // Office hours are open for hours, to come and go.
-  expect(within(list()).getByText("5 events, 1 fits your schedule")).toBeInTheDocument();
+  expect(within(list()).getByText("1 fits your schedule")).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Fits your schedule" }));
   await waitFor(() => expect(lit()).toEqual(["GHC"]));
   expect(within(list()).getByText("1 event")).toBeInTheDocument();
@@ -302,6 +302,10 @@ it("has the search and the filters of the list", async () => {
     target: { value: "venture" },
   });
   await waitFor(() => expect(lit()).toEqual(["TEP"]));
+  fireEvent.click(screen.getByRole("button", { name: "Free food" }));
+  expect(
+    await screen.findByRole("heading", { name: 'No free food events match "venture"' }),
+  ).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Your clubs" }));
   expect(await screen.findByText("Follow clubs to see their events here.")).toBeInTheDocument();
 });
@@ -310,12 +314,12 @@ it("goes between the list and the map, and Back undoes it", async () => {
   open("/events");
   await screen.findAllByRole("link", { name: /Swing dance/ });
   expect(screen.queryByRole("slider")).not.toBeInTheDocument();
-  expect(screen.getByRole("region", { name: "Day" })).toBeInTheDocument();
+  expect(screen.getByRole("region", { name: "Your day" })).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Map" }));
   expect(screen.getByRole("button", { name: "Map" })).toHaveAttribute("aria-pressed", "true");
   await waitFor(() => expect(says()).toBe("7:10 PM, 5 events"));
   // What is on takes the place of the day.
-  expect(screen.queryByRole("region", { name: "Day" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("region", { name: "Your day" })).not.toBeInTheDocument();
   expect(list()).toBeInTheDocument();
 
   key("ArrowRight");

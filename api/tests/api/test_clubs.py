@@ -40,14 +40,6 @@ def hold(db, event_factory, occurrence_factory):
     return add
 
 
-def test_counts_are_of_clubs_and_of_courses_with_classes(client, club):
-    club("Chess")
-    club("15-122 Principles", type="COURSE")
-    club("Dining", type="GROUP")
-    counts = client.get("/api/counts").get_json()
-    assert counts == {"courses": 0, "clubs": 1}
-
-
 @pytest.fixture
 def directory(client):
     def get():

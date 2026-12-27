@@ -45,6 +45,8 @@ type Props = Omit<ComponentProps<"li">, "title"> & {
   fill?: string;
   /** What it leads to is open, or pointed at. */
   isOpen?: boolean;
+  /** Time with nothing in it. */
+  isFree?: boolean;
   /** In a list divided by lines, where it is as wide as the text around it. */
   isFlush?: boolean;
   /** The lines under the title. */
@@ -53,9 +55,11 @@ type Props = Omit<ComponentProps<"li">, "title"> & {
 
 /** One thing in a list. */
 export default function Row(props: Props) {
-  const { when, mark, title, to, end, below, fill, isOpen, isFlush, children, ...item } = props;
+  const { when, mark, title, to, end, below, fill, isOpen, isFree, isFlush, children, ...item } =
+    props;
   let look = `text-muted ${isOpen ? "bg-fill" : to ? "hover:bg-fill" : ""}`;
   if (fill) look = "host-tint";
+  if (isFree) look += " outline-dashed outline-1 -outline-offset-1 outline-line-strong";
   if (isFlush) look = `text-muted ${to ? "hover:text-ink" : ""}`;
   return (
     <li {...item} className="flex">

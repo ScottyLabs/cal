@@ -12,6 +12,10 @@ const PARAM = "open";
 /** How many times something was opened since the panel was closed, kept with each entry of the history. */
 const depth = () => Number((window.history.state as { depth?: number } | null)?.depth ?? 0);
 
+let opener: HTMLElement | null = null;
+/** Where the keyboard was when the first thing was opened. That can be gone by the time the panel is there. */
+export const openedFrom = () => opener;
+
 function urlWith(param: string | null) {
   const url = new URL(window.location.href);
   if (param) url.searchParams.set(PARAM, param);
@@ -45,6 +49,7 @@ export function useOpen() {
         if (current === wanted) return;
         // After an address that had something open there is no step without it to go back to.
         const steps = depth() === 0 && current !== null ? 0 : depth() + 1;
+        if (current === null) opener = document.activeElement as HTMLElement | null;
         travel(() => window.history.pushState({ depth: steps }, "", urlWith(wanted)));
       };
       if (next.kind === "draft") go();

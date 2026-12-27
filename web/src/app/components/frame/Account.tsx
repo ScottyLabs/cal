@@ -1,62 +1,51 @@
 "use client";
 
 import { createContext, type ReactNode, useCallback, useContext, useState } from "react";
-import { Menu, MenuButton } from "@headlessui/react";
+import { MenuButton } from "@headlessui/react";
 import { useAuth } from "~/context/AuthContext";
-import { useDraft } from "~/context/DraftContext";
 import { useIsMobile } from "../../hooks/useIsMobile";
 import { useResource } from "../../hooks/useResource";
-import { getMyOrganizations, shortName } from "../../utils/api/organizations";
+import { getMyOrganizations } from "../../utils/api/organizations";
 import { getMyEmails } from "../../utils/api/users";
-import { managePath } from "../../utils/open";
-import { MenuItems } from "../ui/Menu";
+import type { Org } from "../../utils/types";
+import { buttonClass } from "../ui/Button";
+import Icon from "../ui/Icon";
 import { useConnectGoogle } from "../useConnectGoogle";
-import { type Schedules, useSchedules } from "../useSchedules";
-import UserMenu, { type Managed } from "../UserMenu";
+import { useSchedules } from "../useSchedules";
+import UserMenu from "../UserMenu";
 
 type AccountContextType = {
-  schedules: Schedules;
+  schedules: ReturnType<typeof useSchedules>;
   google: ReturnType<typeof useConnectGoogle>;
-  /** What they can manage. */
-  managed: Managed[];
-  /** Whether CMU Cal sends emails, so that there is something to choose. */
+  managed: Org[];
+  /** It is not known yet what they manage. */
+  isWaiting: boolean;
   hasEmail: boolean;
   /** After what they can manage changed. */
   reload: () => void;
 };
 
-/** Their courses and clubs, and for site admins who asks to manage one and what people sent. */
-async function loadManaged(who: string): Promise<Managed[]> {
-  const pages = (await getMyOrganizations()).map((host) => ({
-    label: `Manage ${shortName(host.name)}`,
-    href: managePath(host),
-  }));
-  return who === "admin" ? [...pages, { label: "Requests and feedback", href: "/manager" }] : pages;
-}
-
-const NONE: Managed[] = [];
+const NONE: Org[] = [];
 
 const isEmailOn = async () => (await getMyEmails()).is_on;
 
 /** Null for someone who is not signed in. */
 const AccountContext = createContext<AccountContextType | null>(null);
 
-/** The person's schedules and settings, whose menus are in other places on a phone. Their dialogs are here. */
+/** The person's schedules and settings, whose menu is in another place on a phone. Their dialogs are here. */
 export function AccountProvider({ children }: { children: ReactNode }) {
-  const { dbUser } = useAuth();
   const schedules = useSchedules();
   const google = useConnectGoogle();
   const { data: hasEmail = false } = useResource(isEmailOn, "");
   const [version, setVersion] = useState(0);
-  const { data: managed = NONE } = useResource(
-    loadManaged,
-    dbUser?.is_site_admin ? "admin" : "",
-    version,
-  );
+  const { data: managed, error } = useResource(getMyOrganizations, "", version);
   const reload = useCallback(() => setVersion((n) => n + 1), []);
+  const isWaiting = !managed && !error;
 
   return (
-    <AccountContext.Provider value={{ schedules, google, managed, hasEmail, reload }}>
+    <AccountContext.Provider
+      value={{ schedules, google, managed: managed ?? NONE, isWaiting, hasEmail, reload }}
+    >
       {children}
       {schedules.dialog}
       {google.modals}
@@ -70,30 +59,31 @@ export const useAccountReload = () => useContext(AccountContext)?.reload ?? noth
 
 export const useSubscribe = () => useContext(AccountContext)?.schedules.subscribe ?? nothing;
 
-/** At the bottom of the sidebar. */
+/** The courses and clubs that the person helps to run. */
+export function useManaged() {
+  const { managed = NONE, isWaiting = false } = useContext(AccountContext) ?? {};
+  return { managed, isWaiting };
+}
+
+/** At the foot of the sidebar: who is signed in and the semester that is shown, which open the menu. */
 export function Account() {
   const account = useContext(AccountContext);
-  const { start } = useDraft();
-  if (!account) return null;
-  const { schedules, google, managed, hasEmail } = account;
+  const { user } = useAuth();
+  if (!account || !user) return null;
+  const { term } = account.schedules;
+  const name = user.name || user.email;
   return (
-    <div className="mt-auto flex items-center justify-between gap-3 pb-1.5 pt-5 text-12 text-faint">
-      {schedules.term && (
-        <Menu>
-          <MenuButton
-            aria-label={`Schedule: ${schedules.term}`}
-            className="min-w-0 truncate rounded hover:text-ink"
-          >
-            {schedules.term}
-          </MenuButton>
-          <MenuItems align="start">
-            <div className="w-56">{schedules.items}</div>
-          </MenuItems>
-        </Menu>
-      )}
-      <span className="ml-auto flex">
-        <UserMenu managed={managed} onHost={() => start()} hasEmail={hasEmail} google={google} />
-      </span>
+    <div className="flex-shrink-0 border-t border-line-strong pt-1.5">
+      <UserMenu {...account} to="top start">
+        <MenuButton
+          aria-label={["Account", name, term].filter(Boolean).join(", ")}
+          className="-mx-1.5 flex h-9 w-[calc(100%+12px)] items-center gap-2 rounded-control px-1.5 text-left hover:bg-fill data-[open]:bg-fill"
+        >
+          <span className="min-w-0 flex-1 truncate font-semibold">{name}</span>
+          <span className="flex-shrink-0 text-12 text-muted">{term}</span>
+          <Icon name="more" className="text-muted" />
+        </MenuButton>
+      </UserMenu>
     </div>
   );
 }
@@ -101,17 +91,13 @@ export function Account() {
 /** For the end of the title row of a page. Shows nothing beside a sidebar, which has the same. */
 export function PhoneAccount() {
   const account = useContext(AccountContext);
-  const { start } = useDraft();
   const isMobile = useIsMobile();
   if (!account || !isMobile) return null;
-  const { schedules, google, managed, hasEmail } = account;
   return (
-    <UserMenu
-      managed={managed}
-      onHost={() => start()}
-      hasEmail={hasEmail}
-      google={google}
-      schedules={schedules.items}
-    />
+    <UserMenu {...account}>
+      <MenuButton aria-label="Account" className={buttonClass({ variant: "quiet", size: "icon" })}>
+        <Icon name="people" size={19} />
+      </MenuButton>
+    </UserMenu>
   );
 }

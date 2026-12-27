@@ -1,7 +1,7 @@
 "use client";
 
 import { type ReactNode, useEffect, useRef } from "react";
-import { useOpen } from "../../hooks/useOpen";
+import { openedFrom, useOpen } from "../../hooks/useOpen";
 import Button from "../ui/Button";
 import Icon from "../ui/Icon";
 
@@ -12,18 +12,14 @@ export default function Panel({ label, children }: Props) {
   const { close } = useOpen();
   const panel = useRef<HTMLElement>(null);
 
-  const openedFrom = useRef<HTMLElement | null>(null);
-
   // The keyboard goes where the eye goes, and back when it closes.
   useEffect(() => {
-    const active = document.activeElement as HTMLElement | null;
     // Something to write in has it already.
-    if (!panel.current?.contains(active)) {
-      openedFrom.current = active;
+    if (!panel.current?.contains(document.activeElement)) {
       panel.current?.focus({ preventScroll: true });
     }
     return () => {
-      const opener = openedFrom.current;
+      const opener = openedFrom();
       // Someone who has gone on to something else stays there.
       const isLost = !document.activeElement || document.activeElement === document.body;
       if (!isLost || !opener) return;

@@ -232,7 +232,6 @@ export function useConnectGoogle() {
         {body}
       </Modal>
     ),
-    loading: connection === "loading",
     isConnected: connection === "connected",
     label:
       connection === "none"

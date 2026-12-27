@@ -92,14 +92,13 @@ export default function Calendar() {
   const { followed, courses, loading: isStarting } = useSchedule();
   const { step: setupStep, go: setUp } = useSetup();
   const { updates } = useUpdates();
-  const { open, close } = useOpen();
+  const { open, show, close } = useOpen();
   const isPhone = useIsMobile();
   const hasPanel = useHasPanel();
   const [chosen, setView] = useView();
   const view = isPhone && chosen === "week" ? "day" : chosen;
   // Without a panel to say what is on, the day itself does.
   const isList = view === "day" && !hasPanel;
-  const hasUpdatesAbove = !isList && !hasPanel;
   const direction = useDirection(inView);
   const isFilling = useIsFilling();
 
@@ -167,9 +166,6 @@ export default function Calendar() {
         <LoadError onRetry={retry}>Couldn't load your calendar.</LoadError>
       </div>
     );
-  } else if (hasUpdatesAbove && !updates) {
-    // Nothing moves once it is drawn.
-    body = null;
   } else if (view === "month") {
     body = <MonthGrid days={days} month={day.getMonth()} sessions={shown} onDay={openDay} />;
   } else if (isList) {
@@ -240,6 +236,11 @@ export default function Calendar() {
         onView={setView}
         onStep={step(view)}
         onToday={() => goTo(campusNow())}
+        onUpdates={
+          !isList && !hasPanel && updates?.length
+            ? () => (isPhone ? setView("day") : show({ kind: "day" }))
+            : undefined
+        }
       />
       {isList && (
         <WeekStrip
@@ -250,7 +251,6 @@ export default function Calendar() {
           onWeek={step("week")}
         />
       )}
-      {hasUpdatesAbove && <Updates isAcross />}
       {isList && nothing}
       <div className="relative min-h-0 flex-1 touch-pan-y" {...swipe}>
         {body}

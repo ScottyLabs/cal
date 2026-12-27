@@ -5,13 +5,14 @@ import "~/styles/calendar.css";
 import { useNow } from "../../hooks/useNow";
 import { useWalks } from "../../hooks/useWalks";
 import { CAMPUS_TIME } from "../../utils/clock";
-import { formatBlockHours, formatLength } from "../../utils/calendarUtils";
+import { formatBlockHours, formatLength, formatStart } from "../../utils/calendarUtils";
 import { dayKey, timeOn } from "../../utils/days";
-import { keyOf, type Session } from "../../utils/session";
+import { keyOf, saidYes, type Session } from "../../utils/session";
 import OpenLink from "../OpenLink";
+import Row from "../ui/Row";
 import { agendaOf, type Entry } from "./agenda";
 import DayRow, { timeOf } from "./DayRow";
-import type { Free } from "./free";
+import { DAY, fitting, type Free, wholly } from "./free";
 import { fullName } from "./names";
 import { useZone } from "./useZone";
 
@@ -40,16 +41,49 @@ function FreeRow({ day, free: { start, end } }: { day: Date; free: Free }) {
   );
 }
 
-/** A day in order of time, with a red line at now. */
-export default function DayList({ day, sessions }: { day: Date; sessions: Session[] }) {
+type FreeProps = {
+  day: Date;
+  free: Free;
+  sessions: Session[];
+  /** Nothing else is on that day. */ isAll: boolean;
+};
+
+/** The same where no week is beside the list, with how many events fit. */
+function OwnFreeRow({ day, free, sessions, isAll }: FreeProps) {
   const { followed } = useSchedule();
+  const count = wholly(fitting(sessions, day, free, followed), sessions).length;
+  let title = `Free until ${formatStart(timeOn(day, free.end))}`;
+  if (free.end === DAY.end) title = "Free for the rest of the day";
+  if (isAll && free.start === DAY.start && free.end === DAY.end) title = "Free all day";
+  return (
+    <Row
+      isFree
+      when={title === "Free all day" ? "" : formatStart(timeOn(day, free.start))}
+      title={title}
+      to={{ kind: "free", day: dayKey(day), ...free }}
+    >
+      {count > 0 && (count === 1 ? "1 event fits" : `${count} events fit`)}
+    </Row>
+  );
+}
+
+type Props = {
+  day: Date;
+  sessions: Session[];
+  /** Only what the person goes to and their free time, beside a list of all that is on. */
+  isOwn?: boolean;
+};
+
+/** A day in order of time, with a red line at now. */
+export default function DayList({ day, sessions, isOwn = false }: Props) {
+  const { followed, courses } = useSchedule();
   const now = useNow();
   const walks = useWalks(sessions.some(({ going }) => going));
-  const { isToday, allDay, underWay, coming, next } = agendaOf(sessions, day, {
-    now,
-    followed,
-    walks,
-  });
+  const { isToday, allDay, underWay, coming, next } = agendaOf(
+    isOwn ? sessions.filter(saidYes) : sessions,
+    day,
+    { now, followed, walks },
+  );
   const listed = [...underWay, ...coming].flatMap((entry) =>
     entry.kind === "session" ? entry.sessions : [],
   );
@@ -57,8 +91,15 @@ export default function DayList({ day, sessions }: { day: Date; sessions: Sessio
   usePointing();
 
   const toRow = (entry: Entry, i: number, list: Entry[]) => {
-    if (entry.kind === "free")
-      return <FreeRow key={`free/${entry.start}`} day={day} free={entry} />;
+    if (entry.kind === "free") {
+      const { start, end } = entry;
+      const free = { day, free: { start, end } };
+      if (!isOwn) return <FreeRow key={`free/${start}`} {...free} />;
+      // Without their classes nobody knows when they are free.
+      if (courses.length === 0) return null;
+      const isAll = list.length + underWay.length === 1;
+      return <OwnFreeRow key={`free/${start}`} {...free} sessions={sessions} isAll={isAll} />;
+    }
     const before = list.slice(0, i).findLast(({ kind }) => kind === "session");
     const { far } = entry;
     return (
@@ -81,7 +122,7 @@ export default function DayList({ day, sessions }: { day: Date; sessions: Sessio
   const isSomething = coming.some(({ kind }) => kind === "session");
   return (
     <>
-      {allDay.length + underWay.length === 0 && !isSomething && (
+      {allDay.length + underWay.length === 0 && !isSomething && !isOwn && (
         <p className="text-14 leading-5 text-muted">No events</p>
       )}
       <ul className="space-y-[3px]">
@@ -94,7 +135,7 @@ export default function DayList({ day, sessions }: { day: Date; sessions: Sessio
           />
         ))}
         {underWay.map(toRow)}
-        {isToday && isSomething && (
+        {isToday && isSomething && !isOwn && (
           <li className="!my-2 flex items-center gap-2 text-12 font-semibold leading-[14px] text-now after:h-[1.5px] after:flex-1 after:bg-now">
             {next && next.minutes <= SOON
               ? `${fullName([next.session])} in ${formatLength(next.minutes)}`

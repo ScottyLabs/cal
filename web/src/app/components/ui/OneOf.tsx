@@ -2,7 +2,8 @@ type Props<T extends string> = {
   label: string;
   /** What each is called. */
   options: Record<T, string>;
-  value: T;
+  /** None is chosen when left out. */
+  value?: T;
   onChange: (value: T) => void;
   className?: string;
 };

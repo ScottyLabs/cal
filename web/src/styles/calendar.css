@@ -218,8 +218,8 @@ button.academic-date:hover {
   @apply hidden;
 }
 
-/* A tablet, with the sidebar on one side and what is open on the other. */
-@container calendar (max-width: 480px) {
+/* The narrowest there is beside the sidebar, or between that and the day. */
+@container calendar (max-width: 600px) {
   .calendar-bar .if-roomy {
     @apply hidden;
   }

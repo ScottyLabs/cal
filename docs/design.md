@@ -26,7 +26,7 @@ The same four everywhere: the week, the day, a course page, the phone.
 | Filled | in your week, also in every list, where "Going" at its end takes it out again. Only on the wall of events, where a poster has its own colors, it is the word "Going" |
 | Outlined | open to you |
 | Bracket at the side of the day | drop in at any point, such as office hours. Label it with the course number and "OH" |
-| Hatched | your free time. Clicking it lists everything that fits |
+| Hatched | your free time. Clicking it lists everything that fits. Beside the list of events it has words in it, so there it is an outline of dashes |
 
 - **Go** fills an outline in. That is the one moment that gets an animation of its own. When setup is finished, the whole week fills in the same way, once, in the order of its days, beside "Welcome to CMU Cal".
 - Selected is the full color. What does not matter right now fades, it does not disappear.
@@ -91,19 +91,24 @@ Your own week can be a poster too (`/week`), to save and share: your name, which
 
 And your day (`/focus`), for a screen beside your work. What you go to stands on the horizon as its building, as wide as it is long. The sun is over the time it is, as high as it is over Pittsburgh at that moment. At night it is the moon in its phase, and each star is an event that is still on. Every day of the week has its own inks. It is quiet until ten minutes before you have to be somewhere. Then the color of that course or club opens from its building and fills the screen. The buildings are in `skyline/buildings.ts`: the ones people know from outside have a drawing of their own.
 
-And so can campus (`/screen`), for a television in a hallway: what is on now and next, and a map with those buildings lit. Its sizes are shares of its width, to be read from across the room.
+And so can campus (`/screen`), for a television in a hallway: what is on now and next, and a map with those buildings lit. **Full screen** on the map of Events opens it. Its sizes are shares of its width, to be read from across the room.
 
-Campus at any hour is the second view of Events (`/events?view=map`). The time is the largest thing on it, and dragging along the day, drawn as bars, lights up buildings as things start and lets them go dark as they end. The eight buildings with the most on that day have an ink of their own (`INKS` in `utils/orgColors.ts`), any other that is lit is black, and the list beside the map has their codes in the same inks.
+Campus at any hour is the second view of Events (`/events?view=map`). The time is the largest thing on it, with the day under it, and dragging along the day, drawn as bars, lights up buildings as things start and lets them go dark as they end. The eight buildings with the most on that day have an ink of their own (`INKS` in `utils/orgColors.ts`), any other that is lit is black. The list beside the map is headed by how many events are on, and has their codes in the same inks. Below 1000px it is under the map.
 
 An event that has no time yet has its days drawn as ink: the more people are free, the deeper, and only the times with everyone are solid. The best times are a list to look at, where only what is missing is said, and one button chooses. It is the navy of the map. What someone marks as busy is gray, darker than the classes that were there already.
 
 ## Layout
 
 - **Computer:** sidebar, main sheet, side panel. The sheets touch, with a thin line between them. Opening something fills the side panel, and the calendar stays in view.
+- **The sidebar** has the four places, then your courses and clubs, which scroll, then who you are. Clubs that you manage come first. Nothing in it is a number that does not help to choose.
+- **One menu** has all that is about the person: under their name at the foot of the sidebar, and at the top right on a phone. Its groups are the semesters, your week, what you manage, settings, and leaving. What belongs to a page is on that page and not in the menu.
+- **What fills the screen is opened from what it enlarges**: Focus from the bar of the calendar, on a phone from today, and the screen for a hallway from the map.
+- **Beside all events is your own day**: only what you go to, and how many events fit between. It is the day at the top of the list, and follows as you scroll. Without courses it asks for them, because then nobody knows when you are free.
+- Filters that answer two questions, whose and what kind, stand 30px apart. One of each can be on, and pressing it again turns it off.
 - **Tablet, below 1100px:** the page gets all the room beside the sidebar. What is opened lies over it, and a day is a list like on a phone.
 - **Phone:** one day as a list in order of time, with the week above it. Tabs at the bottom. Opening something covers the screen.
 - **Times are those of campus**, for everyone. A class at 9 AM is at 9 AM also for someone who is home over break, and today is the day it is in Pittsburgh. Someone whose own clock is another one reads "Pittsburgh time" once beside a list, and "EST" in the corner of the week and after the time of an event. In Doha and Kigali it is their clock.
-- **Updates** are above the day, or above the week or month where no day is beside it, and only when there are some: what changed for the person. Each stays through the day that they saw it, and when it is about that day or the next, until that is over. A row is like one of the day, in the same columns, with its date in place of the time. Then the host, the title and what changed, the old time crossed out and the new one beside it. "Moved" and "Canceled" are red, nothing else is. A request has its two answers right there. There is no bell, no number and no list of old ones.
+- **Updates** are above the day on the calendar, and only when there are some: what changed for the person. A request comes first. There are three at most, then "2 more". A week or month without a day beside it has the word "Updates" in its bar, which opens the day with them. Each stays through the day that they saw it, and when it is about that day or the next, until that is over. A row is like one of the day, in the same columns, with its date in place of the time. Then the host, the title and what changed, the old time crossed out and the new one beside it. "Moved" and "Canceled" are red, nothing else is. A request has its two answers right there. There is no bell, no number and no list of old ones.
 - What the university says about a day, such as a break or a deadline, is plain text under its date. A thin line shows how long a break goes on. It is not an event: no color, no box, nothing to go to.
 - What is on its way has quiet gray shapes where it will be, and only when that takes a moment. Nothing moves once it is drawn.
 - **A day is its number, then its weekday**: beside it where there is room, under it where there is not. "22 Fri", never "Fri 22". In a list of dates it stands in the column of the time, with the month under it when that is another one, and once for several rows of one day.
@@ -183,7 +188,9 @@ Colors, sizes and corners are Tailwind classes. The config replaces the defaults
 
 - `ui/Button`: `primary` for the one main action, `outline` or `neutral` for the others, `quiet` in a bar, `chip` for a value in a form, `host` when it is on. `buttonClass()` makes a link look the same. `ui/links`: `quietLink` by itself, `textLink` in a sentence, `nameLink` for a name in black.
 - `GoButton`: going to an event. `FollowButton`: following a host. `YesOrNo`: the answer to a request. `event/WhichDates`: one date or all later ones.
-- `ui/Row`: one thing in a list, and `Rows` for a list with lines (`isFlush`). `calendar/SessionRow` is a row of something at a time: filled, on the calendar when pointed at, with "Go". `calendar/DayRow` is that with its time, for a day.
+- `HostEventButton`: "Host an event" in the bar of the calendar and of the events. It is black, unless something with a main action is open beside it.
+- `UserMenu`: the one menu, from `MenuGroup` and `MenuItem` of `ui/Menu`. The `note` of an item says how it is now.
+- `ui/Row`: one thing in a list, and `Rows` for a list with lines (`isFlush`). `calendar/SessionRow` is a row of something at a time: filled, on the calendar when pointed at, with "Go". `calendar/DayRow` is that with its time, for a day, and `calendar/DayList` a whole one: everything on campus, or with `isOwn` only what the person goes to.
 - `calendar/DayNumber`: `DayNumber` alone, `DayOfWeek` with its weekday, `DateMark` for the `when` of a row.
 - `ui/Field`, `ui/Menu`, `ui/Switch`, `Modal`, `FormModal`: forms, menus and dialogs. On a phone a dialog comes up from the bottom.
 - `ui/States`: `Empty`, `LoadError`, `Skeleton`. `useToast()` is only for what the screen does not already show, such as an undo.
@@ -191,7 +198,7 @@ Colors, sizes and corners are Tailwind classes. The config replaces the defaults
 - `ui/PanelBody`: what a panel holds, with a `PanelFooter` that stays in sight.
 - `event/Poster`, `courses/CourseWeek`, `host/HostWeek`, `place/CampusMap`, `plan/FreeHours`: the five things we draw. A building on the map is lit in the color of what is in it.
 - `host/HostPosters`: what a course or club holds next, as posters, with the empty one for its people.
-- `list/ListPage`: the title, search and filters of a list. `frame/Panel`: what is open beside the calendar.
+- `list/ListPage`: the title, search and filters of a list. `list/Filters` is one group of filters, and `FilterRow` holds several. `frame/Panel`: what is open beside the calendar.
 - `manage/ManagePanel`: what the people of a course or club can change, beside its page.
 - `utils/clock.ts`: the clock of campus. `campusNow()` and `onCampus(instant)` instead of `new Date()`, `useNow()` and `useToday()` for what is on the screen for long, and `ui/CampusTime` beside a list.
 - `OpenLink` and `useOpen()`: opens a course, club or event beside what the person is doing.

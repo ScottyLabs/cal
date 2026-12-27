@@ -1,5 +1,5 @@
 import { campusNow } from "../utils/clock";
-import { dayKey, fromKey, isThisWeek } from "../utils/days";
+import { addDays, dayKey, fromKey, isThisWeek } from "../utils/days";
 import { matches } from "../utils/event";
 import { groupBy } from "../utils/helpers";
 import {
@@ -17,7 +17,7 @@ import {
 /** How many days load at a time. */
 export const DAYS = 28;
 
-/** What people look for, and the topics that are it. */
+/** The topics that are each of `WHAT`. */
 const KINDS = {
   food: ["Free Food"],
   career: [
@@ -31,31 +31,33 @@ const KINDS = {
   sports: ["Sports", "Sports and Recreation", "Fitness", "Outdoors"],
 };
 
-/** For everyone, also without signing in. */
-export const KIND_FILTERS = {
-  "": "All",
-  food: "Free food",
-  career: "Career",
-  arts: "Arts",
-  sports: "Sports",
-};
-export const FILTERS = {
-  "": "All",
-  courses: "Your courses",
-  clubs: "Your clubs",
-  fits: "Fits your schedule",
-  food: "Free food",
-  career: "Career",
-  arts: "Arts",
-  sports: "Sports",
-};
-export type Filter = keyof typeof FILTERS;
+/** What people look for, for everyone. */
+export const WHAT = { food: "Free food", career: "Career", arts: "Arts", sports: "Sports" };
+/** What it has to do with the person. */
+export const WHOSE = { courses: "Your courses", clubs: "Your clubs", fits: "Fits your schedule" };
+/** One of each, or none. */
+export type Filter = { whose?: keyof typeof WHOSE; what?: keyof typeof WHAT };
+export const ALL: Filter = {};
 
-/** '"Free food" events', to say what there is none of. */
-export const eventsOf = (filter: Filter) => (filter ? `"${FILTERS[filter]}" events` : "events");
+const FROM = {
+  courses: " from your courses",
+  clubs: " from your clubs",
+  fits: " that fit your schedule",
+};
 
-const isKind = ({ topics = [] }: Session, filter: Filter) =>
-  !(filter in KINDS) || KINDS[filter as keyof typeof KINDS].some((topic) => topics.includes(topic));
+/** "free food events that fit your schedule", to say what there is none of. */
+export const eventsOf = ({ whose, what }: Filter) =>
+  `${what ? `${WHAT[what].toLowerCase()} ` : ""}events${whose ? FROM[whose] : ""}`;
+
+/** The days that the list loads together with this one. */
+export function partOf(day: string, today: Date) {
+  const away = Math.round((fromKey(day).getTime() - fromKey(dayKey(today)).getTime()) / 86_400_000);
+  const first = Math.floor(away / DAYS) * DAYS;
+  return [dayKey(addDays(today, first)), dayKey(addDays(today, first + DAYS))] as const;
+}
+
+const isKind = ({ topics = [] }: Session, what: Filter["what"]) =>
+  !what || KINDS[what].some((topic) => topics.includes(topic));
 
 export type Listed = {
   session: Session;
@@ -95,27 +97,28 @@ const titleKey = ({ host_id, title }: Session) => `${host_id}/${title}`;
 
 /** What the search and the filter leave of everything on campus, and of the office hours of the person's courses. */
 export function listed(sessions: Session[], { term, filter, followed }: Wanted): Listed[] {
+  const { whose, what } = filter;
   const going = sessions.filter((session) => session.going);
   const isListed = (session: Session) => {
     const isTheirs = isFollowed(session, followed);
     const isHelp = session.kind === "help";
     if ((session.kind !== "event" && !isHelp) || session.canceled) return false;
-    if (!isKind(session, filter)) return false;
+    if (!isKind(session, what)) return false;
     // A course that is only open beside the list brings its office hours too.
     if (isHelp && !isTheirs && !saidYes(session)) return false;
-    if (filter === "courses" && !isHelp) return false;
-    if (filter === "clubs" && (isHelp || !isTheirs)) return false;
+    if (whose === "courses" && !isHelp) return false;
+    if (whose === "clubs" && (isHelp || !isTheirs)) return false;
     return matches(session, term);
   };
   return sessions
     .filter(isListed)
     .map((session): Listed => ({ session, overlap: overlapOf(session, going) }))
-    .filter(({ overlap }) => filter !== "fits" || !overlap);
+    .filter(({ overlap }) => whose !== "fits" || !overlap);
 }
 
 /** What is still to come, by the day it starts. What began on an earlier day and goes on is said once, apart from the days. */
 export function toDays(sessions: Session[], { from, shown, ...wanted }: Options) {
-  const { filter } = wanted;
+  const { whose } = wanted.filter;
   const now = campusNow();
   const today = dayKey(now);
   const isFirst = dayKey(from) === today;
@@ -142,7 +145,7 @@ export function toDays(sessions: Session[], { from, shown, ...wanted }: Options)
     const help = groupBy(
       entries.filter(({ session }) => session.kind === "help").map(({ session }) => session),
       // Asked for on their own, each has its row.
-      (session) => (filter === "courses" ? keyOf(session) : String(belongsTo(session))),
+      (session) => (whose === "courses" ? keyOf(session) : String(belongsTo(session))),
     ).map((ofCourse) => ({
       session: ofCourse.find((session) => session.going) ?? ofCourse[0]!,
       more: ofCourse.length - 1,
