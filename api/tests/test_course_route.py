@@ -4,7 +4,6 @@ import pytest
 from sqlalchemy.orm import Session
 
 from app.models.models import Course
-from app.models.schedule_sections import SOC_SOURCE_URL
 from app.utils.date import DEFAULT_TZ
 
 SOON = datetime.now(timezone.utc) + timedelta(days=30)
@@ -30,7 +29,7 @@ def add_course(
             title=title,
             semester=semester,
             start_datetime=event.pop("start_datetime", FIRST_DAY),
-            source_url=None if title == "Office hours" else SOC_SOURCE_URL,
+            kind="event" if title == "Office hours" else "class",
             **event,
         )
         recurrence_rule_factory(event_id=event.id, until=until, by_day=by_day)
@@ -167,7 +166,7 @@ def test_a_course_says_when_there_is_help_in_a_normal_week(
     hold(course, "Review session", monday, [1])
     hold(course, "Old office hours", monday, range(-5, -1))
     hold(course, "Lab open", monday, range(6), is_all_day=True)
-    hold(course, "15122 A", monday, range(6), source_url=SOC_SOURCE_URL)
+    hold(course, "15122 A", monday, range(6), kind="class")
 
     help = client.get("/api/courses/15122").get_json()["help"]
 

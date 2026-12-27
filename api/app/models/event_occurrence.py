@@ -22,7 +22,6 @@ from app.models.models import (
     UserSavedEvent,
 )
 from app.models.recurrence_rule import get_rrule_from_db_rule
-from app.models.schedule_sections import CLASS_SOURCES
 
 # How far ahead the dates of a repeating event are stored.
 HORIZON = timedelta(days=180)
@@ -149,7 +148,7 @@ def _follow_people(
             != (date_.start_datetime, date_.location)
         )
         # Those who go to one week of another section still have their own.
-        if event.source_url not in CLASS_SOURCES:
+        if not event.is_class:
             for date_ in pairs.gone:
                 if date_.end_datetime > now:
                     on_day = {

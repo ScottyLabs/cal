@@ -4,7 +4,7 @@ import re
 from datetime import date, datetime, timedelta, timezone
 
 from flask import Blueprint, abort, g, jsonify, request
-from sqlalchemy import func, or_, select
+from sqlalchemy import func, select
 
 from app.api.request import body, day_arg
 from app.models.cancellation import remember_canceled
@@ -14,7 +14,6 @@ from app.models.going import how_events_repeat, load_answers
 from app.models.hosts import SECOND, held_by, second_to_dict, with_second
 from app.models.models import (
     Admin,
-    CalendarSource,
     Event,
     EventOccurrence,
     Organization,
@@ -130,14 +129,13 @@ def get_summary(org_id: int):
         )
         .join(EventOccurrence.event)
         .join(Organization, Organization.id == EventOccurrence.org_id)
-        .outerjoin(CalendarSource, Event.calendar_source_id == CalendarSource.id)
         .outerjoin(RecurrenceRule, RecurrenceRule.event_id == Event.id)
     )
     rows = (
         with_second(dates)
         .filter(
             held_by([org_id], EventOccurrence.event_id),
-            or_(Event.calendar_source_id.is_(None), CalendarSource.active),
+            Event.is_switched_on,
             listed_for(current_user()),
             EventOccurrence.end_datetime >= now - RECENT,
         )

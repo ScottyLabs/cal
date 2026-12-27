@@ -15,7 +15,6 @@ from app.models.models import (
     Organization,
     UserSavedEvent,
 )
-from app.models.schedule_sections import SOC_SOURCE_URL
 from app.utils.date import DEFAULT_TZ
 
 from ..conftest import ALICE, BOB, CAROL, SITE_ADMIN
@@ -272,11 +271,11 @@ def test_a_series_cannot_be_moved_to_long_ago(hosted, edit):
 
 def test_an_edit_cannot_write_what_an_import_does(edit, hosted, db):
     event_id = hosted()
-    changes = {"ical_uid": "x", "source_url": SOC_SOURCE_URL}
+    changes = {"ical_uid": "x", "source_url": "https://x.test", "kind": "class"}
     assert edit(event_id, title="Chess", **changes).status_code == 200
     db.expire_all()
     event = db.get(Event, event_id)
-    assert (event.ical_uid, event.source_url) == (None, None)
+    assert (event.ical_uid, event.source_url, event.kind) == (None, None, "event")
 
 
 # --- Guest lists ---

@@ -7,7 +7,6 @@ import pytest
 
 from app.models.models import Category, Event, Schedule, ScheduleOrg
 from app.models.schedule import this_semester
-from app.models.schedule_sections import SOC_SOURCE_URL
 
 from ..conftest import ALICE, BOB
 
@@ -32,7 +31,7 @@ def add_course(
             location=location,
             semester=semester,
             start_datetime=start,
-            source_url=SOC_SOURCE_URL,
+            kind="class",
         )
         recurrence_rule_factory(
             event_id=event.id, by_day=["TU"], until=NOW + timedelta(weeks=weeks)

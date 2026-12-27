@@ -6,7 +6,6 @@ from zoneinfo import ZoneInfo
 import pytest
 
 from app.api.campus import EVENTS_PER_DAY, FULL_WEEK
-from app.models.schedule_sections import SOC_SOURCE_URL
 from tests.api.conftest import ALICE
 
 CAMPUS = ZoneInfo("America/New_York")
@@ -130,7 +129,7 @@ def test_the_calendar_of_anyone(client, add, org_factory):
     course = org_factory(name="15-122 Principles", type="COURSE")
     person = org_factory(name="person 9", type="PERSON")
     add("Tomorrow", 1)
-    add("15122 A", 1, org=course, source_url=SOC_SOURCE_URL)
+    add("15122 A", 1, org=course, kind="class")
     add("My party", 1, org=person)
     add("Next week", 8)
     days = {"start": TODAY.isoformat(), "end": (TODAY + timedelta(days=7)).isoformat()}
@@ -162,7 +161,7 @@ def test_a_screen_gets_what_is_on_now_and_next(client, db, add, org_factory):
     person = org_factory(name="person 9", type="PERSON")
     add("Tomorrow", 1)
     add("Office Hours", 1, hour=9, org=course)
-    add("15122 A", 1, org=course, source_url=SOC_SOURCE_URL)
+    add("15122 A", 1, org=course, kind="class")
     add("My party", 1, org=person)
     add("All day", 1, is_all_day=True)
     add("In two weeks", 14)

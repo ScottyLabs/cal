@@ -3,7 +3,6 @@
 from datetime import date, datetime, timezone
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import or_
 from sqlalchemy.orm import Session, contains_eager
 from sqlalchemy.orm.attributes import set_committed_value
 
@@ -18,7 +17,6 @@ from app.models.going import (
 )
 from app.models.hosts import hosts_of
 from app.models.models import (
-    CalendarSource,
     Event,
     EventOccurrence,
     Organization,
@@ -82,10 +80,9 @@ def all_dates(db: Session, event: Event) -> list[EventOccurrence]:
     dates = (
         db.query(EventOccurrence)
         .join(EventOccurrence.event)
-        .outerjoin(CalendarSource, Event.calendar_source_id == CalendarSource.id)
         .filter(
             Event.id.in_([event.id] if stands_alone(event) else same_title(event)),
-            or_(Event.calendar_source_id.is_(None), CalendarSource.active),
+            Event.is_switched_on,
         )
         .options(contains_eager(EventOccurrence.event))
         .order_by(EventOccurrence.start_datetime, EventOccurrence.id)

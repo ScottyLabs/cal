@@ -44,7 +44,6 @@ from app.models.recurrence_rule import (
     recurrence_rule_to_dict,
     save_recurrence_rule,
 )
-from app.models.schedule_sections import CLASS_SOURCES
 from app.services.email import is_on
 from app.services.event_emails import (
     day_key,
@@ -557,7 +556,7 @@ def find_edited(db, event_id: int, lock: bool = False) -> Event:
         abort(404, "Event not found")
     if not can_edit_event(db, event):
         abort(403)
-    if event.source_url in CLASS_SOURCES:
+    if event.is_class:
         abort(
             400,
             "Classes come from the Schedule of Classes, and final exams from the university",
@@ -602,7 +601,7 @@ def find_shown(db, event_id: int) -> Event | None:
             joinedload(Event.calendar_source).load_only(CalendarSource.active),
         ],
     )
-    if event and event.calendar_source and not event.calendar_source.active:
+    if event and not event.is_switched_on:
         abort(404, "Event not found")
     return event
 
@@ -618,7 +617,7 @@ def get_event_page(event_id: int):
             db, [event_id], None
         )
         return jsonify(canceled) if canceled else abort(404, "Event not found")
-    if event.source_url in CLASS_SOURCES:
+    if event.is_class:
         return jsonify({"class_of": event.org.name.split(" ")[0]})
     dates = all_dates(db, event)
     shown = find_date(event, day)

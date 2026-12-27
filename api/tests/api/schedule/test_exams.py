@@ -6,7 +6,6 @@ import pytest
 from icalendar import Calendar
 
 from app.models.models import Course, Event, GoingDate, Schedule, ScheduleOrg
-from app.models.schedule_sections import EXAMS_URL
 
 from ..conftest import ALICE, SITE_ADMIN
 from .conftest import DOHA, NOW, PITTSBURGH
@@ -27,7 +26,7 @@ def add_exam(db, event_factory):
             semester=semester,
             start_datetime=start,
             end_datetime=start + timedelta(hours=3),
-            source_url=EXAMS_URL,
+            kind="exam",
         )
         db.commit()
         return event

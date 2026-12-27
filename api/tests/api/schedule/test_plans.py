@@ -17,7 +17,6 @@ from app.models.models import (
     UserSavedEvent,
 )
 from app.models.schedule import this_semester
-from app.models.schedule_sections import SOC_SOURCE_URL
 
 from ..conftest import ALICE, BOB
 from .test_hosting import TODAY, api, at, host, student
@@ -82,7 +81,7 @@ def lecture(db, alice, add_course, event_factory, occurrence_factory):
         title="15122 A",
         semester=this_semester(),
         location="Pittsburgh, Pennsylvania",
-        source_url=SOC_SOURCE_URL,
+        kind="class",
         start_datetime=at(DAY, 10),
         end_datetime=at(DAY, 10, 50),
     )

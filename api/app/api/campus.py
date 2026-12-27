@@ -15,7 +15,6 @@ from app.models.going import how_events_repeat
 from app.models.hosts import HELD, SECOND, held_by, one_is, second_to_dict, with_second
 from app.models.models import (
     AcademicDate,
-    CalendarSource,
     Course,
     Event,
     EventOccurrence,
@@ -24,10 +23,7 @@ from app.models.models import (
 )
 from app.models.picture import picture_path
 from app.models.schedule_sections import (
-    CLASS_SOURCES,
     DAYS,
-    IS_CLASS,
-    SOC_SOURCE_URL,
     class_events,
     current_semester,
     exam_sections,
@@ -50,11 +46,6 @@ EVENTS_PER_DAY = 6
 NEXT_EVENTS = 80
 # Enough to see that hours are weekly in the last week of a semester.
 RECENT_HELP = timedelta(weeks=5)
-
-
-def switched_on():
-    """Not from a linked calendar that was switched off."""
-    return or_(Event.calendar_source_id.is_(None), CalendarSource.active)
 
 
 @campus_bp.get("/events/campus")
@@ -88,13 +79,12 @@ def campus_week():
         )
         .join(Event, EventOccurrence.event_id == Event.id)
         .join(Organization, EventOccurrence.org_id == Organization.id)
-        .outerjoin(CalendarSource, Event.calendar_source_id == CalendarSource.id)
     )
     occurrences = (
         with_second(dates)
         .filter(
             one_is("CLUB", "GROUP"),
-            switched_on(),
+            Event.is_switched_on,
             listed_for(),
             EventOccurrence.end_datetime > now,
             EventOccurrence.start_datetime >= midnight,
@@ -157,14 +147,13 @@ def next_events():
         )
         .join(Event, EventOccurrence.event_id == Event.id)
         .join(Organization, EventOccurrence.org_id == Organization.id)
-        .outerjoin(CalendarSource, Event.calendar_source_id == CalendarSource.id)
     )
     occurrences = (
         with_second(dates)
         .filter(
             one_is("CLUB", "GROUP", "COURSE", "DEPARTMENT"),
-            ~IS_CLASS,
-            switched_on(),
+            ~Event.is_class,
+            Event.is_switched_on,
             listed_for(),
             ~EventOccurrence.is_all_day,
             EventOccurrence.end_datetime > now,
@@ -214,9 +203,7 @@ def counts():
     db = g.db
     courses = (
         db.query(func.count(Event.org_id.distinct()))
-        .filter(
-            Event.source_url == SOC_SOURCE_URL, Event.semester == current_semester(db)
-        )
+        .filter(Event.kind == "class", Event.semester == current_semester(db))
         .scalar()
     )
     clubs = db.query(Organization).filter(Organization.type == "CLUB").count()
@@ -249,11 +236,10 @@ def clubs():
         .join(EventOccurrence.event)
         .join(HELD, HELD.c.event_id == Event.id)
         .join(Organization, Organization.id == HELD.c.org_id)
-        .outerjoin(CalendarSource, Event.calendar_source_id == CalendarSource.id)
         .outerjoin(RecurrenceRule, RecurrenceRule.event_id == Event.id)
         .filter(
             Organization.type == "CLUB",
-            switched_on(),
+            Event.is_switched_on,
             listed_for(),
             # On now counts, but not something that has been going on for weeks.
             EventOccurrence.start_datetime >= today,
@@ -353,7 +339,7 @@ def courses():
         )
         .join(Event, Event.org_id == Course.org_id)
         .outerjoin(Event.recurrence_rules)
-        .filter(Event.source_url == SOC_SOURCE_URL, Event.semester == semester)
+        .filter(Event.kind == "class", Event.semester == semester)
         .order_by(Course.course_number, Event.start_datetime, Event.id)
     )
     campuses = {}
@@ -404,7 +390,6 @@ def _find_help(db, course: Course) -> list[dict]:
         )
         .join(EventOccurrence.event)
         .join(Organization, EventOccurrence.org_id == Organization.id)
-        .outerjoin(CalendarSource, Event.calendar_source_id == CalendarSource.id)
         .filter(
             # Without this, every date on campus is read.
             held_by(
@@ -417,7 +402,7 @@ def _find_help(db, course: Course) -> list[dict]:
                 EventOccurrence.event_id,
             ),
             or_(
-                and_(held_by([course.org_id]), ~IS_CLASS),
+                and_(held_by([course.org_id]), ~Event.is_class),
                 and_(
                     Organization.type == "DEPARTMENT",
                     EventOccurrence.title.regexp_match(
@@ -425,7 +410,7 @@ def _find_help(db, course: Course) -> list[dict]:
                     ),
                 ),
             ),
-            switched_on(),
+            Event.is_switched_on,
             listed_for(),
             EventOccurrence.is_all_day.is_(False),
             EventOccurrence.start_datetime >= now - RECENT_HELP,
@@ -467,7 +452,7 @@ def course(number: str):
     if not course:
         abort(404, "Course not found")
 
-    found = split_exams(class_events(db, [course.org_id], CLASS_SOURCES))
+    found = split_exams(class_events(db, [course.org_id], ("class", "exam")))
     events, exams = (by_org[course.org_id] for by_org in found)
     terms = group_sections(events, course.untimed)
     current = {

@@ -20,7 +20,6 @@ from app.models.going import (
 )
 from app.models.hosts import SECOND, Second, one_is, second_to_dict, with_second
 from app.models.models import (
-    CalendarSource,
     Event,
     EventOccurrence,
     Organization,
@@ -30,7 +29,6 @@ from app.models.models import (
 from app.models.picture import picture_path
 from app.models.schedule import current_schedule, find_schedule
 from app.models.schedule_sections import (
-    CLASS_SOURCES,
     schedule_sections,
     section_of,
 )
@@ -159,7 +157,7 @@ def _sessions(
             EventOccurrence.location,
             EventOccurrence.org_id,
             Event.event_timezone,
-            Event.source_url,
+            Event.is_class,
             Event.semester,
             Event.room,
             Event.guest_list,
@@ -177,12 +175,11 @@ def _sessions(
         )
         .join(Event, EventOccurrence.event_id == Event.id)
         .join(Organization, EventOccurrence.org_id == Organization.id)
-        .outerjoin(CalendarSource, Event.calendar_source_id == CalendarSource.id)
         .outerjoin(RecurrenceRule, RecurrenceRule.event_id == Event.id)
     )
     rows = db.execute(
         dates.where(
-            or_(Event.calendar_source_id.is_(None), CalendarSource.active),
+            Event.is_switched_on,
             shown,
             EventOccurrence.is_on(first, last),
         ).order_by(EventOccurrence.start_datetime, EventOccurrence.id)
@@ -216,7 +213,7 @@ def _sessions(
         }
         if session["repeats"] and not row.frequency:
             session["every"] = row.event_id in going.by_title
-        if row.source_url in CLASS_SOURCES:
+        if row.is_class:
             session["kind"] = "class"
             session["campus"] = row.location
             session["section"] = section_of(row.title)

@@ -18,13 +18,8 @@ from sqlalchemy.orm import joinedload
 
 from app.models.models import Course, Event, RecurrenceRule, Schedule
 
-# Every class section from the Schedule of Classes carries this source_url, and nothing else does.
-SOC_SOURCE_URL = "https://enr-apps.as.cmu.edu/open/SOC/SOCServlet/completeSchedule"
-# And every final exam this one. It is an event of its course like a class, but not a section to choose. "15122 Final exam" is for everyone in the course on its campus, and "15122 Final exam Lec 1, Lec 2" for these sections.
-EXAMS_URL = "https://www.cmu.edu/hub/docs/final-exams.pdf"
+# An exam is an event of its course like a class, but not a section to choose. "15122 Final exam" is for everyone in the course on its campus, and "15122 Final exam Lec 1, Lec 2" for these sections.
 EXAM = "Final exam"
-CLASS_SOURCES = (SOC_SOURCE_URL, EXAMS_URL)
-IS_CLASS = func.coalesce(Event.source_url.in_(CLASS_SOURCES), False)
 
 DAYS = ("SU", "MO", "TU", "WE", "TH", "FR", "SA")
 
@@ -94,11 +89,11 @@ Events = dict[int, list[Event]]
 Terms = dict[str, list[Section]]
 
 
-def class_events(db, org_ids, sources=(SOC_SOURCE_URL,)) -> list[Event]:
-    """Every class meeting of these courses, in every section. With CLASS_SOURCES also their final exams, see split_exams."""
+def class_events(db, org_ids, kinds=("class",)) -> list[Event]:
+    """Every class meeting of these courses, in every section. With the kind "exam" also their final exams, see split_exams."""
     return (
         db.query(Event)
-        .filter(Event.org_id.in_(org_ids), Event.source_url.in_(sources))
+        .filter(Event.org_id.in_(org_ids), Event.kind.in_(kinds))
         .options(joinedload(Event.recurrence_rules))
         .order_by(Event.start_datetime, Event.id)
         .all()
@@ -108,7 +103,7 @@ def class_events(db, org_ids, sources=(SOC_SOURCE_URL,)) -> list[Event]:
 def for_other_calendars(event: Event, shown) -> tuple[str, str | None, str | None]:
     """The title, place and description where nothing else says that it is a class. `shown` has them: the event, or one date of it."""
     place = event.room or shown.location
-    if event.source_url not in CLASS_SOURCES:
+    if not event.is_class:
         return shown.title, place, shown.description
     # "Pittsburgh, Pennsylvania" is only the campus. A room has a number.
     if not event.room and not re.search(r"\d", place):
@@ -136,7 +131,7 @@ def final_exams(db, org_ids) -> dict[int, list[Event]]:
     exams = defaultdict(list)
     for event in db.scalars(
         select(Event)
-        .where(Event.org_id.in_(org_ids), Event.source_url == EXAMS_URL)
+        .where(Event.org_id.in_(org_ids), Event.kind == "exam")
         .order_by(Event.start_datetime, Event.id)
     ):
         exams[event.org_id].append(event)
@@ -147,7 +142,7 @@ def split_exams(events: Iterable[Event]) -> tuple[Events, Events]:
     """The classes and the final exams, by org id."""
     classes, exams = defaultdict(list), defaultdict(list)
     for event in events:
-        is_exam = event.source_url == EXAMS_URL
+        is_exam = event.kind == "exam"
         (exams if is_exam else classes)[event.org_id].append(event)
     return classes, exams
 
@@ -192,16 +187,14 @@ def current_semester(db) -> str | None:
     ends_at = func.greatest(Event.end_datetime, RecurrenceRule.until)
     last = (
         select(Event.semester)
-        .where(Event.source_url == SOC_SOURCE_URL)
+        .where(Event.kind == "class")
         .order_by(Event.start_datetime.desc())
         .limit(1)
     )
     return db.scalar(
         select(Event.semester)
         .outerjoin(Event.recurrence_rules)
-        .where(
-            Event.source_url == SOC_SOURCE_URL, ends_at >= datetime.now(timezone.utc)
-        )
+        .where(Event.kind == "class", ends_at >= datetime.now(timezone.utc))
         .group_by(Event.semester)
         .order_by(func.min(Event.start_datetime))
         .limit(1)
@@ -295,7 +288,7 @@ def pick_section(sections: list[Section], picked: list[str], name: str) -> list[
 def schedule_sections(db, schedule: Schedule) -> tuple[set[int], dict[int, list]]:
     """The events of the sections chosen in a schedule, with their final exams, and the sections to choose from by org id."""
     org_ids = [link.org_id for link in schedule.schedule_orgs]
-    classes, exams = split_exams(class_events(db, org_ids, CLASS_SOURCES))
+    classes, exams = split_exams(class_events(db, org_ids, ("class", "exam")))
     untimed = {
         course.org_id: course.untimed
         for link in schedule.schedule_orgs

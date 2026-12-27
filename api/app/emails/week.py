@@ -17,7 +17,7 @@ from app.emails.words import (
     when,
 )
 from app.models.models import EventOccurrence
-from app.models.schedule_sections import CLASS_SOURCES, for_other_calendars
+from app.models.schedule_sections import for_other_calendars
 
 # As in orgColors.ts.
 PALETTE = (
@@ -140,7 +140,7 @@ class _Item:
 
     @property
     def is_class(self) -> bool:
-        return self.shown.event.source_url in CLASS_SOURCES
+        return self.shown.event.is_class
 
     @property
     def name(self) -> str:

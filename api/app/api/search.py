@@ -8,13 +8,11 @@ from sqlalchemy import and_, case, func, or_, select, text
 
 from app.models.hosts import Second, with_second
 from app.models.models import (
-    CalendarSource,
     Course,
     Event,
     EventOccurrence,
     Organization,
 )
-from app.models.schedule_sections import IS_CLASS
 from app.utils.auth import listed_for, public
 
 log = logging.getLogger(__name__)
@@ -118,11 +116,10 @@ def not_over(db, *columns):
         .select_from(EventOccurrence)
         .join(Event, EventOccurrence.event_id == Event.id)
         .join(Organization, Event.org_id == Organization.id)
-        .outerjoin(CalendarSource, Event.calendar_source_id == CalendarSource.id)
     ).filter(
         EventOccurrence.end_datetime > datetime.now(timezone.utc),
-        ~IS_CLASS,
-        or_(Event.calendar_source_id.is_(None), CalendarSource.active),
+        ~Event.is_class,
+        Event.is_switched_on,
         listed_for(),
     )
 

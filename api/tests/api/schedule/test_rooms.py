@@ -6,7 +6,6 @@ import pytest
 from icalendar import Calendar
 
 from app.models.models import Course, Event
-from app.models.schedule_sections import EXAMS_URL
 
 from ..conftest import ALICE, SITE_ADMIN
 from .conftest import PITTSBURGH
@@ -77,9 +76,7 @@ def test_nobody_gets_the_room_of_an_exam_without_signing_in(
     app, client, db, course, bearer, event_factory
 ):
     """The PDF is public. Still the rule is the same as for classes, so that nobody has to know two."""
-    exam = event_factory(
-        org=course, title="15122 Final exam", room=ROOM, source_url=EXAMS_URL
-    )
+    exam = event_factory(org=course, title="15122 Final exam", room=ROOM, kind="exam")
     db.query(Event).filter_by(title="15122 A").one().room = None
     db.commit()
     test_nobody_gets_a_room_without_signing_in(app, client, db, course, bearer)

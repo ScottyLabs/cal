@@ -5,7 +5,6 @@ from datetime import date, datetime, time, timedelta
 import pytest
 
 from app.models.models import GoingDate, Schedule, ScheduleOrg, UserSavedEvent
-from app.models.schedule_sections import SOC_SOURCE_URL
 from app.utils.date import DEFAULT_TZ
 
 from ..conftest import ALICE, BOB
@@ -83,7 +82,7 @@ def test_counts_classes_and_events_and_the_dates_that_differ(
             title=f"15122 {name}",
             semester="Spring_27",
             location="Pittsburgh, Pennsylvania",
-            source_url=SOC_SOURCE_URL,
+            kind="class",
             start_datetime=at(TUESDAY, hour),
         )
         recurrence_rule_factory(event_id=section.id, by_day=["TU"])

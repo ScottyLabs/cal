@@ -5,7 +5,6 @@ from datetime import timedelta
 import pytest
 
 from app.models.models import Event
-from app.models.schedule_sections import SOC_SOURCE_URL
 from app.services.save_events import sync
 
 from ..conftest import ALICE, BOB, CAROL
@@ -93,7 +92,7 @@ def test_classes_are_not_canceled_with_their_course(api, hosted, go, db, club): 
     ids = {"org_id": club["org"], "category_id": club["in"]}
     event_id = hosted(user=BOB, **ids)
     go(ALICE, event_id)
-    db.get(Event, event_id).source_url = SOC_SOURCE_URL
+    db.get(Event, event_id).kind = "class"
     db.commit()
     assert api("DELETE", f"/organizations/{club['org']}", BOB).status_code == 204
     assert _calendar(api, ALICE) == []

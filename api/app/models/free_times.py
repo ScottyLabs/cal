@@ -3,12 +3,11 @@
 from collections import defaultdict
 from datetime import date, datetime, time, timedelta
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session, load_only
 
 from app.models.going import EVERY_TIME, HAS_RULE, Going, day_of, load_waiting
 from app.models.models import (
-    CalendarSource,
     Event,
     EventOccurrence,
     GoingDate,
@@ -16,7 +15,6 @@ from app.models.models import (
     ScheduleOrg,
 )
 from app.models.schedule_sections import (
-    SOC_SOURCE_URL,
     event_ids,
     final_exams,
     group_sections,
@@ -59,7 +57,7 @@ def _class_ids(db: Session, schedules: dict[int, Schedule]) -> dict[int, set[int
         select(Event)
         .where(
             Event.org_id.in_({link.org_id for link in links}),
-            Event.source_url == SOC_SOURCE_URL,
+            Event.kind == "class",
         )
         .options(load_only(Event.org_id, Event.title, Event.semester, Event.location))
         .order_by(Event.start_datetime, Event.id)
@@ -89,7 +87,7 @@ def _going(db: Session, class_ids: dict[int, set[int]]) -> dict[int, Going]:
         .join(Event, Event.id == EVERY_TIME.c.event_id)
         .where(
             EVERY_TIME.c.user_id.in_(everyone),
-            Event.source_url.is_distinct_from(SOC_SOURCE_URL),
+            Event.kind != "class",
         )
     ):
         everyone[user_id].series.add(event_id)
@@ -148,9 +146,8 @@ def free_times(db: Session, org_id: int, sunday: date, minutes: int) -> dict | N
             Event.event_timezone,
         )
         .join(Event, Event.id == EventOccurrence.event_id)
-        .outerjoin(CalendarSource, Event.calendar_source_id == CalendarSource.id)
         .where(
-            or_(Event.calendar_source_id.is_(None), CalendarSource.active),
+            Event.is_switched_on,
             Event.id.in_(
                 set().union(*(going.event_ids for going in everyone.values()))
             ),

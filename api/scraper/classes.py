@@ -13,7 +13,6 @@ from sqlalchemy import and_, select
 from sqlalchemy.orm import Session, joinedload
 
 from app.models.models import Admin, AgentRun, Course, Event, Organization
-from app.models.schedule_sections import SOC_SOURCE_URL
 from app.services.save_events import (
     WEEKDAYS,
     Listing,
@@ -38,6 +37,7 @@ PAGES = {
     "Fall": "https://enr-apps.as.cmu.edu/assets/SOC/sched_layout_fall.htm",
     "Spring": "https://enr-apps.as.cmu.edu/assets/SOC/sched_layout_spring.htm",
 }
+SOURCE_URL = "https://enr-apps.as.cmu.edu/open/SOC/SOCServlet/completeSchedule"
 DAYS = dict(zip("MTWRFSU", WEEKDAYS))
 # The others are on Pittsburgh time.
 TIMEZONES = {
@@ -158,7 +158,7 @@ def save(db: Session, run: AgentRun, sections: list[Section]) -> None:
             db,
             run,
             build(rows, org_ids, categories),
-            and_(Event.source_url == SOC_SOURCE_URL, Event.semester == semester),
+            and_(Event.kind == "class", Event.semester == semester),
             SAME_SECTION,
             whole=True,
         )
@@ -251,7 +251,8 @@ def build(
                     "category_id": categories[category][org_id],
                     "description": f"{rows[0].name} :: {number} {section}",
                     "event_type": "ACADEMIC",
-                    "source_url": SOC_SOURCE_URL,
+                    "kind": "class",
+                    "source_url": SOURCE_URL,
                 },
                 Repeats(
                     first,

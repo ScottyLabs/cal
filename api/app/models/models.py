@@ -5,6 +5,8 @@ from sqlalchemy import (
     ARRAY,
     BigInteger,
     Boolean,
+    CheckConstraint,
+    ColumnElement,
     Date,
     DateTime,
     Enum,
@@ -19,6 +21,7 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
     and_,
+    exists,
     func,
     literal_column,
     or_,
@@ -524,6 +527,7 @@ class Event(Base):
             ondelete="SET NULL",
             name="events_follows_id_fkey",
         ),
+        CheckConstraint("kind IN ('class', 'exam', 'event')", name="events_kind_check"),
         # Dedupe SOC events only
         UniqueConstraint(
             "org_id",
@@ -580,6 +584,8 @@ class Event(Base):
     # The place that its text names, for an event whose source does not say where it is. It is a reading and never a fact, see place_in_text().
     place_in_text: Mapped[Optional[str]] = mapped_column(Text)
     source_url: Mapped[Optional[str]] = mapped_column(Text)
+    # "class" for a class section, "exam" for a final exam, and "event" for all others.
+    kind: Mapped[str] = mapped_column(Text, server_default=text("'event'"))
     # When the first list was made that no longer had it. One list can be wrong, the next one decides.
     missing_since: Mapped[Optional[datetime.datetime]] = mapped_column(DateTime(True))
     event_type: Mapped[Optional[str]] = mapped_column(Text)
@@ -626,12 +632,29 @@ class Event(Base):
         "UserSavedEvent", back_populates="event", passive_deletes=True
     )
 
+    @hybrid_property
+    def is_class(self) -> bool:
+        """Or a final exam. Both come from the university, and nobody changes them here."""
+        return self.kind != "event"
+
+    @hybrid_property
+    def is_switched_on(self) -> bool:
+        """Not from a linked calendar that was switched off."""
+        return self.calendar_source is None or self.calendar_source.active
+
+    @is_switched_on.inplace.expression
+    @classmethod
+    def _is_switched_on(cls) -> ColumnElement[bool]:
+        return ~exists().where(
+            CalendarSource.id == cls.calendar_source_id, ~CalendarSource.active
+        )
+
     def as_dict(self):
-        """Every column but the room, which the public event page must not show."""
+        """Every column but the room, which the public event page must not show, and the kind, which is the same for all that can be changed."""
         return {
             c.name: getattr(self, c.name)
             for c in self.__table__.columns
-            if c.name != "room"
+            if c.name not in ("room", "kind")
         }
 
 

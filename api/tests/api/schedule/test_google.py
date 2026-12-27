@@ -23,7 +23,6 @@ from app.models.models import (
     User,
     UserSavedEvent,
 )
-from app.models.schedule_sections import SOC_SOURCE_URL
 from app.services.google_service import google_event_body
 
 from ..conftest import ALICE
@@ -587,7 +586,5 @@ class TestTwoAtOnce:
     ],
 )
 def test_the_campus_is_not_the_room_of_a_class(event_factory, location, room, shown):
-    section = event_factory(
-        title="15122 A", location=location, room=room, source_url=SOC_SOURCE_URL
-    )
+    section = event_factory(title="15122 A", location=location, room=room, kind="class")
     assert google_event_body(section)["location"] == shown

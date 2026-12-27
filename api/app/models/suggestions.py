@@ -5,7 +5,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import datetime, time, timedelta, timezone
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session, contains_eager
 
 from app.models.event_page import MIN_COUNT, signup_end
@@ -21,7 +21,6 @@ from app.models.going import (
 )
 from app.models.hosts import hosts_of, one_is, with_second
 from app.models.models import (
-    CalendarSource,
     Event,
     EventHost,
     EventOccurrence,
@@ -30,7 +29,6 @@ from app.models.models import (
     User,
 )
 from app.models.schedule import find_schedule
-from app.models.schedule_sections import CLASS_SOURCES, IS_CLASS, SOC_SOURCE_URL
 from app.utils.auth import listed_for
 from app.utils.date import DEFAULT_TZ
 
@@ -162,16 +160,13 @@ def open_dates(db: Session, first: datetime, last: datetime) -> list[OpenDate]:
     """What starts from `first` up to `last` and could be for someone."""
     now = datetime.now(timezone.utc)
     dates = with_second(
-        select(EventOccurrence)
-        .join(EventOccurrence.event)
-        .join(Event.org)
-        .outerjoin(CalendarSource, Event.calendar_source_id == CalendarSource.id)
+        select(EventOccurrence).join(EventOccurrence.event).join(Event.org)
     )
     found = db.scalars(
         dates.where(
-            or_(Event.calendar_source_id.is_(None), CalendarSource.active),
+            Event.is_switched_on,
             listed_for(),
-            ~IS_CLASS,
+            ~Event.is_class,
             one_is("CLUB", "GROUP", "COURSE"),
             ~EventOccurrence.is_all_day,
             EventOccurrence.start_datetime >= max(first, now),
@@ -252,7 +247,7 @@ class _Ties:
         chosen = [
             (date, host)
             for date in person.dates
-            if date.event.source_url not in CLASS_SOURCES
+            if not date.event.is_class
             for host in hosts_of(date.event)
             if host.type in ("CLUB", "GROUP")
         ]
@@ -407,17 +402,13 @@ def first_weeks(db: Session, person: Person) -> tuple[datetime, datetime]:
     """The first two weeks that someone who joins now is on campus. Before the semester, those begin with their first class."""
     now = datetime.now(timezone.utc)
     begins = min(
-        (
-            date.start_datetime
-            for date in person.dates
-            if date.event.source_url == SOC_SOURCE_URL
-        ),
+        (date.start_datetime for date in person.dates if date.event.kind == "class"),
         default=None,
     )
     if begins is None and person.schedule:
         begins = db.scalar(
             select(func.min(Event.start_datetime)).where(
-                Event.source_url == SOC_SOURCE_URL,
+                Event.kind == "class",
                 Event.semester == person.schedule.semester,
                 Event.location.startswith("Pittsburgh"),
             )

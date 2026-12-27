@@ -11,7 +11,6 @@ from sqlalchemy.orm import Session
 from app.models.free_times import _class_ids, _going
 from app.models.going import day_of
 from app.models.models import (
-    CalendarSource,
     Event,
     EventOccurrence,
     Organization,
@@ -105,9 +104,8 @@ def _taken(
         )
         .join(Event, Event.id == EventOccurrence.event_id)
         .join(Organization, Organization.id == Event.org_id)
-        .outerjoin(CalendarSource, Event.calendar_source_id == CalendarSource.id)
         .where(
-            or_(Event.calendar_source_id.is_(None), CalendarSource.active),
+            Event.is_switched_on,
             Event.id.in_(
                 set().union(*(going.event_ids for going in everyone.values()))
             ),
