@@ -39,6 +39,7 @@ export function sessionOf(series: Series, org: OrgSummary, sessions: Session[] =
       }),
       day: series.day,
       repeats: series.repeats,
+      cohost: series.cohost,
     }
   );
 }

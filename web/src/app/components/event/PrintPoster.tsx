@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { encode } from "uqr";
 import { formatBlockHours, formatDay } from "../../utils/calendarUtils";
 import { placeText } from "../../utils/places";
+import { hostNames } from "../../utils/session";
 import { paperOf, pictureUrl, POSTER_WIDTH, posterStyle, sizeOf } from "../../utils/poster";
 import type { EventPage } from "../../utils/types";
 import Button from "../ui/Button";
@@ -31,7 +32,7 @@ function squares(link: string) {
 
 export default function PrintPoster({ page, link }: Props) {
   const event = posterThere(page);
-  const { host, date } = page;
+  const { host, cohost, date } = page;
   const location = placeText(date.location);
   const { kind, paper, text, shape } = posterStyle(event);
   const { title, start, end, allDay, picture } = event;
@@ -70,7 +71,7 @@ export default function PrintPoster({ page, link }: Props) {
             {formatDay(start)}
             {!allDay && `, ${formatBlockHours(start, end)}`}
             {location && <span>{location}</span>}
-            <span>{host.name}</span>
+            <span>{hostNames({ host: host.name, cohost })}</span>
           </p>
           <p className="print-code">
             <svg

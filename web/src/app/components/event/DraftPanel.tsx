@@ -30,6 +30,7 @@ import PlaceField from "../place/PlaceField";
 import Button from "../ui/Button";
 import { MAIN } from "./Answer";
 import CancelEvent from "./CancelEvent";
+import DraftCohost, { saveCohost } from "./DraftCohost";
 import DraftFollowers from "./DraftFollowers";
 import DraftHosts, { CategoryChoice, HostName } from "./DraftHosts";
 import DraftOptions from "./DraftOptions";
@@ -124,6 +125,17 @@ function DraftForm({ draft, first, event }: FormProps) {
           });
         });
       }
+      const { cohost } = draft;
+      if (JSON.stringify(cohost ?? null) !== JSON.stringify(first.cohost ?? null)) {
+        await saveCohost(id, cohost).catch((error) => {
+          console.error("Failed to save the second host", error);
+          toast({
+            message: cohost
+              ? `Event saved, but we couldn't ask ${cohost.name}. Edit the event to try again.`
+              : "Event saved, but the other host is still on it. Edit the event to try again.",
+          });
+        });
+      }
       done();
       refresh();
       // Back would lead to a form with nothing in it.
@@ -208,6 +220,11 @@ function DraftForm({ draft, first, event }: FormProps) {
           </>
         )
       )}
+      <DraftCohost
+        value={draft.cohost}
+        hostId={host?.id}
+        onChange={(cohost) => change({ cohost })}
+      />
       {event?.day && (
         <p className="mt-2 text-muted">You're editing {formatLongDay(fromKey(event.day))}.</p>
       )}

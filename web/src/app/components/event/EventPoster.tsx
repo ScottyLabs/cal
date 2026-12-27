@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { formatDay, formatStart } from "../../utils/calendarUtils";
 import { openOf, pathOf } from "../../utils/open";
-import { hasHours, type Session, startOf } from "../../utils/session";
+import { hasHours, hostNames, type Session, startOf } from "../../utils/session";
 import { ClubLogo } from "../host/HostMark";
 import Poster from "./Poster";
 import PosterText from "./PosterText";
@@ -17,14 +17,14 @@ type Props = {
 
 /** A poster that leads to the page of its event, on its date. */
 export default function EventPoster({ session, withHost = false, note }: Props) {
-  const { title, host, host_id, logo } = session;
+  const { title, host, host_id, logo, cohost } = session;
   const start = startOf(session);
   const timed = hasHours(session);
   const name = [
     title,
     formatDay(start),
     ...(timed ? [formatStart(start)] : []),
-    ...(withHost ? [host] : []),
+    ...(withHost ? [hostNames(session)] : cohost ? [`with ${cohost.name}`] : []),
     ...(note ? [note] : []),
   ].join(", ");
   return (
@@ -36,7 +36,15 @@ export default function EventPoster({ session, withHost = false, note }: Props) 
       />
       {session.picture && <PosterText session={session} />}
       {note && <span className="mt-[7px] block text-13 font-semibold">{note}</span>}
-      {withHost && <span className="mt-[7px] block truncate text-13 text-muted">{host}</span>}
+      {withHost ? (
+        <span className="mt-[7px] block truncate text-13 text-muted">{hostNames(session)}</span>
+      ) : (
+        cohost && (
+          <span className={`${note ? "" : "mt-[7px]"} block truncate text-13 text-muted`}>
+            with {cohost.name}
+          </span>
+        )
+      )}
     </Link>
   );
 }

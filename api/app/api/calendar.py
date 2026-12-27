@@ -17,6 +17,7 @@ from app.models.going import (
     load_going,
     repeats_by_title,
 )
+from app.models.hosts import SECOND, Second, one_is, second_to_dict, with_second
 from app.models.models import (
     CalendarSource,
     Event,
@@ -63,7 +64,7 @@ def _range() -> tuple[datetime, datetime]:
 def get_campus_calendar():
     """What clubs and the university hold in these days, for anyone"""
     first, last = _range()
-    shown = and_(Organization.type.in_(("CLUB", "GROUP")), listed_for())
+    shown = and_(one_is("CLUB", "GROUP"), listed_for())
     return for_a_while(jsonify(_sessions(g.db, first, last, shown)), 300)
 
 
@@ -95,7 +96,9 @@ def get_calendar():
     shown = and_(
         or_(
             Organization.type.is_distinct_from("COURSE"),
+            and_(Second.id.isnot(None), Second.type.is_distinct_from("COURSE")),
             EventOccurrence.org_id.in_(courses.values()),
+            Second.id.in_(courses.values()),
             EventOccurrence.event_id.in_(known),
         ),
         listed_for(user, known),
@@ -116,7 +119,7 @@ def _sessions(
 ) -> list[dict]:
     """The dates in between, as the web app has them. `courses` has the ids by number."""
     courses, going = courses or {}, going or Going(set(), set(), {})
-    rows = db.execute(
+    dates = with_second(
         select(
             EventOccurrence.event_id,
             EventOccurrence.title,
@@ -140,17 +143,19 @@ def _sessions(
             Organization.logo_url,
             RecurrenceRule.frequency,
             RecurrenceRule.interval,
+            *SECOND,
         )
         .join(Event, EventOccurrence.event_id == Event.id)
         .join(Organization, EventOccurrence.org_id == Organization.id)
         .outerjoin(CalendarSource, Event.calendar_source_id == CalendarSource.id)
         .outerjoin(RecurrenceRule, RecurrenceRule.event_id == Event.id)
-        .where(
+    )
+    rows = db.execute(
+        dates.where(
             or_(Event.calendar_source_id.is_(None), CalendarSource.active),
             shown,
             EventOccurrence.is_on(first, last),
-        )
-        .order_by(EventOccurrence.start_datetime, EventOccurrence.id)
+        ).order_by(EventOccurrence.start_datetime, EventOccurrence.id)
     ).all()
     repeats = how_events_repeat(db, rows)
 
@@ -168,6 +173,7 @@ def _sessions(
             "location": row.room or row.location,
             "host_id": row.org_id,
             "host": row.host,
+            "cohost": second_to_dict(row),
             "kind": "event",
             "repeats": repeats.get(row.event_id),
             "going": going.on(row.event_id, day),

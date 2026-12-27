@@ -554,6 +554,10 @@ class Event(Base):
     )
     category: Mapped["Category"] = relationship("Category", back_populates="events")
     org: Mapped["Organization"] = relationship("Organization", back_populates="events")
+    # models/hosts.py says who holds it.
+    second: Mapped[Optional["EventHost"]] = relationship(
+        "EventHost", back_populates="event", passive_deletes=True
+    )
     agent_run: Mapped[Optional["AgentRun"]] = relationship(
         "AgentRun", back_populates="events"
     )
@@ -574,6 +578,34 @@ class Event(Base):
             for c in self.__table__.columns
             if c.name != "room"
         }
+
+
+class EventHost(Base):
+    """The second host of an event. It is asked first, and holds the event together with the first one once it has agreed."""
+
+    __tablename__ = "event_hosts"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["event_id"],
+            ["events.id"],
+            ondelete="CASCADE",
+            name="event_hosts_event_id_fkey",
+        ),
+        ForeignKeyConstraint(
+            ["org_id"],
+            ["organizations.id"],
+            ondelete="CASCADE",
+            name="event_hosts_org_id_fkey",
+        ),
+        Index("event_hosts_org_id_idx", "org_id"),
+    )
+
+    event_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    org_id: Mapped[int] = mapped_column(BigInteger)
+    agreed: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
+
+    event: Mapped["Event"] = relationship("Event", back_populates="second")
+    org: Mapped["Organization"] = relationship("Organization")
 
 
 class ScheduleOrg(Base):

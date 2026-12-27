@@ -25,10 +25,10 @@ from typing import Optional
 
 import jwt
 from flask import current_app, g, jsonify, request
-from sqlalchemy import exists, func, or_
+from sqlalchemy import and_, exists, func, or_
 from sqlalchemy.exc import IntegrityError
 
-from app.models.models import Admin, Event, User
+from app.models.models import Admin, Event, EventHost, User
 
 log = logging.getLogger(__name__)
 
@@ -411,14 +411,49 @@ def runs_category(db, org_id, category_id) -> bool:
         return False
 
 
-def listed_for(user: Optional[User] = None, known: Iterable[int] = ()):
-    """Whether an event may be on a list. One that is only for people with the link is there just for `user`, if they run its host, as in runs_category, or if it is one of the `known` that they go to."""
-    if user is None:
-        return Event.is_listed
-    runs = exists().where(
-        Admin.user_id == user.id,
+def runs_event(db, event: Event) -> bool:
+    """Whether the caller is one of those who hold it. Of the second host, everyone who runs all of it."""
+    second = event.second
+    return runs_category(db, event.org_id, event.category_id) or (
+        second is not None and second.agreed and runs_category(db, second.org_id, None)
+    )
+
+
+def can_edit_event(db, event: Event) -> bool:
+    return is_site_admin() or runs_event(db, event)
+
+
+def can_answer_for(db, org) -> bool:
+    """Whether the caller can agree that a host holds an event with another. Nobody but themselves for a person."""
+    if is_site_admin() and org.type != "PERSON":
+        return True
+    return runs_category(db, org.id, None)
+
+
+def is_run_by_admin():
+    """As runs_event, in a query with an Event and an Admin."""
+    of_first = and_(
         Admin.org_id == Event.org_id,
-        Admin.role.in_(ORG_ROLES),
         or_(Admin.category_id.is_(None), Admin.category_id == Event.category_id),
     )
+    second = (
+        exists()
+        .where(
+            EventHost.event_id == Event.id,
+            EventHost.org_id == Admin.org_id,
+            EventHost.agreed,
+        )
+        .correlate(Event, Admin)
+    )
+    return and_(
+        Admin.role.in_(ORG_ROLES),
+        or_(of_first, and_(Admin.category_id.is_(None), second)),
+    )
+
+
+def listed_for(user: Optional[User] = None, known: Iterable[int] = ()):
+    """Whether an event may be on a list. One that is only for people with the link is there just for `user`, if they hold it, or if it is one of the `known` that they go to."""
+    if user is None:
+        return Event.is_listed
+    runs = exists().where(Admin.user_id == user.id, is_run_by_admin()).correlate(Event)
     return or_(Event.is_listed, Event.id.in_(known), runs)

@@ -26,6 +26,7 @@ from app.emails.words import (
 from app.models.event_occurrence import Changes, Move
 from app.models.event_page import find_date
 from app.models.going import day_of, load_answers
+from app.models.hosts import host_names, hosts_of
 from app.models.models import (
     Admin,
     Cancellation,
@@ -79,9 +80,9 @@ def _dates_to_come(db: Session, event_ids: Iterable[int]) -> list[EventOccurrenc
 
 def draw(letter: Letter, shown: EventOccurrence, buildings: list[Place]) -> None:
     """Adds its poster, when and where it is, and how to get there."""
-    host = shown.event.org.name
     building = building_of(shown.location, buildings)
-    letter.poster = Picture(poster_url(shown), f"{shown.title}, {host}")
+    alt = f"{shown.title}, {host_names(shown.event)}"
+    letter.poster = Picture(poster_url(shown), alt)
     letter.facts += [str(when(shown)), place_name(shown.location, building)]
     if building:
         alt = f"Map of campus with {building.name or building.code}"
@@ -109,7 +110,7 @@ def tell_signed_up(db: Session, event: Event, day: date | None, user: User) -> N
 
 def _is_own(event: Event, user_id: int) -> bool:
     """Who holds an event under their own name is there anyway."""
-    return event.org.unique_name == own_host_name(user_id)
+    return own_host_name(user_id) in [host.unique_name for host in hosts_of(event)]
 
 
 def tell_the_line(db: Session) -> None:
@@ -272,13 +273,24 @@ def forget_unsent(db: Session, event: Event, day: date | None, user_id: int) -> 
 # ---- What a host changes
 
 
-def _signature(db: Session, org_id: int, host: str, by: User) -> str:
-    """Who wrote a message. A site admin does not speak for a host."""
-    admin = db.get(Admin, (by.id, org_id))
-    if not admin or admin.role not in ORG_ROLES:
-        return "CMU Cal"
-    name = name_of(by)
-    return name if name == host else f"{name}, {host}"
+def _signature(db: Session, event: Event, by: User) -> str:
+    """Who wrote a message, and for which of the hosts. A site admin does not speak for one."""
+    for host in hosts_of(event):
+        admin = db.get(Admin, (by.id, host.id))
+        if admin and admin.role in ORG_ROLES:
+            name = name_of(by)
+            return name if name == host.name else f"{name}, {host.name}"
+    return "CMU Cal"
+
+
+Quote = tuple[str, str]
+
+
+def quote_of(
+    db: Session, event: Event, by: User | None, message: str | None
+) -> Quote | None:
+    """What the host said, and who that is. Call it before the event is deleted."""
+    return (message, _signature(db, event, by)) if message and by else None
 
 
 def _same_place(one: str, other: str) -> bool:
@@ -314,7 +326,8 @@ def tell_changes(
             )
             return
     _forget_back(db, ids)
-    _tell_canceled(db, canceled, by, message)
+    quote = quote_of(db, db.get_one(Event, ids[0]), by, message) if by else None
+    _tell_canceled(db, canceled, by, quote)
     _tell_moved(db, ids, moves, by, message)
 
 
@@ -431,9 +444,8 @@ def _tell_moved(
         same_place = _same_place(shown.location, facts["was_place"])
         if shown.start_datetime == was and same_place:
             continue
-        if message and by:
-            host = shown.event.org.name
-            facts["quote"] = [message, _signature(db, shown.org_id, host, by)]
+        if quote := quote_of(db, shown.event, by, message):
+            facts["quote"] = list(quote)
         many = more[user_id, shown.org_id, shown.title] > 1
         facts["later"] = facts.get("later", False) or many
         facts["start"] = shown.start_datetime.isoformat()
@@ -502,15 +514,15 @@ def _moved(
 
 
 def tell_canceled(
-    db: Session, canceled: list[Cancellation], by: User, message: str | None
+    db: Session, canceled: list[Cancellation], by: User, quote: Quote | None
 ) -> None:
-    """Call it with what remember_canceled() gave for an event that a person deletes."""
+    """Call it with what remember_canceled() gave for an event that a person deletes, and quote_of() before."""
     if is_on():
-        _tell_canceled(db, canceled, by, message)
+        _tell_canceled(db, canceled, by, quote)
 
 
 def _tell_canceled(
-    db: Session, canceled: list[Cancellation], by: User | None, message: str | None
+    db: Session, canceled: list[Cancellation], by: User | None, quote: Quote | None
 ) -> None:
     rows = sorted(canceled, key=lambda row: (row.start_datetime, row.event_id))
     if not rows:
@@ -525,8 +537,6 @@ def _tell_canceled(
         first.setdefault(series, row)
         more[series] += 1
 
-    signed = _signature(db, rows[0].org_id, rows[0].host, by) if by else ""
-    quote = (message, signed) if message else None
     emails = []
     for series, row in first.items():
         letter = _canceled(row, more[series] - 1, quote)
@@ -566,7 +576,7 @@ def _day_of(row: Cancellation) -> str:
     return day_of(row.start_datetime, row.event_timezone).isoformat()
 
 
-def _canceled(row: Cancellation, more: int, quote: tuple[str, str] | None) -> Letter:
+def _canceled(row: Cancellation, more: int, quote: Quote | None) -> Letter:
     time = when(row)
     later = None
     if more:
@@ -609,7 +619,6 @@ def tell_guests(
     can_reply: bool,
 ) -> None:
     event = shown.event
-    host = event.org.name
     why = f"You get this because you signed up for {shown.title}."
     if can_reply:
         why += f" Replies go to {name_of(by)}."
@@ -620,7 +629,7 @@ def tell_guests(
         preview=message,
         title=shown.title,
         facts=[str(when(shown)), place_name(shown.location, None)],
-        quote=(message, _signature(db, event.org_id, host, by)),
+        quote=(message, _signature(db, event, by)),
         buttons=[Link("View event page", event_url(shown))],
         why=why,
     )

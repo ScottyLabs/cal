@@ -14,7 +14,7 @@ def test_an_address_that_is_not_there(client, world, bearer):
 
 def test_500_body_hides_exception_text(client, world, bearer, mocker):
     mocker.patch(
-        "app.api.events.can_edit_category",
+        "app.api.events.can_edit_event",
         side_effect=Exception('relation "events" does not exist'),
     )
 

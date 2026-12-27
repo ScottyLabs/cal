@@ -12,7 +12,7 @@ from app.models.models import EventOccurrence, User
 from app.models.user import name_of
 from app.services.email import is_on
 from app.services.event_emails import messages_today, tell_guests
-from app.utils.auth import me, runs_category
+from app.utils.auth import me, runs_event
 from app.utils.date import parse_day
 
 guests_bp = Blueprint("guests", __name__)
@@ -24,9 +24,9 @@ MESSAGES_PER_DAY = 3
 def _find_guests(
     db, event_id: int, day: date | None, lock: bool = False
 ) -> tuple[EventOccurrence, list[int]]:
-    """The date, and who signed up for it in the order they did. Only for the people who run its host, so not for site admins."""
+    """The date, and who signed up for it in the order they did. Only for the people who hold it, so not for site admins."""
     event = find_shown(db, event_id)
-    if not runs_category(db, event.org_id, event.category_id):
+    if not runs_event(db, event):
         abort(403)
     if not event.guest_list:
         abort(404, "The event has no guest list")

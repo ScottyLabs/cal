@@ -25,7 +25,7 @@ from app.models.event_dates import (
     usual_start,
 )
 from app.models.event_occurrence import Changes, build_occurrences
-from app.models.event_page import event_page, find_date
+from app.models.event_page import event_page, find_date, host_to_dict
 from app.models.going import anyone_goes, day_of, load_answers
 from app.models.models import (
     CalendarSource,
@@ -45,15 +45,22 @@ from app.models.recurrence_rule import (
 )
 from app.models.schedule_sections import CLASS_SOURCES
 from app.services.email import is_on
-from app.services.event_emails import day_key, tell_canceled, tell_changes
+from app.services.event_emails import (
+    day_key,
+    quote_of,
+    tell_canceled,
+    tell_changes,
+)
 from app.services.save_events import keep_going
 from app.utils.auth import (
+    can_answer_for,
     can_edit_category,
+    can_edit_event,
     current_user,
     is_org_member,
     me,
     public,
-    runs_category,
+    runs_event,
 )
 from app.utils.date import (
     TIMEZONES,
@@ -340,10 +347,11 @@ def _dates_arg(db, event: Event, data: dict) -> tuple[EventOccurrence, bool] | N
 def get_event(event_id: int):
     """The event as it is edited, for the people who can. With a `day` (YYYY-MM-DD) one that repeats is as on that date, and as if it was the first. `tells`: how many people hear of a change to this date, or to it and all later ones."""
     db = g.db
-    event = _find_edited(db, event_id)
+    event = find_edited(db, event_id)
     shown = find_date(event, day_arg("day"))
     if not shown:
         abort(404, "The event is not on that day")
+    second = event.second
     rule = event.recurrence_rules[0] if event.recurrence_rules else None
     fields = {
         **event.as_dict(),
@@ -357,6 +365,11 @@ def get_event(event_id: int):
             "picture": picture_path(event_id, event.picture),
             "org": event.org.name,
             "org_type": event.org.type,
+            "cohost": second
+            and {
+                **host_to_dict(second.org),
+                "agreed": second.agreed,
+            },
             "tells": _count_told(db, event, shown),
             "has_email": is_on(),
         }
@@ -394,7 +407,7 @@ def update_event(event_id: int):
     data = body()
     message = message_of(data)
     # The lock keeps someone from going while a guest list is turned on.
-    event = _find_edited(db, event_id, lock=True)
+    event = find_edited(db, event_id, lock=True)
     known = None
 
     if dates := _dates_arg(db, event, data):
@@ -508,7 +521,7 @@ def delete_event(event_id: int):
     db = g.db
     data = body() if request.content_length else {}
     message = message_of(data)
-    event = _find_edited(db, event_id, lock=True)
+    event = find_edited(db, event_id, lock=True)
     if dates := _dates_arg(db, event, data):
         shown, only = dates
         if (skip_date if only else end_before)(db, event, shown):
@@ -519,19 +532,20 @@ def delete_event(event_id: int):
             db.commit()
             return "", 204
     canceled = remember_canceled(db, [event_id], message)
+    quote = quote_of(db, event, me(), message)
     # The database deletes everything about it.
     db.query(Event).filter_by(id=event_id).delete()
-    tell_canceled(db, canceled, me(), message)
+    tell_canceled(db, canceled, me(), quote)
     db.commit()
     return "", 204
 
 
-def _find_edited(db, event_id: int, lock: bool = False) -> Event:
+def find_edited(db, event_id: int, lock: bool = False) -> Event:
     """One that the caller can change. Classes and final exams are the same as in the lists of the university, which every page of a course relies on."""
     event = db.get(Event, event_id, with_for_update=lock or None)
     if not event:
         abort(404, "Event not found")
-    if not can_edit_category(db, event.org_id, event.category_id):
+    if not can_edit_event(db, event):
         abort(403)
     if event.source_url in CLASS_SOURCES:
         abort(
@@ -545,7 +559,7 @@ def _find_edited(db, event_id: int, lock: bool = False) -> Event:
 def put_picture(event_id: int):
     """Its poster, as a JPEG in the body. `paper` is the color of its edge, for what is around it. An import leaves it alone."""
     db = g.db
-    event = _find_edited(db, event_id)
+    event = find_edited(db, event_id)
     paper = request.args.get("paper", "")
     if not re.fullmatch(r"[0-9a-f]{6}", paper):
         abort(400, "paper must be a color, like 1b3a2f")
@@ -559,7 +573,7 @@ def put_picture(event_id: int):
 @events_bp.delete("/events/<int:event_id>/picture")
 def delete_picture(event_id: int):
     db = g.db
-    event = _find_edited(db, event_id)
+    event = find_edited(db, event_id)
     event.picture = None
     db.query(EventPicture).filter_by(event_id=event_id).delete()
     db.commit()
@@ -606,8 +620,18 @@ def get_event_page(event_id: int):
     if not shown:
         abort(404, "The event is not on that day")
     user = current_user()
-    can_edit = user is not None and can_edit_category(
-        db, event.org_id, event.category_id
+    page = event_page(
+        db, event, shown, user, can_edit_event(db, event), runs_event(db, event)
     )
-    runs = runs_category(db, event.org_id, event.category_id)
-    return jsonify(event_page(db, event, shown, user, can_edit, runs))
+    return jsonify({**page, "asked": _asked_host(db, event)})
+
+
+def _asked_host(db, event: Event) -> dict | None:
+    """The second host that was asked and has not answered, for its people and those of the first one."""
+    second = event.second
+    if not second or second.agreed:
+        return None
+    can_answer = can_answer_for(db, second.org)
+    if not can_answer and not can_edit_event(db, event):
+        return None
+    return {**host_to_dict(second.org), "can_answer": can_answer}

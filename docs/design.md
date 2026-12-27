@@ -78,6 +78,8 @@ Text has a contrast of at least 4.5 to 1, also in the color of a course. Only wh
 
 Every course and club has a home, and it is the same page for both: the name as large as it goes, everything it holds in one week, and your own week in gray behind it. That page answers "can I be part of this?" at a glance, so it says what fits: "11 of 14 fit your schedule".
 
+Its own people run it on the same page. Under each poster they see how many are going, after the last one is an empty poster for the next event, and **Manage** opens beside it.
+
 ## Posters
 
 A host can upload a poster. It is shown whole at any shape, on flat ink in the color of its own edge, with the title and time below it. An event without one gets a poster made from its own day and time, in one of eight pairs of flat ink. There are four kinds: the week with its hours marked, a clock showing when and how long, the date, and the sky at that hour. The title is at the top, the date and time at the bottom, the host in the corner.
@@ -164,5 +166,6 @@ Colors, sizes and corners are Tailwind classes. The config replaces the defaults
 - `host/Part`, `host/DateRow`, `event/Facts`: a part of a panel, one date in a list, and when, where and who.
 - `event/Poster`, `courses/CourseWeek`, `host/HostWeek`, `place/CampusMap`: the four things we draw. A building on the map is lit in the color of what is in it.
 - `list/ListPage`: the title, search and filters of a list. `frame/Panel`: what is open beside the calendar.
+- `manage/ManagePanel`: what the people of a course or club can change, beside its page.
 - `OpenLink` and `useOpen()`: opens a course, club or event beside what the person is doing.
 - `useSessions(start, end)`, `useCalendar()`: what is on, and going to it. The rules about one event are in `utils/session.ts`.

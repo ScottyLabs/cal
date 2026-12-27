@@ -8,9 +8,9 @@ import { addDays, dayKey, startOfWeek } from "../../utils/days";
 import { rhythmOf } from "../../utils/meetings";
 import { placeText } from "../../utils/places";
 import {
-  belongsTo,
   endOf,
   hasHours,
+  isHeldBy,
   overlapOf,
   type Session,
   startOf,
@@ -106,7 +106,7 @@ export default function ClubPage({ org }: { org: OrgSummary }) {
   });
   const next = timed ?? first;
   const session = next && sessionOf(next, org, sessions);
-  const isTheirs = (other: Session) => belongsTo(other) === org_id && other.kind !== "own";
+  const isTheirs = (other: Session) => isHeldBy(other, org_id) && other.kind !== "own";
   const known = sessions.filter(isTheirs);
   const listed = upcoming
     .map((series) => sessionOf(series, org, sessions))

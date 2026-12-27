@@ -505,6 +505,25 @@ def test_a_request_goes_to_those_who_can_decide_it(ask, world, post):
     assert "?open=manage-" in text_of(message)
 
 
+def test_a_second_host_is_asked_and_speaks_for_itself(db, world, api, hosted, go, post):
+    db.add(Admin(user_id=world["alice"], org_id=world["org2"], role="manager"))
+    db.commit()
+    event_id = hosted(org_id=world["org1"])
+    for _ in range(2):
+        api("PUT", f"/events/{event_id}/host", BOB, org_id=world["org2"])
+    [message] = post()
+    asked = "Org One asked Org Two to host Board games"
+    assert (message["To"], message["Subject"]) == (ALICE["email"], asked)
+    assert f"https://cal.test/events/{event_id}?day=" in text_of(message)
+
+    api("POST", f"/events/{event_id}/host", ALICE)
+    go(CAROL, event_id)
+    api("DELETE", f"/events/{event_id}", ALICE, message="Snow")
+    [message] = post(later=True)
+    assert "alice, Org Two" in text_of(message)
+    assert "Org One and Org Two" in text_of(message)
+
+
 def test_a_request_that_only_site_admins_can_decide_is_no_email(ask, world, post, db):
     ask(org_id=world["org2"])
     ask(name="Robotics Club", kind="club")

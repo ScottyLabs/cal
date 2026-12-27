@@ -17,11 +17,12 @@ from app.emails.words import (
     when,
 )
 from app.models.going import day_of, load_going, who_goes
+from app.models.hosts import host_names
 from app.models.models import Admin, CalendarSource, Event, EventOccurrence, User
 from app.models.schedule_sections import IS_CLASS
 from app.services.email import is_on, queue, to_send, unsubscribe_url
 from app.services.event_emails import draw
-from app.utils.auth import ORG_ROLES
+from app.utils.auth import is_run_by_admin
 
 # From 6 PM where the event is. If the server is down then, it can be a few hours later.
 EVENING = range(18, 22)
@@ -98,7 +99,7 @@ def _reminders(
                 Row(
                     when(date_).hours,
                     Link(date_.title, event_url(date_)),
-                    f"{place_name(date_.location, None)}, {date_.event.org.name}",
+                    f"{place_name(date_.location, None)}, {host_names(date_.event)}",
                 )
                 for date_ in theirs
             ]
@@ -139,16 +140,14 @@ def _counts(db: Session, tomorrow: list[EventOccurrence], day: date) -> Iterable
 
 
 def _hosts(db: Session, event: Event) -> list[int]:
-    """Whoever wrote the event. If none of them runs the host any more, everyone who does."""
+    """Whoever wrote the event. If none of them runs a host of it any more, everyone who does."""
     runs = db.execute(
         select(User.id, User.email_counts)
         .join(Admin, Admin.user_id == User.id)
-        .where(
-            Admin.org_id == event.org_id,
-            Admin.role.in_(ORG_ROLES),
-            or_(Admin.category_id.is_(None), Admin.category_id == event.category_id),
-            User.oidc_sub.isnot(None),
-        )
+        .join(Event, is_run_by_admin())
+        .where(Event.id == event.id, User.oidc_sub.isnot(None))
+        # Someone can run both hosts.
+        .distinct()
         .order_by(User.id)
     ).all()
     wrote = [row for row in runs if row.id in (event.user_edited or [])]

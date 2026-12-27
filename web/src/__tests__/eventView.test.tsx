@@ -6,7 +6,7 @@ import OpenPanel from "../app/components/frame/OpenPanel";
 import EventView from "../app/components/event/EventView";
 import { EventRow } from "../app/events/Row";
 import { fetchSessions, saveGoing } from "../app/utils/api/calendar";
-import { emailGuests, fetchEventPage, fetchGuests } from "../app/utils/api/events";
+import { acceptHosting, emailGuests, fetchEventPage, fetchGuests } from "../app/utils/api/events";
 import { fetchWalks } from "../app/utils/api/places";
 import { getOrgSummary } from "../app/utils/api/organizations";
 import type { Session } from "../app/utils/session";
@@ -38,7 +38,9 @@ const page: EventPage = {
   id: 5,
   title: "Board Games",
   description: "Bring a friend. Rules at https://games.test/rules.",
-  host: { id: 9, name: "Board Game Club", kind: "club", course_number: null },
+  host: { id: 9, name: "Board Game Club", logo: null, kind: "club", course_number: null },
+  cohost: null,
+  asked: null,
   source_url: null,
   is_linked: false,
   all_day: false,
@@ -57,7 +59,7 @@ const page: EventPage = {
   picture: null,
   going: 21,
   first_time: 9,
-  you: { going: false, every: false, waiting: null },
+  you: { going: false, every: false, waiting: null, hosting: false },
   can_edit: false,
 };
 
@@ -377,7 +379,7 @@ describe("where it is", () => {
 
 describe("a sign-up", () => {
   const listed = { ...games, guest_list: true, repeats: null };
-  const out = { going: false, every: false, waiting: null };
+  const out = { going: false, every: false, waiting: null, hosting: false };
   /** An event with 40 spots, as the API has it for someone who has not signed up. */
   const isFor40 = (taken: number, waiting = 0, changes: Partial<EventPage> = {}) =>
     isAbout({ guest_list: true, repeats: null, spots: 40, taken, waiting, ...changes });
@@ -386,7 +388,7 @@ describe("a sign-up", () => {
     has(listed);
     isAbout({ guest_list: true });
     await openPanel();
-    expect(screen.getByText(/^Board Game Club will see your name and email/)).toBeInTheDocument();
+    expect(screen.getByText(/^The hosts will see your name and email/)).toBeInTheDocument();
     has({ ...listed, going: true });
     click("Sign up");
     await waitFor(() =>
@@ -541,7 +543,7 @@ describe("a sign-up", () => {
 
     // They went every week before there were spots.
     has({ ...listed, repeats: "weekly", going: true, every: true });
-    isFor40(23, 0, { repeats: "weekly", you: { going: true, every: true, waiting: null } });
+    isFor40(23, 0, { repeats: "weekly", you: { going: true, every: true, waiting: null, hosting: false } });
     await openPanel();
     await screen.findByText("23 of 40 spots taken");
     click("every week");
@@ -837,9 +839,10 @@ describe("the page of an event", () => {
   it("of my own event is for sharing and editing, not for going", async () => {
     has();
     isAbout({
-      host: { id: 40, name: "Test User", kind: "person", course_number: null },
+      host: { id: 40, name: "Test User", logo: null, kind: "person", course_number: null },
       can_edit: true,
       going: 0,
+      you: { ...page.you!, hosting: true },
     });
     await openPage();
     expect(screen.getByText("Hosted by you")).toBeInTheDocument();
@@ -847,9 +850,23 @@ describe("the page of an event", () => {
     expect(screen.queryByRole("button", { name: "Go" })).not.toBeInTheDocument();
   });
 
+  it("of an event by two names both, once the second has accepted", async () => {
+    const kgb = { id: 4, name: "KGB", logo: null, kind: "club", course_number: null } as const;
+    has();
+    isAbout({ asked: { ...kgb, can_answer: true } });
+    await openPage();
+    expect(screen.queryByRole("link", { name: "KGB" })).not.toBeInTheDocument();
+    isAbout({ cohost: kgb });
+    click("Accept");
+    expect(acceptHosting).toHaveBeenCalledWith(5);
+    expect(await screen.findByRole("link", { name: /KGB$/ })).toHaveAttribute("href", "/clubs/4");
+    expect(screen.getByRole("link", { name: /Board Game Club/ })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Accept" })).not.toBeInTheDocument();
+  });
+
   it("of an event by someone else leads to what else they host", async () => {
     has();
-    isAbout({ host: { id: 40, name: "Priya N.", kind: "person", course_number: null } });
+    isAbout({ host: { id: 40, name: "Priya N.", logo: null, kind: "person", course_number: null } });
     await openPage();
     expect(screen.getByRole("link", { name: /Priya N\./ })).toHaveAttribute("href", "/clubs/40");
     expect(button("Go")).toBeInTheDocument();

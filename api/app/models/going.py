@@ -23,6 +23,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import Session, contains_eager
 
+from app.models.hosts import HELD, held_by
 from app.models.models import (
     CalendarSource,
     Event,
@@ -129,8 +130,8 @@ def load_going(db: Session, user_id: int, section_events: set[int]) -> Going:
     # A person is at what they hold under their own name.
     own = set(
         db.scalars(
-            select(Event.id)
-            .join(Organization, Organization.id == Event.org_id)
+            select(HELD.c.event_id)
+            .join(Organization, Organization.id == HELD.c.org_id)
             .where(Organization.unique_name == own_host_name(user_id))
         )
     )
@@ -296,9 +297,9 @@ def load_waiting(
 
 
 def count_newcomers(
-    db: Session, user_ids: set[int], org_id: int, before: datetime
+    db: Session, user_ids: set[int], org_ids: list[int], before: datetime
 ) -> int:
-    """How many of them went to nothing that this host held before then. Class sections do not count."""
+    """How many of them went to nothing that these hosts held before then. Class sections do not count."""
     local_day = cast(
         func.timezone(Event.event_timezone, EventOccurrence.start_datetime), Date
     )
@@ -306,7 +307,7 @@ def count_newcomers(
         GoingDate.event_id == Event.id, or_(~HAS_RULE, GoingDate.day == local_day)
     )
     earlier = and_(
-        Event.org_id == org_id,
+        held_by(org_ids),
         ~IS_CLASS,
         EventOccurrence.start_datetime < before,
     )

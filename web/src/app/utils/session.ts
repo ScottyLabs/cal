@@ -7,6 +7,8 @@ import { groupBy } from "./helpers";
 dayjs.extend(utc);
 dayjs.extend(timezone);
 
+export type SecondHost = { id: number; name: string; logo?: string | null };
+
 /** One event on one date, as the calendar API returns it. */
 export type Session = {
   event_id: number;
@@ -22,6 +24,8 @@ export type Session = {
   host: string;
   /** Of a club, when it has one. */
   logo?: string | null;
+  /** The second host, which holds it together with the first. */
+  cohost?: SecondHost | null;
   /** `own` is from the person's own Google Calendar. */
   kind: "class" | "help" | "event" | "own";
   repeats: "weekly" | "other" | null;
@@ -82,6 +86,24 @@ export const isExam = ({ section }: Session) => section === EXAM;
 
 /** The course or club it belongs to for a student, which gives it its color. */
 export const belongsTo = (session: Session) => session.course_id ?? session.host_id;
+
+/** The course or club it belongs to, and its second host. */
+export const hostIds = (session: Session) => [
+  belongsTo(session),
+  ...(session.cohost ? [session.cohost.id] : []),
+];
+
+/** Whether this course or club is one of its hosts. */
+export const isHeldBy = (session: Session, id?: number) =>
+  id !== undefined && hostIds(session).includes(id);
+
+/** Whether the person follows one of its hosts. */
+export const isFollowed = (session: Session, followed: Set<number>) =>
+  hostIds(session).some((id) => followed.has(id));
+
+/** "KGB and Origami Club" */
+export const hostNames = ({ host, cohost }: Pick<Session, "host" | "cohost">) =>
+  cohost ? `${host} and ${cohost.name}` : host;
 
 /** "15-122 A" for a class, which the catalog calls "15122 A". */
 export const titleOf = (session: Session) =>
@@ -164,10 +186,9 @@ export type Visibility = {
 export function isVisible(session: Session, { followed, host, campuses, selected }: Visibility) {
   if (saidYes(session) || session.canceled || session.kind === "own") return true;
   if (session.kind === "class" && campuses?.size && !campuses.has(session.campus)) return false;
-  const owner = belongsTo(session);
-  if (owner === host) return true;
+  if (isHeldBy(session, host)) return true;
   if (selected && (keyOf(selected) === keyOf(session) || sameThing(selected, session))) return true;
-  return session.kind !== "class" && followed.has(owner);
+  return session.kind !== "class" && isFollowed(session, followed);
 }
 
 /** A change to what the person goes to. Without a day it is about every date. `guest_list`: they were told that the host will see their name, without which the API refuses to sign them up. */

@@ -8,9 +8,10 @@ import { useIsMobile } from "../../hooks/useIsMobile";
 import { useResource } from "../../hooks/useResource";
 import { getFeedback } from "../../utils/api/feedback";
 import { getClaims } from "../../utils/api/claims";
+import { getHostRequests } from "../../utils/api/events";
 import { getMyOrganizations, shortName } from "../../utils/api/organizations";
 import { getMyEmails } from "../../utils/api/users";
-import { managePath } from "../../utils/open";
+import { managePath, pathOf } from "../../utils/open";
 import { MenuItems } from "../ui/Menu";
 import { useConnectGoogle } from "../useConnectGoogle";
 import { type Schedules, useSchedules } from "../useSchedules";
@@ -29,19 +30,28 @@ type AccountContextType = {
 
 const REVIEW = "Requests and feedback";
 
-/** Their courses and clubs, and for site admins who asks to manage one and what people sent. */
+/** Their courses and clubs, the events that they are asked to host, and for site admins who asks to manage one and what people sent. */
 async function loadManaged(who: string): Promise<Managed[]> {
   const isSiteAdmin = who === "admin";
   const hosts = await getMyOrganizations();
-  const claims = isSiteAdmin || hosts.length > 0 ? await getClaims() : [];
+  const [claims, hosting] = await Promise.all([
+    isSiteAdmin || hosts.length > 0 ? getClaims() : [],
+    getHostRequests(),
+  ]);
+  const asked = [...claims, ...hosting.filter(({ is_you }) => !is_you)];
   const pages = hosts.map((host) => ({
     label: `Manage ${shortName(host.name)}`,
     href: managePath(host),
     // A site admin has all of them in one place.
-    waiting: isSiteAdmin ? 0 : claims.filter(({ org_id }) => org_id === host.id).length,
+    waiting: isSiteAdmin ? 0 : asked.filter(({ org_id }) => org_id === host.id).length,
   }));
+  for (const { is_you, host, event_id: id, day } of hosting) {
+    if (!is_you) continue;
+    const href = pathOf({ kind: "event", id, day })!;
+    pages.push({ label: `${host} asked you to host`, href, waiting: 1 });
+  }
   if (!isSiteAdmin) return pages;
-  const waiting = claims.length + (await getFeedback()).length;
+  const waiting = asked.length + (await getFeedback()).length;
   return [...pages, { label: REVIEW, href: "/manager", waiting }];
 }
 

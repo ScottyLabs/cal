@@ -15,7 +15,15 @@ from app.models.going import (
     stands_alone,
     who_goes,
 )
-from app.models.models import CalendarSource, Event, EventOccurrence, User
+from app.models.hosts import hosts_of
+from app.models.models import (
+    CalendarSource,
+    Event,
+    EventOccurrence,
+    Organization,
+    User,
+)
+from app.models.organization import own_host_name
 from app.models.picture import picture_path
 from app.models.recurrence_rule import get_rrule_from_db_rule, how_it_repeats
 
@@ -29,6 +37,16 @@ KINDS = {"COURSE": "course", "CLUB": "club", "PERSON": "person"}
 def public_source(event: Event) -> str | None:
     """Where it comes from. The link of a calendar is only for the people who run it."""
     return None if event.calendar_source_id else event.source_url
+
+
+def host_to_dict(host: Organization) -> dict:
+    return {
+        "id": host.id,
+        "name": host.name,
+        "logo": host.logo_url,
+        "kind": KINDS.get(host.type, "group"),
+        "course_number": host.name.split(" ")[0] if host.type == "COURSE" else None,
+    }
 
 
 def find_date(event: Event, day: date | None) -> EventOccurrence | None:
@@ -96,7 +114,7 @@ def event_page(
     can_edit: bool,
     runs: bool,
 ) -> dict:
-    """`shown`: the date it is about, from find_date. `runs`: whether they are one of its hosts, and not only a site admin."""
+    """`shown`: the date it is about, from find_date. `runs`: whether they are one of those who hold it, and not only a site admin."""
     now = datetime.now(timezone.utc)
     dates = _all_dates(db, event)
     day = day_of(shown.start_datetime, event.event_timezone)
@@ -111,7 +129,10 @@ def event_page(
 
     in_line = who_goes(db, event, day)
     people = in_line[: event.spots]
-    newcomers = count_newcomers(db, set(people), event.org_id, shown.start_datetime)
+    hosts = hosts_of(event)
+    newcomers = count_newcomers(
+        db, set(people), [host.id for host in hosts], shown.start_datetime
+    )
     closes = signup_end(event, shown.start_datetime)
 
     def count(number: int) -> int | None:
@@ -124,22 +145,18 @@ def event_page(
         you = {
             "going": going.on(event.id, day),
             "every": event.id in each,
+            "hosting": own_host_name(user.id) in [host.unique_name for host in hosts],
             "waiting": in_line.index(user.id) + 1 - len(people)
             if going.waits(event.id, day) and user.id in in_line
             else None,
         }
 
-    host = event.org
     return {
         "id": event.id,
         "title": shown.title,
         "description": shown.description,
-        "host": {
-            "id": host.id,
-            "name": host.name,
-            "kind": KINDS.get(host.type, "group"),
-            "course_number": host.name.split(" ")[0] if host.type == "COURSE" else None,
-        },
+        "host": host_to_dict(hosts[0]),
+        "cohost": host_to_dict(hosts[1]) if len(hosts) > 1 else None,
         "source_url": public_source(event),
         "is_linked": event.calendar_source_id is not None,
         "all_day": event.is_all_day,

@@ -1,5 +1,6 @@
 import type { Dates } from "./dates";
 import type { RecurrenceRule } from "./recurrence";
+import type { SecondHost } from "./session";
 
 export interface Org {
   id: number;
@@ -110,6 +111,8 @@ export interface Series {
   more_dates: number;
   /** The days it is on in most weeks. "13:00", or null when the time varies. */
   usual_days: { day: Weekday; time: string | null }[];
+  /** The other host, if two hold it together. */
+  cohost?: SecondHost | null;
   /** Who comes to the next date, for the people who host it. */
   people?: { going: number; waiting: number; spots: number | null; is_listed: boolean };
 }
@@ -320,18 +323,37 @@ export interface EventDate {
   moved_message?: string | null;
 }
 
+export interface EventHost {
+  id: number;
+  name: string;
+  logo: string | null;
+  kind: "course" | "club" | "group" | "person";
+  /** "15-122" */
+  course_number: string | null;
+}
+
+/** An event that the person can agree to host. */
+export interface HostRequest {
+  event_id: number;
+  day: string;
+  title: string;
+  /** Who asks. */
+  host: string;
+  /** Who is asked: one of their clubs or courses, or they themselves. */
+  org_id: number;
+  is_you: boolean;
+}
+
 /** What the page of an event says about `date`. */
 export interface EventPage {
   id: number;
   title: string;
   description: string | null;
-  host: {
-    id: number;
-    name: string;
-    kind: "course" | "club" | "group" | "person";
-    /** "15-122" */
-    course_number: string | null;
-  };
+  host: EventHost;
+  /** The second one, which holds it together with the first. */
+  cohost: EventHost | null;
+  /** One that was asked to and has not answered, for its people and those of the first. */
+  asked: (EventHost & { can_answer: boolean }) | null;
   source_url: string | null;
   /** It comes from a calendar that the host linked. */
   is_linked: boolean;
@@ -363,6 +385,8 @@ export interface EventPage {
   you: {
     going: boolean;
     every: boolean;
+    /** They hold it under their own name. */
+    hosting: boolean;
     /** Their place in line, from 1. Null when they are in, or never signed up. */
     waiting: number | null;
   } | null;

@@ -10,7 +10,7 @@ import { useOpen } from "../../hooks/useOpen";
 import { useResource } from "../../hooks/useResource";
 import { formatStart } from "../../utils/calendarUtils";
 import { addDays, dayKey } from "../../utils/days";
-import { belongsTo, endOf, hasHours, type Session, startOf } from "../../utils/session";
+import { endOf, hasHours, hostIds, type Session, startOf } from "../../utils/session";
 import { isUndecided } from "../../utils/sections";
 import { getCounts, shortName } from "../../utils/api/organizations";
 import { weekday } from "../calendar/DayNumber";
@@ -49,8 +49,10 @@ function useNextOfHosts(now: Date) {
     for (const session of sessions) {
       const isTheirs = session.kind === "event" || session.going;
       if (!isTheirs || !hasHours(session) || endOf(session) <= now) continue;
-      const first = next.get(belongsTo(session));
-      if (!first || startOf(session) < startOf(first)) next.set(belongsTo(session), session);
+      for (const id of hostIds(session)) {
+        const first = next.get(id);
+        if (!first || startOf(session) < startOf(first)) next.set(id, session);
+      }
     }
     return next;
   }, [sessions, now]);

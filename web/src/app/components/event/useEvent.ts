@@ -31,6 +31,8 @@ const sessionOf = (page: EventPage): Session =>
     timezone: page.timezone,
     host_id: page.host.id,
     host: page.host.name,
+    logo: page.host.logo,
+    cohost: page.cohost,
     kind: page.host.kind === "course" ? "help" : "event",
     repeats: page.repeats,
     going: page.you?.going ?? false,
@@ -58,7 +60,7 @@ export type EventData = {
 
 /** One date of an event: at once from the calendar when it is there, and then with what only its page has. */
 export function useEvent(id: number, day?: string) {
-  const { isSignedIn, dbUser } = useAuth();
+  const { isSignedIn } = useAuth();
   const { selected, version } = useCalendar();
   const { data, error, retry } = useResource(loadPage, `${id}/${day ?? ""}`, version);
   const page = data && "id" in data ? data : undefined;
@@ -91,8 +93,7 @@ export function useEvent(id: number, day?: string) {
     page,
     loading: !data && !error,
     host,
-    // Site admins can edit everything.
-    isHosting: kind === "person" && !!page?.can_edit && !dbUser?.is_site_admin,
+    isHosting: !!page?.you?.hosting,
   };
   return {
     event,

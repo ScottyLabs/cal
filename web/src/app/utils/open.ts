@@ -71,11 +71,8 @@ export function pathOf(open: Open): string | undefined {
 }
 
 /** The page of a course or club with what its people can change open beside it. */
-export const managePath = ({ id, name }: { id: number; name: string }) => {
-  const number = shortName(name);
-  const page = pathOf(number === name ? { kind: "club", id } : { kind: "course", number });
-  return `${page}?open=${toParam({ kind: "manage", id })}`;
-};
+export const managePath = (host: { id: number; name: string }) =>
+  `${pathOf(openHost(host))}?open=${toParam({ kind: "manage", id: host.id })}`;
 
 /** The page of one course, club or event, which anyone can read. */
 export const isHostOrEventPath = (pathname: string) =>
@@ -110,8 +107,8 @@ export function openOf(session: Session): Open {
   return { kind: "event", id: session.event_id, day: session.day };
 }
 
-/** The course or club that holds it. */
-export const openHost = (session: Session): Open =>
-  /^\d\d-\d{3}\b/.test(session.host)
-    ? { kind: "course", number: shortName(session.host) }
-    : { kind: "club", id: session.host_id };
+/** The course or club with this name. */
+export function openHost({ id, name }: { id: number; name: string }): Open {
+  const number = shortName(name);
+  return number === name ? { kind: "club", id } : { kind: "course", number };
+}

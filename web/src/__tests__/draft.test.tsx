@@ -1,12 +1,13 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { useRouter } from "next/navigation";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ApiError } from "../app/utils/api/api";
+import { api, ApiError } from "../app/utils/api/api";
 import OpenPanel from "../app/components/frame/OpenPanel";
 import OpenLink from "../app/components/OpenLink";
 import type { EventType } from "../app/types/EventType";
 import { fetchSessions } from "../app/utils/api/calendar";
 import {
+  askHost,
   createEvent,
   deleteEvent,
   fetchEvent,
@@ -424,6 +425,20 @@ describe("a new event", () => {
       signup_closes: later("2026-11-18T22:00:00.000Z"),
       repeats: { until: later("2026-12-04T04:59:59.000Z") },
     });
+  });
+
+  it("is with another host, who is asked once it is there", async () => {
+    vi.spyOn(api, "get").mockImplementation((path) =>
+      Promise.resolve({ data: path === "/clubs" ? [{ id: 4, name: "KGB", logo: null }] : [] }),
+    );
+    await open("Drag Thursday");
+    type("Event name", "Gala");
+    click("Add another host");
+    type("Club, course or Andrew ID", "kgb");
+    fireEvent.click(await screen.findByRole("button", { name: /KGB$/ }));
+    expect(askHost).not.toHaveBeenCalled();
+    click("Publish");
+    await waitFor(() => expect(askHost).toHaveBeenCalledWith(7, { org_id: 4 }));
   });
 
   it("goes past midnight", async () => {

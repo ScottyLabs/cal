@@ -2,7 +2,6 @@ import { useState } from "react";
 import { useAuth } from "~/context/AuthContext";
 import { useCalendar } from "~/context/CalendarContext";
 import { useHostColor } from "../../hooks/useHostColor";
-import { shortName } from "../../utils/api/organizations";
 import { formatMonthDay } from "../../utils/calendarUtils";
 import { siteOf } from "../../utils/links";
 import { hostStyle } from "../../utils/orgColors";
@@ -124,8 +123,7 @@ export default function Answer({ event: { session, page, loading } }: { event: E
       )}
       {isSignUp && !isIn && (
         <p className="mt-2 text-faint">
-          {shortName(session.host)} will see your name and email. Other students only see how many
-          people are going.
+          The hosts will see your name and email. Other students only see how many people are going.
         </p>
       )}
     </>

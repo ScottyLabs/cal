@@ -70,6 +70,7 @@ def create_app():
         from app.api.feeds import feeds_bp
         from app.api.google import google_bp
         from app.api.guests import guests_bp
+        from app.api.hosts import hosts_bp
         from app.api.me import me_bp
         from app.api.organizations import orgs_bp
         from app.api.people import people_bp
@@ -117,6 +118,7 @@ def create_app():
             feeds_bp,
             google_bp,
             guests_bp,
+            hosts_bp,
             me_bp,
             orgs_bp,
             people_bp,
