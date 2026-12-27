@@ -1,35 +1,11 @@
 import { useState } from "react";
 import type { EventType } from "../../types/EventType";
-import {
-  changesOf,
-  type Dates,
-  describeChange,
-  describeLater,
-  onlyOn,
-  people,
-} from "../../utils/dates";
+import { changesOf, type Dates, describeChange, describeLater, people } from "../../utils/dates";
 import type { Draft } from "../../utils/draft";
 import Modal from "../Modal";
 import Button from "../ui/Button";
 import HostMessage from "./HostMessage";
-
-type ChoiceProps = { title: string; disabled?: boolean; onChoose: () => void; children: string };
-
-function Choice({ title, disabled, onChoose, children }: ChoiceProps) {
-  return (
-    <button
-      type="button"
-      disabled={disabled}
-      className="block w-full rounded-control px-4 py-3 text-left shadow-outline hover:bg-fill disabled:cursor-not-allowed disabled:hover:bg-transparent"
-      onClick={onChoose}
-    >
-      <b className={`block font-semibold ${disabled ? "text-faint" : ""}`}>{title}</b>
-      <span className="block break-words text-muted">{children}</span>
-    </button>
-  );
-}
-
-const reach = (count: number) => `${people(count)} will be notified`;
+import WhichDates from "./WhichDates";
 
 type Props = {
   draft: Draft;
@@ -47,67 +23,54 @@ export function hasToAsk(draft: Draft, first: Draft, event: EventType) {
 
 /** Which dates a change is for, and what the host says about it. */
 export default function SaveDates({ draft, first, event, onSave, onClose }: Props) {
-  const [message, setMessage] = useState("");
   const { fitsOneDate, isNews } = changesOf(draft, first);
   const { day, tells = { date: 0, later: 0 } } = event;
-  const isAsked = isNews && tells.later > 0;
-  // When it is the same for both, it is said once.
-  const differs = isAsked && !!day && tells.date !== tells.later;
-  const withReach = (change: string, count: number) =>
-    differs && count > 0 ? `${change}. ${reach(count)}.` : change;
-  const say = isAsked && (
-    <HostMessage
-      label={differs ? "Add a message:" : `${reach(tells.later)}. Add a message:`}
-      value={message}
-      onChange={setMessage}
-    />
-  );
+  const [only, setOnly] = useState(!!day && fitsOneDate);
+  const [message, setMessage] = useState("");
+  const count = only ? tells.date : tells.later;
+  const isTold = isNews && count > 0;
 
-  if (!day) {
-    return (
-      <Modal
-        show
-        title="Save changes?"
-        onClose={onClose}
-        footer={
-          <>
-            <Button onClick={onClose}>Cancel</Button>
-            <Button variant="primary" onClick={() => onSave(message)}>
-              Save
-            </Button>
-          </>
-        }
-      >
-        <p className="mb-4 break-words">{describeChange(draft, first)}</p>
-        {say}
-      </Modal>
-    );
-  }
   return (
     <Modal
       show
-      title="Save changes to"
+      title="Save changes?"
       onClose={onClose}
-      footer={<Button onClick={onClose}>Cancel</Button>}
+      footer={
+        <>
+          <Button onClick={onClose}>Cancel</Button>
+          <Button
+            variant="primary"
+            onClick={() => onSave(isTold ? message : "", day ? { from: day, only } : undefined)}
+          >
+            Save
+          </Button>
+        </>
+      }
     >
-      <div className="grid gap-2">
-        <Choice
-          title={onlyOn(day)}
-          disabled={!fitsOneDate}
-          onChoose={() => onSave(message, { from: day, only: true })}
-        >
-          {fitsOneDate
-            ? withReach(describeChange(draft, first), tells.date)
-            : "You can't change sign-ups, the poster or how it repeats for just one date"}
-        </Choice>
-        <Choice
-          title="This and all later dates"
-          onChoose={() => onSave(message, { from: day, only: false })}
-        >
-          {withReach(describeLater(draft, first), tells.later)}
-        </Choice>
-      </div>
-      {say && <div className="mt-4">{say}</div>}
+      {day ? (
+        <WhichDates
+          day={day}
+          only={only}
+          onChange={setOnly}
+          notOnly={
+            fitsOneDate
+              ? undefined
+              : "You can't change sign-ups, the poster or how it repeats for just one date"
+          }
+          about={{ only: describeChange(draft, first), later: describeLater(draft, first) }}
+        />
+      ) : (
+        <p className="break-words">{describeChange(draft, first)}</p>
+      )}
+      {isTold && (
+        <div className="mt-4">
+          <HostMessage
+            label={`${people(count)} will be notified. Add a message:`}
+            value={message}
+            onChange={setMessage}
+          />
+        </div>
+      )}
     </Modal>
   );
 }
