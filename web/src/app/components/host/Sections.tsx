@@ -10,8 +10,10 @@ import { formatDay } from "../../utils/calendarUtils";
 import {
   busyIn,
   type CourseWeek,
+  type Kind,
   helpKinds,
   helpOnDays,
+  inWeek,
   otherZone,
   overlapsOf,
   type Slot,
@@ -25,7 +27,7 @@ import Button from "../ui/Button";
 import ExamFact from "./ExamFact";
 import HelpFacts from "./HelpFacts";
 import type { Size } from "./HostWeek";
-import KindFact from "./KindFact";
+import KindFact, { type Instead } from "./KindFact";
 import SectionMap from "./SectionMap";
 import SlotOptions from "./SlotOptions";
 
@@ -135,11 +137,33 @@ function Week({ orgId, semester, week, size, name, exams, help, canLeave }: Week
   const later = weekWith(all, dayKey(now));
   const isNow = !later && all.some(({ last_day }) => last_day >= dayKey(startOfWeek(now)));
   const sunday = startOfWeek(later ?? now);
-  const { sessions } = useSessions(isPage ? dayKey(sunday) : "", dayKey(addDays(sunday, 7)));
+  const when = isNow ? "This week" : isPage ? `Week of ${formatDay(sunday)}` : undefined;
+  // Without a week of its own, a map is of every week.
+  const { sessions } = useSessions(when ? dayKey(sunday) : "", dayKey(addDays(sunday, 7)));
   const busy = busyIn(
     week.timezone,
-    sessions.filter((session) => !isHeldBy(session, orgId)),
+    sessions.filter((session) => isPage && !isHeldBy(session, orgId)),
   );
+  const isYours = inWeek(
+    sessions.filter((session) => session.host_id === orgId && session.semester === semester),
+    chosen,
+    week.timezone,
+  );
+  const insteadOf = (kind: Kind): Instead[] =>
+    week.slots.flatMap((slot) =>
+      slot.sections
+        .filter(
+          (section) =>
+            kind.sections.includes(section) &&
+            !chosen.includes(section.name) &&
+            isYours(section.name, slot),
+        )
+        .map(({ name, meetings }) => {
+          const { day, start, end } = slot;
+          const room = meetings.find(({ days }) => days.includes(day))?.room ?? null;
+          return { name, day, start, end, room, when: when! };
+        }),
+    );
 
   const helpHere = (help ?? []).filter(({ timezone }) => timezone === week.timezone);
   const isOfficeHours = helpKinds(helpHere).every(({ label }) => label === "Office hours");
@@ -152,7 +176,6 @@ function Week({ orgId, semester, week, size, name, exams, help, canLeave }: Week
     isSignedIn &&
     choices.some(({ sections }) => !sections.some((section) => chosen.includes(section.name)));
   const title = name ?? (isOpen ? "Choose your section" : "All sections");
-  const when = isNow ? "This week" : isPage ? `Week of ${formatDay(sunday)}` : undefined;
   const about = when ?? (name ? undefined : semesterName(semester));
   // The hours are on the clock of the campus, which can be another one than that of the person looking.
   const note = [about, otherZone(week.timezone)].filter(Boolean).join(", ");
@@ -177,11 +200,16 @@ function Week({ orgId, semester, week, size, name, exams, help, canLeave }: Week
     point(...classes);
   };
 
-  const asks = ({ sections }: Slot) =>
-    !isSignedIn ||
-    sections.length > 1 ||
-    chosen.includes(sections[0]!.name) ||
-    overlaps.get(sections[0]!.name)!.length > 0;
+  const asks = (slot: Slot) => {
+    const { sections } = slot;
+    return (
+      !isSignedIn ||
+      sections.length > 1 ||
+      chosen.includes(sections[0]!.name) ||
+      isYours(sections[0]!.name, slot) ||
+      overlaps.get(sections[0]!.name)!.length > 0
+    );
+  };
 
   const close = () => {
     setAsked(undefined);
@@ -216,7 +244,7 @@ function Week({ orgId, semester, week, size, name, exams, help, canLeave }: Week
               week={week}
               size={size}
               sunday={isPage ? sunday : undefined}
-              chosen={chosen}
+              isYours={isYours}
               overlaps={overlaps}
               help={helpOnDays(helpHere)}
               helpLabel={isOfficeHours ? "OH" : "Help"}
@@ -235,6 +263,7 @@ function Week({ orgId, semester, week, size, name, exams, help, canLeave }: Week
                 slot={asked}
                 week={week}
                 chosen={chosen}
+                isGoing={isYours}
                 overlaps={overlaps}
                 beside={isPage ? opener.current! : undefined}
                 onChoose={(name) => {
@@ -273,6 +302,7 @@ function Week({ orgId, semester, week, size, name, exams, help, canLeave }: Week
               week={week}
               chosen={chosen}
               overlaps={overlaps}
+              instead={insteadOf(kind)}
             />
           ))}
           {exams && <ExamFact size={size} exams={exams} week={week} chosen={chosen} />}

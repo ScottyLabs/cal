@@ -18,7 +18,8 @@ type Props = {
   children?: ReactNode;
   /** What the person goes to at that time. */
   overlap?: Session;
-  insteadOf?: Session;
+  /** See GoButton. */
+  onGo?: () => void;
   /** Off where the calendar would not show it afterwards. */
   canGo?: boolean;
 };
@@ -30,7 +31,7 @@ export default function DateRow({
   title,
   children,
   overlap,
-  insteadOf,
+  onGo,
   canGo = true,
 }: Props) {
   const { point, pointed, selected } = useCalendar();
@@ -68,7 +69,7 @@ export default function DateRow({
           {overlap && <span className="block text-now">Overlaps {nameOf(overlap)}</span>}
         </OpenLink>
         {canGo && endOf(session) > new Date() && (
-          <GoButton session={session} name={name} insteadOf={insteadOf} />
+          <GoButton session={session} name={name} onGo={onGo} />
         )}
       </div>
     </li>

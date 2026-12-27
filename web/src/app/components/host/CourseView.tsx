@@ -108,9 +108,7 @@ function Course({ course, event, day, size }: Omit<Props, "number"> & { course: 
   return (
     <>
       <Heading size={size} number={number} name={name} follow={follow} />
-      {hasMeeting && (
-        <ClassMeeting key={`${event} ${day}`} orgId={org_id} event={event} day={day} />
-      )}
+      {hasMeeting && <ClassMeeting orgId={org_id} event={event} day={day} />}
       {!isPage && (
         <>
           {!(hasMeeting && followed.has(org_id)) && <div className="mt-2">{follow}</div>}

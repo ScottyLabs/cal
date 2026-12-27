@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes } from "react";
+import type { ComponentProps } from "react";
 
 const VARIANTS = {
   /** The one main action of a page or dialog. */
@@ -38,7 +38,7 @@ export default function Button({
   size,
   className = "",
   ...props
-}: ButtonHTMLAttributes<HTMLButtonElement> & Style) {
+}: ComponentProps<"button"> & Style) {
   return (
     <button type="button" className={`${buttonClass({ variant, size })} ${className}`} {...props} />
   );

@@ -13,14 +13,14 @@ import Icon from "./ui/Icon";
 type Props = {
   session: Session;
   name: string;
-  /** Not going to this one any more, as with another section for a week. */
-  insteadOf?: Session;
+  /** For what else happens then, as with another section for a week. */
+  onGo?: () => void;
   /** On a page, where it is the action beside the week. */
   isLarge?: boolean;
 };
 
 /** Goes to this date, or not. With a guest list, the event says first that the host sees who comes. */
-export default function GoButton({ session, name, insteadOf, isLarge = false }: Props) {
+export default function GoButton({ session, name, onGo, isLarge = false }: Props) {
   const { go } = useCalendar();
   const { going, waiting, guest_list } = session;
   const when = formatDay(startOf(session));
@@ -64,12 +64,7 @@ export default function GoButton({ session, name, insteadOf, isLarge = false }: 
       style={hostStyle(color)}
       aria-pressed={going}
       aria-label={`${going ? "Going to" : "Go to"} ${name}, ${when}`}
-      onClick={() =>
-        void go(...(insteadOf ? [{ session: insteadOf, going: false }] : []), {
-          session,
-          going: !going,
-        })
-      }
+      onClick={onGo ?? (() => void go({ session, going: !going }))}
     >
       {going && isLarge && <Icon name="check" />}
       {going ? "Going" : "Go"}

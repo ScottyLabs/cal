@@ -155,6 +155,10 @@ export function nameOf(session: Session) {
     : session.title;
 }
 
+/** Their own section comes first among those at one time, also in a week in which they left it. */
+export const ownFirst = (sessions: Session[]) =>
+  [...sessions].sort((a, b) => Number(b.every) - Number(a.every));
+
 /** When else the same thing happens: what fits first, then the nearest. Sections that meet at the same time are together. */
 export function otherTimes(session: Session, sessions: Session[], now = new Date()) {
   const distance = (other: Session) =>
@@ -166,7 +170,7 @@ export function otherTimes(session: Session, sessions: Session[], now = new Date
       sameThing(session, other) &&
       endOf(other) > now,
   );
-  return groupBy(others, ({ start, end }) => `${start}/${end}`)
+  return groupBy(ownFirst(others), ({ start, end }) => `${start}/${end}`)
     .map((group) => ({ sessions: group, overlap: overlapOf(group[0]!, sessions) }))
     .sort(
       (a, b) =>

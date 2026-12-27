@@ -1,5 +1,13 @@
 import { useAuth } from "~/context/AuthContext";
-import { type CourseWeek, datesOf, type Kind, meetingsOf } from "../../utils/courseWeek";
+import {
+  type CourseWeek,
+  datesOf,
+  dayName,
+  type Kind,
+  meetingsOf,
+  type Slot,
+} from "../../utils/courseWeek";
+import { formatMinutes } from "../../utils/dateService";
 import Fact from "./Fact";
 import type { Size } from "./HostWeek";
 
@@ -9,10 +17,19 @@ type Props = {
   week: CourseWeek;
   chosen: string[];
   overlaps: Map<string, string[]>;
+  /** What they go to in place of that, in the week that is drawn. */
+  instead: Instead[];
+};
+
+export type Instead = Pick<Slot, "day" | "start" | "end"> & {
+  name: string;
+  room: string | null;
+  /** "This week" */
+  when: string;
 };
 
 /** The lecture or recitation of the person, or how many there are to choose from. */
-export default function KindFact({ size, kind, week, chosen, overlaps }: Props) {
+export default function KindFact({ size, kind, week, chosen, overlaps, instead }: Props) {
   const { isSignedIn } = useAuth();
   const { sections, name } = kind;
   const isPage = size === "page";
@@ -46,6 +63,13 @@ export default function KindFact({ size, kind, week, chosen, overlaps }: Props) 
           )}
           {datesOf(section, week) && <p className="text-faint">{datesOf(section, week)}</p>}
           {numbers.length > 0 && <p className="text-now">Overlaps {numbers.join(", ")}</p>}
+          {instead.map(({ when, name: other, room, day, start, end }) => (
+            <p key={`${other} ${day} ${start}`} className="mt-1">
+              {when}: <b className="font-semibold">{other}</b>, {dayName(day)}
+              {isPage && ","} {formatMinutes(start, end)}
+              {room && <span className="block text-faint">{room}</span>}
+            </p>
+          ))}
         </>
       ) : (
         <p className="text-muted">

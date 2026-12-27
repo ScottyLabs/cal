@@ -138,6 +138,21 @@ export const busyIn = (timezone: string, sessions: Session[]): Busy[] =>
       name: nameOf(session),
     }));
 
+/** Whether the person is in a section at a time of its week: as they chose, with what they changed for the one week of these sessions. */
+export function inWeek(sessions: Session[], chosen: string[], timezone: string) {
+  const key = (name: string, { day, start }: Omit<OnDay, "end">) => `${name} ${day} ${start}`;
+  const known = new Map(
+    sessions
+      // One from before they chose another section says nothing.
+      .filter(({ section, every }) => !!section && every === chosen.includes(section))
+      .map(({ section, start, end, going }) => {
+        const day = WEEKDAYS[dayjs(start).tz(timezone).day()]!;
+        return [key(section!, { day, ...timeIn(timezone, start, end) }), going];
+      }),
+  );
+  return (name: string, at: OnDay) => known.get(key(name, at)) ?? chosen.includes(name);
+}
+
 const fromClock = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
 
 /** Office hours or tutoring on each day of a normal week, those that follow or overlap each other as one. */

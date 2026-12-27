@@ -74,7 +74,7 @@ Text has a contrast of at least 4.5 to 1, also in the color of a course. Only wh
 
 - **A course is its number**, in condensed type and its own color. It never gets an icon or a tile.
 - **A club is its logo.** Without one, its first letter on its color.
-- **A course drawn large is its week**: every section, Monday to Friday, yours solid and the rest light. Use it on the course pages, never as a small icon.
+- **A course drawn large is its week**: every section, Monday to Friday, yours solid and the rest light. Use it on the course pages, never as a small icon. Where it is one week, it is that week as it is: another section for this week is solid, and the usual one is an outline.
 
 Every course and club has a home, and it is the same page for both: the name as large as it goes, everything it holds in one week, and your own week in gray behind it. That page answers "can I be part of this?" at a glance, so it says what fits: "11 of 14 fit your schedule".
 
