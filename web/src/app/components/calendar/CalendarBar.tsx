@@ -66,21 +66,28 @@ export default function CalendarBar(props: Props) {
       </h1>
       {view === "week" && (
         <Link href="/week" className={`${CONTROL} if-roomy`}>
-          Share week
+          Share your week
         </Link>
       )}
-      <select
-        aria-label="View"
-        value={view}
-        className={`${CONTROL} cursor-pointer appearance-none bg-transparent [field-sizing:content]`}
-        onChange={(e) => onView(e.target.value as View)}
-      >
-        {views.map((option) => (
-          <option key={option} value={option}>
-            {NAMES[option]}
-          </option>
-        ))}
-      </select>
+      <span className="relative flex-shrink-0">
+        <select
+          aria-label="View"
+          value={view}
+          className={`${CONTROL} cursor-pointer appearance-none bg-transparent !pr-[27px] [field-sizing:content]`}
+          onChange={(e) => onView(e.target.value as View)}
+        >
+          {views.map((option) => (
+            <option key={option} value={option}>
+              {NAMES[option]}
+            </option>
+          ))}
+        </select>
+        <Icon
+          name="right"
+          size={13}
+          className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 rotate-90 text-faint"
+        />
+      </span>
       <button type="button" className={`${CONTROL} ${isToday ? "if-roomy" : ""}`} onClick={onToday}>
         Today
       </button>

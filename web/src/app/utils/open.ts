@@ -70,6 +70,9 @@ export function pathOf(open: Open): string | undefined {
 export const isHostOrEventPath = (pathname: string) =>
   /^\/(courses|clubs|events)\/[^/]+/.test(pathname);
 
+/** Where someone who is not signed in is welcomed, because there is nothing to show without knowing who they are. */
+export const isPersonalPath = (pathname: string) => /^\/($|(manager|week)\b)/.test(pathname);
+
 /** Without the frame of the app around it. */
 export const isScreenPath = (pathname: string) => pathname === "/screen";
 

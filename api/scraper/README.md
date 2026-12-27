@@ -9,6 +9,7 @@ Reads what others list about campus and makes our database say the same. In prod
 | `supplemental-instruction`, `tutoring` | Weekly sessions | https://www.cmu.edu/student-success |
 | `university` | Concerts, plays, home games and workshops | https://events.cmu.edu |
 | `academic-dates` | Breaks, deadlines and finals | https://events.cmu.edu |
+| `course-sites` | Links the websites of large courses, whose office hours the calendar sync then reads | `course_sites.py` |
 
 Run it from `api/`, with `SUPABASE_DB_URL` set:
 

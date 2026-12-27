@@ -21,14 +21,18 @@ export const colorOfHost = (id: number) => (id > 0 ? PALETTE[id % PALETTE.length
 
 type Colors = Map<number, string>;
 
-/** Their colors, all different for the first eight. Each keeps the one it had before, and the others get the first that are free. */
+/** Their colors, all different for the first eight. Each keeps the one it had before, or the one that everyone sees who does not follow it. Only where another has that already does it get the first that is free. */
 export function assignOrgColors(orgIds: number[], before: Colors = new Map()): Colors {
-  const taken = new Set(orgIds.flatMap((id) => before.get(id) ?? []));
-  const free = PALETTE.filter((color) => !taken.has(color));
-  let added = 0;
-  return new Map(
-    orgIds.map((id) => [id, before.get(id) ?? free[added++] ?? PALETTE[added % PALETTE.length]!]),
+  const colors: Colors = new Map(
+    orgIds.flatMap((id) => (before.has(id) ? [[id, before.get(id)!]] : [])),
   );
+  for (const id of orgIds) {
+    if (colors.has(id)) continue;
+    const taken = new Set(colors.values());
+    const own = colorOfHost(id);
+    colors.set(id, taken.has(own) ? (PALETTE.find((color) => !taken.has(color)) ?? own) : own);
+  }
+  return new Map(orgIds.map((id) => [id, colors.get(id)!]));
 }
 
 const COLORS = "colors";

@@ -1,11 +1,12 @@
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 import { useCalendar, useSessions } from "~/context/CalendarContext";
 import { useChooseSection } from "../../hooks/useChooseSection";
 import { useHostColor } from "../../hooks/useHostColor";
 import { formatBlockHours, formatDay, formatStart } from "../../utils/calendarUtils";
 import { addDays, dayKey, fromKey, startOfWeek } from "../../utils/days";
 import { hostStyle } from "../../utils/orgColors";
-import { isLecture as isLectureName, sectionName } from "../../utils/sections";
+import { placeText } from "../../utils/places";
+import { isLecture as isLectureName } from "../../utils/sections";
 import {
   endOf,
   keyOf,
@@ -16,15 +17,23 @@ import {
   startOf,
   titleOf,
 } from "../../utils/session";
+import { useSectionName } from "../calendar/useSectionName";
 import Place from "../Place";
 import Button from "../ui/Button";
 import Icon, { type IconName } from "../ui/Icon";
 import { Skeleton } from "../ui/States";
 import Part from "./Part";
 import DateRow from "./DateRow";
+import More from "./More";
 import { dayLabel } from "./dayLabel";
 
 const SHOWN = 6;
+
+/** "Recitation C, DH 1211, or L": going to one of them is going to the first. */
+const choicesOf = ([first, ...others]: Session[], nameOf: (session: Session) => string) =>
+  [nameOf(first!), placeText(first!.location), ...others.map(({ section }) => `or ${section}`)]
+    .filter(Boolean)
+    .join(", ");
 
 function Line({ icon, children }: { icon: IconName; children: ReactNode }) {
   return (
@@ -57,6 +66,8 @@ export default function ClassMeeting({
   const color = useHostColor()(orgId);
   const week = startOfWeek(fromKey(day));
   const { sessions, loading } = useSessions(dayKey(week), dayKey(addDays(week, 7)));
+  const [isAll, setIsAll] = useState(false);
+  const sectionName = useSectionName();
   const session = sessions.find((other) => other.event_id === event && other.day === day);
 
   if (loading) return <Skeleton className="mt-1 h-24" />;
@@ -83,13 +94,13 @@ export default function ClassMeeting({
   );
   // Also on the way back to their own section, from one that is only for this week.
   const isSwap = !going && !!own && (!every || !own.every);
-  const times = otherTimes(session, sessions).slice(0, SHOWN);
+  const times = otherTimes(session, sessions);
 
   return (
     <>
       <div className="mb-4 grid gap-[11px]">
         <Line icon="clock">
-          <b className="block font-semibold text-ink">{sectionName(section)}</b>
+          <b className="block font-semibold text-ink">{sectionName(session)}</b>
           {formatDay(startOf(session))}, {formatBlockHours(startOf(session), endOf(session))}
         </Line>
         <Line icon="pin">
@@ -138,26 +149,28 @@ export default function ClassMeeting({
       )}
       {!isOver && isSwap && (
         <p className="mt-2 text-faint">
-          Instead of {sectionName(own.section!)}, {formatDay(startOf(own))},{" "}
-          {formatStart(startOf(own))}
+          Instead of {sectionName(own)}, {formatDay(startOf(own))}, {formatStart(startOf(own))}
         </p>
       )}
       {hasChosen && times.length > 0 && (
         <Part title="Other sections this week">
           <ul className="space-y-[3px]">
-            {times.map(({ sessions: group, overlap: clash }) => (
-              <DateRow
-                key={keyOf(group[0]!)}
-                session={group[0]!}
-                label={dayLabel(startOf(group[0]!))}
-                title={formatBlockHours(startOf(group[0]!), endOf(group[0]!))}
-                overlap={clash}
-                insteadOf={going ? session : own}
-              >
-                {group.map((other) => sectionName(other.section!)).join(", ")}
-              </DateRow>
-            ))}
+            {times
+              .slice(0, isAll ? undefined : SHOWN)
+              .map(({ sessions: group, overlap: clash }) => (
+                <DateRow
+                  key={keyOf(group[0]!)}
+                  session={group[0]!}
+                  label={dayLabel(startOf(group[0]!))}
+                  title={formatBlockHours(startOf(group[0]!), endOf(group[0]!))}
+                  overlap={clash}
+                  insteadOf={going ? session : own}
+                >
+                  {choicesOf(group, sectionName)}
+                </DateRow>
+              ))}
           </ul>
+          {!isAll && <More count={times.length - SHOWN} onClick={() => setIsAll(true)} />}
         </Part>
       )}
     </>

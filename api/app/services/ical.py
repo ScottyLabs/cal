@@ -25,7 +25,7 @@ from app.services.public_page import (
     get_public,
 )
 from app.services.save_events import Change, Listing, Repeats, in_order, sync
-from app.utils.date import DEFAULT_TZ, infer_semester_from_datetime
+from app.utils.date import DEFAULT_TZ, TIMEZONES, infer_semester_from_datetime
 
 log = logging.getLogger(__name__)
 
@@ -143,11 +143,9 @@ def _zone_of(calendar: Calendar) -> ZoneInfo:
     """That of the whole calendar, which times without one are in."""
     names = [calendar.get("X-WR-TIMEZONE")]
     names += [zone.get("TZID") for zone in calendar.walk("VTIMEZONE")]
-    for name in filter(None, names):
-        try:
-            return ZoneInfo(str(name))
-        except (KeyError, ValueError):
-            continue
+    for name in map(str, filter(None, names)):
+        if name in TIMEZONES:
+            return ZoneInfo(name)
     return DEFAULT_TZ
 
 
@@ -197,7 +195,7 @@ def _read_event(uid: str, components: list[Component], zone: ZoneInfo) -> Entry 
 
     # The clock that the event is on decides when it is after the clocks change.
     own = getattr(getattr(_value(base, "DTSTART"), "tzinfo", None), "key", None)
-    if own and own not in ("UTC", "GMT", "Etc/UTC", "Etc/GMT"):
+    if own in TIMEZONES - {"UTC", "GMT", "Etc/UTC", "Etc/GMT"}:
         zone = ZoneInfo(own)
     start, end = _start_and_end(base, zone)
     fields = {

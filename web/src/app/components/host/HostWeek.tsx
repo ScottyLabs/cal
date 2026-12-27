@@ -24,6 +24,9 @@ export function hoursAround(spans: Span[], least: { from: number; to: number }) 
   return { from, to: Math.min(24, to) };
 }
 
+/** In pixels, of a large week with this many. */
+export const hourHeight = (hours: number) => Math.max(34, Math.min(46, 560 / hours));
+
 type Props = {
   /** A map for the panel, large on a page. */
   size: Size;
@@ -52,7 +55,7 @@ export default function HostWeek({ size, days, from, to, style }: Props) {
           ...style,
           "--days": days.length,
           "--hours": count,
-          ...(isLarge && { "--hour": `${Math.max(34, Math.min(46, 560 / count))}px` }),
+          ...(isLarge && { "--hour": `${hourHeight(count)}px` }),
         } as CSSProperties
       }
     >
@@ -81,15 +84,25 @@ export default function HostWeek({ size, days, from, to, style }: Props) {
 /** In minutes. A shorter one is not as high as its name. */
 const ROOM_FOR_NAME = 40;
 
-type BusyProps = { busy: (Span & { name: string })[]; from: number; to: number };
+type BusyProps = {
+  busy: (Span & { name: string })[];
+  /** What has a label of its own at the side of that day. */
+  help?: Span[];
+  from: number;
+  to: number;
+};
 
-/** What else the person goes to on a day, in gray behind what the host holds. */
-export function BusyTimes({ busy, from, to }: BusyProps) {
+/** What else the person goes to on a day, in gray behind what the host holds. It has its name where nothing else does. */
+export function BusyTimes({ busy, help, from, to }: BusyProps) {
+  const isAlone = (time: Span) =>
+    [...busy, ...(help ?? [])].filter(({ start, end }) => start < time.end && end > time.start)
+      .length === 1;
   return busy
-    .map(({ start, end, name }) => ({
-      start: Math.max(start, from * 60),
-      end: Math.min(end, to * 60),
-      name,
+    .map((time) => ({
+      start: Math.max(time.start, from * 60),
+      end: Math.min(time.end, to * 60),
+      name: time.name,
+      isNamed: isAlone(time),
     }))
     .filter(({ start, end }) => start < end)
     .map((time) => (
@@ -99,7 +112,7 @@ export function BusyTimes({ busy, from, to }: BusyProps) {
         className="week-busy"
         style={placeAt(time, from)}
       >
-        {time.end - time.start >= ROOM_FOR_NAME && time.name}
+        {time.end - time.start >= ROOM_FOR_NAME && time.isNamed && <span>{time.name}</span>}
       </div>
     ));
 }

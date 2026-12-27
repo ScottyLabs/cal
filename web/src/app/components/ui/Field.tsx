@@ -3,7 +3,7 @@ import Icon from "./Icon";
 
 /** Text inputs, selects and textareas. 16px on phones, so iOS does not zoom in on focus. */
 export const inputClass =
-  "w-full min-h-9 rounded-control bg-fill px-3 py-2 text-ink placeholder:text-faint disabled:opacity-60 aria-[invalid=true]:shadow-invalid max-md:min-h-10 max-md:text-16";
+  "field w-full min-h-9 rounded-control bg-fill px-3 py-2 text-ink placeholder:text-faint disabled:opacity-60 aria-[invalid=true]:shadow-invalid max-md:min-h-10 max-md:text-16";
 
 type FieldProps = {
   label: string;

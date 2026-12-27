@@ -13,19 +13,32 @@ import { dayLabel } from "./dayLabel";
 /** Big courses have dozens in a week. */
 const SHOWN = 4;
 
-/** The office hours of the next seven days, to go to one of them. */
-export default function ComingHelp({ courseId, number }: { courseId: number; number: string }) {
+type Props = {
+  courseId: number;
+  number: string;
+  /** The week above has what repeats, which leaves a review session and the like. */
+  isOnce?: boolean;
+};
+
+/** The office hours of the next seven days, to go to one of them, or what is only once in four weeks. */
+export default function ComingHelp({ courseId, number, isOnce = false }: Props) {
   const [isAll, setIsAll] = useState(false);
   const now = new Date();
-  const { sessions, failed, retry } = useSessions(dayKey(now), dayKey(addDays(now, 7)));
+  const { sessions, failed, retry } = useSessions(
+    dayKey(now),
+    dayKey(addDays(now, isOnce ? 28 : 7)),
+  );
   const coming = sessions
-    .filter((session) => session.course_id === courseId && endOf(session) > now)
+    .filter(
+      (session) =>
+        session.course_id === courseId && endOf(session) > now && !(isOnce && session.repeats),
+    )
     .sort((a, b) => a.start.localeCompare(b.start));
 
   if (failed) return <LoadError onRetry={retry}>Couldn't load office hours.</LoadError>;
   if (coming.length === 0) return null;
   return (
-    <Part title="Upcoming office hours">
+    <Part title={isOnce ? "Coming up" : "Upcoming office hours"}>
       <ul className="space-y-[3px]">
         {coming.slice(0, isAll ? undefined : SHOWN).map((session) => (
           <DateRow

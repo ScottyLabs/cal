@@ -32,6 +32,12 @@ export const getFreeTimes = async (orgId: number, start: string, minutes: number
 export const getCounts = () => apiGet<{ courses: number; clubs: number }>("/counts");
 
 /** The clubs and courses that the person helps to run, by name. */
+/** What its page says about it. Empty is none. */
+export const updateOrganization = (
+  orgId: number,
+  about: { description: string; website: string },
+) => apiPatch(`/organizations/${orgId}`, about);
+
 export const getMyOrganizations = () => apiGet<Org[]>("/me/organizations");
 
 export const addOrgToSchedule = (scheduleId: number, orgId: number) =>

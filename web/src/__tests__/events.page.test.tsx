@@ -231,6 +231,25 @@ it("narrows to the person's clubs, and to what fits their week", async () => {
   await waitFor(() => expect(titles()).toEqual(["Build", "Party"]));
 });
 
+it("narrows to a kind of event, and finds its topics", async () => {
+  campus = [
+    session("Pizza talk", at("2027-02-02", "18:00"), 1, {
+      topics: ["Career Recruiting", "Free Food"],
+    }),
+    session("Orchestra", at("2027-02-02", "19:00"), 1, { topics: ["Music"] }),
+  ];
+  open();
+  expect(await screen.findByRole("link", { name: /Orchestra/ })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Free food" }));
+  await waitFor(() =>
+    expect(screen.queryByRole("link", { name: /Orchestra/ })).not.toBeInTheDocument(),
+  );
+  expect(screen.getByRole("link", { name: /Pizza talk/ })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "All" }));
+  search("music");
+  expect(await screen.findByRole("link", { name: /Orchestra/ })).toBeInTheDocument();
+});
+
 it("marks what the person goes to, and what overlaps it", async () => {
   campus = [
     session("Rehearsal", at("2027-02-03", "12:00"), 1, { host: "Choir", host_id: 9, going: true }),

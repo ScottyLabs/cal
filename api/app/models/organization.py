@@ -23,11 +23,15 @@ def create_organization(
     return org
 
 
+def own_host_name(user_id: int) -> str:
+    return f"person {user_id}"
+
+
 def own_host(db, user: User) -> Organization:
     """The host of the events that someone holds under their own name, made the first time."""
     # Two first events at once would both make it.
     db.query(User.id).filter(User.id == user.id).with_for_update().one()
-    unique_name = f"person {user.id}"
+    unique_name = own_host_name(user.id)
     host = get_organization_by_name(db, unique_name)
     if not host:
         host = Organization(

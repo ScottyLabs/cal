@@ -1,5 +1,7 @@
 import { act, fireEvent, render, renderHook, screen } from "@testing-library/react";
 import { expect, test } from "vitest";
+import { useRouter } from "next/navigation";
+import { useAuth } from "~/context/AuthContext";
 import OpenLink from "~/app/components/OpenLink";
 import { useOpen } from "~/app/hooks/useOpen";
 import { fromParam, isWidePath, type Open, pathOf, toParam } from "~/app/utils/open";
@@ -55,6 +57,17 @@ test("closing after a shared link closes, whatever was opened after it", () => {
   act(() => result.current.close());
   expect(result.current.open).toBeNull();
   expect(window.location.search).toBe("");
+});
+
+test("opening goes to the page of its own for someone who is not signed in", () => {
+  window.history.replaceState(null, "", "/clubs");
+  const auth = useAuth();
+  auth.isSignedIn = false;
+  const { result } = renderHook(useOpen);
+  act(() => result.current.show({ kind: "club", id: 12 }));
+  expect(useRouter().push).toHaveBeenCalledWith("/clubs/12");
+  expect(window.location.search).toBe("");
+  auth.isSignedIn = true;
 });
 
 test("closing what a shared link opened stays on the page", () => {

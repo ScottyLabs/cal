@@ -7,7 +7,7 @@ import { openOf } from "../../utils/open";
 import { hostStyle } from "../../utils/orgColors";
 import { endOf, keyOf, type Session, startOf } from "../../utils/session";
 import OpenLink from "../OpenLink";
-import HostWeek, { BusyTimes, hoursAround, placeAt } from "./HostWeek";
+import HostWeek, { BusyTimes, hourHeight, hoursAround, placeAt } from "./HostWeek";
 
 /** In minutes. Without an end, or a short one, there is still room for the title. */
 const SHORTEST = 30;
@@ -22,6 +22,12 @@ type Props = {
   /** Everything else that week. */
   others: Session[];
 };
+
+/** How many lines of a title are whole in a block, above its hours if it has them. */
+function titleLines(minutes: number, hours: number) {
+  const height = (minutes / 60) * hourHeight(hours) - 8;
+  return Math.max(1, Math.floor((height - (minutes > ROOM_FOR_HOURS ? 16 : 0)) / 16));
+}
 
 /** A week of a club, with what the person has then in gray. */
 export default function ClubWeek({ orgId, sunday, events, others }: Props) {
@@ -64,7 +70,12 @@ export default function ClubWeek({ orgId, sunday, events, others }: Props) {
                     to={openOf(session)}
                     aria-label={`${session.title}, ${formatDay(date)}, ${hours}${session.going ? ", going" : ""}`}
                     className={`week-block ${session.going ? "is-yours" : ""}`}
-                    style={placeAt(time, from, { "--lane": lane, "--lanes": lanes, "--help": 0 })}
+                    style={placeAt(time, from, {
+                      "--lane": lane,
+                      "--lanes": lanes,
+                      "--help": 0,
+                      "--title-lines": titleLines(time.end - time.start, to - from),
+                    })}
                   >
                     <span className="week-title">{session.title}</span>
                     {time.end - time.start > ROOM_FOR_HOURS && (

@@ -251,7 +251,11 @@ export default function Setup({ step }: { step: SetupStep }) {
             </Button>
           )}
         </div>
-        <h1 ref={heading} tabIndex={-1} className="title mt-1 outline-none">
+        <h1
+          ref={heading}
+          tabIndex={-1}
+          className="title mt-1 outline-none focus-visible:ring-0 focus-visible:ring-offset-0"
+        >
           {TITLES[step]}
         </h1>
         {HINTS[step] && <p className="mt-1 text-muted">{HINTS[step]}</p>}

@@ -1,3 +1,4 @@
+import { useAuth } from "~/context/AuthContext";
 import { useCalendar } from "~/context/CalendarContext";
 import { useHostColor } from "../../hooks/useHostColor";
 import { shortName } from "../../utils/api/organizations";
@@ -12,8 +13,10 @@ export const BESIDE = "!px-[15px] !text-13 max-md:!text-15";
 /** Going to this date, or to all of them. Where there is a guest list, what the host will see is said first. */
 export default function Answer({ session }: { session: Session }) {
   const { go } = useCalendar();
+  const { isSignedIn } = useAuth();
   const color = useHostColor()(belongsTo(session));
   const { going, every, repeats, guest_list: hasGuestList } = session;
+  const answer = hasGuestList ? "Sign up" : "Go";
   const told = hasGuestList && ({ guest_list: true } as const);
 
   return (
@@ -28,9 +31,9 @@ export default function Answer({ session }: { session: Session }) {
           onClick={() => void go({ session, going: !going, ...told })}
         >
           {going && <Icon name="check" />}
-          {going ? "Going" : hasGuestList ? "Sign up" : "Go"}
+          {going ? "Going" : isSignedIn ? answer : `Sign in to ${answer.toLowerCase()}`}
         </Button>
-        {repeats && (
+        {repeats && isSignedIn && (
           <Button
             variant="outline"
             size="lg"
@@ -38,7 +41,8 @@ export default function Answer({ session }: { session: Session }) {
             aria-pressed={every}
             onClick={() => void go({ session, going: !every, every: true, ...told })}
           >
-            {repeats === "weekly" ? "Every week" : "All dates"}
+            {!every && "Go "}
+            {repeats === "weekly" ? "every week" : "to all dates"}
           </Button>
         )}
       </div>

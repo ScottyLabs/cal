@@ -8,6 +8,7 @@ from typing import TypeVar
 
 from flask import Blueprint, abort, g, jsonify, request
 
+from app.api.request import one_at_a_time
 from app.models.schedule import find_schedule
 from app.services import class_schedule
 from app.services.ai import Unavailable
@@ -46,7 +47,8 @@ def _read(reader: Callable[[bytes], T]) -> T:
     if _count(me().id) > A_DAY:
         abort(429, f"You can scan {A_DAY} pictures a day")
     try:
-        return reader(jpeg)
+        with one_at_a_time():
+            return reader(jpeg)
     except Unavailable:
         log.exception("Could not read a picture")
         abort(503, "Pictures can't be read right now")

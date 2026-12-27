@@ -1,9 +1,18 @@
 from datetime import date, datetime, timezone
-from zoneinfo import ZoneInfo
+from zoneinfo import ZoneInfo, available_timezones
 
 from dateutil.parser import isoparse
 
 DEFAULT_TZ = ZoneInfo("America/New_York")  # pick what's right for your feed
+
+
+# Those that browsers know too. Python also takes the names of some files that are no timezones.
+TIMEZONES = {
+    name
+    for name in available_timezones()
+    if name not in ("Factory", "localtime", "posixrules")
+    and not name.startswith("SystemV/")
+}
 
 
 def parse_day(value) -> date | None:

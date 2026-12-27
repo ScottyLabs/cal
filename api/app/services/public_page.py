@@ -103,7 +103,8 @@ def _ask(url: str, deadline: float) -> urllib3.BaseHTTPResponse:
 
 def _read(url: str, response: urllib3.BaseHTTPResponse, deadline: float) -> Page:
     parts, size = [], 0
-    for part in response.stream(65536, decode_content=True):
+    # As much as there is, so that a site that sends a byte at a time is noticed.
+    while part := response.read1(65536, decode_content=True):
         parts.append(part)
         size += len(part)
         if size > MAX_BYTES:

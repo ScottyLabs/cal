@@ -1,11 +1,14 @@
 "use client";
 
 import { useCalendar } from "~/context/CalendarContext";
+import { useHostColor } from "../hooks/useHostColor";
 import { formatDay } from "../utils/calendarUtils";
 import { openOf } from "../utils/open";
-import { type Session, startOf } from "../utils/session";
+import { hostStyle } from "../utils/orgColors";
+import { belongsTo, type Session, startOf } from "../utils/session";
 import OpenLink from "./OpenLink";
 import Button, { buttonClass } from "./ui/Button";
+import Icon from "./ui/Icon";
 
 type Props = {
   session: Session;
@@ -21,8 +24,9 @@ export default function GoButton({ session, name, insteadOf, isLarge = false }: 
   const { go } = useCalendar();
   const { going, guest_list } = session;
   const when = formatDay(startOf(session));
+  const color = useHostColor()(belongsTo(session));
   const look = isLarge
-    ? ({ variant: "outline", size: "md" } as const)
+    ? ({ variant: going ? "host" : "outline", size: "md" } as const)
     : ({ variant: going ? "quiet" : "go", size: "go" } as const);
   const height = isLarge ? "h-9" : "";
 
@@ -41,6 +45,7 @@ export default function GoButton({ session, name, insteadOf, isLarge = false }: 
     <Button
       {...look}
       className={height}
+      style={hostStyle(color)}
       aria-pressed={going}
       aria-label={`${going ? "Going to" : "Go to"} ${name}, ${when}`}
       onClick={() =>
@@ -50,6 +55,7 @@ export default function GoButton({ session, name, insteadOf, isLarge = false }: 
         })
       }
     >
+      {going && isLarge && <Icon name="check" />}
       {going ? "Going" : "Go"}
     </Button>
   );

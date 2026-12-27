@@ -134,7 +134,7 @@ export function useConnectGoogle() {
       setIsGoogleConnected(false);
       setGcalEvents([]);
       setConnection("none");
-      setNotice("Disconnected. You can delete the CMUCal calendar in Google Calendar.");
+      setNotice("Disconnected. You can delete the CMU Cal calendar in Google Calendar.");
     } catch {
       setNotice("Couldn't disconnect. Try again.");
     } finally {
@@ -171,7 +171,7 @@ export function useConnectGoogle() {
       title: "Reconnect Google Calendar",
       body: (
         <p>
-          Your Google account was disconnected. Reconnect it to keep your CMUCal calendar up to
+          Your Google account was disconnected. Reconnect it to keep your CMU Cal calendar up to
           date.
         </p>
       ),
@@ -190,7 +190,7 @@ export function useConnectGoogle() {
       title: "Google Calendar",
       body: (
         <>
-          <p>Your classes and events sync to the CMUCal calendar in your Google account.</p>
+          <p>Your classes and events sync to the CMU Cal calendar in your Google account.</p>
           <h3 className="mb-1 mt-5 font-semibold">Show these calendars in CMU Cal</h3>
           {calendars.map((calendar) => (
             <label

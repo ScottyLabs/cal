@@ -62,7 +62,10 @@ export default function ModalEventLink({ categories, selectedCategory, isCourse,
   const start = async (found: CalendarPreview) => {
     setStep({ name: "importing", found });
     try {
-      const { id } = await linkCalendar(Number(category!.org_id), calendar());
+      const { id } = await linkCalendar(Number(category!.org_id), {
+        ...calendar(),
+        reading: found.reading,
+      });
       setStep({ name: "importing", found, sourceId: id });
     } catch (err) {
       console.error("Failed to start the import:", err);

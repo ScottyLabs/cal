@@ -182,9 +182,9 @@ it("lists today in order of time, with what is next, free time, and all of campu
     "15-122 B in 1 hr",
     "Free 10 - 11 AM",
     "15-122Recitation B, until 12 PM",
-    "KCapture the FlagKGBOverlaps 15-122 BGo",
+    "KCapture the FlagKGBCUCOverlaps 15-122 BGo",
     "Free 12 - 11 PM",
-    "15-122Office hours until 5 PMCUC",
+    "15-122Office hours, until 5 PMCUC",
     "BBoard GamesBoard Game ClubCUCGo",
   ]);
 });
@@ -199,6 +199,15 @@ it("goes to something from the list, which fills it in and splits the free time"
   expect(await panel().findByRole("link", { name: "Free 12 - 6 PM" })).toBeInTheDocument();
   expect(panel().getByRole("button", { name: /^Going to Board Games/ })).toHaveFocus();
   expect(saveGoing).toHaveBeenLastCalledWith(1, [{ event_id: 6, day: "2027-02-02", going: true }]);
+});
+
+it("shows what is canceled, and leaves its time free", async () => {
+  answer(...SESSIONS.map((s) => (s.event_id === 6 ? { ...s, repeats: null, canceled: true } : s)));
+  show();
+  expect(await block(/^Board Games, .*, canceled$/)).toHaveTextContent("Canceled");
+  const row = panel().getByRole("link", { name: /Board Games/ });
+  expect(row).toHaveTextContent("Canceled");
+  expect(panel().queryByRole("button", { name: /Board Games/ })).not.toBeInTheDocument();
 });
 
 it("leaves signing up for a guest list to the event", async () => {
@@ -227,8 +236,8 @@ it("lists what fits in free time, and offers to host something", async () => {
   expect(panel().getByText("Tuesday, February 2, 11 hr")).toBeInTheDocument();
   expect(lines(panel().getByRole("list"))).toEqual([
     "15-122Recitation D",
-    "15-122Office hours until 4 PMCUCGo",
-    "15-122Office hours until 5 PMCUCGo",
+    "15-122Office hours, until 4 PMCUCGo",
+    "15-122Office hours, until 5 PMCUCGo",
     "BBoard GamesBoard Game ClubCUCGo",
   ]);
   // The week steps back, and what can be dropped in to is only in the list.
@@ -273,7 +282,8 @@ it("shows the day in place of what is open when its date is clicked", async () =
   expect(panel().queryByRole("heading")).not.toBeInTheDocument();
   press("Fri, Feb 5, 1 event on campus");
   expect(await panel().findByRole("heading", { name: "Friday" })).toBeInTheDocument();
-  expect(window.location.search).toBe("");
+  // A reload comes back to that day.
+  expect(window.location.search).toBe("?day=2027-02-05");
 });
 
 it("has the days of an event without hours above them, and its own Google events", async () => {
@@ -352,6 +362,34 @@ it("offers another try when the calendar does not load", async () => {
   answer(...SESSIONS);
   press("Try again");
   expect(await block(/^15-122 B/)).toBeInTheDocument();
+});
+
+it("begins on the day in its address", async () => {
+  window.history.replaceState(null, "", "/?day=2027-02-19");
+  show();
+  await waitFor(() =>
+    expect(fetchSessions).toHaveBeenCalledWith(
+      expect.objectContaining({ start: "2027-02-13", end: "2027-02-22" }),
+    ),
+  );
+});
+
+it("keeps what is there without a connection, and loads it again once there is one", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => undefined);
+  show();
+  const go = await panel().findByRole("button", { name: /^Go to Board Games/ });
+  vi.mocked(fetchSessions).mockRejectedValue(new Error("offline"));
+  vi.mocked(saveGoing).mockRejectedValue(new Error("offline"));
+  fireEvent.click(go);
+  expect(await screen.findByText("Couldn't save your change")).toBeInTheDocument();
+  // It is not shown as gone to, because it is not saved.
+  expect(await panel().findByRole("button", { name: /^Go to Board Games/ })).toBeInTheDocument();
+  expect(week().queryByText("Couldn't load your calendar.")).not.toBeInTheDocument();
+
+  const calls = vi.mocked(fetchSessions).mock.calls.length;
+  answer(...SESSIONS);
+  fireEvent(window, new Event("online"));
+  await waitFor(() => expect(vi.mocked(fetchSessions).mock.calls.length).toBeGreaterThan(calls));
 });
 
 it("shows a month, and opens a day of it", async () => {

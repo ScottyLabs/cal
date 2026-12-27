@@ -1,7 +1,7 @@
 import { type CSSProperties, useEffect, useRef } from "react";
 import { type CourseWeek, datesOf, dayName, type Slot, timesOf } from "../../utils/courseWeek";
 import { formatMinutes } from "../../utils/dateService";
-import { sectionName } from "../../utils/sections";
+import { haveLectures, sectionName } from "../../utils/sections";
 import Button from "../ui/Button";
 
 type Props = {
@@ -32,6 +32,7 @@ function placeUnder(block: HTMLElement): CSSProperties {
 /** The sections that meet at one time, to choose from, with what each overlaps said first. */
 export default function SlotOptions(props: Props) {
   const { slot, week, chosen, overlaps, beside, onChoose, onClose } = props;
+  const hasLectures = haveLectures(week.slots.flatMap(({ sections }) => sections));
   const box = useRef<HTMLDivElement>(null);
   const { day, start, end, sections } = slot;
 
@@ -87,7 +88,7 @@ export default function SlotOptions(props: Props) {
           return (
             <li key={name} className="flex items-center gap-3 py-1">
               <div className="min-w-0 flex-1">
-                <p>{sectionName(name)}</p>
+                <p>{sectionName(name, hasLectures)}</p>
                 {details.length > 0 && <p className="text-muted">{details.join(", ")}</p>}
                 {numbers.length > 0 && <p className="text-now">Overlaps {numbers.join(", ")}</p>}
               </div>
@@ -95,7 +96,7 @@ export default function SlotOptions(props: Props) {
                 variant={isYours ? "quiet" : "outline"}
                 size="sm"
                 aria-pressed={isYours}
-                aria-label={`${isYours ? "Your section" : "Choose"}: ${sectionName(name)}`}
+                aria-label={`${isYours ? "Your section" : "Choose"}: ${sectionName(name, hasLectures)}`}
                 onClick={() => (isYours ? onClose() : onChoose(name))}
               >
                 {isYours ? "Yours" : "Choose"}

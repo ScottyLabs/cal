@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useAuth } from "~/context/AuthContext";
 import { useSchedule } from "~/context/ScheduleContext";
 import { useHostColor } from "../hooks/useHostColor";
 import { shortName } from "../utils/api/organizations";
@@ -18,6 +19,7 @@ type Props = {
 /** Follows a course or club, or stops. In a list it is only a word. */
 export default function FollowButton({ orgId, name, primary = false }: Props) {
   const { followed, loading, failed, follow, unfollow } = useSchedule();
+  const { isSignedIn } = useAuth();
   const color = useHostColor()(orgId);
   const [saving, setSaving] = useState(false);
   const isFollowed = followed.has(orgId);
@@ -45,7 +47,7 @@ export default function FollowButton({ orgId, name, primary = false }: Props) {
         {...props}
       >
         {isFollowed && <Icon name="check" />}
-        {label}
+        {isSignedIn ? label : "Sign in to follow"}
       </Button>
     );
   }

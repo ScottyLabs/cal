@@ -1,7 +1,7 @@
 import { apiDelete, apiGet, apiPatch, apiPost } from "./api";
 import type { CalendarImport, CalendarPreview, CalendarSourceType } from "../types";
 
-export type NewCalendar = { url: string; category_id: number };
+export type NewCalendar = { url: string; category_id: number; reading?: string | null };
 
 export const getCalendars = (orgId: number) =>
   apiGet<CalendarSourceType[]>(`/organizations/${orgId}/calendars`);

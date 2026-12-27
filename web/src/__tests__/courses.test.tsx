@@ -203,7 +203,7 @@ describe("CoursesPage", () => {
 
   it("says so when there are no office hours in the next days", async () => {
     open();
-    expect(await screen.findByText("No office hours this week")).toBeInTheDocument();
+    expect(await screen.findByText("No office hours posted this week")).toBeInTheDocument();
   });
 
   it("goes from a department to its courses and back, without closing what is open", async () => {

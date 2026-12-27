@@ -44,6 +44,8 @@ export interface EventOccurrence {
   event_timezone: string;
   /** From TartanConnect, a linked calendar or another site. */
   is_imported: boolean;
+  /** From the Schedule of Classes, and not to be changed here. */
+  is_class: boolean;
   recurrence: string;
   event_id: number;
   org_id: number;
@@ -68,6 +70,8 @@ export interface Organization {
   name: string;
   categories: Category[];
   events: Record<string, EventOccurrence[]>;
+  description: string | null;
+  website: string | null;
 }
 
 /** A course or club in a schedule. */
@@ -195,6 +199,7 @@ export interface HelpHours {
 }
 
 export interface CourseSummary extends HostStanding {
+  website: string | null;
   org_id: number;
   number: string;
   name: string;
@@ -272,6 +277,8 @@ export type CalendarPreview = {
   titles: string[];
   /** What to check, when all of the titles are the same: the office hours of a course. */
   lines: string[];
+  /** Goes back with the link, so that what was checked here is what is imported. */
+  reading?: string | null;
 };
 
 export type CalendarImport = { status: string; events: number };
@@ -319,6 +326,9 @@ export interface EventPage {
 
 /** A class section has no page of its own, only its course ("15-122"). */
 export type ClassPage = { class_of: string };
+
+/** An event that was deleted while people wanted to go. */
+export type CanceledPage = { canceled: string; host: string; /** YYYY-MM-DD */ day: string };
 
 export interface GuestList {
   day: string;

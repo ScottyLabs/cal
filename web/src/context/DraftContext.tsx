@@ -31,6 +31,7 @@ import type { PosterEvent } from "~/app/utils/poster";
 import type { CategoryOrg } from "~/app/utils/types";
 import { whenBetween } from "~/app/utils/when";
 import { moveDays } from "~/app/utils/recurrence";
+import { useAuth } from "./AuthContext";
 import { useToast } from "./ToastContext";
 
 export type Writing = {
@@ -64,6 +65,11 @@ type DraftContextType = {
 
 const DraftContext = createContext<DraftContextType | null>(null);
 
+function readKept(key: string): Writing | undefined {
+  const text = sessionStorage.getItem(key);
+  return text ? (JSON.parse(text) as Writing) : undefined;
+}
+
 const asNew = (draft: Draft): Writing => ({ draft, first: draft });
 
 /** The event being written. It is in the panel and on the calendar at once, and is not lost without asking. */
@@ -73,6 +79,7 @@ export function DraftProvider({ children }: { children: ReactNode }) {
   const [writing, setWriting] = useState<Writing>();
   const [asking, setAsking] = useState<{ go: () => void }>();
   const isOpen = open?.kind === "draft";
+  const kept = `draft:${useAuth().user?.sub ?? ""}`;
   const isUnsaved = !!writing && hasChanges(writing.draft, writing.first, !writing.event);
   const unsaved = useRef(false);
   unsaved.current = isUnsaved;
@@ -140,13 +147,19 @@ export function DraftProvider({ children }: { children: ReactNode }) {
   const done = useCallback(() => {
     unsaved.current = false;
     setWriting(undefined);
-  }, []);
+    sessionStorage.removeItem(kept);
+  }, [kept]);
+
+  // The session can end while someone writes. After signing in again, and after a reload, it is still there.
+  useEffect(() => {
+    if (isUnsaved) sessionStorage.setItem(kept, JSON.stringify(writing));
+  }, [kept, isUnsaved, writing]);
 
   // Opened by its address, there is nothing yet. After it was left, there is nothing any more.
   useEffect(() => {
-    if (isOpen) setWriting((prev) => prev ?? asNew(newDraft()));
+    if (isOpen) setWriting((prev) => prev ?? readKept(kept) ?? asNew(newDraft()));
     else if (!unsaved.current) setWriting(undefined);
-  }, [isOpen]);
+  }, [isOpen, kept]);
 
   useEffect(() => {
     if (!isUnsaved) return;

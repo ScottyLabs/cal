@@ -107,7 +107,8 @@ function DraftForm({ draft, first, event }: FormProps) {
 
   // The calendar beside it shows that day.
   useEffect(() => {
-    if (startDate) goTo(fromKey(startDate));
+    // While a year is typed, it is the year 2 first.
+    if (startDate >= "2000") goTo(fromKey(startDate));
   }, [startDate, goTo]);
 
   const save = async (e: FormEvent) => {
@@ -164,16 +165,19 @@ function DraftForm({ draft, first, event }: FormProps) {
           {isNew && <ScanFlyer draft={draft} />}
         </div>
       </div>
-      <input
+      <textarea
+        rows={1}
         aria-label="Event name"
         aria-invalid={shown.title ? true : undefined}
         aria-describedby={shown.title && "draft-title"}
         placeholder="Event name"
         autoFocus={isNew}
         autoComplete="off"
-        className="title mb-0.5 mt-4 w-full rounded bg-transparent !leading-[30px] placeholder:text-faint"
+        className="title mb-0.5 mt-4 block w-full resize-none rounded bg-transparent !leading-[30px] [field-sizing:content] placeholder:text-faint"
         value={draft.title}
-        onChange={(e) => change({ title: e.target.value })}
+        // It can be several lines high, but it is one line of text.
+        onChange={(e) => change({ title: e.target.value.replaceAll("\n", " ") })}
+        onKeyDown={(e) => e.key === "Enter" && e.preventDefault()}
       />
       {shown.title && (
         <p id="draft-title" className="text-now">
@@ -250,6 +254,9 @@ function DraftForm({ draft, first, event }: FormProps) {
           {isNew ? "Publish" : "Save"}
         </Button>
       </div>
+      {isNew && !host && (
+        <p className="mt-2 text-faint">Anyone can see this event and your name.</p>
+      )}
       {typeof status === "object" && (
         <p role="alert" className="mt-2 text-now">
           {status.problem}

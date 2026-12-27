@@ -22,13 +22,15 @@ export default function ScanSchedule() {
   };
 
   return (
-    <ScanButton
-      label="Screenshot of your schedule"
-      scan={scan}
-      reasons={{ 409: null, 422: "Couldn't find any courses in this picture." }}
-      otherwise="Couldn't scan your schedule. Try again."
-    >
-      Scan your schedule
-    </ScanButton>
+    <div className="flex flex-col items-start gap-2">
+      <ScanButton
+        label="Screenshot of your schedule"
+        scan={scan}
+        reasons={{ 409: null, 422: "Couldn't find any courses in this picture." }}
+        otherwise="Couldn't scan your schedule. Try again."
+      >
+        Scan your schedule
+      </ScanButton>
+    </div>
   );
 }

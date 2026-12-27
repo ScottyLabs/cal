@@ -38,18 +38,19 @@ export default function DayRow({ sessions, time, isSameTime, overlap }: Props) {
   const { kind, going, host_id, host, logo } = session;
   const isCourse = kind === "class" || kind === "help";
   const isOneOff = sessions.length === 1 && (kind === "help" || kind === "event");
-  const canGo = isOneOff && endOf(session) > new Date();
+  const canGo = isOneOff && !session.canceled && endOf(session) > new Date();
   const name = isCourse ? fullName(sessions) : session.title;
 
   const until = untilOf(sessions);
   let about = kind === "class" ? sectionName(session) : host;
   if (kind === "help") about = helpName(sessions);
-  if (going || !hasHours(session)) about = [about, until].filter(Boolean).join(", ");
-  else if (kind === "help") about = `${about} ${until}`;
+  if (going || kind === "help" || !hasHours(session)) {
+    about = [about, until].filter(Boolean).join(", ");
+  }
   about = about.charAt(0).toUpperCase() + about.slice(1);
 
   const places = new Set(sessions.map(({ location }) => placeText(location)));
-  const place = !going && places.size === 1 ? [...places][0] : "";
+  const place = places.size === 1 ? [...places][0] : "";
   const second = `block ${going ? "opacity-85" : "text-muted"}`;
 
   return (
@@ -94,15 +95,13 @@ export default function DayRow({ sessions, time, isSameTime, overlap }: Props) {
             )}
             {!isCourse && (
               <span className="block text-14 font-semibold leading-[17px] max-md:text-15 max-md:leading-[18px]">
-                {session.title}
+                {session.canceled ? <s>{session.title}</s> : session.title}
               </span>
             )}
             {about && <span className={second}>{about}</span>}
-            {overlap ? (
-              <span className="block text-now">Overlaps {fullName([overlap])}</span>
-            ) : (
-              place && <span className={`${second} truncate`}>{place}</span>
-            )}
+            {session.canceled && <span className="block font-semibold text-now">Canceled</span>}
+            {place && <span className={`${second} truncate`}>{place}</span>}
+            {overlap && <span className="block text-now">Overlaps {fullName([overlap])}</span>}
           </span>
         </OpenLink>
         {canGo && (

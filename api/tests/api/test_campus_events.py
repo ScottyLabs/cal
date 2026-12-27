@@ -134,6 +134,23 @@ def test_the_fullest_week_when_none_is_full(campus, add):
     assert titles(body) == ["Two", "Three"]
 
 
+def test_the_calendar_of_anyone(client, add, org_factory):
+    course = org_factory(name="15-122 Principles", type="COURSE")
+    person = org_factory(name="person 9", type="PERSON")
+    add("Tomorrow", 1)
+    add("15122 A", 1, org=course, source_url=SOC_SOURCE_URL)
+    add("My party", 1, org=person)
+    add("Next week", 8)
+    days = {"start": TODAY.isoformat(), "end": (TODAY + timedelta(days=7)).isoformat()}
+
+    response = client.get("/api/calendar/campus", query_string=days)
+
+    assert response.headers["Cache-Control"] == "public, max-age=300"
+    [session] = response.get_json()
+    assert (session["title"], session["going"]) == ("Tomorrow", False)
+    assert client.get("/api/calendar/campus?start=2027-01-01").status_code == 400
+
+
 def test_nothing_scheduled(campus):
     assert campus() == {"start": TODAY.isoformat(), "events": []}
 

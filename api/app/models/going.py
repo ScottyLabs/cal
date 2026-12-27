@@ -28,11 +28,13 @@ from app.models.models import (
     EventOccurrence,
     GoingDate,
     GoingTitle,
+    Organization,
     RecurrenceRule,
     Schedule,
     ScheduleOrg,
     UserSavedEvent,
 )
+from app.models.organization import own_host_name
 from app.models.recurrence_rule import how_it_repeats
 from app.models.schedule_org import create_schedule_org
 from app.models.schedule_sections import (
@@ -104,13 +106,19 @@ def load_going(db: Session, user_id: int, section_events: set[int]) -> Going:
             .where(GoingTitle.user_id == user_id)
         )
     )
+    # A person is at what they hold under their own name.
+    own = db.scalars(
+        select(Event.id)
+        .join(Organization, Organization.id == Event.org_id)
+        .where(Organization.unique_name == own_host_name(user_id))
+    )
     dates = db.execute(
         select(GoingDate.event_id, GoingDate.day, GoingDate.going, HAS_RULE)
         .join(Event, Event.id == GoingDate.event_id)
         .where(GoingDate.user_id == user_id)
     )
     return Going(
-        section_events | set(added) | by_title,
+        section_events | set(added) | by_title | set(own),
         by_title,
         {
             (event_id, day if repeats else None): going

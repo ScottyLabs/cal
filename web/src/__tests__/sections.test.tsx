@@ -89,11 +89,11 @@ afterEach(() => {
 it("has one button for each time, reached once, that says when it is and what it overlaps", async () => {
   await show([term([...lectures, ...recitations])]);
   expect(screen.getAllByRole("button").map((block) => block.getAttribute("aria-label"))).toEqual([
-    "Lec 1, Tue Thu 9:30 - 10:50 AM, Tue 7 - 8:20 PM",
-    "Lec 2, Tue Thu 11 AM - 12:20 PM, Tue 7 - 8:20 PM",
+    "Lecture 1, Tue Thu 9:30 - 10:50 AM, Tue 7 - 8:20 PM",
+    "Lecture 2, Tue Thu 11 AM - 12:20 PM, Tue 7 - 8:20 PM",
     "Sections A, J, Fri 9 - 9:50 AM",
-    "Section B, Fri 10 - 10:50 AM, overlaps 21-241",
-    "Section K, Fri 2 - 2:50 PM",
+    "Recitation B, Fri 10 - 10:50 AM, overlaps 21-241",
+    "Recitation K, Fri 2 - 2:50 PM",
   ]);
   // The other days are there for the eye and the mouse.
   const thursday = screen.getAllByText("L1").at(-1)!.closest("button")!;
@@ -104,8 +104,8 @@ it("chooses at once where there is nothing to say first", async () => {
   await show([term([...lectures, ...recitations], { chosen: ["Lec 1"], needs: "section" })]);
   expect(screen.getByText("Not selected")).toBeInTheDocument();
 
-  fireEvent.click(button(/^Lec 2/));
-  fireEvent.click(button(/^Section K/));
+  fireEvent.click(button(/^Lecture 2/));
+  fireEvent.click(button(/^Recitation K/));
   expect(new Set(pressed())).toEqual(new Set(["L2", "K"]));
 
   await waitFor(() => expect(put).toHaveBeenCalledTimes(2));

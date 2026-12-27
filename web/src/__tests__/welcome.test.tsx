@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { useRouter } from "next/navigation";
 import { ThemeProvider } from "next-themes";
 import { beforeEach, expect, it, vi } from "vitest";
 
@@ -77,10 +78,9 @@ const returnTo = (link: HTMLElement) =>
 
 it.each([
   ["/", "/"],
-  ["/events", "/events"],
+  ["/week", "/week"],
   ["/manager?org=3", "/manager?org=3"],
-  ["/?login_error=expired", "/"],
-  ["/events?login_error=expired&n=1", "/events?n=1"],
+  ["/?login_error=expired&n=1", "/?n=1"],
 ])("welcomes people at %s, and signing in returns to %s", async (address, expected) => {
   await open(address);
   expect(
@@ -90,14 +90,17 @@ it.each([
   expect(signIns.map(returnTo)).toEqual([expected]);
 });
 
-it.each(["/clubs/9?from=poster", "/courses/15-122", "/events/4?day=2027-01-21"])(
-  "shows the page at %s, with a way to sign in and come back",
-  async (address) => {
-    await open(address);
-    expect(screen.getByRole("heading", { name: "Origami Club" })).toBeInTheDocument();
-    expect(returnTo(screen.getByRole("link", { name: "Sign in" }))).toBe(address);
-  },
-);
+it.each([
+  "/clubs/9?from=poster",
+  "/courses/15-122",
+  "/events/4?day=2027-01-21",
+  "/clubs",
+  "/nowhere",
+])("shows the page at %s, with a way to sign in and come back", async (address) => {
+  await open(address);
+  expect(screen.getByRole("heading", { name: "Origami Club" })).toBeInTheDocument();
+  expect(returnTo(screen.getByRole("link", { name: "Sign in" }))).toBe(address);
+});
 
 it("asks the API for nothing of a person who is not signed in, and following signs them in", async () => {
   await open("/clubs/9");
@@ -115,6 +118,21 @@ it.each([
 ])("explains the login error %s", async (reason, message) => {
   await open(`/?login_error=${reason}`);
   expect(screen.getByRole("alert")).toHaveTextContent(message);
+});
+
+it("says on any page why signing in failed", async () => {
+  await open("/events?login_error=expired&n=1");
+  expect(screen.getByRole("alert")).toHaveTextContent("Sign-in timed out. Try again.");
+  expect(returnTo(screen.getByRole("link", { name: "Sign in" }))).toBe("/events?n=1");
+});
+
+it.each([
+  ["/?open=event-4.2027-01-21", "/events/4?day=2027-01-21"],
+  ["/events?open=club-9", "/clubs/9"],
+  ["/?open=15-122.7.2027-02-05", "/courses/15-122"],
+])("shows what was open in a link that a friend sent: %s", async (address, page) => {
+  await open(address);
+  expect(useRouter().replace).toHaveBeenCalledWith(page);
 });
 
 it("makes a poster of each event that opens its page, on its campus day", async () => {

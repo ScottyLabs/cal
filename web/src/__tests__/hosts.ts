@@ -54,6 +54,7 @@ export const courseOf = (rest: Partial<CourseSummary> = {}): CourseSummary => ({
   name: "Principles of Imperative Computation",
   source: "Schedule of Classes",
   last_offered: null,
+  website: null,
   terms: [],
   help: [],
   ...rest,

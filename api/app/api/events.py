@@ -3,13 +3,13 @@
 import re
 from datetime import date, datetime, timedelta, timezone
 from typing import Any
-from zoneinfo import ZoneInfo
 
 from flask import Blueprint, abort, g, jsonify
 from sqlalchemy import or_
 from sqlalchemy.exc import IntegrityError
 
 from app.api.request import body, day_arg
+from app.models.cancellation import find_canceled, remember_canceled
 from app.models.enums import FrequencyType
 from app.models.event_occurrence import build_occurrences
 from app.models.event_page import event_page, find_date
@@ -40,7 +40,11 @@ from app.utils.auth import (
     public,
     runs_category,
 )
-from app.utils.date import ensure_aware_datetime, infer_semester_from_datetime
+from app.utils.date import (
+    TIMEZONES,
+    ensure_aware_datetime,
+    infer_semester_from_datetime,
+)
 
 events_bp = Blueprint("events", __name__)
 
@@ -93,7 +97,8 @@ def _checked(data: dict) -> dict[str, Any]:
                 if name in ("start_datetime", "end_datetime"):
                     fields[name] = ensure_aware_datetime(value)
                 elif name == "event_timezone":
-                    ZoneInfo(value)
+                    if value not in TIMEZONES:
+                        raise ValueError
                 else:
                     fields[name] = int(value)
             except (AttributeError, KeyError, TypeError, ValueError):
@@ -268,11 +273,7 @@ def create_event():
 def get_event(event_id: int):
     """The event as it is edited, for the people who can"""
     db = g.db
-    event = db.get(Event, event_id)
-    if not event:
-        abort(404, "Event not found")
-    if not can_edit_category(db, event.org_id, event.category_id):
-        abort(403)
+    event = _find_edited(db, event_id)
     rule = db.query(RecurrenceRule).filter_by(event_id=event_id).first()
     return jsonify(
         {
@@ -290,11 +291,7 @@ def update_event(event_id: int):
     db = g.db
     data = body()
     # The lock keeps someone from going while a guest list is turned on.
-    event = db.query(Event).filter_by(id=event_id).with_for_update().first()
-    if not event:
-        abort(404, "Event not found")
-    if not can_edit_category(db, event.org_id, event.category_id):
-        abort(403)
+    event = _find_edited(db, event_id, lock=True)
 
     before = event.as_dict()
     fields = {
@@ -305,11 +302,8 @@ def update_event(event_id: int):
     }
     if "category_id" in fields:
         _check_category(db, event.org_id, fields["category_id"])
-    if fields.get("guest_list"):
-        if event.source_url == SOC_SOURCE_URL:
-            abort(400, "A class has no guest list")
-        if anyone_goes(db, event):
-            abort(409, "People already go, and were not told of a guest list")
+    if fields.get("guest_list") and anyone_goes(db, event):
+        abort(409, "People already go, and were not told of a guest list")
     is_own = event.source_url is None and event.calendar_source_id is None
     if not event.recurrence_rules and (
         "title" in fields or fields.get("guest_list") or data.get("repeats")
@@ -319,8 +313,6 @@ def update_event(event_id: int):
         setattr(event, name, value)
     if event.end_datetime < event.start_datetime:
         abort(400, "end_datetime is before start_datetime")
-    if "location" in fields:
-        event.room = None
 
     rule = db.query(RecurrenceRule).filter_by(event_id=event_id).first()
     repeats = data.get("repeats")
@@ -347,15 +339,24 @@ def update_event(event_id: int):
 @events_bp.delete("/events/<int:event_id>")
 def delete_event(event_id: int):
     db = g.db
-    event = db.get(Event, event_id)
-    if not event:
-        abort(404, "Event not found")
-    if not can_edit_category(db, event.org_id, event.category_id):
-        abort(403)
+    _find_edited(db, event_id)
+    remember_canceled(db, [event_id])
     # The database deletes everything about it.
     db.query(Event).filter_by(id=event_id).delete()
     db.commit()
     return "", 204
+
+
+def _find_edited(db, event_id: int, lock: bool = False) -> Event:
+    """One that the caller can change. Classes are the same as in the Schedule of Classes, which every page of a course relies on."""
+    event = db.get(Event, event_id, with_for_update=lock or None)
+    if not event:
+        abort(404, "Event not found")
+    if not can_edit_category(db, event.org_id, event.category_id):
+        abort(403)
+    if event.source_url == SOC_SOURCE_URL:
+        abort(400, "Classes come from the Schedule of Classes")
+    return event
 
 
 def _find_shown(db, event_id: int) -> Event:
@@ -380,6 +381,8 @@ def get_event_page(event_id: int):
     """Everything the page of an event says, about its next date or the one on `day` (YYYY-MM-DD). For a class section, only its course: {"class_of": "15-122"}."""
     db = g.db
     day = day_arg("day")
+    if not g.db.get(Event, event_id) and (canceled := find_canceled(g.db, event_id)):
+        return jsonify(canceled)
     event = _find_shown(db, event_id)
     if event.source_url == SOC_SOURCE_URL:
         return jsonify({"class_of": event.org.name.split(" ")[0]})

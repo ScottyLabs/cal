@@ -103,19 +103,17 @@ def test_the_feed_of_a_schedule_has_the_room(client, bearer, course, schedule, c
     assert event["location"] == ROOM
 
 
-def test_a_place_that_a_person_gives_replaces_the_room(client, bearer, db, course):
+def test_a_class_is_not_changed_here(client, bearer, db, course):
+    """Every page of the course reads its section from its title, and its campus from its place."""
     event = db.query(Event).filter_by(title="15122 A").one()
-
-    def save(**fields):
-        response = client.patch(
-            f"/api/events/{event.id}",
-            json=fields,
-            headers=bearer(**SITE_ADMIN),
-        )
-        assert response.status_code == 200
-        assert "room" not in response.get_json()
-        db.refresh(event)
-        return event.room
-
-    assert save(location=PITTSBURGH, description="New", room="X 1") == ROOM
-    assert save(location="WEH 7500") is None
+    user = {"headers": bearer(**SITE_ADMIN)}
+    for change in (
+        {"title": "Lecture"},
+        {"location": "WEH 7500"},
+        {"guest_list": True},
+    ):
+        response = client.patch(f"/api/events/{event.id}", json=change, **user)
+        assert response.status_code == 400
+        assert "Schedule of Classes" in response.get_json()["error"]
+    assert client.delete(f"/api/events/{event.id}", **user).status_code == 400
+    assert client.get("/api/courses/15-122").status_code in (200, 404)

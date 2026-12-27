@@ -9,7 +9,7 @@ import { pathOf } from "../../utils/open";
 import HostMark, { CourseNumber } from "../host/HostMark";
 import OpenLink from "../OpenLink";
 import { LoadError } from "../ui/States";
-import { foundOptions, type Option, ownOptions } from "./options";
+import { closeOptions, foundOptions, type Option, ownOptions } from "./options";
 
 export const LABEL = "Search courses, clubs and events";
 
@@ -53,8 +53,10 @@ export default function SearchPanel({ onClose }: { onClose: () => void }) {
     const load = async () => {
       try {
         const results = await search(query, controller.signal);
+        let options = foundOptions(results);
+        if (options.length === 0) options = await closeOptions(query);
         if (controller.signal.aborted) return;
-        setFound({ term: query, options: foundOptions(results) });
+        setFound({ term: query, options });
         setActive(0);
       } catch (err) {
         if (controller.signal.aborted) return;

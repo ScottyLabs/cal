@@ -114,7 +114,8 @@ export default function EventsSection({
       <Row
         key={next.id}
         name={next.title}
-        menu={events.every((e) => canEdit(e.category_id)) && menu}
+        // Classes are the same as in the Schedule of Classes.
+        menu={events.every((e) => canEdit(e.category_id) && !e.is_class) && menu}
       >
         <div className="md:grid md:grid-cols-[minmax(0,1fr)_18rem] md:gap-x-6">
           <OpenLink
@@ -155,7 +156,7 @@ export default function EventsSection({
         actions &&
         upcoming.length > 0 && (
           <Button variant="primary" size="sm" onClick={actions.add}>
-            Add event
+            Host an event
           </Button>
         )
       }
@@ -179,7 +180,7 @@ export default function EventsSection({
           {actions && (
             <div className="mt-3 flex gap-2">
               <Button variant="primary" onClick={actions.add}>
-                Add event
+                Host an event
               </Button>
               <Button onClick={actions.link}>Link calendar</Button>
             </div>

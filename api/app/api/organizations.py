@@ -1,9 +1,10 @@
 """One host, a club, course or person: its page and what its people manage."""
 
+import re
 from datetime import datetime, timedelta, timezone
 
 from flask import Blueprint, abort, g, jsonify, request
-from sqlalchemy import or_
+from sqlalchemy import func, or_
 
 from app.api.request import body, day_arg
 from app.models.claim import host_standing
@@ -17,6 +18,7 @@ from app.models.models import (
     Organization,
     RecurrenceRule,
 )
+from app.models.schedule_sections import SOC_SOURCE_URL
 from app.models.series import group_series
 from app.utils.auth import (
     ORG_ROLES,
@@ -25,6 +27,8 @@ from app.utils.auth import (
     public,
 )
 from scraper.tartanconnect_groups import BASE_URL as TARTANCONNECT_URL
+
+MAX_DESCRIPTION = 2000
 
 orgs_bp = Blueprint("organizations", __name__)
 
@@ -58,6 +62,7 @@ def get_organization(org_id: int):
             Event.event_timezone,
             Category.name,
             or_(Event.source_url.isnot(None), Event.calendar_source_id.isnot(None)),
+            func.coalesce(Event.source_url == SOC_SOURCE_URL, False),
         )
         .join(Event, EventOccurrence.event_id == Event.id)
         .join(Category, Event.category_id == Category.id)
@@ -68,7 +73,7 @@ def get_organization(org_id: int):
         )
         .order_by(EventOccurrence.start_datetime, EventOccurrence.id)
     )
-    for date, event_timezone, category, is_imported in rows:
+    for date, event_timezone, category, is_imported, is_class in rows:
         events[category].append(
             {
                 "id": date.id,
@@ -80,6 +85,7 @@ def get_organization(org_id: int):
                 "is_all_day": date.is_all_day,
                 "event_timezone": event_timezone,
                 "is_imported": is_imported,
+                "is_class": is_class,
                 "recurrence": date.recurrence.name if date.recurrence else None,
                 "event_id": date.event_id,
                 "org_id": date.org_id,
@@ -91,10 +97,32 @@ def get_organization(org_id: int):
             "org_id": org.id,
             "name": org.name,
             "type": org.type,
+            "description": org.description,
+            "website": org.website,
             "categories": [{"id": id, "name": name} for id, name in categories],
             "events": events,
         }
     )
+
+
+@orgs_bp.patch("/organizations/<int:org_id>")
+def update_organization(org_id: int):
+    """What the page says about a club: its `description` and `website`. An import fills in only what is empty here."""
+    db = g.db
+    if not can_manage_org(db, org_id):
+        abort(403)
+    org = find_org(db, org_id)
+    data = body()
+    description, website = (
+        str(data.get(name) or "").strip() for name in ("description", "website")
+    )
+    if len(description) > MAX_DESCRIPTION:
+        abort(400, f"description can have at most {MAX_DESCRIPTION} characters")
+    if website and not re.fullmatch(r"https?://[^\s<>\"]{1,500}", website):
+        abort(400, "website must be a link")
+    org.description, org.website = description or None, website or None
+    db.commit()
+    return "", 204
 
 
 @orgs_bp.delete("/organizations/<int:org_id>")

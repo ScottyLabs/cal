@@ -94,7 +94,7 @@ export default function DraftOptions({ draft, first, errors, hostName, onChange 
           label={
             <Label title="Guest list">
               Ask guests to sign up with their name and email. Only{" "}
-              {hostName ? `${hostName} admins` : "you"} can see the list.
+              {hostName ? `people who manage ${hostName}` : "you"} can see the list.
             </Label>
           }
           checked={guestList}

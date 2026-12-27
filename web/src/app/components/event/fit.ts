@@ -15,11 +15,13 @@ const NEAR = 95 * 60_000;
 
 /** How it fits what else the person has on that day. Nothing for what has no hours. */
 export function fitOf(session: Session, sessions: Session[]) {
-  if (!hasHours(session)) return session.going ? { text: "On your calendar" } : undefined;
+  if (!hasHours(session)) return undefined;
   const [start, end] = [startOf(session), endOf(session)];
   const others = sessions.filter(
     (other) =>
       other.going &&
+      // Open for hours, to come and go.
+      other.kind !== "help" &&
       hasHours(other) &&
       keyOf(other) !== keyOf(session) &&
       !sameThing(session, other) &&
@@ -27,7 +29,8 @@ export function fitOf(session: Session, sessions: Session[]) {
   );
   const overlap = others.find((other) => startOf(other) < end && endOf(other) > start);
   if (overlap) return { text: `Overlaps ${titleOf(overlap)}`, overlap };
-  if (session.going) return { text: "On your calendar" };
+  // The button says it.
+  if (session.going) return undefined;
 
   const before = others.findLast((other) => endOf(other) <= start);
   if (before && start.getTime() - endOf(before).getTime() <= NEAR) {

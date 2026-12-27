@@ -16,6 +16,7 @@ import {
 } from "../utils/api/organizations";
 import { getCalendars } from "../utils/api/linkedCalendars";
 import type { AdminInOrg, CalendarSourceType, Org, Organization } from "../utils/types";
+import AboutSection from "./AboutSection";
 import CategoriesSection from "./CategoriesSection";
 import { countEvents } from "./events";
 import EventsSection from "./EventsSection";
@@ -27,7 +28,7 @@ import PeopleSection from "./PeopleSection";
 
 const SYNC_POLL_MS = 5000;
 
-type ClubData = Pick<Organization, "events" | "categories"> & {
+type ClubData = Pick<Organization, "events" | "categories" | "description" | "website"> & {
   people: AdminInOrg[];
   links: CalendarSourceType[];
 };
@@ -41,12 +42,12 @@ export type SectionProps = {
 };
 
 async function loadClub(orgId: number): Promise<ClubData> {
-  const [{ events, categories }, people, links] = await Promise.all([
+  const [{ events, categories, description, website }, people, links] = await Promise.all([
     getOrganizationData(orgId),
     getPeople(orgId),
     getCalendars(orgId),
   ]);
-  return { events, categories, people, links };
+  return { events, categories, description, website, people, links };
 }
 
 /** One club or course: what students see of it, and who can change that. `onGone` runs when the person no longer manages it. */
@@ -132,6 +133,7 @@ export default function ClubManager({ org, onGone }: { org: Org; onGone: () => v
         actions={canAdd ? { add: () => start(uploadCategories[0]), link: linkCalendar } : null}
       />
       <LinksSection {...sectionProps} onAdd={canAdd ? linkCalendar : null} />
+      {canManage && org.type !== "COURSE" && <AboutSection {...sectionProps} />}
       <PeopleSection {...sectionProps} canManage={canManage} onLeft={onGone} />
       {canManage && <CategoriesSection {...sectionProps} />}
       {canManage && (

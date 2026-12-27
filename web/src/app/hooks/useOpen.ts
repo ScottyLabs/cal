@@ -2,6 +2,7 @@
 
 import { useCallback, useMemo } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useAuth } from "~/context/AuthContext";
 import { leave } from "../utils/leaving";
 import { fromParam, isWidePath, type Open, pathOf, toParam } from "../utils/open";
 import { travel } from "../utils/travel";
@@ -25,6 +26,7 @@ function urlWith(param: string | null) {
 export function useOpen() {
   const param = useSearchParams().get(PARAM);
   const pathname = usePathname();
+  const { isSignedIn } = useAuth();
   const router = useRouter();
   const open = useMemo(() => fromParam(param), [param]);
 
@@ -32,7 +34,8 @@ export function useOpen() {
     (next: Open) => {
       const go = () => {
         const path = pathOf(next);
-        if (isWidePath(window.location.pathname)) {
+        // Without signing in there is no panel either.
+        if (!isSignedIn || isWidePath(window.location.pathname)) {
           if (path) router.push(path);
           else router.push(`/?${PARAM}=${toParam(next)}`);
           return;
@@ -47,7 +50,7 @@ export function useOpen() {
       if (next.kind === "draft") go();
       else leave(go);
     },
-    [router],
+    [router, isSignedIn],
   );
 
   /** Says it another way, without a step to go back over: another date of the same event. */

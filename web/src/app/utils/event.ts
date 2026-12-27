@@ -5,7 +5,6 @@ import { onSameDay, type Session } from "./session";
 const isFromCatalog = (event: Pick<EventType, "source_url">) =>
   !!event.source_url?.includes("/SOCServlet/");
 
-// Feeds and the course catalog are where an event was imported from, not a page about it.
 /** Where an event that nobody added here comes from, in a sentence. */
 export function sourceOf({ calendar_source_id, source_url }: EventType) {
   if (calendar_source_id) return "a linked calendar";
@@ -13,6 +12,7 @@ export function sourceOf({ calendar_source_id, source_url }: EventType) {
   return source_url.includes("tartanconnect") ? "TartanConnect" : "another site";
 }
 
+// Feeds and the course catalog are where an event was imported from, not a page about it.
 export const hasPage = (event: { source_url?: string | null }) =>
   /^https?:\/\/(?!.*(\.ics\b|\/SOCServlet\/))/i.test(event.source_url ?? "");
 
@@ -78,12 +78,17 @@ const wordsOf = (text: string) =>
     .split(/[^\p{L}\p{N}]+/u)
     .filter(Boolean);
 
-/** Whether every word of `term` starts a word of the title, host or place. Case, accents and apostrophes do not matter. */
+/** Whether every word of `term` starts a word of the title, host, topics or place. Case, accents and apostrophes do not matter. */
 export function matches(session: Session, term: string) {
   const place = placeText(session.location);
   // "DH 1211" is also found as "Doherty Hall 1211", when that is how it was written.
   const words = wordsOf(
-    `${session.title} ${session.host} ${place && `${place} ${session.location}`}`,
+    [
+      session.title,
+      session.host,
+      ...(session.topics ?? []),
+      place && `${place} ${session.location}`,
+    ].join(" "),
   );
   return wordsOf(term).every((wanted) => words.some((word) => word.startsWith(wanted)));
 }

@@ -38,7 +38,7 @@ export default function EventDays({
   const today = new Date();
   const start = dayKey(addDays(today, index * DAYS));
   const end = dayKey(addDays(today, (index + 1) * DAYS));
-  const { sessions, loading, failed, retry } = useSessions(start, end);
+  const { sessions, loading, failed, retry } = useSessions(start, end, { isPublic: true });
   const { days, goingOn, seen } = useMemo(
     () => toDays(sessions, { from: fromKey(start), term, filter, followed, shown }),
     [sessions, start, term, filter, followed, shown],

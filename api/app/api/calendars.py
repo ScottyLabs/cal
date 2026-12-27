@@ -3,15 +3,17 @@
 import threading
 from datetime import datetime, timezone
 
-from flask import Blueprint, abort, g, jsonify
+from flask import Blueprint, abort, current_app, g, jsonify
+from itsdangerous import BadSignature, URLSafeSerializer
 from sqlalchemy import func
 
 from app.api.organizations import find_org
-from app.api.request import body
+from app.api.request import body, one_at_a_time
 from app.errors.ical import ICalFetchError
 from app.models.models import CalendarSource, Category, Event
 from app.services import ical
 from app.services.calendar_sync import import_calendar, next_sync, read_link
+from app.services.course_page import OtherSemester
 from app.services.ical import (
     SECRET_LINK_MESSAGE,
     is_secret_google_link,
@@ -53,6 +55,22 @@ def _new_link(db, org_id: int) -> tuple[str, int]:
     return url, category_id
 
 
+def _signer() -> URLSafeSerializer:
+    return URLSafeSerializer(current_app.config["SECRET_KEY"], salt="course page")
+
+
+def _checked_page(url: str) -> dict | None:
+    """What the preview of this link found, if it was a web page."""
+    reading = body().get("reading")
+    if not isinstance(reading, str):
+        return None
+    try:
+        checked = _signer().loads(reading)
+    except BadSignature:
+        abort(400, "Invalid reading")
+    return checked["page"] if checked["url"] == url else None
+
+
 def _to_dict(source: CalendarSource, events: int) -> dict:
     def iso(value):
         return value.isoformat() if value else None
@@ -90,8 +108,17 @@ def preview_calendar(org_id: int):
     """What linking would copy, or why it cannot. Writes nothing."""
     url, _ = _new_link(g.db, org_id)
     try:
-        feed, _ = read_link(url, find_org(g.db, org_id))
-        return jsonify(ical.preview(feed))
+        with one_at_a_time():
+            feed, page = read_link(url, find_org(g.db, org_id))
+        # What the AI found on a page comes back with the link, so that what was checked is what is imported.
+        reading = page and _signer().dumps({"url": url, "page": page})
+        return jsonify({**ical.preview(feed), "reading": reading})
+    except OtherSemester as error:
+        # One that is linked follows its page, but this one is not linked yet.
+        abort(
+            400,
+            f"This page is still for {error.semester}. Link it again once it is updated.",
+        )
     except ICalFetchError as error:
         abort(400, error.message)
 
@@ -116,6 +143,8 @@ def link_calendar(org_id: int):
         db.add(source)
     source.active = True
     source.last_sync_status = "pending"
+    if checked := _checked_page(url):
+        source.page = checked
     db.flush()
     source.next_due_at = next_sync(source)
     # Before the copy starts, which has a session of its own.

@@ -100,6 +100,14 @@ def test_words_match_from_their_start_and_whole_names_come_first(search, add_cou
     assert found == ["10-405", "10-301", "10-201", "10-500"]
 
 
+@pytest.mark.parametrize("term", ["physics 1", "physics i", "Physics I"])
+def test_a_numeral_is_a_word_of_its_own(search, add_course, term):
+    add_course("12787", "Physics-Informed Machine Learning")
+    first = add_course("33141", "Physics I for Engineering Students")
+    add_course("33142", "Physics II for Engineering Students")
+    assert [course["id"] for course in search(term)["courses"]] == [first.id]
+
+
 def test_clubs_are_found_by_name_then_topic_then_description(search, org_factory):
     org_factory(name="Start Up Club", type="CLUB", description="We start things")
     org_factory(name="Zine Makers", type="CLUB", description="Print, art and paper.")

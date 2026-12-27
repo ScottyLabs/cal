@@ -84,7 +84,9 @@ export default function ClubPage({ org }: { org: OrgSummary }) {
   const timed = upcoming.find((series) => hasHours(sessionOf(series, org)));
   const sunday = startOfWeek(timed ? nextDay(timed) : new Date());
   const [start, end] = [sunday, addDays(sunday, 7)];
-  const { sessions, loading, failed, retry } = useSessions(dayKey(start), dayKey(end));
+  const { sessions, loading, failed, retry } = useSessions(dayKey(start), dayKey(end), {
+    isPublic: true,
+  });
   const next = timed ?? first;
   const session = next && sessionOf(next, org, sessions);
   const isTheirs = (other: Session) => belongsTo(other) === org_id && other.kind !== "own";
@@ -98,13 +100,14 @@ export default function ClubPage({ org }: { org: OrgSummary }) {
     <>
       <div className="host-columns">
         <div className="min-w-0">
-          {failed && <LoadError onRetry={retry}>Couldn't load your calendar.</LoadError>}
+          {failed && <LoadError onRetry={retry}>Couldn't load this week.</LoadError>}
           {timed && (
             <ClubWeek
               orgId={org_id}
               sunday={sunday}
               events={events}
-              others={sessions.filter((other) => !isTheirs(other))}
+              // What else is on matters beside one's own calendar.
+              others={isSignedIn ? sessions.filter((other) => !isTheirs(other)) : []}
             />
           )}
           {!first && (

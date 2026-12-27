@@ -208,9 +208,13 @@ describe("the page", () => {
     open(clubOf({ upcoming: [folding] }), { size: "page" });
     fireEvent.click(await button("Go to Folding, Mon, Dec 28"));
     expect(auth.signIn).toHaveBeenCalled();
-    expect(vi.mocked(api.get).mock.calls.map(([path]) => path)).toEqual([
-      "/organizations/4/summary",
-    ]);
+    // The second is what anyone can see, so that a meeting is there on all its days.
+    await waitFor(() =>
+      expect(vi.mocked(api.get).mock.calls.map(([path]) => path)).toEqual([
+        "/organizations/4/summary",
+        "/calendar/campus",
+      ]),
+    );
     expect(screen.queryByText(/You are free|Overlaps/)).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Is this your/ })).not.toBeInTheDocument();
   });

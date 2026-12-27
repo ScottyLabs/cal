@@ -36,12 +36,19 @@ def plain(*columns):
     return func.regexp_replace(joined, IGNORED, "", "g")
 
 
+# "Physics 1" is called "Physics I".
+NUMERALS = {"1": "I", "2": "II", "3": "III", "4": "IV"}
+NUMERALS |= {roman: digit for digit, roman in NUMERALS.items()}
+
+
 def to_patterns(term: str) -> list[str]:
     """A regular expression for each word of the term. That of a course number matches 15122, 15-122 and 15 122."""
     term = re.sub(IGNORED, "", unicodedata.normalize("NFD", term))
     term = re.sub(r"\b([0-9]{2})[- ]([0-9]{3})\b", r"\1\2", term)
     return [
-        re.sub(r"^([0-9]{2})([0-9]{3})$", r"\1[- ]?\2", word)
+        rf"(?:{word}|{same})\M"
+        if (same := NUMERALS.get(word.upper()))
+        else re.sub(r"^([0-9]{2})([0-9]{3})$", r"\1[- ]?\2", word)
         for word in re.findall(r"[^\W_]+", term)
     ]
 

@@ -23,7 +23,7 @@ const SIZES = {
   /** The main action of a panel or page. */
   lg: "h-[42px] rounded-control px-[15px] text-14 max-md:h-12 max-md:text-15",
   icon: "h-8 w-8 rounded-control max-md:h-10 max-md:w-10",
-  go: "h-[29px] rounded-full px-[13px] text-13 max-md:h-9 max-md:px-[17px] max-md:text-14",
+  go: "h-[29px] rounded-full px-[13px] text-13 max-md:h-10 max-md:px-[17px] max-md:text-14",
 };
 
 type Style = { variant?: keyof typeof VARIANTS; size?: keyof typeof SIZES };

@@ -12,8 +12,10 @@ export default function ScanFlyer({ draft }: { draft: Draft }) {
   const latest = useRef(draft);
   latest.current = draft;
 
-  const scan = async (jpeg: Blob) => {
+  const scan = async (jpeg: Blob, isGone: () => boolean) => {
     const flyer = await scanFlyer(jpeg);
+    // By now another event can be open.
+    if (isGone()) return "";
     change(fillIn(latest.current, flyer));
     const missing = missingOn(flyer);
     return missing ? `No ${missing} on the flyer. Add it below.` : "Check the details below.";

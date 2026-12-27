@@ -1,23 +1,17 @@
 "use client";
 
-import { usePathname, useSearchParams } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { signInUrl } from "~/context/AuthContext";
+import { useSharedLink } from "../hooks/useSharedLink";
 import CampusPosters from "./CampusPosters";
-import SignedOutNav from "./SignedOutNav";
+import LoginError, { useReturnTo } from "./LoginError";
+import SignedOutNav, { BrowseLinks } from "./SignedOutNav";
 import { buttonClass } from "./ui/Button";
-
-const LOGIN_ERRORS: Record<string, string> = {
-  access_denied: "Sign-in canceled.",
-  expired: "Sign-in timed out. Try again.",
-};
 
 /** What people see before they sign in: what the app is, and what is on this week. */
 export default function Welcome() {
-  const pathname = usePathname();
-  const params = new URLSearchParams(useSearchParams());
-  const reason = params.get("login_error");
-  params.delete("login_error");
-  const returnTo = pathname + (params.size > 0 ? `?${params}` : "");
+  const returnTo = useReturnTo(usePathname());
+  useSharedLink();
 
   return (
     <div>
@@ -38,11 +32,10 @@ export default function Welcome() {
           >
             Sign in with CMU
           </a>
-          {reason && (
-            <p role="alert" className="mt-3 text-now">
-              {LOGIN_ERRORS[reason] ?? "Sign-in failed. Try again."}
-            </p>
-          )}
+          <p className="mt-6 flex gap-6 md:hidden">
+            <BrowseLinks className="py-1 font-semibold" />
+          </p>
+          <LoginError className="mt-3" />
           <p className="mt-auto hidden pt-10 text-faint lg:block">
             Made by{" "}
             <a href="https://scottylabs.org" className="underline underline-offset-2">
