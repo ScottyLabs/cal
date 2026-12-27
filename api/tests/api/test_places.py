@@ -100,6 +100,26 @@ def test_typing_does_not_ask_the_database(find, db):
     assert find("doh")
 
 
+def test_nothing_is_not_kept(client, db):
+    places.all_places.cache_clear()
+    db.query(Place).delete()
+    db.commit()
+    for path in ("/api/places?q=dh", "/api/walks"):
+        assert "Cache-Control" not in client.get(path).headers
+    db.add(
+        Place(
+            code="DH",
+            kind="building",
+            name="Doherty Hall",
+            building="DH",
+            latitude=0,
+            longitude=0,
+        )
+    )
+    db.commit()
+    assert client.get("/api/places?q=dh").get_json()
+
+
 def test_walks_go_both_ways(client, db):
     asked_at = datetime.now(timezone.utc)
     db.add_all(

@@ -1,0 +1,152 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:CAMPUSGROUPS
+X-WR-CALNAME:TartanConnect
+X-PUBLISHED-TTL:PT1H
+BEGIN:VEVENT
+DTSTAMP:20261223T141050Z
+LAST-MODIFIED:20260819T185508Z
+CREATED:20260819T185428Z
+SEQUENCE:1
+ORGANIZER;CN="Fencing Club":mailto:noreply@tartanconnect.cmu.edu
+CONTACT:https://tartanconnect.cmu.edu/fencing/rsvp_boot?id=1936667#event_host
+CATEGORIES;X-CG-CATEGORY=club_acronym:FENCING
+CATEGORIES;X-CG-CATEGORY=event_type:Sports / Recreation
+DTSTART:20261006T230000Z
+DTEND:20261007T020000Z
+UID:7ec74f584779fa261ac5eb07848a2d5d8192026_2:54:28_PM@campusgroups.com
+SUMMARY;ENCODING=QUOTED-PRINTABLE:F26 Practice
+LOCATION:Wiegand Gym, Jared L. Cohon University Center, 1st Level, 5032 Forbes Avenue, Pittsburgh, PA 15213, United States
+URL:https://tartanconnect.cmu.edu/rsvp?id=1936667
+DESCRIPTION:Carnegie Mellon University Fencing Club Fall 2026 Practices\n---\nEvent Details: https://tartanconnect.cmu.edu/rsvp?id=1936667
+END:VEVENT
+BEGIN:VEVENT
+DTSTAMP:20261223T141055Z
+LAST-MODIFIED:20261024T211246Z
+CREATED:20260909T150627Z
+SEQUENCE:6
+ORGANIZER;CN="Greek Sing":mailto:noreply@tartanconnect.cmu.edu
+CONTACT:https://tartanconnect.cmu.edu/greeksing/rsvp_boot?id=1937590#event_host
+CATEGORIES;X-CG-CATEGORY=club_acronym:GREEKSING
+CATEGORIES;X-CG-CATEGORY=event_type:Entertainment
+CATEGORIES;X-CG-CATEGORY=event_tags:Competition,Music,Will be recorded
+DTSTART:20261024T210000Z
+DTEND:20261025T003000Z
+UID:eaa66772f58ca6fac6ff0c0e6d60b474992026_11:06:27_AM@campusgroups.com
+SUMMARY;ENCODING=QUOTED-PRINTABLE:Greek Sing Fall 2026
+LOCATION:Cohon University Center Wiegand Gymnasium, 1060 Morewood Ave, Community Life Suite, Pittsburgh, Penn 15213, United States
+URL:https://tartanconnect.cmu.edu/rsvp?id=1937590
+DESCRIPTION:Greek Sing is the ultimate expression of talent, teamwork, and service within Carnegie Mellon's Fraternity and Sorority community. Each year, hundreds of students take the stage in an incredible showcase of singing, dance, and theatrical design. More than just a competition, Greek Sing is the community's flagship fundraiser, raising substantial support for a chosen charitable cause each spring. This year's chosen partner is Cancer Bridges, a non-profit that supports those impacted by cancer through a variety of free programs and services.\n---\nEvent Details: https://tartanconnect.cmu.edu/rsvp?id=1937590
+END:VEVENT
+BEGIN:VEVENT
+DTSTAMP:20261223T141111Z
+LAST-MODIFIED:20260913T175356Z
+CREATED:20260913T175337Z
+SEQUENCE:1
+ORGANIZER;CN="Origami Club":mailto:noreply@tartanconnect.cmu.edu
+CONTACT:https://tartanconnect.cmu.edu/origami/rsvp_boot?id=1937729#event_host
+CATEGORIES;X-CG-CATEGORY=club_acronym:ORIGAMI
+CATEGORIES;X-CG-CATEGORY=event_type:General Body Meeting
+CATEGORIES;X-CG-CATEGORY=event_tags:Art,All Students (Undergraduate and Graduate)
+DTSTART:20261228T220000Z
+DTEND:20261229T000000Z
+UID:a67ba896e1038a31b0d75455f237cf409132026_1:53:37_PM@campusgroups.com
+SUMMARY;ENCODING=QUOTED-PRINTABLE:Club Meeting
+LOCATION: Sign in to download the location
+URL:https://tartanconnect.cmu.edu/rsvp?id=1937729
+DESCRIPTION:Come fold with us! We meet in the CUC Class of '89 room\n---\nEvent Details: https://tartanconnect.cmu.edu/rsvp?id=1937729
+END:VEVENT
+BEGIN:VEVENT
+DTSTAMP:20261223T141111Z
+LAST-MODIFIED:20260913T175431Z
+CREATED:20260913T175412Z
+SEQUENCE:1
+ORGANIZER;CN="Origami Club":mailto:noreply@tartanconnect.cmu.edu
+CONTACT:https://tartanconnect.cmu.edu/origami/rsvp_boot?id=1937760#event_host
+CATEGORIES;X-CG-CATEGORY=club_acronym:ORIGAMI
+CATEGORIES;X-CG-CATEGORY=event_type:General Body Meeting
+CATEGORIES;X-CG-CATEGORY=event_tags:Art,All Students (Undergraduate and Graduate)
+DTSTART:20261228T220000Z
+DTEND:20261229T000000Z
+UID:7483d2fe66c0d753b995a81b980ef6fe9132026_1:54:12_PM@campusgroups.com
+SUMMARY;ENCODING=QUOTED-PRINTABLE:Club Meeting
+LOCATION: Sign in to download the location
+URL:https://tartanconnect.cmu.edu/rsvp?id=1937760
+DESCRIPTION:Come fold with us! We meet in the CUC Class of '89 room\n---\nEvent Details: https://tartanconnect.cmu.edu/rsvp?id=1937760
+END:VEVENT
+BEGIN:VEVENT
+DTSTAMP:20261223T141050Z
+LAST-MODIFIED:20260812T011759Z
+CREATED:20260812T011754Z
+SEQUENCE:1
+ORGANIZER;CN="Wellness and Meaning-Making Programs":mailto:noreply@tartanconnect.cmu.edu
+CONTACT:https://tartanconnect.cmu.edu/wmmp/rsvp_boot?id=1936397#event_host
+CATEGORIES;X-CG-CATEGORY=club_acronym:WMMP
+CATEGORIES;X-CG-CATEGORY=event_type:Wellness
+CATEGORIES;X-CG-CATEGORY=event_tags:All Students (Undergraduate and Graduate),Graduate Students,Open to Non-Members,Wellness,Undergraduate Students
+DTSTART:20261006T163000Z
+DTEND:20261006T170000Z
+UID:7a8057dd8715fb24d9e8a45d55ef1d7e8112026_9:17:54_PM@campusgroups.com
+SUMMARY;ENCODING=QUOTED-PRINTABLE:Monthly Gratitude Gathering (Online)
+LOCATION:Online Event
+URL:https://tartanconnect.cmu.edu/rsvp?id=1936397
+DESCRIPTION:Connect with us on the first Tuesday each month for an online gratitude gathering!\n\nPracticing gratitude is strongly linked to improving mental health and deepening personal relationships, which is key to a fulfilling life!\n\nAll are welcome! Register to receive event updates and reminders or just drop in.\n\nMeeting Link: tinyurl.com/monthlygratitude\nDress Code: Business Casual\n---\nEvent Details: https://tartanconnect.cmu.edu/rsvp?id=1936397
+END:VEVENT
+BEGIN:VEVENT
+DTSTAMP:20261223T134258Z
+LAST-MODIFIED:20261119T172727Z
+CREATED:20261119T172418Z
+SEQUENCE:1
+ORGANIZER;CN="Masters Career Center":mailto:noreply@tartanconnect.cmu.edu
+CONTACT:https://tartanconnect.cmu.edu/mcc/rsvp_boot?id=1938454#event_host
+CATEGORIES;X-CG-CATEGORY=club_acronym:MCC
+CATEGORIES;X-CG-CATEGORY=event_type:Career Recruiting
+DTSTART:20270122T170000Z
+DTEND:20270122T180000Z
+UID:d82b41d758172ea7941d5d608051f21111192026_12:24:18_PM@campusgroups.com
+SUMMARY;ENCODING=QUOTED-PRINTABLE:HOLD for MCC Workshop - Virtual
+LOCATION: Sign in to download the location
+URL:https://tartanconnect.cmu.edu/rsvp?id=1938454
+DESCRIPTION:HOLD for MCC Corporate Presentation - Please do not schedule club events during this time.\n\n---\nEvent Details: https://tartanconnect.cmu.edu/rsvp?id=1938454
+END:VEVENT
+BEGIN:VEVENT
+DTSTAMP:20261223T134704Z
+LAST-MODIFIED:20260918T204803Z
+CREATED:20260916T021556Z
+SEQUENCE:11
+ORGANIZER;CN="Business & Technology Club":mailto:noreply@tartanconnect.cmu.edu
+CONTACT:https://tartanconnect.cmu.edu/bnt/rsvp_boot?id=1937809#event_host
+CATEGORIES;X-CG-CATEGORY=club_acronym:BNT
+CATEGORIES;X-CG-CATEGORY=event_type:Career Recruiting
+DTSTART:20260924T170000Z
+DTEND:20260924T180000Z
+UID:fb57a852eef4c4f8dcaf907fee062a7f9152026_10:15:56_PM@campusgroups.com
+SUMMARY;ENCODING=QUOTED-PRINTABLE:How to Use AI in Tech Recruiting
+LOCATION:TEP 2110, 5000 Forbes Avenue, Carnegie Mellon University, Pittsburgh, PA 15213, United States
+URL:https://tartanconnect.cmu.edu/rsvp?id=1937809
+DESCRIPTION:Learn tips and tricks about how to use AI in recruiting.\nDress Code: Casual (jeans ok)\n---\nEvent Details: https://tartanconnect.cmu.edu/rsvp?id=1937809
+BEGIN:VALARM
+TRIGGER:-PT15M
+ACTION:DISPLAY
+DESCRIPTION:Reminder
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+DTSTAMP:20261223T141044Z
+LAST-MODIFIED:20260921T155812Z
+CREATED:20260921T155516Z
+SEQUENCE:1
+ORGANIZER;CN="Feminists Engaged in Multicultural Matters and Education":mailto:noreply@tartanconnect.cmu.edu
+CONTACT:https://tartanconnect.cmu.edu/femme/rsvp_boot?id=1937921#event_host
+CATEGORIES;X-CG-CATEGORY=club_acronym:FEMME
+CATEGORIES;X-CG-CATEGORY=event_type:Diversity, Equity, Inclusion & Belonging
+CATEGORIES;X-CG-CATEGORY=event_tags:All Students (Undergraduate and Graduate),Diversity, Equity, Inclusion & Belonging,Educational,Social,Undergraduate Students
+DTSTART:20260924T213000Z
+DTEND:20260924T223000Z
+UID:75dc910107806f20c73cf03b6019740f9212026_11:55:16_AM@campusgroups.com
+SUMMARY;ENCODING=QUOTED-PRINTABLE:FEMME GBM: Hot Wings and Hot Takes
+LOCATION: Sign in to download the location
+URL:https://tartanconnect.cmu.edu/rsvp?id=1937921
+DESCRIPTION:Join CMU FEMME in discussing current feminist hot takes with some yummy food!\n---\nEvent Details: https://tartanconnect.cmu.edu/rsvp?id=1937921
+END:VEVENT
+END:VCALENDAR

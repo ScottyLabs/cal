@@ -1,4 +1,5 @@
 import logging
+from datetime import datetime, timezone
 
 import pytest
 
@@ -14,7 +15,7 @@ def logs(caplog):
 @pytest.fixture
 def agent_run(db):
     def add(name="earlier"):
-        run = AgentRun(agent_version=name)
+        run = AgentRun(agent_version=name, finished_at=datetime.now(timezone.utc))
         db.add(run)
         db.flush()
         return run

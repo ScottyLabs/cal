@@ -1,7 +1,6 @@
 """What the courses of the coming semesters are about, from CMU Courses, which is ScottyLabs too."""
 
 import re
-import time
 from datetime import date
 
 from sqlalchemy import select
@@ -15,8 +14,6 @@ from scraper.web import fetch
 URL = "https://course.apis.scottylabs.org/courses"
 # It answers for many at once, so a semester takes about 25 requests.
 AT_ONCE = 100
-# Seconds between them.
-PAUSE = 1
 _NOTHING = re.compile(r"(tb[ad]|none|n/a|no course description provided)?\W*", re.I)
 
 
@@ -30,7 +27,6 @@ def read(today: date) -> dict[str, dict | None]:
         ).all()
     found: dict[str, dict | None] = dict.fromkeys(numbers)
     for i in range(0, len(numbers), AT_ONCE):
-        time.sleep(PAUSE)
         ids = [f"{number[:2]}-{number[2:]}" for number in numbers[i : i + AT_ONCE]]
         for course in fetch(URL, params={"courseID": ids}).json():
             found[course["courseID"].replace("-", "")] = parse(course)

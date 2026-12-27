@@ -1,11 +1,14 @@
-"""The groups on TartanConnect and their events, as someone sees them who is not signed in."""
+"""The groups on TartanConnect and their events, as someone sees them who is not signed in.
+
+The events come from the public calendar feed. Its robots.txt disallows /mobile_ws/ and /upload/, so nothing is read from there.
+"""
 
 import logging
 import re
-from datetime import date, datetime, timedelta, timezone
-from itertools import count
+from datetime import date, datetime, timedelta
 from typing import Any, NamedTuple
 
+from icalendar import Calendar
 from sqlalchemy.orm import Session
 
 from app.models.models import AgentRun, Event, Organization
@@ -15,7 +18,6 @@ from scraper.tartanconnect_groups import (
     BASE_URL,
     HOST_TYPES,
     group_url,
-    match_orgs,
     name_key,
     parse_groups,
     save_groups,
@@ -24,29 +26,21 @@ from scraper.web import fetch
 
 log = logging.getLogger(__name__)
 
-EVENTS_URL = f"{BASE_URL}/mobile_ws/v17/mobile_events_list"
+FEED_URL = f"{BASE_URL}/ical/tepper/ical_tepper.ics"
 GROUPS_URL = f"{BASE_URL}/club_signup?view=all"
-PAGE_SIZE = 100
-# "Private Location (sign in to display)" / "(register to display)": the address is only on TartanConnect.
+# "Sign in to download the location": it is only on TartanConnect.
 PRIVATE_LOCATION = "See TartanConnect"
-
-# "Sun, Oct 11, 2026 5 PM" or "7:30 PM"; the end time may omit the date.
-_DATE_TIME = re.compile(
-    r"(\w{3}, \w{3} \d{1,2}, \d{4})?\s*(\d{1,2})(?::(\d{2}))? ([AP]M)"
-)
-_TAG = re.compile(r'aria-description="List all events filtered by ([^"]*)"')
-_GMT_OFFSET = re.compile(r"GMT([+-]\d{1,2})")
+MAX_AGE = timedelta(hours=48)
 
 NON_MEMBERS = "Open to Non-Members"
 MEMBERS_ONLY = "Club Members Only"
-# TartanConnect cuts long tags off with "...".
 STUDENTS = {
     "All Students": "all students",
     "Undergraduate Students": "undergraduates",
     "Graduate Students": "graduate students",
 }
 TOPICS = {
-    "Diversity, Equity, Inclusion and B...": "Diversity and inclusion",
+    "Diversity, Equity, Inclusion & Belonging": "Diversity and inclusion",
     "Will not be recorded": None,
 }
 
@@ -55,114 +49,103 @@ class Post(NamedTuple):
     """An event as TartanConnect lists it."""
 
     id: str
-    url: str
     title: str
-    group_id: str
     group: str
     start: datetime
     end: datetime
     location: str
     tags: list[str]
 
+    @property
+    def url(self) -> str:
+        return event_url(self.id)
 
-def read(today: date) -> tuple[list[dict], list[Post]]:
-    return parse_groups(fetch(GROUPS_URL).content.decode()), parse_events(read_rows())
+
+class Feed(NamedTuple):
+    posts: list[Post]
+    # The links of everything in it, also of what is no event.
+    urls: set[str]
+    # It can be days old.
+    made_at: datetime
 
 
-def read_rows() -> list[dict]:
-    """Page through the event list until it runs out."""
-    rows = []
-    for start in count(0, PAGE_SIZE):
-        page = fetch(
-            EVENTS_URL,
-            params={"range": start, "limit": PAGE_SIZE},
-            headers={"X-Requested-With": "XMLHttpRequest"},
-        ).json()
-        if not page:
-            break
-        # With the headings of the days it is longer than PAGE_SIZE.
-        rows += page
-    return rows
+def event_url(id: str) -> str:
+    """Its page. A stored event is found again by this link."""
+    return f"{BASE_URL}/rsvp_boot?id={id}"
+
+
+def read(today: date) -> tuple[list[dict], Feed]:
+    return (
+        parse_groups(fetch(GROUPS_URL).content.decode()),
+        parse_feed(fetch(FEED_URL).content.decode()),
+    )
 
 
 # Payments and placeholders that some groups post as events.
 _NO_EVENT = re.compile(
     r"^HOLD\b|\b(roster|fees?|dues|team registration)\b", re.IGNORECASE
 )
+_ID = re.compile(r"[?&]id=(\d+)")
 
 
-def parse_events(rows: list[dict]) -> list[Post]:
+def parse_feed(text: str) -> Feed:
+    components: list[Any] = Calendar.from_ical(text).walk("VEVENT")
+    if not components:
+        raise RuntimeError("There are no events in the feed")
     posts = {}
-    for row in rows:
-        if row.get("listingSeparator") == "true":  # date headings
-            continue
-        # The values are p0, p1, ... in the order "fields" names them.
-        event: dict[str, Any] = {
-            name: row.get(f"p{i}")
-            for i, name in enumerate(row["fields"].split(","))
-            if name
-        }
-        if _NO_EVENT.search(event["eventName"]):
-            continue
-        start, end = parse_dates(event["eventDates"], event["eventTimezone"])
-        tags = _TAG.findall(event["eventTags"] or "")
-        # An event added while paging shifts the pages, repeating a row.
-        posts[event["eventId"]] = Post(
-            id=event["eventId"],
-            url=BASE_URL + event["eventUrl"],
-            title=event["eventName"].strip(),
-            group_id=event["clubId"],
-            group=event["clubName"].strip(),
-            start=start,
-            end=end,
-            location=parse_location(event["eventLocation"]),
-            # The event type comes first and may repeat as a topic.
-            tags=list(dict.fromkeys(tag.replace(" slash ", " / ") for tag in tags)),
+    for component in components:
+        id = _ID.findall(str(component["URL"]))[0]
+        posts[id] = Post(
+            id=id,
+            title=str(component["SUMMARY"]).strip(),
+            group=component["ORGANIZER"].params["CN"].strip(),
+            start=component["DTSTART"].dt.astimezone(DEFAULT_TZ),
+            end=component["DTEND"].dt.astimezone(DEFAULT_TZ),
+            location=parse_location(str(component["LOCATION"])),
+            tags=parse_tags(component),
         )
-    if not posts:
-        raise RuntimeError("There are no events on the list")
-    return list(posts.values())
-
-
-def parse_dates(dates_html: str, timezone_label: str) -> tuple[datetime, datetime]:
-    """Parse eventDates into aware datetimes in America/New_York.
-
-    Same day: "<p>Sun, Oct 11, 2026</p><p>5 PM &ndash; 7:30 PM</p>"
-    Multi-day: "<p>Fri, Sep 4, 2026 9:00 AM &ndash; </p><p>Wed, Mar 31, 2027 12:00 AM</p>"
-    Times are local to timezone_label, e.g. "EDT (GMT-4)" or "PDT (GMT-7)".
-    """
-    text = " ".join(re.sub(r"<[^>]+>", " ", dates_html).split())
-    matches = _DATE_TIME.findall(text)
-    if len(matches) != 2:
-        raise ValueError(f"Unexpected TartanConnect eventDates: {dates_html!r}")
-    (start_date, *start_time), (end_date, *end_time) = matches
-
-    tz = DEFAULT_TZ
-    offset = _GMT_OFFSET.search(timezone_label or "")
-    if offset and not timezone_label.startswith(("EST", "EDT")):
-        tz = timezone(timedelta(hours=int(offset.group(1))))
-
-    def to_datetime(date, hour, minute, meridiem):
-        local = datetime.strptime(
-            f"{date} {hour}:{minute or '00'} {meridiem}", "%a, %b %d, %Y %I:%M %p"
-        )
-        return local.replace(tzinfo=tz).astimezone(DEFAULT_TZ)
-
-    return (
-        to_datetime(start_date, *start_time),
-        to_datetime(end_date or start_date, *end_time),
+    return Feed(
+        [post for post in posts.values() if not _NO_EVENT.search(post.title)],
+        {post.url for post in posts.values()},
+        max(component["DTSTAMP"].dt for component in components),
     )
 
 
+def parse_tags(component: Any) -> list[str]:
+    """The kind of event first, which can be a tag again."""
+    names = {}
+    for tags in component["CATEGORIES"]:
+        names[tags.params["X-CG-CATEGORY"]] = ",".join(map(str, tags.cats))
+    listed = [names.get("event_type", ""), names.get("event_tags", "")]
+    # "Art,Diversity, Equity, Inclusion & Belonging" are two.
+    return list(
+        dict.fromkeys(tag for tag in re.split(r",(?! )", ",".join(listed)) if tag)
+    )
+
+
+_STREET = re.compile(
+    r"\b\d+ [\w. ]+ (Ave|Blvd|Dr|Rd|St|Way|Avenue|Drive|Road|Street)\b"
+)
+# It follows most rooms. Alone, the first one is there when the group gave no place.
+_ON_CAMPUS = re.compile(
+    r"(^5000 |,[\s\d]*)(Forbes Ave|Frew St|Tech St|Hamerschlag Dr|Margaret Morrison St|Morewood Ave).*"
+)
+_CITY = re.compile(r",\s*(Pittsburgh|Pgh)\b[\s,]*(PA|Penn)?\s*(15213)?$")
+
+
 def parse_location(location: str) -> str:
-    location = location.split("<div")[0].strip()
-    if location.startswith("Private Location"):
+    location = location.strip()
+    if location.startswith("Sign in to"):
         return PRIVATE_LOCATION
-    if location == "-":
-        return "N/A"
     if location == "Online Event":
         return "Virtual"
-    return location
+    location = _ON_CAMPUS.sub("", location)
+    # The same name can be there twice, and what is between two commas empty.
+    parts = {part.strip().casefold(): part.strip() for part in location.split(",")}
+    parts.pop("", None)
+    parts.pop("united states", None)
+    location = ", ".join(parts.values())
+    return (location if _STREET.search(location) else _CITY.sub("", location)) or "N/A"
 
 
 def describe(tags: list[str]) -> str | None:
@@ -184,7 +167,7 @@ def describe(tags: list[str]) -> str | None:
         audience = "Open to everyone." if NON_MEMBERS in tags else None
 
     topics = [
-        TOPICS.get(tag, tag.replace(" / ", " and "))
+        TOPICS.get(tag, re.sub(r"\s*[/&]\s*", " and ", tag))
         for tag in tags
         if tag not in (NON_MEMBERS, MEMBERS_ONLY)
         and not tag.startswith(tuple(STUDENTS))
@@ -193,13 +176,22 @@ def describe(tags: list[str]) -> str | None:
     return "\n".join(filter(None, lines)) or None
 
 
-def save(db: Session, run: AgentRun, found: tuple[list[dict], list[Post]]) -> None:
-    groups, posts = found
+def save(db: Session, run: AgentRun, found: tuple[list[dict], Feed]) -> None:
+    groups, feed = found
     save_groups(db, groups)
-    org_ids = ensure_hosts(db, {post.group_id: post.group for post in posts})
+    org_ids = ensure_hosts(db, {post.group for post in feed.posts}, groups)
     categories = ensure_categories(db, set(org_ids.values()), "TartanConnect")
-    filed = [post for post in posts if post.group_id in org_ids]
-    unfiled = {post.url for post in posts if post not in filed}
+    filed = [post for post in feed.posts if post.group in org_ids]
+    unfiled = {post.url for post in feed.posts if post not in filed}
+    is_old = datetime.now(DEFAULT_TZ) - feed.made_at > MAX_AGE
+
+    def is_unsure(row: Event) -> bool:
+        """An old feed says nothing about what is missing, and no feed about what was added after it was made."""
+        return row.source_url in unfiled or (
+            row.source_url not in feed.urls
+            and (is_old or row.last_updated_at > feed.made_at)
+        )
+
     sync(
         db,
         run,
@@ -211,37 +203,39 @@ def save(db: Session, run: AgentRun, found: tuple[list[dict], list[Post]]) -> No
             lambda event: event.source_url,
             identity,
         ),
-        unsure=lambda row: row.source_url in unfiled,
+        unsure=is_unsure,
     )
 
 
-def ensure_hosts(db: Session, names: dict[str, str]) -> dict[str, int]:
-    """{group id: org id} for {group id: name}.
+def ensure_hosts(db: Session, names: set[str], groups: list[dict]) -> dict[str, int]:
+    """{name: org id}. Of a group on the public list it is the org with its link, which can have another name here.
 
-    A group that is not on the public list, and so was not imported with the others, gets an org here, or shares that of a group with the same name. One with the name of a course or a department is left out.
+    One that is not on that list gets an org here. One with the name of a course or a department is left out.
     """
     orgs = db.query(
         Organization.id,
         Organization.unique_name.label("name"),
         Organization.join_url,
         Organization.type,
-    ).order_by(Organization.id)
+    ).order_by(Organization.id.desc())
+    hosts = [org for org in orgs if org.type in HOST_TYPES]
     others = {org.name for org in orgs if org.type not in HOST_TYPES}
-    hosts = [(org.id, org.name, org.join_url) for org in orgs if org.type in HOST_TYPES]
-    org_ids = match_orgs(names, hosts)
-    by_name = {name_key(name): org_id for org_id, name, _ in reversed(hosts)}
-    for group_id, name in names.items():
-        if group_id in org_ids:
-            continue
-        if name_key(name) not in by_name:
+    by_url = {org.join_url: org.id for org in hosts if org.join_url}
+    by_name = {name_key(org.name): org.id for org in hosts}
+    urls = {name_key(group["name"]): group_url(group["id"]) for group in groups}
+    org_ids = {}
+    for name in sorted(names):
+        key = name_key(name)
+        org_id = by_url.get(urls.get(key)) or by_name.get(key)
+        if not org_id:
             if name in others:
                 log.info("Skipped the events of %s: another org has its name", name)
                 continue
-            org = Organization(name=name, type="GROUP", join_url=group_url(group_id))
+            org = Organization(name=name, type="GROUP")
             db.add(org)
             db.flush()
-            by_name[name_key(name)] = org.id
-        org_ids[group_id] = by_name[name_key(name)]
+            org_id = by_name[key] = org.id
+        org_ids[name] = org_id
     return org_ids
 
 
@@ -251,7 +245,7 @@ def build(
     """An event for each post. Of the same event posted twice, the first post is taken."""
     listings = {}
     for post in sorted(posts, key=lambda post: int(post.id)):
-        org_id = org_ids[post.group_id]
+        org_id = org_ids[post.group]
         listing = Listing(
             {
                 "org_id": org_id,

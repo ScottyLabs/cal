@@ -1,6 +1,4 @@
-import json
-import pathlib
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
 import pytest
 
@@ -14,27 +12,15 @@ from app.models.models import (
 )
 from app.utils.date import DEFAULT_TZ, infer_semester_from_datetime
 from scraper import tartanconnect
-from scraper.tartanconnect import group_url, parse_events
+from scraper.tartanconnect import Feed, Post, group_url
 
-FIXTURES = pathlib.Path(__file__).parent / "fixtures"
-ROWS = json.loads((FIXTURES / "tartanconnect_events.json").read_text())
-FENCING = next(row for row in ROWS if row["p1"] == "1936667")
 NOON = datetime.now(DEFAULT_TZ).replace(hour=12, minute=0, second=0, microsecond=0)
 
 
-def listing(id, title="Practice", days=7, place="Wiegand Gym", **values):
-    """A row of the real event list with some values changed."""
+def listing(id, title="Practice", days=7, place="Wiegand Gym", group="Fencing Club"):
     start = NOON + timedelta(days=days)
-    names = FENCING["fields"].split(",")
-    values = {
-        "eventId": str(id),
-        "eventUrl": f"/rsvp_boot?id={id}",
-        "eventName": title,
-        "eventDates": f"<p>{start:%a, %b %d, %Y}</p><p>12 PM &ndash; 2 PM</p>",
-        "eventLocation": place,
-        **values,
-    }
-    return {**FENCING, **{f"p{names.index(k)}": v for k, v in values.items()}}
+    end = start + timedelta(hours=2)
+    return Post(str(id), title, group, start, end, place, ["Fitness"])
 
 
 def link(id):
@@ -43,9 +29,11 @@ def link(id):
 
 @pytest.fixture
 def run(db, agent_run):
-    def run(*listings):
-        found = [], parse_events(list(listings))
-        tartanconnect.save(db, agent_run("tartanconnect"), found)
+    def run(*listings, groups=(), made=timedelta(hours=1), no_events=()):
+        """`made`: how long from now, so that by itself the feed knows of every stored event."""
+        urls = {link(id) for id in no_events} | {post.url for post in listings}
+        feed = Feed(list(listings), urls, datetime.now(timezone.utc) + made)
+        tartanconnect.save(db, agent_run("tartanconnect"), (list(groups), feed))
         db.expire_all()
 
     return run
@@ -143,6 +131,17 @@ def test_a_short_list_deletes_nothing(db, run, logs):
 
     assert db.query(Event).count() == 39
     assert "34 events are missing" in logs.text
+
+
+@pytest.mark.parametrize("made", [timedelta(days=-3), timedelta(hours=-1)])
+def test_only_a_feed_that_is_new_enough_says_that_an_event_is_gone(db, run, made):
+    """An old one says nothing, and none knows of what was stored after it was made."""
+    run(listing(1), listing(2, days=8), listing(3, days=9))
+
+    # The second is in the feed, but only a hold now.
+    run(listing(1), made=made, no_events=[2])
+
+    assert {event.source_url for event in db.query(Event)} == {link(1), link(3)}
 
 
 def test_dates_of_a_series_move_one_by_one(db, run, stored, go, goes_to):
@@ -281,23 +280,32 @@ def test_an_event_that_a_manager_already_added_is_not_taken_over(
     assert logs.text.count("Skipped, its host has another") == 2
 
 
-def test_hosts_that_are_not_on_the_public_list(db, run, org_factory, stored):
+def group(id, name):
+    """One of the public list."""
+    return {
+        **{"id": id, "name": name, "kind": "Department", "categories": []},
+        **{"mission": "", "website": tartanconnect.BASE_URL, "logo": None},
+    }
+
+
+def test_hosts(db, run, org_factory, user_factory, admin_factory, stored):
+    """The name in the feed is that of the public list, and an org can have another one here."""
     renamed = org_factory(name="Renamed", type="CLUB")
     renamed.join_url = group_url("10")
+    admin_factory(user=user_factory(), org=renamed)
     db.flush()
 
     run(
-        listing(1, clubId="10", clubName="Old Name"),
-        listing(2, clubId="20", clubName="First Year Orientation"),
-        # Another group with this name.
-        listing(3, clubId="21", clubName="First Year Orientation", days=8),
+        listing(1, group="Old Name"),
+        listing(2, group="First Year Orientation"),
+        listing(3, group="First-Year Orientation", days=8),
+        groups=[group("10", "Old Name")],
     )
 
     assert stored(1).org_id == renamed.id
-    assert (renamed.name, renamed.type) == ("Renamed", "CLUB")
+    assert renamed.name == "Renamed"
     new = db.get(Organization, stored(2).org_id)
     assert (new.name, new.type) == ("First Year Orientation", "GROUP")
-    assert new.join_url == group_url("20")
     assert stored(3).org_id == new.id
 
 
@@ -309,8 +317,8 @@ def test_a_host_named_like_a_department_does_not_become_it(
 
     run(
         listing(1),
-        listing(2, title="Tutoring", clubId="40", clubName="SASC"),
-        listing(3, title="Workshop", clubId="40", clubName="SASC"),
+        listing(2, title="Tutoring", group="SASC"),
+        listing(3, title="Workshop", group="SASC"),
     )
 
     assert (sasc.type, sasc.join_url) == ("DEPARTMENT", None)

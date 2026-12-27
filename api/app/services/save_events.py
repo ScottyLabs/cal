@@ -242,10 +242,14 @@ def sync(
     build = [event.id for event in [*changed, *(n.event for n in new)]]
     changes = Changes([], [row for row in canceled if row.event_id not in classes])
     for i in range(0, len(build), BATCH):
-        moves, gone = build_occurrences(db, build[i : i + BATCH])
+        moves, dropped = build_occurrences(db, build[i : i + BATCH])
         changes.moves.extend(moves)
-        changes.canceled.extend(gone)
+        changes.canceled.extend(dropped)
     tell_changes(db, build, changes)
+    if run:
+        run.count(
+            found=len(listings), new=len(new), changed=len(changed), gone=len(gone)
+        )
     log.info(
         "%s events: %s new, %s updated, %s deleted",
         len(listings),

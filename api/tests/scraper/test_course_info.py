@@ -80,7 +80,6 @@ def test_requirements(written, shown):
 def courses(db, mocker, org_factory):
     mocker.patch.object(course_info, "get_session", return_value=db)
     mocker.patch.object(db, "close")
-    sleep = mocker.patch.object(course_info.time, "sleep")
 
     def add(*numbers, semester="Spring_27"):
         for number in numbers:
@@ -95,7 +94,6 @@ def courses(db, mocker, org_factory):
             )
         db.flush()
 
-    add.sleep = sleep
     return add
 
 
@@ -125,7 +123,6 @@ def test_the_courses_of_the_coming_semester_are_asked_for_many_at_once(
         ["15-112", "15-122"],
         ["15-150"],
     ]
-    assert courses.sleep.call_count == 2
 
     course_info.save(db, agent_run(), found)
     about = {c.course_number: c.about for c in db.query(Course)}

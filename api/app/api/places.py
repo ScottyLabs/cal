@@ -130,6 +130,10 @@ def places():
     """Buildings, rooms and lawns for what someone types as the place of an event, best first. `text` is what the event then says."""
     q = request.args.get("q", "")[:MAX_TERM_LENGTH]
     known = all_places(int(time.time() // HOUR))
+    if not known:
+        # The scraper has not been here yet.
+        all_places.cache_clear()
+        return jsonify([])
     return for_a_while(jsonify(find_places(known, q)), 600)
 
 
@@ -141,4 +145,5 @@ def walks():
     for walk in g.db.scalars(select(Walk).where(Walk.meters.is_not(None))):
         meters.setdefault(walk.start, {})[walk.end] = walk.meters
         meters.setdefault(walk.end, {})[walk.start] = walk.meters
-    return for_a_while(jsonify(meters), 24 * HOUR)
+    answer = jsonify(meters)
+    return for_a_while(answer, 24 * HOUR) if meters else answer

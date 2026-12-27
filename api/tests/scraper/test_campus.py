@@ -98,7 +98,6 @@ class Answer:
 def site(db, maps, mocker):
     site = FakeMaps(maps)
     mocker.patch.object(campus, "fetch", site.fetch)
-    mocker.patch.object(campus, "PAUSE", 0)
     mocker.patch.object(campus, "get_session", return_value=db)
     mocker.patch.object(db, "close")
     return site
@@ -108,7 +107,8 @@ def site(db, maps, mocker):
 def run(db, site, agent_run):
     def run():
         site.asked.clear()
-        campus.save(db, agent_run("campus"), campus.read(date.today()))
+        for part in campus.read(date.today()):
+            campus.save(db, agent_run("campus"), part)
         db.expire_all()
 
     return run
@@ -129,6 +129,16 @@ def test_every_walk_is_asked_for_once(db, site, run):
     walks = db.query(Walk).all()
     assert len(walks) == count * (count - 1) / 2
     assert all(w.start < w.end and w.meters == 100 for w in walks)
+
+
+def test_a_kill_loses_at_most_one_portion_of_walks(db, site, agent_run):
+    parts = campus.read(date.today())
+    campus.save(db, agent_run(), next(parts))
+    assert db.query(Place).count() > 20 and len(site.asked) == 0
+    campus.save(db, agent_run(), next(parts))
+    campus.save(db, agent_run(), next(parts))
+    assert db.query(Walk).count() == campus.PORTION
+    assert len(site.asked) == 7 + campus.PORTION
 
 
 def test_a_walk_that_does_not_exist_is_remembered(db, site, run, mocker):

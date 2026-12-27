@@ -33,7 +33,20 @@ from app.services.db import Base
 
 
 class AgentRun(Base):
+    """One time that a source was read. A run that failed or was killed is taken up again, so a job has at most one that is not finished."""
+
     __tablename__ = "agent_runs"
+    __table_args__ = (
+        Index(
+            "agent_runs_unfinished_key",
+            "agent_version",
+            unique=True,
+            postgresql_where=text("finished_at IS NULL"),
+        ).ddl_if(dialect="postgresql"),
+        Index(
+            "agent_runs_agent_version_finished_at_idx", "agent_version", "finished_at"
+        ),
+    )
 
     id: Mapped[int] = mapped_column(
         BigInteger,
@@ -48,13 +61,44 @@ class AgentRun(Base):
         primary_key=True,
     )
 
+    # The name of the job.
     agent_version: Mapped[str] = mapped_column(Text)
 
     created_at: Mapped[datetime.datetime] = mapped_column(
         DateTime(True), server_default=text("now()")
     )
+    finished_at: Mapped[Optional[datetime.datetime]] = mapped_column(DateTime(True))
+    # Nobody else takes it up before this. Whoever works on it keeps moving it.
+    claimed_until: Mapped[Optional[datetime.datetime]] = mapped_column(DateTime(True))
+    # Why the last try failed.
+    error: Mapped[Optional[str]] = mapped_column(Text)
+    # "found", "new", "changed", "gone" and "seconds", or "unchanged".
+    numbers: Mapped[dict] = mapped_column(JSONB, server_default=text("'{}'"))
 
     events: Mapped[list["Event"]] = relationship("Event", back_populates="agent_run")
+
+    def count(self, **numbers: int) -> None:
+        so_far = self.numbers or {}
+        added = {name: so_far.get(name, 0) + n for name, n in numbers.items()}
+        self.numbers = {**so_far, **added}
+
+
+class ScrapePage(Base):
+    """The last copy of a page that a job read. With it a run that was killed goes on where it was, and the next one sees that nothing changed."""
+
+    __tablename__ = "scrape_pages"
+
+    job: Mapped[str] = mapped_column(Text, primary_key=True)
+    address: Mapped[str] = mapped_column(Text, primary_key=True)
+    body: Mapped[bytes] = mapped_column(LargeBinary)
+    content_type: Mapped[Optional[str]] = mapped_column(Text)
+    etag: Mapped[Optional[str]] = mapped_column(Text)
+    last_modified: Mapped[Optional[str]] = mapped_column(Text)
+    # Nothing if it has to be asked for again.
+    read_at: Mapped[Optional[datetime.datetime]] = mapped_column(DateTime(True))
+    # When this body was last saved into the other tables, and a hash of the code that did it.
+    saved_at: Mapped[Optional[datetime.datetime]] = mapped_column(DateTime(True))
+    saved_with: Mapped[Optional[str]] = mapped_column(Text)
 
 
 class Organization(Base):

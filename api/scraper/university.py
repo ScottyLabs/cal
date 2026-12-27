@@ -48,7 +48,8 @@ class Post(NamedTuple):
 
 
 def read(today: date) -> list[Post]:
-    pages = [fetch(FEED_URL).json()]
+    # Without its number the first page can be days older than the others.
+    pages = [fetch(FEED_URL, params={"page": 1}).json()]
     for page in range(2, pages[0]["meta"]["total_pages"] + 1):
         pages.append(fetch(FEED_URL, params={"page": page}).json())
     return parse(pages)
