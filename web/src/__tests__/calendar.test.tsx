@@ -348,6 +348,27 @@ it("goes from an empty week to the first day of classes", async () => {
   expect(week().getByRole("button", { name: "Mon, Mar 8" })).toBeInTheDocument();
 });
 
+it("does not say that nothing is on when it is only not mine", async () => {
+  answer(session(1, at(18), { host_id: 5, host: "KGB" }));
+  show();
+  expect(await week().findByText(/Nothing on your calendar this week/)).toBeInTheDocument();
+  expect(week().getByRole("link", { name: "See 1 event on campus" })).toBeInTheDocument();
+});
+
+it("shows the new day to someone who comes back to an open tab the next morning", async () => {
+  show();
+  expect(await panel().findByRole("heading", { name: "Today" })).toBeInTheDocument();
+  vi.setSystemTime(at(9, 3));
+  act(() => void document.dispatchEvent(new Event("visibilitychange")));
+  expect(panel().getByRole("heading", { name: "Today" })).toBeInTheDocument();
+  expect(panel().getByText("Wednesday, February 3")).toBeInTheDocument();
+  // Another day that they were looking at stays.
+  press("Fri, Feb 5, 1 event on campus");
+  vi.setSystemTime(at(9, 4));
+  act(() => void document.dispatchEvent(new Event("visibilitychange")));
+  expect(panel().getByText("Friday, February 5")).toBeInTheDocument();
+});
+
 it("knows nothing about free time or an empty week before the answer", async () => {
   vi.mocked(fetchSessions).mockReturnValue(new Promise(() => undefined));
   show();
