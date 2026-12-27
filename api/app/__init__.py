@@ -2,12 +2,12 @@
 import logging
 import os
 
-from flask import Flask, g
+from flask import Flask, g, request
 from werkzeug.exceptions import HTTPException
 from werkzeug.middleware.proxy_fix import ProxyFix
 
 from app.env import load_env
-from app.services.db import get_session
+from app.services.db import get_session, init_db, only_reads
 
 log = logging.getLogger(__name__)
 logging.basicConfig(
@@ -20,7 +20,6 @@ ENV = load_env()
 from app.api.request import Number, check_address
 from app.config import DevelopmentConfig, ProductionConfig, TestingConfig
 from app.sentry import init_sentry
-from app.services.db import init_db
 
 
 def create_app():
@@ -48,6 +47,8 @@ def create_app():
     @app.before_request
     def open_db():
         g.db = get_session()
+        if request.method in ("GET", "HEAD"):
+            only_reads(g.db)
 
     # Registered after open_db: before_request hooks run in order, and authentication needs the session to look up the caller.
     if not os.getenv("ALEMBIC_RUNNING"):

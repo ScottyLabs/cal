@@ -3,6 +3,7 @@ from datetime import datetime, timedelta, timezone
 from sqlalchemy.orm import selectinload
 
 from app.models.models import Schedule, ScheduleOrg, User
+from app.services.db import starts_to_write
 from app.utils.date import DEFAULT_TZ
 from scraper.semester import upcoming_term
 
@@ -60,6 +61,7 @@ def current_schedule(db, user: User) -> tuple[Schedule, bool]:
     of_now = _mine(db, user).filter(Schedule.semester == semester)
     if schedule := of_now.first():
         return schedule, False
+    starts_to_write(db)
     # Two tabs can both ask for it.
     db.get(User, user.id, with_for_update=True)
     if schedule := of_now.first():

@@ -2,6 +2,7 @@ import json
 
 import pytest
 import requests
+from flask import g
 
 from app.api import scans
 from app.services import ai
@@ -107,6 +108,7 @@ def test_one_at_a_time_and_only_a_few_at_once(
     answers = []
 
     def slow(jpeg):
+        assert not g.db.in_transaction()
         answers.append(scan().status_code)
         if len(answers) == 1:
             other = bearer(sub="kc-other", email="other@andrew.cmu.edu")

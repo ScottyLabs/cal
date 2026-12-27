@@ -27,6 +27,12 @@ google_bp = Blueprint("google", __name__)
 MAX_CALENDARS = 100
 
 
+@google_bp.before_request
+def end_transaction():
+    """The one in which the person was found. None stays open while Google answers."""
+    g.db.commit()
+
+
 def _safe_redirect(url):
     """Only send the browser back to one of our own frontends (CORS allowlist)."""
     fallback = current_app.config["FRONTEND_REDIRECT_URI"]

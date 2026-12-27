@@ -5,7 +5,7 @@ from contextlib import contextmanager
 from datetime import date
 from functools import wraps
 
-from flask import Response, abort, jsonify, request
+from flask import Response, abort, g, jsonify, request
 from werkzeug.exceptions import HTTPException, RequestEntityTooLarge
 from werkzeug.routing import IntegerConverter
 
@@ -112,13 +112,14 @@ _busy: set[int] = set()
 
 @contextmanager
 def one_at_a_time():
-    """For what waits long for another site. Neither one person nor a few can keep every thread of the server waiting."""
+    """For what waits long for another site. Neither one person nor a few can keep every thread of the server waiting, and no transaction stays open meanwhile."""
     user_id = me().id
     if user_id in _busy:
         abort(429, "We're still reading your last one. Try again in a minute.")
     if len(_busy) >= MOST_AT_ONCE:
         abort(503, "Too many people are doing this right now. Try again in a minute.")
     _busy.add(user_id)
+    g.db.commit()
     try:
         yield
     finally:

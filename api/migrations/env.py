@@ -5,7 +5,7 @@ from pathlib import Path
 
 from alembic import context
 from dotenv import load_dotenv
-from sqlalchemy import engine_from_config, pool
+from sqlalchemy import engine_from_config, event, pool
 
 # load .flaskenv to get APP_ENV, then the matching .env.{env}
 load_dotenv(".flaskenv")  # contains APP_ENV
@@ -112,9 +112,11 @@ def run_migrations_online() -> None:
             # render_nullability=True,         # optional
         )
 
-        # A change of a table waits until nobody uses it, and everyone after it waits as well. Better to fail and try again.
-        connection.exec_driver_sql("SET lock_timeout = '5s'")
-        connection.commit()
+        # A change of a table waits until nobody uses it, and everyone after it waits as well. Better to fail and try again. Only for each transaction, because the connection is shared with the site.
+        @event.listens_for(connection, "begin")
+        def wait_briefly(connection):
+            connection.exec_driver_sql("SET LOCAL lock_timeout = '5s'")
+
         with context.begin_transaction():
             context.run_migrations()
 

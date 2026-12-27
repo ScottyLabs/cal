@@ -45,11 +45,12 @@ def import_calendar(source_id: int) -> None:
         if not source:
             return  # Deleted in the meantime.
         source.last_sync_status = "syncing"
+        org = db.get_one(Organization, source.org_id)
+        # No transaction stays open while the other site answers.
         db.commit()
 
         error = None
         try:
-            org = db.get_one(Organization, source.org_id)
             feed, source.page = read_link(
                 source.url, org, source.page, source.created_by_user_id is not None
             )
