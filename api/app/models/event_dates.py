@@ -40,19 +40,25 @@ def usual_start(event: Event, shown: EventOccurrence) -> datetime:
     )
 
 
-def _dates_before(rule: RecurrenceRule, zone: str, start: datetime) -> int:
-    """How many of the dates that the rule counts are before this one."""
-    dates = get_rrule_from_db_rule(rule, ZoneInfo(zone))
-    return sum(1 for _ in takewhile(lambda date_: date_ < start, dates))
+def _pattern_from(event: Event, start: datetime) -> dict[str, Any]:
+    """What is left of the pattern from this date on: its frequency and count."""
+    rule = event.recurrence_rules[0]
+    if not rule.count:
+        return {"frequency": rule.frequency, "count": None}
+    dates = get_rrule_from_db_rule(rule, ZoneInfo(event.event_timezone))
+    left = rule.count - sum(1 for _ in takewhile(lambda date_: date_ < start, dates))
+    # After the last one there are only the dates that were added.
+    return {"frequency": rule.frequency if left else None, "count": left or None}
 
 
 def as_of(event: Event, shown: EventOccurrence) -> dict[str, Any]:
     """The columns of an event that repeats, and its rule, as if this date was the first."""
     rule = event.recurrence_rules[0]
-    pattern = recurrence_rule_to_dict(rule)
-    if rule.count:
-        start = usual_start(event, shown)
-        pattern["count"] -= _dates_before(rule, event.event_timezone, start)
+    left = _pattern_from(event, usual_start(event, shown))
+    pattern = recurrence_rule_to_dict(rule) | {
+        "frequency": left["frequency"] and left["frequency"].value,
+        "count": left["count"],
+    }
     return {
         **event.as_dict(),
         **{name: getattr(shown, name) for name in OF_ONE_DATE},
@@ -125,6 +131,8 @@ def _exceptions(rule: RecurrenceRule, start: datetime) -> list:
 
 def _end_before(event: Event, start: datetime) -> None:
     rule = event.recurrence_rules[0]
+    if not rule.frequency:
+        return
     midnight = start.astimezone(ZoneInfo(event.event_timezone)).replace(
         hour=0, minute=0, second=0, microsecond=0
     )
@@ -151,17 +159,17 @@ def split(db: Session, event: Event, shown: EventOccurrence) -> Event:
     """Ends the series the day before this date, and gives another one that is the same from there on, with the same people. Without earlier dates it is the event itself."""
     rule = event.recurrence_rules[0]
     start = usual_start(event, shown)
-    zone = event.event_timezone
     from_here: dict[str, Any] = {
         "start_datetime": start,
         "end_datetime": start + (event.end_datetime - event.start_datetime),
         "signup_closes": signup_end(event, start),
     }
-    count = rule.count and rule.count - _dates_before(rule, zone, start)
+    left = _pattern_from(event, start)
     if not _has_earlier(event, start):
         for name, value in from_here.items():
             setattr(event, name, value)
-        rule.start_datetime, rule.count = start, count
+        rule.start_datetime = start
+        rule.frequency, rule.count = left["frequency"], left["count"]
         db.flush()
         return event
 
@@ -179,7 +187,7 @@ def split(db: Session, event: Event, shown: EventOccurrence) -> Event:
 
     names = [c.key for c in inspect(RecurrenceRule).column_attrs]
     pattern = {name: getattr(rule, name) for name in names if name != "id"}
-    pattern |= {"event_id": later.id, "start_datetime": start, "count": count}
+    pattern |= {"event_id": later.id, "start_datetime": start, **left}
     later_rule = RecurrenceRule(**pattern)
     db.add(later_rule)
     db.flush()

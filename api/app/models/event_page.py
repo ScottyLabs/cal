@@ -117,7 +117,7 @@ def event_page(
     day = day_of(shown.start_datetime, event.event_timezone)
     rule = event.recurrence_rules[0] if event.recurrence_rules else None
     repeats = (
-        how_it_repeats(rule.frequency, rule.interval)
+        how_it_repeats(rule)
         if rule
         else how_days_repeat(
             {day_of(o.start_datetime, o.event.event_timezone) for o in dates}

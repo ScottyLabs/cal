@@ -55,7 +55,7 @@ class Change(NamedTuple):
 
 
 class Repeats(NamedTuple):
-    """When an event repeats, as in an iCal rule. Without `until` and `count` it goes on."""
+    """When an event repeats, as in an iCal rule. Without `until` and `count` it goes on. Without a `frequency` it has no pattern, only the dates in `extra`."""
 
     # The first day it can be on, at the time it starts.
     start: datetime
@@ -63,7 +63,7 @@ class Repeats(NamedTuple):
     by_day: tuple[str, ...] = ()
     until: datetime | None = None
     count: int | None = None
-    frequency: str = "WEEKLY"
+    frequency: str | None = "WEEKLY"
     interval: int = 1
     by_month: int | None = None
     by_month_day: int | None = None
@@ -368,7 +368,7 @@ def _how(event: Event) -> Repeats | None:
         by_day=in_order(rule.by_day or ()),
         until=rule.until,
         count=rule.count,
-        frequency=FrequencyType(rule.frequency).value,
+        frequency=rule.frequency and rule.frequency.value,
         interval=rule.interval,
         by_month=rule.by_month,
         by_month_day=rule.by_month_day,
@@ -412,7 +412,7 @@ def _repeat(db: Session, event: Event, repeats: Repeats | None) -> None:
         return
     rule = RecurrenceRule(
         event=event,
-        frequency=FrequencyType[repeats.frequency],
+        frequency=repeats.frequency and FrequencyType[repeats.frequency],
         interval=repeats.interval,
         start_datetime=repeats.start,
         until=repeats.until,

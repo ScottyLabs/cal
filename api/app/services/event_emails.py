@@ -114,7 +114,7 @@ def confirm(db: Session, event: Event, day: date | None, user: User) -> None:
         _link(letter, shown, can_add=len(dates) == 1 and not user.calendar_id)
     draw(letter, shown, load_buildings(db))
     if len(dates) > 1 and rule:
-        weekly = how_it_repeats(rule.frequency, rule.interval) == "weekly"
+        weekly = how_it_repeats(rule) == "weekly"
         letter.facts.insert(1, "Every week" if weekly else "And its later dates")
     about = day_key(shown)
     email = to_send(

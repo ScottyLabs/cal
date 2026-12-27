@@ -9,7 +9,7 @@ export type Frequency = "DAILY" | "WEEKLY" | "MONTHLY" | "YEARLY";
 
 /** As the API stores it. */
 export type RecurrenceRule = {
-  frequency: Frequency;
+  frequency: Frequency | null; // null for dates without a pattern
   interval: number;
   count: number | null;
   until: string | null;
@@ -191,6 +191,7 @@ const daysOf = (rule: RecurrenceRule) =>
 
 /** Null for a rule the form has no controls for, such as "the first and third Thursday" from an imported calendar. */
 export function fromRule(rule: RecurrenceRule, startDate: string, timeZone: string): Repeat | null {
+  if (!rule.frequency) return null;
   const base = noRepeat(startDate);
   const byDay = rule.by_day ?? [];
   const weekly = rule.frequency === "WEEKLY";

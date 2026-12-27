@@ -843,7 +843,8 @@ class RecurrenceRule(Base):
         DateTime(True), server_default=text("now()")
     )
     event_id: Mapped[int] = mapped_column(BigInteger)
-    frequency: Mapped[FrequencyType] = mapped_column(
+    # Without one it has no pattern, and its dates are the recurrence_rdates.
+    frequency: Mapped[Optional[FrequencyType]] = mapped_column(
         Enum(FrequencyType, name="frequency_type", create_type=False)
     )
     interval: Mapped[int] = mapped_column(BigInteger)

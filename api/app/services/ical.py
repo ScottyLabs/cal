@@ -14,6 +14,7 @@ from icalendar import Event as Component
 from sqlalchemy.orm import Session
 
 from app.errors.ical import ICalFetchError
+from app.models.dates import WEEKDAYS
 from app.models.enums import FrequencyType
 from app.models.event_occurrence import HORIZON
 from app.models.models import CalendarSource, Event
@@ -231,7 +232,7 @@ def _read_repeats(
         ),
     )
     if not rule:
-        return repeats._replace(count=1)
+        return repeats._replace(frequency=None, extra=extra | {start})
     if isinstance(rule, list):
         raise ValueError("it has several rules")
 
@@ -246,21 +247,27 @@ def _read_repeats(
     if rule.get("INTERVAL", [1])[0] < 1:
         raise ValueError("it repeats every 0 weeks")
     count = rule.get("COUNT", [None])[0]
+    by_day = in_order(str(day) for day in rule.get("BYDAY", []))
+    days = {WEEKDAYS[start.astimezone(zone).weekday()], *by_day}
+    # Our weeks start on Monday, those of Google on Sunday. To "every two weeks" that only matters on Sundays and other days.
+    week_start = rule.get("WKST", ["MO"])[0]
+    same_weeks = week_start == "MO" or (
+        week_start == "SU" and ("SU" not in days or len(days) == 1)
+    )
     now = datetime.now(timezone.utc)
     if (
         rule.keys() <= SIMPLE_RULE
         and all(len(rule.get(key, [])) < 2 for key in ("BYMONTH", "BYMONTHDAY"))
         and start > now - MAX_AGE
         and (count or 0) <= MAX_COUNT
-        # Which weeks "every two weeks" is depends on the first day of a week, and ours is Monday.
-        and (rule.get("INTERVAL", [1])[0] == 1 or rule.get("WKST", ["MO"])[0] == "MO")
+        and (rule.get("INTERVAL", [1])[0] == 1 or same_weeks)
     ):
         return repeats._replace(
             frequency=frequency,
             interval=rule.get("INTERVAL", [1])[0],
             count=count,
             until=until,
-            by_day=in_order(str(day) for day in rule.get("BYDAY", [])),
+            by_day=by_day,
             by_month=int(rule["BYMONTH"][0]) if "BYMONTH" in rule else None,
             by_month_day=rule.get("BYMONTHDAY", [None])[0],
         )
@@ -276,9 +283,8 @@ def _read_repeats(
         for day in islice(takewhile(lambda day: day <= last, dates), MAX_DATES)
         if day > now - RECENT
     }
-    if not coming:
-        return repeats._replace(count=1, extra=extra)
-    return repeats._replace(start=min(coming), count=1, extra=extra | coming)
+    coming = coming or {start}
+    return repeats._replace(start=min(coming), frequency=None, extra=extra | coming)
 
 
 def _read_change(component: Component, zone: ZoneInfo) -> Change:
@@ -300,6 +306,8 @@ def _is_over(entry: Entry) -> bool:
         return entry.fields["end_datetime"] < limit
     if any(day >= limit for day in repeats.extra):
         return False
+    if not repeats.frequency:
+        return True
     if repeats.count:
         # With several days a week it is over sooner.
         length = LONGEST[repeats.frequency] * repeats.interval * (repeats.count - 1)
