@@ -23,13 +23,11 @@ vi.mock("../app/utils/api/googleCalendar", () => ({
 const calendar = (id: string, extra = {}) => ({ id, summary: id, ...extra }) as CalendarFields;
 
 function Entry() {
-  const { modals, loading, label, open } = useConnectGoogle();
+  const { modals, label, open } = useConnectGoogle();
   const { gcalEvents } = useGcalEvents();
   return (
     <>
-      <button onClick={open} disabled={loading}>
-        {label}
-      </button>
+      <button onClick={open}>{label}</button>
       <p data-testid="events">{gcalEvents.map((event) => event.title).join()}</p>
       {modals}
     </>

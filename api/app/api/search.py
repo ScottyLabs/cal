@@ -1,4 +1,3 @@
-import logging
 import re
 import unicodedata
 from datetime import datetime, timezone
@@ -14,8 +13,6 @@ from app.models.models import (
     Organization,
 )
 from app.utils.auth import listed_for, public
-
-log = logging.getLogger(__name__)
 
 search_bp = Blueprint("search", __name__)
 

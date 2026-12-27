@@ -118,6 +118,7 @@ def test_one_at_a_time_and_only_a_few_at_once(
         return SAYS
 
     monkeypatch.setattr(scans, "read_flyer", slow)
+    monkeypatch.setattr("app.api.request.MOST_AT_ONCE", 2)
     assert scan().status_code == 200
     assert answers == [429, 429, 503]
     # The next one is welcome.

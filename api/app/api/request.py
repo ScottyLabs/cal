@@ -113,25 +113,25 @@ def jpeg_body(largest: int = MAX_PICTURE) -> bytes:
     return jpeg
 
 
-# A worker has 4 threads, and the others keep answering.
-MOST_AT_ONCE = 2
-_busy: set[int] = set()
+# A worker has 4 threads, and the other one keeps answering.
+MOST_AT_ONCE = 3
+_busy: set[tuple[str, int]] = set()
 
 
 @contextmanager
-def one_at_a_time():
-    """For what waits long for another site. Neither one person nor a few can keep every thread of the server waiting, and no transaction stays open meanwhile."""
-    user_id = me().id
-    if user_id in _busy:
+def one_at_a_time(what: str):
+    """For what waits long for another site, `what` for short. Neither one person nor a few can keep every thread of the server waiting, and no transaction stays open meanwhile."""
+    mine = what, me().id
+    if mine in _busy:
         abort(429, "We're still working on your last request. Try again in a minute.")
     if len(_busy) >= MOST_AT_ONCE:
         abort(503, "CMU Cal is busy. Try again in a minute.")
-    _busy.add(user_id)
+    _busy.add(mine)
     g.db.commit()
     try:
         yield
     finally:
-        _busy.discard(user_id)
+        _busy.discard(mine)
 
 
 def for_a_while(response, seconds: int):

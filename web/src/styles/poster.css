@@ -7,7 +7,12 @@
 
 .poster-tall {
   /* On a phone what comes after it is in sight too. */
-  @apply rounded-none max-md:h-[42svh] max-md:w-auto md:aspect-auto md:h-full;
+  @apply rounded-none max-md:h-[42svh] max-md:w-auto max-md:overflow-visible md:aspect-auto md:h-full;
+}
+
+/* What is cut off by the edge of a poster goes on over the paper beside it. */
+.poster-tall svg {
+  @apply max-md:overflow-visible;
 }
 
 .poster svg {
@@ -71,6 +76,11 @@
 
 .poster-tall {
   --logo: 12cqw;
+}
+
+/* At the edge of the paper, which on a phone is wider than the poster. */
+.poster-tall .poster-mark {
+  @apply max-md:right-[calc(6cqw-max(0px,100vw-33.6svh))];
 }
 
 .poster-tall .poster-s {

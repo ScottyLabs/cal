@@ -241,9 +241,13 @@ class User(Base):
     fname: Mapped[Optional[str]] = mapped_column(Text)
     lname: Mapped[Optional[str]] = mapped_column(Text)
     calendar_id: Mapped[Optional[str]] = mapped_column(Text)
-    # Set while their Google calendar is written, see one_sync.
+    # Set while their Google calendar is written, see begin_sync().
     syncing_since: Mapped[Optional[datetime.datetime]] = mapped_column(
         DateTime(True), deferred=True
+    )
+    # Something changed since that began, so it goes around once more.
+    sync_again: Mapped[bool] = mapped_column(
+        Boolean, server_default=text("false"), deferred=True
     )
     # The emails that someone can turn off, see SWITCHES: what they go to tomorrow, their week, and how many come to what they host.
     email_reminders: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
@@ -396,6 +400,7 @@ class CalendarSource(Base):
     fetch_interval_seconds: Mapped[int] = mapped_column(
         BigInteger, server_default=text("'21600'::bigint")
     )
+    # Nothing uses this column any more, see Later in docs/next.md.
     default_event_type: Mapped[Optional[str]] = mapped_column(Text)
     last_fetched_at: Mapped[Optional[datetime.datetime]] = mapped_column(DateTime(True))
     last_sync_status: Mapped[Optional[str]] = mapped_column(Text)
@@ -602,6 +607,7 @@ class Event(Base):
     missing_since: Mapped[Optional[datetime.datetime]] = mapped_column(DateTime(True))
     # Its link on another site that lists it too, which has it when this one drops it.
     also_at: Mapped[Optional[str]] = mapped_column(Text)
+    # Nothing uses this column any more, see Later in docs/next.md.
     event_type: Mapped[Optional[str]] = mapped_column(Text)
     last_updated_at: Mapped[datetime.datetime] = mapped_column(
         DateTime(True), server_default=text("now()")
@@ -1447,7 +1453,7 @@ class Update(Base):
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
     user_id: Mapped[int] = mapped_column(BigInteger)
-    # "moved", "canceled", "in" and "waiting" for a spot, "time", "message", "cohost" for a second host that joined, "host" and "claim" for what they are asked, "decided" for what they asked.
+    # "moved", "canceled", "in" and "waiting" for a spot, "time", "message", "cohost" for a second host that joined, "gone" for the hosts of an event that its source no longer has, "host" and "claim" for what they are asked, "decided" for what they asked.
     kind: Mapped[str] = mapped_column(Text)
     # There may be no such event any more.
     event_id: Mapped[Optional[int]] = mapped_column(BigInteger)

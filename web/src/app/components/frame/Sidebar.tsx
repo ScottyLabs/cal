@@ -7,21 +7,19 @@ import { useSessions } from "~/context/CalendarContext";
 import { useSchedule } from "~/context/ScheduleContext";
 import { useNow } from "../../hooks/useNow";
 import { useOpen } from "../../hooks/useOpen";
-import { useResource } from "../../hooks/useResource";
 import { formatStart } from "../../utils/calendarUtils";
 import { addDays, dayKey } from "../../utils/days";
 import { endOf, hasHours, hostIds, type Session, startOf } from "../../utils/session";
 import { isUndecided } from "../../utils/sections";
-import { getCounts, shortName } from "../../utils/api/organizations";
+import { shortName } from "../../utils/api/organizations";
 import { weekday } from "../calendar/DayNumber";
 import { ClubLogo, CourseNumber } from "../host/HostMark";
 import OpenLink from "../OpenLink";
 import GlobalSearch from "../search/GlobalSearch";
 import Icon from "../ui/Icon";
 import { Skeleton } from "../ui/States";
-import { Account } from "./Account";
+import { Account, useManaged } from "./Account";
 import { hrefFrom, PLACES, placeOf } from "./places";
-import ThemeButton from "./ThemeButton";
 
 const HOUR = 3_600_000;
 const NEXT = "text-12 leading-[17px] text-muted";
@@ -87,21 +85,31 @@ function HostsLoading({ rows, height }: { rows: number; height: string }) {
 const ROW =
   "group -mx-1.5 flex items-center gap-[13px] rounded-control p-1.5 hover:bg-fill aria-[current=true]:bg-fill-strong";
 
-/** Where to go, and the courses and clubs the person follows with what is next in each. */
+/** The clubs that the person helps to run, then the others they follow. */
+function useYourClubs() {
+  const { clubs, loading } = useSchedule();
+  const { managed, isWaiting } = useManaged();
+  const own = managed
+    .filter(({ type }) => type !== "COURSE")
+    .map(({ id, name, logo }) => ({ id, name, logo, isManaged: true }));
+  const others = clubs
+    .filter(({ org_id }) => !own.some(({ id }) => id === org_id))
+    .map(({ org_id, name, logo }) => ({ id: org_id, name, logo, isManaged: false }));
+  // They come first, so the others wait for them.
+  return { clubs: loading || isWaiting ? undefined : [...own, ...others] };
+}
+
+/** Where to go, the courses and clubs of the person with what is next in each, and at its foot who they are. */
 export default function Sidebar() {
   const pathname = usePathname();
-  const { courses, clubs, loading } = useSchedule();
+  const { courses, loading } = useSchedule();
+  const { clubs } = useYourClubs();
   const { open } = useOpen();
   const now = useNow();
   const next = useNextOfHosts(now);
-  const { data: counts } = useResource(getCounts, "all");
-  const countOf: Record<string, number | undefined> = {
-    "/courses": counts?.courses,
-    "/clubs": counts?.clubs,
-  };
 
   return (
-    <aside className="relative no-scrollbar flex min-h-0 flex-col overflow-y-auto pb-1 pl-3.5 pr-3 pt-1.5">
+    <aside className="relative flex min-h-0 flex-col pl-3.5 pr-3 pt-1.5">
       <a
         href="#main"
         className="sr-only z-10 rounded-control bg-ink font-semibold text-surface focus:not-sr-only focus:absolute focus:left-3 focus:top-2.5 focus:px-3 focus:py-2"
@@ -118,7 +126,6 @@ export default function Sidebar() {
           <img src="/logo.svg" alt="" className="h-[21px] w-[21px]" />
           <span className="text-15 font-bold tracking-snug narrow">CMU Cal</span>
         </Link>
-        <ThemeButton />
       </div>
       <div className="-mx-1 mb-3 mt-2">
         <GlobalSearch />
@@ -133,59 +140,67 @@ export default function Sidebar() {
           >
             <Icon name={icon} strokeWidth={placeOf(pathname) === href ? 2 : 1.5} />
             {label}
-            <span className="ml-auto text-12 font-normal text-faint">
-              {countOf[href]?.toLocaleString()}
-            </span>
           </Link>
         ))}
       </nav>
 
-      <SectionTitle title="Your courses" href="/courses" add="Browse courses" />
-      {loading && <HostsLoading rows={4} height="h-[33px]" />}
-      <ul>
-        {courses.map((course) => {
-          const number = shortName(course.name);
-          return (
-            <li key={course.org_id}>
+      <div className="relative no-scrollbar -mx-2.5 min-h-0 flex-1 overflow-y-auto px-2.5 pb-3">
+        <SectionTitle title="Your courses" href="/courses" add="Browse courses" />
+        {loading && <HostsLoading rows={4} height="h-[33px]" />}
+        <ul>
+          {courses.map((course) => {
+            const number = shortName(course.name);
+            return (
+              <li key={course.org_id}>
+                <OpenLink
+                  to={{ kind: "course", number }}
+                  aria-current={open?.kind === "course" && open.number === number}
+                  className={ROW}
+                >
+                  <span className="min-w-0 flex-1">
+                    <CourseNumber id={course.org_id} number={number} size={17} className="block" />
+                    <span className="mt-px block truncate text-12 leading-[15px] text-faint group-aria-[current=true]:text-muted">
+                      {isUndecided(course)
+                        ? "Choose your section"
+                        : course.name.slice(number.length + 1)}
+                    </span>
+                  </span>
+                  <span className="self-start">
+                    <Next session={next.get(course.org_id)} now={now} />
+                  </span>
+                </OpenLink>
+              </li>
+            );
+          })}
+        </ul>
+
+        <SectionTitle title="Your clubs" href="/clubs" add="Browse clubs" />
+        {!clubs && <HostsLoading rows={2} height="h-7" />}
+        <ul>
+          {clubs?.map(({ id, name, logo, isManaged }) => (
+            <li key={id}>
               <OpenLink
-                to={{ kind: "course", number }}
-                aria-current={open?.kind === "course" && open.number === number}
+                to={{ kind: "club", id }}
+                aria-current={open?.kind === "club" && open.id === id}
                 className={ROW}
               >
+                <ClubLogo id={id} name={name} logo={logo} size={28} />
                 <span className="min-w-0 flex-1">
-                  <CourseNumber id={course.org_id} number={number} size={17} className="block" />
-                  <span className="mt-px block truncate text-12 leading-[15px] text-faint group-aria-[current=true]:text-muted">
-                    {isUndecided(course)
-                      ? "Choose your section"
-                      : course.name.slice(number.length + 1)}
+                  <span className="flex items-baseline gap-[13px]">
+                    <span className="min-w-0 flex-1 truncate font-semibold">{name}</span>
+                    <Next session={next.get(id)} now={now} />
                   </span>
-                </span>
-                <span className="self-start">
-                  <Next session={next.get(course.org_id)} now={now} />
+                  {isManaged && (
+                    <span className="block text-12 leading-[15px] text-faint group-aria-[current=true]:text-muted">
+                      You manage this
+                    </span>
+                  )}
                 </span>
               </OpenLink>
             </li>
-          );
-        })}
-      </ul>
-
-      <SectionTitle title="Your clubs" href="/clubs" add="Browse clubs" />
-      {loading && <HostsLoading rows={2} height="h-7" />}
-      <ul>
-        {clubs.map((club) => (
-          <li key={club.org_id}>
-            <OpenLink
-              to={{ kind: "club", id: club.org_id }}
-              aria-current={open?.kind === "club" && open.id === club.org_id}
-              className={ROW}
-            >
-              <ClubLogo id={club.org_id} name={club.name} logo={club.logo} size={28} />
-              <span className="min-w-0 flex-1 truncate font-semibold">{club.name}</span>
-              <Next session={next.get(club.org_id)} now={now} />
-            </OpenLink>
-          </li>
-        ))}
-      </ul>
+          ))}
+        </ul>
+      </div>
       <Account />
     </aside>
   );

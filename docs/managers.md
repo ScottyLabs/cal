@@ -6,21 +6,21 @@ Your club is probably on [cmucal.com](https://cmucal.com) already, with its even
 
 1. Sign in with your CMU account and open **Clubs**. Find your club and select **Is this your club?**
 1. Enter your role, such as "President", and send the request. We review each one.
-1. Once you're approved, your page has **Manage** at the top. It is also in the account menu.
+1. Once you're approved, your page has **Manage** at the top. The club is also first under **Your clubs**, and in the menu under your name.
 
 **Manage** opens beside your page. There you can link calendars, add people, and change the description and logo. The page itself shows how many people are going to each event.
 
-Can't find your club? Search for it in **Clubs** and select **Add a club**.
+Can't find your club? Open **Clubs** and select **Add a club** beside the search.
 
 ## Add your events
 
 Events that you post on TartanConnect appear automatically within a day. For everything else, choose one:
 
 - **If you keep a Google or Outlook calendar:** select **Manage**, then **Link** beside **Calendars**, and paste its public link. In Google Calendar, first turn on "Make available to public" in the settings of that calendar. Changes sync every few hours, so keep editing the calendar you already have. Only people who are going see a Zoom link in it, and passcodes are left out.
-- **If you don't:** select the empty poster, **New event**, on your page. A weekly meeting is one event with "Repeat weekly". To ask people to sign up, select **No sign-up needed** and choose **Sign up on CMU Cal**. You can set a number of spots, with a waitlist after that, and a deadline. You'll see who signed up. The people who run the club take no spot and are not on that list. If you already have a poster, **Upload poster** shows it on the event and fills in the details from it.
-- **To hold an event again:** open the last one and select **Duplicate**. Everything is copied, and you can change the date before you publish. You'll find it under **Past events** on your page.
+- **If you don't:** select the empty poster, **New event**, on your page. For a weekly meeting, select **Repeat weekly**. To ask people to sign up, select **Anyone can come** and choose **Sign up here**. You can set a number of spots, with a waitlist after that, and a deadline. You'll see who signed up. The people who run the club take no spot and are not on that list. If you already have a poster, **Upload** shows it on the event and fills in the details from it.
+- **To hold an event again:** open the last one, select **...** and then **Duplicate**. Everything is copied, and you can change the date before you publish. You'll find it under **Past events** on your page.
 
-To host an event with another club, a course or a person, select **Add co-host** when you create or edit it. Once they accept, the event appears on both pages, and both hosts can edit it and see who signed up. If someone invites your club, you'll see it above your day and in **Manage**.
+To host an event with another club, a course or a person, select the host when you create or edit it, and then **Add co-host**. Once they accept, the event appears on both pages, and both hosts can edit it and see who signed up. If someone invites your club, you'll see it under **Updates** on your calendar and in **Manage**.
 
 Events you publish here are also added to your own calendar. The other people who run your club see them outlined on theirs, and can select **Go** if they'll be there.
 
@@ -28,7 +28,7 @@ Post each event in one place only. If it's on TartanConnect and in a linked cale
 
 ## For courses
 
-Course staff get access the same way, from the page of the course. Then select **Manage** and **Link**, and paste the page that lists your office hours, or the calendar you keep them in. Check the times and import them. When you change the page, CMU Cal updates within a few hours, next semester too. Office hours are left out on days without classes.
+Course staff get access the same way, from the page of the course. Then select **Manage** and **Link**, and paste the page that lists your office hours, or the calendar you keep them in. Check the times and import them. When you change the page, CMU Cal updates within a few hours, next semester too if the page says which semester it's for. If it doesn't, link it again each semester. Office hours are left out on days without classes. For a review session or another event, select the empty poster, **New event**, below the week.
 
 ## Add other people
 
@@ -36,9 +36,9 @@ Under **People** in **Manage**, add others by their Andrew ID. Someone who **can
 
 ## Fix something
 
-- **An event is canceled:** select **Edit**, then **Cancel event**. For a weekly event, choose only that date, or that date and all later ones. Anyone going will be notified and see your message.
+- **An event is canceled:** open it, select **...** and then **Cancel event**. For a weekly event, choose only that date, or that date and all later ones. Anyone going will be notified and see your message.
 - **One date is different:** open that date and select **Edit**. When you save, choose whether to change only that date or all later ones too.
 - **Your description is missing or wrong:** select **Manage**, then **Edit** beside **About**. After that, TartanConnect no longer updates it. The same goes for a logo you upload.
-- **An event is wrong:** if it comes from TartanConnect or a linked calendar, fix it there. You can also select **Edit** here, but then it stops updating from its source. Adding sign-ups or a poster doesn't change that.
+- **An event is wrong:** if it comes from TartanConnect or a linked calendar, fix it there. You can also select **Edit** here, but then it stops updating from its source, and it stays here if you delete it there. An event with sign-ups on CMU Cal keeps updating, and stays too. **Updates** tells you when that happens, so you can cancel it here if it's off. If the source marks an event as canceled, or its title starts with "CANCELED:", it's always canceled here too.
 - **An event came back after you deleted it:** it is still on TartanConnect or in the linked calendar. Delete it there too.
 - **A calendar isn't syncing:** check the reason under **Calendars** in **Manage**. The usual reason is that the calendar is private.

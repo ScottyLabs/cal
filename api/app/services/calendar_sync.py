@@ -5,10 +5,11 @@ import threading
 import time
 from datetime import datetime, timedelta, timezone
 
-from sqlalchemy import or_
+from sqlalchemy import or_, select
+from sqlalchemy.orm import Session
 
 from app.errors.ical import ICalFetchError
-from app.models.models import CalendarSource, Organization
+from app.models.models import CalendarSource, Event, Organization
 from app.services import course_page, ical
 from app.services.db import get_session
 from app.services.ical import Feed
@@ -37,6 +38,15 @@ def read_link(
     return course_page.read(page.text, known, is_checked)
 
 
+def _term_of(db: Session, source_id: int) -> dict[str, str]:
+    """The semester that the stored office hours of a page are of."""
+    uids = select(Event.ical_uid).where(Event.calendar_source_id == source_id)
+    for uid in db.scalars(uids.order_by(Event.start_datetime.desc())):
+        if term := ical.term_of(uid):
+            return {"term": term}
+    return {}
+
+
 def import_calendar(source_id: int) -> None:
     """Copies the events of a linked calendar, and records on the link how that went."""
     db = get_session()
@@ -51,9 +61,13 @@ def import_calendar(source_id: int) -> None:
 
         error = None
         try:
-            feed, page = read_link(
-                source.url, org, source.page, source.created_by_user_id is not None
-            )
+            known = source.page
+            if known and "term" not in known:
+                # Read before that was kept.
+                known = known | _term_of(db, source_id)
+                db.commit()
+            is_checked = source.created_by_user_id is not None
+            feed, page = read_link(source.url, org, known, is_checked)
             # Another import of it can have saved the same events meanwhile.
             db.refresh(source, with_for_update=True)
             source.page = page
@@ -63,6 +77,8 @@ def import_calendar(source_id: int) -> None:
         except ICalFetchError as reason:
             error = reason.message
             source.last_sync_status = "error"
+            if isinstance(reason, course_page.Doubtful):
+                source.page = reason.page
         source.last_error = error
         db.commit()
     except Exception:

@@ -1,0 +1,33 @@
+import { FilterRow } from "@components/list/Filters";
+import OneOf from "@components/ui/OneOf";
+import { useAuth } from "~/context/AuthContext";
+import { ALL, type Filter, WHAT, WHOSE } from "./days";
+
+type Props = { filter: Filter; onChange: (filter: Filter) => void };
+
+/** Whose events, and of which kind: one of each at a time. Pressing it again leaves it. */
+export default function EventFilters({ filter, onChange }: Props) {
+  const { isSignedIn } = useAuth();
+  const { whose, what } = filter;
+  const isAll = !whose && !what;
+  return (
+    <FilterRow>
+      <OneOf
+        label="Whose events"
+        options={{ "": "All", ...(isSignedIn && WHOSE) } as Record<"" | keyof typeof WHOSE, string>}
+        value={isAll ? "" : whose}
+        onChange={(key) =>
+          onChange(key ? { ...filter, whose: key === whose ? undefined : key } : ALL)
+        }
+        className="gap-x-[18px]"
+      />
+      <OneOf
+        label="Kind of event"
+        options={WHAT}
+        value={what}
+        onChange={(key) => onChange({ ...filter, what: key === what ? undefined : key })}
+        className={`gap-x-[18px] ${isSignedIn ? "" : "-ml-3"}`}
+      />
+    </FilterRow>
+  );
+}

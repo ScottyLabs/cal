@@ -139,7 +139,7 @@ def _follow_people(
 
     for event in events:
         old, new = before[event.id], rows[event.id]
-        if not old or not new:
+        if not old:
             continue
         zone = event.event_timezone
         pairs = _pair(old, new, zone, known)
@@ -178,7 +178,8 @@ def _follow_people(
                 Cancellation.event_id == event.id,
                 Cancellation.start_datetime.in_(again),
             ).delete(synchronize_session=False)
-        _move_answers(db, event, old, new, pairs, answers[event.id])
+        if new:
+            _move_answers(db, event, old, new, pairs, answers[event.id])
     db.flush()
     return changes
 
@@ -351,13 +352,16 @@ def dates_in_rule(event: Event, now: datetime) -> list[tuple[datetime, dict]]:
     if not rule.count:
         dates = takewhile(lambda day: day <= limit, dates)
         extra = (day for day in extra if day <= limit)
+    # In UTC only from here on, because an hour that the clock has twice is not equal to anything in another timezone.
+    utc = timezone.utc
+    ends = {day.astimezone(utc): day + duration for day in (*extra, *dates)}
     skip = {left.exdate for left in rule.recurrence_exdates}
     changes = {change.recurrence_date: change for change in rule.event_overrides}
 
     rows = []
-    for start in sorted({*dates, *extra} - skip):
+    for start in sorted(ends.keys() - skip):
         # An hour longer on the clock, also on the night that the clocks change.
-        row = date_row(event, start, start + duration)
+        row = date_row(event, start, ends[start].astimezone(utc))
         if change := changes.get(start):
             row["start_datetime"] = change.new_start or start
             row["end_datetime"] = change.new_end or row["start_datetime"] + duration

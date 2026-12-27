@@ -33,10 +33,11 @@ def link(id):
 def run(db, agent_run):
     first = datetime.now(timezone.utc)
 
-    def run(*listings, groups=(), made=0, no_events=()):
+    def run(*listings, groups=(), made=0, no_events=(), odd=()):
         """`made`: which feed it is. An event is gone when a later one lacks it too."""
+        odd = {link(id) for id in odd}
         urls = {link(id) for id in no_events} | {post.url for post in listings}
-        feed = Feed(list(listings), urls, first + timedelta(hours=made))
+        feed = Feed(list(listings), urls | odd, odd, first + timedelta(hours=made))
         tartanconnect.save(db, agent_run("tartanconnect"), (list(groups), feed))
         db.expire_all()
 
@@ -157,6 +158,34 @@ def test_an_event_is_gone_when_two_feeds_lack_it(db, run, stored):
     assert ids() == {link(1), link(4)}
 
 
+@pytest.mark.parametrize("is_canceled", [True, False])
+def test_an_edited_event_that_is_canceled_or_gone(
+    db, run, stored, go, user_factory, admin_factory, is_canceled
+):
+    other = listing(2, title="Social")
+    run(listing(1), other)
+    event = stored(1)
+    event.user_edited, event.title = [1], "Open practice"
+    host = user_factory(oidc_sub="host")
+    admin_factory(user=host, org=event.org)
+    id = go(event)
+    for made in (1, 2):
+        canceled = [listing(1)._replace(is_canceled=True)] if is_canceled else []
+        run(other, *canceled, made=made)
+    [update] = db.query(Update)
+    assert update.kind == ("canceled" if is_canceled else "gone")
+    assert db.query(Event).filter_by(id=id).count() == (not is_canceled)
+    if not is_canceled:
+        assert (update.user_id, update.facts) == (host.id, {"site": "TartanConnect"})
+
+
+def test_an_event_that_cannot_be_read_stays(db, run, stored):
+    run(listing(1), listing(2, title="Social"))
+    for made in (1, 2):
+        run(listing(1), made=made, odd=[2])
+    assert stored(2).title == "Social"
+
+
 def test_an_edited_event_that_was_missing_once_is_back(db, run, stored):
     others = [listing(2, days=8)]
     run(listing(1), *others)
@@ -230,7 +259,9 @@ def campus(db, agent_run):
             )
             for post in listed
         ]
-        university.save(db, agent_run("university"), posts)
+        hosts = {post.host for post in posts}
+        feed = university.Feed(posts, set(), hosts)
+        university.save(db, agent_run("university"), feed)
         db.expire_all()
 
     return campus

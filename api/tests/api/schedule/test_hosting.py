@@ -615,7 +615,7 @@ def test_a_class_section_has_the_page_of_its_course(add_course, page, db):
 
 
 def test_office_hours_name_the_course(
-    db, add_course, event_factory, occurrence_factory, page
+    api, db, add_course, event_factory, occurrence_factory, page
 ):
     course = add_course("A")
     event = event_factory(org=course, title="Office hours")
@@ -623,6 +623,9 @@ def test_office_hours_name_the_course(
     db.commit()
     host = page(event.id)["host"]
     assert (host["kind"], host["course_number"]) == ("course", "15-122")
+    # Its classes are not among its events.
+    summary = api("GET", f"/organizations/{course.id}/summary").json
+    assert [series["title"] for series in summary["upcoming"]] == ["Office hours"]
 
 
 def test_an_event_of_a_calendar_that_was_switched_off_has_no_page(

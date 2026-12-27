@@ -107,9 +107,7 @@ export default function FreeHours({ when, people, chosen, onChoose, onPoint }: P
                             {count(free.length)}
                           </span>
                           {isAll && to - from >= WITH_HOURS && days.length <= 7 && (
-                            <span className="mt-[3px] whitespace-nowrap text-12 leading-4 max-md:hidden">
-                              {hours(block)}
-                            </span>
+                            <WholeLine>{hours(block)}</WholeLine>
                           )}
                         </>
                       )}
@@ -133,6 +131,14 @@ export default function FreeHours({ when, people, chosen, onChoose, onPoint }: P
     </div>
   );
 }
+
+/** All of it or nothing: without room it goes to a second line, which is hidden. The hours are at the side too. */
+const WholeLine = ({ children }: { children: string }) => (
+  <span className="mt-[3px] flex h-4 w-full flex-wrap overflow-hidden text-12 leading-4 max-md:hidden">
+    <span className="h-4" />
+    <span className="whitespace-nowrap">{children}</span>
+  </span>
+);
 
 type ChosenProps = {
   when: PlanWhen;
@@ -158,7 +164,7 @@ function Chosen({ when, time, people, look, count, hours }: ChosenProps) {
         {count(free)}
       </p>
       {time.to - time.from >= WITH_HOURS && daysOf(when).length <= 7 && (
-        <p className="mt-[3px] whitespace-nowrap text-12 leading-4 max-md:hidden">{hours(time)}</p>
+        <WholeLine>{hours(time)}</WholeLine>
       )}
     </div>
   );

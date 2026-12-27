@@ -75,9 +75,15 @@ export default function OpenPanel() {
           </PanelBody>
         </Panel>
       );
+    case "day":
+      return (
+        <Panel key="day" label="Updates">
+          <DayPanel />
+        </Panel>
+      );
     case "draft":
       return (
-        <Panel label="Host an event">
+        <Panel key="draft" label="Host an event">
           <DraftPanel />
         </Panel>
       );

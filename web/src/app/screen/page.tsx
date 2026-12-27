@@ -9,6 +9,7 @@ import { useNow } from "../hooks/useNow";
 import { useResource } from "../hooks/useResource";
 import { fetchNextEvents } from "../utils/api/events";
 import { formatStart } from "../utils/calendarUtils";
+import { isScreenPath } from "../utils/open";
 import { nextRows, type Row } from "./next";
 import { QR, QR_SIZE } from "./qr";
 import "~/styles/screen.css";
@@ -65,12 +66,26 @@ export default function ScreenPage() {
     return () => clearInterval(timer);
   }, []);
 
+  // Back to the map that it was opened from.
   useEffect(() => {
+    const leave = () => router.push("/events?view=map");
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") router.push("/");
+      if (e.key === "Escape") leave();
+    };
+    // In full screen the browser takes Escape for itself.
+    const onFullScreen = () => {
+      if (!document.fullscreenElement) leave();
     };
     document.addEventListener("keydown", onKeyDown);
-    return () => document.removeEventListener("keydown", onKeyDown);
+    document.addEventListener("fullscreenchange", onFullScreen);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown);
+      document.removeEventListener("fullscreenchange", onFullScreen);
+      // By a link, with the page still as large as the screen.
+      if (document.fullscreenElement && !isScreenPath(window.location.pathname)) {
+        void document.exitFullscreen();
+      }
+    };
   }, [router]);
 
   return (

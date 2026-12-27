@@ -37,6 +37,8 @@ function session(title: string, start: Date, hours = 1, more: Partial<Session> =
 let campus: Session[];
 let failing: boolean;
 let reachEnd: (() => void) | undefined;
+/** The same for each thing that is watched. */
+const reached = new Map<Element, () => void>();
 
 /** Tells the page that its end is near, once it waits for that. */
 async function scrollToEnd() {
@@ -50,13 +52,16 @@ beforeEach(() => {
   campus = [];
   failing = false;
   reachEnd = undefined;
+  reached.clear();
   vi.stubGlobal(
     "IntersectionObserver",
     class {
-      constructor(report: (entries: { isIntersecting: boolean }[]) => void) {
+      constructor(private report: (entries: { isIntersecting: boolean }[]) => void) {
         reachEnd = () => report([{ isIntersecting: true }]);
       }
-      observe() {}
+      observe(seen: Element) {
+        reached.set(seen, () => this.report([{ isIntersecting: true }]));
+      }
       disconnect() {
         reachEnd = undefined;
       }
@@ -335,7 +340,7 @@ it("finds events months away by title, host and place, by the start of words", a
   fireEvent.click(screen.getByRole("button", { name: "Free food" }));
   search("art show");
   expect(
-    await screen.findByText('No "Free food" events in the next 6 months match "art show"'),
+    await screen.findByText('No free food events in the next 6 months match "art show"'),
   ).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Search all events" }));
   expect(await screen.findByRole("link", { name: /Art show/ })).toBeInTheDocument();
@@ -349,4 +354,30 @@ it("offers another try when loading fails", async () => {
   failing = false;
   fireEvent.click(retry);
   expect(await screen.findByRole("link", { name: /Pitch/ })).toBeInTheDocument();
+});
+
+it("has the day at the top of the list beside it: what the person goes to, and how much fits between", async () => {
+  vi.stubGlobal("innerWidth", 1280);
+  campus = [
+    session("Lunch", at("2027-02-02", "12:00")),
+    session("15122 A", at("2027-02-03", "12:00"), 1, { kind: "class", section: "A", going: true }),
+    session("Breakfast", at("2027-02-03", "09:00")),
+    session("Talk", at("2027-02-03", "11:30")),
+    session("Party", at("2027-02-03", "22:00"), 4),
+  ];
+  open();
+  const day = within(await screen.findByRole("region", { name: "Your day" }));
+  const rows = () => day.getAllByRole("listitem").map((row) => row.textContent);
+  expect(await day.findByText("1 event fits")).toBeInTheDocument();
+  expect(day.getByRole("heading", { name: "Your Tuesday" })).toBeInTheDocument();
+  expect(rows()).toEqual(["10 AMFree for the rest of the day1 event fits"]);
+
+  const next = screen.getByRole("heading", { name: "Tomorrow, February 3" });
+  act(() => reached.get(next.closest("section")!)!());
+  expect(day.getByRole("heading", { name: "Your Wednesday" })).toBeInTheDocument();
+  expect(rows()).toEqual([
+    "8 AMFree until 12 PM1 event fits",
+    expect.stringMatching(/^12 PM.*until 1 PM/),
+    "1 PMFree for the rest of the day1 event fits",
+  ]);
 });

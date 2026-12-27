@@ -73,7 +73,7 @@
 
 @container (min-width: 720px) {
   .host-posters {
-    grid-template-columns: repeat(auto-fill, minmax(158px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
   }
 
   .host-inner {

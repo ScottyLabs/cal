@@ -68,7 +68,7 @@ describe("what a club is", () => {
     open(clubOf());
     expect(await screen.findByText("We fold paper.")).toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 1, name: "Origami Club" })).toBeInTheDocument();
-    expect(screen.getByText("Social, Maker Activities")).toBeInTheDocument();
+    expect(screen.getByText("Social, Making")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Website" })).toHaveAttribute(
       "href",
       "https://origami.example",
@@ -128,14 +128,22 @@ describe("what comes up", () => {
     ]);
   });
 
-  it("leads to the event for a guest list, which says that the host sees who comes", async () => {
-    const put = vi.spyOn(api, "put");
-    const dinner = series("Dinner", "2026-12-26T18:00:00Z");
-    open(clubOf({ upcoming: [dinner] }), { held: [sessionOf(dinner, { guest_list: true })] });
-    fireEvent.click(await screen.findByRole("link", { name: "Sign up for Dinner, Sat, Dec 26" }));
-    expect(window.location.search).toBe(`?open=event-${dinner.event_id}.2026-12-26`);
-    expect(put).not.toHaveBeenCalled();
-  });
+  it.each([
+    ["Sign up for", false],
+    ["Going to", true],
+  ])(
+    "leads to the event for a guest list, where nothing is lost by mistake: %s",
+    async (name, going) => {
+      const put = vi.spyOn(api, "put");
+      const dinner = series("Dinner", "2026-12-26T18:00:00Z");
+      open(clubOf({ upcoming: [dinner] }), {
+        held: [sessionOf(dinner, { guest_list: true, going })],
+      });
+      fireEvent.click(await screen.findByRole("link", { name: `${name} Dinner, Sat, Dec 26` }));
+      expect(window.location.search).toBe(`?open=event-${dinner.event_id}.2026-12-26`);
+      expect(put).not.toHaveBeenCalled();
+    },
+  );
 
   it("shows what the calendar leaves out, without a way to go", async () => {
     open(clubOf({ type: "DEPARTMENT", upcoming: [weekly("2026-12-28T22:00:00Z")] }), { held: [] });
@@ -164,23 +172,24 @@ describe("what comes up", () => {
 describe("the page", () => {
   const folding = weekly("2026-12-28T22:00:00Z");
 
-  it("draws the week of the next event, with what the person has then", async () => {
-    const other = classSession(50, "2026-12-28T13:00", {
+  it.each([
+    // One meeting that fits is all on its poster.
+    { at: "13:00", fits: "You're free", isDrawn: false },
+    { at: "17:00", fits: "Overlaps 21-241 A", isDrawn: true },
+  ])("says on the poster: $fits, and draws the week when something is in the way", async (one) => {
+    const other = classSession(50, `2026-12-28T${one.at}`, {
       host_id: 9,
       host: "21-241 Matrices",
       section: "A",
       going: true,
     });
     open(clubOf({ upcoming: [folding] }), { size: "page", held: [sessionOf(folding), other] });
-    expect(
-      await screen.findByRole("link", { name: "Folding, Mon, Dec 28, 5 - 6 PM" }),
-    ).toHaveAttribute("href", `/events/${folding.event_id}?day=2026-12-28`);
-    const next = screen.getByRole("heading", { name: "Next" }).closest("section")!;
-    await waitFor(() => expect(next).toHaveTextContent("You're free"));
-    expect(next).toHaveTextContent("FoldingMonday, 5 - 6 PMMost MondaysDH 1211");
-    expect(screen.getByText("21-241")).toBeInTheDocument();
-    // A poster for each thing that comes up.
-    expect(screen.getByRole("link", { name: "Folding, Mon, Dec 28, 5 PM" })).toBeInTheDocument();
+    const poster = await screen.findByRole("link", { name: "Folding, Mon, Dec 28, 5 PM" });
+    const item = poster.closest("li")!;
+    await waitFor(() => expect(item).toHaveTextContent(`${one.fits}GoMost Mondays, DH 1211`));
+    expect(screen.queryAllByRole("link", { name: "Folding, Mon, Dec 28, 5 - 6 PM" })).toHaveLength(
+      one.isDrawn ? 1 : 0,
+    );
   });
 
   it("is there for someone who is not signed in, who signs in to go", async () => {
@@ -204,8 +213,6 @@ describe("for its own people", () => {
   const people = { going: 3, waiting: 0, spots: null, is_listed: true };
   const dinner = (title: string, more: Partial<NonNullable<Series["people"]>> = {}) =>
     series(title, "2026-12-28T22:00:00Z", { people: { ...people, ...more } });
-  const notes = (name: RegExp) =>
-    screen.getAllByRole("link", { name }).map((poster) => poster.getAttribute("aria-label"));
 
   it("says how many go under each poster, and starts a new event for it", async () => {
     const upcoming = [
@@ -215,11 +222,9 @@ describe("for its own people", () => {
     ];
     open(clubOf({ yours: true, followers: 214, upcoming }), { size: "page" });
     expect(await screen.findByText("214 followers")).toBeInTheDocument();
-    expect(notes(/^Dinner.* 5 PM, /).map((name) => name!.split("5 PM, ")[1])).toEqual([
-      "3 going",
-      "40 of 40, 6 waiting",
-      "0 going, link only",
-    ]);
+    for (const count of ["3 going", "40 of 40, 6 waiting", "Link only"]) {
+      expect(screen.getByText(count)).toBeInTheDocument();
+    }
     expect(await button("Manage")).toBeInTheDocument();
     fireEvent.click(await button("New event"));
     expect(window.location.search).toBe("?open=draft");

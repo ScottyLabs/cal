@@ -47,7 +47,7 @@ FAIR = ("The Winter FAIR", "Wiegand Gymnasium", "21270127", None)
     ],
 )
 def test_deadlines_and_visits_are_no_events(title, place, last):
-    entries = calendars.parse(feed(FAIR, (title, place, "21270112", last)))
+    entries = calendars.parse(feed(FAIR, (title, place, "21270112", last))).entries
     assert [entry.fields["title"] for entry in entries] == ["The Winter FAIR"]
 
 
@@ -71,7 +71,7 @@ def test_an_event_that_two_sources_have_is_one(db, agent_run, user_factory):
 
     start, title = fair.start_datetime, "Winter FAIR 2127 (Attendees)"
     post = Post("1", title, "THE FAIR", start, start, "See TartanConnect", None, [])
-    club_feed = Feed([post], {post.url}, start)
+    club_feed = Feed([post], {post.url}, set(), start)
     tartanconnect.save(db, agent_run(), ([], club_feed))
     db.expire_all()
     club = db.query(Event).filter_by(title=title).one()

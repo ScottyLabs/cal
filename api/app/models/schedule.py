@@ -58,6 +58,16 @@ def find_schedule(db, user: User, schedule_id: int | None = None) -> Schedule | 
     return schedules.first()
 
 
+def add_to_schedule(db, schedule: Schedule, org_id: int) -> ScheduleOrg:
+    """The course or club in a schedule, added if it is not there yet."""
+    link = db.get(ScheduleOrg, (schedule.id, org_id))
+    if not link:
+        link = ScheduleOrg(schedule_id=schedule.id, org_id=org_id)
+        db.add(link)
+        db.flush()
+    return link
+
+
 def list_schedules(db, user: User) -> list[Schedule]:
     """Newest first"""
     return _mine(db, user).all()

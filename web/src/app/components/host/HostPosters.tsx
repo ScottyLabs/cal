@@ -1,0 +1,134 @@
+import { useState } from "react";
+import { useAuth } from "~/context/AuthContext";
+import { useSessions } from "~/context/CalendarContext";
+import { useDraft } from "~/context/DraftContext";
+import { addDays, dayKey } from "../../utils/days";
+import { rhythmOf } from "../../utils/meetings";
+import { whereText } from "../../utils/places";
+import { hasHours, overlapOf, type Session, titleOf } from "../../utils/session";
+import type { OrgSummary, Series } from "../../utils/types";
+import EventPoster from "../event/EventPoster";
+import NewPoster from "../event/NewPoster";
+import GoButton from "../GoButton";
+import CampusTime from "../ui/CampusTime";
+import More from "../ui/More";
+import Part from "../ui/Part";
+import { Skeleton } from "../ui/States";
+import { inSpans, nextDay, sessionOf, SPAN } from "./upcoming";
+
+/** Two rows on a laptop, with the empty one. */
+const SHOWN = 9;
+
+/** For the people who host it: "40 of 40, 6 waiting" or "34 going". Nothing while nobody does. */
+function countOf({ people }: Series) {
+  if (!people) return;
+  const { going, waiting, spots, is_listed } = people;
+  const count = [
+    ...(spots === null ? (going > 0 ? [`${going} going`] : []) : [`${going} of ${spots}`]),
+    ...(waiting > 0 ? [`${waiting} waiting`] : []),
+    ...(is_listed ? [] : ["link only"]),
+  ].join(", ");
+  return count.charAt(0).toUpperCase() + count.slice(1);
+}
+
+/** Whether it fits. `sessions`: what else is on then. */
+function Fit({ session, sessions }: { session: Session; sessions: Session[] }) {
+  if (session.going) return "You're going";
+  if (session.waiting) return "On the waitlist";
+  if (!hasHours(session)) return null;
+  const overlap = overlapOf(session, sessions);
+  return overlap ? <span className="text-now">Overlaps {titleOf(overlap)}</span> : "You're free";
+}
+
+type SpanProps = {
+  org: OrgSummary;
+  upcoming: Series[];
+  /** Its first is the next of all. */ isNext: boolean;
+};
+
+/** Those of the same weeks. Under each: whether it fits, how many go, how often and where. The next one has its "Go" there too. */
+function Span({ org, upcoming, isNext }: SpanProps) {
+  const { isSignedIn } = useAuth();
+  const start = nextDay(upcoming[0]!);
+  const { sessions, loading, failed } = useSessions(dayKey(start), dayKey(addDays(start, SPAN)));
+  return upcoming.map((series, index) => {
+    const session = sessionOf(series, org, sessions);
+    const isFirst = isNext && index === 0;
+    const count = countOf(series);
+    const rhythm = rhythmOf(series);
+    const about = (
+      <p className="line-clamp-2 text-faint">
+        {[rhythm && rhythm.charAt(0).toUpperCase() + rhythm.slice(1), whereText(session)]
+          .filter(Boolean)
+          .join(", ")}
+      </p>
+    );
+    // The calendar leaves out tutoring for a course the person does not follow.
+    const hasGo = isFirst && (!isSignedIn || sessions.includes(session));
+    // "Going" is on the button then.
+    const fit = isSignedIn && !failed && !(hasGo && session.going) && (
+      <div className={isFirst ? "font-semibold text-ink" : ""}>
+        {loading ? (
+          <Skeleton className="my-0.5 h-3 w-20" />
+        ) : (
+          <Fit session={session} sessions={sessions} />
+        )}
+      </div>
+    );
+    return (
+      <li key={`${series.event_id}/${series.start_datetime}`} className="min-w-0">
+        <EventPoster session={session} />
+        <div className="mt-2 break-words text-13 leading-[18px] text-muted">
+          <div className="flex items-center gap-2">
+            <div className="min-w-0 flex-1">
+              {isFirst && fit}
+              {count && <p className={isFirst ? "" : "font-semibold text-ink"}>{count}</p>}
+              {!isFirst && fit}
+              {!(count || fit) && about}
+            </div>
+            {hasGo && <GoButton session={session} name={session.title} />}
+          </div>
+          {(count || fit) && about}
+        </div>
+      </li>
+    );
+  });
+}
+
+type Props = {
+  org: OrgSummary;
+  upcoming: Series[];
+  /** After the last one is an empty poster, for the next event. */
+  canHost: boolean;
+};
+
+/** What a course or club holds next, as posters. */
+export default function HostPosters({ org, upcoming, canHost }: Props) {
+  const { start } = useDraft();
+  const [isAll, setIsAll] = useState(false);
+  const { org_id, name, type } = org;
+  if (upcoming.length === 0 && !canHost) return null;
+  return (
+    <Part title="Upcoming events" note={upcoming.length > 0 && <CampusTime />}>
+      <ul className="host-posters">
+        {inSpans(upcoming.slice(0, isAll ? undefined : SHOWN), SPAN).map((span, index) => (
+          <Span key={span[0]!.event_id} org={org} upcoming={span} isNext={index === 0} />
+        ))}
+        {canHost && (
+          <li>
+            <NewPoster
+              onClick={() =>
+                start(
+                  type === "PERSON"
+                    ? undefined
+                    : { org_id: String(org_id), organization_name: name },
+                )
+              }
+            />
+          </li>
+        )}
+      </ul>
+      {!isAll && <More count={upcoming.length - SHOWN} onClick={() => setIsAll(true)} />}
+    </Part>
+  );
+}

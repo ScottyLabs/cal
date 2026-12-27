@@ -2,12 +2,9 @@
 
 import base64
 import json
-import logging
 import os
 
 import requests
-
-log = logging.getLogger(__name__)
 
 # Reads pictures, and costs a fraction of a cent for one.
 MODEL = "gpt-6-luna"

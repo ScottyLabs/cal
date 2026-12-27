@@ -25,13 +25,16 @@ export default function HelpFacts({ size, help }: { size: Size; help: HelpHours[
     <LabeledFact key={label} size={size} label={label}>
       {groupBy(hours, ({ timezone }) => timezone).map((sameClock) => {
         const zone = otherZone(sameClock[0]!.timezone);
-        return helpOnDays(sameClock).map(({ day, start, end }) => (
-          <p key={`${zone} ${day} ${start}`}>
-            {dayName(day)}
-            {size === "page" && ","} {formatMinutes(start, end)}
-            {zone && ` ${zone}`}
-          </p>
-        ));
+        return groupBy(helpOnDays(sameClock), ({ start, end }) => `${start}/${end}`).map((days) => {
+          const { start, end } = days[0]!;
+          return (
+            <p key={`${zone} ${start} ${end}`}>
+              {days.map(({ day }) => dayName(day)).join(" ")}
+              {size === "page" && ","} {formatMinutes(start, end)}
+              {zone && ` ${zone}`}
+            </p>
+          );
+        });
       })}
       <p className="text-faint">{placesOf(hours)}</p>
     </LabeledFact>

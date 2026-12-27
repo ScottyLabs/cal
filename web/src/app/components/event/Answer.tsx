@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { useAuth } from "~/context/AuthContext";
 import { useCalendar } from "~/context/CalendarContext";
 import { useHostColor } from "../../hooks/useHostColor";
@@ -12,11 +12,17 @@ import Icon from "../ui/Icon";
 import { canGoEvery, deadlineOf, ordinal, spotsOf } from "./signUp";
 import type { EventData } from "./useEvent";
 
-export const MAIN = "flex-1 max-md:!text-15";
-export const BESIDE = "!px-[15px] !text-13 max-md:!text-15";
+/** The main button of the row, which takes the room that is left. */
+export const MAIN = "min-w-0 flex-1 !px-2";
+
+type Props = {
+  event: EventData;
+  /** What else is in the row. */
+  children: ReactNode;
+};
 
 /** Going to this date, or to all of them. Where people sign up, what the host will see is said first. */
-export default function Answer({ event: { session, page, loading } }: { event: EventData }) {
+export default function Answer({ event: { session, page, loading }, children }: Props) {
   const { go } = useCalendar();
   const { isSignedIn } = useAuth();
   const color = useHostColor()(belongsTo(session));
@@ -31,9 +37,12 @@ export default function Answer({ event: { session, page, loading } }: { event: E
 
   if (isSignUp && deadline?.isPast && !isIn) {
     return (
-      <p className="mt-[18px] text-14 font-semibold">
-        Sign-ups closed {formatMonthDay(deadline.closes)}
-      </p>
+      <div className="mt-[18px] flex items-center gap-2">
+        <p className="flex-1 text-14 font-semibold">
+          Sign-ups closed {formatMonthDay(deadline.closes)}
+        </p>
+        {children}
+      </div>
     );
   }
 
@@ -57,15 +66,16 @@ export default function Answer({ event: { session, page, loading } }: { event: E
   return (
     <>
       {link && (
-        <div className="mt-[18px] flex">
+        <div className="mt-[18px] flex gap-2">
           <a
             href={link}
             target="_blank"
             rel="noopener noreferrer"
-            className={`${buttonClass({ variant: "primary", size: "lg" })} ${MAIN} min-w-0`}
+            className={`${buttonClass({ variant: "primary", size: "lg" })} ${MAIN}`}
           >
             <span className="truncate">Sign up on {siteOf(link)}</span>
           </a>
+          {children}
         </div>
       )}
       <div className={`flex gap-2 ${link ? "mt-2" : "mt-[18px]"}`}>
@@ -91,7 +101,7 @@ export default function Answer({ event: { session, page, loading } }: { event: E
           <Button
             variant="outline"
             size="lg"
-            className={`${BESIDE} aria-pressed:bg-fill-strong aria-pressed:shadow-none`}
+            className="aria-pressed:bg-fill-strong aria-pressed:shadow-none"
             aria-pressed={every}
             onClick={() => void go({ session, going: !every, every: true, ...told })}
           >
@@ -99,6 +109,7 @@ export default function Answer({ event: { session, page, loading } }: { event: E
             {repeats === "weekly" ? "every week" : "to all dates"}
           </Button>
         )}
+        {!link && children}
       </div>
       {isLeaving && (
         <FormModal

@@ -39,12 +39,14 @@ const TITLES = {
   add: "Add your courses",
 };
 const HINTS = {
-  courses: "Choose your sections to see classes on your calendar.",
+  courses: "See your classes on your calendar.",
   clubs: "See their meetings and events on your calendar.",
   google: "",
-  term: "Choose your sections to see classes on your calendar.",
-  add: "Choose your sections to see classes on your calendar.",
+  term: "See your classes on your calendar.",
+  add: "See your classes on your calendar.",
 };
+
+const listFormat = new Intl.ListFormat("en-US");
 
 const chosenOf = (terms: Course["terms"]) =>
   terms.flatMap(({ sections, chosen }) => sections.filter(({ name }) => chosen.includes(name)));
@@ -91,7 +93,9 @@ function CourseRow({ course, isOpen, onToggle }: CourseRowProps) {
         <p className="mt-1 text-muted">{choiceOf(course)}</p>
       )}
       <div id={id} className={isOpen ? "pb-2 pt-3" : ""}>
-        {isOpen && <Sections orgId={course.org_id} terms={course.terms} size="panel" />}
+        {isOpen && (
+          <Sections orgId={course.org_id} terms={course.terms} size="panel" isAskedAbove />
+        )}
       </div>
     </li>
   );
@@ -268,7 +272,7 @@ function Questions({ step }: { step: Question }) {
     <PanelFooter
       note={
         isWarning &&
-        `Choose a section for ${undecided.map(({ name }) => shortName(name)).join(", ")} to add classes to your calendar.`
+        `Without a section, ${listFormat.format(undecided.map(({ name }) => shortName(name)))} won't be on your calendar.`
       }
       of={`${step} ${isWarning}`}
     >

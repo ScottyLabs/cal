@@ -1,10 +1,15 @@
 import { useId, useState } from "react";
 import Link from "next/link";
 import { useSessions } from "~/context/CalendarContext";
-import { useIsMobile } from "../../hooks/useIsMobile";
+import { useDraft } from "~/context/DraftContext";
 import { useResource } from "../../hooks/useResource";
 import { fetchPlans } from "../../utils/api/plans";
-import { formatBlockHours, formatLongDay, formatStart } from "../../utils/calendarUtils";
+import {
+  formatBlockHours,
+  formatLongDay,
+  formatMonthDay,
+  formatStart,
+} from "../../utils/calendarUtils";
 import { campusNow, zoneCity } from "../../utils/clock";
 import { zoneName } from "../../utils/dateService";
 import { addDays, dayKey, fromKey, startOfWeek } from "../../utils/days";
@@ -15,19 +20,22 @@ import { newWhen } from "../../utils/plan";
 import { endOf, hasHours, startOf } from "../../utils/session";
 import { moveEndDate, moveEndTime, moveStart, setAllDay, type When } from "../../utils/when";
 import WhenFields from "../plan/WhenFields";
-import Fact from "../ui/Fact";
-import OneOf from "../ui/OneOf";
 import { Rows } from "../ui/Row";
-import { nameLink, quietLink } from "../ui/links";
+import WordInput from "../ui/WordInput";
+import { quietLink } from "../ui/links";
+import { BestTimes, FreeFollowers } from "./DraftFollowers";
+import DraftLine, { describedBy, type LineState, Problem } from "./DraftLine";
 
 const DAY = 24 * 60;
-
-export const INPUT =
-  "min-w-0 rounded-control bg-fill px-2 py-[7px] text-14 text-ink aria-[invalid=true]:shadow-invalid max-md:min-h-9 max-md:text-16 max-md:leading-5 max-md:[&::-webkit-calendar-picker-indicator]:hidden";
 
 /** "Thursday, February 4, 6 - 7:30 PM", as the clocks there show it. */
 function textOf(draft: Draft) {
   const { startDate, startTime, endDate, endTime, allDay, minutes } = draft.when;
+  if (draft.find) {
+    const [first, last] = [draft.find.first_day, draft.find.last_day];
+    if (!first || !last) return "Find a time";
+    return `Find a time, ${formatMonthDay(fromKey(first))} - ${formatMonthDay(fromKey(last))}`;
+  }
   if (!isTimed(draft)) return "Add a date and time";
   const isThisYear = startDate.startsWith(String(campusNow().getFullYear()));
   const day = formatLongDay(fromKey(startDate)) + (isThisYear ? "" : `, ${startDate.slice(0, 4)}`);
@@ -52,11 +60,11 @@ function Others({ draft, eventId }: { draft: Draft; eventId?: number }) {
       endOf(session) > start,
   );
   return (
-    <span className="block">
+    <p>
       {same.length === 0
         ? "No other events at this time"
         : `Same time as ${same[0]!.title}${same.length > 1 ? ` and ${same.length - 1} more` : ""}`}
-    </span>
+    </p>
   );
 }
 
@@ -66,8 +74,9 @@ function OwnPlans() {
   const own = data.filter(({ is_yours: isYours }) => isYours);
   if (own.length === 0) return null;
   return (
-    <div className="mt-3">
-      <Rows aria-label="Events without a time">
+    <section className="mt-3.5">
+      <h3 className="mb-1.5 text-12 text-faint">Waiting for responses</h3>
+      <Rows>
         {own.map(({ token, title, answers }) => (
           <li key={token}>
             <Link
@@ -84,154 +93,178 @@ function OwnPlans() {
           </li>
         ))}
       </Rows>
-    </div>
+    </section>
+  );
+}
+
+type TimeProps = {
+  when: When;
+  error: ReturnType<typeof describedBy>;
+  /** The start takes the days that it repeats on along. */
+  onMove: (when: When) => void;
+  onChange: (when: When) => void;
+  /** Whether it has an end date to choose. */
+  isLonger: boolean;
+  onLonger: () => void;
+};
+
+function TimeFields({ when, error, onMove, onChange, isLonger, onLonger }: TimeProps) {
+  const { allDay, startDate, endDate } = when;
+  return (
+    <>
+      <div className="flex flex-wrap items-center gap-2">
+        <WordInput
+          {...error}
+          type="date"
+          label="Date"
+          value={startDate}
+          onChange={(e) => onMove(moveStart(when, { startDate: e.target.value }))}
+        />
+        {!allDay && (
+          <WordInput
+            {...error}
+            type="time"
+            label="Start time"
+            value={when.startTime}
+            onChange={(e) => onMove(moveStart(when, { startTime: e.target.value }))}
+          />
+        )}
+        {(!allDay || isLonger) && (
+          <span className="flex items-center gap-2">
+            to
+            {isLonger && (
+              <WordInput
+                {...error}
+                type="date"
+                label="End date"
+                min={startDate}
+                value={endDate}
+                onChange={(e) => onChange(moveEndDate(when, e.target.value))}
+              />
+            )}
+            {!allDay && (
+              <WordInput
+                {...error}
+                type="time"
+                label="End time"
+                value={when.endTime}
+                onChange={(e) => onChange(moveEndTime(when, e.target.value))}
+              />
+            )}
+          </span>
+        )}
+      </div>
+      <p className="mt-2.5 flex gap-4">
+        <button
+          type="button"
+          className={quietLink}
+          onClick={() => onChange(setAllDay(when, !allDay))}
+        >
+          {allDay ? "Add a time" : "All day"}
+        </button>
+        {!isLonger && (
+          <button type="button" className={quietLink} onClick={onLonger}>
+            Add end date
+          </button>
+        )}
+      </p>
+    </>
   );
 }
 
 type Props = {
   draft: Draft;
   eventId?: number;
+  /** One date of an event that repeats is edited. */
+  isOneDate: boolean;
   error?: string;
+  line: LineState;
   onChange: (change: Partial<Draft>) => void;
 };
 
-/** When it is, in words. They open the fields, which a phone always shows. A new event can ask people when they are free instead. */
-export default function DraftWhen({ draft, eventId, error, onChange }: Props) {
-  const isMobile = useIsMobile();
+/** When it is, and how that fits others. A new event can ask people when they are free instead. */
+export default function DraftWhen({ draft, eventId, isOneDate, error, line, onChange }: Props) {
   const id = useId();
+  const { block, freeTimes } = useDraft();
   const { when, find, timeZone, repeat } = draft;
   // What was asked about stays while someone looks at the other way.
   const [asked, setAsked] = useState(find ?? newWhen);
-  const [isOpened, setIsOpened] = useState(false);
-  const [endsLater, setEndsLater] = useState(when.endDateChosen);
-  const isOpen = isMobile || isOpened || !!error;
+  const [isLonger, setIsLonger] = useState(false);
+  const isSet = isTimed(draft);
   const isElsewhere =
-    isTimed(draft) && zoneName(timesOf(draft).start, timeZone) !== zoneName(timesOf(draft).start);
-
-  const move = (next: When) =>
-    onChange({ when: next, repeat: repeat && moveDays(repeat, when.startDate, next.startDate) });
-  const field = {
-    "aria-invalid": error ? true : undefined,
-    "aria-describedby": error ? id : undefined,
-  } as const;
-  const text = textOf(draft);
-
-  const ways = (
-    <OneOf
-      label="When"
-      options={{ pick: "Pick a time", find: "Find a time" }}
-      value={find ? "find" : "pick"}
-      onChange={(way) => onChange({ find: way === "find" ? asked : undefined })}
-      className="-mt-[7px] gap-4"
-    />
-  );
-  if (find) {
-    return (
-      <Fact icon="clock">
-        {ways}
-        <WhenFields
-          when={find}
-          error={error}
-          onChange={(next) => {
-            setAsked(next);
-            onChange({ find: next });
-          }}
-        />
-        <OwnPlans />
-      </Fact>
-    );
-  }
+    isSet && zoneName(timesOf(draft).start, timeZone) !== zoneName(timesOf(draft).start);
 
   return (
-    <Fact icon="clock">
-      {!eventId && ways}
-      {isMobile ? (
-        <b className="block font-semibold text-ink">{text}</b>
-      ) : (
-        <button
-          type="button"
-          aria-expanded={isOpen}
-          className={`${nameLink} block text-left font-semibold text-ink`}
-          onClick={() => setIsOpened(!isOpened)}
-        >
-          {text}
-        </button>
-      )}
-      {isOpen && (
-        <>
-          <div className="mb-2 mt-1.5 flex flex-wrap gap-2 md:[&>*]:flex-1 md:[&>[type=date]]:basis-full max-md:[&>*]:min-w-[86px] max-md:[&>*]:flex-1 max-md:[&>[type=date]]:min-w-[112px] max-md:[&>[type=date]]:flex-[1.25]">
-            <input
-              {...field}
-              type="date"
-              aria-label="Date"
-              className={INPUT}
-              value={when.startDate}
-              onChange={(e) => move(moveStart(when, { startDate: e.target.value }))}
-            />
-            {!when.allDay && (
-              <>
-                <input
-                  {...field}
-                  type="time"
-                  aria-label="Start time"
-                  className={INPUT}
-                  value={when.startTime}
-                  onChange={(e) => move(moveStart(when, { startTime: e.target.value }))}
-                />
-                <input
-                  {...field}
-                  type="time"
-                  aria-label="End time"
-                  className={INPUT}
-                  value={when.endTime}
-                  onChange={(e) => onChange({ when: moveEndTime(when, e.target.value) })}
-                />
-              </>
+    <DraftLine
+      {...line}
+      icon="clock"
+      label="When"
+      text={textOf(draft)}
+      isSet={isSet || !!find}
+      notes={
+        !find && (
+          <>
+            {isOneDate && <p>You're editing this date</p>}
+            {isSet && !repeat?.goesOn && timesOf(draft).end < campusNow() && (
+              <p className="text-now">This date has passed</p>
             )}
-          </div>
-          {endsLater && (
-            <label className="mb-2 flex items-center gap-2">
-              End date
-              <input
-                {...field}
-                type="date"
-                className={INPUT}
-                min={when.startDate}
-                value={when.endDate}
-                onChange={(e) => onChange({ when: moveEndDate(when, e.target.value) })}
-              />
-            </label>
-          )}
-          <p className="mb-1.5 flex gap-4">
+            {isElsewhere && <p>{zoneCity(timeZone)} time</p>}
+            {isSet && <Others draft={draft} eventId={eventId} />}
+            {freeTimes && block && <FreeFollowers times={freeTimes} start={block.start} />}
+          </>
+        )
+      }
+    >
+      {find ? (
+        <>
+          <WhenFields
+            when={find}
+            error={error}
+            onChange={(next) => {
+              setAsked(next);
+              onChange({ find: next });
+            }}
+          />
+          <p className="mt-2.5">
             <button
               type="button"
-              className={`${quietLink} max-md:h-9`}
-              onClick={() => onChange({ when: setAllDay(when, !when.allDay) })}
+              className={quietLink}
+              onClick={() => onChange({ find: undefined })}
             >
-              {when.allDay ? "Add a time" : "All day"}
+              Pick a time instead
             </button>
-            {!endsLater && (
-              <button
-                type="button"
-                className={`${quietLink} max-md:h-9`}
-                onClick={() => setEndsLater(true)}
-              >
-                Add end date
-              </button>
-            )}
           </p>
         </>
+      ) : (
+        <>
+          <TimeFields
+            when={when}
+            error={describedBy(id, error)}
+            onMove={(next) =>
+              onChange({
+                when: next,
+                repeat: repeat && moveDays(repeat, when.startDate, next.startDate),
+              })
+            }
+            onChange={(next) => onChange({ when: next })}
+            isLonger={isLonger || when.endDateChosen}
+            onLonger={() => setIsLonger(true)}
+          />
+          <Problem id={id}>{error}</Problem>
+          {freeTimes && block && (
+            <BestTimes times={freeTimes} start={block.start} end={block.end} />
+          )}
+          {!eventId && (
+            <div className="mt-3.5 border-t border-line pt-3">
+              <b className="block font-semibold text-ink">Not sure when?</b>
+              <button type="button" className={quietLink} onClick={() => onChange({ find: asked })}>
+                Find a time with others
+              </button>
+            </div>
+          )}
+        </>
       )}
-      {error && (
-        <p id={id} className="text-now">
-          {error}
-        </p>
-      )}
-      {!error && isTimed(draft) && !repeat?.goesOn && timesOf(draft).end < campusNow() && (
-        <p className="text-now">This date has passed</p>
-      )}
-      {isElsewhere && <p>{zoneCity(timeZone)} time</p>}
-      {isTimed(draft) && <Others draft={draft} eventId={eventId} />}
-    </Fact>
+      {!eventId && <OwnPlans />}
+    </DraftLine>
   );
 }

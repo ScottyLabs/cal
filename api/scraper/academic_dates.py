@@ -7,6 +7,7 @@ from sqlalchemy import delete
 from sqlalchemy.orm import Session
 
 from app.models.models import AcademicDate, AgentRun
+from scraper.text import read_each
 from scraper.university import html_text
 from scraper.web import fetch
 
@@ -53,14 +54,16 @@ def parse(feed: dict) -> list[dict]:
     # A group that it does not know is an empty feed too.
     if not events:
         raise RuntimeError("There are no dates in the feed")
-    found = {}
-    for event in events:
-        title = html_text(event["title"])
-        if event["is_canceled"] or _NOT_FOR_STUDENTS.search(title):
-            continue
-        day, name = date.fromisoformat(event["date_iso"][:10]), short_name(title)
-        found[day, name] = {"day": day, "name": name, "note": _note(event, title)}
-    return list(found.values())
+    found, _ = read_each(events, _date, "academic dates")
+    return list({(row["day"], row["name"]): row for row in found if row}.values())
+
+
+def _date(event: dict) -> dict | None:
+    title = html_text(event["title"])
+    if event["is_canceled"] or _NOT_FOR_STUDENTS.search(title):
+        return None
+    day = date.fromisoformat(event["date_iso"][:10])
+    return {"day": day, "name": short_name(title), "note": _note(event, title)}
 
 
 def _note(event: dict, title: str) -> str | None:

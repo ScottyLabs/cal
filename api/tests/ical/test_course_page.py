@@ -6,7 +6,15 @@ import pytest
 from sqlalchemy.orm import sessionmaker
 
 from app.errors.ical import ICalFetchError
-from app.models.models import CalendarSource, Event, EventOccurrence
+from app.models.models import (
+    CalendarSource,
+    Cancellation,
+    Event,
+    EventOccurrence,
+    Update,
+    User,
+    UserSavedEvent,
+)
 from app.services import ai, course_page, ical
 from app.services.calendar_sync import import_calendar
 from app.services.public_page import Page
@@ -16,6 +24,9 @@ PAGE = """<html><body><script>var x = 1</script>
 <table><tr><td>Mon</td><td>6-9 pm</td></tr></table>
 <iframe src="https://calendar.google.com/calendar/embed?src=lectures%40group.calendar.google.com&src=b2hAZ3JvdXAuY2FsZW5kYXIuZ29vZ2xlLmNvbQ"></iframe>
 </body></html>"""
+NEW_PAGE = Page(
+    "https://course.test", 200, "text/html", PAGE.replace("6-9 pm", "6 to 9")
+)
 HOURS = {
     "days": ["WE", "MO"],
     "start_time": "18:00",
@@ -94,6 +105,36 @@ def test_a_page_is_read_again_only_when_it_changes(found):
     assert len(asked) == 1
     course_page.read(PAGE.replace("6-9", "7-9"), known)
     assert len(asked) == 2
+
+
+TUESDAY = {**HOURS, "days": ["TU"]}
+
+
+@pytest.mark.parametrize(
+    ("semester", "html", "hours", "problem"),
+    [
+        # Nobody touched it, or only something else on it.
+        ("", PAGE, [HOURS], "hasn't changed since Fall 2026"),
+        ("", PAGE.replace("6-9", "6-9 PM"), [HOURS], "hasn't changed since Fall 2026"),
+        ("", PAGE.replace("Mon", "Tue"), [TUESDAY], None),
+        ("Spring 2027", PAGE.replace("6-9", "6-9 PM"), [HOURS], None),
+    ],
+)
+def test_the_hours_of_a_semester_do_not_come_back_in_the_next(
+    found, monkeypatch, semester, html, hours, problem
+):
+    monkeypatch.setattr(course_page, "upcoming_term", lambda today: "Fall 2026")
+    found(semester="")
+    _, known = course_page.read(PAGE)
+    assert known["term"] == "Fall 2026"
+    monkeypatch.setattr(course_page, "upcoming_term", lambda today: "Spring 2027")
+    found(semester=semester, office_hours=hours)
+    if not problem:
+        assert course_page.read(html, known)[1]["term"] == "Spring 2027"
+        return
+    with pytest.raises(ICalFetchError) as error:
+        course_page.read(html, known)
+    assert problem in error.value.message
 
 
 def test_answers_that_make_no_sense_are_left_out(found):
@@ -235,6 +276,48 @@ def test_office_hours_follow_the_page(db, found, linked):
     found(semester="Fall 2026")
     assert sync().last_sync_status == "error"
     assert db.query(Event).filter_by(calendar_source_id=source.id).count() == 1
+
+
+def test_a_page_from_before_its_semester_was_kept(db, found, linked, monkeypatch):
+    found(semester="")
+    monkeypatch.setattr(course_page, "upcoming_term", lambda today: "Fall 2026")
+    sync = linked("COURSE")
+    source = sync()
+    source.created_by_user_id = 1
+    db.commit()
+    source = sync()
+    source.page = {k: v for k, v in source.page.items() if k != "term"}
+    db.commit()
+    monkeypatch.setattr(course_page, "upcoming_term", lambda today: "Spring 2027")
+    assert "since Fall 2026" in (sync().last_error or "")
+    # Once it is right again, the hours of the fall stay in the fall.
+    monkeypatch.setattr("app.services.ical.get_public", lambda url: NEW_PAGE)
+    found()
+    assert sync().last_error is None
+    uids = [uid for (uid,) in db.query(Event.ical_uid).order_by(Event.start_datetime)]
+    assert [ical.term_of(uid) for uid in uids] == ["Fall 2026", "Spring 2027"]
+
+
+def test_one_reading_does_not_take_most_hours_away(db, found, linked, monkeypatch):
+    """The second one decides, and nobody is told that office hours are canceled."""
+    days = [{**HOURS, "days": [day]} for day in ("MO", "TU", "WE")]
+    found(office_hours=days)
+    sync = linked("COURSE")
+    events = [row.id for row in db.query(Event).filter_by(calendar_source_id=sync().id)]
+    user = User(email="a@andrew.cmu.edu")
+    db.add(user)
+    db.flush()
+    db.add_all(UserSavedEvent(user_id=user.id, event_id=id) for id in events)
+    db.commit()
+
+    monkeypatch.setattr("app.services.ical.get_public", lambda url: NEW_PAGE)
+    asked = found(office_hours=days[:1])
+    assert "are gone" in (sync().last_error or "")
+    assert db.query(Event).filter(Event.id.in_(events)).count() == 3
+    source = sync()
+    assert (source.last_error, len(asked)) == (None, 3)
+    assert db.query(Event).filter(Event.id.in_(events)).count() == 1
+    assert db.query(Update).count() == db.query(Cancellation).count() == 0
 
 
 def test_the_page_of_a_club_is_not_a_calendar(found, linked):

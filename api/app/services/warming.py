@@ -10,7 +10,6 @@ PATHS = (
     "/api/courses",
     "/api/events/campus",
     "/api/events/next",
-    "/api/counts",
     "/api/courses/names",
     "/api/academic-dates",
     "/api/courses/15-122",

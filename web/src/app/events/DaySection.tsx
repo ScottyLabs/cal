@@ -1,19 +1,24 @@
-import type { ReactNode } from "react";
+import { type ReactNode, type Ref, useEffect, useRef } from "react";
 import { Skeleton } from "@components/ui/States";
 import { dayName } from "../utils/calendarUtils";
 import { campusNow } from "../utils/clock";
 import { fromKey, isThisWeek } from "../utils/days";
 import { keyOf } from "../utils/session";
 import type { Day, Listed } from "./days";
-import EventPoster from "./EventPoster";
+import WallPoster from "./WallPoster";
 import { EventRow, HelpRow, ROWS } from "./Row";
 
 const POSTERS =
   "mb-[18px] grid grid-cols-[repeat(auto-fill,minmax(min(100%,158px),1fr))] gap-x-3.5 gap-y-4 last:mb-0 max-md:grid-cols-2";
 
-function Section({ heading, children }: { heading: ReactNode; children: ReactNode }) {
+type SectionProps = { ref?: Ref<HTMLElement>; heading: ReactNode; children: ReactNode };
+
+function Section({ ref, heading, children }: SectionProps) {
   return (
-    <section className="grid grid-cols-[104px_minmax(0,1fr)] border-t border-line px-[22px] pb-[26px] pt-[22px] first:border-0 max-lg:grid-cols-1 max-lg:gap-3 max-md:p-[18px]">
+    <section
+      ref={ref}
+      className="grid grid-cols-[104px_minmax(0,1fr)] border-t border-line px-[22px] pb-[26px] pt-[22px] first:border-0 max-lg:grid-cols-1 max-lg:gap-3 max-md:p-[18px]"
+    >
       {heading}
       <div className="min-w-0">{children}</div>
     </section>
@@ -52,10 +57,27 @@ export function GoingOn({ events }: { events: Listed[] }) {
   );
 }
 
+type Props = {
+  day: Day;
+  /** Called when it is what the person looks at first. */
+  onReach?: (day: string) => void;
+};
+
 /** Office hours of the person's courses in a row, then what is on as posters. */
-export default function DaySection({ day: { key, help, posters, again } }: { day: Day }) {
+export default function DaySection({ day: { key, help, posters, again }, onReach }: Props) {
+  const section = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (!onReach) return;
+    // A line a little below the filters. The day that it goes through is the one at the top.
+    const observer = new IntersectionObserver(
+      (entries) => entries.at(-1)!.isIntersecting && onReach(key),
+      { rootMargin: "-20% 0px -80%" },
+    );
+    observer.observe(section.current!);
+    return () => observer.disconnect();
+  }, [key, onReach]);
   return (
-    <Section heading={<DayHeading date={fromKey(key)} />}>
+    <Section ref={section} heading={<DayHeading date={fromKey(key)} />}>
       {help.length > 0 && (
         <ul className={ROWS}>
           {help.map((row) => (
@@ -66,7 +88,7 @@ export default function DaySection({ day: { key, help, posters, again } }: { day
       {posters.length > 0 && (
         <ul className={POSTERS}>
           {posters.map((event) => (
-            <EventPoster key={keyOf(event.session)} {...event} />
+            <WallPoster key={keyOf(event.session)} {...event} />
           ))}
         </ul>
       )}

@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 
 from app.models.models import AgentRun, Place, Walk
 from app.services.db import get_session
+from scraper.text import read_each
 from scraper.web import fetch
 
 log = logging.getLogger(__name__)
@@ -86,7 +87,9 @@ def read(today: date) -> Iterator[tuple[list[dict], list[dict]]]:
 
 
 def parse(buildings: dict[str, dict], found: list[dict]) -> list[dict]:
-    names = Counter(building["name"] for building in buildings.values())
+    known, _ = read_each([*buildings.items()], _building, "buildings of CMU Maps")
+    names = Counter(place["name"] for place, _ in known)
+    floors = {place["code"]: floors for place, floors in known}
     places = {
         code: _place(
             code,
@@ -97,27 +100,34 @@ def parse(buildings: dict[str, dict], found: list[dict]) -> list[dict]:
         )
         for code, (name, latitude, longitude, door) in OUTDOORS.items()
     }
-    for code, building in buildings.items():
-        name = building["name"]
+    for place, _ in known:
+        code, name = place["code"], place["name"]
         # Not "407 S. Craig", and not the six that are all called "Greek Quad".
-        if name[0].isdigit() or names[name] > 1 or code in UNCLEAR:
-            continue
-        at = {
-            "latitude": building["labelLatitude"],
-            "longitude": building["labelLongitude"],
-        }
-        places[code] = _place(code, "building", at, name=name, building=code)
-    rooms = [_room(room) for room in found if room["type"] == "room"]
+        if not (name[0].isdigit() or names[name] > 1 or code in UNCLEAR):
+            places[code] = place
+    rooms = [room for room in found if room.get("type") == "room"]
+    rooms, _ = read_each(rooms, _room, "rooms of CMU Maps")
     if not any(rooms):
         raise RuntimeError("There are no rooms on CMU Maps")
     for room in rooms:
         # The web app only knows a room on a floor that has a plan.
-        if not room or room["floor"] not in buildings[room["building"]]["floors"]:
+        if not room or room["floor"] not in floors.get(room["building"], ()):
             continue
         # A few are listed twice, and then one of them may have a name.
         if room["name"] or room["code"] not in places:
             places[room["code"]] = room
     return list(places.values())
+
+
+def _building(row: tuple[str, dict]) -> tuple[dict[str, Any], list[str]]:
+    """And its floors that have a plan."""
+    code, building = row
+    at = {
+        "latitude": building["labelLatitude"],
+        "longitude": building["labelLongitude"],
+    }
+    place = _place(code, "building", at, name=building["name"], building=code)
+    return place, building["floors"]
 
 
 def _place(code: str, kind: str, at: dict[str, float], **rest) -> dict[str, Any]:

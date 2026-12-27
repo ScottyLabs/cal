@@ -12,13 +12,15 @@ from app.models.models import (
     Email,
     Event,
     EventHost,
+    GoingDate,
     Organization,
     Update,
     User,
+    UserSavedEvent,
 )
-from app.models.organization import get_organization_by_name, own_host_name
+from app.models.organization import find_own_host
 from app.models.user import andrew_id_of, name_of
-from app.services.updates import tell_canceled
+from app.services.updates import lines_move, tell_canceled
 from app.utils.auth import ANDREW_DOMAIN, hash_of
 
 # What is there in place of a name.
@@ -26,8 +28,21 @@ NOBODY = "Deleted account"
 
 
 def delete_account(db: Session, user: User) -> None:
-    """Whoever goes to an event that they hold alone hears that it is canceled. What the database ties to the user goes with it."""
-    host = get_organization_by_name(db, own_host_name(user.id))
+    """Whoever goes to an event that they hold alone hears that it is canceled, and whoever gets their spot hears of that. What the database ties to the user goes with it."""
+    # Before the events, as when someone answers.
+    db.get(User, user.id, with_for_update={"key_share": True})
+    goes = or_(
+        *(
+            Event.id.in_(select(table.event_id).where(table.user_id == user.id))
+            for table in (UserSavedEvent, GoingDate)
+        )
+    )
+    with lines_move(db, goes, user):
+        _delete(db, user)
+
+
+def _delete(db: Session, user: User) -> None:
+    host = find_own_host(db, user.id)
     if host:
         _end_events(db, user, host)
     _forget_what_they_sent(db, user, host)

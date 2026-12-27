@@ -46,7 +46,7 @@ export default function ListPage(props: Props) {
           className={`flex min-h-[60px] items-center gap-1 pl-[22px] pr-4 max-md:min-h-14 max-md:pl-[18px] max-md:pr-2 ${back ? "max-md:flex-wrap max-md:pb-2.5 max-md:pt-3" : ""}`}
         >
           <h1
-            className={`title min-w-0 ${views ? "" : "mr-auto"} ${back ? "max-md:basis-full" : ""}`}
+            className={`title ${views ? "flex-shrink-0" : "mr-auto min-w-0"} ${back ? "max-md:basis-full" : ""}`}
           >
             {title}
             {detail !== undefined && (
@@ -60,7 +60,7 @@ export default function ListPage(props: Props) {
           <SearchInput
             label={search.label}
             placeholder={search.placeholder}
-            className="w-[220px] min-w-[120px] max-md:ml-auto max-md:w-[164px]"
+            className="w-[220px] min-w-[120px] max-md:ml-auto max-md:w-[164px] max-md:min-w-[76px]"
             autoComplete="off"
             value={search.term}
             onChange={(e) => search.onChange(e.target.value)}

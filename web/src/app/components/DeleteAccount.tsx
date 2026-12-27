@@ -3,6 +3,11 @@ import { deleteAccount } from "../utils/api/users";
 import { statusOf } from "../utils/api/api";
 import FormModal from "./FormModal";
 
+const FAILED: Record<number, string> = {
+  409: "Google Calendar is syncing. Try again in a minute.",
+  502: "Couldn't remove the calendar from Google. Try again, or disconnect Google Calendar first.",
+};
+
 /** What goes with it, and what of it can stay in Google. */
 export default function DeleteAccount({
   hasGoogle,
@@ -24,11 +29,7 @@ export default function DeleteAccount({
       title="Delete your account?"
       submit="Delete account"
       danger
-      onFail={(error) =>
-        statusOf(error) === 502
-          ? "Couldn't remove the calendar from Google. Try again, or disconnect Google Calendar first."
-          : "Couldn't delete your account. Try again."
-      }
+      onFail={(error) => FAILED[statusOf(error) ?? 0] ?? "Couldn't delete your account. Try again."}
       onClose={onClose}
       onSubmit={async () => {
         await deleteAccount();

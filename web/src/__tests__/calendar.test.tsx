@@ -248,11 +248,11 @@ it("lists what fits in free time, and offers to host something", async () => {
   expect(window.location.search).toBe("?open=free-2027-02-02.720.1380");
   expect(panel().getByRole("heading", { name: "Free 12 - 11 PM" })).toBeInTheDocument();
   expect(panel().getByText("Tuesday, February 2, 11 hr")).toBeInTheDocument();
-  expect(lines(panel().getByRole("list"))).toEqual([
-    "15-122Recitation D",
+  expect(panel().getAllByRole("list").flatMap(lines)).toEqual([
+    "BBoard GamesBoard Game ClubCUCGo",
     "15-122Office hours, until 4 PMCUCGo",
     "15-122Office hours, until 5 PMCUCGo",
-    "BBoard GamesBoard Game ClubCUCGo",
+    "15-122Recitation D",
   ]);
   // The week steps back, and what can be dropped in to is only in the list.
   expect(await block(/^Board Games/)).toHaveClass("is-dimmed");

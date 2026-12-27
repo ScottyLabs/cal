@@ -40,12 +40,11 @@ from app.models.models import (
     Organization,
     RecurrenceRule,
     Schedule,
-    ScheduleOrg,
     UserSavedEvent,
 )
 from app.models.organization import own_host_name
 from app.models.recurrence_rule import how_it_repeats
-from app.models.schedule_org import create_schedule_org
+from app.models.schedule import add_to_schedule
 from app.models.schedule_sections import (
     class_events,
     group_sections,
@@ -533,7 +532,7 @@ def choose_section(
         raise LookupError("Course is not offered that semester")
     if name is not None and name not in {section.name for section in sections}:
         raise ValueError("Section is not offered")
-    link: ScheduleOrg = create_schedule_org(db, schedule_id=schedule.id, org_id=org_id)
+    link = add_to_schedule(db, schedule, org_id)
     picked = link.sections or {}
     picks = (
         [] if name is None else pick_section(sections, picked.get(semester, []), name)

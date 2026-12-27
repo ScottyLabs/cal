@@ -1,4 +1,4 @@
-import { Fragment, type ReactNode, useEffect, useRef, useState } from "react";
+import { Fragment, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { useUpdates } from "~/context/UpdatesContext";
 import { decideClaim } from "../../utils/api/claims";
 import { acceptHosting, removeHost } from "../../utils/api/events";
@@ -10,6 +10,7 @@ import { hasHours, onSameDay, startOf } from "../../utils/session";
 import { momentOf } from "../event/times";
 import { ClubLogo, CourseNumber } from "../host/HostMark";
 import { quietLink } from "../ui/links";
+import More from "../ui/More";
 import Part from "../ui/Part";
 import Row from "../ui/Row";
 import YesOrNo from "../YesOrNo";
@@ -79,7 +80,14 @@ function Said({ change, update: { host, date } }: { change: Change; update: Upda
     case "waiting":
       return (
         <span className="block">
-          <Strong>You're on the waitlist.</Strong> The number of spots was reduced
+          <Strong>You're on the waitlist.</Strong>{" "}
+          {change.held ? "You no longer manage this event" : "The number of spots was reduced"}
+        </span>
+      );
+    case "gone":
+      return (
+        <span className="block">
+          No longer {change.site ? `on ${change.site}` : "in your linked calendar"}
         </span>
       );
     case "time":
@@ -158,7 +166,6 @@ function UpdateRow({ update, above }: { update: Update; above?: Update }) {
   const isCanceled = changes.some(({ kind }) => kind === "canceled");
   const isCourse = host?.kind === "course";
   const isCut = !isAll && changes.some(({ quote = "" }) => quote.length > LONG);
-  const isAsked = changes.some(({ kind }) => kind === "host" || kind === "claim");
   const shortened = (quote: string) =>
     isAll || quote.length <= LONG ? quote : `${quote.slice(0, LONG).trimEnd()}...`;
   let when: ReactNode = "";
@@ -189,7 +196,7 @@ function UpdateRow({ update, above }: { update: Update; above?: Update }) {
       }
       to={leadsTo(update)}
       below={
-        (isCut || isAsked) && (
+        (isCut || isAsked(update)) && (
           <>
             {isCut && (
               <button type="button" className={quietLink} onClick={() => setIsAll(true)}>
@@ -228,37 +235,44 @@ function isOnScreen(row: Element) {
   return row.contains(document.elementFromPoint(left + width / 2, top + height / 2));
 }
 
-/** What changed for the person, above the day, or above a week or month that has no day beside it (`isAcross`). Nothing at all when nothing did. */
-export default function Updates({ isAcross = false }: { isAcross?: boolean }) {
-  const { updates = [], see } = useUpdates();
+const isAsked = ({ changes }: Update) =>
+  changes.some(({ kind }) => kind === "host" || kind === "claim");
+
+const NONE: Update[] = [];
+/** More would push the day out of sight. */
+const MOST = 3;
+
+/** What changed for the person, above the day. What waits for an answer comes first. Nothing at all when nothing did. */
+export default function Updates() {
+  const { updates = NONE, see } = useUpdates();
+  const [isAll, setIsAll] = useState(false);
+  const shown = useMemo(() => {
+    const inOrder = [...updates.filter(isAsked), ...updates.filter((update) => !isAsked(update))];
+    return isAll ? inOrder : inOrder.slice(0, MOST);
+  }, [updates, isAll]);
   const list = useRef<HTMLUListElement>(null);
 
   // What was there at two looks in a row was there for a moment.
   useEffect(() => {
-    if (updates.length === 0) return;
+    if (shown.length === 0) return;
     let last: Element[] = [];
     const timer = setInterval(() => {
       const rows = [...(list.current?.querySelectorAll("[data-update]") ?? [])];
       const there = document.visibilityState === "visible" ? rows.filter(isOnScreen) : [];
       see(
-        there.filter((row) => last.includes(row)).flatMap((row) => updates[rows.indexOf(row)]!.ids),
+        there.filter((row) => last.includes(row)).flatMap((row) => shown[rows.indexOf(row)]!.ids),
       );
       last = there;
     }, MOMENT);
     return () => clearInterval(timer);
-  }, [updates, see]);
+  }, [shown, see]);
 
   if (updates.length === 0) return null;
   return (
-    <div
-      className={`border-b border-line ${isAcross ? "relative max-h-[35%] flex-shrink-0 overflow-y-auto px-[22px] pb-3 no-scrollbar max-md:px-[18px]" : "mb-6 pb-4"}`}
-    >
+    <div className="mb-6 border-b border-line pb-4">
       <Part title="Updates">
-        <ul
-          ref={list}
-          className={`grid grid-cols-1 gap-y-[3px] ${isAcross ? "md:grid-cols-2" : ""}`}
-        >
-          {updates.map((update, i) => (
+        <ul ref={list} className="space-y-[3px]">
+          {shown.map((update, i) => (
             <UpdateRow
               key={
                 update.date
@@ -266,10 +280,13 @@ export default function Updates({ isAcross = false }: { isAcross?: boolean }) {
                   : `${update.title}/${update.ids[0] ?? claimOf(update)}`
               }
               update={update}
-              above={isAcross ? undefined : updates[i - 1]}
+              above={shown[i - 1]}
             />
           ))}
         </ul>
+        <div className="ml-[60px]">
+          <More count={updates.length - shown.length} onClick={() => setIsAll(true)} />
+        </div>
       </Part>
     </div>
   );

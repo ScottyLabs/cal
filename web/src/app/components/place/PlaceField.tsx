@@ -4,7 +4,7 @@ import { fetchPlaces, type FoundPlace } from "../../utils/api/places";
 import { MAP } from "../../utils/campusMap";
 import { placeOf } from "../../utils/places";
 import { quietLink } from "../ui/links";
-import Fact from "../ui/Fact";
+import { inputClass } from "../ui/Field";
 import CampusMap, { INK } from "./CampusMap";
 
 /** Where CMU takes requests for classrooms and for rooms in Cohon, Tepper, Heinz and Mellon Institute, from anyone with an Andrew ID. */
@@ -52,10 +52,16 @@ function usePlaces(query: string, isAsking: boolean) {
   return isAsking ? answer : undefined;
 }
 
-type Props = { value: string; error?: string; onChange: (location: string) => void };
+type Props = {
+  value: string;
+  error?: string;
+  onChange: (location: string) => void;
+  /** After a place was chosen, and not only typed. */
+  onDone: () => void;
+};
 
 /** Where an event will be: any text, or a room, building or lawn that it finds. */
-export default function PlaceField({ value, error, onChange }: Props) {
+export default function PlaceField({ value, error, onChange, onDone }: Props) {
   const [isTyping, setIsTyping] = useState(false);
   /** The row that the person moved to. Until then it is the first one. */
   const [chosen, setChosen] = useState<number>();
@@ -64,14 +70,13 @@ export default function PlaceField({ value, error, onChange }: Props) {
   const isMobile = useIsMobile();
   const box = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLDivElement>(null);
-  const input = useRef<HTMLInputElement>(null);
   const id = useId();
 
   const isOpen = !!answer;
   const places = answer?.places ?? [];
   const active = Math.min(chosen ?? 0, places.length);
   const optionId = (index: number) => `${id}-${index}`;
-  const { detail, building } = placeOf(value);
+  const { building } = placeOf(value);
 
   // Rows without a building on the drawing leave it where it was, with nothing lit. Else the rows would move under the mouse.
   const lit = onMap(places[active] ? places[active].building : building);
@@ -90,6 +95,7 @@ export default function PlaceField({ value, error, onChange }: Props) {
     const place = places[index];
     if (place) onChange(place.text);
     setIsTyping(false);
+    onDone();
   };
 
   const onKeyDown = (e: KeyboardEvent) => {
@@ -101,7 +107,10 @@ export default function PlaceField({ value, error, onChange }: Props) {
     } else if (e.key === "Enter" && isTyping && query) {
       // What is on the screen can still be the answer to fewer letters.
       if (chosen !== undefined || answer?.query === query) choose(active);
-      else setIsTyping(false);
+      else {
+        setIsTyping(false);
+        onDone();
+      }
     } else if (e.key === "Escape" && isOpen) setIsTyping(false);
     else return;
     e.preventDefault();
@@ -119,65 +128,54 @@ export default function PlaceField({ value, error, onChange }: Props) {
   });
 
   return (
-    <div ref={box} className="relative scroll-mt-12">
-      <Fact icon="pin">
-        <input
-          ref={input}
-          role="combobox"
-          aria-label="Location"
-          aria-expanded={isOpen}
-          aria-controls={isOpen ? `${id}-list` : undefined}
-          aria-activedescendant={isOpen ? optionId(active) : undefined}
-          aria-autocomplete="list"
-          aria-invalid={error ? true : undefined}
-          aria-describedby={error && `${id}-error`}
-          placeholder="Add a location"
-          autoComplete="off"
-          className="w-full rounded bg-transparent font-semibold text-ink placeholder:text-faint focus-visible:ring-offset-0 max-md:text-16 max-md:leading-[18px]"
-          value={value}
-          onChange={(e) => {
-            onChange(e.target.value);
-            setIsTyping(true);
-            setChosen(undefined);
+    <div ref={box} className="relative">
+      <input
+        autoFocus={!error}
+        role="combobox"
+        aria-label="Location"
+        aria-expanded={isOpen}
+        aria-controls={isOpen ? `${id}-list` : undefined}
+        aria-activedescendant={isOpen ? optionId(active) : undefined}
+        aria-autocomplete="list"
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error && `${id}-error`}
+        placeholder="Room, building or address"
+        autoComplete="off"
+        className={inputClass}
+        value={value}
+        onChange={(e) => {
+          onChange(e.target.value);
+          setIsTyping(true);
+          setChosen(undefined);
+        }}
+        onKeyDown={onKeyDown}
+        onBlur={() => setIsTyping(false)}
+      />
+      {error && (
+        <p id={`${id}-error`} className="mt-1.5 text-now">
+          {error}
+        </p>
+      )}
+      <p className="mt-2.5 flex gap-4">
+        <button
+          type="button"
+          className={quietLink}
+          onClick={() => {
+            onChange("Online");
+            onDone();
           }}
-          onKeyDown={onKeyDown}
-          onBlur={() => setIsTyping(false)}
-        />
-        {error && (
-          <p id={`${id}-error`} className="text-now">
-            {error}
-          </p>
-        )}
-        {!isTyping && detail && <p className="mt-0.5">{detail}</p>}
-        {!query && (
-          <p className="mt-1.5 flex gap-4">
-            <button
-              type="button"
-              className={`${quietLink} max-md:h-9`}
-              onClick={(e) => {
-                onChange("Online");
-                // The button is gone then. A tap does not need the keyboard of the phone.
-                if (e.detail === 0) input.current?.focus();
-              }}
-            >
-              Online
-            </button>
-            <a
-              href={BOOK_A_ROOM}
-              target="_blank"
-              rel="noopener noreferrer"
-              className={`${quietLink} max-md:h-9`}
-            >
-              Book a room on 25Live
-            </a>
-          </p>
-        )}
-      </Fact>
+        >
+          Online
+        </button>
+        <a href={BOOK_A_ROOM} target="_blank" rel="noopener noreferrer" className={quietLink}>
+          Book a room on 25Live
+        </a>
+      </p>
       {isOpen && (
         <div
           ref={list}
           role="presentation"
-          className="absolute -inset-x-2 top-7 z-10 scroll-my-4 overflow-hidden rounded-sheet bg-raised shadow-float"
+          className="absolute inset-x-0 top-[42px] z-10 scroll-my-4 max-md:top-[46px] overflow-hidden rounded-sheet bg-raised shadow-float"
           // Keeps the focus, and the phone's keyboard, in the field.
           onMouseDown={(e) => e.preventDefault()}
         >

@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 from app.models.models import AgentRun, Event, Organization
 from app.services.save_events import Listing, ensure_categories, identity, sync
 from app.utils.date import DEFAULT_TZ, infer_semester_from_datetime
-from app.utils.text import clean
+from app.utils.text import clean, is_called_off
 from scraper.rank import TARTANCONNECT, rank
 from scraper.tartanconnect_groups import (
     BASE_URL,
@@ -25,7 +25,7 @@ from scraper.tartanconnect_groups import (
     parse_groups,
     save_groups,
 )
-from scraper.text import is_event, tidy_place
+from scraper.text import is_event, read_each, tidy_place
 from scraper.web import fetch
 
 log = logging.getLogger(__name__)
@@ -59,6 +59,7 @@ class Post(NamedTuple):
     location: str
     description: str | None
     tags: list[str]
+    is_canceled: bool = False
 
     @property
     def url(self) -> str:
@@ -69,6 +70,8 @@ class Feed(NamedTuple):
     posts: list[Post]
     # The links of everything in it, also of what is no event.
     urls: set[str]
+    # Those of what could not be read.
+    odd: set[str]
     # It can be days old.
     made_at: datetime
 
@@ -92,24 +95,35 @@ def parse_feed(text: str) -> Feed:
     components: list[Any] = Calendar.from_ical(text).walk("VEVENT")
     if not components:
         raise RuntimeError("There are no events in the feed")
-    posts = {}
-    for component in components:
-        id = _ID.findall(str(component["URL"]))[0]
-        posts[id] = Post(
-            id=id,
-            title=str(component["SUMMARY"]).strip(),
-            group=component["ORGANIZER"].params["CN"].strip(),
-            start=component["DTSTART"].dt.astimezone(DEFAULT_TZ),
-            end=component["DTEND"].dt.astimezone(DEFAULT_TZ),
-            location=parse_location(str(component["LOCATION"])),
-            # The page of the event follows, which the website links itself.
-            description=clean(str(component["DESCRIPTION"]).rpartition("---\n")[0]),
-            tags=parse_tags(component),
-        )
+    found, odd = read_each(components, _post, "events of TartanConnect")
+    # The last one of each.
+    posts = {post.id: post for post in found}.values()
+    odd_urls = {event_url(id) for one in odd for id in _ID.findall(str(one.get("URL")))}
     return Feed(
-        [post for post in posts.values() if is_event(post.title, post.start, post.end)],
-        {post.url for post in posts.values()},
-        max(component["DTSTAMP"].dt for component in components),
+        [
+            post
+            for post in posts
+            if post.is_canceled or is_event(post.title, post.start, post.end)
+        ],
+        {post.url for post in posts} | odd_urls,
+        odd_urls,
+        max(one["DTSTAMP"].dt for one in components if "DTSTAMP" in one),
+    )
+
+
+def _post(component: Any) -> Post:
+    return Post(
+        id=_ID.findall(str(component["URL"]))[0],
+        title=str(component["SUMMARY"]).strip(),
+        group=component["ORGANIZER"].params["CN"].strip(),
+        start=component["DTSTART"].dt.astimezone(DEFAULT_TZ),
+        end=component["DTEND"].dt.astimezone(DEFAULT_TZ),
+        location=parse_location(str(component["LOCATION"])),
+        # The page of the event follows, which the website links itself.
+        description=clean(str(component["DESCRIPTION"]).rpartition("---\n")[0]),
+        tags=parse_tags(component),
+        is_canceled=str(component.get("STATUS")).upper() == "CANCELLED"
+        or is_called_off(str(component["SUMMARY"])),
     )
 
 
@@ -180,7 +194,7 @@ def save(db: Session, run: AgentRun, found: tuple[list[dict], Feed]) -> None:
     categories = ensure_categories(db, set(org_ids.values()), "TartanConnect")
     filed = [post for post in feed.posts if post.group in org_ids]
     unfiled = {post.url for post in feed.posts if post not in filed}
-    no_events = feed.urls - {post.url for post in feed.posts}
+    no_events = feed.urls - feed.odd - {post.url for post in feed.posts}
     # Another feed has to say it too before an event is gone: this one can be days old, and it left out some that were still on.
     db.execute(
         update(Event)
@@ -198,7 +212,7 @@ def save(db: Session, run: AgentRun, found: tuple[list[dict], Feed]) -> None:
     )
 
     def is_unsure(row: Event) -> bool:
-        return row.source_url in unfiled or (
+        return row.source_url in unfiled | feed.odd or (
             row.missing_since is not None and row.missing_since >= feed.made_at
         )
 
@@ -254,9 +268,9 @@ def ensure_hosts(db: Session, names: set[str], groups: list[dict]) -> dict[str, 
 def build(
     posts: list[Post], org_ids: dict[str, int], categories: dict[int, int]
 ) -> list[Listing]:
-    """An event for each post. Of the same event posted twice, the first post is taken."""
+    """An event for each post. Of the same event posted twice, the first post is taken that is not canceled."""
     listings = {}
-    for post in sorted(posts, key=lambda post: int(post.id)):
+    for post in sorted(posts, key=lambda post: (post.is_canceled, int(post.id))):
         org_id = org_ids[post.group]
         listing = Listing(
             {
@@ -272,9 +286,9 @@ def build(
                 "description": post.description,
                 "audience": audience_of(post.tags),
                 "topics": topics_of(post.tags),
-                "event_type": "CLUB",
                 "source_url": post.url,
-            }
+            },
+            is_canceled=post.is_canceled,
         )
         listings.setdefault(identity(listing.event), listing)
     return list(listings.values())

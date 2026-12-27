@@ -9,7 +9,8 @@ import { endOf, hasHours, hostNames, startOf } from "../utils/session";
 import type { Listed } from "./days";
 import { Overlaps, Said } from "./Row";
 
-export default function EventPoster({ session, overlap }: Listed) {
+/** On the wall of all events, where each opens beside it. */
+export default function WallPoster({ session, overlap }: Listed) {
   const { title, host, host_id, logo } = session;
   const [start, end] = [startOf(session), endOf(session)];
   const isTimed = hasHours(session);

@@ -230,6 +230,16 @@ def test_dates_that_make_no_sense(edit, series, dates, status):
     assert edit(series(), dates=dates, title="X").status_code == status
 
 
+def test_a_date_in_the_hour_that_the_clock_has_twice(hosted, cancel, starts):
+    nights = (SOON + WEEK + timedelta(days=n) for n in range(370))
+    # The one that is longer than a day.
+    night = next(d for d in nights if at(d, 0).utcoffset() > at(d, 12).utcoffset())
+    days = [at(night + n * WEEK, 1, 30) for n in (-1, 0, 1)]
+    event_id = hosted(start=days[0], repeats={"frequency": "WEEKLY", "count": 3})
+    cancel(event_id, night, True)
+    assert starts(event_id) == shown(days[0], days[2])
+
+
 def test_an_event_with_one_date_is_changed_as_a_whole(edit, hosted, page, api):
     event_id = hosted()
     dates = {"from": SOON.isoformat(), "only": True}

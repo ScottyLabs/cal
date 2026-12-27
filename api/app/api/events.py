@@ -98,6 +98,8 @@ PATTERN = ("count", "until", "by_day", "by_month_day", "by_month")
 MAX_TIMES = 200
 MAX_SPOTS = 2000
 MAX_AGE = timedelta(days=5 * 365)
+# Beyond these, some timezones have no date for it.
+YEARS = range(2000, 2100)
 # As many as the web app can draw: utils/poster.ts.
 POSTERS = 32
 
@@ -132,6 +134,8 @@ def checked(data: dict) -> dict[str, Any]:
             try:
                 if name in ("start_datetime", "end_datetime", "signup_closes"):
                     fields[name] = ensure_aware_datetime(value)
+                    if fields[name].year not in YEARS:
+                        raise ValueError
                 elif name == "event_timezone":
                     if value not in TIMEZONES:
                         raise ValueError
@@ -195,7 +199,7 @@ def _check_repeats(repeats, start: datetime) -> None:
     except (AttributeError, TypeError, ValueError):
         abort(400, "Invalid until")
     count = repeats.get("count")
-    if count is not None and not (isinstance(count, int) and 1 <= count <= MAX_TIMES):
+    if count is not None and not (type(count) is int and 1 <= count <= MAX_TIMES):
         abort(400, f"An event can repeat 1 to {MAX_TIMES} times")
     _check_first_date(start)
 
@@ -309,8 +313,6 @@ def add_event(
         **fields,
         org_id=host.id,
         semester=infer_semester_from_datetime(fields["start_datetime"]),
-        # Courses and departments post academic events.
-        event_type="CLUB" if host.type in ("CLUB", "PERSON") else "ACADEMIC",
         user_edited=[me().id],
     )
     _check_signup(event)

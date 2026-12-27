@@ -1,16 +1,16 @@
 "use client";
 
-import { type FormEvent, useEffect, useRef, useState } from "react";
+import { type FormEvent, useEffect, useId, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { useRouter } from "next/navigation";
 import { useCalendar } from "~/context/CalendarContext";
 import { useDraft } from "~/context/DraftContext";
 import { useToast } from "~/context/ToastContext";
+import { useKeyboard } from "../../hooks/useKeyboard";
 import type { EventType } from "../../types/EventType";
 import { ApiError, tooOften } from "../../utils/api/api";
 import { createEvent, savePicture, updateEvent } from "../../utils/api/events";
 import { createPlan } from "../../utils/api/plans";
-import { formatLongDay } from "../../utils/calendarUtils";
 import type { Dates } from "../../utils/dates";
 import { fromKey } from "../../utils/days";
 import { sourceOf } from "../../utils/event";
@@ -26,23 +26,22 @@ import {
   toUpdateOne,
 } from "../../utils/draft";
 import { pathOf, planPath } from "../../utils/open";
-import { anotherPoster } from "../../utils/poster";
+import { placeOf } from "../../utils/places";
 import PlaceField from "../place/PlaceField";
 import Button from "../ui/Button";
-import { MAIN } from "./Answer";
-import CancelEvent from "./CancelEvent";
-import DraftCohost, { saveCohost } from "./DraftCohost";
-import DraftFollowers from "./DraftFollowers";
-import DraftHosts, { CategoryChoice, HostName, useLogo } from "./DraftHosts";
-import DraftOptions from "./DraftOptions";
+import DraftAbout from "./DraftAbout";
+import { saveCohost } from "./DraftCohost";
+import DraftHosts, { useLogo } from "./DraftHosts";
+import DraftLine, { type LineState } from "./DraftLine";
+import DraftPoster from "./DraftPoster";
+import DraftRepeat from "./DraftRepeat";
 import DraftWhen from "./DraftWhen";
 import DraftWho from "./DraftWho";
 import Fact from "../ui/Fact";
-import PanelBody from "../ui/PanelBody";
-import Poster from "./Poster";
+import PanelBody, { PanelFooter } from "../ui/PanelBody";
 import PosterMark from "./PosterMark";
 import SaveDates, { hasToAsk } from "./SaveDates";
-import UploadPoster from "./UploadPoster";
+import { titleSize } from "./titleSize";
 
 const TAKEN = "This event already has a date on that day. Choose another day.";
 const EXISTS = "An event with this name, time and location already exists.";
@@ -64,13 +63,34 @@ function hostOf(draft: Draft, event?: EventType): Host | undefined {
   }
 }
 
+/** The lines of the form, with what can be wrong in each. */
+const LINES = {
+  when: ["when"],
+  where: ["location"],
+  who: ["spots", "closes", "link"],
+  repeats: ["repeat"],
+  about: ["description"],
+} satisfies Record<string, (keyof ReturnType<typeof check>)[]>;
+type Line = keyof typeof LINES;
+
+/** Said above the button that publishes it. */
+function whoSees({ find, isListed }: Draft, isPerson: boolean) {
+  if (find) {
+    return "People with the link can see your name and when you're free, but not your classes.";
+  }
+  const what = `this event${isPerson ? " and your name" : ""}`;
+  return isListed ? `Anyone can see ${what}.` : `Only people with the link can see ${what}.`;
+}
+
 type FormProps = { draft: Draft; first: Draft; event?: EventType };
 
 function DraftForm({ draft, first, event }: FormProps) {
-  const { change, done, block, freeTimes } = useDraft();
+  const { change, done } = useDraft();
   const { refresh, goTo } = useCalendar();
   const toast = useToast();
   const router = useRouter();
+  const formId = useId();
+  const keyboard = useKeyboard();
   const form = useRef<HTMLFormElement>(null);
   const [showErrors, setShowErrors] = useState(false);
   const [isAsking, setIsAsking] = useState(false);
@@ -82,6 +102,20 @@ function DraftForm({ draft, first, event }: FormProps) {
   const logo = useLogo(host?.id ?? 0);
   const errors = check(draft, first, isNew);
   const shown: Partial<typeof errors> = showErrors ? errors : {};
+
+  // One at a time, and with it those where something is wrong. These stay open once it is put right.
+  const [opened, setOpened] = useState<Line[]>([]);
+  const isWrong = (line: Line) => LINES[line].some((name) => shown[name]);
+  const wrong = (Object.keys(LINES) as Line[]).filter(isWrong);
+  if (wrong.some((line) => !opened.includes(line))) {
+    setOpened([...new Set([...opened, ...wrong])]);
+  }
+  const lineOf = (line: Line): LineState => ({
+    isOpen: opened.includes(line),
+    hasError: isWrong(line),
+    onToggle: (isOpen) => setOpened(isOpen ? [line] : []),
+  });
+
   const startDate = draft.find?.first_day ?? draft.when.startDate;
 
   // The calendar beside it shows that day.
@@ -173,131 +207,126 @@ function DraftForm({ draft, first, event }: FormProps) {
       ? draft
       : { ...first, title: draft.title, poster: draft.poster, picture: draft.picture },
   );
+  const location = draft.location.trim();
+  const { detail } = placeOf(location);
 
-  // Its own poster can come once it is an event.
-  const hasPicture = !!draft.picture && !draft.find;
+  const problem = typeof status === "object" && status.problem;
+  const footer = (
+    <PanelFooter
+      note={
+        problem ? (
+          <span role="alert" className="text-now">
+            {problem}
+          </span>
+        ) : (
+          <span className="text-muted">{whoSees(draft, !host)}</span>
+        )
+      }
+    >
+      <Button
+        variant="primary"
+        size="lg"
+        type="submit"
+        form={formId}
+        className="flex-1"
+        disabled={status === "saving"}
+      >
+        {draft.find ? "Create link" : isNew ? "Publish" : "Save"}
+      </Button>
+    </PanelFooter>
+  );
 
   return (
-    <PanelBody>
-      <form ref={form} noValidate className="pt-[3px]" onSubmit={submit}>
-        <div className="flex items-end gap-3.5">
-          <div className="w-[190px] min-w-0 max-md:w-[150px]">
-            <Poster event={poster} mark={host && <PosterMark {...host} logo={logo} />} />
-          </div>
-          <div className="flex min-w-0 flex-col items-start gap-2">
-            {!draft.find && <UploadPoster draft={draft} isNew={isNew} />}
-            <Button
-              variant="outline"
-              className="whitespace-nowrap"
-              onClick={() =>
-                change(hasPicture ? { picture: null } : { poster: anotherPoster(poster) })
-              }
-            >
-              {hasPicture ? "Remove poster" : "Shuffle poster"}
-            </Button>
-          </div>
-        </div>
-        <textarea
-          rows={1}
-          aria-label="Event name"
-          aria-invalid={shown.title ? true : undefined}
-          aria-describedby={shown.title && "draft-title"}
-          placeholder="Event name"
-          autoFocus={isNew}
-          autoComplete="off"
-          className="title mb-0.5 mt-4 block w-full resize-none rounded bg-transparent !leading-[30px] [field-sizing:content] placeholder:text-faint"
-          value={draft.title}
-          // It can be several lines high, but it is one line of text.
-          onChange={(e) => change({ title: e.target.value.replaceAll("\n", " ") })}
-          onKeyDown={(e) => e.key === "Enter" && e.preventDefault()}
-        />
-        {shown.title && (
-          <p id="draft-title" className="text-now">
-            {shown.title}
-          </p>
-        )}
-        {isNew ? (
-          <DraftHosts value={draft.category} onChange={(category) => change({ category })} />
-        ) : (
-          host && (
-            <>
-              <p className="flex h-8 items-center gap-[7px] pt-1.5 font-semibold">
-                <HostName {...host} />
+    <div className="h-full" style={{ paddingBottom: keyboard }}>
+      <PanelBody footer={footer}>
+        <form id={formId} ref={form} noValidate className="pt-[3px]" onSubmit={submit}>
+          <DraftPoster
+            draft={draft}
+            poster={poster}
+            isNew={isNew}
+            mark={host && <PosterMark {...host} logo={logo} />}
+          >
+            <textarea
+              rows={1}
+              aria-label="Event name"
+              aria-invalid={shown.title ? true : undefined}
+              aria-describedby={shown.title && "draft-title"}
+              placeholder="Event name"
+              autoFocus={isNew}
+              autoComplete="off"
+              // Clear of the button that closes the panel.
+              className={`title block w-[calc(100%-24px)] max-md:w-[calc(100%-36px)] resize-none rounded bg-transparent [field-sizing:content] placeholder:text-faint ${titleSize(draft.title)}`}
+              value={draft.title}
+              // It can be several lines high, but it is one line of text.
+              onChange={(e) => change({ title: e.target.value.replaceAll("\n", " ") })}
+              onKeyDown={(e) => e.key === "Enter" && e.preventDefault()}
+            />
+            {shown.title && (
+              <p id="draft-title" className="mt-1 text-now">
+                {shown.title}
               </p>
-              <CategoryChoice
-                value={draft.category?.id ?? Number(event.category_id)}
-                onChange={(category) => change({ category })}
-              />
-            </>
-          )
-        )}
-        {!draft.find && (
-          <DraftCohost
-            value={draft.cohost}
-            hostId={host?.id}
-            onChange={(cohost) => change({ cohost })}
-          />
-        )}
-        {event?.day && (
-          <p className="mt-2 text-muted">You're editing {formatLongDay(fromKey(event.day))}.</p>
-        )}
-        {event && source && (
-          <p className="mt-2 text-muted">
-            {`This event comes from ${source}. If you edit its details here, it will stop updating from ${source}.`}
-          </p>
-        )}
-
-        <div className="mt-4 grid gap-[11px]">
-          <DraftWhen draft={draft} eventId={event?.id} error={shown.when} onChange={change} />
-          {freeTimes && block && (
-            <DraftFollowers times={freeTimes} start={block.start} end={block.end} />
+            )}
+            <DraftHosts draft={draft} event={event} host={host} onChange={change} />
+          </DraftPoster>
+          {source && (
+            <p className="mt-3 text-muted">
+              {`This event comes from ${source}. If you edit its details here, it will stop updating from ${source}, and stay here if it's removed there.`}
+            </p>
           )}
-          <PlaceField
-            value={draft.location}
-            error={shown.location}
-            onChange={(location) => change({ location })}
-          />
-          {draft.find ? (
-            <Fact icon="people" title="Only people with the link" />
-          ) : (
-            <DraftWho
+
+          <div className="mt-5 grid gap-[15px]">
+            <DraftWhen
               draft={draft}
-              first={first}
-              isNew={isNew}
-              errors={{ spots: shown.spots, closes: shown.closes, link: shown.link }}
+              eventId={event?.id}
+              isOneDate={!!event?.day}
+              error={shown.when}
+              line={lineOf("when")}
               onChange={change}
             />
-          )}
-        </div>
-
-        <DraftOptions draft={draft} first={first} errors={shown} onChange={change} />
-        <div className="mt-1.5 flex">
-          <Button
-            variant="primary"
-            size="lg"
-            type="submit"
-            className={MAIN}
-            disabled={status === "saving"}
-          >
-            {draft.find ? "Create link" : isNew ? "Publish" : "Save"}
-          </Button>
-        </div>
-        {draft.find && (
-          <p className="mt-2 text-faint">
-            People with the link can see your name and when you're free, but not your classes.
-          </p>
-        )}
-        {isNew && !host && !draft.find && (
-          <p className="mt-2 text-faint">
-            {draft.isListed ? "Anyone" : "Anyone with the link"} can see this event and your name.
-          </p>
-        )}
-        {typeof status === "object" && (
-          <p role="alert" className="mt-2 text-now">
-            {status.problem}
-          </p>
-        )}
-        {event && <CancelEvent event={event} />}
+            <DraftLine
+              {...lineOf("where")}
+              icon="pin"
+              label="Location"
+              text={location && lineOf("where").isOpen ? "Location" : location || "Add a location"}
+              isSet={!!location}
+              notes={!lineOf("where").isOpen && detail && <p>{detail}</p>}
+            >
+              <PlaceField
+                value={draft.location}
+                error={shown.location}
+                onChange={(location) => change({ location })}
+                onDone={() => setOpened([])}
+              />
+            </DraftLine>
+            {draft.find ? (
+              <Fact icon="people" title="Only people with the link" />
+            ) : (
+              <>
+                <DraftWho
+                  draft={draft}
+                  first={first}
+                  isNew={isNew}
+                  errors={{ spots: shown.spots, closes: shown.closes, link: shown.link }}
+                  line={lineOf("who")}
+                  onChange={change}
+                />
+                <DraftRepeat
+                  draft={draft}
+                  first={first}
+                  error={shown.repeat}
+                  line={lineOf("repeats")}
+                  onChange={change}
+                />
+              </>
+            )}
+            <DraftAbout
+              value={draft.description}
+              error={shown.description}
+              line={lineOf("about")}
+              onChange={(description) => change({ description })}
+            />
+          </div>
+        </form>
         {event && isAsking && (
           <SaveDates
             draft={draft}
@@ -307,8 +336,8 @@ function DraftForm({ draft, first, event }: FormProps) {
             onClose={() => setIsAsking(false)}
           />
         )}
-      </form>
-    </PanelBody>
+      </PanelBody>
+    </div>
   );
 }
 

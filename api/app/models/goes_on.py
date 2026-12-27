@@ -149,6 +149,17 @@ def whole_series(db: Session, event: Event) -> list[Event]:
     return list(db.scalars(parts))
 
 
+def split_here(db: Session, event: Event) -> list[Event]:
+    """The series that hosts here made of later dates of an imported one. No import finds them."""
+    found, is_its = [], False
+    for part in sorted(whole_series(db, event), key=lambda part: part.start_datetime):
+        if part.ical_uid or part.agent_run_id:
+            is_its = part.id == event.id
+        elif is_its:
+            found.append(part)
+    return found
+
+
 def find_next(db: Session, event_id: int) -> int | None:
     """The id of what goes on with an event that is gone."""
     later = select(Event.id).where(Event.follows_id == event_id)

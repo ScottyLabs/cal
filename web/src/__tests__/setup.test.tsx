@@ -170,6 +170,8 @@ afterEach(() => {
 const start = async () => {
   show();
   await heading("Add your courses");
+  // Its effects come a moment after its heading, and nobody is faster than that.
+  await act(async () => {});
 };
 const add = async (number: string) => {
   fireEvent.change(screen.getByRole("combobox"), { target: { value: number } });
@@ -184,7 +186,7 @@ const elsewhere = () => {
 };
 const isQuiet = async () => {
   const { unmount } = elsewhere();
-  await screen.findByRole("button", { name: "Schedule: Spring 2027" });
+  await screen.findByRole("button", { name: /^Account, .*Spring 2027$/ });
   await isOver();
   unmount();
 };
@@ -216,9 +218,7 @@ it("asks someone who comes back in a new semester only for their courses", async
   show();
   await heading("Add your courses");
   expect(screen.queryByText(/^Step/)).not.toBeInTheDocument();
-  expect(
-    screen.getByText("Choose your sections to see classes on your calendar."),
-  ).toBeInTheDocument();
+  expect(screen.getByText("See your classes on your calendar.")).toBeInTheDocument();
   await add("99-101");
   press("Done");
   await isOver();
@@ -268,7 +268,7 @@ it("goes on where it was after a reload, and ends with a welcome that is there o
   again.unmount();
 
   show();
-  await screen.findByRole("button", { name: "Schedule: Spring 2027" });
+  await screen.findByRole("button", { name: /^Account, .*Spring 2027$/ });
   await isOver();
 });
 
@@ -305,7 +305,7 @@ it("points out a course without a section once, and lets people go on", async ()
   await waitFor(() => expect(inView("Host")).toHaveTextContent("1"));
   press("Next");
   expect(
-    screen.getByText("Choose a section for 15-122 to add classes to your calendar."),
+    screen.getByText("Without a section, 15-122 won't be on your calendar."),
   ).toBeInTheDocument();
   await heading("Add your courses");
   press("Continue anyway");

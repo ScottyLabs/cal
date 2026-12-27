@@ -5,13 +5,16 @@ from flask import Blueprint, abort, g, jsonify
 from app.api.claims import NOT_A_PERSON
 from app.api.organizations import find_org
 from app.api.request import body, short_list
+from app.models.hosts import held_by
 from app.models.models import Admin, Category, User
 from app.models.user import andrew_id_of, get_user_by_email, name_of
+from app.services.updates import lines_move
 from app.utils.auth import (
     CMU_EMAIL_DOMAINS,
     ORG_ROLES,
     can_manage_org,
     is_org_member,
+    me,
 )
 
 people_bp = Blueprint("people", __name__)
@@ -95,16 +98,17 @@ def add_people(org_id: int):
         abort(400, f"Not a CMU email: {', '.join(invalid)}")
 
     already = []
-    for email in emails:
-        user = get_user_by_email(db, email)
-        if not user:
-            user = User(email=email)
-            db.add(user)
-            db.flush()
-        if db.get(Admin, (user.id, org_id)):
-            already.append(email)
-        else:
-            db.add(Admin(org_id=org_id, user_id=user.id, role=role))
+    with lines_move(db, held_by([org_id]), me()):
+        for email in emails:
+            user = get_user_by_email(db, email)
+            if not user:
+                user = User(email=email)
+                db.add(user)
+                db.flush()
+            if db.get(Admin, (user.id, org_id)):
+                already.append(email)
+            else:
+                db.add(Admin(org_id=org_id, user_id=user.id, role=role))
     db.commit()
     return jsonify({"already": already}), 201
 
@@ -117,6 +121,8 @@ def update_person(org_id: int, user_id: int):
     data = body()
     role = _role(data, admin.role)
     category_id = data.get("category_id", admin.category_id)
+    if not isinstance(category_id, int | None):
+        abort(400, "category_id must be an integer")
     if (
         category_id is not None
         and not db.query(Category).filter_by(id=category_id, org_id=org_id).first()
@@ -124,8 +130,9 @@ def update_person(org_id: int, user_id: int):
         abort(400, "Category does not belong to that org")
     if role != "admin" or category_id is not None:
         _keep_an_admin(db, admin)
-    admin.role = role
-    admin.category_id = category_id
+    with lines_move(db, held_by([org_id]), me()):
+        admin.role = role
+        admin.category_id = category_id
     db.commit()
     return jsonify({"role": role, "category_id": category_id})
 
@@ -135,6 +142,7 @@ def remove_person(org_id: int, user_id: int):
     db = g.db
     admin = _find(db, org_id, user_id)
     _keep_an_admin(db, admin)
-    db.delete(admin)
+    with lines_move(db, held_by([org_id]), me()):
+        db.delete(admin)
     db.commit()
     return "", 204

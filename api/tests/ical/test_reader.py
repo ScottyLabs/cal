@@ -6,6 +6,7 @@ from zoneinfo import ZoneInfo
 import pytest
 
 from app.errors.ical import ICalFetchError
+from app.models.event_dates import split
 from app.models.models import (
     Cancellation,
     Event,
@@ -128,6 +129,100 @@ def test_what_a_person_changed_here_stays(db, link):
     link(calendar(event()))["gbm"].user_edited = [1]
     db.flush()
     assert link(calendar(event(title="Other")))["gbm"].title == "GBM"
+
+
+@pytest.fixture
+def run_here(db, link, user_factory, admin_factory):
+    """A weekly event from a linked calendar with something made of it here, a host, and someone who goes."""
+
+    def make(has_host=True, **made):
+        event_id = link(calendar(WEEKLY))["gbm"].id
+        row = db.get_one(Event, event_id)
+        for name, value in made.items():
+            setattr(row, name, value)
+        host, guest = (user_factory(oidc_sub=name) for name in ("host", "guest"))
+        if has_host:
+            admin_factory(user=host, org=row.org)
+        db.add(UserSavedEvent(user_id=guest.id, event_id=event_id))
+        db.flush()
+        return event_id, host.id, guest.id
+
+    return make
+
+
+WEEKS = [TODAY + timedelta(days=1, weeks=n) for n in range(4)]
+WEEKLY = event("gbm", WEEKS[0], "RRULE:FREQ=WEEKLY;COUNT=4")
+EDITED, SIGN_UPS = {"user_edited": [1]}, {"guest_list": True}
+
+
+def heard(db):
+    db.flush()
+    return [(update.kind, update.user_id) for update in db.query(Update)]
+
+
+@pytest.mark.parametrize(
+    ("made", "has_host", "stays"),
+    [
+        (EDITED, True, True),
+        (SIGN_UPS, True, True),
+        (EDITED, False, False),
+        ({"poster": 3}, True, False),
+    ],
+)
+def test_what_people_made_of_an_event_here_outlives_its_source(
+    db, link, run_here, made, has_host, stays
+):
+    event_id, host, guest = run_here(has_host, **made)
+    for _ in range(2):
+        link(calendar(event("other")))
+    left = db.query(Event).filter_by(id=event_id).one_or_none()
+    assert bool(left) == stays
+    # Once, and not for each date.
+    assert heard(db) == [("gone", host) if stays else ("canceled", guest)]
+    if left:
+        found = left.calendar_source_id, left.ical_uid, left.source_url
+        assert found == (None, None, None)
+        assert not db.query(Update).one().by_email
+        # It is not there twice when it is listed again.
+        link(calendar(WEEKLY, event("other")))
+        assert db.query(Event).count() == 2
+
+
+@pytest.mark.parametrize("made", [{}, EDITED, SIGN_UPS])
+@pytest.mark.parametrize(
+    "off",
+    [
+        event("gbm", WEEKS[0], "RRULE:FREQ=WEEKLY;COUNT=4", "STATUS:CANCELLED"),
+        event("gbm", WEEKS[0], "RRULE:FREQ=WEEKLY;COUNT=4", title="CANCELED: GBM"),
+    ],
+)
+def test_what_the_source_cancels_is_canceled(db, link, run_here, made, off):
+    event_id, _, guest = run_here(**made)
+    link(calendar(off))
+    assert db.query(Event).filter_by(id=event_id).count() == 0
+    assert heard(db) == [("canceled", guest)]
+    assert db.query(Cancellation).count() == 4
+
+
+@pytest.mark.parametrize("made", [{}, EDITED, SIGN_UPS])
+def test_one_date_that_the_source_cancels(db, link, run_here, dates, made):
+    event_id, _, guest = run_here(**made)
+    exception = f"RECURRENCE-ID;TZID={NY.key}:{stamp(WEEKS[1])}"
+    text = calendar(WEEKLY, event("gbm", WEEKS[1], exception, "STATUS:CANCELLED"))
+    for _ in range(2):
+        link(text)
+    assert dates(db.get_one(Event, event_id)) == [WEEKS[0], *WEEKS[2:]]
+    assert heard(db) == [("canceled", guest)]
+
+
+def test_the_later_dates_that_a_host_changed_are_canceled_too(db, link, run_here):
+    event_id, _, guest = run_here(**EDITED)
+    row = db.get_one(Event, event_id)
+    shown = min(row.event_occurrences, key=lambda o: abs(o.start_datetime - WEEKS[2]))
+    later = split(db, row, shown).id
+    link(calendar(event("gbm", WEEKS[0], "STATUS:CANCELLED")))
+    assert db.query(Event).filter(Event.id.in_([event_id, later])).count() == 0
+    assert db.query(Cancellation).count() == 4
 
 
 def test_an_event_that_is_gone_goes(link):

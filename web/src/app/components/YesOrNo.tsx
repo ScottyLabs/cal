@@ -9,10 +9,12 @@ type Props = {
   /** What it is about, for screen readers. */
   about: string;
   onAnswer: (isYes: boolean) => Promise<unknown>;
+  /** In the row of actions of what it is about, where it is the main one. */
+  isMain?: boolean;
 };
 
 /** The answer to a request. The buttons leave with it. */
-export default function YesOrNo({ yes, about, onAnswer }: Props) {
+export default function YesOrNo({ yes, about, onAnswer, isMain = false }: Props) {
   const { refresh } = useCalendar();
   const toast = useToast();
   const [isBusy, setIsBusy] = useState(false);
@@ -29,10 +31,11 @@ export default function YesOrNo({ yes, about, onAnswer }: Props) {
     refresh();
   };
   return (
-    <div className="flex gap-1.5">
+    <div className={isMain ? "contents" : "flex gap-1.5"}>
       <Button
-        size="sm"
-        variant="outline"
+        size={isMain ? "lg" : "sm"}
+        variant={isMain ? "primary" : "outline"}
+        className={isMain ? "flex-1" : ""}
         aria-label={`${yes} ${about}`}
         disabled={isBusy}
         onClick={() => void answer(true)}
@@ -40,8 +43,8 @@ export default function YesOrNo({ yes, about, onAnswer }: Props) {
         {yes}
       </Button>
       <Button
-        size="sm"
-        variant="quiet"
+        size={isMain ? "lg" : "sm"}
+        variant={isMain ? "neutral" : "quiet"}
         aria-label={`Decline ${about}`}
         disabled={isBusy}
         onClick={() => void answer(false)}

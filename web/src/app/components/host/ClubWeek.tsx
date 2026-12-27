@@ -41,7 +41,7 @@ export default function ClubWeek({ orgId, sunday, events, others }: Props) {
     // What goes on after midnight ends at the bottom of its day.
     return { session, start, end: Math.min(24 * 60, start + length) };
   });
-  const { from, to } = hoursAround(times, { from: 12, to: 20 });
+  const { from, to } = hoursAround(times, { from: 24, to: 0 });
   const today = dayKey(campusNow());
 
   return (

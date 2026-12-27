@@ -165,7 +165,6 @@ def test_sessions_run_from_the_second_week_to_the_end_of_classes():
     sunday = listings[1].fields
     assert sunday["title"] == "Supplemental Instruction 03-121"
     assert sunday["semester"] == "Fall_26"
-    assert sunday["event_type"] == "ACADEMIC"
     assert sunday["start_datetime"].strftime("%a %H:%M %Z") == "Sun 14:00 EDT"
     assert sunday["end_datetime"] - sunday["start_datetime"] == dt.timedelta(hours=1)
 

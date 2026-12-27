@@ -16,7 +16,8 @@ export function timesOf(session: Session): [string, string] {
   if (hasHours(session)) return [day, formatBlockHours(start, end) + suffix];
   return [
     `${day}, ${formatStart(start)}`,
-    `Until ${formatLongDay(end)}, ${formatStart(end)}${suffix}`,
+    // "12 PM" stays on one line.
+    `Until ${formatLongDay(end)}, ${formatStart(end).replace(" ", "\u00A0")}${suffix}`,
   ];
 }
 

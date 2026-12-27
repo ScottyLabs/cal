@@ -1,117 +1,132 @@
 "use client";
 
 import { type ReactNode, useState } from "react";
-import { Menu, MenuButton, MenuItem as HeadlessItem } from "@headlessui/react";
+import { Menu } from "@headlessui/react";
 import { useTheme } from "next-themes";
 import { useAuth } from "~/context/AuthContext";
+import { shortName } from "../utils/api/organizations";
+import { managePath } from "../utils/open";
+import type { Org } from "../utils/types";
 import DeleteAccount from "./DeleteAccount";
 import EmailSettings from "./EmailSettings";
 import FeedbackModal from "./FeedbackModal";
+import HostMark from "./host/HostMark";
 import Icon from "./ui/Icon";
-import { buttonClass } from "./ui/Button";
-import { MenuDivider, MenuItem, MenuItems } from "./ui/Menu";
+import { MenuGroup, MenuItem, MenuItems } from "./ui/Menu";
+import type { useConnectGoogle } from "./useConnectGoogle";
+import type { useSchedules } from "./useSchedules";
 
-const THEMES = ["system", "light", "dark"];
+const THEMES: Record<string, string> = { system: "System", light: "Light", dark: "Dark" };
 
-/** Every item closes the menu, and the chosen one is marked the next time. */
-function ThemeChoice() {
-  const { theme, setTheme } = useTheme();
+/** Each press is the next one, and the menu stays. After that of the system comes the one that looks different. */
+function ThemeItem() {
+  const { theme = "system", systemTheme, setTheme } = useTheme();
+  const order = systemTheme === "dark" ? ["system", "light", "dark"] : ["system", "dark", "light"];
   return (
-    <div role="group" aria-label="Theme" className="flex items-center px-2.5">
-      <span aria-hidden className="mr-auto">
-        Theme
-      </span>
-      {THEMES.map((option) => (
-        <HeadlessItem key={option}>
-          <button
-            type="button"
-            aria-current={theme === option}
-            onClick={() => setTheme(option)}
-            className="h-10 rounded-control px-2 capitalize text-muted aria-[current=true]:font-semibold aria-[current=true]:text-ink data-[focus]:bg-fill"
-          >
-            {option}
-          </button>
-        </HeadlessItem>
-      ))}
-    </div>
+    <MenuItem
+      note={THEMES[theme]}
+      onClick={(e) => {
+        e.preventDefault();
+        setTheme(order[(order.indexOf(theme) + 1) % order.length]!);
+      }}
+    >
+      Theme
+    </MenuItem>
   );
 }
 
-/** The page of a course or club, or what site admins review. */
-export type Managed = { label: string; href: string };
-
 type Props = {
-  managed: Managed[];
-  onHost: () => void;
-  /** Whether CMU Cal sends emails. */
-  hasEmail?: boolean;
-  google: { label: string; loading: boolean; isConnected: boolean; open: () => void };
-  /** On a phone, which has no sidebar: the items of the schedules. The theme is then here too. */
-  schedules?: ReactNode;
+  schedules: Pick<
+    ReturnType<typeof useSchedules>,
+    "semesters" | "currentId" | "choose" | "subscribe"
+  >;
+  google: Pick<ReturnType<typeof useConnectGoogle>, "label" | "isConnected" | "open">;
+  /** The courses and clubs they help to run. */
+  managed: Org[];
+  /** Whether CMU Cal sends emails, so that there is something to choose. */
+  hasEmail: boolean;
+  /** The `MenuButton`. */
+  children: ReactNode;
+  /** Where the menu opens, see MenuItems. */
+  to?: "top start";
 };
 
-export default function UserMenu({ managed, onHost, hasEmail = false, google, schedules }: Props) {
-  const { user, signOut } = useAuth();
-  const [feedbackOpen, setFeedbackOpen] = useState(false);
-  const [emailOpen, setEmailOpen] = useState(false);
-  const [isDeleting, setIsDeleting] = useState(false);
+/** Everything about the person that is not on a page: the same on a phone and a computer. */
+export default function UserMenu(props: Props) {
+  const { schedules, google, managed, hasEmail, children, to } = props;
+  const { user, dbUser, signOut } = useAuth();
+  const [dialog, setDialog] = useState<"email" | "feedback" | "delete">();
+  const close = () => setDialog(undefined);
+  const { semesters, currentId, choose, subscribe } = schedules;
+  const isAdmin = !!dbUser?.is_site_admin;
 
   if (!user) return null;
-
   return (
     <Menu>
-      {schedules ? (
-        <MenuButton
-          aria-label="Account"
-          className={buttonClass({ variant: "quiet", size: "icon" })}
-        >
-          <Icon name="people" size={19} />
-        </MenuButton>
-      ) : (
-        <MenuButton className="flex-shrink-0 rounded text-12 text-faint hover:text-ink">
-          Account
-        </MenuButton>
-      )}
-      <MenuItems>
-        <div className="w-60">
-          <div className="break-words px-2.5 py-1.5">
-            {user.name && <p className="font-semibold">{user.name}</p>}
-            <p className="text-muted">{user.email?.replace(/@andrew\.cmu\.edu$/u, "")}</p>
-          </div>
-          <MenuDivider />
-          {schedules && (
-            <>
-              {schedules}
-              <MenuDivider />
-            </>
+      {children}
+      <MenuItems to={to}>
+        <div className="w-64 text-14 leading-5 max-md:w-72">
+          {semesters.length > 1 && (
+            <MenuGroup>
+              {semesters.map(({ id, name }) => (
+                <MenuItem
+                  key={id}
+                  onClick={() => choose(id)}
+                  note={
+                    id === currentId && (
+                      <>
+                        <Icon name="check" className="text-ink" />
+                        <span className="sr-only">, selected</span>
+                      </>
+                    )
+                  }
+                >
+                  <span className={id === currentId ? "" : "text-muted"}>{name}</span>
+                </MenuItem>
+              ))}
+            </MenuGroup>
           )}
-          {!google.loading && <MenuItem onClick={google.open}>{google.label}</MenuItem>}
-          {hasEmail && <MenuItem onClick={() => setEmailOpen(true)}>Email</MenuItem>}
-          <MenuItem onClick={onHost}>Host an event</MenuItem>
-          {schedules ? (
-            <MenuItem href="/focus">Focus</MenuItem>
-          ) : (
-            <MenuItem href="/screen">Campus screen</MenuItem>
-          )}
-          {managed.map(({ label, href }) => (
-            <MenuItem key={href} href={href}>
-              <span className="truncate">{label}</span>
+          <MenuGroup title="Your week">
+            <MenuItem href="/week">Share your week</MenuItem>
+            <MenuItem onClick={google.open} note={google.isConnected && "Connected"}>
+              {google.label}
             </MenuItem>
-          ))}
-          <MenuItem onClick={() => setFeedbackOpen(true)}>Send feedback</MenuItem>
-          <MenuDivider />
-          {schedules && <ThemeChoice />}
-          <MenuItem onClick={() => void signOut()}>Sign out</MenuItem>
-          <MenuItem onClick={() => setIsDeleting(true)}>
-            <span className="text-muted">Delete account</span>
-          </MenuItem>
+            <MenuItem onClick={subscribe}>Apple, Outlook and others</MenuItem>
+          </MenuGroup>
+          {(managed.length > 0 || isAdmin) && (
+            <MenuGroup title="You manage">
+              {managed.map((host) => (
+                <MenuItem key={host.id} href={managePath(host)}>
+                  <HostMark {...host} size={20} />
+                  {shortName(host.name) === host.name && (
+                    <span className="truncate">{host.name}</span>
+                  )}
+                </MenuItem>
+              ))}
+              {isAdmin && <MenuItem href="/manager">Requests and feedback</MenuItem>}
+            </MenuGroup>
+          )}
+          <MenuGroup>
+            {hasEmail && <MenuItem onClick={() => setDialog("email")}>Email</MenuItem>}
+            <ThemeItem />
+            <MenuItem onClick={() => setDialog("feedback")}>Send feedback</MenuItem>
+          </MenuGroup>
+          <MenuGroup>
+            <MenuItem
+              onClick={() => void signOut()}
+              note={user.email?.replace(/@andrew\.cmu\.edu$/u, "")}
+            >
+              Sign out
+            </MenuItem>
+            <MenuItem onClick={() => setDialog("delete")}>
+              <span className="text-muted">Delete account</span>
+            </MenuItem>
+          </MenuGroup>
         </div>
       </MenuItems>
-      {emailOpen && <EmailSettings onClose={() => setEmailOpen(false)} />}
-      {isDeleting && (
-        <DeleteAccount hasGoogle={google.isConnected} onClose={() => setIsDeleting(false)} />
-      )}
-      {feedbackOpen && <FeedbackModal onClose={() => setFeedbackOpen(false)} />}
+      {dialog === "email" && <EmailSettings onClose={close} />}
+      {dialog === "feedback" && <FeedbackModal onClose={close} />}
+      {dialog === "delete" && <DeleteAccount hasGoogle={google.isConnected} onClose={close} />}
     </Menu>
   );
 }

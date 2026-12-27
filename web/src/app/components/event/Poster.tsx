@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { hostStyle } from "../../utils/orgColors";
 import { formatBlockHours, formatDay } from "../../utils/calendarUtils";
 import {
   paperOf,
@@ -18,6 +19,8 @@ type Props = {
   withTitle?: boolean;
   /** Fills its box, for the page of an event. */
   tall?: boolean;
+  /** Over it on a phone, on the same paper. */
+  above?: ReactNode;
   className?: string;
 };
 
@@ -27,24 +30,41 @@ export default function Poster({
   mark,
   withTitle = true,
   tall = false,
+  above,
   className = "",
 }: Props) {
   const { kind, paper, text, shape } = posterStyle(event);
   const height = tall ? 620 : 500;
   const Art = ART[kind];
   const { title, start, end, allDay, picture } = event;
+  // On a phone it keeps its shape, on paper that goes on around it.
+  const onPaper = (poster: ReactNode) =>
+    tall ? (
+      <span
+        className="host-full block overflow-hidden md:h-full"
+        style={{
+          ...hostStyle(picture ? paperOf(picture) : paper),
+          ...(!picture && { color: text }),
+        }}
+      >
+        {above}
+        {poster}
+      </span>
+    ) : (
+      poster
+    );
   if (picture) {
-    return (
+    return onPaper(
       <span
         aria-hidden
-        className={`poster ${tall ? "poster-tall" : ""} ${className}`}
+        className={`poster ${tall ? "poster-tall mx-auto" : ""} ${className}`}
         style={{ background: paperOf(picture) }}
       >
         <img src={pictureUrl(picture)} alt="" className="poster-picture" />
-      </span>
+      </span>,
     );
   }
-  const poster = (
+  return onPaper(
     <span
       aria-hidden
       className={`poster ${tall ? "poster-tall" : ""} ${className}`}
@@ -61,14 +81,6 @@ export default function Poster({
         {!allDay && <span className="block">{formatBlockHours(start, end)}</span>}
       </span>
       {mark && <span className="poster-mark">{mark}</span>}
-    </span>
-  );
-  // On a phone it keeps its shape, on paper that goes on beside it.
-  return tall ? (
-    <span className="block md:h-full" style={{ background: paper }}>
-      {poster}
-    </span>
-  ) : (
-    poster
+    </span>,
   );
 }

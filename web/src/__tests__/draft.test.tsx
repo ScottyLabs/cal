@@ -9,7 +9,6 @@ import { fetchSessions } from "../app/utils/api/calendar";
 import {
   askHost,
   createEvent,
-  deleteEvent,
   fetchEvent,
   savePicture,
   scanFlyer,
@@ -97,8 +96,22 @@ const field = (name: string) => screen.getByLabelText<HTMLInputElement>(name);
 const type = (name: string, value: string) => fireEvent.change(field(name), { target: { value } });
 const click = (name: string | RegExp) => fireEvent.click(screen.getByRole("button", { name }));
 const button = (name: RegExp) => screen.getAllByRole("button", { name });
-const toggle = (name: string | RegExp) => fireEvent.click(screen.getByRole("switch", { name }));
-const choose = (name: string) => fireEvent.click(screen.getByRole("radio", { name }));
+/** Opens the line about it, and the one that was open closes. */
+const openLine = (name: "When" | "Location" | "Who can come" | "Repeats" | "Description") => {
+  const isLine = (text: string) =>
+    text.startsWith(`${name}: `) ||
+    [name, `Add a ${name.toLowerCase()}`, name === "Repeats" && "Does not repeat"].includes(text);
+  fireEvent.click(screen.getByRole("button", { name: isLine }));
+};
+const write = (name: "Location" | "Description", value: string) => {
+  openLine(name);
+  type(name, value);
+};
+const pick = async (menu: RegExp, item: string | RegExp) => {
+  click(menu);
+  fireEvent.click(await screen.findByRole("menuitem", { name: item }));
+};
+const onlyWithLink = () => pick(/^Who can see it/, /^Only people with the link/);
 /** The line that says who can come. */
 const who = () => screen.getByRole("button", { name: /^Who can come/ });
 const created = () => vi.mocked(createEvent).mock.calls[0]![0];
@@ -194,7 +207,7 @@ describe("a new event", () => {
     expect(screen.getByTestId("block")).toHaveTextContent("New event Thu Jan 14 2027 18:00");
     type("Event name", "Dumpling night");
     expect(screen.getByTestId("block")).toHaveTextContent("Dumpling night");
-    type("Location", "Morewood kitchen");
+    write("Location", "Morewood kitchen");
     click("Publish");
 
     await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/events/7"));
@@ -218,7 +231,7 @@ describe("a new event", () => {
     process.env.TZ = "America/Boise";
     await open("Drag Thursday");
     expect(screen.getByTestId("block")).toHaveTextContent("Thu Jan 14 2027 18:00");
-    click(/^Thursday, January 14/);
+    openLine("When");
     expect(field("Start time")).toHaveValue("18:00");
     expect(screen.getByText("Pittsburgh time")).toBeInTheDocument();
   });
@@ -229,7 +242,9 @@ describe("a new event", () => {
     await act(async () => click("Drag Friday"));
     expect(field("Event name")).toHaveValue("Dumpling night");
     expect(screen.getByTestId("block")).toHaveTextContent("Dumpling night Fri Jan 15 2027 20:00");
-    expect(screen.getByRole("button", { name: "Friday, January 15, 8 - 9 PM" })).toBeVisible();
+    expect(
+      screen.getByRole("button", { name: "When: Friday, January 15, 8 - 9 PM" }),
+    ).toBeVisible();
   });
 
   it("is filled in from its poster", async () => {
@@ -242,9 +257,13 @@ describe("a new event", () => {
       await screen.findByText("Filled in from your poster. Check the details below."),
     ).toBeInTheDocument();
     expect(field("Event name")).toHaveValue("Origami Night");
-    expect(field("Location")).toHaveValue("DH 1212");
-    expect(screen.getByRole("button", { name: "Friday, January 22, 6:30 - 8 PM" })).toBeVisible();
-    expect(screen.getByText("Every Friday until Apr 30")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Location: DH 1212" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "When: Friday, January 22, 6:30 - 8 PM" }),
+    ).toBeVisible();
+    expect(
+      screen.getByRole("button", { name: "Repeats: Every Friday until Apr 30" }),
+    ).toBeInTheDocument();
   });
 
   it("keeps what the poster does not say, and names it", async () => {
@@ -257,13 +276,15 @@ describe("a new event", () => {
       location: "",
     });
     await open("Drag Thursday");
-    type("Location", "Morewood");
+    write("Location", "Morewood");
     await scan();
     expect(
       await screen.findByText("Couldn't find a time or location on the poster. Add it below."),
     ).toBeInTheDocument();
     expect(field("Location")).toHaveValue("Morewood");
-    expect(screen.getByRole("button", { name: "Friday, January 22, 6 - 7:30 PM" })).toBeVisible();
+    expect(
+      screen.getByRole("button", { name: "When: Friday, January 22, 6 - 7:30 PM" }),
+    ).toBeVisible();
   });
 
   it("is published with my own poster, also when it cannot be read", async () => {
@@ -334,7 +355,7 @@ describe("a new event", () => {
 
   it("leaves the calendar where it is while a year is typed", async () => {
     await open("Drag Thursday");
-    click(/^Thursday, January 14/);
+    openLine("When");
     type("Date", "0002-02-11");
     expect(screen.getByLabelText("Date")).toHaveValue("0002-02-11");
     type("Date", "2028-02-11");
@@ -359,12 +380,12 @@ describe("a new event", () => {
   it("is for a club I run, every week, with a sign-up", async () => {
     vi.mocked(getMyCategories).mockResolvedValue([meetings, social]);
     await open("Drag Thursday");
-    fireEvent.click(await screen.findByRole("button", { name: "ScottyLabs" }));
+    await screen.findByRole("button", { name: "Host: ScottyLabs" });
     type("Category", "6");
     type("Event name", "GBM");
-    toggle("Repeat weekly");
-    click(/^Who can come/);
-    choose("Sign up on CMU Cal");
+    click("Repeat weekly");
+    openLine("Who can come");
+    click("Sign up here");
     expect(screen.getByText(/You'll see guests' names and emails/)).toBeInTheDocument();
     click("Publish");
 
@@ -381,27 +402,25 @@ describe("a new event", () => {
     vi.mocked(getMyCategories).mockResolvedValue([meetings, social]);
     await open("Host for Social");
     expect(await screen.findByLabelText("Category")).toHaveDisplayValue("Social");
-    expect(screen.getByRole("button", { name: "You" })).toHaveAttribute("aria-pressed", "false");
+    expect(screen.getByRole("button", { name: "Host: ScottyLabs" })).toBeInTheDocument();
   });
 
   it("starts with the one club that the person runs, and keeps another choice", async () => {
     const course = { ...meetings, id: 7, org_id: "3", organization_name: "15-122 Imperative" };
     vi.mocked(getMyCategories).mockResolvedValue([meetings, course]);
     await open("Host");
-    const club = await screen.findByRole("button", { name: /ScottyLabs$/ });
-    expect(club).toHaveAttribute("aria-pressed", "true");
-
-    click("You");
+    await screen.findByRole("button", { name: "Host: ScottyLabs" });
+    await pick(/^Host:/, "You");
     click("Drag Friday");
-    expect(club).toHaveAttribute("aria-pressed", "false");
+    expect(screen.getByRole("button", { name: "Host: You" })).toBeInTheDocument();
   });
 
   it("does not guess between two clubs", async () => {
     const other = { ...meetings, id: 7, org_id: "3", organization_name: "Origami Club" };
     vi.mocked(getMyCategories).mockResolvedValue([meetings, other]);
     await open("Host");
-    await screen.findByRole("button", { name: /Origami Club$/ });
-    expect(screen.getByRole("button", { name: "You" })).toHaveAttribute("aria-pressed", "true");
+    click("Host: You");
+    expect(await screen.findByRole("menuitem", { name: /Origami Club$/ })).toBeInTheDocument();
   });
 
   it("is another one again, with the same poster, in the first week to come", async () => {
@@ -461,7 +480,7 @@ describe("a new event", () => {
   it("is with another host, who is asked once it is there", async () => {
     await open("Drag Thursday");
     type("Event name", "Gala");
-    click("Add co-host");
+    await pick(/^Host:/, "Add co-host");
     type("Club, course or Andrew ID", "kgb");
     fireEvent.click(await screen.findByRole("button", { name: /KGB$/ }));
     expect(askHost).not.toHaveBeenCalled();
@@ -472,10 +491,12 @@ describe("a new event", () => {
   it("goes past midnight", async () => {
     await open("Drag Thursday");
     type("Event name", "Movie night");
-    click("Thursday, January 14, 6 - 7:30 PM");
+    openLine("When");
     type("Start time", "22:00");
     type("End time", "01:00");
-    expect(screen.getByText("Thursday, January 14, 10 PM - 1 AM")).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "When: Thursday, January 14, 10 PM - 1 AM" }),
+    ).toBeInTheDocument();
     click("Publish");
     await waitFor(() => expect(createEvent).toHaveBeenCalled());
     expect(created()).toMatchObject({
@@ -486,9 +507,10 @@ describe("a new event", () => {
 
   it("says what is wrong next to each field, until it is put right", async () => {
     await open("Drag Thursday");
-    click("Thursday, January 14, 6 - 7:30 PM");
+    openLine("When");
     type("End time", "17:00");
-    type("Location", "x".repeat(201));
+    write("Location", "x".repeat(201));
+    expect(screen.queryByLabelText("End time")).not.toBeInTheDocument();
     click("Publish");
 
     expect(createEvent).not.toHaveBeenCalled();
@@ -500,11 +522,35 @@ describe("a new event", () => {
     expect(screen.queryByText("Enter an event name.")).not.toBeInTheDocument();
   });
 
+  it("has one line open at a time, which Enter and Escape close, with nothing lost", async () => {
+    await open("Drag Thursday");
+    type("Event name", "Dumplings");
+    openLine("Who can come");
+    click("Sign up here");
+    // A deadline that is not complete yet.
+    click("Deadline: None");
+    type("Deadline date", "");
+    type("Number of spots", "40");
+    act(() => field("Number of spots").focus());
+    expect(fireEvent.keyDown(field("Number of spots"), { key: "Enter" })).toBe(false);
+    expect(createEvent).not.toHaveBeenCalled();
+    expect(screen.queryByLabelText("Number of spots")).not.toBeInTheDocument();
+    expect(who()).toHaveFocus();
+
+    openLine("Location");
+    openLine("Who can come");
+    expect(screen.queryByLabelText("Location")).not.toBeInTheDocument();
+    expect(field("Deadline time")).toHaveValue("17:00");
+    fireEvent.keyDown(field("Number of spots"), { key: "Escape" });
+    expect(screen.queryByLabelText("Number of spots")).not.toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
   it("does not let a custom repeat leave out its own first date", async () => {
     await open("Drag Thursday");
     type("Event name", "GBM");
-    toggle("Repeat weekly");
-    click("Edit");
+    click("Repeat weekly");
+    openLine("Repeats");
     type("Repeats", "custom");
     click("Tuesday");
     click("Thursday");
@@ -600,17 +646,19 @@ describe("an event that is there", () => {
 
   it("moves the days that it is on", async () => {
     await edit({ recurrence_rule: onThursdays });
-    click(/^Thursday, January 14/);
+    openLine("When");
     type("Date", "2027-01-15");
-    expect(screen.getByText("Every Friday until Apr 30")).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Repeats: Every Friday until Apr 30" }),
+    ).toBeInTheDocument();
     await saveLater();
     expect(updated().repeats).toEqual({ ...weekly, by_day: ["FR"] });
   });
 
   it("keeps a meeting without an end going when its time changes", async () => {
     await edit({ recurrence_rule: { ...onThursdays, until: null } });
-    expect(screen.getByText("Every Thursday")).toBeInTheDocument();
-    click(/^Thursday, January 14/);
+    expect(screen.getByRole("button", { name: "Repeats: Every Thursday" })).toBeInTheDocument();
+    openLine("When");
     type("Start time", "19:00");
     await saveLater();
     expect(updated().repeats).toEqual({ ...weekly, until: null });
@@ -621,15 +669,12 @@ describe("an event that is there", () => {
     expect(
       screen.getByText(/comes from TartanConnect.*stop updating from TartanConnect/),
     ).toBeInTheDocument();
-    click("Delete event");
-    expect(
-      await screen.findByText(/Delete it there too, or it will come back/),
-    ).toBeInTheDocument();
   });
 
   it("stops repeating", async () => {
     await edit({ recurrence_rule: onThursdays });
-    toggle("Repeat weekly");
+    openLine("Repeats");
+    type("Repeats", "none");
     expect(screen.getByText("Later dates will be removed.")).toBeInTheDocument();
     await saveLater();
     expect(updated().repeats).toBeNull();
@@ -637,8 +682,8 @@ describe("an event that is there", () => {
 
   it("leaves alone a repeat it cannot show", async () => {
     await edit({ recurrence_rule: { ...weekly, frequency: "MONTHLY", by_day: ["1TH", "3TH"] } });
-    expect(screen.queryByRole("switch", { name: /every|repeats/i })).not.toBeInTheDocument();
-    click(/^Thursday, January 14/);
+    expect(screen.queryByRole("button", { name: /repeat/i })).not.toBeInTheDocument();
+    openLine("When");
     type("Start time", "19:00");
     await saveLater();
     expect(updated()).not.toHaveProperty("repeats");
@@ -647,26 +692,12 @@ describe("an event that is there", () => {
   it("does not get sign-ups once people go", async () => {
     vi.mocked(updateEvent).mockRejectedValue(refuse(409));
     await edit();
-    click(/^Who can come/);
-    choose("Sign up on CMU Cal");
+    openLine("Who can come");
+    click("Sign up here");
     click("Save");
     expect(await screen.findByRole("alert")).toHaveTextContent(
       /can't add sign-ups once people are going/,
     );
-  });
-
-  it("is deleted once I say so", async () => {
-    vi.mocked(deleteEvent).mockResolvedValue(undefined);
-    await edit();
-    click("Delete event");
-    const dialog = within(await screen.findByRole("dialog", { name: "Delete GBM?" }));
-    expect(dialog.getByText(/This can't be undone/)).toBeInTheDocument();
-    expect(dialog.queryByRole("textbox")).not.toBeInTheDocument();
-    fireEvent.click(dialog.getByRole("button", { name: "Delete event" }));
-    await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/"));
-    expect(deleteEvent).toHaveBeenCalledWith(1, {});
-    // The form around the dialog does not save what is gone.
-    expect(updateEvent).not.toHaveBeenCalled();
   });
 });
 
@@ -678,7 +709,7 @@ describe("one date of a series", () => {
     (await dialog("Save changes?"))
       .getAllByRole("radio")
       .map((one) => one.closest("label")!.textContent);
-  const write = (message: string) =>
+  const say = (message: string) =>
     fireEvent.change(screen.getByRole("textbox", { name: /message/i }), {
       target: { value: message },
     });
@@ -686,7 +717,7 @@ describe("one date of a series", () => {
   it("is what the form is about, and says so", async () => {
     await edit({ recurrence_rule: onThursdays });
     expect(fetchEvent).toHaveBeenCalledWith(1, "2027-01-14");
-    expect(screen.getByText("You're editing Thursday, January 14.")).toBeInTheDocument();
+    expect(screen.getByText("You're editing this date")).toBeInTheDocument();
     cleanup();
     await edit();
     expect(screen.queryByText(/You're editing/)).not.toBeInTheDocument();
@@ -694,7 +725,7 @@ describe("one date of a series", () => {
 
   it("changes alone, with a message to those who go", async () => {
     await edit({ recurrence_rule: onThursdays, ...told });
-    click(/^Thursday, January 14/);
+    openLine("When");
     type("Start time", "20:00");
     click("Save");
     expect(await choices()).toEqual([
@@ -703,7 +734,7 @@ describe("one date of a series", () => {
     ]);
     expect(updateEvent).not.toHaveBeenCalled();
     expect(screen.getByLabelText("40 people will be notified. Add a message:")).toBeInTheDocument();
-    write("The kitchen opens later. ");
+    say("The kitchen opens later. ");
     await saveFor(/^Only Thursday/);
     await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/events/1?day=2027-01-14"));
     expect(updated()).toEqual({
@@ -718,7 +749,7 @@ describe("one date of a series", () => {
     vi.mocked(updateEvent).mockResolvedValue({ ...gbm, id: 8 });
     await edit({ recurrence_rule: onThursdays });
     type("Event name", "Hackathon");
-    type("Location", "Rangos");
+    write("Location", "Rangos");
     click("Save");
     expect(await choices()).toEqual([
       "Only Thursday, January 14Rangos instead of DH 1212, Renamed to Hackathon",
@@ -733,7 +764,7 @@ describe("one date of a series", () => {
 
   it("says how many hear of the choice", async () => {
     await edit({ recurrence_rule: onThursdays, tells: { date: 1, later: 12 } });
-    type("Location", "Rangos");
+    write("Location", "Rangos");
     click("Save");
     await choices();
     expect(screen.getByLabelText("1 person will be notified. Add a message:")).toBeInTheDocument();
@@ -743,7 +774,7 @@ describe("one date of a series", () => {
 
   it("does not ask for a message when nobody hears of the change", async () => {
     await edit({ recurrence_rule: onThursdays, ...told });
-    type("Description", "Bring a friend");
+    write("Description", "Bring a friend");
     click("Save");
     expect((await choices())[0]).toBe("Only Thursday, January 14New description");
     expect(screen.queryByRole("textbox", { name: /message/i })).not.toBeInTheDocument();
@@ -751,9 +782,9 @@ describe("one date of a series", () => {
 
   it("cannot have a repeat or sign-up of its own", async () => {
     await edit({ recurrence_rule: onThursdays });
-    type("Location", "Rangos");
-    click(/^Who can come/);
-    toggle(/^Only people with the link/);
+    write("Location", "Rangos");
+    openLine("Who can come");
+    await onlyWithLink();
     click("Save");
     await choices();
     expect(screen.getByRole("radio", { name: /^Only Thursday/ })).toBeDisabled();
@@ -765,7 +796,7 @@ describe("one date of a series", () => {
   it("keeps the form when I change my mind, or when it fails", async () => {
     vi.mocked(updateEvent).mockRejectedValue(refuse(409, "The event is already on that day"));
     await edit({ recurrence_rule: onThursdays });
-    type("Location", "Rangos");
+    write("Location", "Rangos");
     click("Save");
     fireEvent.click((await dialog("Save changes?")).getByRole("button", { name: "Cancel" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
@@ -778,12 +809,12 @@ describe("one date of a series", () => {
 
   it("is asked about for an event with one date only when people hear of it", async () => {
     await edit(told);
-    click(/^Thursday, January 14/);
+    openLine("When");
     type("Date", "2027-01-15");
     click("Save");
     const shown = await dialog("Save changes?");
     expect(shown.getByText("Fri, Jan 15 instead of Thu, Jan 14")).toBeInTheDocument();
-    write("Sorry");
+    say("Sorry");
     fireEvent.click(shown.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(updateEvent).toHaveBeenCalled());
     expect(updated()).toMatchObject({ message: "Sorry" });
@@ -791,7 +822,7 @@ describe("one date of a series", () => {
   });
 
   it.each<[string, Partial<EventType>, () => void]>([
-    ["nobody goes", {}, () => type("Location", "Rangos")],
+    ["nobody goes", {}, () => write("Location", "Rangos")],
     ["it only has another name", told, () => type("Event name", "Hackathon")],
   ])("is not asked about when %s", async (_, more, change) => {
     await edit(more);
@@ -799,29 +830,6 @@ describe("one date of a series", () => {
     click("Save");
     await waitFor(() => expect(updateEvent).toHaveBeenCalled());
     expect(updated()).not.toHaveProperty("message");
-  });
-
-  it("is canceled, and those who go are told", async () => {
-    vi.mocked(deleteEvent).mockResolvedValue(undefined);
-    const tells = { date: 0, later: 12 };
-    await edit({ recurrence_rule: onThursdays, tells, guest_list: true });
-    click("Cancel event");
-    // Nobody goes to this one.
-    const shown = await dialog("Delete GBM?");
-    expect(shown.getByRole("radio", { name: "Only Thursday, January 14" })).toBeChecked();
-    expect(shown.getByText(/This can't be undone/)).toBeInTheDocument();
-
-    choose("This and all later dates");
-    const canceling = await dialog("Cancel GBM?");
-    expect(
-      canceling.getByText(
-        "12 people are signed up. They'll be notified and see it as canceled on their calendar.",
-      ),
-    ).toBeInTheDocument();
-    write("No food");
-    fireEvent.click(canceling.getByRole("button", { name: "Cancel event" }));
-    await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/"));
-    expect(deleteEvent).toHaveBeenCalledWith(1, { dates: LATER, message: "No food" });
   });
 });
 
@@ -837,32 +845,29 @@ describe("who can come", () => {
 
   it("is one line, closed, that says what is set", async () => {
     await open("Drag Thursday");
-    expect(who()).toHaveTextContent("No sign-up needed");
+    expect(who()).toHaveTextContent("Anyone can come");
     expect(who()).toHaveAttribute("aria-expanded", "false");
-    expect(screen.queryByRole("radio")).not.toBeInTheDocument();
-    expect(screen.queryByText(/guest list/i)).not.toBeInTheDocument();
 
-    click(/^Who can come/);
-    expect(screen.getByRole("radio", { name: "No sign-up needed" })).toBeChecked();
-    choose("Sign up on CMU Cal");
+    openLine("Who can come");
+    click("Sign up here");
     expect(who()).toHaveTextContent(/^Sign-up required$/);
     type("Number of spots", "1");
     expect(who()).toHaveTextContent(/^Sign-up required, 1 spot$/);
     type("Number of spots", "40");
     expect(who()).toHaveTextContent(/^Sign-up required, 40 spots$/);
-    toggle(/^Only people with the link/);
+    await onlyWithLink();
     expect(who()).toHaveTextContent(/^Sign-up required, 40 spots, link only$/);
-    choose("Sign up on another site");
+    click("Sign up on another site");
     expect(who()).toHaveTextContent(/^Sign up on another site, link only$/);
   });
 
   it("can be a number of spots until a deadline", async () => {
     await open("Drag Thursday");
     type("Event name", "Dumplings");
-    click(/^Who can come/);
-    choose("Sign up on CMU Cal");
+    openLine("Who can come");
+    click("Sign up here");
     type("Number of spots", "40");
-    click("Add a deadline");
+    click("Deadline: None");
     // The day before at 5 PM, unless that has passed.
     expect(field("Deadline date")).toHaveValue("2027-01-13");
     expect(field("Deadline time")).toHaveValue("17:00");
@@ -874,9 +879,9 @@ describe("who can come", () => {
   it("closes when it starts, if the day before is over", async () => {
     vi.setSystemTime(at(13, 18));
     await open("Drag Thursday");
-    click(/^Who can come/);
-    choose("Sign up on CMU Cal");
-    click("Add a deadline");
+    openLine("Who can come");
+    click("Sign up here");
+    click("Deadline: None");
     expect(field("Deadline date")).toHaveValue("2027-01-14");
     expect(field("Deadline time")).toHaveValue("18:00");
     click("Remove deadline");
@@ -887,9 +892,11 @@ describe("who can come", () => {
     await open("Drag Thursday");
     type("Event name", "Dumplings");
     expect(screen.getByText("Anyone can see this event and your name.")).toBeInTheDocument();
-    click(/^Who can come/);
-    toggle(/^Only people with the link/);
-    expect(screen.getByText(/^Anyone with the link can see/)).toBeInTheDocument();
+    openLine("Who can come");
+    await onlyWithLink();
+    expect(
+      screen.getByText(/^Only people with the link can see this event and/),
+    ).toBeInTheDocument();
     click("Publish");
     await waitFor(() => expect(createEvent).toHaveBeenCalled());
     expect(created()).toMatchObject({ guest_list: false, is_listed: false });
@@ -898,8 +905,8 @@ describe("who can come", () => {
   it("can sign up on another site, also without https", async () => {
     await open("Drag Thursday");
     type("Event name", "Dumplings");
-    click(/^Who can come/);
-    choose("Sign up on another site");
+    openLine("Who can come");
+    click("Sign up on another site");
     type("Link to sign up", " forms.gle/abc ");
     click("Publish");
     await waitFor(() => expect(createEvent).toHaveBeenCalled());
@@ -914,12 +921,12 @@ describe("who can come", () => {
   it.each(["0", "4.5"])("does not take %s spots", async (spots) => {
     await open("Drag Thursday");
     type("Event name", "Dumplings");
-    click(/^Who can come/);
-    choose("Sign up on CMU Cal");
+    openLine("Who can come");
+    click("Sign up here");
     type("Number of spots", spots);
     expect(screen.queryByText(/Enter a number/)).not.toBeInTheDocument();
     // It opens to say what is wrong.
-    click(/^Who can come/);
+    openLine("Who can come");
     click("Publish");
     expect(field("Number of spots")).toHaveFocus();
     expect(field("Number of spots")).toHaveAccessibleDescription("Enter a number from 1 to 2000.");
@@ -931,13 +938,13 @@ describe("who can come", () => {
   it.each(["javascript:alert(1)", "forms"])("does not take %j as a link", async (link) => {
     await open("Drag Thursday");
     type("Event name", "Dumplings");
-    click(/^Who can come/);
-    choose("Sign up on another site");
+    openLine("Who can come");
+    click("Sign up on another site");
     type("Link to sign up", link);
     click("Publish");
     expect(field("Link to sign up")).toHaveAccessibleDescription("Enter a link to sign up.");
     // What is not chosen is not checked.
-    choose("No sign-up needed");
+    click("Anyone can come");
     click("Publish");
     await waitFor(() => expect(createEvent).toHaveBeenCalled());
     expect(created().signup_url).toBeNull();
@@ -950,9 +957,9 @@ describe("who can come", () => {
   ])("does not take the deadline %j", async (day, message) => {
     await open("Drag Thursday");
     type("Event name", "Dumplings");
-    click(/^Who can come/);
-    choose("Sign up on CMU Cal");
-    click("Add a deadline");
+    openLine("Who can come");
+    click("Sign up here");
+    click("Deadline: None");
     type("Deadline date", day);
     expect(field("Deadline date")).toHaveValue(day);
     expect(field("Deadline time")).toHaveValue("17:00");
@@ -963,8 +970,8 @@ describe("who can come", () => {
 
   it("says the deadline of a weekly event as days before each date", async () => {
     await edit({ ...signUp, recurrence_rule: onThursdays });
-    click(/^Who can come/);
-    click("1 day before each date, 5 PM");
+    openLine("Who can come");
+    expect(field("Days before each date")).toHaveValue("1");
     type("Days before each date", "");
     expect(field("Days before each date")).toHaveValue("");
     type("Days before each date", "3");
@@ -981,13 +988,14 @@ describe("who can come", () => {
   it("moves the deadline along with the event", async () => {
     await edit(signUp);
     expect(who()).toHaveTextContent("Sign-up required, 40 spots");
-    click(/^Thursday, January 14/);
+    openLine("When");
     // While a date is typed it is empty.
     type("Date", "");
     type("Date", "2027-01-16");
     type("Start time", "20:00");
-    click(/^Who can come/);
-    expect(screen.getByRole("button", { name: "Fri, Jan 15, 7 PM" })).toBeInTheDocument();
+    openLine("Who can come");
+    expect(field("Deadline date")).toHaveValue("2027-01-15");
+    expect(field("Deadline time")).toHaveValue("19:00");
     click("Save");
     await waitFor(() => expect(updateEvent).toHaveBeenCalled());
     expect(updated()).toMatchObject({
@@ -999,7 +1007,7 @@ describe("who can come", () => {
 
   it("keeps the same hour when the clocks change in between", async () => {
     await edit(signUp);
-    click(/^Thursday, January 14/);
+    openLine("When");
     // Summer time starts on that day, after 5 PM on the day before.
     type("Date", "2027-03-14");
     click("Save");
@@ -1009,7 +1017,7 @@ describe("who can come", () => {
 
   it("keeps the deadline when the event becomes all day", async () => {
     await edit(signUp);
-    click(/^Thursday, January 14/);
+    openLine("When");
     click("All day");
     click("Save");
     await waitFor(() => expect(updateEvent).toHaveBeenCalled());
@@ -1019,9 +1027,9 @@ describe("who can come", () => {
 
   it("ends sign-ups together with their spots and deadline, and says what is lost", async () => {
     await edit({ ...signUp, spots: null, signup_closes: null });
-    click(/^Who can come/);
+    openLine("Who can come");
     expect(screen.queryByText(/lose the guest list/)).not.toBeInTheDocument();
-    choose("No sign-up needed");
+    click("Anyone can come");
     expect(
       screen.getByText(/no longer see who signed up. You can't turn sign-ups back on/),
     ).toBeInTheDocument();
@@ -1034,9 +1042,9 @@ describe("who can come", () => {
   it("goes from another site to here", async () => {
     await edit({ signup_url: "https://forms.gle/abc" });
     expect(who()).toHaveTextContent("Sign up on another site");
-    click(/^Who can come/);
+    openLine("Who can come");
     expect(field("Link to sign up")).toHaveValue("https://forms.gle/abc");
-    choose("Sign up on CMU Cal");
+    click("Sign up here");
     click("Save");
     await waitFor(() => expect(updateEvent).toHaveBeenCalled());
     expect(updated()).toEqual({ guest_list: true, signup_url: null });
@@ -1047,7 +1055,8 @@ it("can ask people when they are free, in place of a time", async () => {
   vi.mocked(createPlan).mockResolvedValue({ token: "abc" });
   await open("Host");
   type("Event name", "15-440 project");
-  click("Find a time");
+  openLine("When");
+  click("Find a time with others");
   expect(screen.getByTestId("block")).toBeEmptyDOMElement();
   type("First day", "2027-01-19");
   type("Last day", "2027-02-19");
@@ -1086,6 +1095,7 @@ describe("when followers are free", () => {
     await open("Host for Social");
     expect(await screen.findByText("About 38 of 50 followers are free")).toBeInTheDocument();
     expect(getFreeTimes).toHaveBeenCalledWith(2, "2027-01-10", 60);
+    openLine("When");
     expect(button(/, 6 PM, 38 free$/)).toHaveLength(3);
 
     click("Thu, Jan 14, 6 PM, 38 free");

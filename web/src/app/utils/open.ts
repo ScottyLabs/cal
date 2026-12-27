@@ -20,6 +20,8 @@ export type Open =
     }
   /** From the person's own Google Calendar. */
   | { kind: "own"; id: number }
+  /** The day in view with what changed, where that is not always beside the page. */
+  | { kind: "day" }
   /** Free time on a day, in minutes from midnight. */
   | { kind: "free"; day: string; start: number; end: number }
   /** The event being written. */
@@ -49,8 +51,9 @@ export function toParam(open: Open): string {
       return `event-${linkIdOf(open)}${open.day ? `.${open.day}` : ""}`;
     case "free":
       return `free-${open.day}.${open.start}.${open.end}`;
+    case "day":
     case "draft":
-      return "draft";
+      return open.kind;
     case "club":
     case "manage":
     case "own":
@@ -60,7 +63,7 @@ export function toParam(open: Open): string {
 
 export function fromParam(param: string | null): Open | null {
   if (!param) return null;
-  if (param === "draft") return { kind: "draft" };
+  if (param === "draft" || param === "day") return { kind: param };
   const course = COURSE.exec(param);
   if (course) {
     const [, number, event, day] = course;
@@ -112,7 +115,7 @@ export const isScreenPath = (pathname: string) =>
 export const isWidePath = (pathname: string) =>
   isHostOrEventPath(pathname) || /^\/(manager|week|privacy)\b/.test(pathname);
 
-/** The map of what is on. What is on is listed beside it, in place of the day. */
+/** Events as a map. */
 export const isMapView = (pathname: string, params: URLSearchParams) =>
   pathname === "/events" && params.get("view") === "map";
 

@@ -22,7 +22,7 @@ from app.models.models import (
 )
 from app.models.series import group_series
 from app.models.suggestions import is_for_everyone
-from app.services.updates import tell_taken_down
+from app.services.updates import lines_move, tell_taken_down
 from app.utils.auth import (
     ORG_ROLES,
     can_manage_org,
@@ -90,7 +90,8 @@ def delete_organization(org_id: int):
     events = db.scalars(select(Event.id).where(Event.org_id == org_id))
     canceled = remember_canceled(db, events)
     # The database deletes everything in the org; the session would try to null its keys instead.
-    db.query(Organization).filter_by(id=org_id).delete()
+    with lines_move(db, held_by([org_id]), me()):
+        db.query(Organization).filter_by(id=org_id).delete()
     # The next import adds its events again. Site admins mostly clean up, while its own people mean it.
     if not comes_back:
         tell_taken_down(db, canceled, me(), is_sure=not is_site_admin())
@@ -101,7 +102,7 @@ def delete_organization(org_id: int):
 @orgs_bp.get("/organizations/<int:org_id>/summary")
 @public
 def get_summary(org_id: int):
-    """What an org is and what is coming up, or what it held last when nothing is. Its own people get both, with events that are only for people with the link, and how many go to each."""
+    """What an org is and what is coming up beside its classes, or what it held last when nothing is. Its own people get both, with events that are only for people with the link, and how many go to each."""
     db = g.db
     org = find_org(db, org_id)
     standing = host_standing(
@@ -115,6 +116,7 @@ def get_summary(org_id: int):
         held_by([org_id]),
         listed_for(current_user()),
         Event.is_switched_on,
+        ~Event.is_class,
         first=now - RECENT,
     )
     if org.type == "PERSON" and not admin and not dates:

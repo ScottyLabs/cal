@@ -1,6 +1,5 @@
 import { useMemo, useState } from "react";
 import { useSchedule } from "~/context/ScheduleContext";
-import AddClub from "@components/AddClub";
 import ListSection from "@components/list/ListSection";
 import LongList from "@components/list/LongList";
 import { Empty } from "@components/ui/States";
@@ -64,20 +63,19 @@ export default function ClubList({ clubs, term, kind, view }: Props) {
         </ListSection>
       )}
       {others.length > 0 && (
-        <ListSection title={meeting.length > 0 ? "More clubs" : "Clubs"}>
+        <ListSection title={meeting.length > 0 ? "More clubs" : "Clubs"} className="pb-10">
           <LongList view={view} items={others}>
             {row}
           </LongList>
         </ListSection>
       )}
-      <ListSection className="pb-10 pt-3 max-md:pb-[30px]">
-        {meeting.length + others.length === 0 && (
+      {meeting.length + others.length === 0 && (
+        <ListSection className="pt-3">
           <Empty>
             {term.trim() ? `No clubs match "${term.trim()}"` : "No clubs in this category"}
           </Empty>
-        )}
-        <AddClub term={term.trim()} />
-      </ListSection>
+        </ListSection>
+      )}
     </>
   );
 }

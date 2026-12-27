@@ -1,7 +1,7 @@
 "use client";
 
 import { type ReactNode, useEffect, useRef } from "react";
-import { useOpen } from "../../hooks/useOpen";
+import { openedFrom, useOpen } from "../../hooks/useOpen";
 import Button from "../ui/Button";
 import Icon from "../ui/Icon";
 
@@ -11,19 +11,16 @@ type Props = { label: string; children: ReactNode };
 export default function Panel({ label, children }: Props) {
   const { close } = useOpen();
   const panel = useRef<HTMLElement>(null);
-
-  const openedFrom = useRef<HTMLElement | null>(null);
+  const head = useRef<HTMLDivElement>(null);
 
   // The keyboard goes where the eye goes, and back when it closes.
   useEffect(() => {
-    const active = document.activeElement as HTMLElement | null;
     // Something to write in has it already.
-    if (!panel.current?.contains(active)) {
-      openedFrom.current = active;
+    if (!panel.current?.contains(document.activeElement)) {
       panel.current?.focus({ preventScroll: true });
     }
     return () => {
-      const opener = openedFrom.current;
+      const opener = openedFrom();
       // Someone who has gone on to something else stays there.
       const isLost = !document.activeElement || document.activeElement === document.body;
       if (!isLost || !opener) return;
@@ -59,12 +56,23 @@ export default function Panel({ label, children }: Props) {
       tabIndex={-1}
       aria-label={label}
       className="relative h-full focus-visible:ring-0 focus-visible:ring-offset-0"
+      onScrollCapture={(e) => {
+        const { clientWidth, scrollTop } = e.target as HTMLElement;
+        // Lists and fields in it scroll too.
+        if (clientWidth < e.currentTarget.clientWidth) return;
+        head.current!.style.height = `${scrollTop}px`;
+      }}
     >
+      {/* What scrolls ends below the button, and does not go on beside it. */}
+      <div
+        ref={head}
+        className="absolute inset-x-0 top-0 z-20 max-h-[46px] bg-surface max-md:max-h-[54px]"
+      />
       <Button
         variant="faint"
         size="icon"
         aria-label="Close"
-        className="absolute right-2 top-2.5 z-10 bg-surface"
+        className="absolute right-2 top-2.5 z-20"
         onClick={close}
       >
         <Icon name="close" />

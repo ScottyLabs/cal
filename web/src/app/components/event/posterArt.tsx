@@ -94,6 +94,9 @@ function DateArt({ event, height, shape }: ArtProps) {
   );
 }
 
+/** Wider than a poster, for a phone, where it goes on beside it. */
+const SEA = 2 * W;
+
 /** The sky over the water at that hour: the sun on its way, or the moon. */
 function SkyArt({ event, height, text, shape, paper }: ArtProps) {
   const hour = hoursOf(event.start);
@@ -108,18 +111,18 @@ function SkyArt({ event, height, text, shape, paper }: ArtProps) {
     <>
       <circle cx={x} cy={y} r={radius} fill={shape} />
       {isNight && <circle cx={x - 32} cy={y - 14} r={radius - 4} fill={paper} />}
-      <rect y={water} width={W} height={height - water} fill={paper} />
+      <rect y={water} width={SEA} height={height - water} fill={paper} />
       {Array.from({ length: 8 }, (_, i) => (
         <rect
           key={i}
           y={water + i * i * 2.3 + i * 4}
-          width={W}
+          width={SEA}
           height={1.5 + i * 0.35}
           fill={text}
           opacity={0.9 - i * 0.09}
         />
       ))}
-      <rect y={height * 0.835} width={W} height={height * 0.165} fill={paper} />
+      <rect y={height * 0.835} width={SEA} height={height * 0.165} fill={paper} />
     </>
   );
 }

@@ -106,6 +106,10 @@ export default function ClassMeeting({
   // Also on the way back to their own section, from one that is only for this week.
   const isSwap = !going && !!own && (!every || !own.every);
   const times = otherTimes(session, sessions);
+  // The nearest that fit, in the order of the week.
+  const shown = times
+    .slice(0, isAll ? undefined : SHOWN)
+    .sort((a, b) => a.sessions[0]!.start.localeCompare(b.sessions[0]!.start));
   /** Goes there in place of `from`, and shows it. */
   const switchTo = (to: Session, from?: Session) => {
     hasSwitched.current = to !== session;
@@ -193,25 +197,23 @@ export default function ClassMeeting({
       {hasChosen && times.length > 0 && (
         <Part title="Other sections this week">
           <ul className="space-y-[3px]">
-            {times
-              .slice(0, isAll ? undefined : SHOWN)
-              .map(({ sessions: group, overlap: clash }, i) => (
-                <SessionRow
-                  key={keyOf(group[0]!)}
-                  sessions={group}
-                  when={
-                    <DateMark
-                      date={startOf(group[0]!)}
-                      above={times[i - 1] && startOf(times[i - 1]!.sessions[0]!)}
-                    />
-                  }
-                  title={formatBlockHours(startOf(group[0]!), endOf(group[0]!))}
-                  overlap={clash}
-                  onGo={() => switchTo(group[0]!, going ? session : own)}
-                >
-                  {choicesOf(group, sectionName)}
-                </SessionRow>
-              ))}
+            {shown.map(({ sessions: group, overlap: clash }, i) => (
+              <SessionRow
+                key={keyOf(group[0]!)}
+                sessions={group}
+                when={
+                  <DateMark
+                    date={startOf(group[0]!)}
+                    above={shown[i - 1] && startOf(shown[i - 1]!.sessions[0]!)}
+                  />
+                }
+                title={formatBlockHours(startOf(group[0]!), endOf(group[0]!))}
+                overlap={clash}
+                onGo={() => switchTo(group[0]!, going ? session : own)}
+              >
+                {choicesOf(group, sectionName)}
+              </SessionRow>
+            ))}
           </ul>
           {!isAll && <More count={times.length - SHOWN} onClick={() => setIsAll(true)} />}
         </Part>

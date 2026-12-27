@@ -1,4 +1,4 @@
-import { formatDay, formatStart } from "../../utils/calendarUtils";
+import { formatDay, formatMonthDay, formatStart } from "../../utils/calendarUtils";
 import { campusNow } from "../../utils/clock";
 import { endOf, saidYes, type Session } from "../../utils/session";
 import type { EventPage } from "../../utils/types";
@@ -32,23 +32,26 @@ function Count({ page, session }: { page: EventPage; session: Session }) {
   );
 }
 
-/** How many people come, until when they can sign up, and whether anyone can find it. */
+/** How many people come, until when they can sign up, and whether anyone can find it. Its hosts have the guest list, which counts them. Site admins do not see that. */
 export default function Coming({ page, session }: { page: EventPage; session: Session }) {
   const isOver = endOf(session) < campusNow();
-  // Its hosts have the guest list, which counts them. Site admins do not see that.
   const hasList = page.guest_list && !!page.you?.hosting;
   const isCounted = !isOver && !hasList && (page.spots !== null || !!countOf(page, session));
   const deadline = deadlineOf(page);
   const isUnlisted = page.can_edit && !page.is_listed;
-  const isAsked = !isOver && !hasList && !saidYes(session) && deadline && !deadline.isPast;
-  if (!isCounted && !isAsked && !isUnlisted) return null;
+  const isAsked = !isOver && (hasList || !saidYes(session)) && deadline && !deadline.isPast;
+  if (!isCounted && !isAsked && !isUnlisted && !hasList) return null;
   return (
-    <Fact icon="people">
+    <Fact icon="people" title={hasList && "Sign-up required"}>
       {isCounted && <Count page={page} session={session} />}
       {isAsked && (
         <span className="block">
-          Sign up by {formatDay(deadline.closes)}, {formatStart(deadline.closes)}
+          {hasList ? "Until" : "Sign up by"} {formatDay(deadline.closes)},{" "}
+          {formatStart(deadline.closes)}
         </span>
+      )}
+      {hasList && deadline?.isPast && (
+        <span className="block">Sign-ups closed {formatMonthDay(deadline.closes)}</span>
       )}
       {isUnlisted && <span className="block">Only people with the link can see this</span>}
     </Fact>

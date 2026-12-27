@@ -95,7 +95,7 @@ export default function Answer({ token, plan, onDone, reload }: Props) {
       </div>
       {/* Someone new adds their courses first, beside the page. */}
       <aside className={`plan-aside ${isSettingUp ? "md:hidden" : ""}`}>
-        <h2 className="title max-md:hidden">When are you free?</h2>
+        <h2 className="heading max-md:hidden">When are you free?</h2>
         <p className="mt-2 text-muted max-md:hidden">
           {filledIn}Drag over {other}times you can't make.
         </p>

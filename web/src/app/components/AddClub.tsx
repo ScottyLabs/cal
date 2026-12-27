@@ -2,31 +2,37 @@
 
 import { useState } from "react";
 import { useAuth } from "~/context/AuthContext";
+import { useToast } from "~/context/ToastContext";
 import ClaimDialog from "./ClaimDialog";
-import { textLink } from "./ui/links";
+import Button from "./ui/Button";
+import Icon from "./ui/Icon";
 
-/** The end of a search for clubs. `term` is what the person looked for. */
+/** Beside the search for clubs. `term` is what the person looked for. */
 export default function AddClub({ term }: { term?: string }) {
   const { isSignedIn } = useAuth();
+  const toast = useToast();
   const [isAdding, setIsAdding] = useState(false);
-  const [added, setAdded] = useState("");
 
   if (!isSignedIn) return null;
   return (
-    <div className="py-3 text-muted">
-      {added ? (
-        <p role="status">Request sent. We'll review {added} soon.</p>
-      ) : (
-        <p>
-          {"Can't find your club? "}
-          <button type="button" className={textLink} onClick={() => setIsAdding(true)}>
-            Add a club
-          </button>
-        </p>
-      )}
+    <>
+      <Button
+        variant="quiet"
+        size="sm"
+        aria-label="Add a club"
+        className="max-md:w-10 max-md:px-0"
+        onClick={() => setIsAdding(true)}
+      >
+        <span className="max-md:hidden">Add a club</span>
+        <Icon name="plus" size={19} className="md:hidden" />
+      </Button>
       {isAdding && (
-        <ClaimDialog suggestion={term} onSent={setAdded} onClose={() => setIsAdding(false)} />
+        <ClaimDialog
+          suggestion={term}
+          onSent={(name) => toast({ message: `Request sent. We'll review ${name} soon.` })}
+          onClose={() => setIsAdding(false)}
+        />
       )}
-    </div>
+    </>
   );
 }

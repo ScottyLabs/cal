@@ -83,10 +83,21 @@ class OtherSemester(ICalFetchError):
         )
 
 
+class Doubtful(ICalFetchError):
+    """The AI found much less than the last time. `page` is what to pass as `known` for the next reading, which decides."""
+
+    def __init__(self, page: dict):
+        self.page = page
+        super().__init__(
+            "Most of the office hours on this page are gone. We'll check again in a few hours."
+        )
+
+
 def read(
     html: str, known: dict | None = None, is_checked: bool = True
 ) -> tuple[Feed, dict]:
-    """The office hours, and what to pass as `known` the next time. Unless a person has checked them, the page has to say that they are of this semester."""
+    """The office hours, and what to pass as `known` the next time. Unless a person has checked them, the page has to say that they are of this semester. When it does not say it, they are only of the one in which they were checked."""
+    before = known or {}
     text, calendars = _simplify(html)
     version = hashlib.sha256(f"{text}\n{calendars}".encode()).hexdigest()
     if not known or known.get("version") != version:
@@ -106,6 +117,16 @@ def read(
     if semester and not _is_same_term(semester, term):
         raise OtherSemester(semester)
     entries = _written(answer.get("office_hours"), term)
+    if before:
+        last = _written(before["answer"].get("office_hours"), term)
+        last_term = before.get("term", term)
+        if not semester and term != last_term and entries and _same(entries, last):
+            raise ICalFetchError(
+                f"This page hasn't changed since {last_term}. If its office hours are still right, link it again."
+            )
+        is_less = term == last_term and 2 * len(entries) < len(last)
+        if is_less and before.get("doubted") != version:
+            raise Doubtful({**before, "doubted": version})
     lines = tuple(_line(entry) for entry in entries)
     for number in dict.fromkeys(_list(answer.get("calendars"))):
         if isinstance(number, int) and 0 < number <= len(calendars):
@@ -114,7 +135,17 @@ def read(
         raise ICalFetchError(
             "Couldn't find office hours on this page. If they're on another page, link that one."
         )
+    known = {"version": version, "answer": answer, "term": term}
     return Feed(f"{TITLE}, {term}", entries, set(), set(), lines), known
+
+
+def _same(some: list[Entry], others: list[Entry]) -> bool:
+    """Whether they are at the same times. The AI can write a place in another way."""
+    times, other_times = (
+        {(entry.repeats, entry.fields["end_datetime"]) for entry in entries}
+        for entries in (some, others)
+    )
+    return times == other_times
 
 
 def _list(value) -> list:

@@ -4,25 +4,25 @@ import { useEffect, type ReactNode } from "react";
 import { notFound } from "next/navigation";
 import { useAuth } from "~/context/AuthContext";
 import { useCalendar, useOpenHost, useSessions } from "~/context/CalendarContext";
-import { useDraft } from "~/context/DraftContext";
 import { useSchedule } from "~/context/ScheduleContext";
 import { useIsMobile } from "../../hooks/useIsMobile";
 import { useResource } from "../../hooks/useResource";
 import { useToday } from "../../hooks/useNow";
 import { useShowClasses } from "../../hooks/useShowClasses";
-import { getCourse } from "../../utils/api/organizations";
+import { getCourse, getOrgSummary } from "../../utils/api/organizations";
 import { campusNow } from "../../utils/clock";
 import { addDays, dayKey, startOfWeek } from "../../utils/days";
 import { semesterName } from "../../utils/sections";
 import type { CourseSummary } from "../../utils/types";
 import FollowButton from "../FollowButton";
 import HostStatus from "../HostStatus";
-import Button from "../ui/Button";
 import { Empty, LoadError, Skeleton } from "../ui/States";
 import { CourseAbout } from "./About";
 import ClassMeeting from "./ClassMeeting";
-import ComingHelp from "./ComingHelp";
+import ComingHelp, { isCourseEvent } from "./ComingHelp";
+import ComingUp from "./ComingUp";
 import HelpFacts from "./HelpFacts";
+import HostPosters from "./HostPosters";
 import type { Size } from "./HostWeek";
 import PageBar from "./PageBar";
 import PageLink from "./PageLink";
@@ -91,9 +91,10 @@ function Heading({
 function Course({ course, event, day, size }: Omit<Props, "number"> & { course: CourseSummary }) {
   const { org_id, number, name, terms, last_offered, exams, help } = course;
   const { followed } = useSchedule();
-  const { start } = useDraft();
   const canManage = useCanManage(course);
-  const { day: dayInView } = useCalendar();
+  const { day: dayInView, version } = useCalendar();
+  const { data: host } = useResource(getOrgSummary, String(org_id), version);
+  const events = (host?.upcoming ?? []).filter((event) => isCourseEvent(event, help));
   const isMobile = useIsMobile();
   const show = useShowClasses();
   const isPage = size === "page";
@@ -133,18 +134,17 @@ function Course({ course, event, day, size }: Omit<Props, "number"> & { course: 
         )}
       </div>
       <div className={`mt-[26px] empty:hidden ${isPage ? "max-w-[520px]" : ""}`}>
-        <ComingHelp courseId={org_id} number={number} isOnce={help.length > 0} />
-        {isPage && canManage && (
-          <Button
-            className="mt-3"
-            onClick={() =>
-              start({ org_id: String(org_id), organization_name: `${number} ${name}` })
-            }
-          >
-            Host an event
-          </Button>
-        )}
+        <ComingHelp courseId={org_id} number={number} help={help} />
       </div>
+      {host && (
+        <div className={`mt-[26px] empty:hidden ${isPage ? "host-columns" : ""}`}>
+          {isPage ? (
+            <HostPosters org={host} upcoming={events} canHost={canManage} />
+          ) : (
+            <ComingUp org={host} upcoming={events} />
+          )}
+        </div>
+      )}
       {(course.about || course.website) && (
         <div className={`mt-[26px] ${isPage ? "max-w-[620px]" : ""}`}>
           <Part title="About">

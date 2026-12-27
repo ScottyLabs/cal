@@ -78,7 +78,10 @@ export const lengthOf = (minutes: number) =>
   minutes < HOUR ? `${minutes} min` : `${minutes / HOUR} hour${minutes === HOUR ? "" : "s"}`;
 
 /** "January 19 - 23" */
-export const rangeOf = ({ first_day: first, last_day: last }: PlanWhen) =>
+export const rangeOf = ({
+  first_day: first,
+  last_day: last,
+}: Pick<PlanWhen, "first_day" | "last_day">) =>
   new Intl.DateTimeFormat("en-US", { month: "long", day: "numeric" })
     .formatRange(fromKey(first), fromKey(last))
     .replaceAll(/\s*\u2013\s*/gu, " - ");

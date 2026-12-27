@@ -6,10 +6,10 @@ import { useOpen } from "../app/hooks/useOpen";
 import { api, ApiError } from "../app/utils/api/api";
 import { getSchedule } from "../app/utils/api/schedules";
 import type { Change, Session } from "../app/utils/session";
-import type { Course, CourseSummary, FinalExam } from "../app/utils/types";
+import type { Course, CourseSummary, FinalExam, Series } from "../app/utils/types";
 import { useAuth } from "../context/AuthContext";
 import { useCalendar } from "../context/CalendarContext";
-import { courseOf, meets, section, session, term } from "./hosts";
+import { clubOf, courseOf, meets, section, series, session, term } from "./hosts";
 import Providers from "../app/components/frame/Providers";
 
 vi.hoisted(() => vi.stubEnv("TZ", "America/New_York"));
@@ -66,6 +66,8 @@ const put = vi.spyOn(api, "put");
 let followed: Course[];
 let page: CourseSummary | Error;
 let sessions: Session[];
+/** What the course holds beside its classes. */
+let held: Series[];
 
 beforeEach(() => {
   vi.useFakeTimers({ now: new Date("2027-02-01T15:00:00Z"), toFake: ["Date"] });
@@ -75,6 +77,7 @@ beforeEach(() => {
   followed = [course];
   page = summary;
   sessions = [];
+  held = [];
   // Remembers what the person goes to, like the API.
   put.mockReset().mockImplementation((_, body) => {
     const { changes = [] } = body as { changes?: Change[] };
@@ -94,6 +97,9 @@ beforeEach(() => {
     .mockImplementation((path) => {
       if (path === "/courses/15-122") {
         return page instanceof Error ? Promise.reject(page) : Promise.resolve({ data: page });
+      }
+      if (path === "/organizations/3/summary") {
+        return Promise.resolve({ data: clubOf({ org_id: 3, type: "COURSE", upcoming: held }) });
       }
       if (path === "/calendar") return Promise.resolve({ data: sessions });
       return Promise.reject(new Error(path));
@@ -133,29 +139,35 @@ it("says all of a course", async () => {
   expect(await screen.findByRole("button", { name: "Following 15-122" })).toBeInTheDocument();
   expect(screen.getByRole("button", { name: /^Lecture 1/ })).toBeInTheDocument();
   const about = (name: string) => screen.getByRole("heading", { name }).parentElement;
-  expect(about("Office hours")).toHaveTextContent("Mon 5 - 8 PMThu 5 - 8 PMGHC 4301");
+  expect(about("Office hours")).toHaveTextContent("Mon Thu 5 - 8 PMGHC 4301");
   expect(about("Tutoring")).toHaveTextContent("Sun 2 - 4 PM");
   expect(screen.getByText("Source: Schedule of Classes")).toBeInTheDocument();
 });
 
-it("lists the next office hours when none repeat, to go to one", async () => {
+it("tells the next office hours from the events of a course", async () => {
   page = { ...summary, help: [] };
+  held = [
+    series("15-122 Office hours", "2027-02-02T22:00:00Z"),
+    series("Review", "2027-02-03T21:00:00Z"),
+  ];
   sessions = [
     help(1, "2027-01-31T17:00"),
     help(2, "2027-02-02T17:00"),
-    help(3, "2027-02-03T16:00", { title: "15-122 Review" }),
+    help(3, "2027-02-03T16:00", { title: "Review" }),
+    help(5, "2027-02-04T16:00", { title: "15-122 Drop-in tutoring", host_id: 8 }),
     help(4, "2027-02-04T16:00", { course_id: 8, host_id: 8 }),
   ];
   show();
   const next = await part("Upcoming office hours");
-  expect(
-    within(next)
+  const rowsOf = (list: HTMLElement) =>
+    within(list)
       .getAllByRole("listitem")
-      .map((row) => row.textContent),
-  ).toEqual([
+      .map((row) => row.textContent);
+  expect(rowsOf(next)).toEqual([
     "Tue, Feb 22Tue5 - 6 PMOffice hours, GHC 4301Go",
-    "Wed, Feb 33Wed4 - 5 PMReview, GHC 4301Go",
+    "Thu, Feb 44Thu4 - 5 PMDrop-in tutoring, GHC 4301Go",
   ]);
+  expect(rowsOf(await part("Upcoming events"))).toEqual([expect.stringContaining("Review")]);
   fireEvent.click(within(next).getByRole("button", { name: "Go to 5 - 6 PM, Tue, Feb 2" }));
   await waitFor(() => expect(put).toHaveBeenCalled());
   expect((put.mock.calls[0]![1] as { changes: unknown }).changes).toEqual([
@@ -282,7 +294,10 @@ it("shows a page to someone who is not signed in, with only the public request",
   auth.isSignedIn = false;
   show({ size: "page" });
   await title();
-  expect(vi.mocked(api.get).mock.calls.map(([path]) => path)).toEqual(["/courses/15-122"]);
+  expect(vi.mocked(api.get).mock.calls.map(([path]) => path)).toEqual([
+    "/courses/15-122",
+    "/organizations/3/summary",
+  ]);
   expect(getSchedule).not.toHaveBeenCalled();
   expect(screen.queryByRole("link", { name: "Show on calendar" })).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Follow 15-122" }));

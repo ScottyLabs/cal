@@ -25,6 +25,8 @@ type Props = {
   shown?: Set<string>;
   /** An earlier part has events. */
   found?: boolean;
+  /** Hears which day is at the top. */
+  onReach?: (day: string) => void;
 };
 
 /** The events of 28 days, then the next part once it is needed: when the person gets there, or to search it. */
@@ -35,6 +37,7 @@ export default function EventDays({
   index = 0,
   shown = NOTHING,
   found = false,
+  onReach,
 }: Props) {
   const { followed } = useSchedule();
   const [isReached, setIsReached] = useRemembered(`events.reached.${index}`, false);
@@ -70,13 +73,14 @@ export default function EventDays({
           onAll={onAll}
           shown={seen}
           found={hasEvents}
+          onReach={onReach}
         />
       ) : (
         <NearEnd onNear={() => setIsReached(true)} />
       );
   } else {
     const events = `${eventsOf(filter)} in the next 6 months`;
-    const all = !hasEvents && filter && (
+    const all = !hasEvents && (filter.whose || filter.what) && (
       <Button size="sm" onClick={onAll}>
         {wanted ? "Search all events" : "Show all events"}
       </Button>
@@ -92,10 +96,10 @@ export default function EventDays({
 
   return (
     <>
-      {isToday && <DaySection day={days[0]!} />}
+      {isToday && <DaySection day={days[0]!} onReach={onReach} />}
       {goingOn.length > 0 && <GoingOn events={goingOn} />}
       {days.slice(isToday ? 1 : 0).map((day) => (
-        <DaySection key={day.key} day={day} />
+        <DaySection key={day.key} day={day} onReach={onReach} />
       ))}
       {rest}
     </>

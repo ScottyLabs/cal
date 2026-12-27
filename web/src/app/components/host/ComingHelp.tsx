@@ -5,10 +5,12 @@ import { campusNow } from "../../utils/clock";
 import { addDays, dayKey } from "../../utils/days";
 import { placeOf } from "../../utils/places";
 import { endOf, keyOf, startOf } from "../../utils/session";
+import type { HelpHours } from "../../utils/types";
 import { LoadError } from "../ui/States";
 import More from "../ui/More";
 import Part from "../ui/Part";
 import { DateMark } from "../calendar/DayNumber";
+import { isOfficeHours } from "../calendar/names";
 import SessionRow from "../calendar/SessionRow";
 
 /** Big courses have dozens in a week. */
@@ -17,31 +19,37 @@ const SHOWN = 4;
 type Props = {
   courseId: number;
   number: string;
-  /** The week above has what repeats, which leaves a review session and the like. */
-  isOnce?: boolean;
+  /** Those of a normal week, which the week above has. */
+  help: HelpHours[];
 };
 
-/** The office hours of the next seven days, to go to one of them, or what is only once in four weeks. */
-export default function ComingHelp({ courseId, number, isOnce = false }: Props) {
+/** Whether the course holds it as an event, and not as office hours or as what the week has already. */
+export const isCourseEvent = (event: { title: string }, help: HelpHours[]) =>
+  !isOfficeHours(event) && !help.some(({ title }) => title === event.title);
+
+/** The office hours of the next seven days, to go to one of them. Where there are usual ones, others in four weeks. */
+export default function ComingHelp({ courseId, number, help }: Props) {
   const [isAll, setIsAll] = useState(false);
   const now = campusNow();
   const { sessions, failed, retry } = useSessions(
     dayKey(now),
-    dayKey(addDays(now, isOnce ? 28 : 7)),
+    dayKey(addDays(now, help.length > 0 ? 28 : 7)),
   );
   const coming = sessions
     .filter(
       (session) =>
-        (session.course_id === courseId || session.cohost?.id === courseId) &&
+        session.course_id === courseId &&
         endOf(session) > now &&
-        !(isOnce && session.repeats),
+        !help.some(({ title }) => title === session.title) &&
+        // Tutoring is held by an academic center.
+        (session.host_id !== courseId || isOfficeHours(session)),
     )
     .sort((a, b) => a.start.localeCompare(b.start));
 
   if (failed) return <LoadError onRetry={retry}>Couldn't load office hours.</LoadError>;
   if (coming.length === 0) return null;
   return (
-    <Part title={isOnce ? "Upcoming events" : "Upcoming office hours"}>
+    <Part title="Upcoming office hours">
       <ul className="space-y-[3px]">
         {coming.slice(0, isAll ? undefined : SHOWN).map((session, i) => (
           <SessionRow

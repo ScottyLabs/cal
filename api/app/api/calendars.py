@@ -112,7 +112,7 @@ def preview_calendar(org_id: int):
     url, _ = _new_link(g.db, org_id)
     org = find_org(g.db, org_id)
     try:
-        with one_at_a_time():
+        with one_at_a_time("link"):
             feed, page = read_link(url, org)
         # What the AI found on a page comes back with the link, so that what was checked is what is imported.
         reading = page and _signer().dumps({"url": url, "page": page})
@@ -141,7 +141,6 @@ def link_calendar(org_id: int):
             url=url,
             org_id=org_id,
             category_id=category_id,
-            default_event_type="CLUB" if org.type == "CLUB" else "ACADEMIC",
             created_by_user_id=me().id,
         )
         db.add(source)

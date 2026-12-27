@@ -7,7 +7,7 @@ import type { Session } from "../../utils/session";
 import type { GuestList } from "../../utils/types";
 import FormModal from "../FormModal";
 import Field, { inputClass } from "../ui/Field";
-import { quietLink } from "../ui/links";
+import Button from "../ui/Button";
 
 // As in the API.
 const LONGEST = 2000;
@@ -57,9 +57,9 @@ export default function MessageGuests({
 
   return (
     <>
-      <button type="button" className={quietLink} onClick={() => setIsOpen(true)}>
+      <Button variant="outline" onClick={() => setIsOpen(true)}>
         Message guests
-      </button>
+      </Button>
       {isOpen && (
         <FormModal
           title="Message guests"

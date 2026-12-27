@@ -18,7 +18,6 @@ PUBLIC = {
     "/api/academic-dates",
     "/api/calendar/campus",
     "/api/clubs",
-    "/api/counts",
     "/api/courses",
     "/api/courses/<number>",
     "/api/courses/names",

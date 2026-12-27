@@ -19,6 +19,7 @@ const RASHID = {
 };
 
 const onEscape = vi.fn<() => void>();
+const onDone = vi.fn<() => void>();
 
 function Form({ first = "" }: { first?: string }) {
   const [location, setLocation] = useState(first);
@@ -28,7 +29,7 @@ function Form({ first = "" }: { first?: string }) {
         if (e.key === "Escape" && !e.defaultPrevented) onEscape();
       }}
     >
-      <PlaceField value={location} onChange={setLocation} />
+      <PlaceField value={location} onChange={setLocation} onDone={onDone} />
     </form>
   );
 }
@@ -100,7 +101,7 @@ it("writes the row that is chosen with the keyboard, and does not send the form 
   expect(isLeftToTheForm()).toBe(false);
   expect(field()).toHaveValue("DH 1211");
   expect(options()).toEqual([]);
-  expect(screen.getByText("Doherty Hall, floor 1")).toBeInTheDocument();
+  expect(onDone).toHaveBeenCalled();
   // Chosen, it is not looked for again.
   await wait(1000);
   expect(options()).toEqual([]);
@@ -195,14 +196,10 @@ it("closes with Escape before the panel around it does, and opens again with an 
   expect(onEscape).toHaveBeenCalledTimes(1);
 });
 
-it("offers Online and a room to book while it is empty", () => {
+it("offers Online and a room to book", () => {
   render(<Form />);
   expect(screen.getByRole("link", { name: "Book a room on 25Live" })).toBeInTheDocument();
-  const online = screen.getByRole("button", { name: "Online" });
-  // As the keyboard does.
-  fireEvent.click(online, { detail: 0 });
+  fireEvent.click(screen.getByRole("button", { name: "Online" }));
   expect(field()).toHaveValue("Online");
-  expect(field()).toHaveFocus();
-  expect(online).not.toBeInTheDocument();
-  expect(screen.queryByRole("link")).not.toBeInTheDocument();
+  expect(onDone).toHaveBeenCalled();
 });

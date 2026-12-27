@@ -9,13 +9,14 @@ import { useToday } from "../../hooks/useNow";
 import { useOpen } from "../../hooks/useOpen";
 import { useResource } from "../../hooks/useResource";
 import { coursePath, getOrgSummary, shortName } from "../../utils/api/organizations";
+import { toParam } from "../../utils/open";
 import type { OrgSummary } from "../../utils/types";
 import FollowButton from "../FollowButton";
 import HostStatus from "../HostStatus";
 import { Empty, LoadError, Skeleton } from "../ui/States";
 import About, { hasAbout } from "./About";
 import ClubPage from "./ClubPage";
-import ComingUp from "./ComingUp";
+import ComingUp, { Lately, NoEvents } from "./ComingUp";
 import { ClubLogo } from "./HostMark";
 import type { Size } from "./HostWeek";
 import PageBar from "./PageBar";
@@ -32,7 +33,7 @@ function titleSize({ length }: string) {
 }
 
 function Club({ org, size }: { org: OrgSummary; size: Size }) {
-  const { org_id, name, type, logo, tags, yours, followers } = org;
+  const { org_id, name, type, logo, yours, followers } = org;
   const { goTo } = useCalendar();
   const isMobile = useIsMobile();
   const isPage = size === "page";
@@ -87,16 +88,19 @@ function Club({ org, size }: { org: OrgSummary; size: Size }) {
       <header className="mb-3.5 pr-10">
         {!isPerson && <ClubLogo id={org_id} name={name} logo={logo} size={84} />}
         <h1 className="title mt-4 break-words first:mt-0">{name}</h1>
-        {tags.length > 0 && <p className="mt-[3px] text-muted">{tags.join(", ")}</p>}
       </header>
       {follow}
       <PageLink to={{ kind: "club", id: org_id }}>
         {type === "CLUB" ? "View club page" : "View page"}
       </PageLink>
-      <ComingUp org={org} />
+      <div className="mt-[26px]">
+        <ComingUp org={org} upcoming={org.upcoming} />
+        {!next && <NoEvents org={org} />}
+        <Lately past={org.past} />
+      </div>
       {hasAbout(org) && (
         <Part title="About">
-          <About org={org} size={size} />
+          <About org={org} />
         </Part>
       )}
       {status}
@@ -111,7 +115,11 @@ function Loading({ size }: { size: Size }) {
         <Skeleton className="h-28 w-28" />
         <Skeleton className="h-16 w-72 max-w-full" />
       </div>
-      <Skeleton className="h-[400px]" />
+      <div className="host-posters">
+        {[0, 1, 2, 3].map((poster) => (
+          <Skeleton key={poster} className="aspect-[4/5]" />
+        ))}
+      </div>
     </div>
   ) : (
     <div aria-busy>
@@ -156,7 +164,11 @@ export default function ClubView({ id, size }: Props) {
   return (
     <div className="host-page">
       <div className="host-inner">
-        <PageBar list="Clubs" manages={canManage ? id : undefined} />
+        <PageBar
+          list="Clubs"
+          calendar={`/?open=${toParam({ kind: "club", id })}`}
+          manages={canManage ? id : undefined}
+        />
         {content}
       </div>
     </div>

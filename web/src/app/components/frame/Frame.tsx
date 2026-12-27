@@ -1,10 +1,10 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { usePathname, useSearchParams } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { useIsMobile } from "../../hooks/useIsMobile";
 import { useOpen } from "../../hooks/useOpen";
-import { isMapView, isPlanPath, isScreenPath } from "../../utils/open";
+import { isPlanPath, isScreenPath } from "../../utils/open";
 import { useSetup } from "../../utils/setup";
 import Setup from "../Setup";
 import { AccountProvider } from "./Account";
@@ -21,8 +21,8 @@ export default function Frame({ children }: { children: ReactNode }) {
   const { step } = useSetup();
   const isSetup = !!step && (pathname === "/" || isPlan);
   const isCovered = !!open && !isWide;
-  const isMap = isMapView(pathname, useSearchParams());
-  const hasPanel = isWide ? isPlan && !!step : !isMap || !!open || !!step;
+  // Events have a list of their own beside them, until something is open.
+  const hasPanel = isWide ? isPlan && !!step : pathname !== "/events" || !!open || !!step;
 
   if (isScreenPath(pathname)) return children;
   return (

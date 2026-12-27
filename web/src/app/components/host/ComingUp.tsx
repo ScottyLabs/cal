@@ -13,12 +13,10 @@ import { LoadError, Skeleton } from "../ui/States";
 import More from "../ui/More";
 import Row from "../ui/Row";
 import Part from "../ui/Part";
-import { inSpans, nextDay, sessionOf } from "./upcoming";
+import { inSpans, nextDay, sessionOf, SPAN } from "./upcoming";
 import { DateMark } from "../calendar/DayNumber";
 import SessionRow from "../calendar/SessionRow";
 
-// The most that useSessions loads at once.
-const SPAN = 42;
 const SHOWN = 6;
 const LATELY = 5;
 
@@ -75,31 +73,32 @@ function Span({ org, upcoming }: { org: OrgSummary; upcoming: Series[] }) {
   });
 }
 
-/** What a club holds next, or what it held lately when nothing is planned. */
-export default function ComingUp({ org }: { org: OrgSummary }) {
+/** What a course or club holds next, in a panel. */
+export default function ComingUp({ org, upcoming }: { org: OrgSummary; upcoming: Series[] }) {
   const [isAll, setIsAll] = useState(false);
-  const { followed } = useSchedule();
-  const shown = org.upcoming.slice(0, isAll ? undefined : SHOWN);
+  if (upcoming.length === 0) return null;
   return (
-    <>
-      <Part title="Upcoming events" note={shown.length > 0 && <CampusTime />}>
-        {shown.length === 0 && (
-          <p className="text-14 leading-5 text-muted">
-            No upcoming events.
-            {!followed.has(org.org_id) &&
-              org.type !== "PERSON" &&
-              " Follow to see new events on your calendar."}
-          </p>
-        )}
-        <ul className="space-y-[3px]">
-          {inSpans(shown, SPAN).map((upcoming) => (
-            <Span key={upcoming[0]!.event_id} org={org} upcoming={upcoming} />
-          ))}
-        </ul>
-        {!isAll && <More count={org.upcoming.length - SHOWN} onClick={() => setIsAll(true)} />}
-      </Part>
-      <Lately past={org.past} />
-    </>
+    <Part title="Upcoming events" note={<CampusTime />}>
+      <ul className="space-y-[3px]">
+        {inSpans(upcoming.slice(0, isAll ? undefined : SHOWN), SPAN).map((span) => (
+          <Span key={span[0]!.event_id} org={org} upcoming={span} />
+        ))}
+      </ul>
+      {!isAll && <More count={upcoming.length - SHOWN} onClick={() => setIsAll(true)} />}
+    </Part>
+  );
+}
+
+/** In their place, for a club that has nothing planned. */
+export function NoEvents({ org }: { org: OrgSummary }) {
+  const { followed } = useSchedule();
+  return (
+    <p className="text-14 leading-5 text-muted">
+      No upcoming events.
+      {!followed.has(org.org_id) &&
+        org.type !== "PERSON" &&
+        " Follow to see new events on your calendar."}
+    </p>
   );
 }
 

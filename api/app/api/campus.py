@@ -6,13 +6,13 @@ from itertools import groupby
 from zoneinfo import ZoneInfo
 
 from flask import Blueprint, abort, g, jsonify
-from sqlalchemy import and_, exists, func, or_, select
+from sqlalchemy import and_, exists, or_, select
 from sqlalchemy.orm import contains_eager, joinedload
 
 from app.api.request import the_same_for_all
 from app.models.claim import host_standing, managed_org_ids
 from app.models.going import how_events_repeat
-from app.models.hosts import HELD, SECOND, held_by, one_is, second_to_dict, with_second
+from app.models.hosts import HELD, SECOND, held_by, one_is, second_of, with_second
 from app.models.models import (
     AcademicDate,
     Course,
@@ -118,7 +118,7 @@ def campus_week():
                     "org": o.org,
                     "org_type": o.org_type,
                     "logo": o.logo_url,
-                    "cohost": second_to_dict(o),
+                    "cohost": second_of(o),
                     "poster": o.poster,
                     "picture": picture_path(o.id, o.picture),
                 }
@@ -193,21 +193,6 @@ def academic_dates():
             for d in dates.order_by(AcademicDate.day, AcademicDate.name)
         ]
     )
-
-
-@campus_bp.get("/counts")
-@public
-@the_same_for_all(600)
-def counts():
-    """How many courses and clubs there are to look through"""
-    db = g.db
-    courses = (
-        db.query(func.count(Event.org_id.distinct()))
-        .filter(Event.kind == "class", Event.semester == current_semester(db))
-        .scalar()
-    )
-    clubs = db.query(Organization).filter(Organization.type == "CLUB").count()
-    return jsonify({"courses": courses, "clubs": clubs})
 
 
 @campus_bp.get("/clubs")

@@ -9,7 +9,7 @@ from pypdf.errors import PyPdfError
 
 from app.models.going import choose_section
 from app.models.models import Course, Schedule
-from app.models.schedule_org import create_schedule_org
+from app.models.schedule import add_to_schedule
 from app.models.schedule_sections import (
     Section,
     class_events,
@@ -126,7 +126,7 @@ def add(db, schedule: Schedule, seen: Seen) -> dict[str, list[str]]:
         )
         if not org_id or not sections:
             continue
-        create_schedule_org(db, schedule_id=schedule.id, org_id=org_id)
+        add_to_schedule(db, schedule, org_id)
         for section in _matching(sections, labels):
             choose_section(db, schedule, org_id, semester, section)
         added.append(number)

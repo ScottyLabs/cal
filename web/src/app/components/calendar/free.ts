@@ -16,7 +16,7 @@ import {
 export type Free = { start: number; end: number };
 
 /** Before and after these nobody looks for something to do. */
-const DAY: Free = { start: 8 * 60, end: 23 * 60 };
+export const DAY: Free = { start: 8 * 60, end: 23 * 60 };
 /** Less is the way to the next thing. */
 const SHORTEST = 30;
 const QUARTER = 15;
@@ -50,6 +50,10 @@ function isOption(section: Session, sessions: Session[]) {
   return mine.length === 0 || mine.some((session) => sameThing(session, section));
 }
 
+/** Those of `fitting` that are events and overlap nothing that the person goes to. */
+export const wholly = (found: Session[], sessions: Session[]) =>
+  found.filter((session) => session.kind === "event" && !overlapOf(session, sessions));
+
 /** What the person could go to in their free time: events that start then, and what they can drop in to for a while or sit in on in the courses they follow. */
 export function fitting(sessions: Session[], day: Date, free: Free, followed: Set<number>) {
   const from = timeOn(day, free.start).getTime();
@@ -60,8 +64,8 @@ export function fitting(sessions: Session[], day: Date, free: Free, followed: Se
     const [start, end] = [startOf(session).getTime(), endOf(session).getTime()];
     const isLong = Math.min(end, to) - Math.max(start, from) >= enough;
     if (session.kind === "event") {
-      if (start < from) return isLong && !overlapOf(session, sessions);
-      return isLong || (start < to && end <= to);
+      const isClear = !overlapOf(session, sessions);
+      return start < from ? isLong && isClear : isLong || (start < to && isClear);
     }
     if (!isFollowed(session, followed)) return false;
     if (session.kind === "help") return isLong;

@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import type { ReactNode } from "react";
+import { MenuButton } from "@headlessui/react";
 import { ThemeProvider } from "next-themes";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -23,18 +23,18 @@ beforeEach(() => {
   vi.spyOn(console, "error").mockImplementation(() => undefined);
 });
 
-const google = {
-  label: "Connect Google Calendar",
-  loading: false,
-  isConnected: false,
-  open: vi.fn(),
-};
-
-function openMenu(schedules?: ReactNode) {
+function openMenu(hasEmail = false) {
   render(
     <ThemeProvider attribute="class" defaultTheme="system">
       <ToastProvider>
-        <UserMenu managed={[]} onHost={vi.fn()} google={google} schedules={schedules} />
+        <UserMenu
+          managed={[]}
+          hasEmail={hasEmail}
+          google={{ label: "Google Calendar", isConnected: true, open: vi.fn() }}
+          schedules={{ semesters: [], currentId: 1, choose: vi.fn(), subscribe: vi.fn() }}
+        >
+          <MenuButton>Account</MenuButton>
+        </UserMenu>
       </ToastProvider>
     </ThemeProvider>,
   );
@@ -49,16 +49,18 @@ async function openFeedback() {
   return { send, write: (value: string) => fireEvent.change(box, { target: { value } }) };
 }
 
-it("switches the theme on a phone and marks the chosen one", async () => {
-  openMenu("Schedules");
-  const system = await screen.findByRole("menuitem", { name: "system" });
-  expect(system).toHaveAttribute("aria-current", "true");
-
-  fireEvent.click(screen.getByRole("menuitem", { name: "dark" }));
-  expect(document.documentElement).toHaveClass("dark");
-  fireEvent.click(screen.getByRole("button", { name: "Account" }));
-  const dark = await screen.findByRole("menuitem", { name: "dark" });
-  expect(dark).toHaveAttribute("aria-current", "true");
+it("goes from one theme to the next, and stays open for that", async () => {
+  openMenu();
+  const theme = await screen.findByRole("menuitem", { name: "Theme System" });
+  for (const [name, isDark] of [
+    ["Dark", true],
+    ["Light", false],
+    ["System", false],
+  ] as const) {
+    fireEvent.click(theme);
+    expect(theme).toHaveAccessibleName(`Theme ${name}`);
+    expect(document.documentElement.classList.contains("dark")).toBe(isDark);
+  }
 });
 
 it("only sends a message of 1 to 2000 characters", async () => {
@@ -96,31 +98,20 @@ describe("which emails I get", () => {
   const patch = vi.spyOn(api, "patch");
   const reminders = () => screen.findByRole("switch", { name: /^Event reminders/ });
 
-  function open(hasEmail: boolean) {
-    render(
-      <ThemeProvider attribute="class">
-        <ToastProvider>
-          <UserMenu managed={[]} onHost={vi.fn()} google={google} hasEmail={hasEmail} />
-        </ToastProvider>
-      </ThemeProvider>,
-    );
-    fireEvent.click(screen.getByRole("button", { name: "Account" }));
-  }
-
   beforeEach(() => {
     get.mockReset().mockResolvedValue({ data: mine });
     patch.mockReset();
   });
 
   it("is not there to choose while no emails are sent", async () => {
-    open(false);
-    await screen.findByRole("menuitem", { name: "Sign out" });
+    openMenu(false);
+    await screen.findByRole("menuitem", { name: /^Sign out/ });
     expect(screen.queryByRole("menuitem", { name: "Email" })).not.toBeInTheDocument();
   });
 
   it("is saved at once", async () => {
     patch.mockResolvedValue({ data: { ...mine, reminders: true } });
-    open(true);
+    openMenu(true);
     fireEvent.click(await screen.findByRole("menuitem", { name: "Email" }));
     expect(await reminders()).toHaveAttribute("aria-checked", "false");
     // Nobody hears of the weekly one while the API does not have it.
@@ -132,7 +123,7 @@ describe("which emails I get", () => {
 
   it("is as before when it could not be saved", async () => {
     patch.mockRejectedValue(new Error("Network Error"));
-    open(true);
+    openMenu(true);
     fireEvent.click(await screen.findByRole("menuitem", { name: "Email" }));
     fireEvent.click(await reminders());
     expect(await screen.findByRole("alert")).toHaveTextContent("Couldn't save your change.");

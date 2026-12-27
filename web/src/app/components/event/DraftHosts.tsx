@@ -1,18 +1,21 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
+import { Menu, MenuButton } from "@headlessui/react";
 import { useDraft } from "~/context/DraftContext";
 import { useSchedule } from "~/context/ScheduleContext";
 import { useResource } from "../../hooks/useResource";
+import type { EventType } from "../../types/EventType";
 import { shortName } from "../../utils/api/organizations";
+import type { Draft } from "../../utils/draft";
 import { loadClubNames } from "../../utils/names";
 import { getMyCategories } from "../../utils/api/users";
 import { groupBy } from "../../utils/helpers";
 import type { CategoryOrg } from "../../utils/types";
 import { ClubLogo, CourseNumber } from "../host/HostMark";
 import { inputClass } from "../ui/Field";
+import Icon from "../ui/Icon";
+import { MenuDivider, MenuItem, MenuItems } from "../ui/Menu";
 import { LoadError } from "../ui/States";
-
-const CHOICE =
-  "flex h-8 min-w-0 items-center gap-[7px] rounded font-medium text-faint aria-pressed:font-semibold aria-pressed:text-ink [&[aria-pressed=false]>:first-child]:opacity-45 max-md:h-11";
+import { ChooseCohost, Cohost } from "./DraftCohost";
 
 type MarkProps = { id: number; name: string };
 
@@ -32,13 +35,14 @@ export function HostName({ id, name }: MarkProps) {
   if (number !== name) return <CourseNumber id={id} number={number} size={16} />;
   return (
     <>
-      <ClubLogo id={id} name={name} logo={logo} size={22} />
-      <span className="truncate">{name}</span>
+      <ClubLogo id={id} name={name} logo={logo} size={20} />
+      <span className="min-w-0 truncate">{name}</span>
     </>
   );
 }
 
-type Props = { value?: CategoryOrg; onChange: (category?: CategoryOrg) => void };
+/** Someone who hosts under their own name. */
+const PERSON = 0;
 
 /** For what comes from TartanConnect. Someone who hosts chooses among the others, and gets this one where there are none. */
 const IMPORTED = "TartanConnect";
@@ -78,18 +82,23 @@ function Categories({ categories, value, onChange }: CategoriesProps) {
   );
 }
 
-/** Of an event that is there already. Someone who runs only one of them has nothing to choose. */
-export function CategoryChoice(props: Omit<CategoriesProps, "categories">) {
-  const { data = [] } = useResource(load, "");
-  return <Categories categories={data} {...props} />;
-}
-
 const isSameHost = (a: CategoryOrg, b: CategoryOrg) => String(a.org_id) === String(b.org_id);
 
-/** As whom: a club or course that the person runs, or themselves. Not there for someone who runs none. */
-export default function DraftHosts({ value, onChange }: Props) {
+type Props = {
+  draft: Draft;
+  /** The one that is edited, which keeps its host. */
+  event?: EventType;
+  /** The club or course that holds it. */
+  host?: MarkProps;
+  onChange: (change: Partial<Draft>) => void;
+};
+
+/** Who holds it, in one line. It opens the others that the person runs, and adds a second one. */
+export default function DraftHosts({ draft, event, host, onChange }: Props) {
   const { data, error, retry } = useResource(load, "");
   const { suggestHost } = useDraft();
+  const [isAdding, setIsAdding] = useState(false);
+  const { category: value, cohost } = draft;
 
   // Someone who runs one club mostly hosts for it. With more of them, any would be a guess.
   useEffect(() => {
@@ -102,45 +111,77 @@ export default function DraftHosts({ value, onChange }: Props) {
   // Started from its page, only the host is known.
   useEffect(() => {
     const first = value && !value.id && data?.find((category) => isSameHost(category, value));
-    if (first) onChange(first);
+    if (first) onChange({ category: first });
   }, [data, value, onChange]);
 
-  if (error) return <LoadError onRetry={retry}>Couldn't load your clubs.</LoadError>;
   // The one it was started for is there from the start, and for a site admin who does not run it.
   const mine = data ?? [];
-  const isMine = !value || mine.some((category) => isSameHost(category, value));
+  const isMine = event || !value || mine.some((category) => isSameHost(category, value));
   const categories = isMine ? mine : [value, ...mine];
-  if (categories.length === 0) return null;
   // An event goes in the first category of its host, unless another is chosen.
-  const hosts = groupBy(categories, ({ org_id }) => org_id)
-    .map(([first]) => first!)
-    .sort((a, b) => a.organization_name.localeCompare(b.organization_name));
+  const hosts = event
+    ? []
+    : groupBy(categories, ({ org_id }) => org_id)
+        .map(([first]) => first!)
+        .sort((a, b) => a.organization_name.localeCompare(b.organization_name));
+  const canAdd = !cohost && !draft.find;
+  const name = host?.name ?? (event?.org || "You");
+  const shown = <HostName id={host?.id ?? PERSON} name={name} />;
+  const line = "flex min-w-0 max-w-full items-center gap-[7px] font-semibold";
 
   return (
-    <>
-      <div role="group" aria-label="Host" className="flex flex-wrap gap-x-3.5 pt-1.5">
-        {hosts.map((category) => (
-          <button
-            key={category.org_id}
-            type="button"
-            aria-pressed={!!value && isSameHost(category, value)}
-            className={CHOICE}
-            onClick={() => onChange(category)}
-          >
-            <HostName id={Number(category.org_id)} name={category.organization_name} />
-          </button>
-        ))}
-        <button
-          type="button"
-          aria-pressed={!value}
-          className={CHOICE}
-          onClick={() => onChange(undefined)}
-        >
-          <ClubLogo id={0} name="You" size={22} />
-          You
-        </button>
-      </div>
-      {value && <Categories categories={categories} value={value.id} onChange={onChange} />}
-    </>
+    <div className="mt-2">
+      {canAdd || hosts.length > 0 ? (
+        <Menu>
+          <MenuButton aria-label={`Host: ${name}`} className={`tap rounded ${line}`}>
+            {shown}
+            <Icon name="right" size={12} className="rotate-90 text-faint" />
+          </MenuButton>
+          <MenuItems to="bottom start">
+            {hosts.map((category) => (
+              <MenuItem key={category.org_id} onClick={() => onChange({ category })}>
+                <HostName id={Number(category.org_id)} name={category.organization_name} />
+                {value && isSameHost(category, value) && <Icon name="check" className="ml-auto" />}
+              </MenuItem>
+            ))}
+            {!event && (
+              <MenuItem onClick={() => onChange({ category: undefined })}>
+                <HostName id={PERSON} name="You" />
+                {!value && <Icon name="check" className="ml-auto" />}
+              </MenuItem>
+            )}
+            {canAdd && (
+              <>
+                {!event && <MenuDivider />}
+                <MenuItem onClick={() => setIsAdding(true)}>Add co-host</MenuItem>
+              </>
+            )}
+          </MenuItems>
+        </Menu>
+      ) : (
+        <p className={line}>{shown}</p>
+      )}
+      {(event ? host : value) && (
+        <Categories
+          categories={categories}
+          value={value?.id ?? Number(event?.category_id)}
+          onChange={(category) => onChange({ category })}
+        />
+      )}
+      {cohost && !draft.find && (
+        <Cohost value={cohost} onRemove={() => onChange({ cohost: null })} />
+      )}
+      {error && !event && <LoadError onRetry={retry}>Couldn't load your clubs.</LoadError>}
+      {isAdding && (
+        <ChooseCohost
+          hostId={host?.id}
+          onChoose={(next) => {
+            onChange({ cohost: next });
+            setIsAdding(false);
+          }}
+          onClose={() => setIsAdding(false)}
+        />
+      )}
+    </div>
   );
 }

@@ -1,5 +1,5 @@
 import { type ReactNode, useId, useState } from "react";
-import { formatDay, formatStart } from "../../utils/calendarUtils";
+import { Menu, MenuButton } from "@headlessui/react";
 import { type Draft, enteredSpots, isRepeating } from "../../utils/draft";
 import {
   beforeStart,
@@ -9,10 +9,12 @@ import {
   minutesBefore,
   toInstant,
 } from "../../utils/when";
-import Fact from "../ui/Fact";
-import Switch from "../ui/Switch";
-import { INPUT } from "./DraftWhen";
-import { nameLink, quietLink } from "../ui/links";
+import Button, { buttonClass } from "../ui/Button";
+import Icon from "../ui/Icon";
+import { MenuItem, MenuItems } from "../ui/Menu";
+import WordInput from "../ui/WordInput";
+import { quietLink } from "../ui/links";
+import DraftLine, { describedBy, INPUT, type LineState, Problem } from "./DraftLine";
 
 type Errors = { spots?: string; closes?: string; link?: string };
 type Props = {
@@ -21,32 +23,30 @@ type Props = {
   first: Draft;
   isNew: boolean;
   errors: Errors;
+  line: LineState;
   onChange: (change: Partial<Draft>) => void;
 };
 
+const WAYS: Record<Draft["signUp"], string> = {
+  none: "Anyone can come",
+  here: "Sign up here",
+  elsewhere: "Sign up on another site",
+};
+
+const LINK_ONLY = "Only people with the link";
+
 /** "Sign-up required, 40 spots, link only" */
 function textOf(draft: Draft) {
+  const { signUp, isListed } = draft;
+  if (signUp === "none") return isListed ? WAYS.none : "Anyone with the link can come";
   const spots = enteredSpots(draft);
-  const how = {
-    none: "No sign-up needed",
-    here: `Sign-up required${spots ? `, ${spots} spot${spots === 1 ? "" : "s"}` : ""}`,
-    elsewhere: "Sign up on another site",
-  }[draft.signUp];
-  return draft.isListed ? how : `${how}, link only`;
+  const parts = [
+    signUp === "here" ? "Sign-up required" : WAYS.elsewhere,
+    signUp === "here" && spots && `${spots} spot${spots === 1 ? "" : "s"}`,
+    !isListed && "link only",
+  ];
+  return parts.filter(Boolean).join(", ");
 }
-
-function Problem({ id, children }: { id: string; children?: string }) {
-  return (
-    children && (
-      <p id={id} className="mt-1.5 text-now">
-        {children}
-      </p>
-    )
-  );
-}
-
-const describedBy = (id: string, error?: string) =>
-  ({ "aria-invalid": error ? true : undefined, "aria-describedby": error && id }) as const;
 
 const FIVE_PM = "17:00";
 
@@ -56,40 +56,39 @@ function usualLastDay({ when, timeZone }: Draft) {
   return new Date(toInstant(clock, timeZone)) > new Date() ? minutesBefore(when, clock) : 0;
 }
 
-/** "Thu, Jan 21, 5 PM", or for an event with many dates "1 day before each date, 5 PM". */
-function lastDayText(draft: Draft, { date, time }: Clock) {
-  const at = new Date(`${date}T${time}`);
-  if (!isRepeating(draft)) return `${formatDay(at)}, ${formatStart(at)}`;
-  const days = daysBefore(draft.when, date);
-  const day = days === 0 ? "On each date" : `${days} day${days === 1 ? "" : "s"} before each date`;
-  return `${day}, ${formatStart(at)}`;
-}
+/** What it is, and at the end of the line how it is set. */
+const Setting = ({ name, children }: { name: ReactNode; children: ReactNode }) => (
+  <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+    <span className="font-medium">{name}</span>
+    <span className="ml-auto flex flex-wrap items-center gap-2">{children}</span>
+  </div>
+);
 
-type LastDayProps = Pick<Props, "draft" | "onChange"> & { error?: string };
+type LastDayProps = Pick<Props, "draft" | "onChange"> & {
+  error?: string;
+  /** While a field is empty, there is no moment to work it out from. */
+  typed: Clock;
+  onType: (clock: Clock) => void;
+};
 
-/** Until when people can sign up, in words. They open the fields. */
-function LastDay({ draft, error, onChange }: LastDayProps) {
+/** Until when people can sign up. */
+function LastDay({ draft, error, typed, onType, onChange }: LastDayProps) {
   const id = useId();
-  const [isOpened, setIsOpened] = useState(false);
-  // While a field is empty, there is no moment to work it out from.
-  const [typed, setTyped] = useState<Clock>({ date: "", time: "" });
   const { when, closes, timeZone } = draft;
   if (!when.startDate) return null;
 
   if (closes === null) {
     return (
-      <p className="mt-2">
-        <button
-          type="button"
-          className={`${quietLink} max-md:h-9`}
-          onClick={() => {
-            setIsOpened(true);
-            onChange({ closes: usualLastDay(draft) });
-          }}
+      <Setting name="Deadline">
+        <Button
+          variant="chip"
+          size="sm"
+          aria-label="Deadline: None"
+          onClick={() => onChange({ closes: usualLastDay(draft) })}
         >
-          Add a deadline
-        </button>
-      </p>
+          None
+        </Button>
+      </Setting>
     );
   }
 
@@ -97,8 +96,7 @@ function LastDay({ draft, error, onChange }: LastDayProps) {
   const { date, time } = clock;
   const type = (change: Partial<Clock>) => {
     const next = { ...clock, ...change };
-    setTyped(next);
-    setIsOpened(true);
+    onType(next);
     // While a year is typed, it is the year 2 first.
     onChange({ closes: next.date >= "2000" && next.time ? minutesBefore(when, next) : "" });
   };
@@ -107,195 +105,155 @@ function LastDay({ draft, error, onChange }: LastDayProps) {
     closes !== "" && !isRepeating(draft) && new Date(toInstant(clock, timeZone)) < new Date();
 
   return (
-    <div className="mt-2">
-      {isOpened || error || closes === "" ? (
-        <div className="flex flex-wrap items-center gap-2">
-          Deadline
-          {isRepeating(draft) ? (
-            <>
-              <input
-                {...field}
-                inputMode="numeric"
-                autoComplete="off"
-                aria-label="Days before each date"
-                className={`${INPUT} w-[48px]`}
-                value={date && daysBefore(when, date)}
-                onChange={(e) =>
-                  type({
-                    date: /^\d{1,3}$/.test(e.target.value)
-                      ? dayBefore(when, Number(e.target.value))
-                      : "",
-                  })
-                }
-              />
-              {date && daysBefore(when, date) === 1 ? "day" : "days"} before each date
-            </>
-          ) : (
+    <div>
+      <Setting name="Deadline">
+        {isRepeating(draft) ? (
+          <>
             <input
               {...field}
-              type="date"
-              aria-label="Deadline date"
-              className={INPUT}
-              max={when.startDate}
-              value={date}
-              onChange={(e) => type({ date: e.target.value })}
+              inputMode="numeric"
+              autoComplete="off"
+              aria-label="Days before each date"
+              className={`${INPUT} w-[44px]`}
+              value={date && daysBefore(when, date)}
+              onChange={(e) =>
+                type({
+                  date: /^\d{1,3}$/.test(e.target.value)
+                    ? dayBefore(when, Number(e.target.value))
+                    : "",
+                })
+              }
             />
-          )}
-          <input
+            {date && daysBefore(when, date) === 1 ? "day" : "days"} before,
+          </>
+        ) : (
+          <WordInput
             {...field}
-            type="time"
-            aria-label="Deadline time"
-            className={INPUT}
-            value={time}
-            onChange={(e) => type({ time: e.target.value })}
+            type="date"
+            label="Deadline date"
+            max={when.startDate}
+            value={date}
+            onChange={(e) => type({ date: e.target.value })}
           />
-          <button
-            type="button"
-            aria-label="Remove deadline"
-            className={`${quietLink} max-md:h-9`}
-            onClick={() => {
-              setIsOpened(false);
-              onChange({ closes: null });
-            }}
-          >
-            Remove
-          </button>
-        </div>
-      ) : (
-        <p className="flex items-center gap-2">
-          Deadline
-          <button
-            type="button"
-            aria-expanded={false}
-            className={`${INPUT} text-left hover:bg-fill-strong`}
-            onClick={() => setIsOpened(true)}
-          >
-            {lastDayText(draft, clock)}
-          </button>
-        </p>
-      )}
+        )}
+        <WordInput
+          {...field}
+          type="time"
+          label="Deadline time"
+          value={time}
+          onChange={(e) => type({ time: e.target.value })}
+        />
+        <button
+          type="button"
+          aria-label="Remove deadline"
+          className={quietLink}
+          onClick={() => onChange({ closes: null })}
+        >
+          Remove
+        </button>
+      </Setting>
       <Problem id={id}>{error}</Problem>
       {!error && isPast && <p className="mt-1.5 text-now">This deadline has passed</p>}
     </div>
   );
 }
 
-const RADIO =
-  "mt-[2px] h-3.5 w-3.5 cursor-pointer appearance-none rounded-full shadow-[0_0_0_1.5px_rgb(var(--ink)/0.3)] checked:bg-ink checked:shadow-[inset_0_0_0_3px_rgb(var(--surface)),0_0_0_1.5px_rgb(var(--ink))] max-md:mt-[3px]";
-
-type ChoiceProps = {
-  name: string;
-  title: string;
-  isChosen: boolean;
-  onChoose: () => void;
-  children?: ReactNode;
-};
-
-function Choice({ name, title, isChosen, onChoose, children }: ChoiceProps) {
-  return (
-    <div>
-      <label className="grid cursor-pointer grid-cols-[24px_minmax(0,1fr)] py-[7px] max-md:py-2.5">
-        <input type="radio" name={name} className={RADIO} checked={isChosen} onChange={onChoose} />
-        <span className={isChosen ? "font-semibold text-ink" : "font-medium"}>{title}</span>
-      </label>
-      {isChosen && children && <div className="-mt-[7px] pb-[7px] pl-6 text-13">{children}</div>}
-    </div>
-  );
-}
-
-/** Who can come, in one line. It opens the ways to sign up. */
-export default function DraftWho({ draft, first, isNew, errors, onChange }: Props) {
+/** Who can come, how they sign up, and who can find it. */
+export default function DraftWho({ draft, first, isNew, errors, line, onChange }: Props) {
   const id = useId();
-  const [isOpened, setIsOpened] = useState(false);
+  const [typed, setTyped] = useState<Clock>({ date: "", time: "" });
   const { signUp, spots, signUpLink, isListed } = draft;
-  const hasErrors = Object.values(errors).some(Boolean);
-  // It stays open once they are put right.
-  if (hasErrors && !isOpened) setIsOpened(true);
-  const text = textOf(draft);
-  const choice = (value: Draft["signUp"]) => ({
-    name: id,
-    isChosen: signUp === value,
-    onChoose: () => onChange({ signUp: value }),
-  });
+  const audience = isListed ? "Everyone" : LINK_ONLY;
 
   return (
-    <Fact icon="people">
-      <button
-        type="button"
-        aria-label={`Who can come: ${text}`}
-        aria-expanded={isOpened}
-        className={`${nameLink} block text-left font-semibold text-ink`}
-        onClick={() => setIsOpened(!isOpened)}
-      >
-        {text}
-      </button>
-      {isOpened && (
-        <>
-          <div
-            role="radiogroup"
-            aria-label="Who can come"
-            className="mt-1.5 border-t border-line pt-1.5"
+    <DraftLine {...line} icon="people" label="Who can come" text={textOf(draft)}>
+      <div role="group" aria-label="Who can come" className="flex flex-wrap gap-1.5">
+        {(Object.keys(WAYS) as Draft["signUp"][]).map((way) => (
+          <Button
+            key={way}
+            variant="chip"
+            size="sm"
+            aria-pressed={signUp === way}
+            onClick={() => onChange({ signUp: way })}
           >
-            <Choice {...choice("none")} title="No sign-up needed" />
-            <Choice {...choice("here")} title="Sign up on CMU Cal">
-              You'll see guests' names and emails.
-              <label className="mt-2 flex items-center gap-2">
-                Spots
+            {WAYS[way]}
+          </Button>
+        ))}
+      </div>
+      {first.signUp === "here" && signUp !== "here" && (
+        <p className="mt-2.5">
+          You'll no longer see who signed up. You can't turn sign-ups back on while people are
+          going.
+        </p>
+      )}
+      <div className="mt-3 grid gap-2.5">
+        {signUp === "here" && (
+          <>
+            <p>You'll see guests' names and emails.</p>
+            <div>
+              <Setting name={spots.trim() ? "Spots, with a waitlist" : "Spots"}>
                 <input
                   {...describedBy(`${id}-spots`, errors.spots)}
                   inputMode="numeric"
                   autoComplete="off"
                   aria-label="Number of spots"
                   placeholder="No limit"
-                  className={`${INPUT} w-[72px] font-semibold placeholder:font-normal placeholder:text-faint max-md:w-[84px]`}
+                  className={`${INPUT} w-[76px] text-right max-md:w-[88px]`}
                   value={spots}
                   onChange={(e) => onChange({ spots: e.target.value })}
                 />
-                {spots.trim() && "with a waitlist"}
-              </label>
+              </Setting>
               <Problem id={`${id}-spots`}>{errors.spots}</Problem>
-              <LastDay draft={draft} error={errors.closes} onChange={onChange} />
-            </Choice>
-            <Choice {...choice("elsewhere")} title="Sign up on another site">
-              <input
-                {...describedBy(`${id}-link`, errors.link)}
-                type="url"
-                autoComplete="off"
-                aria-label="Link to sign up"
-                placeholder="https://forms.gle/..."
-                className={`${INPUT} mt-1 w-full placeholder:text-faint`}
-                value={signUpLink}
-                onChange={(e) => onChange({ signUpLink: e.target.value })}
-              />
-              <Problem id={`${id}-link`}>{errors.link}</Problem>
-            </Choice>
-          </div>
-          {first.signUp === "here" && signUp !== "here" && (
-            <p className="pb-1 text-13">
-              You'll no longer see who signed up. You can't turn sign-ups back on while people are
-              going.
-            </p>
-          )}
-          <div className="mt-1.5 border-t border-line pt-2.5">
-            <Switch
-              label={
-                <span>
-                  <b className="block font-semibold text-ink">Only people with the link</b>
-                  <span className="block text-13">
-                    Not listed on CMU Cal
-                    {!isNew &&
-                      first.isListed &&
-                      !isListed &&
-                      ". Links you shared before stop working."}
-                  </span>
-                </span>
-              }
-              checked={!isListed}
-              onChange={(on) => onChange({ isListed: !on })}
+            </div>
+            <LastDay
+              draft={draft}
+              error={errors.closes}
+              typed={typed}
+              onType={setTyped}
+              onChange={onChange}
             />
+          </>
+        )}
+        {signUp === "elsewhere" && (
+          <div>
+            <input
+              {...describedBy(`${id}-link`, errors.link)}
+              type="url"
+              autoComplete="off"
+              aria-label="Link to sign up"
+              placeholder="https://forms.gle/..."
+              className={`${INPUT} w-full`}
+              value={signUpLink}
+              onChange={(e) => onChange({ signUpLink: e.target.value })}
+            />
+            <Problem id={`${id}-link`}>{errors.link}</Problem>
           </div>
-        </>
-      )}
-    </Fact>
+        )}
+        <Setting name="Who can see it">
+          <Menu>
+            <MenuButton
+              aria-label={`Who can see it: ${audience}`}
+              className={buttonClass({ variant: "chip", size: "sm" })}
+            >
+              {audience}
+            </MenuButton>
+            <MenuItems>
+              {[true, false].map((everyone) => (
+                <MenuItem key={String(everyone)} onClick={() => onChange({ isListed: everyone })}>
+                  {everyone ? "Everyone" : LINK_ONLY}
+                  {isListed === everyone && <Icon name="check" className="ml-auto" />}
+                </MenuItem>
+              ))}
+            </MenuItems>
+          </Menu>
+        </Setting>
+        {!isListed && (
+          <p>
+            Not listed on CMU Cal
+            {!isNew && first.isListed && ". Links you shared before stop working."}
+          </p>
+        )}
+      </div>
+    </DraftLine>
   );
 }

@@ -41,7 +41,10 @@ uv run python -m scraper classes              # change it
 - An event whose source gives no end is stored with its start as the end, and shown without one.
 - Where a source hides the place or has none, `app/services/place_in_text.py` looks for one in the title and the description. It is stored apart, in `place_in_text`, and the website marks it "From the description". It finds nothing when the text names two places or somebody's home.
 - Descriptions lose the sentences with the link or the password of an online meeting (`clean()` in `text.py`).
-- What a manager edited is left alone.
+- What a manager edited is left alone. When its source no longer has it, or no longer has an event that people sign up for here, it stays as an event of CMU Cal alone, and whoever runs it is told. When nobody does, it goes.
+- What a source marks as canceled, by its status or in its title (`is_called_off()`), is canceled here whatever was made of it, and everyone who goes is told, however many events it is.
+- One event, date, room or section that cannot be read does not stop the others. What we have of it stays, and Sentry hears of it. If it is more than 1 in 50, the source is taken for changed and nothing of it is saved (`read_each()` in `text.py`).
+- A host of events.cmu.edu that is not in the feed at all any more has a new name there. Its events stay, and Sentry says so until `HOSTS` in `university.py` knows the new name.
 - `campus` saves the places first. Then it asks for walks for ten minutes each week, first those we do not have and then the oldest, and saves them in portions: its `read` yields them. The doors that `web/src/app/utils/buildings.ts` lists are found the same way.
 - `final-exams` reads the text of a PDF that people make by hand. It does nothing while the PDF only says when the schedule will be posted, or has a semester whose class days are not known. It refuses one of which it cannot read more than 1 in 50 lines, or cannot find the sections of more than 1 in 10. The sections of an exam are in the title of its event, see `schedule_sections.py`.
 

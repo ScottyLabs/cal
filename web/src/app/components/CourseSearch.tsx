@@ -2,9 +2,10 @@
 
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { useSchedule } from "~/context/ScheduleContext";
+import { shortName } from "../utils/api/organizations";
 import { loadCourseNames } from "../utils/names";
 import { findOrgs, type OrgOption } from "../utils/orgSearch";
-import OrgName from "./OrgName";
+import { CourseNumber } from "./host/HostMark";
 import { buttonClass } from "./ui/Button";
 import { SearchInput } from "./ui/Field";
 import { LoadError, Skeleton } from "./ui/States";
@@ -101,13 +102,14 @@ export default function CourseSearch({ autoFocus = false }: { autoFocus?: boolea
             onClick={() => void add(option)}
           >
             <span className="line-clamp-2 min-w-0 flex-1">
-              <OrgName name={option.name} />
+              <CourseNumber id={option.id} number={shortName(option.name)} size={17} />{" "}
+              {option.name.slice(shortName(option.name).length + 1)}
             </span>
             {followed.has(option.id) ? (
               <span className="text-13 text-muted">Added</span>
             ) : (
               <span
-                className={`${buttonClass({ variant: index === active ? "primary" : "neutral", size: "sm" })} ${
+                className={`${buttonClass({ variant: "outline", size: "sm" })} ${
                   adding.includes(option.id) ? "opacity-50" : ""
                 }`}
               >

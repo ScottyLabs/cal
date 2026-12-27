@@ -42,10 +42,8 @@ type Props = {
 export default function HostWeek({ size, days, from, to, style }: Props) {
   const isLarge = size === "page";
   const count = to - from;
-  // The first line of a large week is under the names of the days, and a map has room for every second hour.
-  const hours = Array.from({ length: count }, (_, i) => i).filter((i) =>
-    isLarge ? i > 0 : i % 2 === 0,
-  );
+  // A map has room for every second hour.
+  const hours = Array.from({ length: count }, (_, i) => i).filter((i) => isLarge || i % 2 === 0);
   const name = (hour: number) => `${hour % 12 || 12}${isLarge ? (hour < 12 ? " AM" : " PM") : ""}`;
   return (
     <div
