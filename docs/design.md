@@ -23,7 +23,7 @@ The same four everywhere: the week, the day, a course page, the phone.
 
 | Drawn as | Means |
 | -- | -- |
-| Filled | in your week, also in every list, where "Going" at its end takes it out again. Only on the wall of events, where a poster has its own colors, it is the word "Going" |
+| Filled | in your week, also in every list, where "Going" at its end takes it out again. For an event with sign-ups it opens the event, because a spot can be lost. Only on the wall of events, where a poster has its own colors, it is the word "Going" |
 | Outlined | open to you |
 | Bracket at the side of the day | drop in at any point, such as office hours. Label it with the course number and "OH" |
 | Hatched | your free time. Clicking it lists everything that fits. Beside the list of events it has words in it, so there it is an outline of dashes |

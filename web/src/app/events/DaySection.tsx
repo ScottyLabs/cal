@@ -5,7 +5,7 @@ import { campusNow } from "../utils/clock";
 import { fromKey, isThisWeek } from "../utils/days";
 import { keyOf } from "../utils/session";
 import type { Day, Listed } from "./days";
-import EventPoster from "./EventPoster";
+import WallPoster from "./WallPoster";
 import { EventRow, HelpRow, ROWS } from "./Row";
 
 const POSTERS =
@@ -88,7 +88,7 @@ export default function DaySection({ day: { key, help, posters, again }, onReach
       {posters.length > 0 && (
         <ul className={POSTERS}>
           {posters.map((event) => (
-            <EventPoster key={keyOf(event.session)} {...event} />
+            <WallPoster key={keyOf(event.session)} {...event} />
           ))}
         </ul>
       )}

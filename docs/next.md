@@ -234,7 +234,7 @@ Any event can be printed: its poster on a full page, with a QR code that leads t
 
 - Only about oneself, and never about what someone did themselves.
 - A row is the date, the host and what changed, as in the list of the day: the old time crossed out, the new one beside it. It opens the event on that date.
-- Read is seen: what was on the screen is gone the next time. What asks for an answer stays until it has one, and is answered right there.
+- Read is seen: what was on the screen stays through that day, and longer if the event is that day or the next. What asks for an answer stays until it has one, and is answered right there.
 - What is over is gone. Several changes of one event are one row, and one that was taken back is none.
 - On a phone it is above the day. In a week or month without a day beside it, as on a tablet, it is above that, two in a row.
 
@@ -244,12 +244,16 @@ Any event can be printed: its poster on a full page, with a QR code that leads t
 - When a club is deleted or a linked calendar is removed, everyone who goes to its events gets one update for all of them. With more than 5 events, nobody is told when a calendar is removed or a site admin deletes the club, because something else often takes its place. Nobody is told either when the next import brings the club back.
 - Who hears of what is decided in `services/updates.py`. A row that nobody saw or got as an email still changes with its event. After that, the next change is another row.
 - Email is one way to deliver it: the letter is written when it is sent, and not at all for what was seen in the app. Rows from before email was on are never sent.
-- A visit begins when the app is opened, or looked at again after ten minutes. What was seen in it stays until the next one, in every tab that has it open.
+- The app asks again when it is opened, or looked at again after ten minutes.
 - The day is drawn once it is known what is above it, so nothing moves afterwards.
 
 ## Later: your semester as a poster
 
 In the week of finals, the buildings of a semester, the hours in each, the clubs. **Everything it needs is kept already, so do not delete it:** the classes of past semesters with their dates, one schedule for each semester with its sections, answers to past events, and past events themselves (imports only delete what was still to come). Rooms of classes are kept from spring 2027 on.
+
+## Later: columns that nothing uses
+
+`events.event_type`, `calendar_sources.default_event_type`, `calendar_sources.updated_at`, `users.clerk_id`, `user_saved_events.google_event_id` and `user_saved_events.schedule_id`. One migration with `op.drop_column` for each, and before it a release without them in `models.py`, because the old version still reads them while a deploy runs.
 
 ## Waiting for people
 

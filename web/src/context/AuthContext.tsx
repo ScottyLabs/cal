@@ -1,6 +1,6 @@
 "use client";
 
-// Signed-in state for client components. The server layout reads the encrypted session cookie and passes the profile in, so signed-in state is known on the first render. `dbUser` is the API's own users row (GET /users/me), which the
+// Signed-in state for client components. The server layout reads the encrypted session cookie and passes the profile in, so signed-in state is known on the first render. `dbUser` is the API's own users row (GET /me), which the
 // API creates or links on the first authenticated call.
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 
@@ -61,8 +61,11 @@ export function AuthProvider({
       // The Keycloak session ended; re-render the server layout signed out.
       setUser(null);
       setDbUser(null);
-      // Once the page has let go of what it would ask about.
-      setTimeout(() => window.location.reload());
+      // Whoever uses this browser next has no business in their Google Calendar.
+      void leaveGoogle()
+        .catch((error: unknown) => console.error("Failed to forget the access to Google", error))
+        // Once the page has let go of what it would ask about.
+        .finally(() => window.location.reload());
     });
   }, []);
 

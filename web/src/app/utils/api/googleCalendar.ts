@@ -1,4 +1,4 @@
-import { apiGet, apiPost, apiDelete } from "./api";
+import { api, apiGet, apiPost, apiDelete, patiently } from "./api";
 import { AuthStatus, CalendarFields, GCalEvent } from "../types";
 
 export const checkGoogleAuthStatus = () => apiGet<AuthStatus>("/google/calendar/status");
@@ -7,9 +7,13 @@ export const listGoogleCalendars = () => apiGet<CalendarFields[]>("/google/calen
 
 export const unauthorizeGoogle = () => apiDelete("/google/unauthorize");
 
-/** This browser forgets the access. */
-export const leaveGoogle = () => apiDelete("/google/session");
+/** This browser forgets the access. Signing out does not wait long for it. */
+export const leaveGoogle = () => api.delete("/google/session", { timeout: 3000 });
 
 /** `failed`: how many of the calendars could not be read. */
 export const fetchGoogleEvents = (calendarIds: string[]) =>
-  apiPost<{ events: GCalEvent[]; failed: number }>("/google/calendar/events/bulk", { calendarIds });
+  patiently(() =>
+    apiPost<{ events: GCalEvent[]; failed: number }>("/google/calendar/events/bulk", {
+      calendarIds,
+    }),
+  );

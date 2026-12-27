@@ -82,6 +82,8 @@ type CalendarContextType = {
 const CalendarContext = createContext<CalendarContextType | null>(null);
 
 const SYNC_AFTER = 1500;
+/** An earlier sync that a deploy cut off is given up by then. */
+const SYNC_AGAIN = 130_000;
 
 const toChange = ({ session, going, every, guest_list }: Step): Change => ({
   event_id: session.event_id,
@@ -212,13 +214,21 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!isGoogleConnected || !hasSchedule) return;
-    const timer = setTimeout(() => {
-      syncGoogle().catch((error) => {
+    let isCurrent = true;
+    const sync = async () => {
+      try {
+        const { is_synced: isSynced } = await syncGoogle();
+        if (!isSynced && isCurrent) timer = setTimeout(() => void sync(), SYNC_AGAIN);
+      } catch (error) {
         console.error("Failed to sync with Google", error);
         toast({ message: "Couldn't sync to Google Calendar" });
-      });
-    }, SYNC_AFTER);
-    return () => clearTimeout(timer);
+      }
+    };
+    let timer = setTimeout(() => void sync(), SYNC_AFTER);
+    return () => {
+      isCurrent = false;
+      clearTimeout(timer);
+    };
   }, [isGoogleConnected, hasSchedule, currentScheduleId, courses, clubs, saves, toast]);
 
   const go = async (...steps: Step[]) => {

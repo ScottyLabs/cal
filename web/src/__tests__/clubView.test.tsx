@@ -128,14 +128,22 @@ describe("what comes up", () => {
     ]);
   });
 
-  it("leads to the event for a guest list, which says that the host sees who comes", async () => {
-    const put = vi.spyOn(api, "put");
-    const dinner = series("Dinner", "2026-12-26T18:00:00Z");
-    open(clubOf({ upcoming: [dinner] }), { held: [sessionOf(dinner, { guest_list: true })] });
-    fireEvent.click(await screen.findByRole("link", { name: "Sign up for Dinner, Sat, Dec 26" }));
-    expect(window.location.search).toBe(`?open=event-${dinner.event_id}.2026-12-26`);
-    expect(put).not.toHaveBeenCalled();
-  });
+  it.each([
+    ["Sign up for", false],
+    ["Going to", true],
+  ])(
+    "leads to the event for a guest list, where nothing is lost by mistake: %s",
+    async (name, going) => {
+      const put = vi.spyOn(api, "put");
+      const dinner = series("Dinner", "2026-12-26T18:00:00Z");
+      open(clubOf({ upcoming: [dinner] }), {
+        held: [sessionOf(dinner, { guest_list: true, going })],
+      });
+      fireEvent.click(await screen.findByRole("link", { name: `${name} Dinner, Sat, Dec 26` }));
+      expect(window.location.search).toBe(`?open=event-${dinner.event_id}.2026-12-26`);
+      expect(put).not.toHaveBeenCalled();
+    },
+  );
 
   it("shows what the calendar leaves out, without a way to go", async () => {
     open(clubOf({ type: "DEPARTMENT", upcoming: [weekly("2026-12-28T22:00:00Z")] }), { held: [] });

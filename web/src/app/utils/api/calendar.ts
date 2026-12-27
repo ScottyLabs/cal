@@ -1,4 +1,4 @@
-import { api, apiGet, apiPost } from "./api";
+import { api, apiGet, apiPost, patiently } from "./api";
 import { type Change, onSameDay, type Session } from "../session";
 
 /** One that a browser cannot read does not take the others with it. */
@@ -34,5 +34,6 @@ export const fetchSuggested = async () =>
 export const saveGoing = (scheduleId: number | null, changes: Change[]) =>
   api.put("/calendar/going", { schedule_id: scheduleId, changes });
 
-/** Makes the CMUCal calendar in Google equal to what the person goes to this semester. */
-export const syncGoogle = () => apiPost("/google/sync", {});
+/** Makes the CMUCal calendar in Google equal to what the person goes to this semester. `is_synced` is false while an earlier sync is still running, which then goes around once more. */
+export const syncGoogle = () =>
+  patiently(() => apiPost<{ is_synced: boolean }>("/google/sync", {}));

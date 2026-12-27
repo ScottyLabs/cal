@@ -15,7 +15,7 @@ async function load(picture: string) {
     const bytes = Buffer.from(await response.arrayBuffer());
     return `data:image/jpeg;base64,${bytes.toString("base64")}`;
   } catch (error) {
-    console.error("Failed to load the poster of a link", picture, error);
+    console.error("Failed to load the poster of a link", error);
     return undefined;
   }
 }

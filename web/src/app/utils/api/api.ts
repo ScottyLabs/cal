@@ -93,6 +93,21 @@ export const tooOften = (error: unknown) =>
 export const linkProblem = (error: unknown) =>
   error instanceof ApiError && error.status === 400 ? error.answer?.error : undefined;
 
+const PAUSES = [2000, 5000, 10_000];
+
+/** Asks again when the API has too much to do right now. For what nobody pressed a button for. */
+export async function patiently<T>(ask: () => Promise<T>): Promise<T> {
+  for (const pause of PAUSES) {
+    try {
+      return await ask();
+    } catch (error) {
+      if (![429, 503].includes(statusOf(error) ?? 0)) throw error;
+      await new Promise((resolve) => setTimeout(resolve, pause));
+    }
+  }
+  return ask();
+}
+
 withBearer(api);
 api.interceptors.response.use(undefined, (error: unknown) => {
   if (!isAxiosError<{ error?: string }>(error)) throw error;

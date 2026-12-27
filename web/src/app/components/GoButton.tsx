@@ -16,7 +16,7 @@ type Props = {
   onGo?: () => void;
 };
 
-/** Goes to this date, or not. With a guest list, the event says first that the host sees who comes. */
+/** Goes to this date, or not. Where people sign up, the event does that: it says first that the host sees who comes, and that a spot would be lost. */
 export default function GoButton({ session, name, onGo }: Props) {
   const { go } = useCalendar();
   const { going, waiting } = session;
@@ -36,14 +36,15 @@ export default function GoButton({ session, name, onGo }: Props) {
       </OpenLink>
     );
   }
-  if (isSignUp(session) && !going) {
+  if (isSignUp(session)) {
     return (
       <OpenLink
         to={openOf(session)}
-        aria-label={`Sign up for ${name}, ${when}`}
+        aria-label={`${going ? "Going to" : "Sign up for"} ${name}, ${when}`}
         className={buttonClass(look)}
+        style={hostStyle(color)}
       >
-        Sign up
+        {going ? "Going" : "Sign up"}
       </OpenLink>
     );
   }

@@ -1,6 +1,6 @@
 import { AxiosError, type AxiosResponse } from "axios";
-import { afterEach, expect, it } from "vitest";
-import { api, ApiError, apiPost, statusOf } from "../app/utils/api/api";
+import { afterEach, expect, it, vi } from "vitest";
+import { api, ApiError, apiPost, patiently, statusOf } from "../app/utils/api/api";
 
 const { adapter } = api.defaults;
 afterEach(() => {
@@ -26,4 +26,15 @@ it("has no status when there was no answer", async () => {
   const error = await apiPost("/events", {}).catch((e: unknown) => e);
   expect(error).toBeInstanceOf(ApiError);
   expect(statusOf(error)).toBeUndefined();
+});
+
+it("asks again only when the API has too much to do", async () => {
+  vi.useFakeTimers();
+  const busy = new ApiError(503);
+  const ask = vi.fn().mockRejectedValueOnce(busy).mockResolvedValue("done");
+  const done = patiently(ask);
+  await vi.runAllTimersAsync();
+  expect(await done).toBe("done");
+  vi.useRealTimers();
+  await expect(patiently(() => Promise.reject(new ApiError(500)))).rejects.toThrow();
 });
