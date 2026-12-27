@@ -12,6 +12,7 @@ from app.services.calendar_sync import (
 )
 from app.services.public_page import Page
 from tests.api.conftest import BOB, CAROL
+from tests.pictures import jpeg
 
 ICS = """BEGIN:VCALENDAR
 VERSION:2.0
@@ -204,9 +205,9 @@ def test_a_club_says_what_it_is(client, world, bearer):
 
 def test_a_club_uploads_its_logo(client, world, bearer):
     path = f"/api/organizations/{world['org1']}"
-    jpeg = b"\xff\xd8\xff\xe0 a logo"
+    logo = jpeg()
 
-    def upload(user, body=jpeg):
+    def upload(user, body=logo):
         return client.put(f"{path}/logo", data=body, headers=bearer(**user))
 
     assert upload(CAROL).status_code == 403
@@ -214,5 +215,5 @@ def test_a_club_uploads_its_logo(client, world, bearer):
     first = upload(BOB).get_json()["logo"]
     second = upload(BOB).get_json()["logo"]
     assert client.get(f"{path}/summary").get_json()["logo"] == second
-    assert client.get(urlsplit(second).path).data == jpeg
+    assert client.get(urlsplit(second).path).data == logo
     assert client.get(urlsplit(first).path).status_code == 404

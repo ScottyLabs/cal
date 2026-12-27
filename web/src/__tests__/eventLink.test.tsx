@@ -48,6 +48,15 @@ it("a shared link says what, when in Pittsburgh, and where, with its poster", as
   expect(answer.mock.calls[0]![0]).toMatch(/\/events\/5\/page\?day=2027-02-06$/);
 });
 
+it("the key of an event that is not listed goes with every link", async () => {
+  const { openGraph } = await metadata("5-1f0c", "2027-02-06");
+  expect(openGraph).toMatchObject({
+    url: "/events/5-1f0c?day=2027-02-06",
+    images: [{ url: "/events/5-1f0c/poster?day=2027-02-06" }],
+  });
+  expect(answer.mock.calls[0]![0]).toMatch(/\/events\/5\/page\?day=2027-02-06&key=1f0c$/);
+});
+
 it("a page still opens when the API does not answer", async () => {
   answer.mockRejectedValue(new Error("down"));
   expect(await metadata("6")).toEqual({});

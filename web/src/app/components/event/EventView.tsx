@@ -9,7 +9,7 @@ import { useIsMobile } from "../../hooks/useIsMobile";
 import { useOpen } from "../../hooks/useOpen";
 import { formatLongDay } from "../../utils/calendarUtils";
 import { fromKey } from "../../utils/days";
-import { pathOf, toParam } from "../../utils/open";
+import { openOf, pathOf, toParam } from "../../utils/open";
 import { helpName } from "../calendar/names";
 import { shortName } from "../../utils/api/organizations";
 import { CourseNumber } from "../host/HostMark";
@@ -77,7 +77,7 @@ function PageBar({ event: { session, isHosting } }: { event: EventData }) {
   const { label, share } = useShare(session);
   const { goTo } = useCalendar();
   const isMobile = useIsMobile();
-  const open = toParam({ kind: "event", id: session.event_id, day: session.day });
+  const open = toParam(openOf(session));
   return (
     <div className="-ml-3 -mr-7 mb-[30px] flex h-[60px] items-center max-md:-mr-2 max-md:mb-3 max-md:mt-1 max-md:h-14">
       {isSignedIn && (
@@ -158,14 +158,16 @@ type Props = {
   id: number;
   /** YYYY-MM-DD, the next date when left out. */
   day?: string;
+  /** From its link, when only people with the link can see it. */
+  linkKey?: string;
   size: "panel" | "page";
 };
 
 /** One date of an event, beside the calendar or on its own page. */
-export default function EventView({ id, day, size }: Props) {
+export default function EventView({ id, day, linkKey, size }: Props) {
   const router = useRouter();
   const { replace } = useOpen();
-  const { event, classOf, canceled, error, retry } = useEvent(id, day);
+  const { event, classOf, canceled, error, retry } = useEvent(id, day, linkKey);
   const isPage = size === "page";
 
   // A class is on the page of its course.

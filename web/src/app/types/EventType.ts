@@ -23,8 +23,15 @@ export type EventType = {
   is_listed?: boolean;
   poster?: number | null;
   picture?: string | null;
-  /** Its second host, which has agreed or not yet. */
-  cohost?: { id: number; name: string; agreed: boolean } | null;
+  /** In the link of an event that only people with the link can see. */
+  key?: string | null;
+  /** Its second host, which has agreed or not yet. A person is asked by their Andrew ID. */
+  cohost?: {
+    id: number | null;
+    name: string;
+    andrew_id?: string | null;
+    agreed: boolean;
+  } | null;
   recurrence_rule?: RecurrenceRule | null; // these only from fetchEvent
   /** How many people hear of a change to the date that is edited, and to that and all later ones. */
   tells?: { date: number; later: number };

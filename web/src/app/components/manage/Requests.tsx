@@ -51,11 +51,11 @@ async function loadRequests(hostId?: number): Promise<Request[]> {
     ...hosting
       // A person answers on the page of the event.
       .filter(({ org_id, is_you }) => !is_you && isHere(org_id))
-      .map(({ event_id: id, day, title, host }): Request => ({
+      .map(({ event_id: id, key, day, title, host }): Request => ({
         key: `host/${id}`,
         title: (
           <OpenLink
-            to={{ kind: "event", id, day }}
+            to={{ kind: "event", id, day, key }}
             className="underline-offset-[3px] hover:underline"
           >
             {title}

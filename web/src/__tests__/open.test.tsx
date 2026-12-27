@@ -13,6 +13,7 @@ const ALL: Open[] = [
   { kind: "manage", id: 12 },
   { kind: "event", id: 5 },
   { kind: "event", id: 5, day: "2027-02-02" },
+  { kind: "event", id: 5, day: "2027-02-02", key: "1f0c" },
   { kind: "own", id: -3 },
   { kind: "free", day: "2027-02-02", start: 630, end: 720 },
   { kind: "draft" },
@@ -27,7 +28,7 @@ test("what is open survives being written in the address", () => {
 
 test("only courses, clubs and events have a page, which is wide", () => {
   const paths = ALL.map(pathOf).filter((path) => path !== undefined);
-  expect(paths).toHaveLength(5);
+  expect(paths).toHaveLength(6);
   expect(paths.every((path) => isWidePath(path.split("?")[0]!))).toBe(true);
   expect(["/", "/courses", "/clubs", "/events"].some(isWidePath)).toBe(false);
 });

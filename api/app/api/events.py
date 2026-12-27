@@ -25,7 +25,12 @@ from app.models.event_dates import (
     usual_start,
 )
 from app.models.event_occurrence import Changes, build_occurrences
-from app.models.event_page import all_dates, event_page, find_date, host_to_dict
+from app.models.event_page import (
+    all_dates,
+    event_page,
+    find_date,
+    second_to_dict,
+)
 from app.models.going import anyone_goes, day_key, day_of, load_answers
 from app.models.models import (
     CalendarSource,
@@ -50,6 +55,7 @@ from app.utils.auth import (
     can_answer_for,
     can_edit_category,
     can_edit_event,
+    can_open,
     current_user,
     is_org_member,
     is_site_admin,
@@ -303,7 +309,7 @@ def create_event():
 
     event = add_event(db, host, fields, repeats)
     db.commit()
-    return jsonify({"event_id": event.id}), 201
+    return jsonify({"event_id": event.id, "key": event.key}), 201
 
 
 def add_event(
@@ -368,11 +374,7 @@ def get_event(event_id: int):
             "picture": picture_path(event_id, event.picture),
             "org": event.org.name,
             "org_type": event.org.type,
-            "cohost": second
-            and {
-                **host_to_dict(second.org),
-                "agreed": second.agreed,
-            },
+            "cohost": second and {**second_to_dict(second), "agreed": second.agreed},
             "tells": _count_told(db, event, shown),
         }
     )
@@ -547,7 +549,7 @@ def delete_event(event_id: int):
 def find_edited(db, event_id: int, lock: bool = False) -> Event:
     """One that the caller can change. Classes and final exams are the same as in the lists of the university, which every page of a course relies on."""
     event = db.get(Event, event_id, with_for_update=lock or None)
-    if not event:
+    if not event or not can_open(db, event, None):
         abort(404, "Event not found")
     if not can_edit_event(db, event):
         abort(403)
@@ -584,8 +586,13 @@ def delete_picture(event_id: int):
     return "", 204
 
 
+def key_arg() -> str | None:
+    """From the link of an event that is not listed: "5f0c2a9b13de8a40" of "/events/47-5f0c2a9b13de8a40"."""
+    return request.args.get("key")
+
+
 def find_shown(db, event_id: int) -> Event | None:
-    """An event with what its page needs, if there is one. One from a calendar that was switched off is not shown."""
+    """An event with what its page needs, if there is one. One from a calendar that was switched off is not shown, and neither is one that is not listed without the `key` in the address, see can_open."""
     event = db.get(
         Event,
         event_id,
@@ -596,7 +603,7 @@ def find_shown(db, event_id: int) -> Event | None:
             joinedload(Event.calendar_source).load_only(CalendarSource.active),
         ],
     )
-    if event and not event.is_switched_on:
+    if event and not (event.is_switched_on and can_open(db, event, key_arg())):
         abort(404, "Event not found")
     return event
 
@@ -608,8 +615,8 @@ def get_event_page(event_id: int):
     db = g.db
     day = day_arg("day")
     if not (event := find_shown(db, event_id)):
-        canceled = find_canceled(db, [event_id], day) or find_canceled(
-            db, [event_id], None
+        canceled = find_canceled(db, [event_id], day, key_arg()) or find_canceled(
+            db, [event_id], None, key_arg()
         )
         return jsonify(canceled) if canceled else abort(404, "Event not found")
     if event.is_class:
@@ -618,7 +625,8 @@ def get_event_page(event_id: int):
     shown = find_date(event, day)
     if not shown or (not day and shown.end_datetime < datetime.now(timezone.utc)):
         series = family(db, event)
-        if day and (canceled := find_canceled(db, [e.id for e in series], day)):
+        ids = [each.id for each in series]
+        if day and (canceled := find_canceled(db, ids, day, event.key)):
             return jsonify(canceled)
         if later := find_later(series[1:], day):
             event, shown = later
@@ -636,7 +644,7 @@ def _asked_host(db, event: Event, can_edit: bool) -> dict | None:
     second = event.second
     if not second or second.agreed:
         return None
-    can_answer = can_answer_for(db, second.org)
+    can_answer = can_answer_for(db, second)
     if not can_answer and not can_edit:
         return None
-    return {**host_to_dict(second.org), "can_answer": can_answer}
+    return {**second_to_dict(second), "can_answer": can_answer}

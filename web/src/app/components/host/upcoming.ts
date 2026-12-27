@@ -38,6 +38,7 @@ export function sessionOf(series: Series, org: OrgSummary, sessions: Session[] =
         logo: org.logo,
       }),
       day: series.day,
+      key: series.key,
       repeats: series.repeats,
       cohost: series.cohost,
     }

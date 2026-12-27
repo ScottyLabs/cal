@@ -10,7 +10,13 @@ from zoneinfo import ZoneInfo
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.models.models import Cancellation, EventOccurrence, Organization, Place
+from app.models.models import (
+    Cancellation,
+    Event,
+    EventOccurrence,
+    Organization,
+    Place,
+)
 from app.utils.date import DEFAULT_TZ
 
 # ---- When
@@ -142,14 +148,19 @@ def api_url(path: str) -> str:
     return f"{_origin('GOOGLE_REDIRECT_URI', 'http://localhost:8080')}/api{path}"
 
 
+def event_path(event: Event) -> str:
+    """Its page: "/events/47", or "/events/47-5f0c2a9b13de8a40" when only people with the link may see it."""
+    return f"/events/{event.id}" + (f"-{event.key}" if event.key else "")
+
+
 def event_url(date: EventOccurrence) -> str:
     day = when(date).start.date().isoformat()
-    return web_url(f"/events/{date.event_id}", day=day)
+    return web_url(event_path(date.event), day=day)
 
 
 def poster_url(date: EventOccurrence) -> str:
     day = when(date).start.date().isoformat()
-    return web_url(f"/events/{date.event_id}/poster", day=day, shape="tall")
+    return web_url(f"{event_path(date.event)}/poster", day=day, shape="tall")
 
 
 def host_url(host: Organization) -> str:

@@ -6,7 +6,7 @@ from datetime import timedelta
 
 import pytest
 
-from app.models.models import Admin, Event, EventHost, Organization
+from app.models.models import Admin, Event, EventHost, Organization, User
 
 from ..conftest import ALICE, BOB, CAROL, SITE_ADMIN
 from .test_hosting import TODAY, WEEK, api, at, edit, go, host, hosted, page, student
@@ -85,7 +85,7 @@ def test_someone_who_runs_both_need_not_ask(api, hosted, page, clubs, db, world)
     assert page(event_id)["cohost"]["id"] == clubs[1]
 
 
-def test_a_person_answers_for_themselves(api, hosted, page, clubs):
+def test_a_person_answers_for_themselves(api, hosted, page, clubs, db):
     """Not even a site admin can put their name on an event."""
     event_id = hosted(org_id=clubs[0])
     host = f"/events/{event_id}/host"
@@ -93,8 +93,16 @@ def test_a_person_answers_for_themselves(api, hosted, page, clubs):
     asked = api("PUT", host, SITE_ADMIN, andrew_id="newcomer")
     assert asked.status_code == 204
     assert api("POST", host, SITE_ADMIN).status_code == 403
+    # Until they agree, there is only what was typed, and it does not say whether they have an account.
+    typed = {"id": None, "name": "newcomer", "andrew_id": "newcomer"}
+    first = api("GET", f"/events/{event_id}", BOB).json["cohost"]
+    assert typed.items() <= first.items()
+    assert db.query(User).filter_by(email=newcomer["email"]).count() == 0
+    assert db.query(Organization).filter_by(type="PERSON").count() == 0
     [request] = api("GET", "/me/host-requests", newcomer).json
     assert request["is_you"]
+    [update] = api("GET", "/me/updates", newcomer).json["updates"]
+    assert [change["kind"] for change in update["changes"]] == ["host"]
     assert api("POST", host, newcomer).status_code == 204
     assert page(event_id)["cohost"]["kind"] == "person"
     you = page(event_id, user=newcomer)["you"]
@@ -145,7 +153,8 @@ def test_everything_that_lists_events_by_host_has_it_for_both(
 
 def test_both_see_who_signed_up_and_later_dates_keep_both(api, together, go, page):
     event_id = together(weekly=True, guest_list=True, is_listed=False)
-    go(CAROL, event_id, guest_list=True)
+    key = page(event_id, user=BOB)["key"]
+    go(CAROL, event_id, key=key, guest_list=True)
     for user in (ALICE, BOB):
         guests = api("GET", f"/events/{event_id}/guests", user).json["guests"]
         assert len(guests) == 1
@@ -162,4 +171,19 @@ def test_both_see_who_signed_up_and_later_dates_keep_both(api, together, go, pag
         dates={"from": (DAY + WEEK).isoformat(), "only": False},
     ).json["id"]
     assert later != event_id
-    assert page(later)["cohost"] == page(event_id)["cohost"]
+    both = [page(id_, user=CAROL) for id_ in (later, event_id)]
+    assert both[0]["cohost"] == both[1]["cohost"]
+    # With one link for all of it.
+    assert both[0]["key"] == both[1]["key"] == key
+
+
+def test_a_person_has_a_page_only_with_a_listed_event(api, hosted, page, edit):
+    """Or counting through the numbers would give the name of everyone who ever hosted."""
+    event_id = hosted(user=BOB, is_listed=False)
+    path = f"/organizations/{page(event_id, user=BOB)['host']['id']}/summary"
+    assert api("GET", path, BOB).status_code == 200
+    assert api("GET", path).status_code == api("GET", path, ALICE).status_code == 404
+    edit(event_id, is_listed=True)
+    assert api("GET", path).status_code == 200
+    api("DELETE", f"/events/{event_id}", BOB)
+    assert api("GET", path).status_code == 404

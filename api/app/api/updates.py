@@ -36,7 +36,7 @@ def get_updates():
         or_(is_new, Update.seen_at >= _time(since)) if since else is_new,
     )
     if is_site_admin():
-        news += load_open_claims(g.db)
+        news += load_open_claims(g.db, me())
     return jsonify({"at": now.isoformat(), "updates": news_to_dicts(news)})
 
 

@@ -110,6 +110,9 @@ def get_summary(org_id: int):
         Event.is_switched_on,
         first=now - RECENT,
     )
+    if org.type == "PERSON" and not admin and not dates:
+        # Or counting through the numbers would give the name of everyone who ever hosted.
+        abort(404, "Organization not found")
     upcoming, past = group_series(dates, how_events_repeat(db, dates), now)
     events = {date_.event_id: date_.event for date_ in dates}
     for series in upcoming + past:

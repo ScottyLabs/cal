@@ -2,6 +2,7 @@
 
 from flask import Blueprint, abort, g, jsonify
 
+from app.api.claims import NOT_A_PERSON
 from app.api.organizations import find_org
 from app.api.request import body, short_list
 from app.models.models import Admin, Category, User
@@ -82,7 +83,7 @@ def add_people(org_id: int):
     if not can_manage_org(db, org_id):
         abort(403)
     if find_org(db, org_id).type == "PERSON":
-        abort(403, "Only the student runs their own page")
+        abort(403, NOT_A_PERSON)
     data = body()
     role = _role(data, "admin")
     emails = short_list(data, "emails", str, MOST_AT_ONCE)

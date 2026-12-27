@@ -11,6 +11,7 @@ from app.api.events import add_event, checked, where
 from app.api.request import body
 from app.models.models import (
     Category,
+    Event,
     Organization,
     Plan,
     PlanAnswer,
@@ -232,7 +233,8 @@ def choose_time(token: str):
     if plan.user_id != me().id:
         abort(403)
     if plan.event_id:
-        return jsonify({"event_id": plan.event_id})
+        event = db.get(Event, plan.event_id)
+        return jsonify({"event_id": plan.event_id, "key": event and event.key})
     if not _is_asked(plan, start):
         abort(400, "start must be in the days and hours of the plan")
 
@@ -266,7 +268,7 @@ def choose_time(token: str):
     others = db.scalars(select(User).where(User.id.in_(guests), User.id != me().id))
     tell_time(db, event, others, me())
     db.commit()
-    return jsonify({"event_id": event.id}), 201
+    return jsonify({"event_id": event.id, "key": event.key}), 201
 
 
 def _is_asked(plan: Plan, start: datetime) -> bool:

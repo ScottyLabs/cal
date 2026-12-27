@@ -97,6 +97,7 @@ def _to_dict(
 ) -> dict:
     return {
         "event_id": row.event_id,
+        "key": row.event.key,
         "day": day_of(row.start_datetime, row.event.event_timezone).isoformat(),
         "title": row.title,
         "start_datetime": row.start_datetime.isoformat(),

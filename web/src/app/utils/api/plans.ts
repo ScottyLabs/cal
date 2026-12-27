@@ -1,4 +1,5 @@
 import type { Busy, Person, PlanWhen, Taken } from "../plan";
+import type { CreateEventResponse } from "../types";
 import { api, apiDelete, apiGet, apiPatch, apiPost } from "./api";
 
 /** What the link says to anyone. */
@@ -12,6 +13,7 @@ export type PlanAbout = PlanWhen & {
   timezone: string;
   /** Once the time was chosen. */
   event_id: number | null;
+  event_key: string | null;
 };
 
 /** For someone who is signed in. */
@@ -66,4 +68,4 @@ export const deleteAnswer = (token: string, userId: number) =>
   apiDelete(`/plans/${token}/answers/${userId}`);
 
 export const chooseTime = (token: string, start: string) =>
-  apiPost<{ event_id: number }>(`/plans/${token}/event`, { start });
+  apiPost<CreateEventResponse>(`/plans/${token}/event`, { start });

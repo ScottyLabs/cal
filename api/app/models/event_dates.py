@@ -203,7 +203,9 @@ def split(db: Session, event: Event, shown: EventOccurrence) -> Event:
     if picture := db.get(EventPicture, event.id):
         db.add(EventPicture(event_id=later.id, jpeg=picture.jpeg))
     if second := event.second:
-        db.add(EventHost(event_id=later.id, org_id=second.org_id, agreed=second.agreed))
+        names = [c.key for c in inspect(EventHost).column_attrs]
+        same = {name: getattr(second, name) for name in names}
+        db.add(EventHost(**{**same, "event_id": later.id}))
     _move_people(db, event, later, moved)
     db.flush()
     db.expire_all()

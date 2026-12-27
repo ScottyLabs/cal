@@ -86,7 +86,7 @@ In this order. 3 and 4 come before email because they decide what there is to sa
 
 - One line in the form, "Who can come", in place of a switch: just show up, sign up here, or sign up on another site.
 - Signing up here can have a number of spots and a last day. After the last spot there is a waitlist, and it moves up by itself.
-- "Only people with the link" keeps an event off every list.
+- "Only people with the link" keeps an event off every list, and its link has a key that nobody can guess.
 - The host sees how full it is, drawn as one mark for each spot, and the names below.
 
 **Replaces** the "Guest list" switch and its explanation.

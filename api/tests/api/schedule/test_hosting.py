@@ -17,6 +17,7 @@ from app.models.models import (
 )
 from app.utils.date import DEFAULT_TZ
 
+from ...pictures import jpeg
 from ..conftest import ALICE, BOB, CAROL, SITE_ADMIN
 
 TODAY = datetime.now(DEFAULT_TZ).date()
@@ -405,6 +406,7 @@ def test_anyone_can_read_a_page_and_it_says_only_this(hosted, page, world):
     start = at(TODAY + timedelta(days=1))
     day = {
         "event_id": event_id,
+        "key": None,
         "day": start.date().isoformat(),
         "start": start.isoformat(),
         "end": (start + timedelta(hours=1)).isoformat(),
@@ -422,6 +424,7 @@ def test_anyone_can_read_a_page_and_it_says_only_this(hosted, page, world):
             date_[key] = moment.astimezone(DEFAULT_TZ).isoformat()
     assert body == {
         "id": event_id,
+        "key": None,
         "title": "Board games",
         "description": "Bring one",
         "audience": None,
@@ -633,7 +636,7 @@ def test_an_event_of_a_calendar_that_was_switched_off_has_no_page(
 
 # --- Posters ---
 
-JPEG = b"\xff\xd8\xff\xe0 a poster"
+JPEG = jpeg()
 
 
 @pytest.fixture
@@ -669,6 +672,24 @@ def test_only_the_host_changes_the_poster(hosted, upload):
     assert upload(event_id, body=b"<svg onload=alert(1)>").status_code == 400
     assert upload(event_id, paper="red;x").status_code == 400
     assert upload(event_id, body=JPEG + b"0" * 800_000).status_code == 413
+
+
+@pytest.mark.parametrize(
+    ("body", "status"),
+    [
+        (jpeg(2000, 2000), 200),
+        (jpeg(2001, 10), 400),
+        (jpeg(10, 65000), 400),
+        (jpeg(0, 0), 400),
+        # What another program reads in it can be the other one.
+        (jpeg(text=jpeg(9000, 9000)), 200),
+        (jpeg()[:-2] + jpeg(9000, 9000)[2:], 400),
+        (jpeg()[:12], 400),
+    ],
+)
+def test_a_picture_is_not_too_large_to_draw(hosted, upload, body, status):
+    """A few kilobytes can be a picture that takes all the memory of whoever opens it."""
+    assert upload(hosted(), body=body).status_code == status
 
 
 # --- Moved ---

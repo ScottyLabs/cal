@@ -1,4 +1,5 @@
 import datetime
+import secrets
 from typing import List, Optional
 
 from sqlalchemy import (
@@ -29,7 +30,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.ext.hybrid import hybrid_property
-from sqlalchemy.orm import Mapped, mapped_column, relationship
+from sqlalchemy.orm import Mapped, mapped_column, relationship, validates
 
 from app.models.enums import FrequencyType, RecurrenceType
 from app.services.db import Base
@@ -609,6 +610,8 @@ class Event(Base):
     follows_id: Mapped[Optional[int]] = mapped_column(BigInteger, index=True)
     # In the address of the poster that the host uploaded: "1b3a2f-Xy12Ab_4", the color of its edge and a secret. Another picture has another one, so that each can be kept for good.
     picture: Mapped[Optional[str]] = mapped_column(Text)
+    # What makes the link of an event that is not listed impossible to guess. Once made it stays, so that its link works again whenever it is not listed.
+    link_key: Mapped[Optional[str]] = mapped_column(Text)
 
     calendar_source: Mapped[Optional["CalendarSource"]] = relationship(
         "CalendarSource", back_populates="events"
@@ -632,6 +635,17 @@ class Event(Base):
         "UserSavedEvent", back_populates="event", passive_deletes=True
     )
 
+    @validates("is_listed")
+    def _make_key(self, _name: str, is_listed: bool) -> bool:
+        if not is_listed and not self.link_key:
+            self.link_key = secrets.token_hex(8)
+        return is_listed
+
+    @property
+    def key(self) -> str | None:
+        """What its link needs, see can_open() in utils/auth.py. Only for who may open it."""
+        return None if self.is_listed else self.link_key
+
     @hybrid_property
     def is_class(self) -> bool:
         """Or a final exam. Both come from the university, and nobody changes them here."""
@@ -650,12 +664,13 @@ class Event(Base):
         )
 
     def as_dict(self):
-        """Every column but the room, which the public event page must not show, and the kind, which is the same for all that can be changed."""
-        return {
+        """For who can edit it. Without the room, which the public event page must not show, and the kind, which is the same for all that can be changed."""
+        columns = {
             c.name: getattr(self, c.name)
             for c in self.__table__.columns
-            if c.name not in ("room", "kind")
+            if c.name not in ("room", "kind", "link_key")
         }
+        return {**columns, "key": self.key}
 
 
 class EventHost(Base):
@@ -676,14 +691,21 @@ class EventHost(Base):
             name="event_hosts_org_id_fkey",
         ),
         Index("event_hosts_org_id_idx", "org_id"),
+        Index("event_hosts_andrew_id_idx", "andrew_id"),
+        CheckConstraint(
+            "org_id IS NOT NULL OR (andrew_id IS NOT NULL AND NOT agreed)",
+            name="event_hosts_who_check",
+        ),
     )
 
     event_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
-    org_id: Mapped[int] = mapped_column(BigInteger)
+    # Of a person only once they agree. Until then there is just what the first host typed.
+    org_id: Mapped[Optional[int]] = mapped_column(BigInteger)
+    andrew_id: Mapped[Optional[str]] = mapped_column(Text)
     agreed: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
 
     event: Mapped["Event"] = relationship("Event", back_populates="second")
-    org: Mapped["Organization"] = relationship("Organization")
+    org: Mapped[Optional["Organization"]] = relationship("Organization")
 
 
 class ScheduleOrg(Base):
@@ -1224,6 +1246,8 @@ class Cancellation(Base):
     event_timezone: Mapped[str] = mapped_column(Text, nullable=False)
     # What the host said about it.
     message: Mapped[Optional[str]] = mapped_column(Text)
+    # The key of the event, if it was not listed.
+    link_key: Mapped[Optional[str]] = mapped_column(Text)
 
 
 class Plan(Base):
@@ -1354,6 +1378,27 @@ class Claim(Base):
     )
     decided_by: Mapped[Optional[int]] = mapped_column(BigInteger)
     decided_at: Mapped[Optional[datetime.datetime]] = mapped_column(DateTime(True))
+
+
+class Action(Base):
+    """That someone did what others hear of, for the limits in models/limits.py. It stays when they delete what they made."""
+
+    __tablename__ = "actions"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["user_id"], ["users.id"], ondelete="CASCADE", name="actions_user_id_fkey"
+        ),
+        Index("actions_user_id_idx", "user_id", "kind", "at"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
+    user_id: Mapped[int] = mapped_column(BigInteger)
+    kind: Mapped[str] = mapped_column(Text)
+    # The id of what it was about, where that matters.
+    about: Mapped[Optional[int]] = mapped_column(BigInteger)
+    at: Mapped[datetime.datetime] = mapped_column(
+        DateTime(True), server_default=func.now()
+    )
 
 
 class Update(Base):

@@ -152,6 +152,7 @@ def open_plans(db: Session, user: User) -> list[dict]:
 
 def about(db: Session, plan: Plan) -> dict:
     """What the link says to anyone."""
+    event = db.get(Event, plan.event_id) if plan.event_id else None
     host = plan.category_id and db.scalar(
         select(Organization.name)
         .join(Organization.categories)
@@ -170,6 +171,8 @@ def about(db: Session, plan: Plan) -> dict:
         "day_end": plan.day_end,
         "timezone": plan.event_timezone,
         "event_id": plan.event_id,
+        # Whoever was asked for a time may see what came of it.
+        "event_key": event.key if event else None,
     }
 
 

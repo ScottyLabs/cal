@@ -188,7 +188,9 @@ def test_people_follow_one_date_to_another_day(
     assert [d for d, (yes, _) in sessions(event_id, CAROL).items() if yes] == isos(to)
     date_ = page(event_id, to)["date"]
     assert datetime.fromisoformat(date_["moved_from"]) == at(DATES[1])
-    assert date_["moved_message"] == "No room"
+    # What the host said about it is only for those who go.
+    assert date_["moved_message"] is None
+    assert page(event_id, to, CAROL)["date"]["moved_message"] == "No room"
 
 
 @pytest.mark.parametrize(
@@ -429,12 +431,15 @@ def test_one_date_is_canceled(series, go, cancel, crossed_out, api, starts, sess
     assert crossed_out(ALICE) == isos(DATES[1])
     assert crossed_out(CAROL) == []
     assert DATES[1].isoformat() not in sessions(event_id, CAROL)
-    assert api("GET", f"/events/{event_id}/page?day={DATES[1]}").json == {
-        "canceled": "Board games",
-        "host": "Test User",
-        "day": DATES[1].isoformat(),
-        "message": "Snow",
-    }
+    # What the host said about it is only for those who wanted to go, and for the host.
+    for user, message in ((None, None), (CAROL, None), (ALICE, "Snow"), (BOB, "Snow")):
+        path = f"/events/{event_id}/page?day={DATES[1]}"
+        assert api("GET", path, user).json == {
+            "canceled": "Board games",
+            "host": "Test User",
+            "day": DATES[1].isoformat(),
+            "message": message,
+        }
     assert api("GET", f"/events/{event_id}/page").json["id"] == event_id
 
 
@@ -465,7 +470,7 @@ def test_the_last_date_takes_the_event_with_it(series, cancel, go, api, db):
     cancel(event_id, DATES[1], False)
     cancel(event_id, DATES[0], True, message="Bye")
     assert db.query(Event).filter_by(id=event_id).count() == 0
-    answer = api("GET", f"/events/{event_id}/page").json
+    answer = api("GET", f"/events/{event_id}/page", ALICE).json
     assert (answer["day"], answer["message"]) == (SOON.isoformat(), "Bye")
 
 

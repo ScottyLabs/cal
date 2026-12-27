@@ -25,17 +25,17 @@ from app.models.models import (
     Cancellation,
     Claim,
     Event,
+    EventHost,
     EventOccurrence,
-    Organization,
     Update,
     User,
 )
 from app.models.organization import own_host_name
 from app.models.update import same_place
-from app.models.user import name_of
+from app.models.user import get_user_by_email, name_of
 from app.services.email import is_on
 from app.services.event_emails import forget_confirmations
-from app.utils.auth import ORG_ROLES
+from app.utils.auth import ANDREW_DOMAIN, ORG_ROLES
 
 log = logging.getLogger(__name__)
 
@@ -71,15 +71,6 @@ def _unseen(db: Session, *which) -> list[Update]:
             .with_for_update()
         )
     )
-
-
-def _count_today(db: Session, what, event: Event, kind: str) -> int:
-    """How many different ones there were in the last 24 hours."""
-    yesterday = datetime.now(timezone.utc) - timedelta(days=1)
-    found = select(func.count(what.distinct())).where(
-        Update.event_id == event.id, Update.kind == kind, Update.ready_at > yesterday
-    )
-    return db.scalar(found) or 0
 
 
 def dates_to_come(db: Session, event_ids: Iterable[int]) -> list[EventOccurrence]:
@@ -379,8 +370,14 @@ def tell_time(db: Session, event: Event, users: Iterable[User], by: User) -> Non
 
 def messages_today(db: Session, event: Event) -> int:
     """How many the hosts sent to the guests of this event."""
+    yesterday = datetime.now(timezone.utc) - timedelta(days=1)
     # One message is ready for everyone at the same moment.
-    return _count_today(db, Update.ready_at, event, "message")
+    found = select(func.count(Update.ready_at.distinct())).where(
+        Update.event_id == event.id,
+        Update.kind == "message",
+        Update.ready_at > yesterday,
+    )
+    return db.scalar(found) or 0
 
 
 def tell_guests(
@@ -421,18 +418,22 @@ def _people_of(
     ).all()
 
 
-def asked_today(db: Session, event: Event) -> int:
-    """How many hosts were asked to hold this event."""
-    return _count_today(db, Update.org_id, event, "host")
-
-
-def tell_host_asked(db: Session, event: Event, host: Organization, by: User) -> None:
-    """Everyone who can answer for it. Asked again, nobody hears of it twice."""
+def tell_host_asked(db: Session, event: Event, second: EventHost, by: User) -> None:
+    """Everyone who can answer for it. Asked again, nobody hears of it twice. A person without an account hears of it when they first sign in."""
+    people: set[int] = set()
+    if second.andrew_id:
+        user = get_user_by_email(db, f"{second.andrew_id}@{ANDREW_DOMAIN}")
+        if user and user.oidc_sub:
+            people = {user.id}
+    elif second.org_id:
+        people = set(_people_of(db, second.org_id, ORG_ROLES, by))
     told = select(Update.user_id).where(
-        Update.event_id == event.id, Update.kind == "host", Update.org_id == host.id
+        Update.event_id == event.id,
+        Update.kind == "host",
+        Update.org_id.is_not_distinct_from(second.org_id),
     )
-    people = set(_people_of(db, host.id, ORG_ROLES, by)) - set(db.scalars(told))
-    _add(db, "host", people, event_id=event.id, org_id=host.id)
+    people -= set(db.scalars(told))
+    _add(db, "host", people, event_id=event.id, org_id=second.org_id)
 
 
 def tell_asked(db: Session, claim: Claim, by: User) -> None:

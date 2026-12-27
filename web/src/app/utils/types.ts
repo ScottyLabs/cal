@@ -95,6 +95,8 @@ export type Weekday = "SU" | "MO" | "TU" | "WE" | "TH" | "FR" | "SA";
 /** Something a club holds, however often, with the next of its dates or the last one. */
 export interface Series {
   event_id: number;
+  /** In the link of an event that only people with the link can see. */
+  key?: string | null;
   /** YYYY-MM-DD in the event's timezone. */
   day: string;
   title: string;
@@ -313,6 +315,8 @@ export type CalendarImport = { status: string; events: number };
 /** One date of an event. A meeting that is posted date by date has another event for each. */
 export interface EventDate {
   event_id: number;
+  /** In the link of an event that only people with the link can see. */
+  key?: string | null;
   /** YYYY-MM-DD in the event's timezone. */
   day: string;
   start: string;
@@ -320,7 +324,7 @@ export interface EventDate {
   location: string;
   /** The place that its text names, when `location` does not say where it is. */
   place_in_text?: string | null;
-  /** When it would have been, for people who knew that, and what the host said about it. */
+  /** When it would have been, for people who knew that, and what the host said about it to those who go. */
   moved_from: string | null;
   moved_message?: string | null;
 }
@@ -337,18 +341,22 @@ export interface EventHost {
 /** An event that the person can agree to host. */
 export interface HostRequest {
   event_id: number;
+  /** In the link of an event that only people with the link can see. */
+  key?: string | null;
   day: string;
   title: string;
   /** Who asks. */
   host: string;
-  /** Who is asked: one of their clubs or courses, or they themselves. */
-  org_id: number;
+  /** Who is asked: one of their clubs or courses. Null for they themselves. */
+  org_id: number | null;
   is_you: boolean;
 }
 
 /** What the page of an event says about `date`. */
 export interface EventPage {
   id: number;
+  /** In the link of an event that only people with the link can see. */
+  key?: string | null;
   title: string;
   description: string | null;
   /** Who can come, in a sentence, and what it is about, as its source says. */
@@ -357,8 +365,8 @@ export interface EventPage {
   host: EventHost;
   /** The second one, which holds it together with the first. */
   cohost: EventHost | null;
-  /** One that was asked to and has not answered, for its people and those of the first. */
-  asked: (EventHost & { can_answer: boolean }) | null;
+  /** One that was asked to and has not answered, for its people and those of the first. Of a person only the Andrew ID is known. */
+  asked: (Omit<EventHost, "id"> & { id: number | null; can_answer: boolean }) | null;
   source_url: string | null;
   /** It comes from a calendar that the host linked. */
   is_linked: boolean;
@@ -407,7 +415,7 @@ export type CanceledPage = {
   host: string;
   /** YYYY-MM-DD */
   day: string;
-  /** What the host said about it. */
+  /** What the host said about it, for those who wanted to go. */
   message: string | null;
 };
 
@@ -419,7 +427,7 @@ export interface GuestList {
   guests: { name: string; email: string; waiting: boolean }[];
 }
 
-export type CreateEventResponse = { event_id: number };
+export type CreateEventResponse = { event_id: number; key: string | null };
 
 export interface CalendarSourceType {
   id: number;

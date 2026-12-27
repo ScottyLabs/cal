@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import EventView from "@components/event/EventView";
 import { formatBlockHours, formatLongDay } from "../../utils/calendarUtils";
+import { fromLinkId } from "../../utils/open";
 import { placeText } from "../../utils/places";
 import { posterThere } from "@components/event/posterThere";
 import { hostNames } from "../../utils/session";
@@ -10,15 +11,15 @@ import { loadEvent } from "~/server/event";
 type Props = { params: Promise<{ id: string }>; searchParams: Promise<{ day?: string }> };
 
 async function read({ params, searchParams }: Props) {
-  const [{ id }, { day }] = await Promise.all([params, searchParams]);
-  if (!/^\d+$/.test(id)) notFound();
-  return { id, day: /^\d{4}-\d\d-\d\d$/.test(day ?? "") ? day : undefined };
+  const [{ id: linkId }, { day }] = await Promise.all([params, searchParams]);
+  const event = fromLinkId(linkId) ?? notFound();
+  return { ...event, linkId, day: /^\d{4}-\d\d-\d\d$/.test(day ?? "") ? day : undefined };
 }
 
 /** What a chat shows of the link: its poster, with the title, day, time and place. */
 export async function generateMetadata(props: Props): Promise<Metadata> {
-  const { id, day } = await read(props);
-  const event = await loadEvent(id, day);
+  const { linkId, day } = await read(props);
+  const event = await loadEvent(linkId, day);
   if (!event) return {};
   if ("class_of" in event) return { title: event.class_of };
 
@@ -29,9 +30,9 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
     .filter(Boolean)
     .join(", ");
   const query = day ? `?day=${day}` : "";
-  const url = `/events/${id}${query}`;
+  const url = `/events/${linkId}${query}`;
   const alt = [title, ...when].join(", ");
-  const images = [{ url: `/events/${id}/poster${query}`, width: 1200, height: 630, alt }];
+  const images = [{ url: `/events/${linkId}/poster${query}`, width: 1200, height: 630, alt }];
   return {
     metadataBase: new URL(process.env.APP_URL!),
     title,
@@ -44,6 +45,6 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
 }
 
 export default async function EventPage(props: Props) {
-  const { id, day } = await read(props);
-  return <EventView id={Number(id)} day={day} size="page" />;
+  const { id, key, day } = await read(props);
+  return <EventView id={id} linkKey={key} day={day} size="page" />;
 }

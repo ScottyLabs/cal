@@ -81,9 +81,7 @@ it.each([
   ["/?login_error=expired&n=1", "/?n=1"],
 ])("welcomes people at %s, and signing in returns to %s", async (address, expected) => {
   await open(address);
-  expect(
-    screen.getByRole("heading", { level: 1, name: "Everything happening at CMU" }),
-  ).toBeInTheDocument();
+  await screen.findByRole("heading", { level: 1, name: "Everything happening at CMU" });
   const signIns = screen.getAllByRole("link", { name: /^Sign in/ });
   expect(signIns.map(returnTo)).toEqual([expected]);
 });
@@ -92,7 +90,7 @@ it.each(["/clubs/9?from=poster", "/nowhere"])(
   "shows the page at %s, with a way to sign in and come back",
   async (address) => {
     await open(address);
-    expect(screen.getByRole("heading", { name: "Origami Club" })).toBeInTheDocument();
+    await screen.findByRole("heading", { name: "Origami Club" });
     expect(returnTo(screen.getByRole("link", { name: "Sign in" }))).toBe(address);
   },
 );

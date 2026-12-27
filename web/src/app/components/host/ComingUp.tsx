@@ -106,7 +106,7 @@ export function Lately({ past }: { past: Series[] }) {
               {startsAt(series).toLocaleDateString("en-US", { month: "short", day: "numeric" })}
             </span>
             <OpenLink
-              to={{ kind: "event", id: series.event_id, day: series.day }}
+              to={{ kind: "event", id: series.event_id, day: series.day, key: series.key }}
               className="tap min-w-0 break-words underline-offset-[3px] hover:underline"
             >
               {series.title}

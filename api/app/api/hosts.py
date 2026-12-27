@@ -4,54 +4,55 @@ import re
 from datetime import datetime, timezone
 
 from flask import Blueprint, abort, g, jsonify
-from sqlalchemy import exists, or_, select
+from sqlalchemy import and_, exists, or_, select
 
 from app.api.events import find_edited
 from app.api.organizations import find_org
 from app.api.request import body
 from app.models.going import day_of
+from app.models.limits import HOSTS_ASKED_A_DAY, count_action
 from app.models.models import (
     Admin,
     EventHost,
     EventOccurrence,
-    Organization,
-    User,
 )
 from app.models.organization import own_host
-from app.models.user import get_user_by_email, name_of
-from app.services.updates import asked_today, tell_host_asked
+from app.models.user import name_of
+from app.services.updates import tell_host_asked
 from app.utils.auth import (
-    ANDREW_DOMAIN,
     can_answer_for,
     can_edit_category,
     can_edit_event,
+    can_open,
     is_site_admin,
     me,
 )
 
 hosts_bp = Blueprint("hosts", __name__)
 
-ASKED_PER_DAY = 5
 
-
-def _asked(db) -> Organization:
-    """Whom the body names: {"org_id"}, or {"andrew_id"} for a person."""
+def _asked(db, event_id: int) -> EventHost:
+    """Whom the body names: {"org_id"}, or {"andrew_id"} for a person. Whether they have an account is not said."""
     data = body()
     org_id, andrew_id = data.get("org_id"), data.get("andrew_id")
     if type(org_id) is int:
-        return find_org(db, org_id)
+        if find_org(db, org_id).type == "PERSON":
+            abort(400, "A person is asked by their Andrew ID")
+        return EventHost(event_id=event_id, org_id=org_id, andrew_id=None)
     if not isinstance(andrew_id, str) or not re.fullmatch(
         r"[A-Za-z0-9]{2,20}", andrew_id
     ):
         abort(400, "org_id or andrew_id must say who")
-    # Also someone who never signed in, so that this does not tell who has.
-    email = f"{andrew_id.lower()}@{ANDREW_DOMAIN}"
-    user = get_user_by_email(db, email)
-    if not user:
-        user = User(email=email)
-        db.add(user)
-        db.flush()
-    return own_host(db, user)
+    return EventHost(event_id=event_id, org_id=None, andrew_id=andrew_id.lower())
+
+
+def _agree(db, second: EventHost) -> None:
+    if second.andrew_id:
+        host = own_host(db, me())
+        # It can be from when we did not know their name.
+        host.person_name = name_of(me())
+        second.org_id = host.id
+    second.agreed = True
 
 
 @hosts_bp.put("/events/<int:event_id>/host")
@@ -62,25 +63,29 @@ def ask_host(event_id: int):
     # Only the first host chooses whom it holds an event with.
     if not can_edit_category(db, event.org_id, event.category_id):
         abort(403)
-    host = _asked(db)
-    if host.id == event.org_id:
-        abort(409, "This is the host of the event already")
+    asked = _asked(db, event_id)
     second = event.second
-    if not second or second.org_id != host.id:
-        agreed = can_answer_for(db, host)
-        # Each hears of it.
-        if not agreed and asked_today(db, event) >= ASKED_PER_DAY:
-            abort(429, f"You can ask {ASKED_PER_DAY} hosts a day for one event")
-        db.merge(EventHost(event_id=event_id, org_id=host.id, agreed=agreed))
-        if not agreed:
-            tell_host_asked(db, event, host, me())
-        db.commit()
+    if second and (second.andrew_id or second.org_id) == (
+        asked.andrew_id or asked.org_id
+    ):
+        return "", 204
+    asked.agreed = False
+    if can_answer_for(db, asked):
+        _agree(db, asked)
+    else:
+        most = HOSTS_ASKED_A_DAY
+        count_action(db, "host", most, f"You can ask {most} hosts a day")
+        tell_host_asked(db, event, asked, me())
+    if asked.org_id == event.org_id:
+        abort(409, "This is the host of the event already")
+    db.merge(asked)
+    db.commit()
     return "", 204
 
 
 def _find_second(db, event_id: int) -> EventHost:
     second = db.get(EventHost, event_id, with_for_update=True)
-    if not second:
+    if not second or not can_open(db, second.event, None):
         abort(404, "Nobody was asked to host this event")
     return second
 
@@ -89,12 +94,11 @@ def _find_second(db, event_id: int) -> EventHost:
 def agree(event_id: int):
     db = g.db
     second = _find_second(db, event_id)
-    if not can_answer_for(db, second.org):
+    if not can_answer_for(db, second):
         abort(403)
-    second.agreed = True
-    if second.org.type == "PERSON":
-        # It can be from before they signed in, when we only knew their Andrew ID.
-        second.org.person_name = name_of(me())
+    _agree(db, second)
+    if second.org_id == second.event.org_id:
+        abort(409, "This is the host of the event already")
     db.commit()
     return "", 204
 
@@ -104,7 +108,7 @@ def leave(event_id: int):
     """Says no, stops hosting, or takes the second host off. Either of the two can."""
     db = g.db
     second = _find_second(db, event_id)
-    if not can_answer_for(db, second.org) and not can_edit_event(db, second.event):
+    if not can_answer_for(db, second) and not can_edit_event(db, second.event):
         abort(403)
     db.delete(second)
     db.commit()
@@ -115,12 +119,16 @@ def leave(event_id: int):
 def get_host_requests():
     """The events that the caller can agree to host, soonest first. Site admins answer for clubs and courses that nobody runs yet."""
     db = g.db
-    mine = exists().where(
+    runs = exists().where(
         Admin.org_id == EventHost.org_id,
         Admin.user_id == me().id,
         Admin.category_id.is_(None),
     )
-    nobody = ~exists().where(Admin.org_id == EventHost.org_id)
+    mine = or_(runs, EventHost.andrew_id == (me().andrew_id or ""))
+    nobody = and_(
+        EventHost.org_id.isnot(None),
+        ~exists().where(Admin.org_id == EventHost.org_id),
+    )
     dates = db.scalars(
         select(EventOccurrence)
         .join(EventHost, EventHost.event_id == EventOccurrence.event_id)
@@ -136,13 +144,14 @@ def get_host_requests():
         [
             {
                 "event_id": date.event_id,
+                "key": date.event.key,
                 "day": day_of(
                     date.start_datetime, date.event.event_timezone
                 ).isoformat(),
                 "title": date.title,
                 "host": date.event.org.name,
                 "org_id": date.event.second.org_id,
-                "is_you": date.event.second.org.type == "PERSON",
+                "is_you": date.event.second.andrew_id is not None,
             }
             for date in sorted(dates, key=lambda date: date.start_datetime)
         ]

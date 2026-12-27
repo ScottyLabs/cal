@@ -86,10 +86,11 @@ export default function PlanView({ token }: { token: string }) {
   const { about, plan, error, reload } = usePlan(token);
   const [isEditing, setIsEditing] = useState<boolean>();
   const eventId = about?.event_id;
+  const key = about?.event_key;
 
   useEffect(() => {
-    if (eventId) router.replace(pathOf({ kind: "event", id: eventId })!);
-  }, [eventId, router]);
+    if (eventId) router.replace(pathOf({ kind: "event", id: eventId, key })!);
+  }, [eventId, key, router]);
 
   if (error === "missing") notFound();
   if (!about && error) {
