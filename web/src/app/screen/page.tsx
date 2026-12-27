@@ -122,8 +122,8 @@ export default function ScreenPage() {
             <path d={QR} />
           </svg>
           <p>
-            <b>Add it to your calendar</b>
-            <span>Scan to see what fits your schedule</span>
+            <b>See all events</b>
+            <span>Scan to add them to your calendar</span>
           </p>
           <Link href="/">cmucal.com</Link>
         </footer>

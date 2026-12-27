@@ -21,7 +21,8 @@ const SEARCH_FROM = 10;
 const day = (event: EventOccurrence) =>
   formatTimeRange(event.start_datetime, event.start_datetime, event.event_timezone, true);
 
-type Removal = { event: ClubEvent; ids: number[]; what: string };
+/** `coming`: what someone who goes sees as canceled. */
+type Deletion = { event: ClubEvent; ids: number[]; what: string; coming?: "it" | "upcoming dates" };
 
 export default function EventsSection({
   org,
@@ -35,7 +36,7 @@ export default function EventsSection({
 }) {
   const [search, setSearch] = useState("");
   const [showPast, setShowPast] = useState(false);
-  const [removal, setRemoval] = useState<Removal | null>(null);
+  const [deleting, setDeleting] = useState<Deletion | null>(null);
   const { edit } = useDraft();
 
   const { upcoming, past } = useMemo(() => splitEvents(data.events), [data.events]);
@@ -67,17 +68,19 @@ export default function EventsSection({
           <MenuItem
             danger
             onClick={() =>
-              setRemoval({
+              setDeleting({
                 event,
                 ids,
                 what:
                   next.recurrence === "ONETIME"
                     ? `${next.title} on ${day(next)}`
-                    : `Every date of ${next.title}, including past ones,`,
+                    : `All dates of ${next.title}, including past ones,`,
+                coming:
+                  next.recurrence === "ONETIME" ? (isPast ? undefined : "it") : "upcoming dates",
               })
             }
           >
-            Remove
+            Delete
           </MenuItem>
         </>
       ) : (
@@ -88,24 +91,30 @@ export default function EventsSection({
               <MenuItem
                 danger
                 onClick={() =>
-                  setRemoval({ event, ids: [next.event_id], what: `${next.title} on ${day(next)}` })
+                  setDeleting({
+                    event,
+                    ids: [next.event_id],
+                    what: `${next.title} on ${day(next)}`,
+                    coming: "it",
+                  })
                 }
               >
-                Remove {day(next)}
+                Delete {day(next)}
               </MenuItem>
             </>
           )}
           <MenuItem
             danger
             onClick={() =>
-              setRemoval({
+              setDeleting({
                 event,
                 ids,
                 what: `All ${events.length} ${isPast ? "past" : "upcoming"} dates of ${next.title}`,
+                coming: isPast ? undefined : "upcoming dates",
               })
             }
           >
-            Remove all {events.length} dates
+            Delete all {events.length} dates
           </MenuItem>
         </>
       );
@@ -174,8 +183,8 @@ export default function EventsSection({
         <div className="py-2">
           <p className="text-muted">
             {past.length > 0
-              ? "No upcoming events. Add one or link a calendar."
-              : "No events yet. Add one, or link a calendar to import them."}
+              ? "No upcoming events. Host one or link a calendar."
+              : "No events yet. Host one, or link a calendar to import them."}
           </p>
           {actions && (
             <div className="mt-3 flex gap-2">
@@ -189,7 +198,7 @@ export default function EventsSection({
       )}
       <Rows>{shown.map((event) => row(event, false))}</Rows>
       {term && shown.length + shownPast.length === 0 && (
-        <p className="py-2 text-muted">No results</p>
+        <p className="py-2 text-muted">{`No events match "${search.trim()}"`}</p>
       )}
       {past.length > 0 && !term && (
         <Button
@@ -204,23 +213,27 @@ export default function EventsSection({
       )}
       {(showPast || term) && <Rows>{shownPast.map((event) => row(event, true))}</Rows>}
 
-      {removal && (
+      {deleting && (
         <FormModal
-          title={`Remove ${removal.event.next.title}?`}
-          submit="Remove"
+          title={`Delete ${deleting.event.next.title}?`}
+          submit="Delete"
           danger
-          onFail={failure("Couldn't remove the event. Try again.")}
-          onClose={() => setRemoval(null)}
+          onFail={failure("Couldn't delete the event. Try again.")}
+          onClose={() => setDeleting(null)}
           onSubmit={async () => {
             try {
-              for (const id of removal.ids) await deleteEvent(id);
+              for (const id of deleting.ids) await deleteEvent(id);
             } finally {
               await reload();
             }
           }}
         >
-          <p>{removal.what} will be removed from everyone's calendar. This can't be undone.</p>
-          {removal.event.next.is_imported && (
+          <p>
+            {deleting.what} will be deleted.
+            {deleting.coming && ` Anyone going will see ${deleting.coming} as canceled.`} This can't
+            be undone.
+          </p>
+          {deleting.event.next.is_imported && (
             <p>
               This event comes from TartanConnect or a linked calendar. Delete it there too, or it
               will come back.

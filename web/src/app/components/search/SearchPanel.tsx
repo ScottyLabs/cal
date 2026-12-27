@@ -124,9 +124,7 @@ export default function SearchPanel({ onClose }: { onClose: () => void }) {
       />
       {failed ? (
         <div className="px-5 py-2">
-          <LoadError onRetry={() => setAttempt(attempt + 1)}>
-            Search isn't working right now.
-          </LoadError>
+          <LoadError onRetry={() => setAttempt(attempt + 1)}>Couldn't load results.</LoadError>
         </div>
       ) : (
         <div

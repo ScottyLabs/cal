@@ -129,7 +129,7 @@ describe("what comes up", () => {
       }),
     );
     await button("Go to Exhibition, Tue, Mar 30");
-    expect(rows("Coming up")).toEqual([
+    expect(rows("Upcoming events")).toEqual([
       "Sat\n26Workshop1 - 2 PMDH 1211Go",
       "Mon\n28Folding5 - 6 PM, most MondaysDH 1211Go",
       "Tue\nMar 30Exhibition12 - 1 PM, every weekDH 1211Go",

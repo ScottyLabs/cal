@@ -5,11 +5,12 @@ from datetime import datetime, timezone
 
 from flask import Blueprint, abort, current_app, g, jsonify
 from itsdangerous import BadSignature, URLSafeSerializer
-from sqlalchemy import func
+from sqlalchemy import func, select
 
 from app.api.organizations import find_org
 from app.api.request import body, one_at_a_time
 from app.errors.ical import ICalFetchError
+from app.models.cancellation import remember_canceled
 from app.models.models import CalendarSource, Category, Event
 from app.services import ical
 from app.services.calendar_sync import import_calendar, next_sync, read_link
@@ -117,7 +118,7 @@ def preview_calendar(org_id: int):
         # One that is linked follows its page, but this one is not linked yet.
         abort(
             400,
-            f"This page is still for {error.semester}. Link it again once it is updated.",
+            f"This page still shows {error.semester}. Update it, then link it again.",
         )
     except ICalFetchError as error:
         abort(400, error.message)
@@ -181,6 +182,8 @@ def unlink_calendar(org_id: int, source_id: int):
     """With its events"""
     db = g.db
     _find(db, org_id, source_id)
+    events = select(Event.id).where(Event.calendar_source_id == source_id)
+    remember_canceled(db, db.scalars(events))
     db.query(Event).filter_by(calendar_source_id=source_id).delete()
     db.query(CalendarSource).filter_by(id=source_id).delete()
     db.commit()

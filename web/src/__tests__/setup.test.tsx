@@ -173,7 +173,7 @@ const start = async () => {
 const add = async (number: string) => {
   fireEvent.change(screen.getByRole("combobox"), { target: { value: number } });
   fireEvent.click(await screen.findByRole("option", { name: (name) => name.includes(number) }));
-  await screen.findByRole("button", { name: `Unfollow ${number}` });
+  await screen.findByRole("button", { name: `Remove ${number}` });
 };
 
 it("never shows for someone who has a schedule, even an empty one", async () => {
@@ -200,7 +200,9 @@ it("asks someone who comes back in a new semester only for their courses", async
   show();
   await heading("Add your courses");
   expect(screen.queryByText(/^Step/)).not.toBeInTheDocument();
-  expect(screen.getByText(/^Your clubs are still here/)).toBeInTheDocument();
+  expect(
+    screen.getByText("Choose your sections to see classes on your calendar."),
+  ).toBeInTheDocument();
   await add("99-101");
   press("Done");
   await isOver();
@@ -234,7 +236,7 @@ it("opens the sections of a course that was just added, and shows them in their 
   expect(toggle("15-122: Choose a section")).toHaveAttribute("aria-expanded", "false");
 
   press("15-122: Choose a section");
-  const row = screen.getByRole("button", { name: "Unfollow 15-122" }).closest("li")!;
+  const row = screen.getByRole("button", { name: "Remove 15-122" }).closest("li")!;
   const put = vi.spyOn(api, "put").mockResolvedValue({ data: {} });
   // Both meet at the same time, so the map asks which one.
   fireEvent.click(within(row).getByRole("button", { name: /^Sections A, B/ }));
@@ -252,10 +254,12 @@ it("points out a course without a section once, and lets people go on", async ()
   await add("15-122");
   await waitFor(() => expect(inView("Host")).toHaveTextContent("1"));
   press("Next");
-  expect(screen.getByText("Choose a section for 15-122 to see its classes.")).toBeInTheDocument();
+  expect(
+    screen.getByText("Choose a section for 15-122 to add classes to your calendar."),
+  ).toBeInTheDocument();
   await heading("Add your courses");
   press("Continue anyway");
-  await heading("Find your clubs");
+  await heading("Follow clubs");
 });
 
 it("offers other calendar apps besides Google", async () => {
@@ -264,7 +268,7 @@ it("offers other calendar apps besides Google", async () => {
   press("Next");
   press("Next");
   await heading("Connect Google Calendar");
-  press("Add your schedule");
+  press("Add to another calendar");
   expect(await screen.findByRole("link", { name: "Apple Calendar" })).toBeInTheDocument();
 });
 
@@ -283,14 +287,16 @@ it("adds the courses of a screenshot, and names those it did not find", async ()
     ),
   ).toBeInTheDocument();
   expect(post.mock.lastCall![0]).toBe("/schedules/5/scan");
-  expect(screen.getByRole("button", { name: "Unfollow 15-122" })).toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "Unfollow 99-101" })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Remove 15-122" })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Remove 99-101" })).toBeInTheDocument();
 });
 
-it("says that a screenshot is of another semester", async () => {
+it.each([
+  [409, "This is your Fall 2026 schedule. Upload the one for Spring 2027."],
+  [429, "We're still reading your last one. Try again in a minute."],
+])("says why the API did not take a screenshot: %i", async (status, error) => {
   vi.mocked(toJpeg).mockResolvedValue(new Blob());
-  const error = "This schedule is for Fall 2026. Scan the one for Spring 2027.";
-  vi.spyOn(api, "post").mockRejectedValue(new ApiError(409, { error }));
+  vi.spyOn(api, "post").mockRejectedValue(new ApiError(status, { error }));
   await start();
   const input = screen.getByLabelText("Screenshot or PDF of your schedule");
   fireEvent.change(input, { target: { files: [new File([], "sio.png")] } });
@@ -304,14 +310,14 @@ it("asks nothing about a course with one section, and lets go of a wrong one", a
   expect(screen.queryByRole("button", { name: /^99-101:/ })).not.toBeInTheDocument();
   await waitFor(() => expect(inView("Day")).toHaveTextContent(FIRST_CLASS));
 
-  press("Unfollow 99-101");
+  press("Remove 99-101");
   expect(screen.queryByText("Section A")).not.toBeInTheDocument();
 });
 
 it("suggests clubs with what is next, and keeps their order when one is followed", async () => {
   await start();
   press("Next");
-  await heading("Find your clubs");
+  await heading("Follow clubs");
   const follow = await screen.findByRole("button", { name: "Follow Origami Club" });
   expect(follow.closest("li")).toHaveTextContent(
     "Origami ClubWe fold paper.Next Wed, Jan 20, 5 PM",
@@ -333,7 +339,7 @@ it("finds any club, and keeps it in sight once followed", async () => {
   fireEvent.click(screen.getByRole("button", { name: "Follow Zebra Chess" }));
   await screen.findByRole("button", { name: "Following Zebra Chess" });
   fireEvent.change(search, { target: { value: "nothing like it" } });
-  expect(screen.getByText("No clubs found")).toBeInTheDocument();
+  expect(screen.getByText('No clubs match "nothing like it"')).toBeInTheDocument();
 
   fireEvent.change(search, { target: { value: "" } });
   expect(suggested()[0]).toBe("Zebra Chess");

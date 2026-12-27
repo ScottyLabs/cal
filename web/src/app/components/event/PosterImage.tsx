@@ -1,5 +1,5 @@
 import { formatBlockHours, formatDay } from "../../utils/calendarUtils";
-import { type PosterEvent, posterStyle, sizeOf } from "../../utils/poster";
+import { paperOf, type PosterEvent, posterStyle, sizeOf } from "../../utils/poster";
 import { ART } from "./posterArt";
 
 const HEIGHT = 630;
@@ -99,6 +99,90 @@ export default function PosterImage({ event, host, picture }: Props) {
         >
           {host}
         </span>
+      </div>
+    </div>
+  );
+}
+
+/** The poster upright, as the app draws it, in twice its size there. For emails. */
+export const UPRIGHT = { width: 800, height: 1000 };
+const UPRIGHT_SIZES = { s: 124, l: 92, xl: 70, xxl: 56 };
+
+export function UprightPoster({ event, picture }: Omit<Props, "host">) {
+  const { kind, paper, text, shape } = posterStyle(event);
+  const { title, start, end, allDay } = event;
+  const { width, height } = UPRIGHT;
+  if (picture) {
+    return (
+      <div style={{ display: "flex", width, height, background: paperOf(event.picture!) }}>
+        <img src={picture} alt="" width={width} height={height} style={{ objectFit: "contain" }} />
+      </div>
+    );
+  }
+  return (
+    <div
+      style={{
+        display: "flex",
+        width,
+        height,
+        background: paper,
+        color: text,
+        fontFamily: "Archivo",
+        fontWeight: 800,
+      }}
+    >
+      {kind === "date" ? (
+        <div
+          style={{
+            position: "absolute",
+            right: -24,
+            bottom: 90,
+            fontSize: 640,
+            lineHeight: 1,
+            letterSpacing: -36,
+            color: shape,
+          }}
+        >
+          {String(start.getDate())}
+        </div>
+      ) : (
+        <svg
+          viewBox="0 0 400 500"
+          width={width}
+          height={height}
+          style={{ position: "absolute", left: 0, top: 0 }}
+        >
+          {ART[kind]({ event, height: 500, text, shape, paper })}
+        </svg>
+      )}
+      <div
+        style={{
+          position: "absolute",
+          left: 52,
+          top: 40,
+          width: 700,
+          display: "block",
+          lineClamp: 4,
+          fontSize: UPRIGHT_SIZES[sizeOf(title)],
+          lineHeight: 0.98,
+          letterSpacing: "-0.028em",
+        }}
+      >
+        {title}
+      </div>
+      <div
+        style={{
+          position: "absolute",
+          left: 52,
+          bottom: 48,
+          display: "flex",
+          flexDirection: "column",
+          fontSize: 48,
+          lineHeight: 1.16,
+        }}
+      >
+        <span>{formatDay(start)}</span>
+        {!allDay && <span>{formatBlockHours(start, end)}</span>}
       </div>
     </div>
   );

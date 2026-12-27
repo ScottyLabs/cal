@@ -144,7 +144,7 @@ export default function ClassMeeting({
             void go(...(isSwap ? [{ session: own, going: false }] : []), { session, going: true });
           }}
         >
-          {hasChosen ? (isSwap ? "Switch for this week" : "Go") : "Set as my section"}
+          {hasChosen ? (isSwap ? "Switch for this week" : "Go") : "Choose this section"}
         </Button>
       )}
       {!isOver && isSwap && (

@@ -13,20 +13,20 @@ import { count, list, Row, Rows, Section } from "./parts";
 export default function CategoriesSection({ org, data, reload }: SectionProps) {
   const [adding, setAdding] = useState(false);
   const [name, setName] = useState("");
-  const [removing, setRemoving] = useState<Category | null>(null);
+  const [deleting, setDeleting] = useState<Category | null>(null);
 
-  const inRemoved = (item: { category_id: number | null }) => item.category_id === removing?.id;
-  const links = data.links.filter(inRemoved);
+  const inDeleted = (item: { category_id: number | null }) => item.category_id === deleting?.id;
+  const links = data.links.filter(inDeleted);
   const events = countEvents(
-    { removed: Object.values(data.events).flat().filter(inRemoved) },
+    { deleted: Object.values(data.events).flat().filter(inDeleted) },
     links,
   );
-  const people = data.people.filter(inRemoved).map((person) => person.andrew_id);
+  const people = data.people.filter(inDeleted).map((person) => person.andrew_id);
 
   return (
     <Section
       title="Categories"
-      hint="Organize events and choose who can edit each group."
+      hint="Organize events and choose who can edit each category."
       action={
         <Button
           size="sm"
@@ -48,8 +48,8 @@ export default function CategoriesSection({ org, data, reload }: SectionProps) {
             // Events need a category to go in.
             menu={
               data.categories.length > 1 && (
-                <MenuItem danger onClick={() => setRemoving(category)}>
-                  Remove
+                <MenuItem danger onClick={() => setDeleting(category)}>
+                  Delete
                 </MenuItem>
               )
             }
@@ -85,15 +85,15 @@ export default function CategoriesSection({ org, data, reload }: SectionProps) {
           </Field>
         </FormModal>
       )}
-      {removing && (
+      {deleting && (
         <FormModal
-          title={`Remove ${removing.name}?`}
-          submit="Remove"
+          title={`Delete ${deleting.name}?`}
+          submit="Delete"
           danger
-          onFail={failure("Couldn't remove the category. Try again.")}
-          onClose={() => setRemoving(null)}
+          onFail={failure("Couldn't delete the category. Try again.")}
+          onClose={() => setDeleting(null)}
           onSubmit={async () => {
-            await deleteCategory(org.id, removing.id);
+            await deleteCategory(org.id, deleting.id);
             await reload();
           }}
         >
@@ -104,10 +104,11 @@ export default function CategoriesSection({ org, data, reload }: SectionProps) {
                   events > 0 && count(events, "event"),
                   links.length > 0 && count(links.length, "calendar link"),
                 ].filter((item) => item !== false),
-              )} for everyone. `}
+              )}. `}
+            {events > 0 && "Anyone going will see upcoming events as canceled. "}
             This can't be undone.
           </p>
-          {removing.name === "TartanConnect" && (
+          {deleting.name === "TartanConnect" && (
             <p>Its events come from TartanConnect, and will be added again within a day.</p>
           )}
           {people.length > 0 && <p>{list(people)} will lose access.</p>}

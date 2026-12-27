@@ -92,7 +92,7 @@ describe("the screen", () => {
   it("says what is on, and what comes after it", async () => {
     await show("10:20");
     expect(screen.getByText("15-122 until 11 AM")).toBeInTheDocument();
-    expect(screen.getByText("Then Board Games, 7 PM")).toBeInTheDocument();
+    expect(screen.getByText("Next: Board Games, 7 PM")).toBeInTheDocument();
   });
 
   it("says that it is time to go ten minutes before, and not during something else", async () => {

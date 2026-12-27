@@ -57,11 +57,11 @@ export default function EventsPage() {
           <Empty
             action={
               <Link href={`/${shown.filter}`} className={buttonClass({ variant: "primary" })}>
-                {`Find ${shown.filter}`}
+                {`Browse ${shown.filter}`}
               </Link>
             }
           >
-            {`Follow ${shown.filter} to see their events here.`}
+            {`Follow ${shown.filter} to see their ${shown.filter === "courses" ? "office hours" : "events"} here.`}
           </Empty>
         </ListSection>
       ) : (

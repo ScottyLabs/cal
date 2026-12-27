@@ -5,15 +5,15 @@ export default function GoogleAccess() {
       <div>
         <dt className="font-semibold">Sync to Google Calendar</dt>
         <dd className="mt-0.5 text-muted">
-          Your classes and events are added to a new calendar called CMU Cal. Your other calendars
-          stay unchanged.
+          Adds the classes and events you're going to as a new calendar, CMU Cal. Your other
+          calendars won't change.
         </dd>
       </div>
       <div>
         <dt className="font-semibold">Show your Google events</dt>
         <dd className="mt-0.5 text-muted">
-          See events from the calendars you choose next to your classes. Only you can see them, and
-          they are never stored.{" "}
+          Choose which of your calendars to show in CMU Cal. Only you can see their events, and we
+          never store them.{" "}
           <a href="/privacy" target="_blank" className="underline underline-offset-2">
             Privacy
           </a>

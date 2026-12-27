@@ -30,15 +30,15 @@ const CLUBS_SHOWN = 10;
 const ORDER: SetupStep[] = ["courses", "clubs", "google"];
 const TITLES = {
   courses: "Add your courses",
-  clubs: "Find your clubs",
+  clubs: "Follow clubs",
   google: "Connect Google Calendar",
   term: "Add your courses",
 };
 const HINTS = {
   courses: "Choose your sections to see classes on your calendar.",
-  clubs: "Follow clubs to see their meetings and events.",
+  clubs: "See their meetings and events on your calendar.",
   google: "",
-  term: "Your clubs are still here. Choose your sections to see classes on your calendar.",
+  term: "Choose your sections to see classes on your calendar.",
 };
 
 type CourseRowProps = { course: Course; isOpen: boolean; onToggle: () => void };
@@ -60,7 +60,7 @@ function CourseRow({ course, isOpen, onToggle }: CourseRowProps) {
           variant="faint"
           size="icon"
           className="-mr-2 -mt-1"
-          aria-label={`Unfollow ${number}`}
+          aria-label={`Remove ${number}`}
           onClick={() => void unfollow(course.org_id)}
         >
           <Icon name="close" />
@@ -144,7 +144,7 @@ function ClubsStep() {
           <ClubRow key={club.id} club={club} />
         ))}
       </ul>
-      {clubs && shown.length === 0 && <Empty>No clubs found</Empty>}
+      {clubs && shown.length === 0 && <Empty>{`No clubs match "${query.trim()}"`}</Empty>}
     </>
   );
 }
@@ -207,7 +207,7 @@ export default function Setup({ step }: { step: SetupStep }) {
       <div className="mb-4 mt-2">
         {courses.length === 0 && (
           <p className="mb-2 text-muted">
-            Or add them all from SIO, with a screenshot or its Print page as a PDF.
+            Or upload your schedule from SIO: a screenshot, or a PDF of the Print page.
           </p>
         )}
         <ScanSchedule />
@@ -241,7 +241,7 @@ export default function Setup({ step }: { step: SetupStep }) {
             className="tap relative rounded text-ink underline underline-offset-2"
             onClick={subscribe}
           >
-            Add your schedule
+            Add to another calendar
           </button>
         </p>
       </>
@@ -271,7 +271,7 @@ export default function Setup({ step }: { step: SetupStep }) {
       </div>
       {isWarning && (
         <p role="status" className="flex-shrink-0 border-t border-line px-5 pt-3 max-md:px-[18px]">
-          {`Choose a section for ${undecided.map(({ name }) => shortName(name)).join(", ")} to see its classes.`}
+          {`Choose a section for ${undecided.map(({ name }) => shortName(name)).join(", ")} to add classes to your calendar.`}
         </p>
       )}
       <div className="flex flex-shrink-0 gap-2 px-5 pb-[max(12px,env(safe-area-inset-bottom))] pt-3 max-md:px-[18px]">

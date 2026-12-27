@@ -123,7 +123,7 @@ it("says how to fill the events of clubs for someone who follows none", async ()
   open();
   fireEvent.click(await screen.findByRole("button", { name: "Your clubs" }));
   expect(await screen.findByText("Follow clubs to see their events here.")).toBeInTheDocument();
-  expect(screen.getByRole("link", { name: "Find clubs" })).toHaveAttribute("href", "/clubs");
+  expect(screen.getByRole("link", { name: "Browse clubs" })).toHaveAttribute("href", "/clubs");
 });
 
 it("lists what is still to come on campus, day by day from today", async () => {
@@ -300,7 +300,7 @@ it("ends where it stops looking", async () => {
   for (let part = 1; part < 7; part++) {
     await scrollToEnd();
   }
-  expect(await screen.findByText("No more events before Tue, Aug 17")).toBeInTheDocument();
+  expect(await screen.findByText("No more events in the next 6 months")).toBeInTheDocument();
   expect(screen.getByRole("link", { name: /Carnival/ })).toBeInTheDocument();
 });
 
@@ -324,7 +324,7 @@ it("finds events months away by title, host and place, by the start of words", a
 
   search("tartanconnect");
   expect(
-    await screen.findByText('No events before Tue, Aug 17 match "tartanconnect"'),
+    await screen.findByText('No events in the next 6 months match "tartanconnect"'),
   ).toBeInTheDocument();
 });
 

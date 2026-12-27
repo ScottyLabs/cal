@@ -38,7 +38,7 @@ export default function ComingHelp({ courseId, number, isOnce = false }: Props) 
   if (failed) return <LoadError onRetry={retry}>Couldn't load office hours.</LoadError>;
   if (coming.length === 0) return null;
   return (
-    <Part title={isOnce ? "Coming up" : "Upcoming office hours"}>
+    <Part title={isOnce ? "Upcoming events" : "Upcoming office hours"}>
       <ul className="space-y-[3px]">
         {coming.slice(0, isAll ? undefined : SHOWN).map((session) => (
           <DateRow

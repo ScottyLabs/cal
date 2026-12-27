@@ -26,7 +26,7 @@ import { addDays, dayKey, daysFrom, fromKey, startOfWeek } from "../utils/days";
 const DETAILS: [Detail, string][] = [
   ["all", "Everything"],
   ["numbers", "Names only"],
-  ["none", "Only colors"],
+  ["none", "Colors only"],
 ];
 
 function Option({ title, children }: { title: string; children: string }) {
@@ -38,13 +38,16 @@ function Option({ title, children }: { title: string; children: string }) {
   );
 }
 
-/** Sends the picture with what a phone has for that, or saves it. */
+/** Whether this is a phone that has a sheet to send a picture with. Else it is saved. */
+const canSend = (file: File) =>
+  matchMedia("(pointer: coarse)").matches && !!navigator.canShare?.({ files: [file] });
+
+/** Sends the picture, or saves it. */
 async function send(canvas: HTMLCanvasElement) {
   const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve));
   if (!blob) throw new Error("The canvas gave no picture");
   const file = new File([blob], "my-week.png", { type: "image/png" });
-  const isPhone = matchMedia("(pointer: coarse)").matches;
-  if (isPhone && navigator.canShare?.({ files: [file] })) {
+  if (canSend(file)) {
     // It also fails when the person closes the sheet.
     await navigator.share({ files: [file] }).catch(() => undefined);
     return;
@@ -68,6 +71,7 @@ export default function WeekPage() {
   const [withName, setWithName] = useRemembered("week.name", true);
   const [withEvents, setWithEvents] = useRemembered("week.events", true);
   const [hasFont, setHasFont] = useState(false);
+  const [verb, setVerb] = useState("save");
   const sunday = startOfWeek(fromKey(day || dayKey(new Date())));
   const start = dayKey(sunday);
   const { sessions, loading, failed, retry } = useSessions(
@@ -88,6 +92,10 @@ export default function WeekPage() {
 
   const name = withName ? user?.name : undefined;
 
+  useEffect(() => {
+    if (canSend(new File([], "my-week.png", { type: "image/png" }))) setVerb("share");
+  }, []);
+
   // A canvas does not wait for its font.
   useEffect(() => {
     void document.fonts.ready.then(() => setHasFont(true));
@@ -105,7 +113,7 @@ export default function WeekPage() {
       await send(canvas.current!);
     } catch (error) {
       console.error("Failed to save the picture", error);
-      toast({ message: "Couldn't save the image. Try again." });
+      toast({ message: `Couldn't ${verb} the image. Try again.` });
     }
   };
 
@@ -192,7 +200,7 @@ export default function WeekPage() {
             disabled={loading || failed}
             onClick={() => void share()}
           >
-            Save image
+            {verb === "share" ? "Share image" : "Save image"}
           </Button>
         </div>
       </div>

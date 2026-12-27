@@ -4,7 +4,7 @@ import { pageTitle } from "../utils/pageTitle";
 
 export const metadata: Metadata = {
   title: pageTitle("Campus screen"),
-  description: "What is on now and next at Carnegie Mellon, for a screen in a hallway.",
+  description: "Events now and next at Carnegie Mellon, for hallway displays.",
 };
 
 export default function ScreenLayout({ children }: { children: ReactNode }) {

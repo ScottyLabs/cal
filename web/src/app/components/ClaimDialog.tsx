@@ -42,7 +42,7 @@ export default function ClaimDialog({ host, suggestion = "", onSent, onClose }: 
 
   return (
     <FormModal
-      title={host ? `Manage ${host.name}` : "Add a club"}
+      title={host ? `Request to manage ${host.name}` : "Add a club"}
       submit="Send request"
       disabled={!(host || name.trim()) || !note.trim()}
       onFail={explain}
@@ -83,7 +83,7 @@ export default function ClaimDialog({ host, suggestion = "", onSent, onClose }: 
       </Field>
       <p className="text-muted">
         {host
-          ? "We'll review your request. Once approved, you can add events and invite others to help."
+          ? "We'll review your request. Once approved, you can add events and other managers."
           : "We'll review the club before listing it. Once approved, you can add events."}
       </p>
     </FormModal>

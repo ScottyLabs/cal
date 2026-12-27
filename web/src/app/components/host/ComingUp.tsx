@@ -71,13 +71,13 @@ export default function ComingUp({ org }: { org: OrgSummary }) {
   const shown = org.upcoming.slice(0, isAll ? undefined : SHOWN);
   return (
     <>
-      <Part title="Coming up">
+      <Part title="Upcoming events">
         {shown.length === 0 && (
           <p className="text-14 leading-5 text-muted">
             No upcoming events.
             {!followed.has(org.org_id) &&
               org.type !== "PERSON" &&
-              " Follow to get new ones on your calendar."}
+              " Follow to see new events on your calendar."}
           </p>
         )}
         <ul className="space-y-[3px]">

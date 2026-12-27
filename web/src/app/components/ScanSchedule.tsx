@@ -28,9 +28,9 @@ export default function ScanSchedule() {
         withPdf
         scan={scan}
         reasons={{ 409: null, 422: "Couldn't find any courses in this file." }}
-        otherwise="Couldn't scan your schedule. Try again."
+        otherwise="Couldn't read your schedule. Try again."
       >
-        Scan your schedule
+        Upload schedule
       </ScanButton>
     </div>
   );

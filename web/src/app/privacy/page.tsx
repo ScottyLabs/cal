@@ -47,11 +47,11 @@ export default function PrivacyPage() {
           disconnect at any time from the account menu.
         </p>
       </Part>
-      <Part title="Pictures you upload">
+      <Part title="Files you upload">
         <p>
-          A picture of your schedule or of a poster is read by an AI service to fill in the details.
-          We don't keep your schedule, and we read a PDF without AI. An event poster is kept with
-          its event, and anyone can see it.
+          An AI service reads images of your schedule and of posters to fill in the details. PDFs
+          are read without AI, and we don't keep your schedule. A poster stays with its event, and
+          anyone who can see the event can see it.
         </p>
       </Part>
       <Part title="Page views">

@@ -104,7 +104,7 @@ def add(db, schedule: Schedule, seen: Seen) -> dict[str, list[str]]:
     is_term = re.compile(r"(Spring|Fall) 20\d\d").fullmatch
     if is_term(seen.semester) and is_term(name) and seen.semester != name:
         raise OtherSemester(
-            f"This schedule is for {seen.semester}. Scan the one for {name}."
+            f"This is your {seen.semester} schedule. Upload the one for {name}."
         )
 
     org_ids = {

@@ -165,7 +165,7 @@ describe("an event", () => {
     expect(screen.getByText("1 - 3 PM, every week")).toBeInTheDocument();
     expect(await screen.findByText("You're free")).toBeInTheDocument();
     expect(screen.getByText("21 going").parentElement).toHaveTextContent(
-      "21 going, 9 first-timers",
+      "21 going, 9 for the first time",
     );
     // The full stop after it is not part of the address.
     expect(screen.getByRole("link", { name: "games.test/rules" })).toHaveAttribute(
@@ -178,6 +178,14 @@ describe("an event", () => {
     );
   });
 
+  it("asks what is wrong with it", async () => {
+    await openPanel();
+    fireEvent.click(await screen.findByRole("button", { name: "Report a problem" }));
+    expect(
+      await screen.findByRole("textbox", { name: "What's wrong with this event?" }),
+    ).toBeInTheDocument();
+  });
+
   it("says what it overlaps", async () => {
     has(games, lecture);
     await openPanel();
@@ -186,7 +194,7 @@ describe("an event", () => {
 
   it.each([
     [at(6, 16), at(6, 17), "You're free until 15-122 Lec 1 at 4 PM"],
-    [at(6, 11), at(6, 12), "You're free after 15-122 Lec 1 at 12 PM"],
+    [at(6, 11), at(6, 12), "You're free. 15-122 Lec 1 ends at 12 PM."],
   ])("says what comes right before or after", async (start, end, text) => {
     has(games, { ...lecture, start, end });
     await openPanel();
@@ -237,7 +245,7 @@ describe("an event", () => {
     has();
     await openPanel("event-5.2027-02-03");
     expect(
-      screen.getByText("This event is no longer on Wednesday, February 3"),
+      screen.getByText("This event was moved from Wednesday, February 3."),
     ).toBeInTheDocument();
     expect(screen.getByText("Saturday, February 6")).toBeInTheDocument();
   });
@@ -251,7 +259,7 @@ describe("an event", () => {
         <OpenPanel />
       </Providers>,
     );
-    expect(await screen.findByText(/no longer exists/)).toBeInTheDocument();
+    expect(await screen.findByText("Event not found")).toBeInTheDocument();
   });
 
   it("that is a class is on the page of its course", async () => {
@@ -281,7 +289,7 @@ describe("where it is", () => {
   it("says the building and floor, with the building in the color of its host", async () => {
     has(dumplings);
     await openPanel();
-    expect(screen.getByRole("link", { name: "DH 1212" })).toHaveAttribute(
+    expect(await screen.findByRole("link", { name: "DH 1212" })).toHaveAttribute(
       "href",
       "https://cmumaps.com/DH-1212",
     );
@@ -324,7 +332,7 @@ describe("where it is", () => {
     has(dumplings, before({ kind: "event", title: "Chess", location: "TEP 1403" }));
     await openPanel();
     await screen.findByText("12 min walk");
-    expect(walk()).toHaveTextContent(/^12 min walk from Chess in TEP, and you have 10$/);
+    expect(walk()).toHaveTextContent(/^12 min walk from Chess in TEP, 10 min break$/);
     expect(walk()).toHaveClass("text-now");
   });
 
@@ -612,7 +620,7 @@ describe("a guest list", () => {
     await openPanel();
     const shown = await list();
     expect(shown.getByText("40").parentElement).toHaveTextContent("40 of 40 signed up");
-    expect(shown.getByText("6 on the waitlist, 11 here for the first time")).toBeInTheDocument();
+    expect(shown.getByText("6 on the waitlist, 11 for the first time")).toBeInTheDocument();
     expect([marks("taken"), marks("free"), marks("waiting")].map((m) => m.length)).toEqual([
       40, 0, 6,
     ]);
@@ -643,7 +651,7 @@ describe("a guest list", () => {
     await openPanel();
     const shown = await list();
     expect(shown.getByText("2").parentElement).toHaveTextContent("2 signed up");
-    expect(shown.getByText("1 here for the first time")).toBeInTheDocument();
+    expect(shown.getByText("1 for the first time")).toBeInTheDocument();
     expect(document.querySelector("[data-mark]")).toBeNull();
   });
 
@@ -710,7 +718,9 @@ describe("the page of an event", () => {
     });
     await openPage();
     expect(
-      await screen.findByText("Canceled. It would have been on Thursday, February 4."),
+      await screen.findByText(
+        "This event was canceled. It was scheduled for Thursday, February 4.",
+      ),
     ).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Game Night" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /go/i })).not.toBeInTheDocument();
@@ -722,7 +732,7 @@ describe("the page of an event", () => {
     await openPage();
     expect(screen.queryByRole("link", { name: "Calendar" })).not.toBeInTheDocument();
     expect(screen.queryByText(/You are free/)).not.toBeInTheDocument();
-    click("Sign in to go");
+    click("Sign in to attend");
     expect(useAuth().signIn).toHaveBeenCalled();
     expect(saveGoing).not.toHaveBeenCalled();
   });

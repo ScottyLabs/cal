@@ -23,7 +23,7 @@ function answerOf({ kind, canceled, going, waiting }: Session) {
   if (canceled) return "canceled";
   if (kind === "own") return "";
   if (waiting) return "on the waitlist";
-  return going ? "going" : "not going";
+  return going ? "going" : "";
 }
 
 /** What a session is on the calendar, however it is drawn: its color, its state, and what it opens. */

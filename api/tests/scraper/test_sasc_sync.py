@@ -2,7 +2,15 @@ import pathlib
 
 import pytest
 
-from app.models.models import Category, Event, EventOccurrence, Organization
+from app.models.models import (
+    Cancellation,
+    Category,
+    Event,
+    EventOccurrence,
+    GoingDate,
+    Organization,
+    UserSavedEvent,
+)
 from scraper import sasc
 from scraper.sasc import SI, parse_si_page
 
@@ -56,7 +64,42 @@ def test_a_session_that_moves_rooms_keeps_its_row(save, schedule):
     moved = schedule.sessions[0]._replace(location="POS 282")
     after = save(schedule._replace(sessions=[moved, *schedule.sessions[1:]]))
     assert set(after.values()) == set(before.values())
-    assert ("SI 03121", "POS 282") in {(key[0], key[3]) for key in after}
+    assert ("Supplemental Instruction 03-121", "POS 282") in {
+        (key[0], key[3]) for key in after
+    }
+
+
+def test_titles_written_in_another_way_keep_their_rows_and_who_goes_there(
+    db, save, schedule, user_factory
+):
+    ids = sorted(save(schedule).values())
+    categories = db.query(Category.id).order_by(Category.id).all()
+    # As they were until December 2026.
+    for event in db.query(Event):
+        number = event.title.rpartition(" ")[2].replace("-", "")
+        event.title = f"SI {number}"
+        for date in event.event_occurrences:
+            date.title = event.title
+    user = user_factory()
+    day = db.query(EventOccurrence).filter_by(event_id=ids[0]).first().start_datetime
+    db.add_all(
+        [
+            UserSavedEvent(user_id=user.id, event_id=ids[1]),
+            GoingDate(user_id=user.id, event_id=ids[0], day=day.date(), going=True),
+        ]
+    )
+    db.commit()
+
+    after = save(schedule)
+    assert sorted(after.values()) == ids
+    assert all(title.startswith("Supplemental Instruction ") for title, *_ in after)
+    assert (
+        not db.query(EventOccurrence).filter(EventOccurrence.title.like("SI %")).count()
+    )
+    assert db.query(UserSavedEvent.event_id).all() == [(ids[1],)]
+    assert db.query(GoingDate.event_id).all() == [(ids[0],)]
+    assert db.query(Cancellation).count() == 0
+    assert db.query(Category.id).order_by(Category.id).all() == categories
 
 
 def test_what_cannot_be_read_may_be_what_is_missing(save, schedule, logs):

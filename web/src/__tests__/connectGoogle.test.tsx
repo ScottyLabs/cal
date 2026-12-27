@@ -130,7 +130,7 @@ it("reports an expired connection, and lets the person end it", async () => {
   show();
   expect(await screen.findByText("Google Calendar stopped syncing")).toBeInTheDocument();
   await openDialog("Reconnect Google Calendar");
-  fireEvent.click(screen.getByRole("button", { name: "Stop syncing" }));
+  fireEvent.click(screen.getByRole("button", { name: "Disconnect" }));
   expect(await screen.findByRole("button", { name: "Connect" })).toBeInTheDocument();
   expect(unauthorizeGoogle).toHaveBeenCalledOnce();
 });

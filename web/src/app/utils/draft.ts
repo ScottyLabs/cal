@@ -164,7 +164,7 @@ function repeatError(repeat: Repeat, startDate: string): string | undefined {
     const firstDay = new Date(startDate).getUTCDay();
     if (!Number.isInteger(interval) || interval < 1) return "Enter how often it repeats.";
     if (frequency === "WEEKLY" && !days.includes(firstDay)) {
-      return `The first date is a ${DAYS[firstDay]}. Include it, or change the date.`;
+      return `This event starts on a ${DAYS[firstDay]}. Select ${DAYS[firstDay]}, or change the date.`;
     }
     if (repeat.ends === "after") {
       return repeat.count >= 1 && repeat.count <= 200 ? undefined : "Enter a number from 1 to 200.";
@@ -192,9 +192,9 @@ export function enteredSpots({ spots }: Draft) {
 
 function closesError(closes: Draft["closes"]) {
   if (closes === null) return;
-  if (closes === "") return "Enter the last day and time to sign up.";
-  if (closes < 0) return "Sign-ups must close before the event starts.";
-  if (closes > YEAR) return "The last day must be within a year of the event.";
+  if (closes === "") return "Enter a date and time for the deadline.";
+  if (closes < 0) return "The deadline must be before the event starts.";
+  if (closes > YEAR) return "The deadline must be within a year of the event.";
 }
 
 /** What has to change before it can be saved, by field. */
@@ -220,7 +220,7 @@ export function check(draft: Draft, first: Draft, isNew: boolean) {
     closes: isHere ? closesError(draft.closes) : undefined,
     link:
       signUp === "elsewhere" && !link
-        ? "Enter the link where people sign up."
+        ? "Enter a link to sign up."
         : tooLong(link ?? "", LONGEST.link),
   };
 }

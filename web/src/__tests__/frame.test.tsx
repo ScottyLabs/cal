@@ -30,7 +30,7 @@ const menu = async () => {
 it("gives a page on a phone everything the bottom of the sidebar has", async () => {
   await show(<PhoneAccount />);
   expect(await menu()).toEqual([
-    "Add to your calendar",
+    "Add to another calendar",
     "Share your week",
     "Connect Google Calendar",
     "Host an event",

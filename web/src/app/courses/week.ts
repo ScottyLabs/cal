@@ -56,7 +56,7 @@ export function sectionsText(course: Course) {
   const term = termOf(course);
   if (!term) return "Not offered this semester";
   if (term.needs) return `Choose your ${term.needs}`;
-  if (term.chosen.length === 0) return "No section selected";
+  if (term.chosen.length === 0) return "Classes hidden";
   const hasLectures = term.sections.some(({ is_lecture }) => is_lecture);
   return term.chosen
     .map((name) =>

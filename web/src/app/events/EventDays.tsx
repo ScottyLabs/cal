@@ -5,7 +5,6 @@ import ListSection from "@components/list/ListSection";
 import NearEnd from "@components/list/NearEnd";
 import { Empty, LoadError } from "@components/ui/States";
 import { useRemembered } from "../hooks/useRemembered";
-import { formatDay } from "../utils/calendarUtils";
 import { addDays, dayKey, fromKey } from "../utils/days";
 import { type Filter, toDays } from "./days";
 import DaySection, { GoingOn, LoadingDays } from "./DaySection";
@@ -55,7 +54,6 @@ export default function EventDays({
 
   const wanted = term.trim();
   const hasEvents = found || days.length + goingOn.length > 0;
-  const until = formatDay(fromKey(end));
   const isToday = days[0]?.key === dayKey(today);
   let rest: ReactNode;
   if (index < PARTS - 1) {
@@ -67,11 +65,11 @@ export default function EventDays({
       );
   } else {
     const nothing = wanted
-      ? `No events before ${until} match "${wanted}"`
-      : `No events before ${until}`;
+      ? `No events in the next 6 months match "${wanted}"`
+      : "No events in the next 6 months";
     rest = (
       <ListSection className="border-t border-line pb-10 pt-3 first:border-0">
-        <Empty>{hasEvents ? `No more events before ${until}` : nothing}</Empty>
+        <Empty>{hasEvents ? "No more events in the next 6 months" : nothing}</Empty>
       </ListSection>
     );
   }

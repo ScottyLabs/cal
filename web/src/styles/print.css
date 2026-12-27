@@ -1,0 +1,80 @@
+/* An event on a sheet of letter paper. Its sizes are shares of the width of the sheet. */
+@page {
+  size: letter;
+  margin: 0;
+}
+
+.print-page {
+  @apply relative flex h-full justify-center overflow-y-auto bg-canvas p-8;
+}
+
+.print-actions {
+  @apply fixed right-4 top-4;
+}
+
+.print-sheet {
+  container-type: inline-size;
+  aspect-ratio: 8.5 / 11;
+  print-color-adjust: exact;
+  @apply relative h-full max-h-full flex-shrink-0 overflow-hidden max-md:h-auto max-md:w-full;
+}
+
+.print-art {
+  @apply absolute inset-0 h-full w-full;
+}
+
+.print-picture {
+  height: 84%;
+  @apply absolute inset-x-0 top-0 w-full object-contain;
+}
+
+.print-facts {
+  left: 6.5cqw;
+  right: 6cqw;
+  bottom: 5.5cqw;
+  font-size: 4.3cqw;
+  line-height: 1.24;
+  font-stretch: 88%;
+  @apply absolute flex items-end justify-between gap-[4cqw] font-semibold;
+}
+
+.print-facts b,
+.print-facts span {
+  @apply block;
+}
+
+/* Below a poster of the host's own, on white paper that any printer has. */
+.print-facts.is-apart {
+  inset: 84% 0 0;
+  padding: 2.4cqw 6cqw;
+  font-size: 3.3cqw;
+  background: white;
+  color: black;
+  @apply items-center;
+}
+
+.print-code {
+  font-size: 2.3cqw;
+  @apply flex-shrink-0 text-center;
+}
+
+.print-code svg {
+  width: 15cqw;
+  @apply mb-[1cqw] block;
+}
+
+@media print {
+  .print-actions {
+    display: none;
+  }
+
+  .print-page {
+    background: white;
+    @apply block h-auto overflow-visible p-0;
+  }
+
+  .print-sheet {
+    width: 8.5in;
+    height: 11in;
+  }
+}

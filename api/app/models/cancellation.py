@@ -5,23 +5,34 @@ from datetime import datetime, timezone
 from typing import Any
 
 from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, contains_eager, selectinload
 
-from app.models.going import day_of, who_goes
-from app.models.models import Cancellation, EventOccurrence
+from app.models.going import day_of, load_answers
+from app.models.models import Cancellation, Event, EventOccurrence
+from app.models.schedule_sections import SOC_SOURCE_URL
 
 
 def remember_canceled(db: Session, event_ids: Iterable[int]) -> None:
-    """Call it before these are deleted. Everyone who goes keeps the dates to come, as canceled."""
+    """Call it before these are deleted, also with what they are in. Everyone who goes keeps the dates to come, as canceled."""
+    ids = list(event_ids)
     now = datetime.now(timezone.utc)
     dates = db.scalars(
         select(EventOccurrence)
+        .join(EventOccurrence.event)
+        .options(
+            contains_eager(EventOccurrence.event).options(
+                selectinload(Event.org), selectinload(Event.recurrence_rules)
+            )
+        )
         .where(
-            EventOccurrence.event_id.in_(list(event_ids)),
+            EventOccurrence.event_id.in_(ids),
             EventOccurrence.end_datetime > now,
+            # People go to a class by their section.
+            Event.source_url.is_distinct_from(SOC_SOURCE_URL),
         )
         .order_by(EventOccurrence.start_datetime)
     )
+    goers = load_answers(db, ids)
     for date in dates:
         event = date.event
         day = day_of(date.start_datetime, event.event_timezone)
@@ -38,7 +49,7 @@ def remember_canceled(db: Session, event_ids: Iterable[int]) -> None:
                 is_all_day=date.is_all_day,
                 event_timezone=event.event_timezone,
             )
-            for user_id in who_goes(db, event, day)
+            for user_id in goers(event.id, day if event.recurrence_rules else None)
         )
 
 

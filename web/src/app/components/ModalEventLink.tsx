@@ -134,7 +134,7 @@ export default function ModalEventLink({ categories, selectedCategory, isCourse,
   );
 
   return (
-    <Modal show onClose={onClose} title="Link a calendar" footer={footer}>
+    <Modal show onClose={onClose} title="Link calendar" footer={footer}>
       {enteringLink ? (
         <form
           id="import-form"
@@ -177,7 +177,7 @@ export default function ModalEventLink({ categories, selectedCategory, isCourse,
             categories={categories}
             value={category}
             onChange={setCategory}
-            error={showErrors && !category ? "Select a host." : undefined}
+            error={showErrors && !category ? "Choose a host." : undefined}
           />
         </form>
       ) : (

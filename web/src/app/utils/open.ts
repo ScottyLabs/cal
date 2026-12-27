@@ -74,7 +74,8 @@ export const isHostOrEventPath = (pathname: string) =>
 export const isPersonalPath = (pathname: string) => /^\/($|(manager|week)\b)/.test(pathname);
 
 /** Without the frame of the app around it. */
-export const isScreenPath = (pathname: string) => /^\/(screen|focus)$/.test(pathname);
+export const isScreenPath = (pathname: string) =>
+  /^\/(screen|focus|events\/\d+\/print)$/.test(pathname);
 
 /** Whether a page takes all the room, with no panel beside it: those, managing, and the poster of a week. */
 export const isWidePath = (pathname: string) =>

@@ -9,7 +9,7 @@ import ClaimDialog from "./ClaimDialog";
 
 const WORDS: Record<HostKind, { people: string; ask: string; manage: string }> = {
   club: { people: "the club", ask: "Is this your club?", manage: "Manage club" },
-  course: { people: "course staff", ask: "On the course staff?", manage: "Manage course" },
+  course: { people: "course staff", ask: "Are you course staff?", manage: "Manage course" },
   group: { people: "the group", ask: "Is this your group?", manage: "Manage page" },
 };
 
@@ -58,7 +58,7 @@ export default function HostStatus({ host, kind }: Props) {
           disabled={isWaiting}
           onClick={() => setIsAsking(true)}
         >
-          {isWaiting ? "Request pending" : host.declined ? "Ask again" : ask}
+          {isWaiting ? "Request pending" : host.declined ? "Send another request" : ask}
         </button>
       )}
       {isAsking && (

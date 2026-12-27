@@ -127,7 +127,7 @@ export const ScheduleProvider = ({ children }: { children: ReactNode }) => {
       await addOrgToSchedule(schedule.id, orgId);
     } catch {
       toast({
-        message: "Couldn't follow. Try again.",
+        message: "Couldn't save your change",
         action: { label: "Try again", onClick: () => void follow(orgId) },
       });
       return;
@@ -149,7 +149,7 @@ export const ScheduleProvider = ({ children }: { children: ReactNode }) => {
     takeOut();
     const removal = removeOrgFromSchedule(scheduleId, orgId).catch(() => {
       putBack();
-      toast({ message: `Couldn't unfollow ${name}` });
+      toast({ message: `Couldn't unfollow ${name}. Try again.` });
     });
     const undo = async () => {
       putBack();

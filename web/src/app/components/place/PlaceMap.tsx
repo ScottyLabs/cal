@@ -53,7 +53,7 @@ export default function PlaceMap({ session, sessions = NONE, isPage }: Props) {
               {walk.minutes} min walk
             </b>
             {` from ${nameOf(walk.from)} in ${walk.start}`}
-            {walk.isTooFar && `, and ${walk.gap > 0 ? `you have ${walk.gap}` : "no break between"}`}
+            {walk.isTooFar && `, ${walk.gap > 0 ? `${walk.gap} min break` : "no break"}`}
           </span>
         )}
         <a

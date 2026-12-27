@@ -159,7 +159,7 @@ def fetch_events_for_calendars(credentials, calendar_ids):
                 is_all_day = "date" in start
                 all_events.append(
                     {
-                        "title": event.get("summary", "No Title"),
+                        "title": event.get("summary", "(No title)"),
                         "start": start.get("dateTime") or start.get("date"),
                         "end": end.get("dateTime") or end.get("date"),
                         "allDay": is_all_day,

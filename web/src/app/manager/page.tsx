@@ -116,7 +116,7 @@ export default function ManagerPage() {
               <Empty
                 action={
                   <Link href="/clubs" className={buttonClass({ variant: "primary" })}>
-                    Find your club
+                    Browse clubs
                   </Link>
                 }
               >

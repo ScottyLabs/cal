@@ -185,7 +185,7 @@ export default function EventView({ id, day, size }: Props) {
         </h1>
         <p className="mt-1 text-muted">{canceled.host}</p>
         <p className="mt-4 font-semibold text-now">
-          Canceled. It would have been on {formatLongDay(fromKey(canceled.day))}.
+          This event was canceled. It was scheduled for {formatLongDay(fromKey(canceled.day))}.
         </p>
       </div>
     );
@@ -196,7 +196,7 @@ export default function EventView({ id, day, size }: Props) {
     return (
       <div className={inset}>
         {error === "missing" ? (
-          <p className="pr-8 text-muted">This event no longer exists.</p>
+          <p className="pr-8 text-muted">Event not found</p>
         ) : (
           <LoadError onRetry={retry}>Couldn't load this event.</LoadError>
         )}
@@ -210,9 +210,9 @@ export default function EventView({ id, day, size }: Props) {
       {(isMoved || error) && (
         <div className={`${inset} mb-4 pr-8`}>
           {isMoved && (
-            <p className="text-muted">This event is no longer on {formatLongDay(fromKey(day))}</p>
+            <p className="text-muted">This event was moved from {formatLongDay(fromKey(day))}.</p>
           )}
-          {error && <LoadError onRetry={retry}>Some details couldn't load.</LoadError>}
+          {error && <LoadError onRetry={retry}>Couldn't load some details.</LoadError>}
         </div>
       )}
       {isPage ? (

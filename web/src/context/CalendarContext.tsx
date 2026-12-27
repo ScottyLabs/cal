@@ -193,7 +193,7 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
     const timer = setTimeout(() => {
       syncGoogle().catch((error) => {
         console.error("Failed to sync with Google", error);
-        toast({ message: "Couldn't update Google Calendar" });
+        toast({ message: "Couldn't sync to Google Calendar" });
       });
     }, SYNC_AFTER);
     return () => clearTimeout(timer);

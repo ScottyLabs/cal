@@ -75,7 +75,7 @@ def test_pictures_that_do_not_help(course, schedule, scan):
     assert resp.status_code == 409
     assert (
         resp.get_json()["error"]
-        == "This schedule is for Fall 2026. Scan the one for Spring 2027."
+        == "This is your Fall 2026 schedule. Upload the one for Spring 2027."
     )
 
 

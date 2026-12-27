@@ -54,7 +54,7 @@ export default function Poster({
         <Art event={event} height={height} text={text} shape={shape} paper={paper} />
       </svg>
       {withTitle && (
-        <span className={`poster-title poster-${sizeOf(title)}`}>{title || "Your event"}</span>
+        <span className={`poster-title poster-${sizeOf(title)}`}>{title || "New event"}</span>
       )}
       <span className="poster-date">
         {formatDay(start)}

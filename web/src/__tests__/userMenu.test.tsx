@@ -88,12 +88,12 @@ it("keeps the message after a failure, then says that it is sent and closes", as
   post.mockRejectedValueOnce(new Error("Network Error"));
   fireEvent.click(send);
   expect(send).toBeDisabled();
-  expect(await screen.findByText("Couldn't send. Try again.")).toBeInTheDocument();
+  expect(await screen.findByText("Couldn't send it. Try again.")).toBeInTheDocument();
   expect(screen.getByRole("textbox")).toHaveValue("Room is wrong");
 
   post.mockResolvedValueOnce({ data: {} });
   fireEvent.click(send);
-  expect(await screen.findByText("Thanks for the feedback")).toBeInTheDocument();
+  expect(await screen.findByText("Feedback sent")).toBeInTheDocument();
   expect(post).toHaveBeenLastCalledWith("/feedback", { message: "Room is wrong", page: "/" });
   await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
 });

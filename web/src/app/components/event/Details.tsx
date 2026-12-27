@@ -60,6 +60,16 @@ function Links({ event: { session, page, isHosting }, size }: Props) {
           {label}
         </button>
       )}
+      {page.can_edit && (
+        <a
+          href={`/events/${session.event_id}/print?day=${session.day}`}
+          target="_blank"
+          rel="noopener noreferrer"
+          className={LINK}
+        >
+          Print poster
+        </a>
+      )}
       {page.can_edit && !isHosting && (
         <button type="button" className={LINK} onClick={() => void edit(session.event_id)}>
           Edit

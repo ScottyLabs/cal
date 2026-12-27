@@ -143,16 +143,20 @@ describe("events", () => {
     const dates = ["14", "21", "28"].map((day) => event("GBM", `2099-01-${day}T23:00:00Z`));
     await open({ events: [event("GBM", "2020-01-07T23:00:00Z"), ...dates] });
 
-    let dialog = await choose("GBM", "Remove Wed, Jan 14");
-    fireEvent.click(dialog.getByRole("button", { name: "Remove" }));
+    let dialog = await choose("GBM", "Delete Wed, Jan 14");
+    fireEvent.click(dialog.getByRole("button", { name: "Delete" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     expect(vi.mocked(deleteEvent).mock.calls).toEqual([[dates[0]!.event_id]]);
 
     vi.mocked(deleteEvent).mockClear();
-    dialog = await choose("GBM", "Remove all 3 dates");
-    expect(dialog.getByText(/All 3 upcoming dates of GBM will be removed/)).toBeInTheDocument();
+    dialog = await choose("GBM", "Delete all 3 dates");
+    expect(
+      dialog.getByText(
+        /^All 3 upcoming dates of GBM will be deleted\. Anyone going will see upcoming dates as canceled/,
+      ),
+    ).toBeInTheDocument();
     expect(deleteEvent).not.toHaveBeenCalled();
-    fireEvent.click(dialog.getByRole("button", { name: "Remove" }));
+    fireEvent.click(dialog.getByRole("button", { name: "Delete" }));
     await waitFor(() =>
       expect(vi.mocked(deleteEvent).mock.calls.flat()).toEqual(dates.map((d) => d.event_id)),
     );
@@ -163,7 +167,7 @@ describe("events", () => {
       events: [event("GBM", "2099-01-14T23:00:00Z", { is_imported: true })],
       links: [link()],
     });
-    const dialog = await choose("GBM", "Remove");
+    const dialog = await choose("GBM", "Delete");
     expect(dialog.getByText(/or it will come back/)).toBeInTheDocument();
   });
 
@@ -171,7 +175,7 @@ describe("events", () => {
     await open({ events: [] });
     const events = section("Events");
     fireEvent.click(events.getByRole("button", { name: "Link calendar" }));
-    const dialog = within(await screen.findByRole("dialog", { name: "Link a calendar" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Link calendar" }));
     fireEvent.click(dialog.getByRole("button", { name: "Cancel" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
 
@@ -332,7 +336,7 @@ it("says that removing a category deletes what is in it and who loses access", a
       { id: 6, name: "Workshops" },
     ],
   });
-  const dialog = await choose("Meetings", "Remove");
+  const dialog = await choose("Meetings", "Delete");
   expect(dialog.getByText(/4 events and 1 calendar link/)).toBeInTheDocument();
   expect(dialog.getByText(/jdoe will lose access/)).toBeInTheDocument();
   expect(deleteCategory).not.toHaveBeenCalled();
@@ -344,6 +348,9 @@ it("deletes the club only after its name is typed", async () => {
   const dialog = within(await screen.findByRole("dialog"));
   const submit = dialog.getByRole("button", { name: "Delete club" });
   expect(submit).toBeDisabled();
+  expect(
+    dialog.getByText(/^This deletes the page and 1 event, and 2 people lose access\. Anyone going/),
+  ).toBeInTheDocument();
   fireEvent.change(dialog.getByLabelText("Type Origami Club to confirm"), {
     target: { value: "Origami Club" },
   });
