@@ -4,8 +4,12 @@ import { statusOf } from "../utils/api/api";
 type Loaded<T> = { data?: T; error?: "missing" | "failed" };
 type Resource<T> = Loaded<T> & { retry: () => void };
 
-/** What `load` returns for `id`, empty while loading. `load` must be the same function on every render. */
-export function useResource<T>(load: (id: string) => Promise<T>, id: string): Resource<T> {
+/** What `load` returns for `id`, empty while loading. `load` must be the same function on every render. Another `version` loads it again, and until then what is there stays. */
+export function useResource<T>(
+  load: (id: string) => Promise<T>,
+  id: string,
+  version = 0,
+): Resource<T> {
   const [result, setResult] = useState<Loaded<T> & { id: string }>();
   const [attempt, setAttempt] = useState(0);
 
@@ -17,12 +21,13 @@ export function useResource<T>(load: (id: string) => Promise<T>, id: string): Re
         if (!current) return;
         const missing = statusOf(err) === 404;
         if (!missing) console.error("Failed to load", id, err);
-        setResult({ id, error: missing ? "missing" : "failed" });
+        const failed = { id, error: missing ? "missing" : "failed" } as const;
+        setResult((prev) => (prev?.id === id && prev.data !== undefined ? prev : failed));
       });
     return () => {
       current = false;
     };
-  }, [load, id, attempt]);
+  }, [load, id, attempt, version]);
 
   const retry = () => {
     setResult(undefined);

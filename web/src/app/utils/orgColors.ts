@@ -10,8 +10,18 @@ export const PALETTE = [
   "#719f94",
   "#941120",
 ] as const;
-/** Too light for white text on them, and for their own text on white. */
-const LIGHT = new Set<string>(["#e0a100", "#719f94"]);
+
+/** Too light for white text on it, and for its own text on white: white has less than 4.5 to 1 on it. */
+function isLight(color: string) {
+  const [red, green, blue] = [1, 3, 5].map((at) => {
+    const share = parseInt(color.slice(at, at + 2), 16) / 255;
+    return share <= 0.04045 ? share / 12.92 : ((share + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * red! + 0.7152 * green! + 0.0722 * blue! > 1.05 / 4.5 - 0.05;
+}
+
+/** The color of text on a color, as #rrggbb. */
+export const textOn = (color: string) => (isLight(color) ? "#16171a" : "#ffffff");
 
 /** What is from the person's own calendar, or has no host. */
 const NO_HOST_COLOR = "#5b5d66";
@@ -48,6 +58,6 @@ export const saveColors = (colors: Colors) =>
 export const hostStyle = (color: string) =>
   ({
     "--host": color,
-    "--on-host": LIGHT.has(color) ? "#16171a" : "#ffffff",
-    "--number-of": LIGHT.has(color) ? "var(--number-light)" : "var(--number)",
+    "--on-host": textOn(color),
+    "--number-of": isLight(color) ? "var(--number-light)" : "var(--number)",
   }) as CSSProperties;

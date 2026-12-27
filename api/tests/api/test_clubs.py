@@ -150,7 +150,7 @@ def test_the_number_of_queries_does_not_grow_with_the_clubs(
     queries.clear()
 
     assert len(directory()) == 5
-    assert len([query for query in queries if query.startswith("SELECT")]) == 4
+    assert len([query for query in queries if query.startswith("SELECT")]) == 3
 
 
 def test_events_of_a_switched_off_calendar_are_left_out(

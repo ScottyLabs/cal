@@ -204,6 +204,20 @@ def test_a_person_cannot_import_a_calendar(api, hosted, db, path):
         {"description": "x" * 5001},
         {"location": None},
         {"guest_list": "yes"},
+        {"guest_list": True, "spots": 0},
+        {"guest_list": True, "spots": 2001},
+        {"guest_list": True, "spots": True},
+        {"guest_list": True, "spots": "ten"},
+        {"spots": 10},
+        {"signup_closes": "2027-01-01T00:00:00Z"},
+        {"guest_list": True, "signup_closes": "soon"},
+        {"guest_list": True, "signup_closes": "1000-01-01T00:00:00Z"},
+        {"guest_list": True, "signup_url": "https://x.test"},
+        {"signup_url": "javascript:alert(1)"},
+        {"signup_url": "https://x.test/" + "x" * 500},
+        {"signup_url": ""},
+        {"is_listed": None},
+        {"is_listed": "no"},
         {"poster": 32},
         {"poster": "red"},
         {"event_timezone": "Mars/Base"},
@@ -293,7 +307,7 @@ def test_only_the_people_who_run_the_host_see_who_signed_up(api, hosted, go, wor
     guests = api("GET", f"/events/{event_id}/guests", BOB).json
     assert guests == {
         "day": (TODAY + timedelta(days=1)).isoformat(),
-        "guests": [{"name": "alice", "email": ALICE["email"]}],
+        "guests": [{"name": "alice", "email": ALICE["email"], "waiting": False}],
     }
 
 
@@ -361,13 +375,21 @@ def test_going_to_every_meeting_with_a_title_signs_up_for_none(
     days = [TODAY + timedelta(days=1) + n * WEEK for n in range(3)]
     first, second, _ = (hosted(start=at(day)) for day in days)
     go(ALICE, first)
-    assert page(second, user=ALICE)["you"] == {"going": True, "every": True}
+    assert page(second, user=ALICE)["you"] == {
+        "going": True,
+        "every": True,
+        "waiting": None,
+    }
     assert edit(second, guest_list=True).status_code == 409
 
     listed = hosted(start=at(days[2] + WEEK), guest_list=True)
 
     assert api("GET", f"/events/{listed}/guests", BOB).json["guests"] == []
-    assert page(listed, user=ALICE)["you"] == {"going": False, "every": False}
+    assert page(listed, user=ALICE)["you"] == {
+        "going": False,
+        "every": False,
+        "waiting": None,
+    }
     assert page(listed)["repeats"] is None
     # Leaving that one is not leaving the others.
     go(ALICE, listed, guest_list=True)
@@ -425,6 +447,12 @@ def test_anyone_can_read_a_page_and_it_says_only_this(hosted, page, world):
         "date": day,
         "next_dates": [day],
         "guest_list": False,
+        "spots": None,
+        "taken": None,
+        "waiting": 0,
+        "signup_closes": None,
+        "signup_url": None,
+        "is_listed": True,
         "poster": None,
         "picture": None,
         "going": None,
@@ -484,7 +512,7 @@ def test_days_are_those_of_pittsburgh(api, hosted, go, page):
         go(ALICE, event_id, day, guest_list=True)
         body = page(event_id, day, ALICE)
         assert body["date"]["day"] == day.isoformat()
-        assert body["you"] == {"going": True, "every": False}
+        assert body["you"] == {"going": True, "every": False, "waiting": None}
         found = api("GET", f"/events/{event_id}/guests?day={day}", BOB).json
         assert len(found["guests"]) == 1
 

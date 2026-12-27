@@ -1,11 +1,15 @@
 """What every route needs from a request."""
 
+import time
 from contextlib import contextmanager
 from datetime import date
+from functools import wraps
+from math import ceil
 
-from flask import abort, jsonify, request
+from flask import Response, abort, jsonify, request
 from werkzeug.exceptions import HTTPException
 
+from app.env import detect_env
 from app.utils.auth import me
 from app.utils.date import parse_day
 
@@ -60,6 +64,30 @@ def for_a_while(response, seconds: int):
     """The same for everyone, so it can be kept."""
     response.headers["Cache-Control"] = f"public, max-age={seconds}"
     return response
+
+
+# {name of a view: (until when, its answer)}
+_kept: dict[str, tuple[float, bytes]] = {}
+
+
+def the_same_for_all(seconds: int):
+    """For a view without parameters that never looks at who asks. Browsers keep its answer, and so does the server for whoever comes next, both until it is this old. The server does so in production only, so that a developer sees every change at once."""
+
+    def decorate(view):
+        @wraps(view)
+        def answer():
+            now = time.monotonic()
+            until, data = _kept.get(view.__name__, (now, b""))
+            if until <= now:
+                until, data = now + seconds, view().get_data()
+                if detect_env() == "production":
+                    _kept[view.__name__] = until, data
+            response = Response(data, mimetype="application/json")
+            return for_a_while(response, ceil(until - now))
+
+        return answer
+
+    return decorate
 
 
 def say_why(error: HTTPException):

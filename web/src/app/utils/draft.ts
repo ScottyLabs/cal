@@ -1,5 +1,6 @@
 import type { EventType } from "../types/EventType";
 import type { createEvent, updateEvent } from "./api/events";
+import { linkOf } from "./links";
 import type { PosterEvent } from "./poster";
 import {
   DAYS,
@@ -12,9 +13,13 @@ import {
 } from "./recurrence";
 import type { CategoryOrg } from "./types";
 import {
+  beforeStart,
+  clockOf,
   endsBeforeStart,
   isComplete,
+  minutesBefore,
   thisEvening,
+  toInstant,
   toInstants,
   type When,
   whenBetween,
@@ -32,7 +37,14 @@ export type Draft = {
   repeat: Repeat | null;
   location: string;
   description: string;
-  guestList: boolean;
+  signUp: "none" | "here" | "elsewhere";
+  /** As it is typed. Empty for no limit. */
+  spots: string;
+  /** The last moment to sign up, in minutes before the start, so that it moves along with the event. Null for none, empty while it is being typed. */
+  closes: number | "" | null;
+  /** Where people sign up elsewhere, as it is typed. */
+  signUpLink: string;
+  isListed: boolean;
   poster?: number | null;
   picture?: string | null;
 };
@@ -65,7 +77,11 @@ export function newDraft(times?: Times, category?: CategoryOrg): Draft {
     repeat: noRepeat(when.startDate),
     location: "",
     description: "",
-    guestList: false,
+    signUp: "none",
+    spots: "",
+    closes: null,
+    signUpLink: "",
+    isListed: true,
   };
 }
 
@@ -82,7 +98,13 @@ export function draftOf(event: EventType): Draft {
       : noRepeat(when.startDate),
     location: event.location,
     description: event.description ?? "",
-    guestList: event.guest_list ?? false,
+    signUp: event.guest_list ? "here" : event.signup_url ? "elsewhere" : "none",
+    spots: String(event.spots ?? ""),
+    closes: event.signup_closes
+      ? minutesBefore(when, clockOf(event.signup_closes, timeZone))
+      : null,
+    signUpLink: event.signup_url ?? "",
+    isListed: event.is_listed ?? true,
     poster: event.poster,
     picture: event.picture,
   };
@@ -97,6 +119,9 @@ export function hasChanges(draft: Draft, first: Draft, isNew: boolean) {
 }
 
 export const isTimed = ({ when }: Draft) => isComplete(when) && !endsBeforeStart(when);
+
+/** Also in a way that the form has no controls for. */
+export const isRepeating = ({ repeat }: Draft) => repeat?.choice !== "none";
 
 /** Its times, once they are complete. */
 export function timesOf({ when, timeZone }: Draft): Times {
@@ -121,8 +146,10 @@ export const blockOf = (draft: Draft): PosterEvent => ({
   ...(!draft.when.allDay && timesOf(draft)),
 });
 
-// As in MAX_LENGTHS of the API.
-const LONGEST = { title: 200, location: 200, description: 5000 };
+// As in MAX_LENGTHS and MAX_SPOTS of the API.
+const LONGEST = { title: 200, location: 200, description: 5000, link: 500 };
+const MOST_SPOTS = 2000;
+const YEAR = 365 * 24 * 60;
 
 const tooLong = (text: string, longest: number) =>
   text.trim().length > longest
@@ -157,9 +184,24 @@ function whenError(draft: Draft) {
   return isTimed(draft) ? undefined : "The end must be after the start.";
 }
 
+/** The number of spots, once one is entered. */
+export function enteredSpots({ spots }: Draft) {
+  const number = /^\d{1,4}$/.test(spots.trim()) ? Number(spots) : 0;
+  return number >= 1 && number <= MOST_SPOTS ? number : undefined;
+}
+
+function closesError(closes: Draft["closes"]) {
+  if (closes === null) return;
+  if (closes === "") return "Enter the last day and time to sign up.";
+  if (closes < 0) return "Sign-ups must close before the event starts.";
+  if (closes > YEAR) return "The last day must be within a year of the event.";
+}
+
 /** What has to change before it can be saved, by field. */
 export function check(draft: Draft, first: Draft, isNew: boolean) {
-  const { title, when, repeat, location, description } = draft;
+  const { title, when, repeat, location, description, signUp, spots, signUpLink } = draft;
+  const isHere = signUp === "here";
+  const link = signUp === "elsewhere" ? linkOf(signUpLink) : undefined;
   const moved = when.startDate !== first.when.startDate;
   return {
     title: title.trim() ? tooLong(title, LONGEST.title) : "Enter an event name.",
@@ -171,6 +213,15 @@ export function check(draft: Draft, first: Draft, isNew: boolean) {
         : undefined,
     location: tooLong(location, LONGEST.location),
     description: tooLong(description, LONGEST.description),
+    spots:
+      isHere && spots.trim() && !enteredSpots(draft)
+        ? `Enter a number from 1 to ${MOST_SPOTS}.`
+        : undefined,
+    closes: isHere ? closesError(draft.closes) : undefined,
+    link:
+      signUp === "elsewhere" && !link
+        ? "Enter the link where people sign up."
+        : tooLong(link ?? "", LONGEST.link),
   };
 }
 
@@ -184,16 +235,30 @@ const fieldsOf = (draft: Draft) => ({
   poster: draft.poster,
 });
 
+/** `guest_list` is what makes going a sign-up. The API takes spots and a last day only with it, and a link only without. */
+function signUpOf(draft: Draft) {
+  const { signUp, closes, when, timeZone, signUpLink, isListed } = draft;
+  const isHere = signUp === "here";
+  return {
+    guest_list: isHere,
+    spots: (isHere && enteredSpots(draft)) || null,
+    signup_closes:
+      isHere && typeof closes === "number" ? toInstant(beforeStart(when, closes), timeZone) : null,
+    signup_url: (signUp === "elsewhere" && linkOf(signUpLink)) || null,
+    is_listed: isListed,
+  };
+}
+
 const ruleOf = ({ repeat, when, timeZone }: Draft) =>
   repeat && repeat.choice !== "none" ? toRule(repeat, when.startDate, timeZone) : null;
 
 export function toCreate(draft: Draft): Parameters<typeof createEvent>[0] {
-  const { category, guestList } = draft;
+  const { category } = draft;
   const rule = ruleOf(draft);
   return {
     ...fieldsOf(draft),
     ...(category && { org_id: category.org_id, category_id: category.id }),
-    guest_list: guestList,
+    ...signUpOf(draft),
     ...(rule && { repeats: rule }),
   };
 }
@@ -203,13 +268,15 @@ export function toUpdate(draft: Draft, first: Draft): Parameters<typeof updateEv
   const rescheduled = JSON.stringify(draft.when) !== JSON.stringify(first.when);
   const allOf = (one: Draft): Record<string, unknown> => ({
     ...fieldsOf(one),
-    guest_list: one.guestList,
+    ...signUpOf(one),
     category_id: one.category?.id,
   });
   const before = allOf(first);
   const now = Object.entries(allOf(draft));
   return {
     ...Object.fromEntries(now.filter(([name, value]) => value !== before[name])),
+    // The API refuses to end sign-ups while there are spots, which someone else can have added meanwhile.
+    ...(first.signUp === "here" && draft.signUp !== "here" && { spots: null, signup_closes: null }),
     ...(draft.repeat &&
       (draft.repeat !== first.repeat || rescheduled) && { repeats: ruleOf(draft) }),
   };

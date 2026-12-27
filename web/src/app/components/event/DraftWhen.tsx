@@ -13,7 +13,7 @@ import { LINK } from "./Host";
 
 const DAY = 24 * 60;
 
-const INPUT =
+export const INPUT =
   "min-w-0 rounded-control bg-fill px-2 py-[7px] text-14 aria-[invalid=true]:shadow-invalid max-md:min-h-9 max-md:text-16 max-md:leading-5 max-md:[&::-webkit-calendar-picker-indicator]:hidden";
 
 /** "Thursday, February 4, 6 - 7:30 PM", as the clocks there show it. */

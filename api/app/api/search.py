@@ -14,7 +14,7 @@ from app.models.models import (
     Organization,
 )
 from app.models.schedule_sections import SOC_SOURCE_URL
-from app.utils.auth import public
+from app.utils.auth import listed_for, public
 
 log = logging.getLogger(__name__)
 
@@ -122,6 +122,7 @@ def not_over(db, *columns):
             EventOccurrence.end_datetime > datetime.now(timezone.utc),
             Event.source_url.is_distinct_from(SOC_SOURCE_URL),
             or_(Event.calendar_source_id.is_(None), CalendarSource.active),
+            listed_for(),
         )
     )
 

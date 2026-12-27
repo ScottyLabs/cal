@@ -20,14 +20,15 @@ from __future__ import annotations
 import logging
 import os
 import re
+from collections.abc import Iterable
 from typing import Optional
 
 import jwt
 from flask import current_app, g, jsonify, request
-from sqlalchemy import func
+from sqlalchemy import exists, func, or_
 from sqlalchemy.exc import IntegrityError
 
-from app.models.models import Admin, User
+from app.models.models import Admin, Event, User
 
 log = logging.getLogger(__name__)
 
@@ -408,3 +409,16 @@ def runs_category(db, org_id, category_id) -> bool:
         return category_id is not None and int(category_id) == admin.category_id
     except (TypeError, ValueError):
         return False
+
+
+def listed_for(user: Optional[User] = None, known: Iterable[int] = ()):
+    """Whether an event may be on a list. One that is only for people with the link is there just for `user`, if they run its host, as in runs_category, or if it is one of the `known` that they go to."""
+    if user is None:
+        return Event.is_listed
+    runs = exists().where(
+        Admin.user_id == user.id,
+        Admin.org_id == Event.org_id,
+        Admin.role.in_(ORG_ROLES),
+        or_(Admin.category_id.is_(None), Admin.category_id == Event.category_id),
+    )
+    return or_(Event.is_listed, Event.id.in_(known), runs)

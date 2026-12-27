@@ -8,15 +8,17 @@ type Props = {
   sourceUrl?: string;
   /** Text without links for a block of the calendar, and nothing when the place is not known. */
   compact?: boolean;
+  /** Says the building and floor under it. The way there is under the drawing, then. */
+  isDrawn?: boolean;
 };
 
 const LINK = "underline-offset-[3px] hover:underline";
 
 /** Where an event is, with a link to it and to directions when it is on campus. */
-export default function Place({ location, campus, sourceUrl, compact }: Props) {
+export default function Place({ location, campus, sourceUrl, compact, isDrawn }: Props) {
   if (compact) return placeText(location) || null;
 
-  const { kind, text, href, directions } = placeOf(location, campus);
+  const { kind, text, href, directions, detail } = placeOf(location, campus);
   const link = kind === "source" ? sourceUrl : href;
   return (
     <>
@@ -27,7 +29,8 @@ export default function Place({ location, campus, sourceUrl, compact }: Props) {
       ) : (
         text
       )}
-      {directions && (
+      {isDrawn && detail && <span className="block font-normal text-muted">{detail}</span>}
+      {!isDrawn && directions && (
         <a
           href={directions}
           target="_blank"

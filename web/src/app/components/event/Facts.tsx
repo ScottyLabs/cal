@@ -5,7 +5,9 @@ import { hasPage } from "../../utils/event";
 import { placeOf } from "../../utils/places";
 import { endOf, type Session } from "../../utils/session";
 import Place from "../Place";
+import { isOnMap } from "../place/PlaceMap";
 import Icon, { type IconName } from "../ui/Icon";
+import Coming from "./Coming";
 import { fitOf } from "./fit";
 import { movedFrom, timesOf } from "./times";
 
@@ -16,12 +18,6 @@ export function Fact({ icon, children }: { icon: IconName; children: ReactNode }
       <div className="min-w-0 break-words text-muted">{children}</div>
     </div>
   );
-}
-
-/** How many go on this date. The page may be older than the answer of the person. */
-function countOf(page: EventPage, session: Session) {
-  if (page.going === null || !page.you) return page.going;
-  return page.going + Number(session.going) - Number(page.you.going);
 }
 
 type Props = {
@@ -42,8 +38,7 @@ export default function Facts({ session, sessions, page, isHosting, isPage }: Pr
   const moved = movedFrom(session);
   const isWeekly = session.repeats === "weekly";
   const isOver = endOf(session) < new Date();
-  const isPlaceKnown = placeOf(session.location, session.campus).kind !== "unknown";
-  const going = page && countOf(page, session);
+  const place = placeOf(session.location, session.campus);
   const fit = isOver || !sessions ? undefined : fitOf(session, sessions);
 
   return (
@@ -63,25 +58,20 @@ export default function Facts({ session, sessions, page, isHosting, isPage }: Pr
         </Fact>
       )}
       <Fact icon="pin">
-        {isPlaceKnown ? (
+        {place.kind === "unknown" ? (
+          "Location TBA"
+        ) : (
           <b className="font-semibold text-ink">
             <Place
               location={session.location}
               campus={session.campus}
               sourceUrl={page && hasPage(page) ? page.source_url! : undefined}
+              isDrawn={isOnMap(place)}
             />
           </b>
-        ) : (
-          "Location TBA"
         )}
       </Fact>
-      {!!going && !isOver && (
-        <Fact icon="people">
-          <b className="font-semibold">{going} going</b>
-          {!!page.first_time &&
-            `, ${page.first_time} first-timer${page.first_time === 1 ? "" : "s"}`}
-        </Fact>
-      )}
+      {page && <Coming page={page} session={session} />}
       {isHosting
         ? // A page has that at its top.
           !isPage && <Fact icon="fit">You're hosting</Fact>

@@ -51,8 +51,17 @@ from app.utils.date import (
 
 events_bp = Blueprint("events", __name__)
 
+# What an import knows nothing of.
+ONLY_HERE = {
+    "guest_list",
+    "spots",
+    "signup_closes",
+    "signup_url",
+    "is_listed",
+    "poster",
+}
 # What a person writes. The form sends others back unchanged, and those are skipped.
-FIELDS = {
+FIELDS = ONLY_HERE | {
     "title",
     "description",
     "start_datetime",
@@ -61,13 +70,12 @@ FIELDS = {
     "event_timezone",
     "location",
     "category_id",
-    "guest_list",
-    "poster",
 }
 REQUIRED = ("title", "start_datetime", "end_datetime", "event_timezone", "location")
-MAX_LENGTHS = {"title": 200, "location": 200, "description": 5000}
+MAX_LENGTHS = {"title": 200, "location": 200, "description": 5000, "signup_url": 500}
 PATTERN = ("count", "until", "by_day", "by_month_day", "by_month")
 MAX_TIMES = 200
+MAX_SPOTS = 2000
 MAX_AGE = timedelta(days=5 * 365)
 OWN_EVENTS_PER_DAY = 10
 # As many as the web app can draw: utils/poster.ts.
@@ -91,15 +99,20 @@ def _checked(data: dict) -> dict[str, Any]:
                 abort(400, f"{name} must be text")
             if len(value) > MAX_LENGTHS[name]:
                 abort(400, f"{name} can have at most {MAX_LENGTHS[name]} characters")
-        elif name in ("is_all_day", "guest_list"):
+            if name == "signup_url" and not re.fullmatch(r"https?://[^\s<>\"]+", value):
+                abort(400, "signup_url must be a link")
+        elif name in ("is_all_day", "guest_list", "is_listed"):
             if not isinstance(value, bool):
                 abort(400, f"{name} must be true or false")
         elif name == "poster":
             if type(value) is not int or not 0 <= value < POSTERS:
                 abort(400, f"poster must be a number below {POSTERS}")
+        elif name == "spots":
+            if type(value) is not int or not 1 <= value <= MAX_SPOTS:
+                abort(400, f"spots must be a number from 1 to {MAX_SPOTS}")
         else:
             try:
-                if name in ("start_datetime", "end_datetime"):
+                if name in ("start_datetime", "end_datetime", "signup_closes"):
                     fields[name] = ensure_aware_datetime(value)
                 elif name == "event_timezone":
                     if value not in TIMEZONES:
@@ -111,6 +124,16 @@ def _checked(data: dict) -> dict[str, Any]:
     if fields.get("title") == "":
         abort(400, "An event needs a title")
     return fields
+
+
+def _check_signup(event: Event) -> None:
+    if not event.guest_list and (event.spots or event.signup_closes):
+        abort(400, "spots and signup_closes need a guest_list")
+    if event.guest_list and event.signup_url:
+        abort(400, "People sign up here or at signup_url, not both")
+    closes = event.signup_closes
+    if closes and abs(event.start_datetime - closes) > timedelta(days=366):
+        abort(400, "signup_closes must be within a year of the event")
 
 
 def _is_pattern(repeats: dict) -> bool:
@@ -265,6 +288,7 @@ def create_event():
         event_type="CLUB" if host.type in ("CLUB", "PERSON") else "ACADEMIC",
         user_edited=[me().id],
     )
+    _check_signup(event)
     db.add(event)
     _flush(db)
     if repeats:
@@ -312,13 +336,17 @@ def update_event(event_id: int):
         abort(409, "People already go, and were not told of a guest list")
     is_own = event.source_url is None and event.calendar_source_id is None
     if not event.recurrence_rules and (
-        "title" in fields or fields.get("guest_list") or data.get("repeats")
+        "title" in fields
+        or fields.get("guest_list")
+        or fields.get("is_listed") is False
+        or data.get("repeats")
     ):
         keep_going(db, event)
     for name, value in fields.items():
         setattr(event, name, value)
     if event.end_datetime < event.start_datetime:
         abort(400, "end_datetime is before start_datetime")
+    _check_signup(event)
 
     rule = db.query(RecurrenceRule).filter_by(event_id=event_id).first()
     repeats = data.get("repeats")
@@ -333,8 +361,8 @@ def update_event(event_id: int):
         _check_repeats(repeats, event.start_datetime)
         _save_repeats(db, event, rule or RecurrenceRule(event_id=event_id), repeats)
 
-    # An import leaves alone what a person has edited. It knows nothing of posters and guest lists.
-    if is_own or fields.keys() - {"poster", "guest_list"} or "repeats" in data:
+    # An import leaves alone what a person has edited.
+    if is_own or fields.keys() - ONLY_HERE or "repeats" in data:
         event.user_edited = sorted({*(event.user_edited or []), me().id})
     event.last_updated_at = datetime.now(timezone.utc)
     _build_dates(db, event)
@@ -447,7 +475,7 @@ def get_event_page(event_id: int):
 
 @events_bp.get("/events/<int:event_id>/guests")
 def get_guests(event_id: int):
-    """Who signed up for the next date of an event, or for the one on `day` (YYYY-MM-DD). Only for the people who run its host, so not for site admins."""
+    """Who signed up for the next date of an event, or for the one on `day` (YYYY-MM-DD), in the order they did. `waiting`: all spots were taken. Only for the people who run its host, so not for site admins."""
     db = g.db
     day = day_arg("day")
     event = _find_shown(db, event_id)
@@ -459,13 +487,18 @@ def get_guests(event_id: int):
     if not shown:
         abort(404, "The event is not on that day")
     day = day_of(shown.start_datetime, event.event_timezone)
-    guests = db.query(User).filter(User.id.in_(who_goes(db, event, day)))
+    in_line = who_goes(db, event, day)
+    users = {user.id: user for user in db.query(User).filter(User.id.in_(in_line))}
     return jsonify(
         {
             "day": day.isoformat(),
-            "guests": sorted(
-                ({"name": name_of(user), "email": user.email} for user in guests),
-                key=lambda guest: (guest["name"].casefold(), guest["email"]),
-            ),
+            "guests": [
+                {
+                    "name": name_of(users[id_]),
+                    "email": users[id_].email,
+                    "waiting": event.spots is not None and place >= event.spots,
+                }
+                for place, id_ in enumerate(in_line)
+            ],
         }
     )

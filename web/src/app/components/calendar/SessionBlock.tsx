@@ -19,9 +19,10 @@ type Props = {
   style?: CSSProperties;
 };
 
-function answerOf({ kind, canceled, going }: Session) {
+function answerOf({ kind, canceled, going, waiting }: Session) {
   if (canceled) return "canceled";
   if (kind === "own") return "";
+  if (waiting) return "on the waitlist";
   return going ? "going" : "not going";
 }
 
@@ -87,6 +88,8 @@ export default function SessionBlock({ sessions, style, height }: Props & { heig
     note = formatBlockHours(start, end);
   } else if (session.canceled) {
     note = "Canceled";
+  } else if (session.waiting) {
+    note = "On the waitlist";
   } else if (height > 40) {
     note = placeText(session.location);
   }

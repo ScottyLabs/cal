@@ -30,7 +30,7 @@ The same four everywhere: the week, the day, a course page, the phone.
 
 - **Go** fills an outline in. That is the one moment that gets an animation of its own.
 - Selected is the full color. What does not matter right now fades, it does not disappear.
-- Red is now, and a clash. A clash also says so in words: "Overlaps 15-122 Lec 2".
+- Red is now, and a clash. A clash also says so in words: "Overlaps 15-122 Lec 2". So does a walk that there is no time for: "12 min walk to TEP, and you have 10". A walk with enough time is never red.
 
 ## Type
 
@@ -152,7 +152,7 @@ Colors, sizes and corners are Tailwind classes. The config replaces the defaults
 - `ui/Field`, `ui/Menu`, `ui/Switch`, `Modal`, `FormModal`: forms, menus and dialogs. On a phone a dialog comes up from the bottom.
 - `ui/States`: `Empty`, `LoadError`, `Skeleton`. `useToast()` is only for what the screen does not already show, such as an undo.
 - `host/Part`, `host/DateRow`, `event/Facts`: a part of a panel, one date in a list, and when, where and who.
-- `event/Poster`, `courses/CourseWeek`, `host/HostWeek`: the three things we draw.
+- `event/Poster`, `courses/CourseWeek`, `host/HostWeek`, `place/CampusMap`: the four things we draw. A building on the map is lit in the color of what is in it.
 - `list/ListPage`: the title, search and filters of a list. `frame/Panel`: what is open beside the calendar.
 - `OpenLink` and `useOpen()`: opens a course, club or event beside what the person is doing.
 - `useSessions(start, end)`, `useCalendar()`: what is on, and going to it. The rules about one event are in `utils/session.ts`.

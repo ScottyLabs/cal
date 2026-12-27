@@ -7,7 +7,7 @@ import { formatBlockHours, formatDay } from "../utils/calendarUtils";
 import { openOf } from "../utils/open";
 import { endOf, hasHours, startOf } from "../utils/session";
 import type { Listed } from "./days";
-import { Going, lastDayOf, Overlaps } from "./Row";
+import { lastDayOf, Overlaps, Said } from "./Row";
 
 export default function EventPoster({ session, overlap }: Listed) {
   const { title, host, host_id, logo } = session;
@@ -34,7 +34,7 @@ export default function EventPoster({ session, overlap }: Listed) {
               {isTimed && `, ${formatBlockHours(start, end)}`},{" "}
             </span>
           )}
-          {session.going && <Going />}
+          <Said session={session} />
           {host}
           {lastDay && <span className="block">Until {lastDay}</span>}
           {overlap && <Overlaps session={overlap} />}

@@ -18,8 +18,16 @@ import {
   saveGoing,
   syncGoogle,
 } from "~/app/utils/api/calendar";
+import { ApiError } from "~/app/utils/api/api";
 import { addDays, dayKey, fromKey } from "~/app/utils/days";
-import { type Change, keyOf, type Session, withChange, startOf } from "~/app/utils/session";
+import {
+  type Change,
+  saidYes,
+  keyOf,
+  type Session,
+  withChange,
+  startOf,
+} from "~/app/utils/session";
 import { openOf } from "~/app/utils/open";
 import { useOpen } from "~/app/hooks/useOpen";
 import { useAuth } from "./AuthContext";
@@ -35,6 +43,8 @@ export type Step = {
   every?: boolean;
   /** The person was told that the host will see their name. Without it, going to an event with a guest list opens it. */
   guest_list?: true;
+  /** All spots are taken, so signing up is for the waitlist. */
+  isFull?: boolean;
 };
 
 type CalendarContextType = {
@@ -44,6 +54,8 @@ type CalendarContextType = {
   go: (...steps: Step[]) => Promise<void>;
   /** Loads what is shown again, after events themselves changed. */
   refresh: () => void;
+  /** Another number after every change, for what else has to be read again. */
+  version: number;
   /** The day in view, YYYY-MM-DD, empty before the first render in the browser. */
   day: string;
   goTo: (day: Date) => void;
@@ -73,7 +85,19 @@ const toChange = ({ session, going, every, guest_list }: Step): Change => ({
 });
 
 const apply = (sessions: Session[], steps: Step[]) =>
-  steps.reduce((all, step) => withChange(all, step.session, toChange(step)), sessions);
+  steps.reduce((all, step) => {
+    // An event that is only for people with the link gets on the calendar when they go.
+    const isThere = all.some((session) => keyOf(session) === keyOf(step.session));
+    const withIt = isThere || !step.going ? all : all.concat(step.session);
+    return withChange(withIt, step.session, toChange(step), step.isFull);
+  }, sessions);
+
+/** What the API says no to for a reason that trying again does not change. */
+function reasonOf(error: unknown) {
+  const said = error instanceof ApiError && error.status === 409 ? error.answer?.error : undefined;
+  if (said?.includes("closed")) return "Sign-ups for this event are closed";
+  if (said?.includes("one date")) return "Sign up for one date of this event at a time";
+}
 
 /** The calendar has the day in its address, so that a reload and a bookmark keep it. */
 function dayInAddress() {
@@ -195,10 +219,16 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
       console.error("Failed to save what the person goes to", error);
       const undo = steps.map(({ session }) => ({
         session,
-        going: session.going,
+        going: saidYes(session),
+        isFull: session.waiting,
         every: session.every,
       }));
       setRanges((prev) => mapSessions(prev, (sessions) => apply(sessions, undo)));
+      const reason = reasonOf(error);
+      if (reason) {
+        toast({ message: reason });
+        return refresh();
+      }
       toast({
         message: "Couldn't save your change",
         action: { label: "Try again", onClick: () => void go(...steps) },
@@ -247,6 +277,7 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
         load,
         go,
         refresh,
+        version: saves,
         day,
         goTo,
         selected,

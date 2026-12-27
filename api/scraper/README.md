@@ -1,6 +1,6 @@
 # Scraper
 
-Reads what others list about campus and makes our database say the same. In production the API runs it every hour (`app/services/scraping.py`), and each source is read once a day.
+Reads what others list about campus and makes our database say the same. In production the API runs it every hour (`app/services/scraping.py`), and each source is read once a day, `campus` once a week.
 
 | Source | What | From |
 | -- | -- | -- |
@@ -10,6 +10,7 @@ Reads what others list about campus and makes our database say the same. In prod
 | `university` | Concerts, plays, home games and workshops | https://events.cmu.edu |
 | `academic-dates` | Breaks, deadlines and finals | https://events.cmu.edu |
 | `course-sites` | Links the websites of large courses, whose office hours the calendar sync then reads | `course_sites.py` |
+| `campus` | Buildings, rooms and how far it is between them | https://cmumaps.com |
 
 Run it from `api/`, with `SUPABASE_DB_URL` set:
 
@@ -21,11 +22,12 @@ uv run python -m scraper classes              # change it
 
 ## How it works
 
-- `jobs.py` is the list of sources. Each has a `read`, which asks the site and never touches the database, and a `save`, which never touches the site.
+- `jobs.py` is the list of sources. Each has a `read`, which asks the site and never writes to the database, and a `save`, which never touches the site.
 - `app/services/save_events.py` is the only code that writes events from elsewhere, linked calendars too. `sync()` compares what is listed with what is stored and writes only what differs. An event that changes keeps its row, and so who goes there.
 - A run saves all of a source or nothing. When a page is missing, for another semester or not as expected, `read` raises, everything stays as it was, and it is tried again an hour later. Sentry gets the error.
 - If many events are missing at once, the list is taken for incomplete and none are deleted.
 - What a manager edited is left alone.
+- `campus` asks for one walk at a time, for ten minutes each week, first those we do not have and then the oldest. The doors that `web/src/app/utils/buildings.ts` lists are found the same way.
 
 To add a source, write a file with `read` and `save` and add it to `JOBS`.
 

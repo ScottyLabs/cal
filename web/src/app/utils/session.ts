@@ -28,6 +28,8 @@ export type Session = {
   /** On this date, and on every date. */
   going: boolean;
   every: boolean;
+  /** They signed up for this date when all spots were taken. They are not going then. */
+  waiting?: boolean;
   /** It was deleted, and the person had wanted to go. */
   canceled?: boolean;
   /** "Free Food", "Music": as its source names them. */
@@ -108,6 +110,9 @@ export const overlapOf = (session: Session, sessions: Session[]) =>
       overlap(session, other),
   );
 
+/** Whether the person goes, or waits for a spot. */
+export const saidYes = ({ going, waiting }: Session) => going || !!waiting;
+
 /** What it is called where there is little room: "15-122" or "Game night". */
 export const nameOf = (session: Session) =>
   session.kind === "class" || session.kind === "help" ? shortName(session.host) : session.title;
@@ -147,7 +152,7 @@ export type Visibility = {
 
 /** What the person goes to, and what is open to them from what they follow. Sections they are not in are only there while their course is open. */
 export function isVisible(session: Session, { followed, host, campuses, selected }: Visibility) {
-  if (session.going || session.canceled || session.kind === "own") return true;
+  if (saidYes(session) || session.canceled || session.kind === "own") return true;
   if (session.kind === "class" && campuses?.size && !campuses.has(session.campus)) return false;
   const owner = belongsTo(session);
   if (owner === host) return true;
@@ -161,19 +166,26 @@ export type Change = { event_id: number; day?: string; going: boolean; guest_lis
 const isSameSeries = (a: Session, b: Session) =>
   a.event_id === b.event_id || (a.kind === "event" && !!a.repeats && sameThing(a, b));
 
-/** The sessions as they will be once the API has made the change to `target`. */
-export function withChange(sessions: Session[], target: Session, { day, going }: Change) {
+/** The sessions as they will be once the API has made the change to `target`. `isFull`: signing up is for the waitlist. */
+export function withChange(
+  sessions: Session[],
+  target: Session,
+  { day, going: isYes }: Change,
+  isFull = false,
+) {
+  const going = isYes && !isFull;
+  const waiting = isYes && isFull;
   return sessions.map((session) => {
     // What was found by a search does not say whether it repeats.
     if (day && (target.repeats || session.repeats)) {
       return session.event_id === target.event_id && session.day === day
-        ? { ...session, going }
+        ? { ...session, going, waiting }
         : session;
     }
     if (target.kind === "class" && sameThing(target, session)) {
       const chosen = session.section === target.section;
       return { ...session, going: chosen, every: chosen };
     }
-    return isSameSeries(session, target) ? { ...session, going, every: going } : session;
+    return isSameSeries(session, target) ? { ...session, going, waiting, every: isYes } : session;
   });
 }

@@ -68,7 +68,7 @@ export default function ClubWeek({ orgId, sunday, events, others }: Props) {
                   <OpenLink
                     key={keyOf(session)}
                     to={openOf(session)}
-                    aria-label={`${session.title}, ${formatDay(date)}, ${hours}${session.going ? ", going" : ""}`}
+                    aria-label={`${session.title}, ${formatDay(date)}, ${hours}${session.going ? ", going" : ""}${session.waiting ? ", on the waitlist" : ""}`}
                     className={`week-block ${session.going ? "is-yours" : ""}`}
                     style={placeAt(time, from, {
                       "--lane": lane,

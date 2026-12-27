@@ -71,6 +71,7 @@ def create_app():
         from app.api.me import me_bp
         from app.api.organizations import orgs_bp
         from app.api.people import people_bp
+        from app.api.places import places_bp
         from app.api.request import say_why
         from app.api.scans import scans_bp
         from app.api.schedules import schedules_bp
@@ -94,6 +95,8 @@ def create_app():
                     "allow_headers": ["Content-Type", "Authorization"],
                     # Lets the web client tell an expired token (retry after a refresh) from other 401s.
                     "expose_headers": ["WWW-Authenticate"],
+                    # Without it, a browser asks before nearly every request of someone who is signed in.
+                    "max_age": 3600,
                 }
             },
             supports_credentials=True,
@@ -112,6 +115,7 @@ def create_app():
             me_bp,
             orgs_bp,
             people_bp,
+            places_bp,
             scans_bp,
             schedules_bp,
             search_bp,

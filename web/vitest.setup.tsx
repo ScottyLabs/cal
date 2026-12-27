@@ -83,3 +83,9 @@ vi.mock("~/app/utils/api/schedules", async (importOriginal) => ({
   getSchedule: () =>
     Promise.resolve({ schedule_id: 1, name: "Spring 2027", courses: [], clubs: [] }),
 }));
+
+// The day and an open event ask for the walks; the tests about places replace this.
+vi.mock("~/app/utils/api/places", () => ({
+  fetchPlaces: vi.fn(() => Promise.resolve([])),
+  fetchWalks: vi.fn(() => Promise.resolve({})),
+}));

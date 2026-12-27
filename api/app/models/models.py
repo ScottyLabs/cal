@@ -8,9 +8,11 @@ from sqlalchemy import (
     Date,
     DateTime,
     Enum,
+    Float,
     ForeignKeyConstraint,
     Identity,
     Index,
+    Integer,
     LargeBinary,
     PrimaryKeyConstraint,
     SmallInteger,
@@ -520,6 +522,14 @@ class Event(Base):
     ical_uid: Mapped[Optional[str]] = mapped_column(Text)
     # Going is signing up: the people who run the host see who goes.
     guest_list: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
+    # On each date. Who signs up after them waits for someone to leave.
+    spots: Mapped[Optional[int]] = mapped_column(Integer)
+    # For the first date. Each later one closes as long before it starts.
+    signup_closes: Mapped[Optional[datetime.datetime]] = mapped_column(DateTime(True))
+    # Where to sign up, if not here.
+    signup_url: Mapped[Optional[str]] = mapped_column(Text)
+    # Or only for people with the link. listed_for() says who still finds it.
+    is_listed: Mapped[bool] = mapped_column(Boolean, server_default=text("true"))
     # Which of the POSTERS the host picked. Without one it follows from the title.
     poster: Mapped[Optional[int]] = mapped_column(SmallInteger)
     # In the address of the poster that the host uploaded: "1b3a2f-Xy12Ab_4", the color of its edge and a secret. Another picture has another one, so that each can be kept for good.
@@ -908,6 +918,10 @@ class GoingDate(Base):
     # In the timezone of the event, so that a meeting that moves by an hour keeps its answer.
     day: Mapped[datetime.date] = mapped_column(Date, primary_key=True)
     going: Mapped[bool] = mapped_column(Boolean)
+    # Their place in line. A yes to a whole event has `saved_at` for that.
+    answered_at: Mapped[datetime.datetime] = mapped_column(
+        DateTime(True), server_default=text("now()")
+    )
 
 
 class GoingTitle(Base):
@@ -946,6 +960,39 @@ class AcademicDate(Base):
     day: Mapped[datetime.date] = mapped_column(Date, primary_key=True)
     name: Mapped[str] = mapped_column(Text, primary_key=True)
     note: Mapped[Optional[str]] = mapped_column(Text)
+
+
+class Place(Base):
+    """Where on campus an event can be: a building, a room or a lawn. From CMU Maps."""
+
+    __tablename__ = "places"
+
+    # "DH", "DH-1212" or "CUT".
+    code: Mapped[str] = mapped_column(Text, primary_key=True)
+    # "building", "room" or "outdoor".
+    kind: Mapped[str] = mapped_column(Text)
+    # What people call it. Most rooms only have a number.
+    name: Mapped[Optional[str]] = mapped_column(Text)
+    # What a room is for, like "Classroom". CMU Maps does not say it for most.
+    type: Mapped[Optional[str]] = mapped_column(Text)
+    building: Mapped[Optional[str]] = mapped_column(Text)
+    floor: Mapped[Optional[str]] = mapped_column(Text)
+    latitude: Mapped[float] = mapped_column(Float)
+    longitude: Mapped[float] = mapped_column(Float)
+    # "40.4422973,-79.943899", or nothing where CMU Maps knows no way out.
+    door: Mapped[Optional[str]] = mapped_column(Text)
+
+
+class Walk(Base):
+    """How far it is between two buildings or outdoor places. `start` is the one that comes first in the alphabet."""
+
+    __tablename__ = "walks"
+
+    start: Mapped[str] = mapped_column(Text, primary_key=True)
+    end: Mapped[str] = mapped_column(Text, primary_key=True)
+    # Nothing if CMU Maps knows no way.
+    meters: Mapped[Optional[int]] = mapped_column(BigInteger)
+    asked_at: Mapped[datetime.datetime] = mapped_column(DateTime(True))
 
 
 class Feedback(Base):

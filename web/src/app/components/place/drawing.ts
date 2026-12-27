@@ -1,0 +1,87 @@
+import { MAP } from "../../utils/campusMap";
+
+type Point = { x: number; y: number };
+export type Box = Point & { width: number; height: number };
+
+/** Its walls: a building can have several parts. */
+const partsOf = (code: string): Point[][] =>
+  MAP[code]!.split("Z")
+    .filter(Boolean)
+    .map((part) =>
+      [...part.matchAll(/(-?[\d.]+) (-?[\d.]+)/g)].map(([, x, y]) => ({
+        x: Number(x),
+        y: Number(y),
+      })),
+    );
+
+export function boxOf(code: string): Box {
+  const points = partsOf(code).flat();
+  const [xs, ys] = [points.map(({ x }) => x), points.map(({ y }) => y)];
+  const [x, y] = [Math.min(...xs), Math.min(...ys)];
+  return { x, y, width: Math.max(...xs) - x, height: Math.max(...ys) - y };
+}
+
+/** Map units in a pixel, which shows the neighbors of most buildings. */
+const SCALE = 0.78;
+const MARGIN = 12;
+
+/** The part of campus around a building, for a box of this many pixels. A large building is shown from further away. */
+export function viewAround(code: string, [width, height]: [number, number]) {
+  const box = boxOf(code);
+  const scale = Math.max(
+    SCALE,
+    (box.width + 2 * MARGIN) / width,
+    (box.height + 2 * MARGIN) / height,
+  );
+  const view = {
+    x: box.x + (box.width - width * scale) / 2,
+    y: box.y + (box.height - height * scale) / 2,
+    width: width * scale,
+    height: height * scale,
+  };
+  return { view, scale };
+}
+
+/** How far a point is from a wall. */
+function distance(point: Point, a: Point, b: Point) {
+  const [dx, dy] = [b.x - a.x, b.y - a.y];
+  const along = ((point.x - a.x) * dx + (point.y - a.y) * dy) / (dx * dx + dy * dy || 1);
+  const at = Math.max(0, Math.min(1, along));
+  return Math.hypot(point.x - a.x - at * dx, point.y - a.y - at * dy);
+}
+
+/** Three letters in condensed type are this much wider than high. */
+const FLAT = 2.2;
+const STEPS = 16;
+
+/** Where the code of a building goes: nearest to its middle where there is room for it, and else where there is the most. */
+export function codeSpot(code: string, size: number) {
+  // Higher than it is, so that the room for a line of text is a circle.
+  const walls = partsOf(code).flatMap((part) => {
+    const points = part.map(({ x, y }) => ({ x, y: y * FLAT }));
+    return points.map((point, i) => [point, points[(i + 1) % points.length]!] as const);
+  });
+  const { x, y, width, height } = boxOf(code);
+  const middle = { x: x + width / 2, y: y + height / 2 };
+  const needed = size * (code.length > 2 ? 1 : 0.8);
+
+  let best = { ...middle, room: 0, away: Infinity };
+  for (let i = 0; i <= STEPS; i++) {
+    for (let j = 0; j <= STEPS; j++) {
+      const spot = { x: x + (width * i) / STEPS, y: y + (height * j) / STEPS };
+      const point = { x: spot.x, y: spot.y * FLAT };
+      const crossed = walls.filter(
+        ([a, b]) =>
+          a.y > point.y !== b.y > point.y &&
+          point.x < ((b.x - a.x) * (point.y - a.y)) / (b.y - a.y) + a.x,
+      );
+      if (crossed.length % 2 === 0) continue;
+      const room = Math.min(needed, ...walls.map(([a, b]) => distance(point, a, b)));
+      const away = Math.hypot(spot.x - middle.x, spot.y - middle.y);
+      if (room > best.room || (room === best.room && away < best.away)) {
+        best = { ...spot, room, away };
+      }
+    }
+  }
+  return { x: best.x, y: best.y, fits: best.room >= needed };
+}

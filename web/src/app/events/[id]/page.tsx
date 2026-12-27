@@ -32,6 +32,8 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
     metadataBase: new URL(process.env.APP_URL!),
     title,
     description,
+    // Only for people with the link, so not for those who search the web.
+    ...(!event.is_listed && { robots: { index: false } }),
     openGraph: { type: "website", siteName: "CMU Cal", title, description, url, images },
     twitter: { card: "summary_large_image", title, description, images },
   };

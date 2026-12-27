@@ -15,6 +15,7 @@ from app.models.models import AgentRun
 from app.services.db import get_session
 from scraper import (
     academic_dates,
+    campus,
     classes,
     course_sites,
     sasc,
@@ -25,8 +26,8 @@ from scraper import (
 log = logging.getLogger(__name__)
 
 EVERY = timedelta(days=1)
-# A site can be away for a while, and that is only a problem after this.
-PATIENCE = timedelta(days=3)
+# A site can be away for a while after it is due, and that is only a problem after this.
+PATIENCE = timedelta(days=2)
 # Any number, the same everywhere.
 LOCK = 842027
 
@@ -37,6 +38,7 @@ class Job(NamedTuple):
     read: Callable[[date], Any]
     # Makes the database equal to what was read.
     save: Callable[[Session, AgentRun, Any], None]
+    every: timedelta = EVERY
 
 
 JOBS = {
@@ -57,6 +59,8 @@ JOBS = {
         Job("university", university.read, university.save),
         Job("academic-dates", academic_dates.read, academic_dates.save),
         Job("course-sites", course_sites.read, course_sites.save),
+        # The last one, because it takes the longest.
+        Job("campus", campus.read, campus.save, every=timedelta(weeks=1)),
     )
 }
 
@@ -69,7 +73,7 @@ def last_run(db: Session, job: Job) -> datetime | None:
 
 def is_due(db: Session, job: Job) -> bool:
     last = last_run(db, job)
-    return last is None or datetime.now(timezone.utc) - last > EVERY
+    return last is None or datetime.now(timezone.utc) - last > job.every
 
 
 def run(job: Job, *, dry_run: bool = False, only_if_due: bool = False) -> None:
@@ -108,7 +112,9 @@ def run_due() -> None:
             run(job, only_if_due=True)
         except requests.RequestException as error:
             last = last_runs[job]
-            waited = last is None or datetime.now(timezone.utc) - last > PATIENCE
+            waited = (
+                last is None or datetime.now(timezone.utc) - last > job.every + PATIENCE
+            )
             log.log(
                 logging.ERROR if waited else logging.WARNING,
                 "%s could not be read: %s",

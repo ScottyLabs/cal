@@ -284,6 +284,37 @@ describe("the list of a day", () => {
     expect(next).toBeUndefined();
   });
 
+  test("says when the walk between two things I go to is too long", () => {
+    const walks = { DH: { TEP: 900, WEH: 160 }, TEP: { DH: 900, WEH: 1000 } };
+    const inTime = (from: number, to: number, location: string, more: Partial<Session> = {}) =>
+      session(from, to, { ...going, location, ...more });
+    const farIn = (sessions: Session[], now = MONDAY) => {
+      const { underWay, coming } = agendaOf(sessions, FRIDAY, { now, followed, walks });
+      return [...underWay, ...coming].flatMap((entry) =>
+        entry.kind === "session" && entry.far
+          ? [[entry.sessions[0]!.location, entry.far.minutes, entry.far.gap]]
+          : [],
+      );
+    };
+    const first = inTime(9.5, 10 + 50 / 60, "DH 2210");
+    const second = inTime(11, 12, "TEP 1403");
+    expect(farIn([first, second, inTime(14, 15, "WEH 5316")])).toEqual([["TEP 1403", 12, 10]]);
+
+    // Enough time, no distance, no place, the same building, and what I do not go to.
+    expect(farIn([first, inTime(11.25, 12, "TEP 1403")])).toEqual([]);
+    expect(farIn([first, inTime(11, 12, "GHC 4401")])).toEqual([]);
+    expect(farIn([first, inTime(11, 12, "Zoom")])).toEqual([]);
+    expect(farIn([first, inTime(11, 12, "DH 1212")])).toEqual([]);
+    expect(farIn([first, { ...second, going: false }])).toEqual([]);
+    expect(farIn([{ ...first, going: false }, second])).toEqual([]);
+    // What is still on in between is where I am, and office hours can be left at any time.
+    expect(farIn([first, inTime(10, 11, "Zoom"), second])).toEqual([]);
+    expect(farIn([{ ...first, kind: "help", course_id: 1 }, second])).toEqual([]);
+    // Today, once the first is over.
+    expect(farIn([first, second], new Date(2027, 1, 5, 10, 40))).toHaveLength(1);
+    expect(farIn([first, second], new Date(2027, 1, 5, 10, 55))).toEqual([]);
+  });
+
   test("says what something would overlap", () => {
     const { coming } = agendaOf(all, FRIDAY, { now: MONDAY, followed });
     const overlaps = coming.flatMap((e) =>

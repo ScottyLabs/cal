@@ -44,7 +44,7 @@ export default function Poster({
       </span>
     );
   }
-  return (
+  const poster = (
     <span
       aria-hidden
       className={`poster ${tall ? "poster-tall" : ""} ${className}`}
@@ -62,5 +62,13 @@ export default function Poster({
       </span>
       {mark && <span className="poster-mark">{mark}</span>}
     </span>
+  );
+  // On a phone it keeps its shape, on paper that goes on beside it.
+  return tall ? (
+    <span className="block md:h-full" style={{ background: paper }}>
+      {poster}
+    </span>
+  ) : (
+    poster
   );
 }
