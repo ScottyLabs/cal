@@ -2,7 +2,7 @@ import { useId, useState } from "react";
 import Link from "next/link";
 import { useSessions } from "~/context/CalendarContext";
 import { useDraft } from "~/context/DraftContext";
-import { useResource } from "../../hooks/useResource";
+import { useData } from "../../data/useData";
 import { fetchPlans } from "../../utils/api/plans";
 import {
   formatBlockHours,
@@ -70,7 +70,7 @@ function Others({ draft, eventId }: { draft: Draft; eventId?: number }) {
 
 /** Those that the person made before and that have no time yet, for who lost the link. */
 function OwnPlans() {
-  const { data = [] } = useResource(fetchPlans, "");
+  const { data = [] } = useData("me/plans", fetchPlans);
   const own = data.filter(({ is_yours: isYours }) => isYours);
   if (own.length === 0) return null;
   return (

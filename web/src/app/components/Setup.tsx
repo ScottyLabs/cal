@@ -186,7 +186,7 @@ function Questions({ step }: { step: Question }) {
   const undecided = hasCourses ? courses.filter(isUndecided) : [];
   const open = hasCourses && courses.find((course) => course.org_id === openId);
   const index = ORDER.indexOf(step);
-  useOpenHost(open ? open.org_id : undefined);
+  useOpenHost(open ? open.org_id : undefined, true);
 
   // Classes that they add are no reason to stop here.
   useEffect(() => {

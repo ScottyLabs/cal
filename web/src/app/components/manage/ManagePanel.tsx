@@ -2,12 +2,13 @@ import { useEffect } from "react";
 import { useAuth } from "~/context/AuthContext";
 import { useCalendar } from "~/context/CalendarContext";
 import { useOpen } from "../../hooks/useOpen";
-import { useResource } from "../../hooks/useResource";
+import { outdated } from "../../data/store";
+import { useData } from "../../data/useData";
 import { statusOf } from "../../utils/api/api";
 import { getCalendars } from "../../utils/api/linkedCalendars";
 import { getOrgSummary, getPeople, shortName } from "../../utils/api/organizations";
 import type { AdminInOrg, CalendarSourceType, OrgSummary } from "../../utils/types";
-import { useAccountReload } from "../frame/Account";
+import { reloadManaged } from "../frame/Account";
 import { LoadError, Skeleton } from "../ui/States";
 import AboutClub from "./AboutClub";
 import Calendars from "./Calendars";
@@ -31,12 +32,12 @@ export type ManageProps = Managed & {
 };
 
 /** Null for someone who does not run it. */
-async function load(id: string): Promise<Managed | null> {
+async function load(id: number): Promise<Managed | null> {
   try {
     const [host, people, links] = await Promise.all([
-      getOrgSummary(id),
-      getPeople(Number(id)),
-      getCalendars(Number(id)),
+      getOrgSummary(String(id)),
+      getPeople(id),
+      getCalendars(id),
     ]);
     return { host, people, links };
   } catch (error) {
@@ -48,16 +49,19 @@ async function load(id: string): Promise<Managed | null> {
 /** Beside the page of a course or club: what its people can change. */
 export default function ManagePanel({ id }: { id: number }) {
   const { dbUser } = useAuth();
-  const { version, refresh } = useCalendar();
+  const { refresh } = useCalendar();
   const { close } = useOpen();
-  const reloadAccount = useAccountReload();
-  const { data, error, retry } = useResource(load, String(id), version);
+  const { data, error, retry } = useData(`manage/${id}`, () => load(id));
 
   const syncing = data?.links.some(isSyncing) ?? false;
   useEffect(() => {
     if (!syncing) return;
-    const timer = setInterval(refresh, SYNC_POLL_MS);
-    return () => clearInterval(timer);
+    const timer = setInterval(() => void outdated("manage/"), SYNC_POLL_MS);
+    return () => {
+      clearInterval(timer);
+      // Its events are there now.
+      refresh();
+    };
   }, [syncing, refresh]);
 
   if (error) {
@@ -97,7 +101,7 @@ export default function ManagePanel({ id }: { id: number }) {
       <People
         {...parts}
         onLeft={() => {
-          reloadAccount();
+          reloadManaged();
           close();
         }}
       />

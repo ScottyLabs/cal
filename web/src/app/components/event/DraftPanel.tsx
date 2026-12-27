@@ -1,5 +1,6 @@
 "use client";
 
+import { changed } from "../../data/store";
 import { type FormEvent, useEffect, useId, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { useRouter } from "next/navigation";
@@ -153,6 +154,7 @@ function DraftForm({ draft, first, event }: FormProps) {
     try {
       if (draft.find) {
         const { token } = await createPlan(toPlan(draft));
+        void changed("me/plans");
         done();
         router.replace(planPath(token));
         return;

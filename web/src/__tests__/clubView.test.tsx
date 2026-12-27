@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { useRouter } from "next/navigation";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { forgetAll } from "../app/data/store";
 import ClubView from "../app/components/host/ClubView";
 import { api, ApiError } from "../app/utils/api/api";
 import { getSchedule } from "../app/utils/api/schedules";
@@ -91,6 +92,7 @@ describe("what a club is", () => {
     expect(screen.queryByText("S")).not.toBeInTheDocument();
     expect(screen.queryByText(/Is this your|From|About/)).not.toBeInTheDocument();
     unmount();
+    forgetAll();
     open({ ...person, yours: true });
     await screen.findByRole("heading", { level: 1 });
     expect(screen.queryByRole("button", { name: /Follow/ })).not.toBeInTheDocument();
@@ -156,6 +158,7 @@ describe("what comes up", () => {
     const { unmount } = open(clubOf({ upcoming }));
     await waitFor(() => expect(screen.getByTestId("day")).toHaveTextContent("2027-01-18"));
     unmount();
+    forgetAll();
     window.innerWidth = 390;
     open(clubOf({ upcoming }));
     await button("Go to Folding, Mon, Jan 18");
@@ -250,6 +253,7 @@ describe("the address", () => {
     const { unmount } = open(course, { size: "page" });
     await waitFor(() => expect(useRouter().replace).toHaveBeenCalledWith("/courses/15-122"));
     unmount();
+    forgetAll();
     open(course);
     await waitFor(() => expect(window.location.search).toBe("?open=15-122"));
   });
@@ -258,6 +262,7 @@ describe("the address", () => {
     const { unmount } = open(new ApiError(404));
     expect(await screen.findByText("Club not found")).toBeInTheDocument();
     unmount();
+    forgetAll();
     open(new Error("500"));
     const retry = await button("Try again");
     vi.mocked(api.get).mockResolvedValue({ data: clubOf() });

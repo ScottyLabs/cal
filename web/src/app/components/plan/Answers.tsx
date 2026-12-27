@@ -1,3 +1,4 @@
+import { changed } from "../../data/store";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useCalendar } from "~/context/CalendarContext";
@@ -272,6 +273,7 @@ export default function Answers({ token, plan, reload, onEdit }: Props) {
           plan={plan}
           onSubmit={async () => {
             await deletePlan(token);
+            void changed("me/plans");
             router.push("/");
           }}
           onClose={close}

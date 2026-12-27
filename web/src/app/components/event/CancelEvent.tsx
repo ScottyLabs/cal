@@ -3,7 +3,7 @@ import { useRouter } from "next/navigation";
 import { useCalendar } from "~/context/CalendarContext";
 import { useToast } from "~/context/ToastContext";
 import { useOpen } from "../../hooks/useOpen";
-import { useResource } from "../../hooks/useResource";
+import { BRIEF, useData } from "../../data/useData";
 import type { EventType } from "../../types/EventType";
 import { tooOften } from "../../utils/api/api";
 import { deleteEvent, fetchEvent } from "../../utils/api/events";
@@ -22,18 +22,19 @@ type Props = {
   onClose: () => void;
 };
 
-const load = (key: string) => {
-  const [id, day] = key.split("/");
-  return fetchEvent(Number(id), day);
-};
-
 /** Takes the event down, or some of its dates. When people go to it that is canceling, and they hear of it. */
 export default function CancelEvent({ session, size, onClose }: Props) {
+  const { event_id: id, day } = session;
   // How many would hear of it is not on its page.
-  const { data, error, retry } = useResource(load, `${session.event_id}/${session.day}`);
+  const { data, error, retry } = useData(`ask/${id}/${day}`, () => fetchEvent(id, day), BRIEF);
   if (data) {
-    const day = data.recurrence_rule ? session.day : undefined;
-    return <Ask event={{ ...data, day }} size={size} onClose={onClose} />;
+    return (
+      <Ask
+        event={{ ...data, day: data.recurrence_rule ? day : undefined }}
+        size={size}
+        onClose={onClose}
+      />
+    );
   }
   return (
     <Modal show title={session.title} onClose={onClose}>

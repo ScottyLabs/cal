@@ -1,5 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { forgetAll } from "../app/data/store";
 import Frame from "../app/components/frame/Frame";
 import { memory } from "../app/hooks/useRemembered";
 import { api, ApiError } from "../app/utils/api/api";
@@ -203,12 +204,14 @@ const isQuiet = async () => {
   await screen.findByRole("button", { name: /^Account, .*Spring 2027$/ });
   await isOver();
   unmount();
+  forgetAll();
 };
 
 it("is there on every device until there are classes, which do not end it here", async () => {
   await start();
   await add("15-122");
   cleanup();
+  forgetAll();
   elsewhere();
   await heading("Add your courses");
   await add("99-101");
@@ -216,6 +219,7 @@ it("is there on every device until there are classes, which do not end it here",
   press("Continue anyway");
   await heading("Follow clubs");
   cleanup();
+  forgetAll();
   await isQuiet();
 });
 
@@ -224,6 +228,7 @@ it("stays away once skipped", async () => {
   press("Skip setup");
   await isOver();
   cleanup();
+  forgetAll();
   await isQuiet();
 });
 
@@ -264,6 +269,7 @@ it("goes on where it was after a reload, and ends with a welcome that is there o
   press("Next");
   await heading("Connect Google Calendar");
   unmount();
+  forgetAll();
 
   added = [3, 100];
   const again = show();
@@ -280,6 +286,7 @@ it("goes on where it was after a reload, and ends with a welcome that is there o
   );
   press("Get started");
   again.unmount();
+  forgetAll();
 
   show();
   await screen.findByRole("button", { name: /^Account, .*Spring 2027$/ });
@@ -453,6 +460,7 @@ it("takes the whole screen of a phone, but not what a link opens", async () => {
   await start();
   expect(screen.queryByRole("status", { name: "Day" })).not.toBeInTheDocument();
   cleanup();
+  forgetAll();
 
   // Nor someone who is asked when they are free.
   for (const path of ["/clubs", "/events/find/abc"]) {
@@ -462,6 +470,7 @@ it("takes the whole screen of a phone, but not what a link opens", async () => {
     expect(screen.getByRole("status", { name: "Day" })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Add your courses" })).not.toBeInTheDocument();
     cleanup();
+    forgetAll();
   }
   vi.stubGlobal("innerWidth", 1280);
 });

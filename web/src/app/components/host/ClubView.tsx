@@ -5,9 +5,8 @@ import { notFound, useRouter } from "next/navigation";
 import { useAuth } from "~/context/AuthContext";
 import { useCalendar, useOpenHost } from "~/context/CalendarContext";
 import { useIsMobile } from "../../hooks/useIsMobile";
-import { useToday } from "../../hooks/useNow";
 import { useOpen } from "../../hooks/useOpen";
-import { useResource } from "../../hooks/useResource";
+import { useData } from "../../data/useData";
 import { coursePath, getOrgSummary, shortName } from "../../utils/api/organizations";
 import { toParam } from "../../utils/open";
 import type { OrgSummary } from "../../utils/types";
@@ -40,7 +39,7 @@ function Club({ org, size }: { org: OrgSummary; size: Size }) {
   // Someone who hosts under their own name.
   const isPerson = type === "PERSON";
   const next = org.upcoming[0];
-  useOpenHost(org_id);
+  useOpenHost(org_id, false);
 
   // Phones have no calendar beside this.
   const isBeside = !isPage && !isMobile;
@@ -144,11 +143,7 @@ function Loading({ size }: { size: Size }) {
 /** A club, a campus group, a department, or a person who hosts. */
 export default function ClubView({ id, size }: Props) {
   const isPage = size === "page";
-  const { version } = useCalendar();
-  const today = useToday();
-  // Beside its page someone can change what is on it.
-  const wanted = isPage ? version : today;
-  const { data: org, error, retry } = useResource(getOrgSummary, String(id), wanted);
+  const { data: org, error, retry } = useData(`host/${id}`, () => getOrgSummary(String(id)));
   const { dbUser } = useAuth();
   const { replace } = useOpen();
   const router = useRouter();

@@ -5,7 +5,7 @@ import { useAuth } from "~/context/AuthContext";
 import { useCalendar, useSessions } from "~/context/CalendarContext";
 import { useSchedule } from "~/context/ScheduleContext";
 import { useIsMobile } from "../hooks/useIsMobile";
-import { useResource } from "../hooks/useResource";
+import { BRIEF, useData } from "../data/useData";
 import { fetchSuggested, type Suggested } from "../utils/api/calendar";
 import { formatBlockHours, formatDay } from "../utils/calendarUtils";
 import { addDays, dayKey, daysFrom, fromKey, startOfWeek } from "../utils/days";
@@ -28,7 +28,6 @@ import Part from "./ui/Part";
 import Row, { Rows } from "./ui/Row";
 
 const SHOWN = 3;
-const load = () => fetchSuggested();
 
 const count = (number: number, one: string, more: string) =>
   `${number} ${number === 1 ? one : more}`;
@@ -101,7 +100,7 @@ function Event({ session }: { session: Suggested }) {
 /** Up to three events when they are free, also in their own Google Calendar. */
 function Events() {
   const { courses } = useSchedule();
-  const { data: found = [] } = useResource(load, "suggested");
+  const { data: found = [] } = useData("me/suggested", fetchSuggested, BRIEF);
   const inOrder = found.toSorted((a, b) => Date.parse(a.start) - Date.parse(b.start));
   const [first, last] = [inOrder[0], inOrder.at(-1)];
   const { sessions, loading } = useSessions(

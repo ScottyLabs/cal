@@ -1,13 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { useResource } from "../hooks/useResource";
+import { BRIEF, useData } from "../data/useData";
 import { getMyEmails, type MyEmails, updateMyEmails } from "../utils/api/users";
 import Modal from "./Modal";
 import { LoadError, Skeleton } from "./ui/States";
 import Switch from "./ui/Switch";
-
-const load = () => getMyEmails();
 
 const KINDS = {
   week: {
@@ -27,7 +25,7 @@ const NAMES = ["week", "reminders", "counts"] as const;
 
 /** Which emails the person gets. A change is saved at once. */
 export function useMyEmails() {
-  const { data, error, retry } = useResource(load, "emails");
+  const { data, error, retry } = useData("me/emails", getMyEmails, BRIEF);
   const [changed, setChanged] = useState<Partial<MyEmails>>({});
   const [hasFailed, setHasFailed] = useState(false);
 

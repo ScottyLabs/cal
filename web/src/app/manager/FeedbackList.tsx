@@ -5,7 +5,7 @@ import { Rows } from "@components/ui/Row";
 import { LoadError } from "@components/ui/States";
 import { useCalendar } from "~/context/CalendarContext";
 import { useToast } from "~/context/ToastContext";
-import { useResource } from "../hooks/useResource";
+import { useData } from "../data/useData";
 import { finishFeedback, getFeedback } from "../utils/api/feedback";
 import { formatDay } from "../utils/calendarUtils";
 import { textLink } from "@components/ui/links";
@@ -25,7 +25,7 @@ function About({ page }: { page: string }) {
 
 /** What people sent, for site admins. Takes no space when there is nothing. */
 export default function FeedbackList() {
-  const { data, error, retry } = useResource(getFeedback, "");
+  const { data, error, retry } = useData("feedback", getFeedback);
   const [done, setDone] = useState<number[]>([]);
   const toast = useToast();
   const { refresh } = useCalendar();

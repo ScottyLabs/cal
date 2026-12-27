@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useResource } from "../../hooks/useResource";
+import { LIST, useData } from "../../data/useData";
 import { askHost, removeHost } from "../../utils/api/events";
 import type { Cohost as SecondHost } from "../../utils/draft";
 import { shortName } from "../../utils/api/organizations";
@@ -46,7 +46,7 @@ type ChooseProps = {
 /** Whom to ask. They hear of it once the event is saved. */
 export function ChooseCohost({ hostId, onChoose, onClose }: ChooseProps) {
   const [term, setTerm] = useState("");
-  const { data, error, retry } = useResource(load, "");
+  const { data, error, retry } = useData("all/hosts", load, LIST);
   const found = data
     ? [...findOrgs(data.clubs, term, 5), ...findOrgs(data.courses, term, 3)].filter(
         ({ id }) => id !== hostId,

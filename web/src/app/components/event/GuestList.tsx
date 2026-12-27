@@ -1,8 +1,7 @@
 import { type ReactNode, useState } from "react";
 import { Menu, MenuButton } from "@headlessui/react";
-import { useCalendar } from "~/context/CalendarContext";
 import { useToast } from "~/context/ToastContext";
-import { useResource } from "../../hooks/useResource";
+import { useData } from "../../data/useData";
 import { fetchGuests } from "../../utils/api/events";
 import { campusNow } from "../../utils/clock";
 import type { EventPage, GuestList as Guests } from "../../utils/types";
@@ -18,11 +17,6 @@ import Part from "../ui/Part";
 import { Rows } from "../ui/Row";
 import MessageGuests from "./MessageGuests";
 import type { EventData } from "./useEvent";
-
-const load = (key: string): Promise<Guests> => {
-  const [id, day] = key.split("/");
-  return fetchGuests(Number(id), day);
-};
 
 function download(name: string, text: string) {
   const url = URL.createObjectURL(new Blob([text], { type: "text/csv" }));
@@ -101,8 +95,8 @@ export default function GuestList({
   children: ReactNode;
 }) {
   const toast = useToast();
-  const { version } = useCalendar();
-  const { data, error, retry } = useResource(load, `${session.event_id}/${session.day}`, version);
+  const { event_id: id, day } = session;
+  const { data, error, retry } = useData(`guests/${id}/${day}`, () => fetchGuests(id, day));
   if (error) {
     return (
       <>

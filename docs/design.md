@@ -211,4 +211,5 @@ Colors, sizes and corners are Tailwind classes. The config replaces the defaults
 - `manage/ManagePanel`: what the people of a course or club can change, beside its page.
 - `utils/clock.ts`: the clock of campus. `campusNow()` and `onCampus(instant)` instead of `new Date()`, `useNow()` and `useToday()` for what is on the screen for long, and `ui/CampusTime` beside a list.
 - `OpenLink` and `useOpen()`: opens a course, club or event beside what the person is doing.
+- `useData(key, load)`: what the API says, once for the whole app and all tabs. After a change, `changed("host/")` asks again for what begins with that key.
 - `useSessions(start, end)`, `useCalendar()`: what is on, and going to it. The rules about one event are in `utils/session.ts`.

@@ -1,7 +1,6 @@
 "use client";
 
-import { useToday } from "../hooks/useNow";
-import { useResource } from "../hooks/useResource";
+import { useData } from "../data/useData";
 import { fetchCampusWeek } from "../utils/api/events";
 import { daysFrom, fromKey } from "../utils/days";
 import { toSession } from "../utils/event";
@@ -20,7 +19,7 @@ const period = (start: string) => {
 
 /** A wall of what clubs and campus groups hold this week. Takes no space when there is nothing to show. */
 export default function CampusPosters() {
-  const { data: week, error } = useResource(fetchCampusWeek, useToday());
+  const { data: week, error } = useData("all/week", fetchCampusWeek);
   if (error || week?.events.length === 0) return null;
   // Something that is on every day gets one poster.
   const sessions = groupBy(week?.events ?? [], ({ org_id, title }) => `${org_id} ${title}`).map(

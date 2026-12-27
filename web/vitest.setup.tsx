@@ -3,12 +3,16 @@ import "@testing-library/jest-dom/vitest";
 import { cleanup } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, vi } from "vitest";
+import { forgetAll } from "~/app/data/store";
 
 // Deno's own localStorage is one file on disk, which test files running at once would share. Tests of server code have no jsdom.
 const { jsdom } = globalThis as { jsdom?: { window: Window } };
 if (jsdom) {
   Object.defineProperty(globalThis, "localStorage", { value: jsdom.window.localStorage });
 }
+
+// That of Deno sends events that jsdom does not know. A test of other tabs brings its own.
+Reflect.deleteProperty(globalThis, "BroadcastChannel");
 
 // To find something by its role, Testing Library asks for the styles of every element, which jsdom works out anew each time. That was half the time of these tests. There are no stylesheets here, so its tag and its own style say all of it.
 if (jsdom) {
@@ -39,6 +43,7 @@ if (jsdom) {
 // Testing Library only unmounts automatically when vitest globals are enabled.
 afterEach(() => {
   cleanup();
+  forgetAll();
   if (jsdom) window.history.replaceState(null, "", "/");
 });
 

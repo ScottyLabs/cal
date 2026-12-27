@@ -8,13 +8,3 @@ export function groupBy<T>(items: T[], key: (item: T) => string): T[][] {
   }
   return [...groups.values()];
 }
-
-/** Fetched once, when it is first used. A failure is not kept. */
-export function once<T>(load: () => Promise<T>) {
-  let kept: Promise<T> | undefined;
-  return () =>
-    (kept ??= load().catch((error: unknown) => {
-      kept = undefined;
-      throw error;
-    }));
-}

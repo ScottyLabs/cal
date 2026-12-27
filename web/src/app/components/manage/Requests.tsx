@@ -1,6 +1,5 @@
 import type { ReactNode } from "react";
-import { useCalendar } from "~/context/CalendarContext";
-import { useResource } from "../../hooks/useResource";
+import { useData } from "../../data/useData";
 import { decideClaim, getClaims } from "../../utils/api/claims";
 import { acceptHosting, getHostRequests, removeHost } from "../../utils/api/events";
 import { formatDay } from "../../utils/calendarUtils";
@@ -23,9 +22,9 @@ type Request = {
 };
 
 /** Those for one course or club, or without its id everything that a site admin decides. */
-async function loadRequests(hostId: string): Promise<Request[]> {
+async function loadRequests(hostId?: number): Promise<Request[]> {
   const [claims, hosting] = await Promise.all([getClaims(), getHostRequests()]);
-  const isHere = (id: number | null) => !hostId || String(id) === hostId;
+  const isHere = (id: number | null) => !hostId || id === hostId;
   return [
     ...claims
       .filter(({ org_id }) => isHere(org_id))
@@ -71,12 +70,11 @@ type Props = {
 
 /** Who asks to run a course or club, to add a club, or to hold an event together. Takes no space when nobody does. */
 export default function Requests({ hostId, children }: Props) {
-  const { version } = useCalendar();
   const {
     data: requests,
     error,
     retry,
-  } = useResource(loadRequests, hostId === undefined ? "" : String(hostId), version);
+  } = useData(`requests/${hostId ?? ""}`, () => loadRequests(hostId));
 
   if (!requests && !error) return null;
   return (

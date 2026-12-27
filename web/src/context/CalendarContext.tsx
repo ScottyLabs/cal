@@ -5,25 +5,23 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
   type ReactNode,
 } from "react";
+import { change, changed, copy, outdated, type Source } from "~/app/data/store";
+import { useAcademicDates } from "~/app/data/useAcademicDates";
+import { useKeys, useUnder } from "~/app/data/useData";
+import { joined, weeksFor, weeksOf, type Whose, within } from "~/app/data/weeks";
 import { type AcademicDate, datesFor } from "~/app/utils/academicDates";
-import { fetchAcademicDates } from "~/app/utils/api/academicDates";
-import {
-  fetchCampusSessions,
-  fetchSessions,
-  saveGoing,
-  syncGoogle,
-} from "~/app/utils/api/calendar";
+import { saveGoing, syncGoogle } from "~/app/utils/api/calendar";
 import { ApiError } from "~/app/utils/api/api";
 import { campusNow } from "~/app/utils/clock";
-import { addDays, dayKey, fromKey } from "~/app/utils/days";
+import { dayKey, fromKey } from "~/app/utils/days";
 import {
   type Change,
-  endOf,
   isSignUp,
   saidYes,
   keyOf,
@@ -36,10 +34,9 @@ import { useNewDay } from "~/app/hooks/useNow";
 import { useOpen } from "~/app/hooks/useOpen";
 import { useAuth } from "./AuthContext";
 import { useGcalEvents } from "./GCalEventsContext";
-import { useSchedule } from "./ScheduleContext";
+import { SCHEDULE, useSchedule } from "./ScheduleContext";
 import { useToast } from "./ToastContext";
 
-type Range = { sessions?: Session[]; failed?: boolean };
 /** A session to change, and how. Leave out `every` to change this date only. */
 export type Step = {
   session: Session;
@@ -51,15 +48,18 @@ export type Step = {
   isFull?: boolean;
 };
 
+type OpenHost = { id?: number; isCourse: boolean };
+const NO_HOST: OpenHost = { isCourse: false };
+
 type CalendarContextType = {
-  ranges: Record<string, Range>;
-  load: (start: string, end: string) => Promise<void>;
+  /** Where their weeks are in the store, and how they are loaded. */
+  weeks: { prefix: string; source: Source };
+  /** All of them that are there, of one semester. */
+  known: Session[];
   /** Changes what the person goes to: at once on the screen, then on the server. */
   go: (...steps: Step[]) => Promise<void>;
   /** Loads what is shown again, after events themselves changed. */
   refresh: () => void;
-  /** Another number after every change, for what else has to be read again. */
-  version: number;
   /** The day in view, YYYY-MM-DD, empty before the first render in the browser. */
   day: string;
   goTo: (day: Date) => void;
@@ -68,7 +68,7 @@ type CalendarContextType = {
   /** The course or club that is open. */
   host?: number;
   /** Says which course or club is open, once its page knows. */
-  setHost: (id: number | undefined) => void;
+  setHost: (host: OpenHost) => void;
   /** The keys of what is pointed at in a list. */
   pointed: string[];
   /** Breaks, deadlines and finals that matter to the person. */
@@ -115,42 +115,57 @@ function dayInAddress() {
   return day && /^\d{4}-\d\d-\d\d$/.test(day) && !Number.isNaN(Date.parse(day)) ? day : undefined;
 }
 
-const mapSessions = (
-  ranges: Record<string, Range>,
-  change: (sessions: Session[]) => Session[],
-): Record<string, Range> =>
-  Object.fromEntries(
-    Object.entries(ranges).map(([key, range]) => [
-      key,
-      range.sessions ? { sessions: change(range.sessions) } : range,
-    ]),
-  );
+/** Of the calendar in the store. */
+export const CALENDAR = "calendar/";
+const prefixOf = ({ isSignedIn, scheduleId, courseId }: Whose) =>
+  `${CALENDAR}${isSignedIn ? `${scheduleId ?? ""}/${courseId ?? ""}` : "campus"}/`;
+
+/** What says whether the person goes, besides the calendar. */
+const ANSWERS = ["updates", "event/", "guests/", "host/", "plan/"];
 
 export function CalendarProvider({ children }: { children: ReactNode }) {
   const schedule = useSchedule();
-  const { courses, clubs, followed, currentScheduleId, chosenId, loading, reloadSchedule } =
-    schedule;
+  const { courses, clubs, followed, currentScheduleId, chosenId, loading } = schedule;
   const { isGoogleConnected, gcalEvents } = useGcalEvents();
   const { isSignedIn, signIn } = useAuth();
   const toast = useToast();
   const { open, show } = useOpen();
-  const [ranges, setRanges] = useState<Record<string, Range>>({});
   const [day, setDay] = useState("");
-  const [host, setHost] = useState<number>();
+  const [{ id: host, isCourse: hostIsCourse }, setHost] = useState<OpenHost>(NO_HOST);
   const [pointed, setPointed] = useState<string[]>([]);
-  // What each range is asked with, until the answer. A change empties it, so that an answer from before it is thrown away.
-  const requests = useRef<Record<string, { about: string }>>({});
   const saving = useRef(Promise.resolve());
   const lastSave = useRef(0);
-  const [saves, setSaves] = useState(0);
-  const [allDates, setAllDates] = useState<AcademicDate[]>();
-  const academicDates = useMemo(() => datesFor(courses, allDates ?? []), [courses, allDates]);
+  const hasNewSection = useRef(false);
+  /** Another number after every change, for Google. */
+  const [changes, setChanges] = useState(0);
+  const { data: dates, error: noDates } = useAcademicDates(isSignedIn);
+  const academicDates = useMemo(() => datesFor(courses, dates ?? []), [courses, dates]);
   const hasSchedule = isSignedIn && !loading && !!currentScheduleId;
   // A course that is open but not followed shows its sections too.
-  const isVisited = isSignedIn && !loading && host !== undefined && !followed.has(host);
+  const isVisited = isSignedIn && !loading && hostIsCourse && !!host && !followed.has(host);
   const visited = isVisited ? host : undefined;
 
-  const refresh = useCallback(() => setSaves((n) => n + 1), []);
+  const weeks = useMemo(() => {
+    const whose = { isSignedIn, scheduleId: chosenId, courseId: visited };
+    return { prefix: prefixOf(whose), source: weeksFor(whose) };
+  }, [isSignedIn, chosenId, visited]);
+  // Another course is open, or the one that is open is followed now. What is on the screen stays until the other answer.
+  const before = useRef({ prefix: weeks.prefix, host });
+  useLayoutEffect(() => {
+    const { prefix } = before.current;
+    const isSameSemester = prefix.split("/")[1] === weeks.prefix.split("/")[1];
+    if (prefix !== weeks.prefix && isSameSemester) {
+      copy(prefix, weeks.prefix, before.current.host === host);
+    }
+    before.current = { prefix: weeks.prefix, host };
+  }, [weeks.prefix, host]);
+  const known = useUnder<Session[]>(weeks.prefix);
+
+  const sync = useCallback(() => setChanges((n) => n + 1), []);
+  const refresh = useCallback(() => {
+    sync();
+    void changed(CALENDAR, ...ANSWERS, "course/", "requests/", "manage/", "feedback", "me/plans");
+  }, [sync]);
 
   useEffect(() => {
     setDay(dayInAddress() ?? dayKey(campusNow()));
@@ -159,77 +174,28 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
   // Someone who was looking at today still is. What a list shows from today on is loaded anew.
   useNewDay((today, before) => {
     setDay((shown) => (shown === before ? today : shown));
-    refresh();
+    sync();
+    void outdated("");
   });
-
-  // The calendar is complete without them.
-  useEffect(() => {
-    if (!isSignedIn) return;
-    fetchAcademicDates()
-      .then(setAllDates)
-      .catch((error) => {
-        console.error("Failed to load the academic calendar", error);
-        setAllDates([]);
-      });
-  }, [isSignedIn]);
-
-  // Another schedule has other answers.
-  useEffect(() => {
-    setRanges({});
-  }, [chosenId]);
-
-  // Every change gives a new `load`, which every open list and calendar then calls.
-  const load = useCallback(
-    async (start: string, end: string) => {
-      const key = `${start}/${end}`;
-      const about = [isSignedIn, chosenId, schedule.version, saves, visited].join();
-      // The calendar, the day beside it and a page can want the same days.
-      if (requests.current[key]?.about === about) return;
-      const request = (requests.current[key] = { about });
-      let range: Range;
-      try {
-        // A day more on both sides, for people who are not on Pittsburgh's clock.
-        const [from, to] = [addDays(fromKey(start), -1), addDays(fromKey(end), 1)];
-        const days = { start: dayKey(from), end: dayKey(to) };
-        range = {
-          sessions: isSignedIn
-            ? await fetchSessions({ schedule_id: chosenId, ...days, course_id: visited })
-            : await fetchCampusSessions(days),
-        };
-      } catch (error) {
-        console.error("Failed to load the calendar", key, error);
-        range = { failed: true };
-      }
-      if (requests.current[key] !== request) return;
-      delete requests.current[key];
-      // Without a connection, what is there already stays.
-      setRanges((prev) => ({
-        ...prev,
-        [key]: range.failed && prev[key]?.sessions ? prev[key] : range,
-      }));
-    },
-    // oxlint-disable-next-line react-hooks/exhaustive-deps -- a change of any of them asks again
-    [isSignedIn, chosenId, schedule.version, saves, visited],
-  );
 
   useEffect(() => {
     if (!isGoogleConnected || !hasSchedule) return;
     let isCurrent = true;
-    const sync = async () => {
+    const syncNow = async () => {
       try {
         const { is_synced: isSynced } = await syncGoogle();
-        if (!isSynced && isCurrent) timer = setTimeout(() => void sync(), SYNC_AGAIN);
+        if (!isSynced && isCurrent) timer = setTimeout(() => void syncNow(), SYNC_AGAIN);
       } catch (error) {
         console.error("Failed to sync with Google", error);
         toast({ message: "Couldn't sync to Google Calendar" });
       }
     };
-    let timer = setTimeout(() => void sync(), SYNC_AFTER);
+    let timer = setTimeout(() => void syncNow(), SYNC_AFTER);
     return () => {
       isCurrent = false;
       clearTimeout(timer);
     };
-  }, [isGoogleConnected, hasSchedule, currentScheduleId, courses, clubs, saves, toast]);
+  }, [isGoogleConnected, hasSchedule, currentScheduleId, courses, clubs, changes, toast]);
 
   const go = async (...steps: Step[]) => {
     if (!isSignedIn) return signIn();
@@ -237,8 +203,7 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
       ({ session, going, guest_list }) => going && isSignUp(session) && !guest_list,
     );
     if (signUp) return show(openOf(signUp.session));
-    requests.current = {};
-    setRanges((prev) => mapSessions(prev, (sessions) => apply(sessions, steps)));
+    change<Session[]>(CALENDAR, (sessions) => apply(sessions, steps));
     const mine = ++lastSave.current;
     const save = saving.current.then(() => saveGoing(currentScheduleId, steps.map(toChange)));
     saving.current = save.then(
@@ -255,7 +220,7 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
         isFull: session.waiting,
         every: session.every,
       }));
-      setRanges((prev) => mapSessions(prev, (sessions) => apply(sessions, undo)));
+      change<Session[]>(CALENDAR, (sessions) => apply(sessions, undo));
       const reason = reasonOf(error);
       if (reason) {
         toast({ message: reason });
@@ -266,10 +231,13 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
         action: { label: "Try again", onClick: () => void go(...steps) },
       });
     }
-    const changesSection = steps.some(({ session, every }) => every && session.kind === "class");
+    hasNewSection.current ||= steps.some(({ session, every }) => every && session.kind === "class");
     // An answer from before a later change would take that back on the screen.
-    if (changesSection) await reloadSchedule();
-    else if (mine === lastSave.current) refresh();
+    if (mine !== lastSave.current) return;
+    sync();
+    void changed(CALENDAR, ...ANSWERS);
+    if (hasNewSection.current) await changed(SCHEDULE);
+    hasNewSection.current = false;
   };
 
   const goTo = useCallback((date: Date) => setDay(dayKey(date)), []);
@@ -280,14 +248,8 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
   const selected = useMemo(() => {
     if (wanted === undefined || open?.kind === "club" || open?.kind === "manage") return undefined;
     if (open?.kind === "own") return gcalEvents.find(({ event_id }) => event_id === wanted);
-    for (const { sessions } of Object.values(ranges)) {
-      const found = sessions?.find(
-        (s) => s.event_id === wanted && (!wantedDay || s.day === wantedDay),
-      );
-      if (found) return found;
-    }
-    return undefined;
-  }, [open, wanted, wantedDay, ranges, gcalEvents]);
+    return known.find((s) => s.event_id === wanted && (!wantedDay || s.day === wantedDay));
+  }, [open, wanted, wantedDay, known, gcalEvents]);
 
   // What is opened from a list or a link can be in another week. Of an event on another campus it can also be on another day.
   const selectedDay = selected ? dayKey(startOf(selected)) : wantedDay;
@@ -296,18 +258,17 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
   }, [wanted, wantedDay, selectedDay]);
 
   useEffect(() => {
-    window.addEventListener("online", refresh);
-    return () => window.removeEventListener("online", refresh);
-  }, [refresh]);
+    window.addEventListener("online", sync);
+    return () => window.removeEventListener("online", sync);
+  }, [sync]);
 
   return (
     <CalendarContext.Provider
       value={{
-        ranges,
-        load,
+        weeks,
+        known,
         go,
         refresh,
-        version: saves,
         day,
         goTo,
         selected,
@@ -315,7 +276,7 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
         setHost,
         pointed,
         academicDates,
-        isWaitingForDates: isSignedIn && !allDates,
+        isWaitingForDates: isSignedIn && !dates && !noDates,
         point,
       }}
     >
@@ -332,40 +293,46 @@ export function useCalendar() {
 
 const NONE: Session[] = [];
 
-/** What is on from `start` up to `end` (YYYY-MM-DD): everything relevant to the person, and their own Google events. Loads it if needed. Someone who is not signed in gets nothing, or with `isPublic` what is on for everyone. */
-export function useSessions(start: string, end: string, { isPublic = false } = {}) {
+/** What is on in these weeks, each by its Sunday (YYYY-MM-DD): everything relevant to the person, and their own Google events. Loads it if needed. Someone who is not signed in gets nothing, or with `isPublic` what is on for everyone. */
+export function useWeeks(sundays: string[], { isPublic = false } = {}) {
   const { isSignedIn } = useAuth();
-  const { ranges, load } = useCalendar();
+  const { weeks } = useCalendar();
   const { gcalEvents } = useGcalEvents();
   const { failed: hasNoSchedule, reloadSchedule } = useSchedule();
   const isLoaded = isSignedIn || isPublic;
-  const range = isLoaded ? ranges[`${start}/${end}`] : undefined;
-
-  useEffect(() => {
-    if (start && isLoaded) void load(start, end);
-  }, [load, start, end, isLoaded]);
-
-  const sessions = useMemo(() => {
-    if (!range?.sessions) return NONE;
-    const [from, to] = [fromKey(start), fromKey(end)];
-    return [...range.sessions, ...gcalEvents].filter(
-      (session) => startOf(session) < to && (endOf(session) > from || startOf(session) >= from),
-    );
-  }, [range, gcalEvents, start, end]);
+  const keys = isLoaded ? sundays.map((sunday) => weeks.prefix + sunday) : [];
+  const { data, problem, version, retry } = useKeys<Session[]>(keys, weeks.source);
+  const isThere = keys.length > 0 && data.every((week) => week !== undefined);
+  const sessions = useMemo(
+    () => (isThere ? [...joined(data), ...gcalEvents] : NONE),
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- the version says when the data is another
+    [isThere, version, gcalEvents],
+  );
+  const failed = hasNoSchedule || !!problem;
 
   return {
     sessions,
-    loading: isLoaded && !range && !hasNoSchedule,
-    failed: hasNoSchedule || !!range?.failed,
-    retry: () => void (hasNoSchedule ? reloadSchedule() : load(start, end)),
+    loading: isLoaded && !isThere && !failed,
+    failed,
+    retry: () => void (hasNoSchedule ? reloadSchedule() : retry()),
   };
 }
 
+/** The same from `start` up to `end` (YYYY-MM-DD). */
+export function useSessions(start: string, end: string, options?: { isPublic?: boolean }) {
+  const found = useWeeks(start ? weeksOf(start, end) : [], options);
+  const sessions = useMemo(
+    () => (start ? found.sessions.filter(within(fromKey(start), fromKey(end))) : NONE),
+    [found.sessions, start, end],
+  );
+  return { ...found, sessions };
+}
+
 /** The course or club of this panel or page, whose events the calendar then all shows. */
-export function useOpenHost(id: number | undefined) {
+export function useOpenHost(id: number | undefined, isCourse: boolean) {
   const { setHost } = useCalendar();
   useEffect(() => {
-    setHost(id);
-    return () => setHost(undefined);
-  }, [setHost, id]);
+    setHost({ id, isCourse });
+    return () => setHost(NO_HOST);
+  }, [setHost, id, isCourse]);
 }

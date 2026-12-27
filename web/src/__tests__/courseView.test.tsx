@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { Component, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { forgetAll } from "../app/data/store";
 import CourseView from "../app/components/host/CourseView";
 import { useOpen } from "../app/hooks/useOpen";
 import { api, ApiError } from "../app/utils/api/api";
@@ -261,6 +262,7 @@ it("brings the calendar to the first week of class, but not beside a page or on 
   const { unmount } = show();
   await waitFor(() => expect(screen.getByTestId("day")).toHaveTextContent("2027-01-12"));
   unmount();
+  forgetAll();
 
   window.innerWidth = 390;
   show();
@@ -281,6 +283,7 @@ it("says that a course does not exist, and the page is not found", async () => {
   const { unmount } = show();
   expect(await screen.findByText("Course not found")).toBeInTheDocument();
   unmount();
+  forgetAll();
 
   show({ size: "page" });
   expect(await screen.findByText("NEXT_NOT_FOUND")).toBeInTheDocument();
@@ -344,6 +347,7 @@ it("says only what is known about a course", async () => {
   const { unmount } = show();
   expect(await part("About")).toHaveTextContent(/^About9 unitsView on CMU Courses$/);
   unmount();
+  forgetAll();
   page = summary;
   show();
   await title();
@@ -389,6 +393,7 @@ it("has the final exams of all sections until one is chosen", async () => {
     "Final examLec 1Mon, May 3, 1 - 4 PMLec 2Tue, May 4, 5:30 - 8:30 PMTEP 1403",
   );
   unmount();
+  forgetAll();
   page = summary;
   show();
   await title();

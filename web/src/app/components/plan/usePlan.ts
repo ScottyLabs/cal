@@ -1,58 +1,36 @@
-import { useCallback, useEffect, useRef, useState } from "react";
 import { useAuth } from "~/context/AuthContext";
-import { useCalendar } from "~/context/CalendarContext";
-import { useSchedule } from "~/context/ScheduleContext";
+import { changed, read } from "../../data/store";
+import { useData } from "../../data/useData";
 import { statusOf } from "../../utils/api/api";
 import { fetchPlan, type Plan, type PlanAbout } from "../../utils/api/plans";
 
-const SECONDS_BETWEEN = 10;
+const OFTEN = { fresh: 5000, every: 10_000 };
 
 /** `about` for anyone, and the `plan` once someone is signed in. While the page is in view, it asks for new answers. */
 export function usePlan(token: string) {
   const { isSignedIn } = useAuth();
-  const { version: schedules } = useSchedule();
-  const { version: saves } = useCalendar();
-  const [found, setFound] = useState<Plan | PlanAbout>();
-  const [error, setError] = useState<"missing" | "failed">();
-  const last = useRef(0);
-  const plan = found && "people" in found ? found : undefined;
-  const version = plan?.version;
-
-  const load = useCallback(
-    async (known?: string) => {
-      const mine = ++last.current;
+  const key = `plan/${token}/${isSignedIn ? "" : "out"}`;
+  const { data, error } = useData<Plan | PlanAbout | null>(
+    key,
+    async () => {
+      const last = read(key)?.data as Plan | PlanAbout | undefined;
       try {
-        const next = await fetchPlan(token, known);
-        // An answer from before the last change would take that back.
-        if (mine !== last.current) return;
-        setError(undefined);
-        if (next) setFound(next);
+        // Nothing when there is nothing new.
+        const known = last && "version" in last ? last.version : undefined;
+        return (await fetchPlan(token, known)) ?? last ?? null;
       } catch (reason) {
-        if (mine !== last.current) return;
-        const isMissing = statusOf(reason) === 404;
-        if (!isMissing) console.error("Failed to load the plan", reason);
-        // Without a connection, what is there stays.
-        if (isMissing || !known) setError(isMissing ? "missing" : "failed");
+        // Someone deleted it while it was open.
+        if (last && statusOf(reason) === 404) return null;
+        throw reason;
       }
     },
-    [token],
+    // Someone who is not signed in sees no answers.
+    isSignedIn ? OFTEN : { fresh: OFTEN.fresh },
   );
-
-  // Their own classes are in it, so another section is another answer.
-  useEffect(() => {
-    void load();
-  }, [load, isSignedIn, schedules, saves]);
-
-  useEffect(() => {
-    if (!version) return;
-    const ask = () => document.visibilityState === "visible" && void load(version);
-    const timer = setInterval(ask, SECONDS_BETWEEN * 1000);
-    document.addEventListener("visibilitychange", ask);
-    return () => {
-      clearInterval(timer);
-      document.removeEventListener("visibilitychange", ask);
-    };
-  }, [load, version]);
-
-  return { about: found, plan, error, reload: load };
+  return {
+    about: data ?? undefined,
+    plan: data && "people" in data ? data : undefined,
+    error: data === null ? "missing" : error,
+    reload: async () => void (await changed(`plan/${token}`, "me/plans")),
+  };
 }

@@ -2,11 +2,11 @@ import { useEffect, useState } from "react";
 import { Menu, MenuButton } from "@headlessui/react";
 import { useDraft } from "~/context/DraftContext";
 import { useSchedule } from "~/context/ScheduleContext";
-import { useResource } from "../../hooks/useResource";
+import { BRIEF, useData } from "../../data/useData";
+import { useClubs } from "../../hooks/useClubs";
 import type { EventType } from "../../types/EventType";
 import { shortName } from "../../utils/api/organizations";
 import type { Draft } from "../../utils/draft";
-import { loadClubNames } from "../../utils/names";
 import { getMyCategories } from "../../utils/api/users";
 import { groupBy } from "../../utils/helpers";
 import type { CategoryOrg } from "../../utils/types";
@@ -19,13 +19,13 @@ import { ChooseCohost, Cohost } from "./DraftCohost";
 
 type MarkProps = { id: number; name: string };
 
-const loadLogos = async () => new Map((await loadClubNames()).map(({ id, logo }) => [id, logo]));
-
 /** Of any club, also one that the person does not follow. */
 export function useLogo(id: number) {
   const { clubs } = useSchedule();
-  const { data } = useResource(loadLogos, "");
-  return clubs.find(({ org_id }) => org_id === id)?.logo ?? data?.get(id);
+  const { clubs: all } = useClubs();
+  return (
+    clubs.find(({ org_id }) => org_id === id)?.logo ?? all?.find((club) => club.id === id)?.logo
+  );
 }
 
 /** A course by its number, a club by its logo and name. */
@@ -98,7 +98,7 @@ type Props = {
 
 /** Who holds it, in one line. It opens the others that the person runs, and adds a second one. */
 export default function DraftHosts({ draft, event, host, onChange }: Props) {
-  const { data, error, retry } = useResource(load, "");
+  const { data, error, retry } = useData("me/categories", load, BRIEF);
   const { suggestHost } = useDraft();
   const [isAdding, setIsAdding] = useState(false);
   const { category: value, cohost } = draft;

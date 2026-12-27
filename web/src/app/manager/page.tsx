@@ -6,8 +6,7 @@ import { PhoneAccount } from "@components/frame/Account";
 import Requests from "@components/manage/Requests";
 import { Empty, LoadError, Skeleton } from "@components/ui/States";
 import { useAuth } from "~/context/AuthContext";
-import { useCalendar } from "~/context/CalendarContext";
-import { useResource } from "../hooks/useResource";
+import { BRIEF, useData } from "../data/useData";
 import { getClaims } from "../utils/api/claims";
 import { getHostRequests } from "../utils/api/events";
 import { getFeedback } from "../utils/api/feedback";
@@ -24,7 +23,7 @@ async function findPage() {
 
 function ToTheirPage() {
   const router = useRouter();
-  const { data: path, error, retry } = useResource(findPage, "");
+  const { data: path, error, retry } = useData("me/page", findPage, BRIEF);
   useEffect(() => {
     if (path) router.replace(path);
   }, [path, router]);
@@ -41,8 +40,7 @@ async function isNothing() {
 }
 
 function Review() {
-  const { version } = useCalendar();
-  const { data: isDone } = useResource(isNothing, "", version);
+  const { data: isDone } = useData("requests/none", isNothing);
   return (
     <>
       <Requests />

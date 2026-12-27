@@ -6,8 +6,7 @@ import { useAuth } from "~/context/AuthContext";
 import { useCalendar, useOpenHost, useSessions } from "~/context/CalendarContext";
 import { useSchedule } from "~/context/ScheduleContext";
 import { useIsMobile } from "../../hooks/useIsMobile";
-import { useResource } from "../../hooks/useResource";
-import { useToday } from "../../hooks/useNow";
+import { useData } from "../../data/useData";
 import { useShowClasses } from "../../hooks/useShowClasses";
 import { getCourse, getOrgSummary } from "../../utils/api/organizations";
 import { campusNow } from "../../utils/clock";
@@ -92,14 +91,16 @@ function Course({ course, event, day, size }: Omit<Props, "number"> & { course: 
   const { org_id, number, name, terms, last_offered, exams, help } = course;
   const { followed } = useSchedule();
   const canManage = useCanManage(course);
-  const { day: dayInView, version } = useCalendar();
-  const { data: host, error: hostError } = useResource(getOrgSummary, String(org_id), version);
+  const { day: dayInView } = useCalendar();
+  const { data: host, error: hostError } = useData(`host/${org_id}`, () =>
+    getOrgSummary(String(org_id)),
+  );
   const events = (host?.upcoming ?? []).filter((event) => isCourseEvent(event, help));
   const isMobile = useIsMobile();
   const show = useShowClasses();
   const isPage = size === "page";
   const hasMeeting = event !== undefined && day !== undefined;
-  useOpenHost(org_id);
+  useOpenHost(org_id, true);
 
   // Only on opening: afterwards the calendar stays where the person puts it. A phone has none beside this.
   const isReady = dayInView !== "" && !isPage && !isMobile && !hasMeeting;
@@ -183,20 +184,9 @@ function Loading({ size, number }: Pick<Props, "size" | "number">) {
 
 /** A course: every section and all its help, in a week. */
 export default function CourseView({ number, event, day, size }: Props) {
-  const { version } = useCalendar();
   // Which sections are theirs is known with it, and is drawn at once.
   const { loading: isStarting } = useSchedule();
-  const today = useToday();
-  const {
-    data: course,
-    error,
-    retry,
-  } = useResource(
-    getCourse,
-    number,
-    // Beside its page someone can change what is on it.
-    size === "page" ? version : today,
-  );
+  const { data: course, error, retry } = useData(`course/${number}`, () => getCourse(number));
 
   // Its week is asked for with it, and is there when it is drawn.
   const week = startOfWeek(campusNow());

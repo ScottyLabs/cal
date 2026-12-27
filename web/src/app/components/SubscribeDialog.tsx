@@ -1,5 +1,5 @@
 import { useToast } from "~/context/ToastContext";
-import { useResource } from "../hooks/useResource";
+import { BRIEF, useData } from "../data/useData";
 import { shareFeed, stopFeed } from "../utils/api/schedules";
 import Modal from "./Modal";
 import Button, { buttonClass } from "./ui/Button";
@@ -16,14 +16,12 @@ const apps = (feed: string) => {
   };
 };
 
-const loadFeed = (id: string) => shareFeed(Number(id));
-
 type Props = { scheduleId: number; onClose: () => void };
 
 /** Puts the schedule in another calendar app, which then keeps up with it by itself. */
 export default function SubscribeDialog({ scheduleId: id, onClose }: Props) {
   const toast = useToast();
-  const { data: feed, error, retry } = useResource(loadFeed, String(id));
+  const { data: feed, error, retry } = useData(`me/feed/${id}`, () => shareFeed(id), BRIEF);
 
   const copy = async (link: string) => {
     try {

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { changed } from "../data/store";
 import { refusal, sendClaim } from "../utils/api/claims";
 import { coursePath } from "../utils/api/organizations";
 import type { HostKind } from "../utils/types";
@@ -50,6 +51,7 @@ export default function ClaimDialog({ host, suggestion = "", onSent, onClose }: 
       onClose={onClose}
       onSubmit={async () => {
         await sendClaim(host ? { org_id: host.org_id, note } : { name, kind: "club", note });
+        void changed("host/", "course/", "requests/");
         onSent(host?.name ?? name.trim());
       }}
     >

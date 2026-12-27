@@ -1,5 +1,8 @@
+import { LIST, useData } from "../data/useData";
 import { getCourseDirectory } from "../utils/api/organizations";
-import { useDirectory } from "./useDirectory";
 
 /** Every course of the semester that is on or comes next. */
-export const useCourses = () => useDirectory("courses", getCourseDirectory);
+export function useCourses() {
+  const { data, error, retry } = useData("all/courses", getCourseDirectory, LIST);
+  return { data, failed: !!error, retry };
+}
