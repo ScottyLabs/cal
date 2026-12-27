@@ -92,6 +92,10 @@ export default function Horizon({ now, stops, tomorrow, tonight, shape, title }:
   // Here the sun gets up to 73 degrees in summer. The moon has a place of its own.
   const up = isNight ? 38 : height * 0.75 + (height > 0 ? 4 : 0);
 
+  let words = stops.length > 0 ? "Done for today" : "Free all day";
+  if (next) words = `Free until ${formatStart(next.start)}`;
+  if (current) words = `${current.name} until ${formatStart(current.end)}`;
+
   const [paper, time, text, light, building] = sky === "day" ? DAYS[now.getDay()]! : INKS[sky];
   const style = {
     "--paper": paper,
@@ -106,17 +110,7 @@ export default function Horizon({ now, stops, tomorrow, tonight, shape, title }:
   return (
     <main className="focus" style={style}>
       <p className="focus-words">
-        <b>
-          {title !== undefined
-            ? title
-            : current
-              ? `${current.name} until ${formatStart(current.end)}`
-              : next
-                ? `Free until ${formatStart(next.start)}`
-                : stops.length > 0
-                  ? "Done for today"
-                  : "Free all day"}
-        </b>
+        <b>{title ?? words}</b>
         {title === undefined && later && (current || !next) && (
           <span>
             {next ? "Next" : "Tomorrow"}: {later.name}, {formatStart(later.start)}

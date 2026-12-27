@@ -112,7 +112,7 @@ describe("the screen", () => {
   it("does not call a day free that it could not load", async () => {
     vi.useFakeTimers({ now: at("12:00"), toFake: ["Date"] });
     vi.spyOn(console, "error").mockImplementation(() => undefined);
-    let fail = (_: Error) => {};
+    let fail: (error: Error) => void = () => undefined;
     vi.mocked(fetchSessions).mockImplementation(() => new Promise((_, reject) => (fail = reject)));
     render(
       <Providers>

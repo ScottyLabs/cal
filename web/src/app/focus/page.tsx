@@ -86,8 +86,11 @@ export default function FocusPage() {
     // oxlint-disable-next-line react-hooks/exhaustive-deps -- each half minute
   }, [now]);
 
+  let title;
+  if (!isSignedIn) title = "On campus today";
   // Without an answer the day only looks free.
-  const unknown = failed ? "Couldn't load your day" : loading ? "" : undefined;
+  else if (sessions.length === 0 && (loading || failed))
+    title = failed ? "Couldn't load your day" : "";
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -108,7 +111,7 @@ export default function FocusPage() {
         tomorrow={first}
         tonight={tonightOf(sessions, now)}
         shape={shape}
-        title={!isSignedIn ? "On campus today" : sessions.length === 0 ? unknown : undefined}
+        title={title}
       />
       {leaving && !isBusy && <Leave stop={leaving} now={now} from={standsAt(leaving)} />}
       <div className={`focus-controls ${isTouched ? "" : "is-idle"}`}>
