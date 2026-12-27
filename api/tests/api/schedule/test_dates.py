@@ -463,7 +463,7 @@ def test_a_linked_calendar_keeps_its_secret(db, series, change, page, world):
 
 
 def test_one_date_is_canceled(series, go, cancel, crossed_out, api, starts, sessions):
-    event_id = series()
+    event_id = series(poster=7)
     go(ALICE, event_id)
     go(CAROL, event_id, DATES[2])
     cancel(event_id, DATES[1], True, message="Snow")
@@ -475,12 +475,11 @@ def test_one_date_is_canceled(series, go, cancel, crossed_out, api, starts, sess
     # What the host said about it is only for those who wanted to go, and for the host.
     for user, message in ((None, None), (CAROL, None), (ALICE, "Snow"), (BOB, "Snow")):
         path = f"/events/{event_id}/page?day={DATES[1]}"
-        assert api("GET", path, user).json == {
-            "canceled": "Board games",
-            "host": "Test User",
-            "day": DATES[1].isoformat(),
-            "message": message,
-        }
+        page = api("GET", path, user).json
+        assert (page["canceled"], page["host"]) == ("Board games", "Test User")
+        assert (page["day"], page["message"]) == (DATES[1].isoformat(), message)
+        # It keeps the poster that people know it by, and leads nowhere from a person.
+        assert (page["poster"], page["org"], page["is_listed"]) == (7, None, True)
     assert api("GET", f"/events/{event_id}/page").json["id"] == event_id
 
 

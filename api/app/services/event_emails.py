@@ -400,9 +400,10 @@ def _host(shown: EventOccurrence, host: Organization | None) -> Letter:
     """`host`: the club or course that is asked, or nobody for the person themselves."""
     asked = host.name if host else "you"
     title = f"{shown.event.org.name} invited {asked} to co-host {shown.title}"
-    text = "If you accept, your name appears on the event, and you can edit it and see who signed up."
+    sees = " and see who signed up" if shown.event.guest_list else ""
+    text = f"If you accept, your name appears on the event, and you can edit it{sees}."
     if host:
-        text = f"If you accept, the event also appears on the {host.name} page, and everyone who manages it can edit the event and see who signed up."
+        text = f"If you accept, the event also appears on the {host.name} page, and everyone who manages it can edit the event{sees}."
     return Letter(
         subject=title,
         preview=str(when(shown)),
