@@ -5,13 +5,14 @@ from itertools import chain, count
 
 import pytest
 
-from app.models.models import Category, Event, Schedule, ScheduleOrg
+from app.models.dates import WEEKDAYS
+from app.models.models import Category, Schedule, ScheduleOrg
 from app.models.schedule import this_semester
-from app.models.schedule_sections import SOC_SOURCE_URL
 
 from ..conftest import ALICE, BOB
 
 NOW = datetime.now(timezone.utc).replace(hour=15, minute=0, second=0, microsecond=0)
+WEEKDAY = WEEKDAYS[NOW.weekday()]
 PITTSBURGH = "Pittsburgh, Pennsylvania"
 DOHA = "Doha, Qatar"
 
@@ -32,10 +33,12 @@ def add_course(
             location=location,
             semester=semester,
             start_datetime=start,
-            source_url=SOC_SOURCE_URL,
+            kind="class",
         )
         recurrence_rule_factory(
-            event_id=event.id, by_day=["TU"], until=NOW + timedelta(weeks=weeks)
+            event_id=event.id,
+            by_day=[WEEKDAY],
+            until=NOW + timedelta(weeks=weeks),
         )
         return event
 
@@ -49,18 +52,6 @@ def add_course(
 
     add.section = add_section
     return add
-
-
-@pytest.fixture
-def occurrences(db, occurrence_factory):
-    """One occurrence of every event."""
-
-    def create():
-        for event in db.query(Event).all():
-            occurrence_factory(event.id, event.start_datetime)
-        db.commit()
-
-    return create
 
 
 @pytest.fixture
@@ -137,6 +128,10 @@ def calendar(client, bearer):
 @pytest.fixture
 def going(calendar):
     """The titles on the calendar that the student goes to."""
-    return lambda schedule_id: sorted(
-        s["title"].removeprefix("15122 ") for s in calendar(schedule_id) if s["going"]
+    return lambda schedule_id, **days: sorted(
+        {
+            s["title"].removeprefix("15122 ")
+            for s in calendar(schedule_id, **days)
+            if s["going"]
+        }
     )

@@ -5,7 +5,6 @@ from datetime import datetime, timedelta, timezone
 import pytest
 
 from app.models.models import Course
-from app.models.schedule_sections import SOC_SOURCE_URL
 
 NOW = datetime.now(timezone.utc)
 DAY = timedelta(days=1)
@@ -159,7 +158,7 @@ def test_events_leave_out_class_sections_and_removed_calendars(
     org = org_factory(name="Tutors")
     category = category_factory(org_id=org.id)
     removed = calendar_source_factory(org=org, category=category, active=False)
-    add_event("15122 Lec 1", NOW + DAY, source_url=SOC_SOURCE_URL)
+    add_event("15122 Lec 1", NOW + DAY, kind="class")
     add_event(
         "Old 15122 review",
         NOW + DAY,

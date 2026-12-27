@@ -3,12 +3,12 @@
 from collections import defaultdict
 from datetime import date, datetime, time, timedelta
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session, load_only
 
+from app.models.dates import DAY, dates_of
 from app.models.going import EVERY_TIME, HAS_RULE, Going, day_of, load_waiting
 from app.models.models import (
-    CalendarSource,
     Event,
     EventOccurrence,
     GoingDate,
@@ -16,7 +16,6 @@ from app.models.models import (
     ScheduleOrg,
 )
 from app.models.schedule_sections import (
-    SOC_SOURCE_URL,
     event_ids,
     final_exams,
     group_sections,
@@ -59,7 +58,7 @@ def _class_ids(db: Session, schedules: dict[int, Schedule]) -> dict[int, set[int
         select(Event)
         .where(
             Event.org_id.in_({link.org_id for link in links}),
-            Event.source_url == SOC_SOURCE_URL,
+            Event.kind == "class",
         )
         .options(load_only(Event.org_id, Event.title, Event.semester, Event.location))
         .order_by(Event.start_datetime, Event.id)
@@ -89,7 +88,7 @@ def _going(db: Session, class_ids: dict[int, set[int]]) -> dict[int, Going]:
         .join(Event, Event.id == EVERY_TIME.c.event_id)
         .where(
             EVERY_TIME.c.user_id.in_(everyone),
-            Event.source_url.is_distinct_from(SOC_SOURCE_URL),
+            Event.kind != "class",
         )
     ):
         everyone[user_id].series.add(event_id)
@@ -110,6 +109,22 @@ def _going(db: Session, class_ids: dict[int, set[int]]) -> dict[int, Going]:
         if user_id in everyone:
             everyone[user_id].wait(dates)
     return everyone
+
+
+def busy_dates(
+    db: Session, everyone: dict[int, Going], first: datetime, last: datetime
+) -> list[EventOccurrence]:
+    """The dates in between of all that these people go to, if it keeps them busy."""
+    ids = set().union(*(going.event_ids for going in everyone.values()))
+    dates = dates_of(
+        db, Event.id.in_(ids), Event.is_switched_on, first=first, last=last
+    )
+    # A sale that runs for weeks keeps nobody busy.
+    return [
+        date_
+        for date_ in dates
+        if not date_.is_all_day and date_.end_datetime - date_.start_datetime < DAY
+    ]
 
 
 def _busy_slots(start: datetime, end: datetime, first: datetime) -> int:
@@ -140,31 +155,11 @@ def free_times(db: Session, org_id: int, sunday: date, minutes: int) -> dict | N
 
     first = datetime.combine(sunday, time(), DEFAULT_TZ)
     last = datetime.combine(sunday + timedelta(days=DAYS), time(), DEFAULT_TZ)
-    dates = db.execute(
-        select(
-            EventOccurrence.event_id,
-            EventOccurrence.start_datetime,
-            EventOccurrence.end_datetime,
-            Event.event_timezone,
-        )
-        .join(Event, Event.id == EventOccurrence.event_id)
-        .outerjoin(CalendarSource, Event.calendar_source_id == CalendarSource.id)
-        .where(
-            or_(Event.calendar_source_id.is_(None), CalendarSource.active),
-            Event.id.in_(
-                set().union(*(going.event_ids for going in everyone.values()))
-            ),
-            ~EventOccurrence.is_all_day,
-            EventOccurrence.start_datetime < last,
-            EventOccurrence.end_datetime > first,
-            # A sale that runs for weeks keeps nobody busy.
-            EventOccurrence.end_datetime - EventOccurrence.start_datetime
-            < timedelta(days=1),
-        )
-    ).all()
     by_event = defaultdict(list)
-    for event_id, start, end, tz in dates:
-        by_event[event_id].append((day_of(start, tz), _busy_slots(start, end, first)))
+    for date_ in busy_dates(db, everyone, first, last):
+        start, end = date_.start_datetime, date_.end_datetime
+        day = day_of(start, date_.event.event_timezone)
+        by_event[date_.event_id].append((day, _busy_slots(start, end, first)))
 
     busy = [0] * (DAYS * SLOTS)
     free = [0] * (DAYS * SLOTS)

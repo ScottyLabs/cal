@@ -4,10 +4,12 @@ Many clubs post every meeting as an event of its own, so a series is everything 
 """
 
 from collections import Counter, defaultdict
+from collections.abc import Iterable
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
 from app.models.going import day_of
+from app.models.models import EventOccurrence
 from app.models.picture import picture_path
 from app.models.schedule_sections import DAYS
 
@@ -16,13 +18,13 @@ MIN_DATES = 4
 
 
 def group_series(
-    rows, repeats: dict[int, str | None], now: datetime
+    rows: Iterable[EventOccurrence], repeats: dict[int, str | None], now: datetime
 ) -> tuple[list[dict], list[dict]]:
     """What is still to come, each with its next date and soonest first, and what is over, each with its last date and latest first. `rows`: the dates of one host in order, `repeats`: from how_events_repeat."""
     series = defaultdict(list)
     for row in rows:
         # People sign up for one event with a guest list, not for others with its title.
-        key = row.event_id if row.guest_list else row.title.strip().casefold()
+        key = row.event_id if row.event.guest_list else row.title.strip().casefold()
         series[key].append(row)
 
     upcoming, past = [], []
@@ -39,11 +41,11 @@ def group_series(
     return upcoming, past
 
 
-def usual_days(rows, now: datetime) -> list[dict]:
+def usual_days(rows: list[EventOccurrence], now: datetime) -> list[dict]:
     """The weekdays on which it happens in most weeks, from the first date to the last, and will happen again: [{"day": "SA", "time": "13:00"}]. The time is None if no time is usual."""
     by_day = defaultdict(list)
     for row in rows:
-        start = row.start_datetime.astimezone(ZoneInfo(row.event_timezone))
+        start = row.start_datetime.astimezone(ZoneInfo(row.event.event_timezone))
         by_day[DAYS[start.isoweekday() % 7]].append(start)
 
     usual = []
@@ -61,15 +63,15 @@ def usual_days(rows, now: datetime) -> list[dict]:
     return usual
 
 
-def weekly_hours(rows, now: datetime) -> list[dict]:
+def weekly_hours(rows: Iterable[EventOccurrence], now: datetime) -> list[dict]:
     """The hours held in a normal week, in order of day and time. `rows`: dates in order."""
     by_slot = defaultdict(list)
     for row in rows:
         start, end = (
-            at.astimezone(ZoneInfo(row.event_timezone)).strftime("%H:%M")
+            at.astimezone(ZoneInfo(row.event.event_timezone)).strftime("%H:%M")
             for at in (row.start_datetime, row.end_datetime)
         )
-        slot = (row.title, start, end, row.event_timezone, row.location)
+        slot = (row.title, start, end, row.event.event_timezone, row.location)
         by_slot[slot].append(row)
 
     hours = [
@@ -88,19 +90,22 @@ def weekly_hours(rows, now: datetime) -> list[dict]:
 
 
 def _to_dict(
-    row, repeats: dict[int, str | None], more_dates: int, days: list[dict]
+    row: EventOccurrence,
+    repeats: dict[int, str | None],
+    more_dates: int,
+    days: list[dict],
 ) -> dict:
     return {
         "event_id": row.event_id,
-        "day": day_of(row.start_datetime, row.event_timezone).isoformat(),
+        "day": day_of(row.start_datetime, row.event.event_timezone).isoformat(),
         "title": row.title,
         "start_datetime": row.start_datetime.isoformat(),
         "end_datetime": row.end_datetime.isoformat(),
         "is_all_day": row.is_all_day,
-        "event_timezone": row.event_timezone,
+        "event_timezone": row.event.event_timezone,
         "location": row.location,
-        "poster": row.poster,
-        "picture": picture_path(row.event_id, row.picture),
+        "poster": row.event.poster,
+        "picture": picture_path(row.event_id, row.event.picture),
         "repeats": repeats.get(row.event_id),
         "more_dates": more_dates,
         "usual_days": days,

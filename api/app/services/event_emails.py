@@ -38,7 +38,6 @@ from app.models.models import (
 )
 from app.models.organization import own_host_name
 from app.models.recurrence_rule import how_it_repeats
-from app.models.schedule_sections import CLASS_SOURCES
 from app.models.user import name_of
 from app.services.calendar_file import calendar_file
 from app.services.email import UNSENT, is_on, queue, to_send
@@ -436,7 +435,7 @@ def _tell_moved(
         (shown.event_id, shown.start_datetime): shown
         for shown in _dates_to_come(db, ids)
         # Those who go to one week of another section see it on their calendar.
-        if shown.event.source_url not in CLASS_SOURCES
+        if not shown.event.is_class
     }
     load = load_answers(db, ids)
     lines = {

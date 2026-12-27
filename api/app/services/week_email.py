@@ -4,7 +4,7 @@ import logging
 from collections.abc import Iterable
 from datetime import date, datetime, time, timedelta, timezone
 
-from sqlalchemy import or_, select
+from sqlalchemy import select
 from sqlalchemy.orm import Session, contains_eager
 
 from app.emails.letter import Letter, Link, Picture, Poster, Row
@@ -12,7 +12,6 @@ from app.emails.week import draw_week, inks
 from app.emails.words import event_url, place_name, poster_url, short_day, web_url, when
 from app.models.hosts import held_by, host_names
 from app.models.models import (
-    CalendarSource,
     Email,
     Event,
     EventHost,
@@ -153,12 +152,11 @@ def _new_dates(
     dates = db.scalars(
         select(EventOccurrence)
         .join(EventOccurrence.event)
-        .outerjoin(CalendarSource, Event.calendar_source_id == CalendarSource.id)
         .where(
             held_by(host_ids),
             Event.created_at > now - WEEK,
             Event.is_listed,
-            or_(Event.calendar_source_id.is_(None), CalendarSource.active),
+            Event.is_switched_on,
             EventOccurrence.start_datetime > now,
         )
         .options(

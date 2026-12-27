@@ -12,7 +12,6 @@ import pytest
 from sqlalchemy.orm import Session
 
 from app.models.models import Event
-from app.models.schedule_sections import SOC_SOURCE_URL
 from scraper import rooms as reader
 from scraper.rooms import room_of
 
@@ -83,7 +82,7 @@ def add_class(db, org_factory, event_factory, recurrence_rule_factory):
         event = event_factory(
             title=title,
             semester=kwargs.pop("semester", "Spring_27"),
-            source_url=SOC_SOURCE_URL,
+            kind="class",
             location="Pittsburgh, Pennsylvania",
             start_datetime=at(start),
             end_datetime=at(end),

@@ -8,12 +8,11 @@ from zoneinfo import ZoneInfo
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
-from app.models.free_times import _class_ids, _going
+from app.models.dates import DAY
+from app.models.free_times import _class_ids, _going, busy_dates
 from app.models.going import day_of
 from app.models.models import (
-    CalendarSource,
     Event,
-    EventOccurrence,
     Organization,
     Plan,
     PlanAnswer,
@@ -24,7 +23,6 @@ from app.models.organization import own_host_name
 from app.models.user import name_of
 from app.utils.date import DEFAULT_TZ
 
-DAY = timedelta(days=1)
 MINUTE = timedelta(minutes=1)
 # Busy times are told in quarters of an hour. The exact end of a class would say that it is one.
 QUARTER = 15
@@ -93,44 +91,21 @@ def _taken(
     zone = ZoneInfo(plan.event_timezone)
     first = datetime.combine(plan.first_day, time(), zone)
     last = datetime.combine(plan.last_day + DAY, time(), zone)
-    dates = db.execute(
-        select(
-            EventOccurrence.event_id,
-            EventOccurrence.start_datetime.label("start"),
-            EventOccurrence.end_datetime.label("end"),
-            EventOccurrence.title,
-            Event.event_timezone,
-            Organization.name.label("host"),
-            Organization.type.label("host_type"),
-        )
-        .join(Event, Event.id == EventOccurrence.event_id)
-        .join(Organization, Organization.id == Event.org_id)
-        .outerjoin(CalendarSource, Event.calendar_source_id == CalendarSource.id)
-        .where(
-            or_(Event.calendar_source_id.is_(None), CalendarSource.active),
-            Event.id.in_(
-                set().union(*(going.event_ids for going in everyone.values()))
-            ),
-            ~EventOccurrence.is_all_day,
-            EventOccurrence.start_datetime < last,
-            EventOccurrence.end_datetime > first,
-            # A sale that runs for weeks keeps nobody busy.
-            EventOccurrence.end_datetime - EventOccurrence.start_datetime < DAY,
-        )
-        .order_by(EventOccurrence.start_datetime)
-    ).all()
+    dates = busy_dates(db, everyone, first, last)
 
     taken: dict[int, dict[str, list[dict]]] = {}
     for user_id, going in everyone.items():
         by_day = taken[user_id] = defaultdict(list)
         event_ids = going.event_ids
-        for row in dates:
-            if row.event_id in event_ids and going.on(
-                row.event_id, day_of(row.start, row.event_timezone)
+        for date_ in dates:
+            event, start_at = date_.event, date_.start_datetime
+            if event.id in event_ids and going.on(
+                event.id, day_of(start_at, event.event_timezone)
             ):
-                is_course = row.host_type == "COURSE"
-                title = row.host.split(" ")[0] if is_course else row.title
-                for day, start, end in _on_days(plan, row.start, row.end):
+                host = event.org
+                is_course = host.type == "COURSE"
+                title = host.name.split(" ")[0] if is_course else date_.title
+                for day, start, end in _on_days(plan, start_at, date_.end_datetime):
                     by_day[day].append({"start": start, "end": end, "title": title})
     return taken, {user_id for user_id, ids in class_ids.items() if ids}
 

@@ -17,7 +17,6 @@ from app.models.models import (
     UserSavedEvent,
 )
 from app.models.schedule import this_semester
-from app.models.schedule_sections import SOC_SOURCE_URL
 
 from ..conftest import ALICE, BOB
 from .test_hosting import TODAY, api, at, host, student
@@ -74,7 +73,7 @@ def busy(api, plan):
 
 
 @pytest.fixture
-def lecture(db, alice, add_course, event_factory, occurrence_factory):
+def lecture(db, alice, add_course, event_factory):
     """Of Alice, from 10 to 10:50."""
     course = add_course()
     event = event_factory(
@@ -82,11 +81,10 @@ def lecture(db, alice, add_course, event_factory, occurrence_factory):
         title="15122 A",
         semester=this_semester(),
         location="Pittsburgh, Pennsylvania",
-        source_url=SOC_SOURCE_URL,
+        kind="class",
         start_datetime=at(DAY, 10),
         end_datetime=at(DAY, 10, 50),
     )
-    occurrence_factory(event.id, at(DAY, 10), timedelta(minutes=50))
     schedule = Schedule(user_id=alice.id, semester=this_semester())
     db.add(schedule)
     db.flush()
@@ -116,9 +114,7 @@ def test_only_you_see_what_is_in_your_way(api, host, lecture, plan, answer, busy
 
 def test_a_class_that_moves_moves_in_the_answer(db, lecture, answer, busy):
     answer(ALICE)
-    db.query(EventOccurrence).filter_by(event_id=lecture.id).update(
-        {"start_datetime": at(DAY, 13), "end_datetime": at(DAY, 13, 50)}
-    )
+    lecture.start_datetime, lecture.end_datetime = at(DAY, 13), at(DAY, 13, 50)
     db.commit()
     assert busy()[1] == [[780, 840]]
 

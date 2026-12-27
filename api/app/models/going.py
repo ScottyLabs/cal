@@ -26,13 +26,12 @@ from sqlalchemy import (
     union,
     union_all,
 )
-from sqlalchemy.orm import Session, contains_eager
+from sqlalchemy.orm import Session
 
+from app.models.dates import dates_of
 from app.models.hosts import HELD, held_by
 from app.models.models import (
-    CalendarSource,
     Event,
-    EventHost,
     EventOccurrence,
     GoingDate,
     GoingTitle,
@@ -46,10 +45,6 @@ from app.models.organization import own_host_name
 from app.models.recurrence_rule import how_it_repeats
 from app.models.schedule_org import create_schedule_org
 from app.models.schedule_sections import (
-    CLASS_SOURCES,
-    EXAMS_URL,
-    IS_CLASS,
-    SOC_SOURCE_URL,
     class_events,
     group_sections,
     pick_section,
@@ -108,7 +103,7 @@ BY_TITLE = and_(
     ~Event.guest_list,
     Event.is_listed,
     # The final exam of the next semester has the same title.
-    Event.source_url.is_distinct_from(EXAMS_URL),
+    Event.kind != "exam",
 )
 OF_TITLE = and_(
     GoingTitle.org_id == Event.org_id, GoingTitle.title == Event.title, BY_TITLE
@@ -137,7 +132,7 @@ def said_by(
             .join(UserSavedEvent, UserSavedEvent.event_id == Event.id)
             .where(
                 UserSavedEvent.user_id == user_id,
-                Event.source_url.is_distinct_from(SOC_SOURCE_URL),
+                Event.kind != "class",
             ),
             answers("title")
             .join(GoingTitle, OF_TITLE)
@@ -187,7 +182,7 @@ def stands_alone(event: Event) -> bool:
         bool(event.recurrence_rules)
         or event.guest_list
         or not event.is_listed
-        or event.source_url == EXAMS_URL
+        or event.kind == "exam"
     )
 
 
@@ -208,27 +203,29 @@ def how_days_repeat(days: set[date]) -> str | None:
     return "weekly" if is_weekly else "other"
 
 
-def how_events_repeat(db: Session, rows) -> dict[int, str | None]:
-    """ "weekly" or "other" for the events that happen more than once, by themselves or as several events with one title. `rows`: dates of events, with the rule of each."""
+def how_events_repeat(
+    db: Session, dates: Iterable[EventOccurrence]
+) -> dict[int, str | None]:
+    """ "weekly" or "other" for the events that happen more than once, by themselves or as several events with one title."""
     repeats = {}
     titles = {}
-    for row in rows:
-        if row.frequency:
-            repeats[row.event_id] = how_it_repeats(row.frequency, row.interval)
-        elif not row.guest_list and row.is_listed:
-            titles[row.event_id] = (row.org_id, row.title)
+    for event in {date_.event_id: date_.event for date_ in dates}.values():
+        for rule in event.recurrence_rules:
+            repeats[event.id] = how_it_repeats(rule.frequency, rule.interval)
+        if not stands_alone(event):
+            titles[event.id] = (event.org_id, event.title)
     if not titles:
         return repeats
 
-    dates = defaultdict(set)
+    days = defaultdict(set)
     for org_id, title, start, tz in db.execute(
         select(
             Event.org_id, Event.title, Event.start_datetime, Event.event_timezone
         ).where(tuple_(Event.org_id, Event.title).in_(set(titles.values())), BY_TITLE)
     ):
-        dates[org_id, title].add(day_of(start, tz))
+        days[org_id, title].add(day_of(start, tz))
     for event_id, title in titles.items():
-        if how := how_days_repeat(dates[title]):
+        if how := how_days_repeat(days[title]):
             repeats[event_id] = how
     return repeats
 
@@ -334,7 +331,7 @@ def count_newcomers(
     )
     earlier = and_(
         held_by(org_ids),
-        ~IS_CLASS,
+        ~Event.is_class,
         EventOccurrence.start_datetime < before,
     )
     once = (
@@ -361,46 +358,31 @@ def schedule_going(db: Session, schedule: Schedule) -> Going:
 
 
 def going_occurrences(
-    db: Session,
-    going: Going,
-    since: datetime | None = None,
-    with_hosts: bool = False,
+    db: Session, going: Going, since: datetime | None = None
 ) -> list[EventOccurrence]:
-    """The dates they go to, or only those that end after `since`. `with_hosts`: for hosts_of, without a query for each event."""
-    event = contains_eager(EventOccurrence.event)
-    occurrences = (
-        db.query(EventOccurrence)
-        .join(EventOccurrence.event)
-        .outerjoin(CalendarSource, Event.calendar_source_id == CalendarSource.id)
-        .filter(
-            EventOccurrence.event_id.in_(going.event_ids),
-            or_(Event.calendar_source_id.is_(None), CalendarSource.active),
-            true() if since is None else EventOccurrence.end_datetime > since,
-        )
-        .options(
-            event
-            if not with_hosts
-            else event.selectinload(Event.second).joinedload(EventHost.org)
-        )
-        .order_by(EventOccurrence.start_datetime, EventOccurrence.id)
+    """The dates they go to, or only those that end after `since`."""
+    dates = dates_of(
+        db, Event.id.in_(going.event_ids), Event.is_switched_on, first=since
     )
     return [
-        o
-        for o in occurrences
-        if going.on(o.event_id, day_of(o.start_datetime, o.event.event_timezone))
+        date_
+        for date_ in dates
+        if going.on(
+            date_.event_id, day_of(date_.start_datetime, date_.event.event_timezone)
+        )
     ]
 
 
 def go_every_time(db: Session, schedule: Schedule, event: Event, going: bool) -> None:
     """Adds or removes a whole event. For a class meeting, moves the schedule to its section."""
-    if event.source_url == SOC_SOURCE_URL:
+    if event.kind == "class":
         if not going:
             raise ValueError("A class section is left by choosing another one")
         choose_section(
             db, schedule, event.org_id, event.semester, section_of(event.title)
         )
         return
-    if event.source_url == EXAMS_URL:
+    if event.kind == "exam":
         # It comes with the section, so only a no is kept.
         day = day_of(event.start_datetime, event.event_timezone)
         return go_on_day(db, schedule, event, day, going)
@@ -451,8 +433,7 @@ def go_every_time(db: Session, schedule: Schedule, event: Event, going: bool) ->
 def go_on_day(
     db: Session, schedule: Schedule, event: Event, day: date, going: bool
 ) -> None:
-    is_class = event.source_url in CLASS_SOURCES
-    sections = schedule_sections(db, schedule)[0] if is_class else set()
+    sections = schedule_sections(db, schedule)[0] if event.is_class else set()
     usually = event.id in said_by(db, schedule.user_id, sections, event.id)[0].series
     of_event = select(GoingDate).where(
         GoingDate.user_id == schedule.user_id, GoingDate.event_id == event.id
@@ -485,7 +466,7 @@ def go_on_day(
 
 def forget_class_dates(db: Session, user_id: int, org_id: int) -> None:
     """A class moved for one week was moved from a section that is no longer the one."""
-    in_course = select(Event.id).where(Event.org_id == org_id, IS_CLASS)
+    in_course = select(Event.id).where(Event.org_id == org_id, Event.is_class)
     db.execute(
         delete(GoingDate).where(
             GoingDate.user_id == user_id, GoingDate.event_id.in_(in_course)

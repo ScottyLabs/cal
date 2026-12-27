@@ -18,6 +18,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session, selectinload
 
 from app.models.cancellation import remember_canceled
+from app.models.dates import WEEKDAYS, dates_of
 from app.models.enums import FrequencyType
 from app.models.event_occurrence import Changes, build_occurrences
 from app.models.models import (
@@ -32,13 +33,11 @@ from app.models.models import (
     RecurrenceRule,
     UserSavedEvent,
 )
-from app.models.schedule_sections import CLASS_SOURCES
 from app.services.event_emails import tell_changes
 from app.services.place_in_text import UNKNOWN, place_in_text
 
 log = logging.getLogger(__name__)
 
-WEEKDAYS = ("MO", "TU", "WE", "TH", "FR", "SA", "SU")
 # Events whose dates are built at once.
 BATCH = 500
 
@@ -223,7 +222,7 @@ def sync(
 
     canceled = remember_canceled(db, [row.id for row in gone])
     # Those who go to one week of another section see it on their calendar.
-    classes = {row.id for row in gone if row.source_url in CLASS_SOURCES}
+    classes = {row.id for row in gone if row.is_class}
     for row in gone:
         log.info("Deleted %s (%s)", row.title, row.start_datetime.date())
     db.execute(
@@ -241,6 +240,11 @@ def sync(
             log.info("Updated %s: %s", row.title, ", ".join(names))
         if "title" in names or "org_id" in names:
             keep_going(db, row)
+    # What someone said about one date of a class follows it. The new rule does not say when it was.
+    said = select(GoingDate.event_id).where(
+        GoingDate.event_id.in_([row.id for row in changed if row.is_class])
+    )
+    class_dates = dates_of(db, Event.id.in_(said))
     # Dates of a series can trade places, so all of them leave theirs first.
     for row in changed:
         row.semester = f"moving {row.id}"
@@ -265,10 +269,17 @@ def sync(
             execution_options={"synchronize_session": False},
         )
 
-    build = [event.id for event in [*changed, *(n.event for n in new)]]
+    followed = {date.event_id for date in class_dates}
+    build = [
+        event.id
+        for event in [*changed, *(n.event for n in new)]
+        if not event.is_class or event.id in followed
+    ]
     changes = Changes([], [row for row in canceled if row.event_id not in classes])
     for i in range(0, len(build), BATCH):
-        moves, dropped = build_occurrences(db, build[i : i + BATCH])
+        moves, dropped = build_occurrences(
+            db, build[i : i + BATCH], class_dates=class_dates
+        )
         changes.moves.extend(moves)
         changes.canceled.extend(dropped)
     tell_changes(db, build, changes)

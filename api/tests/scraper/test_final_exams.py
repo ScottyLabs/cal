@@ -4,8 +4,8 @@ from datetime import date, datetime, timedelta
 
 import pytest
 
-from app.models.models import Course, Event, EventOccurrence, GoingDate
-from app.models.schedule_sections import EXAMS_URL, SOC_SOURCE_URL
+from app.models.dates import dates_of
+from app.models.models import Course, Event, GoingDate
 from app.utils.date import DEFAULT_TZ
 from scraper import final_exams, semester
 from scraper.final_exams import Exam, parse, room, save
@@ -146,7 +146,7 @@ def test_the_pdf_is_read_as_text(mocker):
     fetch = mocker.patch.object(final_exams, "fetch")
     fetch.return_value.content = b"%PDF"
     assert len(final_exams.read(date(2027, 3, 2))) == 2
-    fetch.assert_called_once_with(EXAMS_URL)
+    fetch.assert_called_once_with(final_exams.SOURCE_URL)
 
 
 # ---- the events
@@ -167,7 +167,7 @@ def add_course(db, org_factory, event_factory):
                 title=f"{number} {name}",
                 semester="Spring_27",
                 location=place or campus,
-                source_url=SOC_SOURCE_URL,
+                kind="class",
             )
         db.flush()
         return org
@@ -192,7 +192,7 @@ def read(db, agent_run):
         ]
         save(db, agent_run("final-exams"), exams)
         db.expire_all()
-        return {e.title: e for e in db.query(Event).filter_by(source_url=EXAMS_URL)}
+        return {e.title: e for e in db.query(Event).filter_by(kind="exam")}
 
     return save_them
 
@@ -211,8 +211,8 @@ def test_an_exam_is_an_event_of_its_course(db, add_course, read):
     )
     # The rooms are only for people who are signed in, as those of classes.
     assert (exam.location, exam.room) == (PITTSBURGH, "TEP 1403")
-    [occurrence] = db.query(EventOccurrence).filter_by(event_id=exam.id)
-    assert "TEP" not in occurrence.location
+    [date_] = dates_of(db, Event.id == exam.id)
+    assert "TEP" not in date_.location
 
 
 @pytest.mark.parametrize(
@@ -289,7 +289,7 @@ def test_a_changed_exam_stays_the_same_and_a_withdrawn_one_goes(
 def test_classes_and_exams_leave_each_other_alone(db, add_course, read):
     add_course("15122", "Lec", "A")
     read(("15122", "1", 3, 13, None))
-    assert {e.title for e in db.query(Event).filter_by(source_url=SOC_SOURCE_URL)} == {
+    assert {e.title for e in db.query(Event).filter_by(kind="class")} == {
         "15122 Lec",
         "15122 A",
     }

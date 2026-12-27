@@ -23,7 +23,6 @@ from app.models.models import AgentRun, Course, Event
 from app.models.schedule import FINALS
 from app.models.schedule_sections import (
     EXAM,
-    EXAMS_URL,
     Section,
     class_events,
     group_sections,
@@ -36,6 +35,7 @@ from scraper.web import fetch
 
 log = logging.getLogger(__name__)
 
+SOURCE_URL = "https://www.cmu.edu/hub/docs/final-exams.pdf"
 # Of the lines that cannot be read, and of the sections that no course has. In five semesters it was at most one in 500 and one in 100.
 MOST_UNREAD = 0.02
 MOST_UNKNOWN = 0.1
@@ -67,7 +67,7 @@ class Exam(NamedTuple):
 
 
 def read(today: date) -> list[Exam]:
-    pages = PdfReader(io.BytesIO(fetch(EXAMS_URL).content)).pages
+    pages = PdfReader(io.BytesIO(fetch(SOURCE_URL).content)).pages
     return parse("\n".join(page.extract_text() for page in pages))
 
 
@@ -173,7 +173,7 @@ def save(db: Session, run: AgentRun, exams: list[Exam]) -> None:
             Listing({**fields, "org_id": org_id, "category_id": categories[org_id]})
             for org_id, fields in listings
         ],
-        and_(Event.source_url == EXAMS_URL, Event.semester == semester),
+        and_(Event.kind == "exam", Event.semester == semester),
         SAME_EXAM,
         whole=True,
     )
@@ -228,7 +228,8 @@ def build(db: Session, exams: list[Exam], semester: str) -> list[tuple[int, dict
                 "event_timezone": DEFAULT_TZ.key,
                 "description": f"{courses[number].course_name} :: {number} {EXAM}",
                 "event_type": "ACADEMIC",
-                "source_url": EXAMS_URL,
+                "kind": "exam",
+                "source_url": SOURCE_URL,
             },
         )
         for (number, campus, start, end, rooms), named in together.items()

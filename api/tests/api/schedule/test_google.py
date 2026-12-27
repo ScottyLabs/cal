@@ -23,10 +23,10 @@ from app.models.models import (
     User,
     UserSavedEvent,
 )
-from app.models.schedule_sections import SOC_SOURCE_URL
 from app.services.google_service import google_event_body
 
 from ..conftest import ALICE
+from .conftest import WEEKDAY
 
 NEW_YORK = ZoneInfo("America/New_York")
 # Noon in Pittsburgh, tomorrow.
@@ -140,17 +140,15 @@ def exdate(day):
 
 
 def test_sections_are_synced_and_follow_the_choice(
-    add_course, build, schedule, choose, sync, google, db
+    add_course, schedule, choose, sync, google
 ):
     org = add_course("Lec 1", "A", "B")
-    for event in db.query(Event).all():
-        build(event)
     schedule_id = schedule(org)
     choose(schedule_id, org, "A")
 
     assert sync() == (2, 0, 0)
     assert {e["summary"] for e in google.events} == {"15-122 Lec 1", "15-122 A"}
-    assert all(e["recurrence"][0].endswith("BYDAY=TU") for e in google.events)
+    assert all(e["recurrence"][0].endswith(f"BYDAY={WEEKDAY}") for e in google.events)
 
     choose(schedule_id, org, "B")
     assert sync() == (1, 0, 1)
@@ -587,7 +585,5 @@ class TestTwoAtOnce:
     ],
 )
 def test_the_campus_is_not_the_room_of_a_class(event_factory, location, room, shown):
-    section = event_factory(
-        title="15122 A", location=location, room=room, source_url=SOC_SOURCE_URL
-    )
+    section = event_factory(title="15122 A", location=location, room=room, kind="class")
     assert google_event_body(section)["location"] == shown

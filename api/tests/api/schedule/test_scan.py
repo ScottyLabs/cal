@@ -28,12 +28,11 @@ def scan(client, bearer, monkeypatch):
 
 
 @pytest.fixture
-def course(db, add_course, occurrences):
+def course(db, add_course):
     """15-122, with a row of its own as the scraper makes it."""
     org = add_course("Lec 1", "Lec 2", "A", "B", ("Lec 3", DOHA), ("W", DOHA))
     db.add(Course(course_number="15122", course_name="Principles", org_id=org.id))
     db.commit()
-    occurrences()
     return org
 
 
