@@ -4,6 +4,7 @@ import "~/styles/poster.css";
 
 import type { Metadata, Viewport } from "next";
 import { headers } from "next/headers";
+import { preconnect } from "react-dom";
 import ThemeProvider from "@components/ThemeProvider";
 import Shell from "@components/frame/Shell";
 import { AuthProvider } from "~/context/AuthContext";
@@ -11,6 +12,7 @@ import PostHogPageViews from "@components/PostHogPageViews";
 import { getSessionProfile } from "~/server/auth/current";
 import { NONCE } from "~/server/policy";
 import { archivo } from "./fonts/archivo";
+import { LOGO_FILES } from "./utils/logo";
 import { pageTitle } from "./utils/pageTitle";
 
 // Signed-in state comes from the session cookie, so nothing here may be prerendered at build time.
@@ -41,6 +43,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   // The API links or creates the users row itself on the first authenticated call (AuthProvider asks for /me), so nothing is sent from here.
   const profile = await getSessionProfile();
   const nonce = (await headers()).get(NONCE) ?? undefined;
+  // Logos are on nearly every page, and the way there is ready when the list of them comes.
+  preconnect(LOGO_FILES);
 
   return (
     <AuthProvider initialUser={profile}>
