@@ -27,6 +27,10 @@ type ScheduleContextType = Orgs & {
   term?: string;
   /** Shows the schedule of another semester, until the app is opened again. */
   setCurrentScheduleId: (id: number) => void;
+  /** The one that was chosen here, or null for that of this semester, which the API knows. Nobody has to wait for `currentScheduleId` to ask about it. */
+  chosenId: number | null;
+  /** Another number each time that the same schedule was loaded again, for what else follows from it. */
+  version: number;
   /** What the account still asks them, see useSetup. */
   setup: Setup;
   loading: boolean;
@@ -54,9 +58,15 @@ export const ScheduleProvider = ({ children }: { children: ReactNode }) => {
   const [removed, setRemoved] = useState<string[]>([]);
   const chosen = useRef<number | null>(null);
   const latest = useRef<Promise<Loaded | undefined>>(undefined);
+  const [version, setVersion] = useState(0);
+  const answered = useRef(new Set<number | null>());
 
   const load = useCallback((): Promise<Loaded | undefined> => {
     const id = chosen.current;
+    const onAnswer = () => {
+      if (answered.current.has(id)) setVersion((n) => n + 1);
+      answered.current.add(id);
+    };
     setLoadFailed(false);
     const request: Promise<Loaded | undefined> = getSchedule(id ?? undefined).then(
       ({ courses, clubs, schedule_id, name, setup = null }) => {
@@ -64,12 +74,14 @@ export const ScheduleProvider = ({ children }: { children: ReactNode }) => {
         if (latest.current !== request) return latest.current;
         const next = { chosenId: id, id: schedule_id ?? null, name, courses, clubs, setup };
         setLoaded(next);
+        onAnswer();
         return next;
       },
       (error) => {
         if (latest.current !== request) return latest.current;
         console.error("Failed to load the schedule", error);
         setLoadFailed(true);
+        onAnswer();
         toast({
           message: "Couldn't load your schedule",
           action: { label: "Try again", onClick: () => void load() },
@@ -184,6 +196,8 @@ export const ScheduleProvider = ({ children }: { children: ReactNode }) => {
         currentScheduleId,
         term: schedule?.name,
         setCurrentScheduleId,
+        chosenId,
+        version,
         setup: schedule?.setup ?? null,
         loading,
         failed,

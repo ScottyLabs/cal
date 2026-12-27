@@ -18,6 +18,7 @@ import { ClubLogo, CourseNumber } from "../host/HostMark";
 import OpenLink from "../OpenLink";
 import GlobalSearch from "../search/GlobalSearch";
 import Icon from "../ui/Icon";
+import { Skeleton } from "../ui/States";
 import { Account } from "./Account";
 import { hrefFrom, PLACES, placeOf } from "./places";
 import ThemeButton from "./ThemeButton";
@@ -73,13 +74,23 @@ function SectionTitle({ title, href, add }: { title: string; href: string; add: 
   );
 }
 
+function HostsLoading({ rows, height }: { rows: number; height: string }) {
+  return (
+    <div aria-busy className="arrives space-y-3 pt-1.5">
+      {Array.from({ length: rows }, (_, row) => (
+        <Skeleton key={row} className={height} />
+      ))}
+    </div>
+  );
+}
+
 const ROW =
   "group -mx-1.5 flex items-center gap-[13px] rounded-control p-1.5 hover:bg-fill aria-[current=true]:bg-fill-strong";
 
 /** Where to go, and the courses and clubs the person follows with what is next in each. */
 export default function Sidebar() {
   const pathname = usePathname();
-  const { courses, clubs } = useSchedule();
+  const { courses, clubs, loading } = useSchedule();
   const { open } = useOpen();
   const now = useNow();
   const next = useNextOfHosts(now);
@@ -119,6 +130,7 @@ export default function Sidebar() {
       </nav>
 
       <SectionTitle title="Your courses" href="/courses" add="Browse courses" />
+      {loading && <HostsLoading rows={4} height="h-[33px]" />}
       <ul>
         {courses.map((course) => {
           const number = shortName(course.name);
@@ -147,6 +159,7 @@ export default function Sidebar() {
       </ul>
 
       <SectionTitle title="Your clubs" href="/clubs" add="Browse clubs" />
+      {loading && <HostsLoading rows={2} height="h-7" />}
       <ul>
         {clubs.map((club) => (
           <li key={club.org_id}>

@@ -85,7 +85,7 @@ function useView() {
 
 /** The person's week, a day in order of time on phones, or a month. */
 export default function Calendar() {
-  const { day: inView, goTo, host, selected } = useCalendar();
+  const { day: inView, goTo, host, selected, isWaitingForDates } = useCalendar();
   const { followed, courses, loading: isStarting } = useSchedule();
   const { step: setupStep, go: setUp } = useSetup();
   const { updates } = useUpdates();
@@ -187,7 +187,7 @@ export default function Calendar() {
         days={view === "day" ? [day] : days}
         shown={shown}
         all={sessions}
-        isLoading={loading}
+        isLoading={loading || isWaitingForDates}
         onDay={showDay}
       />
     );

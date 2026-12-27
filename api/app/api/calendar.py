@@ -83,21 +83,22 @@ def get_campus_calendar():
 def get_calendar():
     """Everything from `start` up to `end` (YYYY-MM-DD) that is relevant to the student: every section and help session of their courses, and every club and campus event. `course_id` adds a course they do not follow.
 
-    `going` is the answer for this date and `every` the one for the whole event. `waiting`: they said yes, but all spots are taken. `hosting`: they are one of those who hold it.
+    `going` is the answer for this date and `every` the one for the whole event. `waiting`: they said yes, but all spots are taken. `hosting`: they are one of those who hold it. Without a `schedule_id` it is for that of this semester, so that nobody has to ask for that first.
     """
     first, last = _range()
     schedule_id = request.args.get("schedule_id", type=int)
 
     db = g.db
     user = me()
-    schedule = find_schedule(db, user, schedule_id)
-    if schedule_id is not None and schedule_id > 0 and not schedule:
+    if schedule_id is None:
+        schedule = current_schedule(db, user)
+    elif not (schedule := find_schedule(db, user, schedule_id)):
         abort(404, "Schedule not found")
-    sections = schedule_sections(db, schedule)[0] if schedule else set()
+    sections = schedule_sections(db, schedule)[0]
     going = load_going(db, user.id, sections)
     courses = {
         link.org.name.split(" ")[0]: link.org_id
-        for link in (schedule.schedule_orgs if schedule else [])
+        for link in schedule.schedule_orgs
         if link.org.type == "COURSE"
     }
     course_id = request.args.get("course_id", type=int)

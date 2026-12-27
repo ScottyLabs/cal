@@ -20,6 +20,11 @@
   @apply flex min-w-0 flex-1 flex-col items-start overflow-hidden pb-[9px] pl-2 text-left focus-visible:ring-inset focus-visible:ring-offset-0;
 }
 
+/* As high as with logos, so that the hours do not move when those arrive. */
+.day-head {
+  min-height: 62px;
+}
+
 /* Logos there is no room for go to a second line, which is cut off. */
 .day-logos {
   @apply -ml-[3px] mt-[3px] flex h-6 w-fit flex-wrap content-start items-center gap-[3px] overflow-hidden rounded-control p-[3px] text-12 text-faint;

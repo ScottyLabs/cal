@@ -10,8 +10,7 @@ const SECONDS_BETWEEN = 4;
 /** `about` for anyone, and the `plan` once someone is signed in. While the page is in view, it asks for new answers. */
 export function usePlan(token: string) {
   const { isSignedIn } = useAuth();
-  // The first time they are here, their schedule is made first.
-  const { courses, loading: isWaiting } = useSchedule();
+  const { version: schedules } = useSchedule();
   const { version: saves } = useCalendar();
   const [found, setFound] = useState<Plan | PlanAbout>();
   const [error, setError] = useState<"missing" | "failed">();
@@ -41,8 +40,8 @@ export function usePlan(token: string) {
 
   // Their own classes are in it, so another section is another answer.
   useEffect(() => {
-    if (!isWaiting) void load();
-  }, [load, isWaiting, isSignedIn, courses, saves]);
+    void load();
+  }, [load, isSignedIn, schedules, saves]);
 
   useEffect(() => {
     if (!version) return;
