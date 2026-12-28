@@ -160,6 +160,7 @@ export const canceledOf = (rest: Partial<CanceledPage> = {}): CanceledPage => ({
   all_day: false,
   timezone: "America/New_York",
   poster: null,
+  picture: null,
   is_listed: true,
   message: null,
   ...rest,

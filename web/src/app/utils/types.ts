@@ -453,6 +453,7 @@ export type CanceledPage = {
   timezone: string;
   /** See PosterEvent. */
   poster: number | null;
+  picture: string | null;
   is_listed: boolean;
   /** What the host said about it, for those who wanted to go. */
   message: string | null;

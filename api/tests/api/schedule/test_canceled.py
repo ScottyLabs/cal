@@ -10,7 +10,7 @@ from app.services.save_events import sync
 from app.services.updates import HOLD
 
 from ..conftest import ALICE, BOB, CAROL, SITE_ADMIN
-from .test_hosting import TODAY, api, go, host, hosted, page  # noqa: F401
+from .test_hosting import JPEG, TODAY, api, go, host, hosted, page, upload  # noqa: F401
 
 
 def _calendar(api, user, days=30):  # noqa: F811
@@ -46,6 +46,35 @@ def test_a_series_leaves_the_dates_that_someone_goes_to(api, hosted, go):  # noq
     assert [day for _, day, _ in _calendar(api, ALICE)] == [
         (TODAY + timedelta(days=8)).isoformat()
     ]
+
+
+@pytest.mark.parametrize("is_listed", [True, False])
+def test_the_poster_that_people_know_it_by_stays(
+    client,
+    api,  # noqa: F811
+    hosted,  # noqa: F811
+    go,  # noqa: F811
+    upload,  # noqa: F811
+    is_listed,
+):
+    """Of one date and then of all of them, also when another one was uploaded in between. Without the link of an event that is not listed, nobody finds it."""
+    event_id = hosted(user=BOB, weekly=True, is_listed=is_listed)
+    key = api("GET", f"/events/{event_id}/page", BOB).get_json()["key"]
+    go(ALICE, event_id, key=key)
+    first, second = (TODAY + timedelta(days=days) for days in (1, 8))
+    pictures = []
+    for day, only in ((first, True), (second, False)):
+        pictures.append(upload(event_id).get_json()["picture"])
+        dates = {"from": day.isoformat(), "only": only}
+        assert api("DELETE", f"/events/{event_id}", BOB, dates=dates).status_code == 204
+
+    for day, picture in zip((first, second), pictures, strict=True):
+        path = f"/events/{event_id}/page?day={day}"
+        assert api("GET", path, ALICE).get_json()["picture"] == picture
+        assert client.get(f"/api/pictures/{picture}").data == JPEG
+        assert api("GET", path).status_code == (200 if is_listed else 404)
+        found = api("GET", f"{path}&key={key}").get_json()
+        assert (found["picture"], found["is_listed"]) == (picture, is_listed)
 
 
 @pytest.fixture

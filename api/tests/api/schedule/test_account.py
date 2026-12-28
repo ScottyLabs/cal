@@ -7,10 +7,11 @@ from sqlalchemy import select
 from app.models.models import Admin, SyncedEvent, User
 from app.services.db import Base
 
+from ...pictures import jpeg
 from ..conftest import ALICE, BOB, CAROL
 from .test_emails import folder, post, read
 from .test_google import connect
-from .test_hosting import api, at, edit, go, host, hosted, page
+from .test_hosting import api, at, edit, go, host, hosted, page, upload
 from .test_plans import DAY, make
 from .test_signups import SOON, times
 from .test_updates import kinds, look
@@ -24,7 +25,7 @@ DAVE = {
 
 
 def test_nothing_is_left_of_someone_who_deletes_their_account(
-    db, world, client, google, api, hosted, go, edit, make, post, kinds, bearer
+    db, world, client, google, api, hosted, go, edit, make, post, kinds, bearer, upload
 ):
     """Their name, their address and what they wrote are in no table, and whoever counted on them hears of it."""
     api("GET", "/me", DAVE)
@@ -39,6 +40,8 @@ def test_nothing_is_left_of_someone_who_deletes_their_account(
     canceled = hosted(user=DAVE, title="Lunch")
     clubs = hosted(org_id=world["org1"], title="Gala", guest_list=True)
     together = hosted(org_id=world["org1"], title="Ball")
+    for event_id in (own, canceled):
+        upload(event_id, DAVE, jpeg(text=b"Secretname"))
     for event_id in (own, canceled, clubs, together):
         go(ALICE, event_id, guest_list=True)
     for event_id in (clubs, together):

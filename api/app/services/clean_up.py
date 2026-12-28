@@ -5,6 +5,7 @@ from datetime import datetime, timedelta, timezone
 from sqlalchemy import delete, func
 from sqlalchemy.orm import Session
 
+from app.models.cancellation import forget_pictures
 from app.models.limits import BETWEEN_CLAIMS
 from app.models.models import (
     Action,
@@ -36,3 +37,4 @@ def clean_up(db: Session) -> None:
         delete(Action).where(Action.at < now - BETWEEN_CLAIMS),
     ):
         db.execute(old)
+    forget_pictures(db)

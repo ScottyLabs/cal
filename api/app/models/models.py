@@ -1319,8 +1319,18 @@ class Cancellation(Base):
     message: Mapped[Optional[str]] = mapped_column(Text)
     # The key of the event, if it was not listed.
     link_key: Mapped[Optional[str]] = mapped_column(Text)
-    # Which of our posters it had. One that the host uploaded is gone with the event.
+    # Which of our posters it had, and the one that its host uploaded, see CanceledPicture.
     poster: Mapped[Optional[int]] = mapped_column(SmallInteger)
+    picture: Mapped[Optional[str]] = mapped_column(Text)
+
+
+class CanceledPicture(Base):
+    """An uploaded poster of what was canceled, once for all who have a Cancellation with it. That of the event goes with the event."""
+
+    __tablename__ = "canceled_pictures"
+
+    picture: Mapped[str] = mapped_column(Text, primary_key=True)
+    jpeg: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
 
 
 class Plan(Base):

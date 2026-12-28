@@ -5,7 +5,7 @@ from datetime import datetime, timedelta, timezone
 import pytest
 from sqlalchemy import func, select
 
-from app.models.models import Cancellation, Claim, Email, Plan, Update
+from app.models.models import CanceledPicture, Cancellation, Claim, Email, Plan, Update
 from app.services.clean_up import clean_up
 
 NOW = datetime.now(timezone.utc)
@@ -66,3 +66,18 @@ def test_what_still_waits_is_kept(db, user_factory):
     db.flush()
     clean_up(db)
     assert [db.query(kind).count() for kind in (Email, Claim, Update)] == [1, 1, 1]
+
+
+def test_a_poster_goes_with_the_last_that_was_canceled(db, user_factory):
+    user = user_factory()
+    db.add(CanceledPicture(picture="1b3a2f-abc", jpeg=b"jpeg"))
+    for days in (88, 92):
+        at = {"start_datetime": ago(days), "end_datetime": ago(days)}
+        kept = {**CANCELED, **at, "event_id": 1, "title": "", "picture": "1b3a2f-abc"}
+        db.add(Cancellation(**kept, user_id=user.id))
+    db.flush()
+    clean_up(db)
+    assert db.query(CanceledPicture).count() == 1
+    db.query(Cancellation).update({"end_datetime": ago(92)})
+    clean_up(db)
+    assert db.query(CanceledPicture).count() == 0

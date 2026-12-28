@@ -33,7 +33,7 @@ function Host({ canceled: { org, host } }: { canceled: CanceledPage }) {
 
 /** A date that does not happen, in the order of one that does: the poster that people know it by, faded, and that it was canceled in place of when it is. */
 export default function CanceledView({ canceled, host, size, back }: Props) {
-  const { canceled: title, org, day, message, next, poster: number } = canceled;
+  const { canceled: title, org, day, message, next, poster: number, picture } = canceled;
   const times = onSameDay(canceled);
   const poster = (
     <Poster
@@ -43,6 +43,7 @@ export default function CanceledView({ canceled, host, size, back }: Props) {
         end: endOf(times),
         allDay: !hasHours(times),
         poster: number,
+        picture,
       }}
       mark={org && <PosterMark {...org} />}
       tall={size === "page"}

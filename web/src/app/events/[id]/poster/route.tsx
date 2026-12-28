@@ -17,16 +17,17 @@ export async function GET(request: NextRequest, { params }: Context) {
   const event = await loadEvent(id, day);
   // The address of one that is not listed has its key.
   const cache = event && "is_listed" in event && event.is_listed ? shared(60) : PRIVATE;
-  if (event && "canceled" in event) {
-    return pictureOf(<PosterImage event={canceledThere(event)} host={event.host} isCanceled />, {
-      cache,
-    });
-  }
-  if (!event || !("title" in event)) return noPicture();
+  if (!event || "class_of" in event) return noPicture();
 
   const picture = event.picture
     ? await soon(pictureFrom(pictureUrl(event.picture)), PATIENCE)
     : undefined;
+  if ("canceled" in event) {
+    return pictureOf(
+      <PosterImage event={canceledThere(event)} host={event.host} picture={picture} isCanceled />,
+      { cache },
+    );
+  }
   if (request.nextUrl.searchParams.get("shape") === "tall") {
     const poster = <UprightPoster event={posterThere(event)} picture={picture} />;
     return pictureOf(poster, { ...UPRIGHT, cache });

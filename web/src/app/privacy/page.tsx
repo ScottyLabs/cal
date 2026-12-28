@@ -98,7 +98,7 @@ export default function PrivacyPage() {
         <p>
           An AI service reads images of your schedule and of posters to fill in the details. PDFs
           are read without AI. We don't keep the image or PDF of your schedule. A poster stays with
-          its event, and anyone who can see the event can see it.
+          its event, also after it's canceled, and anyone who can see the event can see it.
         </p>
       </Part>
       <Part title="Page views">

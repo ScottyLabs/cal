@@ -6,7 +6,14 @@ from sqlalchemy import select
 from app.api.organizations import find_org
 from app.api.request import for_a_while, jpeg_body
 from app.emails.words import api_url
-from app.models.models import Event, EventPicture, Logo, Organization
+from app.models.models import (
+    CanceledPicture,
+    Cancellation,
+    Event,
+    EventPicture,
+    Logo,
+    Organization,
+)
 from app.models.picture import new_secret
 from app.utils.auth import can_manage_org, public
 
@@ -22,9 +29,17 @@ def _send(jpeg: bytes | None) -> Response:
 @pictures_bp.get("/pictures/<int:event_id>/<picture>")
 @public
 def get_picture(event_id: int, picture: str):
+    """Also of an event that was canceled, as long as someone still sees that it was."""
     jpeg = select(EventPicture.jpeg).join(Event, Event.id == EventPicture.event_id)
+    canceled = (
+        select(CanceledPicture.jpeg)
+        .join(Cancellation, Cancellation.picture == CanceledPicture.picture)
+        .where(Cancellation.event_id == event_id, CanceledPicture.picture == picture)
+        .limit(1)
+    )
     return _send(
         g.db.scalar(jpeg.where(Event.id == event_id, Event.picture == picture))
+        or g.db.scalar(canceled)
     )
 
 
