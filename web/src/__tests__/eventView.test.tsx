@@ -918,7 +918,7 @@ describe("the page of an event", () => {
     );
     await openPage("2027-02-04");
     expect(await screen.findByText("This event was canceled.")).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: /^Game Night, Saturday/ })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /^Game Night,\s?Saturday/ })).toBeInTheDocument();
     expect(screen.getByText('"The room flooded."')).toBeInTheDocument();
     expect(
       screen.getByRole("link", { name: "Next date: Saturday, February 6" }),

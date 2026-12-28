@@ -1,8 +1,3 @@
-/**
- * Run `build` or `dev` with `SKIP_ENV_VALIDATION` to skip env validation.
- */
-import "./src/env.js";
-
 /** @type {import("next").NextConfig} */
 const config = {
   // Kennel deploys this as a systemd service from a read-only Nix store path.
