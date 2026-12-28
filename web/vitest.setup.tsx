@@ -1,9 +1,12 @@
 // vitest.setup.tsx
 import "@testing-library/jest-dom/vitest";
-import { cleanup } from "@testing-library/react";
+import { cleanup, configure } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, vi } from "vitest";
 import { forgetAll } from "~/app/data/store";
+
+// The first test of a file loads the code of its page, which takes a busy computer more than the usual second.
+configure({ asyncUtilTimeout: 5000 });
 
 // Deno's own localStorage is one file on disk, which test files running at once would share. Tests of server code have no jsdom.
 const { jsdom } = globalThis as { jsdom?: { window: Window } };
