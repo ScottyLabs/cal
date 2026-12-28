@@ -54,7 +54,7 @@ function Choices({ id, choices, error, onChange }: ChoicesProps) {
             aria-label="Add a choice"
             placeholder="Add a choice"
             maxLength={LONGEST.choice}
-            className={`${INPUT} w-[120px] flex-1`}
+            className={`${INPUT} w-[112px] grow`}
             value={typed}
             onChange={(e) => setTyped(e.target.value)}
             onKeyDown={onKeyDown}
@@ -80,7 +80,7 @@ function One({ question, number, error, onChange, onRemove }: OneProps) {
   // Those from before, for someone who looks at the other kind.
   const [kept, setKept] = useState<string[]>([]);
   return (
-    <div>
+    <div className="pb-1.5">
       <div className="flex items-center gap-3">
         <input
           autoFocus={!text}
