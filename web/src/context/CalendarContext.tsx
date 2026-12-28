@@ -30,6 +30,7 @@ import {
   startOf,
 } from "~/app/utils/session";
 import { openOf } from "~/app/utils/open";
+import type { Answers } from "~/app/utils/types";
 import { useNewDay } from "~/app/hooks/useNow";
 import { useOpen } from "~/app/hooks/useOpen";
 import { useAuth } from "./AuthContext";
@@ -44,6 +45,8 @@ export type Step = {
   every?: boolean;
   /** The person was told that the host will see their name. Without it, going to an event with a guest list opens it. */
   guest_list?: true;
+  /** To the questions of the host. */
+  answers?: Answers;
   /** All spots are taken, so signing up is for the waitlist. */
   isFull?: boolean;
 };
@@ -85,12 +88,13 @@ const SYNC_AFTER = 1500;
 /** An earlier sync that a deploy cut off is given up by then. */
 const SYNC_AGAIN = 130_000;
 
-const toChange = ({ session, going, every, guest_list }: Step): Change => ({
+const toChange = ({ session, going, every, guest_list, answers }: Step): Change => ({
   event_id: session.event_id,
   ...(session.key && { key: session.key }),
   going,
   ...(!every && { day: session.day }),
   ...(guest_list && { guest_list }),
+  ...(answers && { answers }),
 });
 
 const apply = (sessions: Session[], steps: Step[]) =>
@@ -106,6 +110,7 @@ function reasonOf(error: unknown) {
   const said = error instanceof ApiError && error.status === 409 ? error.answer?.error : undefined;
   if (said?.includes("closed")) return "Sign-ups for this event are closed";
   if (said?.includes("one date")) return "You can only sign up for one date at a time";
+  if (said?.includes("questions")) return "The questions changed. Sign up again.";
 }
 
 /** The calendar has the day in its address, so that a reload and a bookmark keep it. */

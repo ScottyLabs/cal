@@ -1,4 +1,5 @@
 import type { RecurrenceRule } from "../utils/recurrence";
+import type { Question } from "../utils/types";
 
 export type EventType = {
   id: number; //string;
@@ -19,6 +20,7 @@ export type EventType = {
   spots?: number | null;
   signup_closes?: string | null;
   signup_url?: string | null;
+  questions?: Question[] | null;
   is_listed?: boolean;
   poster?: number | null;
   picture?: string | null;

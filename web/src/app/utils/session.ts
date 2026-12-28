@@ -4,6 +4,7 @@ import timezone from "dayjs/plugin/timezone";
 import utc from "dayjs/plugin/utc";
 import { campusNow, CLOCK, instantAt, onCampus } from "./clock";
 import { groupBy } from "./helpers";
+import type { Answers } from "./types";
 
 dayjs.extend(utc);
 dayjs.extend(timezone);
@@ -209,13 +210,14 @@ export function isVisible(session: Session, { followed, host, campuses, selected
   return session.kind !== "class" && (!!session.hosting || isFollowed(session, followed));
 }
 
-/** A change to what the person goes to. `key` is that of the session. Without a day it is about every date. `guest_list`: they were told that the host will see their name, without which the API refuses to sign them up. */
+/** A change to what the person goes to. `key` is that of the session. Without a day it is about every date. `guest_list`: they were told that the host will see their name, without which the API refuses to sign them up. `answers`: to the questions of the host. */
 export type Change = {
   event_id: number;
   key?: string;
   day?: string;
   going: boolean;
   guest_list?: boolean;
+  answers?: Answers;
 };
 
 const isSameSeries = (a: Session, b: Session) =>

@@ -94,6 +94,14 @@ export default function DraftLine(props: Props) {
   );
 }
 
+/** One thing in a line that is open, and at its end how it is set. */
+export const Setting = ({ name, children }: { name: ReactNode; children: ReactNode }) => (
+  <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+    <span className="font-medium">{name}</span>
+    <span className="ml-auto flex flex-wrap items-center gap-2">{children}</span>
+  </div>
+);
+
 /** What has to be put right, under its field. */
 export function Problem({ id, children }: { id: string; children?: string }) {
   return (

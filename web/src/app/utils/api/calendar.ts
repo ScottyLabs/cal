@@ -1,5 +1,6 @@
 import { api, apiGet, apiPost, patiently } from "./api";
 import { type Change, onSameDay, type Session } from "../session";
+import type { Answers } from "../types";
 
 /** One that a browser cannot read does not take the others with it. */
 function readable<T extends Session>(session: T): T[] {
@@ -33,6 +34,10 @@ export const fetchSuggested = async () =>
 /** Makes the changes in order, or none of them. */
 export const saveGoing = (scheduleId: number | null, changes: Change[]) =>
   api.put("/calendar/going", { schedule_id: scheduleId, changes });
+
+/** Changes what the person said to the questions of an event that they signed up for. */
+export const saveAnswers = ({ event_id, day }: Session, answers: Answers) =>
+  api.put("/calendar/answers", { event_id, day, answers });
 
 /** Makes the CMUCal calendar in Google equal to what the person goes to this semester. `is_synced` is false while an earlier sync is still running, which then goes around once more. */
 export const syncGoogle = () =>

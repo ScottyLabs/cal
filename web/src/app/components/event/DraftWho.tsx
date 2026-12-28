@@ -1,6 +1,6 @@
-import { type ReactNode, useId, useState } from "react";
+import { useId, useState } from "react";
 import { Menu, MenuButton } from "@headlessui/react";
-import { type Draft, enteredSpots, isRepeating } from "../../utils/draft";
+import { type Draft, enteredSpots, filledQuestions, isRepeating } from "../../utils/draft";
 import {
   beforeStart,
   type Clock,
@@ -14,9 +14,10 @@ import Icon from "../ui/Icon";
 import { MenuItem, MenuItems } from "../ui/Menu";
 import WordInput from "../ui/WordInput";
 import { quietLink } from "../ui/links";
-import DraftLine, { describedBy, INPUT, type LineState, Problem } from "./DraftLine";
+import DraftLine, { describedBy, INPUT, type LineState, Problem, Setting } from "./DraftLine";
+import DraftQuestions from "./DraftQuestions";
 
-type Errors = { spots?: string; closes?: string; link?: string };
+type Errors = { spots?: string; closes?: string; questions?: string; link?: string };
 type Props = {
   draft: Draft;
   /** As it is saved. */
@@ -35,14 +36,16 @@ const WAYS: Record<Draft["signUp"], string> = {
 
 const LINK_ONLY = "Only people with the link";
 
-/** "Sign-up required, 40 spots, link only" */
+/** "Sign-up required, 40 spots, 2 questions, link only" */
 function textOf(draft: Draft) {
   const { signUp, isListed } = draft;
   if (signUp === "none") return isListed ? WAYS.none : "Anyone with the link can come";
   const spots = enteredSpots(draft);
+  const questions = filledQuestions(draft).length;
   const parts = [
     signUp === "here" ? "Sign-up required" : WAYS.elsewhere,
     signUp === "here" && spots && `${spots} spot${spots === 1 ? "" : "s"}`,
+    signUp === "here" && questions > 0 && `${questions} question${questions === 1 ? "" : "s"}`,
     !isListed && "link only",
   ];
   return parts.filter(Boolean).join(", ");
@@ -55,14 +58,6 @@ function usualLastDay({ when, timeZone }: Draft) {
   const clock = { date: dayBefore(when, 1), time: FIVE_PM };
   return new Date(toInstant(clock, timeZone)) > new Date() ? minutesBefore(when, clock) : 0;
 }
-
-/** What it is, and at the end of the line how it is set. */
-const Setting = ({ name, children }: { name: ReactNode; children: ReactNode }) => (
-  <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-    <span className="font-medium">{name}</span>
-    <span className="ml-auto flex flex-wrap items-center gap-2">{children}</span>
-  </div>
-);
 
 type LastDayProps = Pick<Props, "draft" | "onChange"> & {
   error?: string;
@@ -162,7 +157,9 @@ function LastDay({ draft, error, typed, onType, onChange }: LastDayProps) {
 export default function DraftWho({ draft, first, isNew, errors, line, onChange }: Props) {
   const id = useId();
   const [typed, setTyped] = useState<Clock>({ date: "", time: "" });
-  const { signUp, spots, signUpLink, isListed } = draft;
+  const { signUp, spots, questions, signUpLink, isListed } = draft;
+  const asked = filledQuestions(draft);
+  const isAnyGone = first.questions.some(({ id }) => asked.every((question) => question.id !== id));
   const audience = isListed ? "Everyone" : LINK_ONLY;
 
   return (
@@ -189,7 +186,11 @@ export default function DraftWho({ draft, first, isNew, errors, line, onChange }
       <div className="mt-3 grid gap-2.5">
         {signUp === "here" && (
           <>
-            <p>You'll see guests' names and emails.</p>
+            <p>
+              {asked.length > 0
+                ? "You'll see guests' names, emails and answers."
+                : "You'll see guests' names and emails."}
+            </p>
             <div>
               <Setting name={spots.trim() ? "Spots, with a waitlist" : "Spots"}>
                 <input
@@ -212,6 +213,12 @@ export default function DraftWho({ draft, first, isNew, errors, line, onChange }
               onType={setTyped}
               onChange={onChange}
             />
+            <DraftQuestions
+              questions={questions}
+              error={errors.questions}
+              onChange={(questions) => onChange({ questions })}
+            />
+            {!isNew && isAnyGone && <p>Answers to a question you remove are deleted.</p>}
           </>
         )}
         {signUp === "elsewhere" && (

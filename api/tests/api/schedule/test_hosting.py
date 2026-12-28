@@ -378,6 +378,7 @@ def test_going_to_every_meeting_with_a_title_signs_up_for_none(
         "every": True,
         "waiting": None,
         "hosting": False,
+        "answers": None,
     }
     assert edit(second, guest_list=True).status_code == 409
 
@@ -389,6 +390,7 @@ def test_going_to_every_meeting_with_a_title_signs_up_for_none(
         "every": False,
         "waiting": None,
         "hosting": False,
+        "answers": None,
     }
     assert page(listed)["repeats"] is None
     # Leaving that one is not leaving the others.
@@ -464,6 +466,7 @@ def test_anyone_can_read_a_page_and_it_says_only_this(hosted, page, world):
         "waiting": 0,
         "signup_closes": None,
         "signup_url": None,
+        "questions": [],
         "is_listed": True,
         "poster": None,
         "picture": None,
@@ -542,6 +545,7 @@ def test_days_are_those_of_pittsburgh(api, hosted, go, page):
             "every": False,
             "waiting": None,
             "hosting": False,
+            "answers": None,
         }
         found = api("GET", f"/events/{event_id}/guests?day={day}", BOB).json
         assert len(found["guests"]) == 1

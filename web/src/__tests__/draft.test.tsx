@@ -222,6 +222,7 @@ describe("a new event", () => {
       guest_list: false,
       spots: null,
       signup_closes: null,
+      questions: null,
       signup_url: null,
       is_listed: true,
     });
@@ -877,6 +878,52 @@ describe("who can come", () => {
     expect(created()).toMatchObject(signUp);
   });
 
+  it("can be asked something when they sign up", async () => {
+    await open("Drag Thursday");
+    type("Event name", "Dumplings");
+    openLine("Who can come");
+    click("Sign up here");
+    click("Add a question");
+    type("Question 1", " Dietary needs? ");
+    click("Choices");
+    click("Publish");
+    expect(field("Add a choice")).toHaveAccessibleDescription("Add at least one choice.");
+
+    type("Add a choice", "Vegan");
+    fireEvent.keyDown(field("Add a choice"), { key: "Enter" });
+    type("Add a choice", "vegan");
+    fireEvent.blur(field("Add a choice"));
+    type("Add a choice", "None");
+    fireEvent.blur(field("Add a choice"));
+    click("Required");
+    // One without a text is not saved.
+    click("Add a question");
+    expect(who()).toHaveTextContent(/^Sign-up required, 1 question$/);
+    click("Publish");
+    await waitFor(() => expect(createEvent).toHaveBeenCalled());
+    expect(created().questions).toEqual([
+      {
+        id: expect.any(String) as string,
+        text: "Dietary needs?",
+        choices: ["Vegan", "None"],
+        required: true,
+      },
+    ]);
+  });
+
+  it("keeps the answers to a question that gets another text", async () => {
+    const food = { id: "food", text: "Fod?", choices: null, required: false };
+    await edit({ guest_list: true, questions: [food] });
+    openLine("Who can come");
+    type("Question 1", "");
+    expect(screen.getByText(/are deleted/)).toBeInTheDocument();
+    type("Question 1", "Food?");
+    expect(screen.queryByText(/are deleted/)).not.toBeInTheDocument();
+    click("Save");
+    await waitFor(() => expect(updateEvent).toHaveBeenCalled());
+    expect(updated()).toEqual({ questions: [{ ...food, text: "Food?" }] });
+  });
+
   it("closes when it starts, if the day before is over", async () => {
     vi.setSystemTime(at(13, 18));
     await open("Drag Thursday");
@@ -1037,7 +1084,12 @@ describe("who can come", () => {
     click("Save");
     await waitFor(() => expect(updateEvent).toHaveBeenCalled());
     // Also what was not there when it was opened, because the API refuses to keep it.
-    expect(updated()).toEqual({ guest_list: false, spots: null, signup_closes: null });
+    expect(updated()).toEqual({
+      guest_list: false,
+      spots: null,
+      signup_closes: null,
+      questions: null,
+    });
   });
 
   it("goes from another site to here", async () => {

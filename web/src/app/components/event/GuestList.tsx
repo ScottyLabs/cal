@@ -4,11 +4,11 @@ import { useToast } from "~/context/ToastContext";
 import { useData } from "../../data/useData";
 import { fetchGuests } from "../../utils/api/events";
 import { campusNow } from "../../utils/clock";
-import type { EventPage, GuestList as Guests } from "../../utils/types";
+import type { EventPage, GuestList as Guests, Question } from "../../utils/types";
 import { endOf } from "../../utils/session";
 import { MenuItem, MenuItems } from "../ui/Menu";
 import { LoadError, Skeleton } from "../ui/States";
-import { fileName, toCsv, toLines } from "./guests";
+import { countChoices, fileName, toCsv, toLines } from "./guests";
 import { quietLink } from "../ui/links";
 import { buttonClass } from "../ui/Button";
 import Icon from "../ui/Icon";
@@ -58,23 +58,39 @@ function Marks({ taken, spots, waiting }: { taken: number; spots: number; waitin
   );
 }
 
+/** What was said to each question. With several, each says which one it is about. */
+function Said({ questions, answers }: { questions: Question[]; answers: (string | null)[] }) {
+  return questions.map(
+    ({ id, text }, i) =>
+      answers[i] && (
+        <p key={id} className="break-words text-muted">
+          {questions.length > 1 && <span className="text-faint">{text} </span>}
+          {answers[i]}
+        </p>
+      ),
+  );
+}
+
 const SHOWN = 4;
 
-function Names({ guests }: Pick<Guests, "guests">) {
+function Names({ guests, questions }: Pick<Guests, "guests" | "questions">) {
   const [isAll, setIsAll] = useState(false);
   const shown = isAll ? guests : guests.slice(0, SHOWN);
   return (
     <>
       <Rows>
-        {shown.map(({ name, email }) => (
-          <li key={email} className="flex items-center justify-between gap-3">
-            <span className="min-w-0 truncate font-semibold">{name}</span>
-            <a
-              href={`mailto:${email}`}
-              className={`${quietLink} !block min-w-0 truncate py-[7px] max-md:py-2.5`}
-            >
-              {email}
-            </a>
+        {shown.map(({ name, email, answers }) => (
+          <li key={email} className="[&>p:last-child]:pb-2">
+            <div className="flex items-center justify-between gap-3">
+              <span className="min-w-0 truncate font-semibold">{name}</span>
+              <a
+                href={`mailto:${email}`}
+                className={`${quietLink} !block min-w-0 truncate py-[7px] max-md:py-2.5`}
+              >
+                {email}
+              </a>
+            </div>
+            <Said questions={questions} answers={answers} />
           </li>
         ))}
       </Rows>
@@ -109,9 +125,17 @@ export default function GuestList({
   }
   if (!data) return <Skeleton className="mt-7 h-[34px] w-44" />;
 
-  const { guests, has_email: hasEmail } = data;
+  const { guests, questions, has_email: hasEmail } = data;
   const coming = guests.filter(({ waiting }) => !waiting);
   const inLine = guests.filter(({ waiting }) => waiting);
+  const counts = questions.map(
+    (question, i) =>
+      question.choices &&
+      countChoices(
+        question,
+        coming.map(({ answers }) => answers[i] ?? null),
+      ),
+  );
   const count = [
     `${spots === null ? "" : `of ${spots} `}signed up`,
     ...(inLine.length > 0 ? [`${inLine.length} on the waitlist`] : []),
@@ -150,7 +174,7 @@ export default function GuestList({
               </MenuButton>
               <MenuItems>
                 <MenuItem onClick={() => void copy()}>Copy list</MenuItem>
-                <MenuItem onClick={() => download(fileName(session), toCsv(guests))}>
+                <MenuItem onClick={() => download(fileName(session), toCsv(guests, questions))}>
                   Download list
                 </MenuItem>
               </MenuItems>
@@ -158,13 +182,16 @@ export default function GuestList({
           </div>
         )}
         {coming.length > 0 && (
-          <div className="mt-3">
-            <Names guests={coming} />
+          <div className="mt-3 space-y-2">
+            <div className="empty:hidden">
+              <Said questions={questions} answers={counts} />
+            </div>
+            <Names guests={coming} questions={questions} />
           </div>
         )}
         {inLine.length > 0 && (
           <Part title="Waitlist">
-            <Names guests={inLine} />
+            <Names guests={inLine} questions={questions} />
           </Part>
         )}
       </section>
