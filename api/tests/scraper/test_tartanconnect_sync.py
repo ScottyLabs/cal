@@ -12,7 +12,7 @@ from app.models.models import (
     Update,
     UserSavedEvent,
 )
-from app.services.called_off import call_off
+from app.services.import_blocks import block_import
 from app.utils.date import DEFAULT_TZ, infer_semester_from_datetime
 from scraper import tartanconnect, university
 from scraper.tartanconnect import Feed, Post, group_url
@@ -343,7 +343,7 @@ def test_what_was_canceled_stays_canceled_until_something_new_is_said(
     for step in steps:
         found = db.query(Event).filter(Event.title != "Concert").first()
         if step == "delete":
-            call_off(db, found)
+            block_import(db, found, was_canceled=False)
             db.delete(found)
         elif step == "edit":
             found.title, found.user_edited = "Dance", [1]
@@ -355,6 +355,21 @@ def test_what_was_canceled_stays_canceled_until_something_new_is_said(
         db.flush()
     titles = [title for (title,) in db.query(Event.title) if title != "Concert"]
     assert titles == ([left] if left else [])
+
+
+def test_a_date_on_the_page_of_others_stays_canceled_after_it_was_edited(db, campus):
+    """All dates have one link, so the one that was canceled is not one of those that are on."""
+    page = {"url": "https://events.cmu.edu/event/7"}
+    campus(7, 14, **page)
+    later = db.query(Event).filter(Event.title != "Concert")
+    event = later.order_by(Event.start_datetime.desc()).first()
+    event.title, event.user_edited = "Dance", [1]
+    block_import(db, event, was_canceled=False)
+    db.delete(event)
+    db.flush()
+    for _ in range(2):
+        campus(7, 14, **page)
+        assert [e.start_datetime.date() for e in later] == [listing(7).start.date()]
 
 
 @pytest.fixture

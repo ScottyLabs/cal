@@ -1,33 +1,24 @@
 "use client";
 
-import { type CSSProperties, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { useAuth } from "~/context/AuthContext";
 import { useData } from "../../data/useData";
-import { useOften } from "../../data/useOften";
 import { useNow } from "../../hooks/useNow";
 import { fetchDoor } from "../../utils/api/events";
 import { linkIdOf } from "../../utils/open";
-import { textOn } from "../../utils/orgColors";
-import { paperOf, posterStyle, sizeOf } from "../../utils/poster";
-import type { Session } from "../../utils/session";
+import { sizeOf } from "../../utils/poster";
 import WholeScreen from "../frame/WholeScreen";
 import QrCode from "../ui/QrCode";
 import { whenOpen } from "./checkIn";
-import { posterOf } from "./times";
-import { useEvent } from "./useEvent";
+import { inksOf } from "./inks";
+import { sessionOf, useEventPage } from "./useEvent";
 import "~/styles/door.css";
 
-/** In milliseconds. */
-const PAUSE = 3000;
-const NOW = { fresh: PAUSE, isPlain: true };
-
-/** The inks of its poster. */
-function inksOf(session: Session) {
-  const { paper, text, shape } = posterStyle(posterOf(session));
-  if (!session.picture) return { paper, text, shape };
-  const own = paperOf(session.picture);
-  return { paper: own, text: textOn(own), shape: textOn(own) };
-}
+const NOW = { fresh: 3000, every: 3000, isPlain: true };
+/** In milliseconds: how often it looks whether the event moved. */
+const LOOK = 15_000;
+/** After so long without an answer, the code is too old. */
+const TOO_LONG = 40_000;
 
 type Props = {
   id: number;
@@ -43,28 +34,28 @@ type Props = {
 export default function Door({ id, day: wantedDay, linkKey, site }: Props) {
   const { isSignedIn, signIn } = useAuth();
   const now = useNow();
-  const { event, error } = useEvent(id, wantedDay, linkKey);
-  const session = event?.page && event.session;
-  const canOpen = !!session?.guest_list && event!.isHosting;
-  const about = session && { id: session.event_id, key: session.key };
+  const { data: found, page: about, error } = useEventPage(id, wantedDay, linkKey, LOOK);
+  const session = about && sessionOf(about);
+  const canOpen = !!session?.guest_list && !!session.hosting;
   const day = session?.day ?? "";
   const key = canOpen ? `door/${session.event_id}/${day}` : "";
-  const { data } = useData(key, () => fetchDoor(session!.event_id, day), NOW);
-  const isLost = useOften(key, PAUSE);
+  const { data, failingSince } = useData(key, () => fetchDoor(session!.event_id, day), NOW);
+  const isLost = !!failingSince && Date.now() - failingSince > TOO_LONG;
 
-  if (!session || !about) {
-    if (!error) return <main className="h-full bg-canvas" />;
+  if (!session) {
+    const isCanceled = !!found && "canceled" in found;
+    if (!error && !isCanceled) return <main className="h-full bg-canvas" />;
     return (
       <WholeScreen back="/">
         <main className="flex h-full items-center justify-center bg-canvas text-20">
-          {error === "missing" ? "Event not found" : "Couldn't load this event."}
+          {isCanceled && "This event was canceled."}
+          {error && (error === "missing" ? "Event not found" : "Couldn't load this event.")}
         </main>
       </WholeScreen>
     );
   }
 
   const page = `/events/${linkIdOf(about)}?day=${day}`;
-  const { paper, text, shape } = inksOf(session);
   const { here = 0, signed_up: signedUp = 0, names = [] } = data ?? {};
   let code: ReactNode;
   if (!canOpen) {
@@ -84,10 +75,7 @@ export default function Door({ id, day: wantedDay, linkKey, site }: Props) {
         )
       }
     >
-      <main
-        className="door"
-        style={{ "--paper": paper, "--text": text, "--shape": shape } as CSSProperties}
-      >
+      <main className="door" style={inksOf(session)}>
         <h1 className={`door-title door-${sizeOf(session.title)}`}>{session.title}</h1>
         <div className="door-code">
           {link && (

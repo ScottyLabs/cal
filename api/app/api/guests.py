@@ -26,7 +26,7 @@ MAX_GUEST_MESSAGE = 2000
 def find_guests(
     db, event_id: int, day: date | None, lock: bool = False
 ) -> tuple[EventOccurrence, list[int]]:
-    """The date, and who signed up for it in the order they did. Only for the people who hold it, so not for site admins."""
+    """The date, and who signed up for it in the order they did, then whoever came and does not go to it any more, as someone who left the series. Only for the people who hold it, so not for site admins."""
     event = find_shown(db, event_id) or abort(404, "Event not found")
     if not runs_event(db, event):
         abort(403)
@@ -38,7 +38,9 @@ def find_guests(
     if not shown:
         abort(404, "The event is not on that day")
     day = day_of(shown.start_datetime, event.event_timezone)
-    return shown, who_goes(db, event, day)
+    in_line = who_goes(db, event, day)
+    left = load_here(db, shown).keys() - set(in_line)
+    return shown, in_line + sorted(left)
 
 
 @guests_bp.get("/events/<int:event_id>/guests")

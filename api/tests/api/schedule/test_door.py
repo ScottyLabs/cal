@@ -224,10 +224,10 @@ def test_nobody_is_there_on_another_day(event, sign_up, api, door):
 
 
 @pytest.mark.parametrize("only", [True, False])
-def test_who_was_there_stays_so_when_the_date_moves(
+def test_nobody_was_at_a_date_that_moves_to_a_day_to_come(
     event, sign_up, scan, change, go, here, api, db, only
 ):
-    """To another day, by itself or as a series of its own, together with what they answered."""
+    """By itself or as a series of its own. What they answered goes along, and who was at another date stays."""
     optional = {**FOOD, "required": False}
     event_id = event(weekly=True, start=START - WEEK, questions=[optional])
     before = TODAY - WEEK
@@ -240,12 +240,43 @@ def test_who_was_there_stays_so_when_the_date_moves(
     moved = START + timedelta(days=1)
     now = change(event_id, TODAY, only, **times(moved)) or event_id
     assert (now != event_id) == (not only)
-    assert here(now, moved.date()) == [0]
+    assert here(now, moved.date()) == []
     path = f"/events/{now}/guests?day={moved.date()}"
     said = {g["email"]: g["answers"] for g in api("GET", path, BOB).json["guests"]}
     assert said == {A["email"]: ["Vegan"], B["email"]: [None]}
     assert here(now, (TODAY if only else moved.date()) + WEEK) == []
     assert here(event_id, before) == [1]
+
+
+@pytest.mark.parametrize(
+    "by, came",
+    [
+        (timedelta(days=1), []),
+        (WEEK, []),
+        # A little later, and a host who corrects the day afterwards.
+        (timedelta(minutes=5), [0]),
+        (timedelta(days=-1), [0]),
+    ],
+)
+def test_who_came_when_an_event_moves(event, sign_up, scan, edit, here, by, came):
+    event_id = event()
+    sign_up(event_id, A)
+    scan(event_id, A)
+    assert edit(event_id, **times(START + by)).status_code == 200
+    assert here(event_id, (START + by).date()) == came
+
+
+def test_who_came_is_not_forgotten_when_they_leave_the_series(
+    event, sign_up, scan, go, here, door
+):
+    event_id = event(weekly=True, start=START - WEEK)
+    sign_up(event_id, A, B)
+    scan(event_id, A)
+    go(A, event_id, going=False)
+    assert here(event_id) == [0]
+    screen = door(event_id).json
+    assert (screen["here"], screen["signed_up"]) == (1, 2)
+    assert here(event_id, TODAY + WEEK) == []
 
 
 def test_it_goes_with_the_account_and_the_event(event, sign_up, scan, api, db):

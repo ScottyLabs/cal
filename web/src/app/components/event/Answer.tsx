@@ -183,8 +183,12 @@ export default function Answer({ event: { session, page }, door, isHere, childre
           onClose={() => setAsking(undefined)}
           onSubmit={async (answers) => {
             if (asking !== "edit") return signUp(asking === "every", answers);
-            await saveAnswers(session, answers);
-            await changed("event/", "guests/");
+            try {
+              await saveAnswers(session, answers);
+            } finally {
+              // Also when it failed, because the questions can have changed.
+              await changed("event/", "guests/");
+            }
           }}
         />
       )}
@@ -195,9 +199,9 @@ export default function Answer({ event: { session, page }, door, isHere, childre
       )}
       {isSignUp && !isIn && (
         <p className="mt-2 text-faint">
-          {questions.length > 0
-            ? "The hosts will see your name, email and answers."
-            : "The hosts will see your name and email."}{" "}
+          {/* With questions, the dialog says it. */}
+          {!isAsked &&
+            `The hosts will see your ${questions.length > 0 ? "name, email and answers" : "name and email"}. `}
           Other students only see how many people are going.
         </p>
       )}

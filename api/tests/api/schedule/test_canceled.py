@@ -179,34 +179,47 @@ def test_an_event_that_its_source_takes_down(api, hosted, go, db):  # noqa: F811
     assert len(_calendar(api, ALICE)) == 1
 
 
-@pytest.mark.parametrize("days_later", [0, 1])
+@pytest.mark.parametrize(
+    "was_its, someone_goes, days_later, count",
+    [
+        (True, False, 0, 0),
+        (True, False, 1, 1),
+        (False, True, 0, 0),
+        # They typed it here before they linked the calendar.
+        (False, False, 0, 1),
+    ],
+)
 def test_a_linked_calendar_does_not_bring_back_what_its_host_deleted(
     api,  # noqa: F811
     hosted,  # noqa: F811
+    go,  # noqa: F811
     db,
     club,
+    was_its,
+    someone_goes,
     days_later,
+    count,
 ):
-    """Until it says something new about it."""
+    """Until it says something new about it. It has it twice."""
     ids = {"org_id": club["org"], "category_id": club["in"]}
     event = db.get(Event, hosted(user=BOB, **ids))
     names = ("title", "location", "start_datetime", "end_datetime", "event_timezone")
     fields = {name: getattr(event, name) for name in (*names, "semester")} | ids
     fields |= {"calendar_source_id": club["source"], "ical_uid": "1"}
     fields |= {"is_all_day": False}
-    event.calendar_source_id, event.ical_uid, event.user_edited = (
-        club["source"],
-        "1",
-        None,
-    )
+    if was_its:
+        event.calendar_source_id, event.ical_uid = club["source"], "1"
+        event.user_edited = None
+    if someone_goes:
+        go(ALICE, event.id)
     db.commit()
     assert api("DELETE", f"/events/{event.id}", BOB).status_code == 204
 
     for name in ("start_datetime", "end_datetime"):
         fields[name] += timedelta(days=days_later)
     is_its = Event.calendar_source_id == club["source"]
-    sync(
-        db, None, [Listing(fields)], is_its, (lambda event: event.ical_uid,), whole=True
-    )
-    db.commit()
-    assert db.query(Event).count() == days_later
+    for _ in range(2):
+        twice = [Listing({**fields, "ical_uid": uid}) for uid in "12"]
+        sync(db, None, twice, is_its, (lambda event: event.ical_uid,), whole=True)
+        db.commit()
+        assert db.query(Event).count() == count

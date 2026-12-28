@@ -157,6 +157,8 @@ def test_a_series_asks_once_and_a_date_for_itself(
     assert said(event_id, later) == [["None", None]] * 2
 
     go(A, event_id, later, going=False)
+    assert change(A, event_id, later, food="None") == 404
+    assert said(event_id) == [["Vegan", None]]
     assert len(stored()) == 2
     go(A, event_id, going=False)
     go(B, event_id, later, going=False)

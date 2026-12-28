@@ -162,3 +162,42 @@
     @apply mt-[1.6vh];
   }
 }
+
+/* The same for the phone of a guest who was just let in. */
+.arrived {
+  background: var(--paper);
+  color: var(--text);
+  padding: max(32px, env(safe-area-inset-top)) 22px max(22px, env(safe-area-inset-bottom));
+  @apply fixed inset-0 flex flex-col;
+}
+
+.arrived .door-title {
+  font-size: min(11vw, 64px);
+}
+
+.arrived .door-l {
+  font-size: min(9vw, 52px);
+}
+
+.arrived :is(.door-xl, .door-xxl) {
+  font-size: min(7vw, 44px);
+}
+
+.arrived > svg {
+  color: var(--shape);
+  @apply m-auto h-auto w-[min(62vw,42vh)];
+}
+
+.arrived h2 {
+  font-stretch: 88%;
+  @apply text-40 font-bold leading-10 tracking-tighter;
+}
+
+.arrived div p {
+  @apply mt-1 text-20 font-semibold;
+}
+
+.arrived button {
+  box-shadow: inset 0 0 0 1.5px currentColor;
+  @apply mt-6 h-12 rounded-control text-15 font-semibold;
+}

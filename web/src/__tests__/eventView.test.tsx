@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { useRouter } from "next/navigation";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { forgetAll } from "../app/data/store";
+import { changed, forgetAll } from "../app/data/store";
 import { ApiError } from "../app/utils/api/api";
 import OpenPanel from "../app/components/frame/OpenPanel";
 import Door from "../app/components/event/Door";
@@ -623,6 +623,21 @@ describe("a sign-up", () => {
       expect(saveGoing).toHaveBeenCalledTimes(1);
     });
 
+    it("has the new questions when the host changed them meanwhile", async () => {
+      has({ ...listed, going: true });
+      const you = { ...out, going: true, answers: { f: "Vegan" } };
+      isAbout({ guest_list: true, repeats: null, questions, you });
+      vi.mocked(saveAnswers).mockRejectedValueOnce(new ApiError(409));
+      await openPanel();
+      click("Edit answers");
+      const size = { id: "s", text: "Size?", choices: ["M", "L"], required: true };
+      isAbout({ guest_list: true, repeats: null, questions: [size], you });
+      await act(async () => press("Save"));
+      press("M");
+      await act(async () => press("Save"));
+      expect(vi.mocked(saveAnswers).mock.lastCall![1]).toEqual({ s: "M" });
+    });
+
     it("keeps an answer that is no longer a choice", async () => {
       has({ ...listed, going: true });
       const you = { ...out, going: true, answers: { f: "Meat" } };
@@ -962,7 +977,8 @@ describe("the page of an event", () => {
     expect(button("Edit")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /^(Sign up|Join the waitlist)$/ })).toBeNull();
     expect(screen.queryByText("We play games. All are welcome!")).not.toBeInTheDocument();
-    click("Add to your calendar");
+    click("More options");
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Add to your calendar" }));
     await waitFor(() =>
       expect(saved()).toEqual([[{ event_id: 5, day: "2027-02-06", going: true }]]),
     );
@@ -1044,11 +1060,18 @@ describe("at the door", () => {
     has({ ...games, guest_list: true, repeats: null });
   });
 
-  it("checks me in when I scan the code, once", async () => {
+  it("checks me in when I scan the code, once, until a host takes it back", async () => {
     isListed();
-    vi.mocked(scanDoor).mockResolvedValue({ here: at(6, 12), door: "LONGER", is_full: false });
+    vi.mocked(scanDoor).mockImplementation(async () => {
+      isListed({ you: { ...page.you!, going: true, here: at(6, 12) } });
+      return { here: at(6, 12), door: "LONGER", is_full: false };
+    });
     await scanned();
-    expect(await screen.findByText("You're checked in")).toBeInTheDocument();
+    const shown = within(await screen.findByRole("dialog"));
+    expect(shown.getByText("Checked in at 12 PM")).toBeInTheDocument();
+    fireEvent.click(shown.getByRole("button", { name: "View event" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(screen.getByText("You're checked in")).toBeInTheDocument();
     expect(vi.mocked(scanDoor).mock.calls).toEqual([
       [
         { id: 5, key: undefined },
@@ -1056,6 +1079,21 @@ describe("at the door", () => {
       ],
     ]);
     // A link that is copied from there does not have the key.
+    expect(params().has("door")).toBe(false);
+
+    isListed({ you: { ...page.you!, going: true, here: null } });
+    await act(() => changed("event/"));
+    expect(screen.queryByText("You're checked in")).not.toBeInTheDocument();
+    expect(scanDoor).toHaveBeenCalledTimes(1);
+  });
+
+  it("forgets the key also after someone signed up there", async () => {
+    isListed();
+    vi.mocked(scanDoor).mockResolvedValue({ here: null, door: "LONGER", is_full: false });
+    await scanned();
+    isListed({ you: { ...page.you!, going: true, here: at(6, 12) } });
+    fireEvent.click(await screen.findByRole("button", { name: "Sign up and check in" }));
+    expect(await screen.findByText("Checked in at 12 PM")).toBeInTheDocument();
     expect(params().has("door")).toBe(false);
   });
 
@@ -1112,7 +1150,7 @@ describe("at the door", () => {
     vi.mocked(scanDoor).mockResolvedValue({ here: null, door: "LONGER", is_full: true });
     await scanned();
     expect(
-      await screen.findByText("This event is full. Ask a host at the door."),
+      await screen.findByText(/^This event is full. Join the waitlist, and a host can still/),
     ).toBeInTheDocument();
     expect(button("Join waitlist")).toBeInTheDocument();
   });
@@ -1138,14 +1176,15 @@ describe("at the door", () => {
       });
     };
 
-    it("has a check for each guest, and a way to the screen", async () => {
+    it("is about checking in while they arrive, with a check for each guest", async () => {
       isHosted([guest(1), guest(2, { here: at(6, 12) })]);
       await openPanel();
       expect(await screen.findByRole("link", { name: "Check-in" })).toHaveAttribute(
         "href",
         "/events/5/door?day=2027-02-06",
       );
-      expect(screen.getByText("signed up, 1 here")).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Copy link" })).not.toBeInTheDocument();
+      expect(screen.getByText("of 2 here").parentElement).toHaveTextContent("1of 2 here");
       click("Check in Guest 1");
       expect(button("Guest 1, checked in at 12:30 PM")).toBeInTheDocument();
       click("Guest 2, checked in at 12 PM");
@@ -1189,6 +1228,39 @@ describe("at the door", () => {
       expect(screen.getByText("Amy B.")).toBeInTheDocument();
       fireEvent.keyDown(document, { key: "Escape" });
       expect(useRouter().push).toHaveBeenCalledWith("/events/5?day=2027-02-06");
+    });
+
+    it("follows its date when that moves, and says when it is canceled", async () => {
+      vi.useFakeTimers({ now: new Date(2027, 1, 6, 12, 30) });
+      const look = () => act(() => vi.advanceTimersByTimeAsync(16_000));
+      isHosted([]);
+      vi.mocked(fetchDoor).mockImplementation(async (_, day) => {
+        if (day !== "2027-02-07") throw new ApiError(404);
+        return { key: null, here: 0, signed_up: 42, names: [] };
+      });
+      openDoor();
+      await look();
+      const you = { ...page.you!, hosting: true };
+      isListed({ you, date: date(7), next_dates: [date(7)] });
+      await look();
+      expect(screen.getByText("Check-in opens on Sunday, February 7, 11 AM")).toBeInTheDocument();
+
+      vi.mocked(fetchEventPage).mockResolvedValue(canceledOf());
+      await look();
+      expect(screen.getByText("This event was canceled.")).toBeInTheDocument();
+    });
+
+    it("says that it is offline once the code is too old", async () => {
+      vi.useFakeTimers({ now: new Date(2027, 1, 6, 12, 30) });
+      isHosted([]);
+      vi.mocked(fetchDoor).mockResolvedValue({ key: door, here: 0, signed_up: 1, names: [] });
+      openDoor();
+      await act(() => vi.advanceTimersByTimeAsync(5000));
+      vi.mocked(fetchDoor).mockRejectedValue(new ApiError(undefined));
+      await act(() => vi.advanceTimersByTimeAsync(20_000));
+      expect(screen.getByRole("img", { name: "QR code to check in" })).toBeInTheDocument();
+      await act(() => vi.advanceTimersByTimeAsync(30_000));
+      expect(screen.getByText(/^Couldn't connect/)).toBeInTheDocument();
     });
 
     it("has no code before the door is open, nor for someone else", async () => {

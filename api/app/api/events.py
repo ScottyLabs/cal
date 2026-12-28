@@ -60,7 +60,7 @@ from app.models.recurrence_rule import (
     recurrence_rule_to_dict,
     save_recurrence_rule,
 )
-from app.services.called_off import call_off
+from app.services.import_blocks import block_import
 from app.services.save_events import keep_going
 from app.services.updates import quote_of, tell_canceled, tell_changes, tell_spots
 from app.utils.auth import (
@@ -543,7 +543,7 @@ def _change_all(db, event: Event, fields: dict[str, Any], data: dict) -> None:
 
 @events_bp.delete("/events/<int:event_id>")
 def delete_event(event_id: int):
-    """All of it, or with `dates` in the body only those, see _dates_arg. Everyone who goes keeps them as canceled and hears of it, with the `message`. What nobody goes to is gone. No import brings either back."""
+    """All of it, or with `dates` in the body only those, see _dates_arg. Everyone who goes keeps them as canceled and hears of it, with the `message`. What nobody goes to is gone. No import brings back what was canceled, or what it had added itself."""
     db = g.db
     data = body() if request.content_length else {}
     message = message_of(data)
@@ -562,7 +562,8 @@ def delete_event(event_id: int):
             return "", 204
     canceled = remember_canceled(db, [event_id], message)
     quote = quote_of(db, event, me(), message)
-    call_off(db, event)
+    others = any(row.user_id != me().id for row in canceled)
+    block_import(db, event, was_canceled=others)
     # The database deletes everything about it.
     db.query(Event).filter_by(id=event_id).delete()
     tell_canceled(db, canceled, me(), quote)
