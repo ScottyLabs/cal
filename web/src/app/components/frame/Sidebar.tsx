@@ -24,7 +24,7 @@ import { hrefFrom, PLACES, placeOf } from "./places";
 const HOUR = 3_600_000;
 const NEXT = "text-12 leading-[17px] text-muted";
 
-/** When something of a host is next: "25 min", "3 PM" today, "Thu 3 PM" later. */
+/** When something of a host is next: "in 25 min", "3 PM" today, "Thu 3 PM" later. */
 function Next({ session, now }: { session?: Session; now: Date }) {
   if (!session) return null;
   const start = startOf(session);
@@ -32,7 +32,7 @@ function Next({ session, now }: { session?: Session; now: Date }) {
   if (wait <= 0) return <span className={`${NEXT} font-semibold text-now`}>Now</span>;
   if (wait < HOUR) {
     const minutes = Math.ceil(wait / 60_000);
-    return <span className={`${NEXT} font-semibold text-now`}>{`${minutes} min`}</span>;
+    return <span className={`${NEXT} font-semibold text-now`}>{`in ${minutes} min`}</span>;
   }
   const isToday = dayKey(start) === dayKey(now);
   return (

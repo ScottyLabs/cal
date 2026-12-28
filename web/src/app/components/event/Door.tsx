@@ -102,7 +102,7 @@ export default function Door({ id, day: wantedDay, linkKey, site }: Props) {
               ))}
             </ul>
             <p>
-              <b>{here}</b> <span>of {signedUp} signed up</span>
+              <b>{here}</b> <span>of {signedUp} here</span>
             </p>
             <div aria-hidden className="door-bar">
               <i style={{ width: `${(100 * here) / Math.max(1, signedUp)}%` }} />

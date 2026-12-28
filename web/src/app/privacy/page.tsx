@@ -34,7 +34,7 @@ export default function PrivacyPage() {
           Events you host and their posters, messages you send to guests, requests to manage a club,
           and feedback you send.
         </p>
-        <p>When you were checked in at an event, if its hosts do that.</p>
+        <p>When you check in at an event, or a host checks you in.</p>
         <p>When you're busy, if you respond to a "Find a time" link.</p>
         <p>
           Which emails and updates you got. We delete those and canceled events after 90 days, and

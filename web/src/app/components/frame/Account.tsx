@@ -37,8 +37,8 @@ const AccountContext = createContext<AccountContextType | null>(null);
 
 /** The person's schedules and settings, whose menu is in another place on a phone. Their dialogs are here. */
 export function AccountProvider({ children }: { children: ReactNode }) {
-  const schedules = useSchedules();
   const google = useConnectGoogle();
+  const schedules = useSchedules(google.open);
   const { data: hasEmail = false } = useData("me/hasEmail", isEmailOn);
   const { data: managed, error } = useData(ORGANIZATIONS, getMyOrganizations);
   const isWaiting = !managed && !error;

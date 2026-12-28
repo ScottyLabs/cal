@@ -1,5 +1,4 @@
 import { type ReactNode, useState } from "react";
-import { Menu, MenuButton } from "@headlessui/react";
 import { useToast } from "~/context/ToastContext";
 import { change, changed } from "../../data/store";
 import { STEADY, useData } from "../../data/useData";
@@ -8,12 +7,10 @@ import { fetchGuests, saveHere } from "../../utils/api/events";
 import type { EventPage, Guest, GuestList as Guests } from "../../utils/types";
 import { endOf } from "../../utils/session";
 import { SearchInput } from "../ui/Field";
-import { MenuItem, MenuItems } from "../ui/Menu";
+import { quietLink } from "../ui/links";
 import { Empty, LoadError, Skeleton } from "../ui/States";
 import { cameOf, isDoorOpen } from "./checkIn";
 import { countAnswers, fileName, toCsv, toLines } from "./guests";
-import { buttonClass } from "../ui/Button";
-import Icon from "../ui/Icon";
 import Part from "../ui/Part";
 import GuestNames, { Said } from "./GuestNames";
 import MessageGuests from "./MessageGuests";
@@ -165,38 +162,28 @@ export default function GuestList({
   return (
     <>
       <section aria-label="Guest list" className="mt-7">
-        <div className="flex items-center gap-2">
-          <p className="flex min-w-0 flex-1 items-baseline gap-2">
-            <span className="num text-40 leading-[34px] compressed">
-              {isAfter || isArriving ? here : coming.length}
-            </span>
-            <span className="min-w-0 text-14 leading-[18px]">
-              {count.filter(Boolean).join(", ")}
-            </span>
-          </p>
-          {guests.length > 0 && (
-            <Menu>
-              <MenuButton
-                aria-label="Guest list options"
-                className={`${buttonClass({ variant: "faint", size: "icon" })} -mr-2 flex-shrink-0`}
-              >
-                <Icon name="more" />
-              </MenuButton>
-              <MenuItems>
-                <MenuItem onClick={() => void copy()}>Copy list</MenuItem>
-                <MenuItem onClick={() => download(fileName(session), toCsv(guests, questions))}>
-                  Download list
-                </MenuItem>
-              </MenuItems>
-            </Menu>
-          )}
-        </div>
+        <p className="flex items-baseline gap-2">
+          <span className="num text-40 leading-[34px] compressed">
+            {isAfter || isArriving ? here : coming.length}
+          </span>
+          <span className="min-w-0 text-14 leading-[18px]">{count.filter(Boolean).join(", ")}</span>
+        </p>
         {marks.spots !== null && (
           <Marks {...marks} spots={marks.spots} waiting={isAfter ? 0 : inLine.length} />
         )}
-        {guests.length > 0 && !isOver && (
-          <div className="mt-3.5">
-            <MessageGuests session={session} guests={guests} hasEmail={hasEmail} />
+        {guests.length > 0 && (
+          <div className="mt-3.5 flex flex-wrap items-center gap-x-4">
+            {!isOver && <MessageGuests session={session} guests={guests} hasEmail={hasEmail} />}
+            <button type="button" className={quietLink} onClick={() => void copy()}>
+              Copy list
+            </button>
+            <button
+              type="button"
+              className={quietLink}
+              onClick={() => download(fileName(session), toCsv(guests, questions))}
+            >
+              Download list
+            </button>
           </div>
         )}
         <div className="mt-3 empty:hidden">

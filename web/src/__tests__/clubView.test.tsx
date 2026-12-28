@@ -216,7 +216,10 @@ describe("the page", () => {
 describe("for its own people", () => {
   const people = { going: 3, waiting: 0, spots: null, is_listed: true };
   const dinner = (title: string, more: Partial<NonNullable<Series["people"]>> = {}) =>
-    series(title, "2026-12-28T22:00:00Z", { people: { ...people, ...more } });
+    series(title, "2026-12-28T22:00:00Z", {
+      guest_list: more.spots !== undefined,
+      people: { ...people, ...more },
+    });
 
   it("says how many go under each poster, and starts a new event for it", async () => {
     const upcoming = [
@@ -226,7 +229,7 @@ describe("for its own people", () => {
     ];
     open(clubOf({ yours: true, followers: 214, upcoming }), { size: "page" });
     expect(await screen.findByText("214 followers")).toBeInTheDocument();
-    for (const count of ["3 going", "40 of 40, 6 waiting", "Link only"]) {
+    for (const count of ["3 going", "40 of 40 signed up, 6 on the waitlist", "Link only"]) {
       expect(screen.getByText(count)).toBeInTheDocument();
     }
     expect(await button("Manage")).toBeInTheDocument();

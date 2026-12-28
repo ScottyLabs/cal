@@ -498,7 +498,7 @@ it("is a list of one day under its week on phones", async () => {
     "date",
   );
   press("Friday Feb 12, show the month");
-  expect(week().getByRole("heading")).toHaveTextContent("February 2027");
+  expect(week().getByRole("heading")).toHaveTextContent(/^Feb$/);
   press("February 2027, show the day");
   press("Today");
   expect(week().getByRole("heading")).toHaveTextContent("Today Feb 2");

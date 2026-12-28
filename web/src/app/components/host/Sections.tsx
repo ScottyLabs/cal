@@ -9,6 +9,7 @@ import { useShowClasses } from "../../hooks/useShowClasses";
 import { formatDay } from "../../utils/calendarUtils";
 import {
   busyIn,
+  daysOffWith,
   type CourseWeek,
   type Kind,
   helpKinds,
@@ -19,7 +20,7 @@ import {
   type Slot,
   weeksOf,
 } from "../../utils/courseWeek";
-import { campusNow } from "../../utils/clock";
+import { campusNow, CLOCK } from "../../utils/clock";
 import { addDays, dayKey, fromKey, startOfWeek } from "../../utils/days";
 import { haveLectures, sectionName, semesterName, timeTba, weekWith } from "../../utils/sections";
 import { isHeldBy, startOf } from "../../utils/session";
@@ -121,7 +122,7 @@ function Week(props: WeekProps) {
   const { orgId, semester, week, size, name, exams, help, canLeave, isAskedAbove } = props;
   const { isSignedIn } = useAuth();
   const { courses } = useSchedule();
-  const { day, known, point } = useCalendar();
+  const { day, known, point, academicDates } = useCalendar();
   const { choose, chosenIn } = useChooseSection(orgId);
   const show = useShowClasses();
   const [asked, setAsked] = useState<Slot>();
@@ -188,8 +189,12 @@ function Week(props: WeekProps) {
   const ask = isAskedAbove ? undefined : `Choose your ${what}`;
   const title = name ?? (isOpen ? ask : "All sections");
   const about = when ?? (name ? undefined : semesterName(semester));
+  // The map still has its sections, to choose among them.
+  const off = when && week.timezone === CLOCK ? daysOffWith(week, sunday, academicDates) : "";
   // The hours are on the clock of the campus, which can be another one than that of the person looking.
-  const note = [about, otherZone(week.timezone)].filter(Boolean).join(", ");
+  const note = [about, off && `no classes ${off}`, otherZone(week.timezone)]
+    .filter(Boolean)
+    .join(", ");
   const count = (kind: string) =>
     week.kinds.find((other) => other.name === kind)?.sections.length ?? 0;
 

@@ -7,7 +7,7 @@ import { listSchedules } from "../utils/api/schedules";
 import SubscribeDialog from "./SubscribeDialog";
 
 /** The semesters of the person, and their schedule in another calendar app. */
-export function useSchedules() {
+export function useSchedules(onConnectGoogle: () => void) {
   const { currentScheduleId, term, setCurrentScheduleId } = useSchedule();
   // That of a new semester is made when it is first asked for.
   const key = currentScheduleId ? "me/schedules" : "";
@@ -24,7 +24,11 @@ export function useSchedules() {
     choose: setCurrentScheduleId,
     subscribe: () => setIsSubscribing(true),
     dialog: isSubscribing && newest && (
-      <SubscribeDialog scheduleId={newest} onClose={() => setIsSubscribing(false)} />
+      <SubscribeDialog
+        scheduleId={newest}
+        onConnectGoogle={onConnectGoogle}
+        onClose={() => setIsSubscribing(false)}
+      />
     ),
   };
 }

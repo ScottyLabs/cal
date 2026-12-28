@@ -12,14 +12,18 @@ const apps = (feed: string) => {
   return {
     "Apple Calendar": webcal,
     Outlook: `https://outlook.office.com/calendar/0/addfromweb?${outlook.toString()}`,
-    "Google Calendar": `https://calendar.google.com/calendar/render?cid=${encodeURIComponent(webcal)}`,
   };
 };
 
-type Props = { scheduleId: number; onClose: () => void };
+type Props = {
+  scheduleId: number;
+  /** There is a better way for that one, which is not a day behind. */
+  onConnectGoogle: () => void;
+  onClose: () => void;
+};
 
 /** Puts the schedule in another calendar app, which then keeps up with it by itself. */
-export default function SubscribeDialog({ scheduleId: id, onClose }: Props) {
+export default function SubscribeDialog({ scheduleId: id, onConnectGoogle, onClose }: Props) {
   const toast = useToast();
   const { data: feed, error, retry } = useData(`me/feed/${id}`, () => shareFeed(id), BRIEF);
 
@@ -64,11 +68,21 @@ export default function SubscribeDialog({ scheduleId: id, onClose }: Props) {
         <LoadError onRetry={retry}>Couldn't create a calendar link.</LoadError>
       ) : (
         <>
-          <p>
-            Shows the classes and events you're going to, and updates automatically. Google Calendar
-            can take up to a day to show changes.
-          </p>
+          <p>Shows the classes and events you're going to, and updates automatically.</p>
           <ul className="my-4 flex flex-col gap-2">
+            <li>
+              <Button
+                variant="outline"
+                size="lg"
+                className="w-full"
+                onClick={() => {
+                  onClose();
+                  onConnectGoogle();
+                }}
+              >
+                Google Calendar
+              </Button>
+            </li>
             {feed
               ? Object.entries(apps(feed)).map(([app, href]) => (
                   <li key={app}>
@@ -82,7 +96,7 @@ export default function SubscribeDialog({ scheduleId: id, onClose }: Props) {
                     </a>
                   </li>
                 ))
-              : [1, 2, 3].map((n) => (
+              : [1, 2].map((n) => (
                   <li key={n}>
                     <Skeleton className="h-11" />
                   </li>

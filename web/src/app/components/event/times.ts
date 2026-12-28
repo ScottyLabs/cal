@@ -10,7 +10,9 @@ import type { PosterEvent } from "../../utils/poster";
 import { endOf, hasHours, type Session, startOf } from "../../utils/session";
 
 /** ["Saturday, February 6", "1 - 3 PM"], with the name of our clock for someone who is on another one, or an event that is. */
-export function timesOf(session: Session): [string, string] {
+export function timesOf(
+  session: Pick<Session, "start" | "end" | "all_day" | "timezone">,
+): [string, string] {
   const [start, end] = [startOf(session), endOf(session)];
   const day = formatLongDay(start);
   if (session.all_day) {

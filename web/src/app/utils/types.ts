@@ -128,6 +128,8 @@ export interface Series {
   poster: number | null;
   picture: string | null;
   repeats: "weekly" | "other" | null;
+  /** People sign up for it. */
+  guest_list: boolean;
   /** How many dates come after this one. */
   more_dates: number;
   /** The days it is on in most weeks. "13:00", or null when the time varies. */

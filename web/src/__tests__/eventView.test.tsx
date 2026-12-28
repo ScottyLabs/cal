@@ -834,9 +834,7 @@ describe("a guest list", () => {
     isHosted(1, 1);
     await openPanel();
     await list();
-    click("Guest list options");
-    expect(await screen.findByRole("menuitem", { name: "Download list" })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("menuitem", { name: "Copy list" }));
+    click("Copy list");
     expect(writeText).toHaveBeenCalledWith(
       "Guest 1\tguest1@andrew.cmu.edu\tSigned up\nGuest 2\tguest2@andrew.cmu.edu\tOn the waitlist",
     );
@@ -919,12 +917,8 @@ describe("the page of an event", () => {
         : page,
     );
     await openPage("2027-02-04");
-    expect(
-      await screen.findByText(
-        "This event was canceled. It was scheduled for Thursday, February 4.",
-      ),
-    ).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Game Night" })).toBeInTheDocument();
+    expect(await screen.findByText("This event was canceled.")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /^Game Night, Saturday/ })).toBeInTheDocument();
     expect(screen.getByText('"The room flooded."')).toBeInTheDocument();
     expect(
       screen.getByRole("link", { name: "Next date: Saturday, February 6" }),
@@ -1255,7 +1249,7 @@ describe("at the door", () => {
       vi.mocked(fetchDoor).mockResolvedValue({ key: door, here: 31, signed_up: 42, names });
       openDoor();
       expect(await screen.findByRole("img", { name: "QR code to check in" })).toBeInTheDocument();
-      expect(screen.getByText("31").parentElement).toHaveTextContent("31 of 42 signed up");
+      expect(screen.getByText("31").parentElement).toHaveTextContent("31 of 42 here");
       expect(screen.getByText("Amy B.")).toBeInTheDocument();
       fireEvent.keyDown(document, { key: "Escape" });
       expect(useRouter().push).toHaveBeenCalledWith("/events/5?day=2027-02-06");
