@@ -1230,6 +1230,39 @@ describe("at the door", () => {
       expect(useRouter().push).toHaveBeenCalledWith("/events/5?day=2027-02-06");
     });
 
+    it("follows its date when that moves, and says when it is canceled", async () => {
+      vi.useFakeTimers({ now: new Date(2027, 1, 6, 12, 30) });
+      const look = () => act(() => vi.advanceTimersByTimeAsync(16_000));
+      isHosted([]);
+      vi.mocked(fetchDoor).mockImplementation(async (_, day) => {
+        if (day !== "2027-02-07") throw new ApiError(404);
+        return { key: null, here: 0, signed_up: 42, names: [] };
+      });
+      openDoor();
+      await look();
+      const you = { ...page.you!, hosting: true };
+      isListed({ you, date: date(7), next_dates: [date(7)] });
+      await look();
+      expect(screen.getByText("Check-in opens on Sunday, February 7, 11 AM")).toBeInTheDocument();
+
+      vi.mocked(fetchEventPage).mockResolvedValue(canceledOf());
+      await look();
+      expect(screen.getByText("This event was canceled.")).toBeInTheDocument();
+    });
+
+    it("says that it is offline once the code is too old", async () => {
+      vi.useFakeTimers({ now: new Date(2027, 1, 6, 12, 30) });
+      isHosted([]);
+      vi.mocked(fetchDoor).mockResolvedValue({ key: door, here: 0, signed_up: 1, names: [] });
+      openDoor();
+      await act(() => vi.advanceTimersByTimeAsync(5000));
+      vi.mocked(fetchDoor).mockRejectedValue(new ApiError(undefined));
+      await act(() => vi.advanceTimersByTimeAsync(20_000));
+      expect(screen.getByRole("img", { name: "QR code to check in" })).toBeInTheDocument();
+      await act(() => vi.advanceTimersByTimeAsync(30_000));
+      expect(screen.getByText(/^Couldn't connect/)).toBeInTheDocument();
+    });
+
     it("has no code before the door is open, nor for someone else", async () => {
       vi.setSystemTime(new Date(2027, 1, 5, 12));
       isHosted([]);

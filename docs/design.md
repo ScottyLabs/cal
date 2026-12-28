@@ -214,5 +214,5 @@ Colors, sizes and corners are Tailwind classes. The config replaces the defaults
 - `frame/WholeScreen`: a page that is a screen of its own, which stays on, with "Full screen" and "Close". `ui/QrCode`: a code, in the color of its text.
 - `utils/clock.ts`: the clock of campus. `campusNow()` and `onCampus(instant)` instead of `new Date()`, `useNow()` and `useToday()` for what is on the screen for long, and `ui/CampusTime` beside a list.
 - `OpenLink` and `useOpen()`: opens a course, club or event beside what the person is doing.
-- `useData(key, load)`: what the API says, once for the whole app and all tabs. After a change, `changed("host/")` asks again for what begins with that key. `useOften(key, pause)` asks every few seconds, while people arrive.
+- `useData(key, load)`: what the API says, once for the whole app and all tabs. After a change, `changed("host/")` asks again for what begins with that key. With `every` it asks again and again while someone looks, such as every few seconds while people arrive.
 - `useSessions(start, end)`, `useCalendar()`: what is on, and going to it. The rules about one event are in `utils/session.ts`.

@@ -23,8 +23,8 @@ type Entry = {
   data?: unknown;
   /** Why there is no data. */
   problem?: Problem;
-  /** The last try, also when there is data from before. */
-  hasFailed: boolean;
+  /** When the tries began to fail, until one does not. Also when there is data from before. */
+  failingSince?: number;
   at: number;
   isOld: boolean;
   /** Another number with every change of it. */
@@ -35,7 +35,7 @@ type Entry = {
   users: Set<() => void>;
 };
 
-const TICK = 10_000;
+const TICK = 1000;
 
 const entries = new Map<string, Entry>();
 const watchers = new Set<() => void>();
@@ -47,7 +47,6 @@ let channel: BroadcastChannel | undefined;
 
 function entryOf(key: string) {
   const entry = entries.get(key) ?? {
-    hasFailed: false,
     at: 0,
     isOld: true,
     version: ++versions,
@@ -83,9 +82,9 @@ async function askTogether({ load, isPlain }: Source, keys: string[]) {
       // Something changed since it was asked, or it is not on the screen any more.
       if (entry.request !== request || entries.get(keys[i]!) !== entry) return;
       entry.request = undefined;
-      entry.hasFailed = !answers;
       entry.isOld = !answers;
       entry.at = Date.now();
+      entry.failingSince = answers ? undefined : (entry.failingSince ?? entry.at);
       if (answers && !(isPlain && isSame(entry.data, answers[i]))) entry.data = answers[i];
       // Without a connection, what is there stays.
       entry.problem = entry.data === undefined ? problem : undefined;
@@ -111,7 +110,7 @@ async function ask(keys: string[]) {
   for (const key of keys) {
     while (entries.get(key)?.request) await entries.get(key)!.request;
   }
-  return keys.every((key) => !entries.get(key)?.hasFailed);
+  return keys.every((key) => !entries.get(key)?.failingSince);
 }
 
 /** Those on the screen that `which` is true for. */
@@ -133,7 +132,8 @@ function renew(prefixes: string[]) {
 function startClocks() {
   const isSeen = () => document.visibilityState === "visible";
   const onSeen = () => void (isSeen() && ask(inUse(isDue)));
-  const onOnline = () => void ask(inUse(({ source, hasFailed }) => hasFailed || !source?.isBrief));
+  const onOnline = () =>
+    void ask(inUse(({ source, failingSince }) => !!failingSince || !source?.isBrief));
   const timer = setInterval(() => {
     if (!isSeen()) return;
     void ask(inUse(({ source, at }) => !!source?.every && Date.now() - at >= source.every));

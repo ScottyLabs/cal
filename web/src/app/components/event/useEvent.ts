@@ -1,7 +1,7 @@
 import { useRef } from "react";
 import { useCalendar, useSessions } from "~/context/CalendarContext";
 import { useAuth } from "~/context/AuthContext";
-import { useData } from "../../data/useData";
+import { AT_TIMES, useData } from "../../data/useData";
 import { statusOf } from "../../utils/api/api";
 import { fetchEventPage } from "../../utils/api/events";
 import { getOrgSummary } from "../../utils/api/organizations";
@@ -26,8 +26,18 @@ const loadPage = async (event: { id: number; key?: string }, day?: string) => {
   }
 };
 
+/** What the page of an event says, and with `every` again after so many milliseconds. */
+export function useEventPage(id: number, day?: string, key?: string, every?: number) {
+  const load = () => loadPage({ id, key }, day);
+  const { data, ...rest } = useData(`event/${linkIdOf({ id, key })}/${day ?? ""}`, load, {
+    ...AT_TIMES,
+    every,
+  });
+  return { data, page: data && "id" in data ? data : undefined, ...rest };
+}
+
 /** For someone who is not signed in, or an event that the calendar does not have. */
-const sessionOf = (page: EventPage): Session =>
+export const sessionOf = (page: EventPage): Session =>
   onSameDay({
     ...page.date,
     title: page.title,
@@ -72,10 +82,7 @@ export type EventData = {
 export function useEvent(id: number, day?: string, key?: string) {
   const { isSignedIn } = useAuth();
   const { selected } = useCalendar();
-  const { data, error, retry } = useData(`event/${linkIdOf({ id, key })}/${day ?? ""}`, () =>
-    loadPage({ id, key }, day),
-  );
-  const page = data && "id" in data ? data : undefined;
+  const { data, page, error, retry } = useEventPage(id, day, key);
   const shownDay = page?.date.day ?? day;
   const week = shownDay && startOfWeek(fromKey(shownDay));
   const { sessions, loading, failed } = useSessions(

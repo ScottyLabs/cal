@@ -3,7 +3,6 @@ import { Menu, MenuButton } from "@headlessui/react";
 import { useToast } from "~/context/ToastContext";
 import { change, changed } from "../../data/store";
 import { STEADY, useData } from "../../data/useData";
-import { useOften } from "../../data/useOften";
 import { useNow } from "../../hooks/useNow";
 import { fetchGuests, saveHere } from "../../utils/api/events";
 import { formatStart } from "../../utils/calendarUtils";
@@ -151,8 +150,8 @@ function Names({ guests, questions, isFound, onCheck }: NamesProps) {
 
 /** From so many guests on there is a search. */
 const MANY = 20;
-/** In milliseconds, while others can check people in too. */
-const PAUSE = 8000;
+/** While others can check people in too. */
+const ARRIVING = { ...STEADY, every: 8000 };
 
 /** Who signed up for this date, for the people who hold it. */
 export default function GuestList({
@@ -168,10 +167,10 @@ export default function GuestList({
   const toast = useToast();
   const { event_id: id, day } = session;
   const key = `guests/${id}/${day}`;
-  const { data, error, retry } = useData(key, () => fetchGuests(id, day), STEADY);
   const now = useNow();
   const isOpen = isDoorOpen(session, now);
-  useOften(isOpen ? key : "", PAUSE);
+  const often = isOpen ? ARRIVING : STEADY;
+  const { data, error, retry } = useData(key, () => fetchGuests(id, day), often);
   const [term, setTerm] = useState("");
   if (error) {
     return (
