@@ -53,9 +53,8 @@ from app.models.models import (
     RecurrenceRule,
 )
 from app.models.organization import default_category_id, own_host
-from app.models.picture import new_secret, picture_path
-from app.models.questions import checked_questions, forget_said
 from app.models.picture import POSTERS, new_secret, picture_path, poster_of
+from app.models.questions import checked_questions, forget_said
 from app.models.recurrence_rule import (
     move_recurrence,
     recurrence_rule_to_dict,

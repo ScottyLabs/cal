@@ -25,9 +25,8 @@ from app.models.models import (
     Organization,
     User,
 )
-from app.models.picture import picture_path
-from app.models.questions import load_said
 from app.models.picture import picture_path, poster_of
+from app.models.questions import load_said
 from app.models.recurrence_rule import get_rrule_from_db_rule, how_it_repeats
 
 # Fewer people than this could be picked out.

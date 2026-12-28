@@ -1,7 +1,7 @@
 """what was canceled
 
 Revision ID: a9e4c7b2d351
-Revises: d4b7e2f9a163
+Revises: f1d8b3e6c927
 
 """
 
@@ -11,7 +11,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "a9e4c7b2d351"
-down_revision: Union[str, Sequence[str], None] = "d4b7e2f9a163"
+down_revision: Union[str, Sequence[str], None] = "f1d8b3e6c927"
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
