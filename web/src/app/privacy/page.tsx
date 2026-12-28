@@ -46,9 +46,9 @@ export default function PrivacyPage() {
           people are going.
         </p>
         <p>
-          When you sign up for an event on CMU Cal, its hosts see your name and email, and your
-          answers if they ask questions. We tell you before you sign up, and again if a co-host
-          joins later.
+          When you sign up for an event on CMU Cal, its hosts see your name and email, and what you
+          answer if they ask questions. We tell you before you sign up, and again if a co-host joins
+          later.
         </p>
         <p>
           If you host an event under your own name, anyone who can see the event can see your name

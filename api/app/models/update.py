@@ -184,6 +184,8 @@ def _change_to_dict(news: News) -> dict[str, Any]:
         change["asked"] = org and org.name
     if update.kind == "cohost" and org:
         change["by"] = org.name
+        if isinstance(news.date, EventOccurrence) and news.date.event.questions:
+            change["has_questions"] = True
     if claim and news.asker and update.kind == "claim":
         change |= {
             "claim_id": claim.id,

@@ -73,11 +73,11 @@ export default function Questions(props: Props) {
   const { title, submit, questions, first, isEditing, onSubmit, onClose } = props;
   const [said, setSaid] = useState(first);
   const asked = isEditing ? questions.map((one) => withOwn(one, first[one.id])) : questions;
-  const answers = Object.fromEntries(
-    asked
-      .map(({ id, choices }) => [id, said[id]?.trim() ?? "", choices] as const)
-      .filter(([, answer, choices]) => answer && (choices?.includes(answer) ?? true)),
-  );
+  const answers: Answers = {};
+  for (const { id, choices } of asked) {
+    const answer = said[id]?.trim();
+    if (answer && (choices?.includes(answer) ?? true)) answers[id] = answer;
+  }
 
   return (
     <FormModal

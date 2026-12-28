@@ -98,7 +98,10 @@ function Said({ change, update: { host, date } }: { change: Change; update: Upda
       );
     case "cohost":
       return (
-        <span className="block">{change.by} is now a co-host, and can see your name and email</span>
+        <span className="block">
+          {change.by} is now a co-host, and can see your name
+          {change.has_questions ? ", email and answers" : " and email"}
+        </span>
       );
     case "host":
       return (

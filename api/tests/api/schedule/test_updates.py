@@ -281,7 +281,7 @@ def test_turning_email_on_sends_nothing_from_before(
 
 def test_guests_hear_of_a_host_that_joins_later(api, hosted, go, look, kinds):
     """They were told who sees their name, and it was not among them."""
-    event_id = hosted(guest_list=True)
+    event_id = hosted(guest_list=True, questions=[{"id": "a", "text": "Food?"}])
     go(A, event_id, guest_list=True)
     path = f"/events/{event_id}/host"
     api("PUT", path, BOB, andrew_id="carol")
@@ -289,7 +289,8 @@ def test_guests_hear_of_a_host_that_joins_later(api, hosted, go, look, kinds):
     api("POST", path, CAROL)
     go(B, event_id, guest_list=True)
     [row] = look(A)["updates"]
-    assert row["changes"] == [{"kind": "cohost", "by": "Test User"}]
+    joined = {"kind": "cohost", "by": "Test User", "has_questions": True}
+    assert row["changes"] == [joined]
     assert kinds(B) == []
     api("DELETE", path, CAROL)
     assert kinds(A) == []

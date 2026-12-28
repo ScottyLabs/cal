@@ -382,12 +382,13 @@ def _message(shown: EventOccurrence, facts: dict) -> Letter:
 
 def _new_host(shown: EventOccurrence, host: Organization) -> Letter:
     title = f"{host.name} is now a co-host of {shown.title}"
+    sees = "name, email and answers" if shown.event.questions else "name and email"
     return Letter(
         subject=title,
         preview=str(when(shown)),
         title=title,
         facts=[str(when(shown)), place_name(shown.location, None)],
-        text="They can see your name and email. If you don't want that, cancel your sign-up.",
+        text=f"They can see your {sees}. If you don't want that, cancel your sign-up.",
         buttons=[Link("View event page", event_url(shown))],
         why=f"You're receiving this because you signed up for {shown.title}.",
     )
