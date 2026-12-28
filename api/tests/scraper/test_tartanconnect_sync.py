@@ -343,7 +343,7 @@ def test_what_was_canceled_stays_canceled_until_something_new_is_said(
     for step in steps:
         found = db.query(Event).filter(Event.title != "Concert").first()
         if step == "delete":
-            block_import(db, found)
+            block_import(db, found, was_canceled=False)
             db.delete(found)
         elif step == "edit":
             found.title, found.user_edited = "Dance", [1]
@@ -364,7 +364,7 @@ def test_a_date_on_the_page_of_others_stays_canceled_after_it_was_edited(db, cam
     later = db.query(Event).filter(Event.title != "Concert")
     event = later.order_by(Event.start_datetime.desc()).first()
     event.title, event.user_edited = "Dance", [1]
-    block_import(db, event)
+    block_import(db, event, was_canceled=False)
     db.delete(event)
     db.flush()
     for _ in range(2):

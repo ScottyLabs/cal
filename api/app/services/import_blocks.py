@@ -55,8 +55,8 @@ def same_words(words: set[str], others: set[str]) -> bool:
     return len(words & others) > 1 and (words <= others or others <= words)
 
 
-def block_import(db: Session, event: Event) -> None:
-    """Call it before a person deletes an event with all of its dates."""
+def block_import(db: Session, event: Event, was_canceled: bool) -> None:
+    """Call it before a person deletes an event with all of its dates. `was_canceled`: others went to it."""
     if event.org.type == "PERSON":
         # No source has those.
         return
@@ -65,6 +65,9 @@ def block_import(db: Session, event: Event) -> None:
         source = event.agent_run.agent_version
     elif event.calendar_source_id:
         source = calendar_name(event.calendar_source_id)
+    elif not was_canceled:
+        # Who typed it here and then links a calendar that has it too deletes one of the two.
+        return
     said = {name: getattr(event, name) for name in _SAID}
     is_edited = bool(event.user_edited)
     db.add(ImportBlock(**said, source=source, is_edited=is_edited, says_so=False))

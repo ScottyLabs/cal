@@ -543,7 +543,7 @@ def _change_all(db, event: Event, fields: dict[str, Any], data: dict) -> None:
 
 @events_bp.delete("/events/<int:event_id>")
 def delete_event(event_id: int):
-    """All of it, or with `dates` in the body only those, see _dates_arg. Everyone who goes keeps them as canceled and hears of it, with the `message`. What nobody goes to is gone. No import brings either back."""
+    """All of it, or with `dates` in the body only those, see _dates_arg. Everyone who goes keeps them as canceled and hears of it, with the `message`. What nobody goes to is gone. No import brings back what was canceled, or what it had added itself."""
     db = g.db
     data = body() if request.content_length else {}
     message = message_of(data)
@@ -562,7 +562,8 @@ def delete_event(event_id: int):
             return "", 204
     canceled = remember_canceled(db, [event_id], message)
     quote = quote_of(db, event, me(), message)
-    block_import(db, event)
+    others = any(row.user_id != me().id for row in canceled)
+    block_import(db, event, was_canceled=others)
     # The database deletes everything about it.
     db.query(Event).filter_by(id=event_id).delete()
     tell_canceled(db, canceled, me(), quote)

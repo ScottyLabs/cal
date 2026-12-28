@@ -1,4 +1,5 @@
 import pathlib
+from datetime import timedelta
 
 import pytest
 
@@ -10,6 +11,7 @@ from app.models.models import (
     GoingDate,
     UserSavedEvent,
 )
+from app.services.import_blocks import block_import
 from scraper import sasc
 from scraper.sasc import SI, parse_si_page
 
@@ -105,3 +107,22 @@ def test_the_next_semester_leaves_the_last_one_alone(save, schedule):
     both = save(schedule._replace(semester="Spring_27"))
     assert len(both) == 2 * len(fall)
     assert fall.items() <= both.items()
+
+
+@pytest.mark.parametrize("change", ["title", "location", "start_datetime"])
+def test_a_session_that_was_edited_and_then_canceled_here_stays_canceled(
+    db, save, schedule, change
+):
+    """Only that one of its course, although all of them have one link."""
+    before = set(save(schedule).values())
+    event = db.get(Event, max(before))
+    value = getattr(event, change)
+    later = value + timedelta(hours=1) if change == "start_datetime" else "Review"
+    setattr(event, change, later)
+    event.user_edited = [1]
+    db.flush()
+    block_import(db, event, was_canceled=False)
+    db.delete(event)
+    db.flush()
+    for _ in range(2):
+        assert set(save(schedule).values()) == before - {max(before)}

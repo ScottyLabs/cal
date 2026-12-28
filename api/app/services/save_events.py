@@ -183,6 +183,23 @@ def match(
     return matched
 
 
+def _find_before(
+    listings: list[Listing],
+    own: list[ImportBlock],
+    exact: Iterable[Callable[[Any], Hashable]],
+    keys: Iterable[Callable[[Any], Hashable]],
+) -> dict[Listing, ImportBlock]:
+    """{listing: what is known of it}. What was edited here can have another time, place or title than its source says, so `keys` that are less `exact` find it too."""
+
+    def when_and_where(row: Event | ImportBlock):
+        return row.start_datetime, row.end_datetime, row.location
+
+    found = match(listings, own, exact)
+    edited = [row for row in own if row.is_edited and row not in found.values()]
+    left = [listing for listing in listings if listing not in found]
+    return found | match(left, edited, (*keys, when_and_where))
+
+
 def sync(
     db: Session,
     run: AgentRun | None,
@@ -253,11 +270,11 @@ def sync(
         name = run.agent_version if run else calendar_name(listed[0].calendar_source_id)
         sites = (*rank.better, rank.site, *rank.worse) if rank else ()
         blocks = ImportBlocks(db, name, sites)
-        # The keys of the others find any session of a course.
-        known = keys if rank or not run else (identity,)
         # One that is stored would take what is known of another date on its page.
         unstored = [listing for listing in listings if listing not in matched]
-        blocks.before = match([*unstored, *off], blocks.own, known)
+        # The keys of the others find any session of a course.
+        exact = keys if rank or not run else (identity,)
+        blocks.before = _find_before([*unstored, *off], blocks.own, exact, keys)
         news = [
             listing.event
             for listing in blocks.find_news(off)
