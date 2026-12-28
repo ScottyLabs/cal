@@ -5,21 +5,17 @@ import { change, changed } from "../../data/store";
 import { STEADY, useData } from "../../data/useData";
 import { useNow } from "../../hooks/useNow";
 import { fetchGuests, saveHere } from "../../utils/api/events";
-import { formatStart } from "../../utils/calendarUtils";
-import { onCampus } from "../../utils/clock";
-import type { EventPage, Guest, GuestList as Guests, Question } from "../../utils/types";
+import type { EventPage, Guest, GuestList as Guests } from "../../utils/types";
 import { endOf } from "../../utils/session";
 import { SearchInput } from "../ui/Field";
 import { MenuItem, MenuItems } from "../ui/Menu";
 import { Empty, LoadError, Skeleton } from "../ui/States";
 import { cameOf, isDoorOpen } from "./checkIn";
 import { countChoices, fileName, toCsv, toLines } from "./guests";
-import { quietLink } from "../ui/links";
 import { buttonClass } from "../ui/Button";
 import Icon from "../ui/Icon";
-import More from "../ui/More";
 import Part from "../ui/Part";
-import { Rows } from "../ui/Row";
+import GuestNames, { Said } from "./GuestNames";
 import MessageGuests from "./MessageGuests";
 import type { EventData } from "./useEvent";
 
@@ -60,91 +56,6 @@ function Marks({ taken, spots, waiting }: { taken: number; spots: number; waitin
         ),
       )}
     </div>
-  );
-}
-
-/** What was said to each question. With several, each says which one it is about. */
-function Said({ questions, answers }: { questions: Question[]; answers: (string | null)[] }) {
-  return questions.map(
-    ({ id, text }, i) =>
-      answers[i] && (
-        <p key={id} className="break-words text-muted">
-          {questions.length > 1 && <span className="text-faint">{text} </span>}
-          {answers[i]}
-        </p>
-      ),
-  );
-}
-
-/** At the end of a row: that they are here, since when, and the way back. Once check-in is over, only who came. */
-function Here({ guest: { name, here }, onCheck }: { guest: Guest; onCheck?: () => void }) {
-  const look = `${quietLink} col-start-2 row-start-1 gap-1`;
-  const time = here && formatStart(onCampus(here));
-  const mark = time ? (
-    <>
-      <Icon name="check" size={14} />
-      {time}
-    </>
-  ) : (
-    "Check in"
-  );
-  if (!onCheck) {
-    return (
-      time && (
-        <span className={`${look} pointer-events-none`}>
-          <span className="sr-only">Checked in at</span>
-          {mark}
-        </span>
-      )
-    );
-  }
-  return (
-    <button
-      type="button"
-      aria-pressed={!!here}
-      aria-label={time ? `${name}, checked in at ${time}` : `Check in ${name}`}
-      className={`${look} ${here ? "!text-ink" : ""}`}
-      onClick={onCheck}
-    >
-      {mark}
-    </button>
-  );
-}
-
-const SHOWN = 4;
-
-type NamesProps = Pick<Guests, "guests" | "questions"> & {
-  /** All of them, as of a search. */
-  isFound: boolean;
-  /** While people can be checked in. */
-  onCheck?: (guest: Guest) => void;
-};
-
-function Names({ guests, questions, isFound, onCheck }: NamesProps) {
-  const [isAllShown, setIsAll] = useState(false);
-  const isAll = isAllShown || isFound;
-  const shown = isAll ? guests : guests.slice(0, SHOWN);
-  return (
-    <>
-      <Rows>
-        {shown.map((guest) => (
-          <li key={guest.id} className="[&>p:last-child]:pb-2">
-            <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 pb-1 pt-[7px] last:pb-[7px] max-md:pt-2.5 max-md:last:pb-2.5">
-              <span className="min-w-0 truncate font-semibold">{guest.name}</span>
-              <a
-                href={`mailto:${guest.email}`}
-                className={`${quietLink} col-start-1 !block min-w-0 truncate`}
-              >
-                {guest.email}
-              </a>
-              <Here guest={guest} onCheck={onCheck && (() => onCheck(guest))} />
-            </div>
-            <Said questions={questions} answers={guest.answers} />
-          </li>
-        ))}
-      </Rows>
-      <More count={guests.length - shown.length} onClick={() => setIsAll(true)} />
-    </>
   );
 }
 
@@ -297,12 +208,12 @@ export default function GuestList({
         )}
         {shownComing.length > 0 && (
           <div className="mt-3">
-            <Names guests={shownComing} {...names} />
+            <GuestNames guests={shownComing} {...names} />
           </div>
         )}
         {shownInLine.length > 0 && (
           <Part title="Waitlist">
-            <Names guests={shownInLine} {...names} />
+            <GuestNames guests={shownInLine} {...names} />
           </Part>
         )}
         {wanted && shownComing.length + shownInLine.length === 0 && (
