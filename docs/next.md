@@ -106,7 +106,7 @@ In this order. 3 and 4 come before email because they decide what there is to sa
 - The host opens a screen with a code, from two hours before the event until two hours after it. Guests scan it with their camera and are checked in, because they are signed in with CMU anyway. Nobody scans tickets.
 - The key in the code is signed and not stored, and is good for about two minutes. A photo of it checks in nobody from their bed. Whoever scanned it in time has ten minutes to sign in or up.
 - Someone who did not sign up does it there, also after sign-ups closed. When it is full, a host decides, and checks people in by hand on the guest list.
-- `check_ins` has a row for each person and date, with the host who did it by hand. It moves with its date like an answer. Only the people who run the event see who came.
+- `check_ins` has a row for each person and date, with the host who did it by hand. A correction of the day keeps it, but not a move to a day still to come. Only the people who run the event see who came.
 
 **Not now:** approval of each guest, payment.
 

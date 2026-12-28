@@ -5,11 +5,11 @@ from datetime import datetime, timedelta, timezone
 
 from flask import current_app
 from itsdangerous import Signer
-from sqlalchemy import ColumnElement, and_, delete, select, true
+from sqlalchemy import ColumnElement, and_, delete, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
-from app.models.going import day_key, day_of, who_goes
+from app.models.going import day_of, who_goes
 from app.models.models import CheckIn, EventOccurrence
 from app.utils.auth import has_key
 
@@ -65,11 +65,7 @@ def scanned_key(shown: EventOccurrence, key) -> str | None:
 
 
 def _of(shown: EventOccurrence) -> ColumnElement[bool]:
-    """An event with one date can have moved since."""
-    day = day_key(shown)
-    return and_(
-        CheckIn.event_id == shown.event_id, CheckIn.day == day if day else true()
-    )
+    return and_(CheckIn.event_id == shown.event_id, CheckIn.day == _day(shown))
 
 
 def load_here(db: Session, shown: EventOccurrence) -> dict[int, datetime]:

@@ -126,12 +126,12 @@ def _follow_people(
         )
     ):
         every_time[event_id].add(user_id)
-    told = answers.keys() | every_time.keys()
+    here = defaultdict(list)
+    for row in db.query(CheckIn).filter(CheckIn.event_id.in_(ids)):
+        here[row.event_id].append(row)
+    told = answers.keys() | every_time.keys() | here.keys()
     if not told:
         return changes
-    here = defaultdict(list)
-    for row in db.query(CheckIn).filter(CheckIn.event_id.in_(told)):
-        here[row.event_id].append(row)
     before = defaultdict(list)
     stored = (
         db.query(EventOccurrence)
@@ -184,7 +184,8 @@ def _follow_people(
                 Cancellation.start_datetime.in_(again),
             ).delete(synchronize_session=False)
         if new:
-            _move_answers(db, event, old, new, pairs, answers[event.id], here[event.id])
+            _move_answers(db, event, old, new, pairs, answers[event.id])
+            _move_check_ins(db, zone, pairs, here[event.id], now)
     keep_pictures(db, changes.canceled)
     db.flush()
     return changes
@@ -268,10 +269,8 @@ def _move_answers(
     new: list[dict],
     pairs: _Pairs,
     answers: list[GoingDate],
-    here: list[CheckIn],
 ) -> None:
-    """Who goes to a date, or skips it, still does when it moves to another day, and when the event starts or stops to repeat. Who was there still was."""
-    rows = [*answers, *here]
+    """Who goes to a date, or skips it, still does when it moves to another day, and when the event starts or stops to repeat."""
     zone = event.event_timezone
     days = {
         day_of(date_.start_datetime, zone): day_of(row["start_datetime"], zone)
@@ -282,19 +281,19 @@ def _move_answers(
         # What was said about an event with one date is true on any day.
         if repeated:
             [day] = {day_of(row["start_datetime"], zone) for row in new}
-            _set_days(db, {r: day if days.get(r.day) == day else None for r in rows})
+            _set_days(db, {a: day if days.get(a.day) == day else None for a in answers})
         return
     if repeated:
         # An answer about a date that was canceled is there in case that comes back, but not for another one that moves there.
         moved = {new_day for day, new_day in days.items() if day != new_day}
         _set_days(
             db,
-            {r: days.get(r.day, None if r.day in moved else r.day) for r in rows},
+            {a: days.get(a.day, None if a.day in moved else a.day) for a in answers},
         )
         return
     day = next(iter(days.values()))
     said = {answer.user_id for answer in answers}
-    _set_days(db, dict.fromkeys(rows, day))
+    _set_days(db, dict.fromkeys(answers, day))
     for saved in db.query(UserSavedEvent).filter_by(event_id=event.id):
         if saved.user_id not in said:
             db.add(
@@ -308,6 +307,22 @@ def _move_answers(
                 )
             )
         db.delete(saved)
+
+
+def _move_check_ins(
+    db, zone: str, pairs: _Pairs, here: list[CheckIn], now: datetime
+) -> None:
+    """Who was there still was when a host corrects the day. But nobody was at a date that is still to come on another one."""
+    days = {}
+    for date_, row in (*pairs.move, *pairs.stay):
+        day, new_day = (
+            day_of(start, zone)
+            for start in (date_.start_datetime, row["start_datetime"])
+        )
+        is_coming = day != new_day and row["end_datetime"] > now
+        days[day] = None if is_coming else new_day
+    taken = set(days.values())
+    _set_days(db, {r: days.get(r.day, None if r.day in taken else r.day) for r in here})
 
 
 def _moved(old: set[date], new: set[date]) -> dict[date, date]:
