@@ -101,7 +101,14 @@ In this order. 3 and 4 come before email because they decide what there is to sa
 - `questions` are on `events`, each with an id, so that one keeps its answers when its text changes. `answers` are in the row that says that someone goes, `user_saved_events` for all dates and `going_dates` for one. So they move and split with the event, and are gone when the person leaves. Answers to a question that the host removes are deleted. The rules are in `models/questions.py`.
 - `is_listed` is checked wherever events are read: calendar, campus, search, host pages, the hallway screen, the front page. One helper, and a test that goes through every route.
 
-**Not now:** approval of each guest, checking people in at the door, payment.
+**At the door**
+
+- The host opens a screen with a code, from two hours before the event until two hours after it. Guests scan it with their camera and are checked in, because they are signed in with CMU anyway. Nobody scans tickets.
+- The key in the code is signed and not stored, and is good for about two minutes. A photo of it checks in nobody from their bed. Whoever scanned it in time has ten minutes to sign in or up.
+- Someone who did not sign up does it there, also after sign-ups closed. When it is full, a host decides, and checks people in by hand on the guest list.
+- `check_ins` has a row for each person and date, with the host who did it by hand. It moves with its date like an answer. Only the people who run the event see who came.
+
+**Not now:** approval of each guest, payment.
 
 ## 4. Changing one date, canceling
 
@@ -264,10 +271,6 @@ In the week of finals, the buildings of a semester, the hours in each, the clubs
 - **The `sl-cal` Google Group** (a member of the team): request it in Grouper, add `scottylabs-svc` to its owners, let anyone on the web post. Then a six-line change to governance, a confirmation email from Cloudflare, and sending works.
 - **The CMU Maps team**: is it fine to read all rooms once a week, and can public directions end at the door of a building? Then our list of doors can go.
 - **Devops**: how many emails a day we may send, and whether a weekly email people ask for is fine. The sending service is meant for transactional email.
-
-## What someone from Luma would miss
-
-- Checking people in at the door.
 
 ## Left out on purpose
 

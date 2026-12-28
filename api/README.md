@@ -22,6 +22,8 @@ Every query is a trip of about 20 ms, so load what a page needs with joins, once
 
 `app/utils/auth.py` has all of it. An event that is not listed is only there for people with the key in its link, see `can_open()`, so every link to an event is made by `event_path()` here and `linkIdOf()` in the web app. What others hear of can only be done so many times a day, see `app/models/limits.py`.
 
+Who scanned the code at the door of an event has a key that is signed and not stored, see `app/models/check_in.py`.
+
 ## Scraped data
 
 Classes, clubs and campus events are read every day, see the [scraper](scraper/README.md).

@@ -1,13 +1,21 @@
 import { type ReactNode, useState } from "react";
+import Link from "next/link";
 import { Menu, MenuButton } from "@headlessui/react";
 import { useToast } from "~/context/ToastContext";
-import { useData } from "../../data/useData";
-import { fetchGuests } from "../../utils/api/events";
-import { campusNow } from "../../utils/clock";
-import type { EventPage, GuestList as Guests, Question } from "../../utils/types";
+import { change, changed } from "../../data/store";
+import { STEADY, useData } from "../../data/useData";
+import { useOften } from "../../data/useOften";
+import { useNow } from "../../hooks/useNow";
+import { fetchGuests, saveHere } from "../../utils/api/events";
+import { formatStart } from "../../utils/calendarUtils";
+import { onCampus } from "../../utils/clock";
+import { doorPath } from "../../utils/open";
+import type { EventPage, Guest, GuestList as Guests, Question } from "../../utils/types";
 import { endOf } from "../../utils/session";
+import { SearchInput } from "../ui/Field";
 import { MenuItem, MenuItems } from "../ui/Menu";
-import { LoadError, Skeleton } from "../ui/States";
+import { Empty, LoadError, Skeleton } from "../ui/States";
+import { cameOf, isDoorOpen } from "./checkIn";
 import { countChoices, fileName, toCsv, toLines } from "./guests";
 import { quietLink } from "../ui/links";
 import { buttonClass } from "../ui/Button";
@@ -71,26 +79,78 @@ function Said({ questions, answers }: { questions: Question[]; answers: (string 
   );
 }
 
+/** At the end of a row: that they are here, since when, and the way back. Once check-in is over, only who came. */
+function Here({ guest: { name, here }, onCheck }: { guest: Guest; onCheck?: () => void }) {
+  const look = `${quietLink} col-start-2 row-start-1 gap-1`;
+  const time = here && formatStart(onCampus(here));
+  const mark = time ? (
+    <>
+      <Icon name="check" size={14} />
+      {time}
+    </>
+  ) : (
+    "Check in"
+  );
+  if (!onCheck) {
+    return (
+      time && (
+        <span className={`${look} pointer-events-none`}>
+          <span className="sr-only">Checked in at</span>
+          {mark}
+        </span>
+      )
+    );
+  }
+  return (
+    <button
+      type="button"
+      aria-pressed={!!here}
+      aria-label={time ? `${name}, checked in at ${time}` : `Check in ${name}`}
+      className={`${look} ${here ? "!text-ink" : ""}`}
+      onClick={onCheck}
+    >
+      {mark}
+    </button>
+  );
+}
+
 const SHOWN = 4;
 
-function Names({ guests, questions }: Pick<Guests, "guests" | "questions">) {
-  const [isAll, setIsAll] = useState(false);
+type NamesProps = Pick<Guests, "guests" | "questions"> & {
+  /** All of them, as of a search. */
+  isFound: boolean;
+  /** With who is here. */
+  withHere: boolean;
+  /** While people can be checked in. */
+  onCheck?: (guest: Guest) => void;
+};
+
+function Names({ guests, questions, isFound, withHere, onCheck }: NamesProps) {
+  const [isAllShown, setIsAll] = useState(false);
+  const isAll = isAllShown || isFound;
   const shown = isAll ? guests : guests.slice(0, SHOWN);
   return (
     <>
       <Rows>
-        {shown.map(({ name, email, answers }) => (
-          <li key={email} className="[&>p:last-child]:pb-2">
-            <div className="flex items-center justify-between gap-3">
-              <span className="min-w-0 truncate font-semibold">{name}</span>
+        {shown.map((guest) => (
+          <li key={guest.id} className="[&>p:last-child]:pb-2">
+            <div
+              className={
+                withHere
+                  ? "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 pb-1 pt-[7px] last:pb-[7px] max-md:pt-2.5 max-md:last:pb-2.5"
+                  : "flex items-center justify-between gap-3"
+              }
+            >
+              <span className="min-w-0 truncate font-semibold">{guest.name}</span>
               <a
-                href={`mailto:${email}`}
-                className={`${quietLink} !block min-w-0 truncate py-[7px] max-md:py-2.5`}
+                href={`mailto:${guest.email}`}
+                className={`${quietLink} !block min-w-0 truncate ${withHere ? "" : "py-[7px] max-md:py-2.5"}`}
               >
-                {email}
+                {guest.email}
               </a>
+              {withHere && <Here guest={guest} onCheck={onCheck && (() => onCheck(guest))} />}
             </div>
-            <Said questions={questions} answers={answers} />
+            <Said questions={questions} answers={guest.answers} />
           </li>
         ))}
       </Rows>
@@ -98,6 +158,11 @@ function Names({ guests, questions }: Pick<Guests, "guests" | "questions">) {
     </>
   );
 }
+
+/** From so many guests on there is a search. */
+const MANY = 20;
+/** In milliseconds, while others can check people in too. */
+const PAUSE = 8000;
 
 /** Who signed up for this date, for the people who hold it. */
 export default function GuestList({
@@ -112,7 +177,12 @@ export default function GuestList({
 }) {
   const toast = useToast();
   const { event_id: id, day } = session;
-  const { data, error, retry } = useData(`guests/${id}/${day}`, () => fetchGuests(id, day));
+  const key = `guests/${id}/${day}`;
+  const { data, error, retry } = useData(key, () => fetchGuests(id, day), STEADY);
+  const now = useNow();
+  const isOpen = isDoorOpen(session, now);
+  useOften(isOpen ? key : "", PAUSE);
+  const [term, setTerm] = useState("");
   if (error) {
     return (
       <>
@@ -136,11 +206,42 @@ export default function GuestList({
         coming.map(({ answers }) => answers[i] ?? null),
       ),
   );
-  const count = [
-    `${spots === null ? "" : `of ${spots} `}signed up`,
-    ...(inLine.length > 0 ? [`${inLine.length} on the waitlist`] : []),
-    ...(firstTime ? [`${firstTime} for the first time`] : []),
-  ].join(", ");
+  const { here, of } = cameOf(guests);
+  const isOver = endOf(session) < now;
+  const isAfter = isOver && here > 0;
+  const count = isAfter
+    ? [`of ${of} came`, ...(firstTime ? [`${firstTime} signed up for the first time`] : [])]
+    : [
+        `${spots === null ? "" : `of ${spots} `}signed up`,
+        ...(here > 0 ? [`${here} here`] : []),
+        ...(inLine.length > 0 ? [`${inLine.length} on the waitlist`] : []),
+        ...(firstTime ? [`${firstTime} for the first time`] : []),
+      ];
+
+  const wanted = term.trim().toLowerCase();
+  const find = (list: Guest[]) =>
+    list.filter(({ name, email }) => `${name} ${email}`.toLowerCase().includes(wanted));
+  const [shownComing, shownInLine] = [find(coming), find(inLine)];
+  const check = async (guest: Guest) => {
+    const at = guest.here ? null : new Date().toISOString();
+    change<Guests>(key, (list) => ({
+      ...list,
+      guests: list.guests.map((one) => (one.id === guest.id ? { ...one, here: at } : one)),
+    }));
+    try {
+      await saveHere(id, day, guest.id, !!at);
+    } catch (error) {
+      console.error("Failed to check in a guest", error);
+      toast({ message: `Couldn't save your change for ${guest.name}. Try again.` });
+    }
+    void changed("guests/", "door/");
+  };
+  const names = {
+    questions,
+    isFound: !!wanted,
+    withHere: isOpen || here > 0,
+    onCheck: isOpen ? (guest: Guest) => void check(guest) : undefined,
+  };
 
   const copy = async () => {
     try {
@@ -156,43 +257,67 @@ export default function GuestList({
     <>
       <section aria-label="Guest list" className="mt-7">
         <p className="flex items-baseline gap-2">
-          <span className="num text-40 leading-[34px] compressed">{coming.length}</span>
-          <span className="min-w-0 text-14 leading-[18px]">{count}</span>
+          <span className="num text-40 leading-[34px] compressed">
+            {isAfter ? here : coming.length}
+          </span>
+          <span className="min-w-0 text-14 leading-[18px]">{count.join(", ")}</span>
         </p>
-        {spots !== null && <Marks taken={coming.length} spots={spots} waiting={inLine.length} />}
-        {guests.length > 0 && (
-          <div className="mt-3.5 flex items-center">
-            {endOf(session) > campusNow() && (
-              <MessageGuests session={session} guests={guests} hasEmail={hasEmail} />
-            )}
-            <Menu>
-              <MenuButton
-                aria-label="Guest list options"
-                className={`${buttonClass({ variant: "faint", size: "icon" })} -mr-2 ml-auto`}
+        {spots !== null && !isAfter && (
+          <Marks taken={coming.length} spots={spots} waiting={inLine.length} />
+        )}
+        {(guests.length > 0 || isOpen) && (
+          <div className="mt-3.5 flex items-center gap-2">
+            {!isOver && <MessageGuests session={session} guests={guests} hasEmail={hasEmail} />}
+            {isOpen && (
+              <Link
+                href={doorPath({ id, key: session.key }, day)}
+                className={buttonClass({ variant: "outline" })}
               >
-                <Icon name="more" />
-              </MenuButton>
-              <MenuItems>
-                <MenuItem onClick={() => void copy()}>Copy list</MenuItem>
-                <MenuItem onClick={() => download(fileName(session), toCsv(guests, questions))}>
-                  Download list
-                </MenuItem>
-              </MenuItems>
-            </Menu>
+                Check-in
+              </Link>
+            )}
+            {guests.length > 0 && (
+              <Menu>
+                <MenuButton
+                  aria-label="Guest list options"
+                  className={`${buttonClass({ variant: "faint", size: "icon" })} -mr-2 ml-auto`}
+                >
+                  <Icon name="more" />
+                </MenuButton>
+                <MenuItems>
+                  <MenuItem onClick={() => void copy()}>Copy list</MenuItem>
+                  <MenuItem onClick={() => download(fileName(session), toCsv(guests, questions))}>
+                    Download list
+                  </MenuItem>
+                </MenuItems>
+              </Menu>
+            )}
           </div>
         )}
-        {coming.length > 0 && (
-          <div className="mt-3 space-y-2">
-            <div className="empty:hidden">
-              <Said questions={questions} answers={counts} />
-            </div>
-            <Names guests={coming} questions={questions} />
+        <div className="mt-3 empty:hidden">
+          <Said questions={questions} answers={counts} />
+        </div>
+        {guests.length >= MANY && (
+          <SearchInput
+            label="Search guests"
+            placeholder="Search guests"
+            className="mt-3"
+            value={term}
+            onChange={(e) => setTerm(e.target.value)}
+          />
+        )}
+        {shownComing.length > 0 && (
+          <div className="mt-3">
+            <Names guests={shownComing} {...names} />
           </div>
         )}
-        {inLine.length > 0 && (
+        {shownInLine.length > 0 && (
           <Part title="Waitlist">
-            <Names guests={inLine} questions={questions} />
+            <Names guests={shownInLine} {...names} />
           </Part>
+        )}
+        {wanted && shownComing.length + shownInLine.length === 0 && (
+          <Empty>{`No guests match "${term.trim()}"`}</Empty>
         )}
       </section>
       {children}

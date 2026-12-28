@@ -430,6 +430,8 @@ export interface EventPage {
     waiting: number | null;
     /** To the questions, once they signed up. */
     answers?: Answers | null;
+    /** When they were checked in at the door, while anyone can be. */
+    here?: string | null;
   } | null;
   can_edit: boolean;
 }
@@ -463,9 +465,38 @@ export interface GuestList {
   /** Whether they can answer a message of the host by email. */
   has_email: boolean;
   questions: Question[];
-  /** In the order they signed up. Those who wait for a spot come last. `answers` are in the order of the questions, null where they said nothing. */
-  guests: { name: string; email: string; waiting: boolean; answers: (string | null)[] }[];
+  /** In the order they signed up. Those who wait for a spot come last. */
+  guests: Guest[];
 }
+
+export type Guest = {
+  id: number;
+  name: string;
+  email: string;
+  waiting: boolean;
+  /** In the order of the questions, null where they said nothing. */
+  answers: (string | null)[];
+  /** When they were checked in at the door. */
+  here: string | null;
+};
+
+/** What the screen at the door of an event shows. */
+export type AtDoor = {
+  /** In the link of the code. Null while check-in is not open. */
+  key: string | null;
+  here: number;
+  signed_up: number;
+  /** Who just came, the latest first: "Amy B.". */
+  names: { name: string; at: string }[];
+};
+
+/** What became of scanning the code. */
+export type Scanned = {
+  here: string | null;
+  /** The key to sign in or up with, which is good for longer. */
+  door: string;
+  is_full: boolean;
+};
 
 export type CreateEventResponse = { event_id: number; key: string | null };
 

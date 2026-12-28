@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { forgetAll } from "../app/data/store";
 import { ApiError } from "../app/utils/api/api";
 import OpenPanel from "../app/components/frame/OpenPanel";
+import Door from "../app/components/event/Door";
 import EventView from "../app/components/event/EventView";
 import { EventRow } from "../app/events/Row";
 import { fetchSessions, saveAnswers, saveGoing } from "../app/utils/api/calendar";
@@ -13,7 +14,10 @@ import {
   fetchEvent,
   fetchEventPage,
   fetchGuests,
+  fetchDoor,
   messageGuests,
+  saveHere,
+  scanDoor,
 } from "../app/utils/api/events";
 import { fetchWalks } from "../app/utils/api/places";
 import { getOrgSummary } from "../app/utils/api/organizations";
@@ -706,10 +710,12 @@ describe("a sign-up", () => {
 describe("a guest list", () => {
   const guests = (count: number, waiting = 0) =>
     Array.from({ length: count + waiting }, (_, i) => ({
+      id: i + 1,
       name: `Guest ${i + 1}`,
       email: `guest${i + 1}@andrew.cmu.edu`,
       waiting: i >= count,
       answers: [],
+      here: null,
     }));
   const isHosted = (count: number, waiting = 0, changes: Partial<EventPage> = {}) => {
     isAbout({
@@ -1020,6 +1026,187 @@ describe("taking an event down", () => {
     expect(deleteEvent).toHaveBeenCalledWith(5, {
       dates: { from: "2027-02-06", only: false },
       message: "No food",
+    });
+  });
+});
+
+describe("at the door", () => {
+  const door = "KEY";
+  const isListed = (changes: Partial<EventPage> = {}) =>
+    isAbout({ guest_list: true, repeats: null, ...changes });
+  const scanned = async (day = "2027-02-06") => {
+    window.history.replaceState(null, "", `/events/5?day=${day}&door=${door}`);
+    await openPage(day);
+  };
+  const params = () => new URLSearchParams(window.location.search);
+
+  beforeEach(() => {
+    vi.setSystemTime(new Date(2027, 1, 6, 12, 30));
+    has({ ...games, guest_list: true, repeats: null });
+  });
+
+  it("checks me in when I scan the code, once", async () => {
+    isListed();
+    vi.mocked(scanDoor).mockResolvedValue({ here: at(6, 12), door: "LONGER", is_full: false });
+    await scanned();
+    expect(await screen.findByText("You're checked in")).toBeInTheDocument();
+    expect(vi.mocked(scanDoor).mock.calls).toEqual([
+      [
+        { id: 5, key: undefined },
+        { day: "2027-02-06", door },
+      ],
+    ]);
+    // A link that is copied from there does not have the key.
+    expect(params().has("door")).toBe(false);
+  });
+
+  it("lets someone sign up there, also after sign-ups closed", async () => {
+    isListed({ signup_closes: at(6, 9) });
+    vi.mocked(scanDoor).mockResolvedValue({ here: null, door: "LONGER", is_full: false });
+    await scanned();
+    fireEvent.click(await screen.findByRole("button", { name: "Sign up and check in" }));
+    await waitFor(() =>
+      expect(saved()).toEqual([
+        [{ event_id: 5, day: "2027-02-06", going: true, guest_list: true, door: "LONGER" }],
+      ]),
+    );
+  });
+
+  it("asks the questions of the host before that, with the same button", async () => {
+    const food = { id: "f", text: "Food?", choices: ["Vegan", "None"], required: true };
+    isListed({ questions: [food] });
+    vi.mocked(scanDoor).mockResolvedValue({ here: null, door: "LONGER", is_full: false });
+    await scanned();
+    fireEvent.click(await screen.findByRole("button", { name: "Sign up and check in" }));
+    const dialog = within(await screen.findByRole("dialog"));
+    fireEvent.click(dialog.getByRole("button", { name: "Vegan" }));
+    fireEvent.click(dialog.getByRole("button", { name: "Sign up and check in" }));
+    await waitFor(() =>
+      expect(saved()[0]![0]).toMatchObject({ door: "LONGER", answers: { f: "Vegan" } }),
+    );
+  });
+
+  it("keeps the longer key for someone who signs in first", async () => {
+    Object.assign(useAuth(), { isSignedIn: false });
+    isListed({ you: null });
+    vi.mocked(scanDoor).mockResolvedValue({ here: null, door: "LONGER", is_full: true });
+    await scanned();
+    expect(await screen.findByRole("button", { name: "Sign in to check in" })).toBeInTheDocument();
+    expect(params().get("door")).toBe("LONGER");
+    expect(screen.queryByText(/is full/)).not.toBeInTheDocument();
+    expect(scanDoor).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    [410, "2027-02-06", "This code has expired. Scan it again."],
+    [409, "2027-01-30", "This code was for Saturday, January 30, not for today."],
+    [undefined, "2027-02-06", "Couldn't check you in."],
+  ])("says why it did not work (%s)", async (status, day, text) => {
+    isListed();
+    vi.mocked(scanDoor).mockRejectedValue(new ApiError(status));
+    await scanned(day);
+    expect(await screen.findByText(text)).toBeInTheDocument();
+  });
+
+  it("sends whoever finds it full to a host", async () => {
+    isListed({ spots: 1, taken: 1 });
+    vi.mocked(scanDoor).mockResolvedValue({ here: null, door: "LONGER", is_full: true });
+    await scanned();
+    expect(
+      await screen.findByText("This event is full. Ask a host at the door."),
+    ).toBeInTheDocument();
+    expect(button("Join waitlist")).toBeInTheDocument();
+  });
+
+  describe("for its hosts", () => {
+    const guest = (id: number, changes = {}) => ({
+      id,
+      name: `Guest ${id}`,
+      email: `guest${id}@andrew.cmu.edu`,
+      waiting: false,
+      answers: [],
+      here: null,
+      ...changes,
+    });
+    const isHosted = (guests: ReturnType<typeof guest>[]) => {
+      has({ ...games, guest_list: true, repeats: null, hosting: true });
+      isListed({ first_time: 0, you: { ...page.you!, hosting: true } });
+      vi.mocked(fetchGuests).mockResolvedValue({
+        day: "2027-02-06",
+        has_email: true,
+        questions: [],
+        guests,
+      });
+    };
+
+    it("has a check for each guest, and a way to the screen", async () => {
+      isHosted([guest(1), guest(2, { here: at(6, 12) })]);
+      await openPanel();
+      expect(await screen.findByRole("link", { name: "Check-in" })).toHaveAttribute(
+        "href",
+        "/events/5/door?day=2027-02-06",
+      );
+      expect(screen.getByText("signed up, 1 here")).toBeInTheDocument();
+      click("Check in Guest 1");
+      expect(button("Guest 1, checked in at 12:30 PM")).toBeInTheDocument();
+      click("Guest 2, checked in at 12 PM");
+      expect(vi.mocked(saveHere).mock.calls).toEqual([
+        [5, "2027-02-06", 1, true],
+        [5, "2027-02-06", 2, false],
+      ]);
+    });
+
+    it("finds one of many", async () => {
+      isHosted(Array.from({ length: 20 }, (_, i) => guest(i + 1)));
+      await openPanel();
+      const search = await screen.findByRole("searchbox", { name: "Search guests" });
+      fireEvent.change(search, { target: { value: "guest 1" } });
+      expect(screen.getAllByRole("button", { name: /^Check in/ })).toHaveLength(11);
+    });
+
+    it("says who came once check-in is over, and nothing on other days", async () => {
+      vi.setSystemTime(new Date(2027, 1, 7, 12));
+      isHosted([guest(1), guest(2, { here: at(6, 12) }), guest(3, { waiting: true })]);
+      await openPanel();
+      expect((await screen.findByText("of 2 came")).parentElement).toHaveTextContent("1of 2 came");
+      expect(screen.queryByRole("button", { name: /check/i })).not.toBeInTheDocument();
+      expect(screen.queryByRole("link", { name: "Check-in" })).not.toBeInTheDocument();
+    });
+
+    const openDoor = () =>
+      render(
+        <Providers>
+          <Door id={5} day="2027-02-06" site="https://cmucal.com" />
+        </Providers>,
+      );
+
+    it("shows the code, who is here and who just came", async () => {
+      isHosted([]);
+      const names = [{ name: "Amy B.", at: at(6, 12) }];
+      vi.mocked(fetchDoor).mockResolvedValue({ key: door, here: 31, signed_up: 42, names });
+      openDoor();
+      expect(await screen.findByRole("img", { name: "QR code to check in" })).toBeInTheDocument();
+      expect(screen.getByText("31").parentElement).toHaveTextContent("31 of 42 signed up");
+      expect(screen.getByText("Amy B.")).toBeInTheDocument();
+      fireEvent.keyDown(document, { key: "Escape" });
+      expect(useRouter().push).toHaveBeenCalledWith("/events/5?day=2027-02-06");
+    });
+
+    it("has no code before the door is open, nor for someone else", async () => {
+      vi.setSystemTime(new Date(2027, 1, 5, 12));
+      isHosted([]);
+      vi.mocked(fetchDoor).mockResolvedValue({ key: null, here: 0, signed_up: 42, names: [] });
+      openDoor();
+      expect(
+        await screen.findByText("Check-in opens on Saturday, February 6, 11 AM"),
+      ).toBeInTheDocument();
+      cleanup();
+      forgetAll();
+      vi.mocked(fetchDoor).mockClear();
+      isListed();
+      openDoor();
+      expect(await screen.findByText("Only the hosts can check people in")).toBeInTheDocument();
+      expect(fetchDoor).not.toHaveBeenCalled();
     });
   });
 });

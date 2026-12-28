@@ -10,6 +10,13 @@ def name_of(user: User) -> str:
     return " ".join(names) or andrew_id_of(user)
 
 
+def short_name_of(user: User) -> str:
+    """ "Amy B.", for a screen that anyone can read."""
+    if not user.fname:
+        return andrew_id_of(user)
+    return f"{user.fname} {user.lname[0]}." if user.lname else user.fname
+
+
 def andrew_id_of(user: User) -> str:
     return user.andrew_id or user.email.split("@")[0]
 

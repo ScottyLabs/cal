@@ -6,6 +6,8 @@ import {
   ClassPage,
   EventPage,
   GuestList,
+  AtDoor,
+  Scanned,
   HostRequest,
 } from "../types";
 import { EventType } from "../../types/EventType";
@@ -24,6 +26,24 @@ export const fetchEventPage = ({ id, key }: { id: number; key?: string }, day?: 
 /** Who signed up, for the people who run the host. */
 export const fetchGuests = (eventId: number, day?: string) =>
   apiGet<GuestList>(`/events/${eventId}/guests`, { params: { day } });
+
+/** Says that a guest is there on that day, or that they are not after all. */
+export const saveHere = (eventId: number, day: string, guestId: number, isHere: boolean) =>
+  api.request({
+    method: isHere ? "PUT" : "DELETE",
+    url: `/events/${eventId}/guests/${guestId}/here`,
+    params: { day },
+  });
+
+/** For the screen at the door, for the people who run the host. */
+export const fetchDoor = (eventId: number, day: string) =>
+  apiGet<AtDoor>(`/events/${eventId}/door`, { params: { day } });
+
+/** The person scanned the code of that day at the door. `door`: its key. A 409 when check-in is not open on that day, a 410 when the code is too old. */
+export const scanDoor = async (
+  { id, key }: { id: number; key?: string | null },
+  code: { day: string; door: string },
+) => (await api.post<Scanned>(`/events/${id}/door`, code, { params: { key } })).data;
 
 /** Seven days from `start` (YYYY-MM-DD). */
 type CampusWeek = { start: string; events: ListedEvent[] };

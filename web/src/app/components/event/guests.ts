@@ -1,17 +1,21 @@
+import { formatStart } from "../../utils/calendarUtils";
+import { onCampus } from "../../utils/clock";
 import type { Session } from "../../utils/session";
 import type { GuestList, Question } from "../../utils/types";
 
 type Guests = GuestList["guests"];
 
 const hasWaitlist = (guests: Guests) => guests.some(({ waiting }) => waiting);
+const hasCheckIns = (guests: Guests) => guests.some(({ here }) => here);
 
-/** Name and email, once there is a waitlist, who is on it, and the answer to each question. */
+/** Name and email, once there is a waitlist, who is on it, the answer to each question, and once someone was checked in, when. */
 const rowsOf = (guests: Guests) =>
-  guests.map(({ name, email, waiting, answers }) => [
+  guests.map(({ name, email, waiting, answers, here }) => [
     name,
     email,
     ...(hasWaitlist(guests) ? [waiting ? "On the waitlist" : "Signed up"] : []),
     ...answers.map((answer) => (answer ?? "").replaceAll(/\s+/g, " ")),
+    ...(hasCheckIns(guests) ? [here ? formatStart(onCampus(here)) : ""] : []),
   ]);
 
 /** "Vegetarian 4, Vegan 1": how many chose each, in the order of the choices, and then what was one before. */
@@ -35,7 +39,8 @@ const cell = (text: string) => `"${text.replace(/^(?=[=+\-@\t\r])/, "'").replace
 
 export function toCsv(guests: Guests, questions: Question[]) {
   const status = hasWaitlist(guests) ? ["Status"] : [];
-  const head = ["Name", "Email", ...status, ...questions.map(({ text }) => text)];
+  const checkedIn = hasCheckIns(guests) ? ["Checked in"] : [];
+  const head = ["Name", "Email", ...status, ...questions.map(({ text }) => text), ...checkedIn];
   return [head, ...rowsOf(guests)].map((row) => row.map(cell).join(",")).join("\r\n");
 }
 

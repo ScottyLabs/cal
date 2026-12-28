@@ -1,0 +1,263 @@
+"""Checking people in at the door."""
+
+# ruff: noqa: F401, F811
+
+from datetime import datetime, timedelta
+
+import pytest
+
+from app.models import check_in
+from app.models.models import CheckIn, Email, User
+from app.utils.date import DEFAULT_TZ
+
+from ..conftest import ALICE, BOB, CAROL, SITE_ADMIN
+from .test_dates import change
+from .test_emails import folder, post, read
+from .test_hosting import WEEK, api, edit, go, host, hosted, page
+from .test_signups import A, B, C, sign_up, times
+
+# So that the door is open.
+START = datetime.now(DEFAULT_TZ).replace(microsecond=0) + timedelta(hours=1)
+TODAY = START.date()
+FOOD = {"id": "f", "text": "Food?", "choices": ["Vegan", "None"], "required": True}
+
+
+@pytest.fixture
+def event(hosted):
+    def create(**fields):
+        return hosted(**{"guest_list": True, "start": START, **fields})
+
+    return create
+
+
+@pytest.fixture
+def door(api):
+    def get(event_id, day=TODAY, user=BOB):
+        return api("GET", f"/events/{event_id}/door?day={day}", user)
+
+    return get
+
+
+@pytest.fixture
+def scan(api, door):
+    """With the code on the screen, or another key."""
+
+    def put(event_id, user, key=None, day=TODAY):
+        key = key or door(event_id).json["key"]
+        path = f"/events/{event_id}/door"
+        return api("POST", path, user, day=day.isoformat(), door=key)
+
+    return put
+
+
+@pytest.fixture
+def here(api):
+    """Who is there, by the number of the student, as the host sees it."""
+
+    def get(event_id, day=TODAY):
+        found = api("GET", f"/events/{event_id}/guests?day={day}", BOB).json["guests"]
+        return [int(guest["email"][7]) for guest in found if guest["here"]]
+
+    return get
+
+
+@pytest.fixture
+def later(monkeypatch):
+    """The key is read so many minutes from now."""
+
+    def wait(minutes):
+        now = check_in._minute()
+        monkeypatch.setattr(check_in, "_minute", lambda: now + minutes)
+
+    return wait
+
+
+# --- The code ---
+
+
+def test_whoever_scans_the_code_is_there(event, sign_up, scan, door, here, page, db):
+    event_id = event()
+    sign_up(event_id, A, B)
+    first = scan(event_id, A).json["here"]
+    assert first and scan(event_id, A).json["here"] == first
+    assert here(event_id) == [0]
+    assert page(event_id, user=A)["you"]["here"] == first
+    assert page(event_id, user=B)["you"]["here"] is None
+    screen = door(event_id).json
+    assert (screen["here"], screen["signed_up"]) == (1, 2)
+    # Anyone can read the screen.
+    assert [one["name"] for one in screen["names"]] == ["Test U."]
+    assert db.query(CheckIn).one().by_id is None
+
+
+@pytest.mark.parametrize("minutes, status", [(1, 200), (2, 410), (30, 410)])
+def test_a_photo_of_the_code_is_soon_worth_nothing(
+    event, sign_up, scan, door, later, here, minutes, status
+):
+    event_id = event()
+    sign_up(event_id, A)
+    key = door(event_id).json["key"]
+    later(minutes)
+    assert scan(event_id, A, key).status_code == status
+    assert here(event_id) == ([0] if status == 200 else [])
+
+
+def test_a_code_is_for_one_date_of_one_event(event, sign_up, scan, door):
+    event_id = event(weekly=True, start=START - WEEK)
+    other = event(title="Other")
+    sign_up(event_id, A, day=TODAY)
+    key = door(event_id).json["key"]
+    for wrong in (door(other).json["key"], key[:-2] + "xx", key + "x", "x", 5):
+        assert scan(event_id, A, wrong).status_code == 410
+    # The link from last week, and a day without one.
+    for day in (TODAY - WEEK, TODAY + timedelta(days=1)):
+        assert scan(event_id, A, key, day).status_code == 409
+    assert door(event_id, TODAY - WEEK).json["key"] is None
+
+
+def test_someone_has_time_to_sign_in_but_not_for_ever(
+    event, sign_up, scan, door, later
+):
+    event_id = event()
+    sign_up(event_id, A)
+    key = door(event_id).json["key"]
+    answer = scan(event_id, None, key).json
+    assert answer["here"] is None
+    later(8)
+    # Asking again does not make it last longer.
+    assert scan(event_id, None, answer["door"]).json["door"] == answer["door"]
+    assert scan(event_id, A, key).status_code == 410
+    assert scan(event_id, A, answer["door"]).json["here"]
+    later(2)
+    assert scan(event_id, None, answer["door"]).status_code == 410
+
+
+# --- Without a spot ---
+
+
+def test_who_did_not_sign_up_does_it_at_the_door(
+    event, scan, go, here, api, post, sign_up
+):
+    """Also after the last day to sign up, and without an email that says so."""
+    closes = (START - timedelta(hours=3)).isoformat()
+    event_id = event(spots=2, signup_closes=closes)
+    answer = scan(event_id, A).json
+    assert (answer["here"], answer["is_full"]) == (None, False)
+    signed = {"day": TODAY, "guest_list": True}
+    assert go(A, event_id, **signed).status_code == 409
+    assert go(A, event_id, **signed, door="x").status_code == 409
+    assert go(A, event_id, **signed, door=answer["door"]).status_code == 204
+    assert here(event_id) == [0]
+    assert post() == []
+
+
+def test_the_questions_come_before_the_door(event, sign_up, scan, go, here, edit, api):
+    """Whoever signs up there answers and is checked in at once. Who signed up before there were any is not asked."""
+    event_id = event()
+    sign_up(event_id, B)
+    assert edit(event_id, questions=[FOOD]).status_code == 200
+    assert scan(event_id, B).json["here"]
+
+    signed = {"guest_list": True, "door": scan(event_id, A).json["door"]}
+    assert go(A, event_id, TODAY, **signed).status_code == 409
+    assert here(event_id) == [1]
+    assert go(A, event_id, TODAY, **signed, answers={"f": "Vegan"}).status_code == 204
+    guests = api("GET", f"/events/{event_id}/guests", BOB).json["guests"]
+    assert [(g["answers"], bool(g["here"])) for g in guests] == [
+        ([None], True),
+        (["Vegan"], True),
+    ]
+
+
+def test_when_it_is_full_a_host_decides(event, sign_up, scan, go, here, api, door):
+    event_id = event(spots=1)
+    sign_up(event_id, A, B)
+    for user in (B, C):
+        answer = scan(event_id, user).json
+        assert (answer["here"], answer["is_full"]) == (None, True)
+    go(C, event_id, TODAY, guest_list=True, door=answer["door"])
+    assert here(event_id) == []
+
+    guests = api("GET", f"/events/{event_id}/guests", BOB).json["guests"]
+    waits = guests[1]["id"]
+    assert api("PUT", f"/events/{event_id}/guests/{waits}/here", BOB).status_code == 204
+    assert here(event_id) == [1]
+    screen = door(event_id).json
+    assert (screen["here"], screen["signed_up"]) == (1, 2)
+
+
+# --- By hand ---
+
+
+def test_only_the_hosts_check_in_others_and_see_who_came(
+    event, sign_up, api, door, here, world, db
+):
+    event_id = event(org_id=world["org1"], category_id=world["cat1"])
+    sign_up(event_id, A)
+    guest = api("GET", f"/events/{event_id}/guests", BOB).json["guests"][0]["id"]
+    path = f"/events/{event_id}/guests/{guest}/here"
+    for user in (A, ALICE, SITE_ADMIN):
+        assert door(event_id, user=user).status_code == 403
+        assert api("PUT", path, user).status_code == 403
+        assert api("DELETE", path, user).status_code == 403
+    assert here(event_id) == []
+    assert api("PUT", path, CAROL).status_code == 204
+    assert api("PUT", path, BOB).status_code == 204
+    assert db.query(CheckIn).one().by_id == world["carol"]
+    assert api("DELETE", path, BOB).status_code == 204
+    assert here(event_id) == []
+    # Not someone who did not sign up.
+    path = f"/events/{event_id}/guests/{world['alice']}/here"
+    assert api("PUT", path, BOB).status_code == 404
+
+
+def test_nobody_is_there_on_another_day(event, sign_up, api, door):
+    event_id = event(start=START + timedelta(days=1))
+    sign_up(event_id, A)
+    assert door(event_id).json["key"] is None
+    guest = api("GET", f"/events/{event_id}/guests", BOB).json["guests"][0]["id"]
+    path = f"/events/{event_id}/guests/{guest}/here"
+    assert api("PUT", path, BOB).status_code == 409
+
+
+# --- What becomes of it ---
+
+
+@pytest.mark.parametrize("only", [True, False])
+def test_who_was_there_stays_so_when_the_date_moves(
+    event, sign_up, scan, change, go, here, api, db, only
+):
+    """To another day, by itself or as a series of its own, together with what they answered."""
+    optional = {**FOOD, "required": False}
+    event_id = event(weekly=True, start=START - WEEK, questions=[optional])
+    before = TODAY - WEEK
+    sign_up(event_id, B)
+    go(A, event_id, TODAY, guest_list=True, answers={"f": "Vegan"})
+    student = db.query(User.id).filter_by(email=B["email"]).scalar()
+    db.add(CheckIn(event_id=event_id, day=before, user_id=student))
+    db.commit()
+    scan(event_id, A)
+    moved = START + timedelta(days=1)
+    now = change(event_id, TODAY, only, **times(moved)) or event_id
+    assert (now != event_id) == (not only)
+    assert here(now, moved.date()) == [0]
+    path = f"/events/{now}/guests?day={moved.date()}"
+    said = {g["email"]: g["answers"] for g in api("GET", path, BOB).json["guests"]}
+    assert said == {A["email"]: ["Vegan"], B["email"]: [None]}
+    assert here(now, (TODAY if only else moved.date()) + WEEK) == []
+    assert here(event_id, before) == [1]
+
+
+def test_it_goes_with_the_account_and_the_event(event, sign_up, scan, api, db):
+    event_id, other = event(), event(title="Other")
+    sign_up(event_id, A, B)
+    sign_up(other, B)
+    guests = api("GET", f"/events/{event_id}/guests", BOB).json["guests"]
+    api("PUT", f"/events/{event_id}/guests/{guests[1]['id']}/here", BOB)
+    scan(event_id, A)
+    scan(other, B)
+    assert db.query(CheckIn).count() == 3
+    assert api("DELETE", "/me", A).status_code == 204
+    assert {row.user_id for row in db.query(CheckIn)} == {guests[1]["id"]}
+    assert api("DELETE", f"/events/{event_id}", BOB).status_code == 204
+    assert [row.event_id for row in db.query(CheckIn)] == [other]
