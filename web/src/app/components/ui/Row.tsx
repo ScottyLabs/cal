@@ -69,7 +69,7 @@ export default function Row(props: Props) {
         </div>
       )}
       <div
-        className={`relative flex min-w-0 flex-1 gap-[11px] rounded ${isFlush ? "py-2.5" : `py-2 pl-2.5 ${end ? "" : "pr-2.5"}`} ${look}`}
+        className={`relative flex min-w-0 flex-1 gap-[11px] rounded max-md:min-h-10 ${isFlush ? "py-2.5" : `py-2 pl-2.5 ${end ? "" : "pr-2.5"}`} ${look}`}
         style={fill ? hostStyle(fill) : undefined}
       >
         {mark}
