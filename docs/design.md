@@ -205,7 +205,7 @@ Colors, sizes and corners are Tailwind classes. The config replaces the defaults
 - `calendar/DayNumber`: `DayNumber` alone, `DayOfWeek` with its weekday, `DateMark` for the `when` of a row.
 - `ui/Field`, `ui/Menu`, `ui/Switch`, `Modal`, `FormModal`: forms, menus and dialogs. On a phone a dialog comes up from the bottom.
 - `ui/States`: `Empty`, `LoadError`, `Skeleton`. `useToast()` is only for what the screen does not already show, such as an undo.
-- `ui/Part`: a part of a panel or page under its heading, with `ui/More` for the rest of a long list. `ui/Fact`: when, where or who, with its icon. `ui/OneOf`: one of a few, as words.
+- `ui/Part`: a part of a panel or page under its heading, with `ui/More` for the rest of a long list. `ui/Fact`: when, where or who, with its icon, and without one whether it fits. `ui/OneOf`: one of a few, as words.
 - `ui/PanelBody`: what a panel holds, with a `PanelFooter` that stays in sight.
 - `event/Poster`, `courses/CourseWeek`, `host/HostWeek`, `place/CampusMap`, `plan/FreeHours`: the five things we draw. A building on the map is lit in the color of what is in it.
 - `host/HostPosters`: what a course or club holds next, as posters, with the empty one for its people.

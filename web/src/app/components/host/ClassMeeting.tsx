@@ -131,7 +131,7 @@ export default function ClassMeeting({
         </Fact>
         <Fact icon="pin" title={<Place place={place} isDrawn={isOnMap(place)} />} />
         {!going && !isOver && (overlap || knowsWhenFree) && (
-          <Fact icon="calendar">
+          <Fact>
             {overlap ? (
               <span className="text-now">Overlaps {titleOf(overlap)}</span>
             ) : (

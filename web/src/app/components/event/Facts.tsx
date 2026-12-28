@@ -116,18 +116,18 @@ export default function Facts(props: Props) {
       </Fact>
       {page && <Coming page={page} session={session} />}
       {isHosting && (
-        <Fact icon="calendar">
+        <Fact>
           You're hosting
           {page && !isOwn && !isOver && <InWeek session={session} />}
         </Fact>
       )}
       {!isHosting && isFitLoading && (
-        <Fact icon="calendar">
+        <Fact>
           <Skeleton className="my-0.5 h-3.5 w-20" />
         </Fact>
       )}
       {!isHosting && fit && (
-        <Fact icon="calendar">
+        <Fact>
           <span
             className={fit.overlap ? "text-now" : ""}
             onMouseEnter={() => fit.overlap && point(fit.overlap)}
