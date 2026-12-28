@@ -73,13 +73,12 @@ export function dayName(date: Date, now: Date) {
   return date.toLocaleDateString("en-US", { weekday: "long" });
 }
 
-/** ["January", "2027"], and both months for a week that spans two. `end` is not included. */
+/** ["January", "2027"], and both months and years for a week that spans two. `end` is not included. */
 export function periodTitle(start: Date, end: Date): [string, string] {
   const last = addDays(end, -1);
-  const year = String(last.getFullYear());
+  const years = [...new Set([start.getFullYear(), last.getFullYear()])].join(" - ");
   const month = (date: Date, style: "long" | "short") =>
     date.toLocaleDateString("en-US", { month: style });
-  if (start.getMonth() === last.getMonth()) return [month(start, "long"), year];
-  const first = `${month(start, "short")}${start.getFullYear() < last.getFullYear() ? ` ${start.getFullYear()}` : ""}`;
-  return [`${first} - ${month(last, "short")}`, year];
+  if (start.getMonth() === last.getMonth()) return [month(start, "long"), years];
+  return [`${month(start, "short")} - ${month(last, "short")}`, years];
 }

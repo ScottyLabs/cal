@@ -20,15 +20,18 @@ import { inSpans, nextDay, sessionOf, SPAN } from "./upcoming";
 /** Two rows on a laptop, with the empty one. */
 const SHOWN = 9;
 
-/** For the people who host it: "40 of 40, 6 waiting" or "34 going". Nothing while nobody does. */
-function countOf({ people }: Series) {
+/** For the people who host it: "40 of 40 signed up, 6 on the waitlist" or "34 going". Nothing while nobody does. */
+function countOf({ people, guest_list }: Series) {
   if (!people) return;
   const { going, waiting, spots, is_listed } = people;
   const count = [
-    ...(spots === null ? (going > 0 ? [`${going} going`] : []) : [`${going} of ${spots}`]),
-    ...(waiting > 0 ? [`${waiting} waiting`] : []),
-    ...(is_listed ? [] : ["link only"]),
-  ].join(", ");
+    (going > 0 || spots !== null) &&
+      `${going} ${spots === null ? "" : `of ${spots} `}${guest_list ? "signed up" : "going"}`,
+    waiting > 0 && `${waiting} on the waitlist`,
+    !is_listed && "link only",
+  ]
+    .filter(Boolean)
+    .join(", ");
   return count.charAt(0).toUpperCase() + count.slice(1);
 }
 
@@ -87,7 +90,7 @@ function Span({ org, upcoming, isNext }: SpanProps) {
           >
             <div className="min-w-0 flex-1">
               {isFirst && fit}
-              {count && <p className={isFirst ? "" : "font-semibold text-ink"}>{count}</p>}
+              {count && <p className={isFirst && fit ? "" : "font-semibold text-ink"}>{count}</p>}
               {!isFirst && fit}
               {!(count || fit) && about}
             </div>

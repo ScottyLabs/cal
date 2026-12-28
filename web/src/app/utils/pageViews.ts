@@ -1,5 +1,5 @@
 /** An address without what says who looks at what: the link of a plan, the key of an event that is not listed, and what is open beside the page. */
-export const pageOnly = (address: string) =>
+const pageOnly = (address: string) =>
   address
     .replace(/[?#].*$/, "")
     .replace(/\/events\/find\/[^/]+/, "/events/find/*")

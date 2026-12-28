@@ -103,8 +103,7 @@ export const managePath = (host: { id: number; name: string }) =>
   `${pathOf(openHost(host))}?open=${toParam({ kind: "manage", id: host.id })}`;
 
 /** The page of one course, club or event, which anyone can read. */
-export const isHostOrEventPath = (pathname: string) =>
-  /^\/(courses|clubs|events)\/[^/]+/.test(pathname);
+const isHostOrEventPath = (pathname: string) => /^\/(courses|clubs|events)\/[^/]+/.test(pathname);
 
 /** Where one starts. */
 export const FIND_PATH = "/?open=find";

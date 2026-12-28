@@ -26,11 +26,16 @@ export type Question = {
   text: string;
   /** One of these, or null for any answer. */
   choices: string[] | null;
+  /** They can choose more than one. */
+  several?: boolean;
   required: boolean;
 };
 
+/** A list when they could choose several. */
+export type Said = string | string[];
+
 /** By the id of the question. */
-export type Answers = Record<string, string>;
+export type Answers = Record<string, Said>;
 
 export interface EventPayloadType {
   title: string;
@@ -123,6 +128,8 @@ export interface Series {
   poster: number | null;
   picture: string | null;
   repeats: "weekly" | "other" | null;
+  /** People sign up for it. */
+  guest_list: boolean;
   /** How many dates come after this one. */
   more_dates: number;
   /** The days it is on in most weeks. "13:00", or null when the time varies. */
@@ -476,7 +483,7 @@ export type Guest = {
   email: string;
   waiting: boolean;
   /** In the order of the questions, null where they said nothing. */
-  answers: (string | null)[];
+  answers: (Said | null)[];
   /** When they were checked in at the door. */
   here: string | null;
 };
@@ -494,8 +501,8 @@ export type AtDoor = {
 /** What became of scanning the code. */
 export type Scanned = {
   here: string | null;
-  /** The key to sign in or up with, which is good for longer. */
-  door: string;
+  /** The key to sign in or up with, which is good for longer. Null for someone who is here. */
+  door: string | null;
   is_full: boolean;
 };
 

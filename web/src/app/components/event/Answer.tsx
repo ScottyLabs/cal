@@ -199,10 +199,9 @@ export default function Answer({ event: { session, page }, door, isHere, childre
       )}
       {isSignUp && !isIn && (
         <p className="mt-2 text-faint">
-          {/* With questions, the dialog says it. */}
-          {!isAsked &&
-            `The hosts will see your ${questions.length > 0 ? "name, email and answers" : "name and email"}. `}
-          Other students only see how many people are going.
+          The hosts will see your{" "}
+          {questions.length > 0 ? "name, email and answers" : "name and email"}. Other students only
+          see how many people are going.
         </p>
       )}
       {isIn && isAsked && !deadline?.isPast && (

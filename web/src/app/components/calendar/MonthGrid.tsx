@@ -1,7 +1,7 @@
 import { useCalendar } from "~/context/CalendarContext";
 import { formatDay } from "../../utils/calendarUtils";
 import { dayKey } from "../../utils/days";
-import { keyOf, type Session, startOf } from "../../utils/session";
+import { keyOf, type Session } from "../../utils/session";
 import CampusTime from "../ui/CampusTime";
 import { DatesInMonth } from "./AcademicDates";
 import DayNumber, { weekday } from "./DayNumber";
@@ -11,16 +11,6 @@ import { SessionLine } from "./SessionBlock";
 
 /** Lines in a day. */
 const FITS = 4;
-
-/** By the day it starts, as dayKey. */
-export function byDay(sessions: Session[]) {
-  const days = new Map<string, Session[]>();
-  for (const session of sessions) {
-    const key = dayKey(startOf(session));
-    days.set(key, [...(days.get(key) ?? []), session]);
-  }
-  return days;
-}
 
 type Props = { days: Date[]; month: number; sessions: Session[]; onDay: (day: Date) => void };
 

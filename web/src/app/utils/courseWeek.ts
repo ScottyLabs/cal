@@ -1,6 +1,8 @@
 import dayjs from "dayjs";
 import { isOfficeHours } from "../components/calendar/names";
+import type { AcademicDate } from "./academicDates";
 import { formatMinutes, zoneName } from "./dateService";
+import { addDays, dayKey } from "./days";
 import { groupBy } from "./helpers";
 import { meet, merged, type Span } from "./lanes";
 import type { Open } from "./open";
@@ -138,6 +140,16 @@ export const busyIn = (timezone: string, sessions: Session[]): Busy[] =>
       ...timeIn(timezone, session.start, session.end),
       name: nameOf(session),
     }));
+
+/** "Mon", or "Mon Wed": the days of a week that would have classes, but the university has none. */
+export function daysOffWith({ slots }: CourseWeek, sunday: Date, dates: AcademicDate[]) {
+  const off = new Set(dates.filter(({ is_off }) => is_off).map(({ day }) => day));
+  return daysText(
+    WEEKDAYS.filter(
+      (day, i) => off.has(dayKey(addDays(sunday, i))) && slots.some((slot) => slot.day === day),
+    ),
+  );
+}
 
 /** Whether the person is in a section at a time of its week: as they chose, with what they changed for the one week of these sessions. */
 export function inWeek(sessions: Session[], chosen: string[], timezone: string) {

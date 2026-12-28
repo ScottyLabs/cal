@@ -77,7 +77,7 @@ export default function ClubWeek({ orgId, sunday, events, others }: Props) {
                     })}
                   >
                     <span className="week-title">{session.title}</span>
-                    {time.end - time.start > ROOM_FOR_HOURS && (
+                    {time.end - time.start > ROOM_FOR_HOURS && lanes === 1 && (
                       <span className="week-time">{hours}</span>
                     )}
                   </OpenLink>

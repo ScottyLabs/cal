@@ -68,7 +68,7 @@ function hostOf(draft: Draft, event?: EventType): Host | undefined {
 const LINES = {
   when: ["when"],
   where: ["location"],
-  who: ["spots", "closes", "questions", "link"],
+  who: ["spots", "closes", "link"],
   repeats: ["repeat"],
   about: ["description"],
 } satisfies Record<string, (keyof ReturnType<typeof check>)[]>;

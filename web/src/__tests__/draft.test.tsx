@@ -885,17 +885,22 @@ describe("who can come", () => {
     click("Sign up here");
     click("Add a question");
     type("Question 1", " Dietary needs? ");
-    click("Choices");
-    click("Publish");
-    expect(field("Add a choice")).toHaveAccessibleDescription("Add at least one choice.");
-
+    // Without choices people write what they want.
+    expect(screen.getByRole("button", { name: "Optional" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
     type("Add a choice", "Vegan");
     fireEvent.keyDown(field("Add a choice"), { key: "Enter" });
     type("Add a choice", "vegan");
     fireEvent.blur(field("Add a choice"));
     type("Add a choice", "None");
     fireEvent.blur(field("Add a choice"));
-    click("Required");
+    expect(screen.getByRole("button", { name: "One answer" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    click("Several answers");
     // One without a text is not saved.
     click("Add a question");
     expect(who()).toHaveTextContent(/^Sign-up required, 1 question$/);
@@ -906,7 +911,8 @@ describe("who can come", () => {
         id: expect.any(String) as string,
         text: "Dietary needs?",
         choices: ["Vegan", "None"],
-        required: true,
+        several: true,
+        required: false,
       },
     ]);
   });

@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { useAuth } from "~/context/AuthContext";
 import { useData } from "../../data/useData";
 import { useNow } from "../../hooks/useNow";
@@ -14,11 +14,11 @@ import { inksOf } from "./inks";
 import { sessionOf, useEventPage } from "./useEvent";
 import "~/styles/door.css";
 
-const NOW = { fresh: 3000, every: 3000, isPlain: true };
+const NOW = { fresh: 3000, every: 3000, isBrief: true };
 /** In milliseconds: how often it looks whether the event moved. */
 const LOOK = 15_000;
-/** After so long without an answer, the code is too old. */
-const TOO_LONG = 40_000;
+/** In milliseconds: after so long without an answer, the code is about to be too old. */
+const TOO_LONG = 15_000;
 
 type Props = {
   id: number;
@@ -39,8 +39,16 @@ export default function Door({ id, day: wantedDay, linkKey, site }: Props) {
   const canOpen = !!session?.guest_list && !!session.hosting;
   const day = session?.day ?? "";
   const key = canOpen ? `door/${session.event_id}/${day}` : "";
-  const { data, failingSince } = useData(key, () => fetchDoor(session!.event_id, day), NOW);
-  const isLost = !!failingSince && Date.now() - failingSince > TOO_LONG;
+  const load = async () => ({ ...(await fetchDoor(session!.event_id, day)), at: Date.now() });
+  const { data } = useData(key, load, NOW);
+  // The answer after which there was none for too long. It can also be that nothing says that it failed.
+  const [last, setLast] = useState<number>();
+  const at = data?.at ?? 0;
+  const isLost = last === at;
+  useEffect(() => {
+    const timer = setTimeout(() => setLast(at), TOO_LONG);
+    return () => clearTimeout(timer);
+  }, [at]);
 
   if (!session) {
     const isCanceled = !!found && "canceled" in found;
@@ -94,7 +102,7 @@ export default function Door({ id, day: wantedDay, linkKey, site }: Props) {
               ))}
             </ul>
             <p>
-              <b>{here}</b> <span>of {signedUp} signed up</span>
+              <b>{here}</b> <span>of {signedUp} here</span>
             </p>
             <div aria-hidden className="door-bar">
               <i style={{ width: `${(100 * here) / Math.max(1, signedUp)}%` }} />

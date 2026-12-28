@@ -1,5 +1,5 @@
 /** TartanConnect makes most logos in 100px, and has a larger one next to it. */
-export const largeLogo = (logo: string) => logo.replace("/s2_", "/s3_");
+const largeLogo = (logo: string) => logo.replace("/s2_", "/s3_");
 
 /** Where TartanConnect sends the browser for every logo. */
 export const LOGO_FILES = "https://static-prod-us-east-1.campusgroups.com";

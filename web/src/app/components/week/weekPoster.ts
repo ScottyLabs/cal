@@ -43,7 +43,7 @@ type Block = {
   lane: number;
   lanes: number;
 };
-export type Week = {
+type Week = {
   days: { name: string; blocks: Block[] }[];
   from: number;
   to: number;

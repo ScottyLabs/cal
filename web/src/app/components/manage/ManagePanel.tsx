@@ -2,8 +2,7 @@ import { useEffect } from "react";
 import { useAuth } from "~/context/AuthContext";
 import { useCalendar } from "~/context/CalendarContext";
 import { useOpen } from "../../hooks/useOpen";
-import { outdated } from "../../data/store";
-import { useData } from "../../data/useData";
+import { AT_TIMES, useData } from "../../data/useData";
 import { statusOf } from "../../utils/api/api";
 import { getCalendars } from "../../utils/api/linkedCalendars";
 import { getOrgSummary, getPeople, shortName } from "../../utils/api/organizations";
@@ -18,8 +17,6 @@ import Logo from "./Logo";
 import People from "./People";
 import Requests from "./Requests";
 
-const SYNC_POLL_MS = 5000;
-
 type Managed = { host: OrgSummary; people: AdminInOrg[]; links: CalendarSourceType[] };
 
 export type ManageProps = Managed & {
@@ -29,6 +26,13 @@ export type ManageProps = Managed & {
   canEdit: (categoryId: number) => boolean;
   /** Reads everything again, also what is on the page beside it. */
   onChange: () => void;
+};
+
+const isImporting = (data?: Managed | null) => data?.links.some(isSyncing) ?? false;
+/** Often while the events of a calendar are on their way. */
+const WHILE_IMPORTING = {
+  ...AT_TIMES,
+  every: (data: unknown) => (isImporting(data as Managed) ? 5000 : Infinity),
 };
 
 /** Null for someone who does not run it. */
@@ -51,17 +55,13 @@ export default function ManagePanel({ id }: { id: number }) {
   const { dbUser } = useAuth();
   const { refresh } = useCalendar();
   const { close } = useOpen();
-  const { data, error, retry } = useData(`manage/${id}`, () => load(id));
+  const { data, error, retry } = useData(`manage/${id}`, () => load(id), WHILE_IMPORTING);
 
-  const syncing = data?.links.some(isSyncing) ?? false;
+  const syncing = isImporting(data);
   useEffect(() => {
     if (!syncing) return;
-    const timer = setInterval(() => void outdated("manage/"), SYNC_POLL_MS);
-    return () => {
-      clearInterval(timer);
-      // Its events are there now.
-      refresh();
-    };
+    // Its events are there then.
+    return refresh;
   }, [syncing, refresh]);
 
   if (error) {

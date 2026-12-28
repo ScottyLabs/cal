@@ -18,7 +18,6 @@ import Arrived from "./Arrived";
 import { isDoorOpen } from "./checkIn";
 import EventMenu from "./EventMenu";
 import type { EventData } from "./useEvent";
-import { useScan } from "./useScan";
 import { useShare, useShareLink } from "./useShare";
 
 type Asked = { page: EventPage; asked: NonNullable<EventPage["asked"]> };
@@ -58,7 +57,7 @@ function NotHere({
   day,
   retry,
   isWaiting,
-}: Pick<ReturnType<typeof useScan>, "result" | "day" | "retry"> & { isWaiting: boolean }) {
+}: Pick<EventData["scan"], "result" | "day" | "retry"> & { isWaiting: boolean }) {
   if (result === "failed") {
     return (
       <div className="mt-2">
@@ -90,10 +89,9 @@ function NotHere({
 
 /** The one row of things to do with an event: the main one, Edit for who can, and the rest in a menu. For who holds it the main one is to share it, and to check people in while they arrive. An invite to co-host is answered first. */
 export default function Actions({ event, size }: { event: EventData; size: "panel" | "page" }) {
-  const { session, page, isHosting } = event;
+  const { session, page, isHosting, scan } = event;
   const { edit } = useDraft();
   const { label, share } = useShare(session);
-  const scan = useScan(event);
   const now = useNow();
   const [isSeen, setIsSeen] = useState(false);
   const isOver = endOf(session) < now;

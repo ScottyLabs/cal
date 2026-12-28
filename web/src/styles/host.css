@@ -274,7 +274,7 @@ a.week-block:hover,
   -webkit-box-orient: vertical;
   /* As many as are whole. */
   -webkit-line-clamp: var(--title-lines);
-  overflow-wrap: break-word;
+  overflow-wrap: anywhere;
   hyphens: auto;
   font-stretch: 72%;
   @apply flex-shrink-0 overflow-hidden whitespace-normal text-11 leading-[11px];

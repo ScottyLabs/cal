@@ -122,6 +122,7 @@ def _to_dict(
         "poster": poster_of(row.title, row.event.title, row.event.poster),
         "picture": picture_path(row.event_id, row.event.picture),
         "repeats": repeats.get(row.event_id),
+        "guest_list": row.event.guest_list,
         "more_dates": more_dates,
         "usual_days": days,
     }

@@ -86,7 +86,7 @@ In this order. 3 and 4 come before email because they decide what there is to sa
 
 - One line in the form, "Who can come", in place of a switch: just show up, sign up here, or sign up on another site.
 - Signing up here can have a number of spots and a last day. After the last spot there is a waitlist, and it moves up by itself.
-- A host can ask up to three questions, with any answer or choices. They are asked when someone signs up, and answers can be changed until sign-ups close.
+- A host can ask up to three questions, with any answer, one of a few choices, or several of them. They are asked when someone signs up, and answers can be changed until sign-ups close.
 - "Only people with the link" keeps an event off every list, and its link has a key that nobody can guess.
 - The host sees how full it is, drawn as one mark for each spot, and the names below with their answers.
 
@@ -104,7 +104,8 @@ In this order. 3 and 4 come before email because they decide what there is to sa
 **At the door**
 
 - The host opens a screen with a code, from two hours before the event until two hours after it. Guests scan it with their camera and are checked in, because they are signed in with CMU anyway. Nobody scans tickets.
-- The key in the code is signed and not stored, and is good for about two minutes. A photo of it checks in nobody from their bed. Whoever scanned it in time has ten minutes to sign in or up.
+- The key in the code is signed and not stored. There is another one every 10 seconds, and each is good for at most 30, so a photo of it is soon worth nothing. A friend at the door who sends one at once can still check someone in. Where that matters, a host checks people in by hand.
+- Whoever scanned it in time gets a key with ten minutes to sign in or up. It is only in the tab of their phone and never in the address, so a link they send on has none.
 - Someone who did not sign up does it there, also after sign-ups closed. When it is full, a host decides, and checks people in by hand on the guest list.
 - `check_ins` has a row for each person and date, with the host who did it by hand. A correction of the day keeps it, but not a move to a day still to come. Only the people who run the event see who came.
 
@@ -264,7 +265,7 @@ In the week of finals, the buildings of a semester, the hours in each, the clubs
 
 ## Later: columns that nothing uses
 
-The table `called_off`, which is `import_blocks` now. Also `events.event_type`, `calendar_sources.default_event_type`, `calendar_sources.updated_at`, `users.clerk_id`, `user_saved_events.google_event_id` and `user_saved_events.schedule_id`. One migration with `op.drop_column` for each, and before it a release without them in `models.py`, because the old version still reads them while a deploy runs.
+`events.event_type`, `calendar_sources.default_event_type`, `calendar_sources.updated_at`, `users.clerk_id`, `user_saved_events.google_event_id` and `user_saved_events.schedule_id` are only in the database, and not in `models.py` any more. One migration with `op.drop_column` for each removes them, together with what is in them. `alembic revision --autogenerate` suggests that until then.
 
 ## Waiting for people
 

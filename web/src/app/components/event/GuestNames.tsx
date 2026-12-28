@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { formatStart } from "../../utils/calendarUtils";
 import { onCampus } from "../../utils/clock";
 import type { Guest, GuestList, Question } from "../../utils/types";
@@ -6,20 +6,23 @@ import Icon from "../ui/Icon";
 import { quietLink } from "../ui/links";
 import More from "../ui/More";
 import { Rows } from "../ui/Row";
+import { picksOf } from "./guests";
 
-/** What was said to each question. With several, each says which one it is about. */
-export function Said({
-  questions,
-  answers,
-}: {
-  questions: Question[];
-  answers: (string | null)[];
-}) {
+/** Two questions can have the same answer, "Yes" or any text, so that it does not say which one it is about. */
+function canMix(questions: Question[]) {
+  const possible = questions.flatMap(({ choices }) => choices ?? [""]);
+  return new Set(possible).size < possible.length;
+}
+
+type SaidProps = { questions: Question[]; answers: ReactNode[]; withQuestions: boolean };
+
+/** What was said to each question. */
+export function Said({ questions, answers, withQuestions }: SaidProps) {
   return questions.map(
     ({ id, text }, i) =>
       answers[i] && (
         <p key={id} className="break-words text-muted">
-          {questions.length > 1 && <span className="text-faint">{text} </span>}
+          <span className={withQuestions ? "text-faint" : "sr-only"}>{text} </span>
           {answers[i]}
         </p>
       ),
@@ -74,6 +77,7 @@ type Props = Pick<GuestList, "guests" | "questions"> & {
 export default function GuestNames({ guests, questions, isFound, onCheck }: Props) {
   const [isAllShown, setIsAll] = useState(false);
   const isAll = isAllShown || isFound;
+  const withQuestions = canMix(questions);
   const shown = isAll ? guests : guests.slice(0, SHOWN);
   return (
     <>
@@ -90,7 +94,11 @@ export default function GuestNames({ guests, questions, isFound, onCheck }: Prop
               </a>
               <Here guest={guest} onCheck={onCheck && (() => onCheck(guest))} />
             </div>
-            <Said questions={questions} answers={guest.answers} />
+            <Said
+              questions={questions}
+              answers={guest.answers.map((said) => picksOf(said).join(", "))}
+              withQuestions={withQuestions}
+            />
           </li>
         ))}
       </Rows>

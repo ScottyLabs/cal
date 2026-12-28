@@ -19,7 +19,7 @@ export type Item = {
   end: number;
 };
 /** `left` and `width` are shares of the column that is free beside `lanes` brackets. */
-export type Block = Item & {
+type Block = Item & {
   left: number;
   width: number;
   lanes: number;

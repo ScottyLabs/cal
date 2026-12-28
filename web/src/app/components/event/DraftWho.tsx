@@ -215,7 +215,6 @@ export default function DraftWho({ draft, first, isNew, errors, line, onChange }
             />
             <DraftQuestions
               questions={questions}
-              error={errors.questions}
               onChange={(questions) => onChange({ questions })}
             />
             {!isNew && isAnyGone && <p>Answers to a question you remove are deleted.</p>}

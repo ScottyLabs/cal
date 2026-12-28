@@ -7,11 +7,11 @@ import * as client from "openid-client";
 
 import { type AuthConfig, callbackUrl } from "./config";
 
-export const SCOPE = "openid email profile";
+const SCOPE = "openid email profile";
 
 let configPromise: Promise<client.Configuration> | null = null;
 
-export function getOidcClient(config: AuthConfig): Promise<client.Configuration> {
+function getOidcClient(config: AuthConfig): Promise<client.Configuration> {
   configPromise ??= client
     .discovery(new URL(config.issuer), config.clientId, config.clientSecret, undefined, {
       // The stand-in login in `deno task dev` has no HTTPS.
@@ -33,7 +33,7 @@ export interface LoginTransaction {
 }
 
 /** The Ricochet envelope: where to land, plus a random value for CSRF. */
-export function relayState(config: AuthConfig): string {
+function relayState(config: AuthConfig): string {
   const envelope = {
     return_to: callbackUrl(config),
     csrf: randomBytes(24).toString("base64url"),

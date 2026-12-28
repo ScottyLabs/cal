@@ -16,8 +16,8 @@ MAX_CHOICES = 8
 MAX_CHOICE = 40
 MAX_ANSWER = 200
 
-# {id of a question: what someone said}
-Answers = dict[str, str]
+# {id of a question: what someone said}, a list where they could choose several
+Answers = dict[str, str | list[str]]
 
 
 def _is_text(value: Any, longest: int) -> bool:
@@ -33,6 +33,7 @@ def _is_question(question: Any) -> bool:
         and re.fullmatch(r"[\w-]{1,40}", id_) is not None
         and _is_text(question.get("text"), MAX_QUESTION)
         and isinstance(question.get("required", False), bool)
+        and isinstance(question.get("several", False), bool)
         and (
             choices is None
             or isinstance(choices, list)
@@ -44,7 +45,7 @@ def _is_question(question: Any) -> bool:
 
 
 def checked_questions(value: Any) -> list[dict] | None:
-    """As they are stored: [{"id", "text", "choices", "required"}]. Without `choices` people write what they want. The `id` is made by who asks, and stays when the text changes, so that the answers do too."""
+    """As they are stored: [{"id", "text", "choices", "several", "required"}]. Without `choices` people write what they want, and with `several` they can choose more than one. The `id` is made by who asks, and stays when the text changes, so that the answers do too."""
     if not isinstance(value, list) or len(value) > MAX_QUESTIONS:
         abort(400, f"questions must be a list of at most {MAX_QUESTIONS}")
     if not all(_is_question(question) for question in value):
@@ -57,10 +58,19 @@ def checked_questions(value: Any) -> list[dict] | None:
             "text": question["text"].strip(),
             "choices": question.get("choices")
             and [choice.strip() for choice in question["choices"]],
+            "several": bool(question.get("choices")) and question.get("several", False),
             "required": question.get("required", False),
         }
         for question in value
     ] or None
+
+
+def _picks(said: Any) -> list[str]:
+    """What someone said to one question, as a list."""
+    picks = said if isinstance(said, list) else [said or ""]
+    if not all(isinstance(pick, str) and len(pick) <= MAX_ANSWER for pick in picks):
+        abort(400, f"An answer must be text of at most {MAX_ANSWER} characters")
+    return list(dict.fromkeys(pick.strip() for pick in picks if pick.strip()))
 
 
 def checked_answers(event: Event, value: Any, before: Answers) -> Answers:
@@ -69,17 +79,17 @@ def checked_answers(event: Event, value: Any, before: Answers) -> Answers:
         abort(400, "answers must be an object")
     answers = {}
     for question in event.questions or []:
-        id_ = question["id"]
-        said = value.get(id_) or ""
-        if not isinstance(said, str) or len(said) > MAX_ANSWER:
-            abort(400, f"An answer must be text of at most {MAX_ANSWER} characters")
-        if said := said.strip():
-            answers[id_] = said
-        elif question["required"]:
+        id_, choices = question["id"], question["choices"]
+        several = question.get("several", False)
+        picks = _picks(value.get(id_))
+        if not picks and question["required"]:
             abort(409, "This event has questions that need an answer")
-        choices = question["choices"]
-        if said and choices and said not in choices and said != before.get(id_):
+        if len(picks) > 1 and not several:
+            abort(409, "This event has questions with one answer")
+        if choices and set(picks) - {*choices, *_picks(before.get(id_))}:
             abort(409, "This event has questions with other choices")
+        if picks:
+            answers[id_] = picks if several else picks[0]
     return answers
 
 

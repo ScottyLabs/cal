@@ -98,6 +98,7 @@ export const clubOf = (rest: Partial<OrgSummary> = {}): OrgSummary => ({
 let id = 100;
 export const series = (title: string, start: string, more: Partial<Series> = {}): Series => ({
   event_id: ++id,
+  guest_list: false,
   day: start.slice(0, 10),
   title,
   start_datetime: start,

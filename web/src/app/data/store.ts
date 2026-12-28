@@ -11,8 +11,8 @@ export type Source = {
   runs?: (keys: string[]) => string[][];
   /** In milliseconds: until then nobody asks again who comes back to it. */
   fresh: number;
-  /** In milliseconds: how often it is asked for while someone looks at it. */
-  every?: number;
+  /** In milliseconds: how often it is asked for while someone looks at it, which can depend on what is there. */
+  every?: number | ((data: unknown) => number);
   /** The answer is plain data, so one that says the same is not another, and nothing is drawn again for it. */
   isPlain?: boolean;
   /** Forgotten once it is not on the screen any more. */
@@ -62,6 +62,9 @@ function tell(entry: Entry) {
 }
 
 const isDue = ({ isOld, at, source }: Entry) => isOld || Date.now() - at > (source?.fresh ?? 0);
+
+const everyOf = ({ source, data }: Entry) =>
+  typeof source?.every === "function" ? source.every(data) : (source?.every ?? Infinity);
 
 const isSame = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
@@ -136,7 +139,7 @@ function startClocks() {
     void ask(inUse(({ source, failingSince }) => !!failingSince || !source?.isBrief));
   const timer = setInterval(() => {
     if (!isSeen()) return;
-    void ask(inUse(({ source, at }) => !!source?.every && Date.now() - at >= source.every));
+    void ask(inUse((entry) => Date.now() - entry.at >= everyOf(entry)));
   }, TICK);
   document.addEventListener("visibilitychange", onSeen);
   window.addEventListener("online", onOnline);

@@ -2,7 +2,7 @@ import { apiDelete, apiGet, apiPost } from "./api";
 import type { CalendarImport, CalendarPreview, CalendarSourceType } from "../types";
 
 /** Without a category, its events go into the first one of the host. */
-export type NewCalendar = { url: string; category_id?: number; reading?: string | null };
+type NewCalendar = { url: string; category_id?: number; reading?: string | null };
 
 export const getCalendars = (orgId: number) =>
   apiGet<CalendarSourceType[]>(`/organizations/${orgId}/calendars`);

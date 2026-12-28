@@ -103,6 +103,8 @@ export default function CalendarBar(props: Props) {
 /** The same on a phone, where the title is the way to the month and back. */
 export function PhoneBar(props: Props) {
   const { title, view, isToday, onView, onStep, onToday, onUpdates } = props;
+  // Beside the arrows there is no room for more.
+  const short: Props["title"] = [title[0].slice(0, 3), isToday ? title[1] : ""];
   return (
     <>
       <div className="flex h-14 flex-shrink-0 items-center gap-1 pl-[18px] pr-2 max-[359px]:gap-0 max-[359px]:pl-3.5 max-[359px]:pr-1">
@@ -113,7 +115,7 @@ export function PhoneBar(props: Props) {
             className="title block max-w-full truncate !leading-[44px] max-[359px]:text-20"
             onClick={() => onView(view === "month" ? "day" : "month")}
           >
-            <Title title={title} />
+            <Title title={view === "month" ? short : title} />
           </button>
         </h1>
         {!isToday && (

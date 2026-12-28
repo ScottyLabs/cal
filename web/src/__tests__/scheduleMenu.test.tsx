@@ -70,8 +70,8 @@ it("puts the schedule in another calendar app, until the link is turned off", as
   await choose("Fall 2026", "Add to another calendar");
 
   const feed = `${API_BASE_URL}/feeds/abc.ics`;
-  const google = await screen.findByRole("link", { name: "Google Calendar" });
-  expect(new URL(google.getAttribute("href")!).searchParams.get("cid")).toBe(
+  expect(await screen.findByRole("link", { name: "Apple Calendar" })).toHaveAttribute(
+    "href",
     feed.replace(/^https?:/, "webcal:"),
   );
   expect(post.mock.calls[0]?.[0]).toBe("/schedules/2/feed");

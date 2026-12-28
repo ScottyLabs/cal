@@ -184,8 +184,6 @@
 
                   env = {
                     NEXT_TELEMETRY_DISABLED = "1";
-                    # next.config.js validates src/env.js at build time, and the deployed values come from web/.env.production
-                    SKIP_ENV_VALIDATION = "1";
                   };
 
                   # the deploy host exports its own HOSTNAME, which the standalone server would bind to

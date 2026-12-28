@@ -4,6 +4,8 @@ import { fromKey } from "../../utils/days";
 import { openHost } from "../../utils/open";
 import { endOf, hasHours, onSameDay, startOf } from "../../utils/session";
 import type { CanceledPage, OrgSummary } from "../../utils/types";
+import { shortName } from "../../utils/api/organizations";
+import { ClubLogo } from "../host/HostMark";
 import OpenLink from "../OpenLink";
 import { buttonClass } from "../ui/Button";
 import Fact from "../ui/Fact";
@@ -11,6 +13,7 @@ import { quietLink } from "../ui/links";
 import { AlsoFrom } from "./Dates";
 import Poster from "./Poster";
 import PosterMark from "./PosterMark";
+import { timesOf } from "./times";
 import { titleSize } from "./titleSize";
 
 type Props = {
@@ -22,10 +25,15 @@ type Props = {
   back: ReactNode;
 };
 
-function Host({ canceled: { org, host } }: { canceled: CanceledPage }) {
-  if (!org) return <p className="mt-1.5 text-muted">{host}</p>;
+function Host({ canceled, isPage }: { canceled: CanceledPage; isPage?: boolean }) {
+  const { org, host } = canceled;
+  const style = isPage ? "mb-2.5 text-15 leading-[18px]" : "mt-1.5";
+  if (!org) return <p className={`text-muted ${style}`}>{host}</p>;
   return (
-    <OpenLink to={openHost(org)} className={`${quietLink} mt-1.5`}>
+    <OpenLink to={openHost(org)} className={`${quietLink} gap-[9px] ${style}`}>
+      {isPage && shortName(host) === host && (
+        <ClubLogo id={org.id} name={host} logo={org.logo} size={26} />
+      )}
       <span className="min-w-0 break-words">{host}</span>
     </OpenLink>
   );
@@ -35,6 +43,9 @@ function Host({ canceled: { org, host } }: { canceled: CanceledPage }) {
 export default function CanceledView({ canceled, host, size, back }: Props) {
   const { canceled: title, org, day, message, next, poster: number, picture } = canceled;
   const times = onSameDay(canceled);
+  const [longDay, hours] = timesOf(times);
+  // The large day is crossed out there, unless the title is in its place.
+  const isDaySaid = size === "page" && !picture;
   const poster = (
     <Poster
       event={{
@@ -57,7 +68,8 @@ export default function CanceledView({ canceled, host, size, back }: Props) {
       >
         <Fact icon="clock">
           <p className="font-semibold text-now">
-            This event was canceled. It was scheduled for {formatLongDay(fromKey(day))}.
+            This event was canceled.
+            {!isDaySaid && ` It was scheduled for ${formatLongDay(fromKey(day))}.`}
           </p>
           {message && <p className="mt-1 whitespace-pre-line text-ink">"{message}"</p>}
         </Fact>
@@ -99,10 +111,21 @@ export default function CanceledView({ canceled, host, size, back }: Props) {
           <div className="max-md:hidden">{back}</div>
         </div>
         <div className="max-w-[460px]">
+          <Host canceled={canceled} isPage />
           <h1 className="text-40 font-bold leading-[42px] tracking-tighter narrow [text-wrap:balance] max-xl:text-28 max-xl:leading-8">
-            <s>{title}</s>
+            {isDaySaid ? (
+              <>
+                <span className="sr-only">{title}, </span>
+                <s>
+                  {longDay}
+                  <br />
+                  {hours}
+                </s>
+              </>
+            ) : (
+              <s>{title}</s>
+            )}
           </h1>
-          <Host canceled={canceled} />
           {details}
         </div>
       </div>
