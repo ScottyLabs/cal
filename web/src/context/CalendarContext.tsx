@@ -39,7 +39,7 @@ import { SCHEDULE, useSchedule } from "./ScheduleContext";
 import { useToast } from "./ToastContext";
 
 /** A session to change, and how. Leave out `every` to change this date only. */
-export type Step = {
+type Step = {
   session: Session;
   going: boolean;
   every?: boolean;
@@ -124,7 +124,7 @@ function dayInAddress() {
 }
 
 /** Of the calendar in the store. */
-export const CALENDAR = "calendar/";
+const CALENDAR = "calendar/";
 const prefixOf = ({ isSignedIn, scheduleId, courseId }: Whose) =>
   `${CALENDAR}${isSignedIn ? `${scheduleId ?? ""}/${courseId ?? ""}` : "campus"}/`;
 

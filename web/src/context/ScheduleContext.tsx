@@ -42,7 +42,7 @@ type ScheduleContextType = Orgs & {
   unfollow: (orgId: number) => Promise<void>;
 };
 
-export const ScheduleContext = createContext<ScheduleContextType | null>(null);
+const ScheduleContext = createContext<ScheduleContextType | null>(null);
 
 /** Where the schedules are in the store. */
 export const SCHEDULE = "schedule/";

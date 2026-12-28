@@ -4,7 +4,7 @@ import type { ReactElement } from "react";
 import { ImageResponse } from "next/og";
 
 /** What chats show with a link. */
-export const LINK = { width: 1200, height: 630 };
+const LINK = { width: 1200, height: 630 };
 
 /** The same picture for everyone who has the link, for so many seconds. */
 export const shared = (seconds: number) => `public, max-age=${seconds}`;

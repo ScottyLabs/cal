@@ -242,7 +242,7 @@ def _at_door(event: Event, day: date | None, key) -> EventOccurrence | None:
 def put_going():
     """Applies {"schedule_id", "changes": [{"event_id", "key", "day", "going"}]} in order, all or nothing.
 
-    `key`: from the link of an event that is not listed. Without a `day`, or for an event that happens once, a change is about the whole event. Going to one with a guest list takes `"guest_list": true` in the change: the person was told that the host will see their name. When all spots are taken, they are on the waitlist. With the `door` of an answer to scan() they are there: they can also sign up after the last day for that, and whoever gets a spot is checked in. `answers` are those to the questions of the event, {id: text}. Whoever goes every time gave them already.
+    `key`: from the link of an event that is not listed. Without a `day`, or for an event that happens once, a change is about the whole event. Going to one with a guest list takes `"guest_list": true` in the change: the person was told that the host will see their name. When all spots are taken, they are on the waitlist. With the `door` of an answer to scan() they are there: they can also sign up after the last day for that, and whoever gets a spot is checked in. `answers` are those to the questions of the event, {id: text}, or a list of them where they can choose several. Whoever goes every time gave them already.
     """
     data = body()
     changes = short_list(data, "changes", dict, MAX_CHANGES)

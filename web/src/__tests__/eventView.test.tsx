@@ -650,6 +650,18 @@ describe("a sign-up", () => {
       );
     });
 
+    it("asks again when I gave several answers and the host wants one now", async () => {
+      has({ ...listed, going: true });
+      const you = { ...out, going: true, answers: { f: ["Vegan", "None"] } };
+      isAbout({ guest_list: true, repeats: null, questions, you });
+      await openPanel();
+      click("Edit answers");
+      expect(dialog().getByRole("button", { name: "Save" })).toBeDisabled();
+      press("None");
+      await act(async () => press("Save"));
+      expect(vi.mocked(saveAnswers).mock.lastCall![1]).toEqual({ f: "None" });
+    });
+
     it("does not ask again for one date of a series that I go to", async () => {
       has({ ...games, guest_list: true, every: true });
       const you = { ...out, every: true, answers: { f: "None" } };
@@ -1124,6 +1136,17 @@ describe("at the door", () => {
     );
   });
 
+  it("says so when someone signs up after the key was too old", async () => {
+    isListed();
+    vi.mocked(scanDoor).mockResolvedValueOnce({ here: null, door: "LONGER", is_full: false });
+    vi.mocked(scanDoor).mockRejectedValueOnce(new ApiError(410));
+    await scanned();
+    isListed({ you: { ...page.you!, going: true } });
+    fireEvent.click(await screen.findByRole("button", { name: "Sign up and check in" }));
+    expect(await screen.findByText("This code has expired. Scan it again.")).toBeInTheDocument();
+    expect(scanDoor).toHaveBeenCalledTimes(2);
+  });
+
   it("keeps the longer key for someone who signs in first, but not in a link they send on", async () => {
     Object.assign(useAuth(), { isSignedIn: false });
     isListed({ you: null });
@@ -1258,14 +1281,14 @@ describe("at the door", () => {
       expect(screen.getByText("This event was canceled.")).toBeInTheDocument();
     });
 
-    it("says that it is offline once the code is too old", async () => {
+    it("says that it is offline once the code is too old, also when nothing answers", async () => {
       vi.useFakeTimers({ now: new Date(2027, 1, 6, 12, 30) });
       isHosted([]);
       vi.mocked(fetchDoor).mockResolvedValue({ key: door, here: 0, signed_up: 1, names: [] });
       openDoor();
       await act(() => vi.advanceTimersByTimeAsync(5000));
-      vi.mocked(fetchDoor).mockRejectedValue(new ApiError(undefined));
-      await act(() => vi.advanceTimersByTimeAsync(6000));
+      vi.mocked(fetchDoor).mockReturnValue(new Promise(() => undefined));
+      await act(() => vi.advanceTimersByTimeAsync(9000));
       expect(screen.getByRole("img", { name: "QR code to check in" })).toBeInTheDocument();
       await act(() => vi.advanceTimersByTimeAsync(12_000));
       expect(screen.getByText(/^Couldn't connect/)).toBeInTheDocument();

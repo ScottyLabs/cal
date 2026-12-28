@@ -10,6 +10,7 @@ import { addDays, dayKey, fromKey, startOfWeek } from "../../utils/days";
 import { linkIdOf } from "../../utils/open";
 import { endOf, onSameDay, type Session } from "../../utils/session";
 import type { EventPage, OrgSummary } from "../../utils/types";
+import { useScan } from "./useScan";
 
 /** An event that moved to another day is shown there. */
 const loadPage = async (event: { id: number; key?: string }, day?: string) => {
@@ -76,6 +77,8 @@ export type EventData = {
   isHosting: boolean;
   /** Under their own name. */
   isOwn: boolean;
+  /** What became of the code at the door. */
+  scan: ReturnType<typeof useScan>;
 };
 
 /** One date of an event: at once from the calendar when it is there, and then with what only its page has. */
@@ -83,6 +86,7 @@ export function useEvent(id: number, day?: string, key?: string) {
   const { isSignedIn } = useAuth();
   const { selected } = useCalendar();
   const { data, page, error, retry } = useEventPage(id, day, key);
+  const scan = useScan({ id, key, day: day ?? page?.date.day }, page);
   const shownDay = page?.date.day ?? day;
   const week = shownDay && startOfWeek(fromKey(shownDay));
   const { sessions, loading, failed } = useSessions(
@@ -118,6 +122,7 @@ export function useEvent(id: number, day?: string, key?: string) {
     isHostLoading: !!hostId && !host && !hostError,
     isHosting: page ? !!page.you?.hosting : !!session.hosting,
     isOwn: !!page?.you?.hosting && page.host.kind === "person",
+    scan,
   };
   return {
     event,

@@ -1,7 +1,7 @@
 import { MAP } from "../../utils/campusMap";
 
 type Point = { x: number; y: number };
-export type Box = Point & { width: number; height: number };
+type Box = Point & { width: number; height: number };
 
 /** Its walls: a building can have several parts. */
 const partsOf = (code: string): Point[][] =>

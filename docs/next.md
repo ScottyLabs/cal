@@ -265,7 +265,7 @@ In the week of finals, the buildings of a semester, the hours in each, the clubs
 
 ## Later: columns that nothing uses
 
-`events.event_type`, `calendar_sources.default_event_type`, `calendar_sources.updated_at`, `users.clerk_id`, `user_saved_events.google_event_id` and `user_saved_events.schedule_id`. One migration with `op.drop_column` for each, and before it a release without them in `models.py`, because the old version still reads them while a deploy runs.
+`events.event_type`, `calendar_sources.default_event_type`, `calendar_sources.updated_at`, `users.clerk_id`, `user_saved_events.google_event_id` and `user_saved_events.schedule_id` are only in the database, and not in `models.py` any more. One migration with `op.drop_column` for each removes them, together with what is in them. `alembic revision --autogenerate` suggests that until then.
 
 ## Waiting for people
 

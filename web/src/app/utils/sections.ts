@@ -46,7 +46,7 @@ export const hasChoice = (terms: CourseTerm[]) =>
 export const isUndecided = ({ terms }: Course) => terms.some(({ needs }) => needs);
 
 /** What is left to choose: "lecture", or "section" while that is all of them. */
-export const missingKind = ({ needs, chosen }: Pick<CourseTerm, "needs" | "chosen">) =>
+const missingKind = ({ needs, chosen }: Pick<CourseTerm, "needs" | "chosen">) =>
   needs === "section" && chosen.some(isLecture) ? "recitation" : needs;
 
 /** "Choose your lecture", said wherever a course has its sections. */

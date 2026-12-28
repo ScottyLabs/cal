@@ -12,16 +12,6 @@ import { SessionLine } from "./SessionBlock";
 /** Lines in a day. */
 const FITS = 4;
 
-/** By the day it starts, as dayKey. */
-export function byDay(sessions: Session[]) {
-  const days = new Map<string, Session[]>();
-  for (const session of sessions) {
-    const key = dayKey(startOf(session));
-    days.set(key, [...(days.get(key) ?? []), session]);
-  }
-  return days;
-}
-
 type Props = { days: Date[]; month: number; sessions: Session[]; onDay: (day: Date) => void };
 
 /** Six weeks. What the person goes to comes first in a day; phones draw its hours in place of names. */

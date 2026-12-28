@@ -241,8 +241,6 @@ class User(Base):
     created_at: Mapped[datetime.datetime] = mapped_column(
         DateTime(True), server_default=text("now()")
     )
-    # Legacy Clerk user id. Still mapped so autogenerate does not drop the column, but nothing reads it any more: identity comes from oidc_sub.
-    clerk_id: Mapped[Optional[str]] = mapped_column(Text)
     # Keycloak `sub` claim, set on the user's first Keycloak login.
     oidc_sub: Mapped[Optional[str]] = mapped_column(Text)
     # Set at sign-in. `email` can be an alias like first.last@cmu.edu.
@@ -409,8 +407,6 @@ class CalendarSource(Base):
     fetch_interval_seconds: Mapped[int] = mapped_column(
         BigInteger, server_default=text("'21600'::bigint")
     )
-    # Nothing uses this column any more, see Later in docs/next.md.
-    default_event_type: Mapped[Optional[str]] = mapped_column(Text)
     last_fetched_at: Mapped[Optional[datetime.datetime]] = mapped_column(DateTime(True))
     last_sync_status: Mapped[Optional[str]] = mapped_column(Text)
     last_error: Mapped[Optional[str]] = mapped_column(Text)
@@ -418,9 +414,6 @@ class CalendarSource(Base):
     # Of a web page: the version of its text, and what the AI found in it.
     page: Mapped[Optional[dict]] = mapped_column(JSONB)
     created_at: Mapped[datetime.datetime] = mapped_column(
-        DateTime(True), server_default=text("now()")
-    )
-    updated_at: Mapped[datetime.datetime] = mapped_column(
         DateTime(True), server_default=text("now()")
     )
     created_by_user_id: Mapped[Optional[int]] = mapped_column(BigInteger)
@@ -478,9 +471,6 @@ class Schedule(Base):
         back_populates="schedule",
         cascade="all, delete-orphan",
         order_by="(ScheduleOrg.created_at, ScheduleOrg.org_id)",
-    )
-    user_saved_events: Mapped[List["UserSavedEvent"]] = relationship(
-        "UserSavedEvent", back_populates="schedule", cascade="all, delete-orphan"
     )
 
 
@@ -616,8 +606,6 @@ class Event(Base):
     missing_since: Mapped[Optional[datetime.datetime]] = mapped_column(DateTime(True))
     # Its link on another site that lists it too, which has it when this one drops it.
     also_at: Mapped[Optional[str]] = mapped_column(Text)
-    # Nothing uses this column any more, see Later in docs/next.md.
-    event_type: Mapped[Optional[str]] = mapped_column(Text)
     last_updated_at: Mapped[datetime.datetime] = mapped_column(
         DateTime(True), server_default=text("now()")
     )
@@ -1047,29 +1035,18 @@ class UserSavedEvent(Base):
             ondelete="CASCADE",
             name="user_saved_events_user_id_fkey",
         ),
-        ForeignKeyConstraint(
-            ["schedule_id"],
-            ["schedules.id"],
-            ondelete="CASCADE",
-            name="user_saved_events_schedule_id_fkey",
-        ),
         PrimaryKeyConstraint("user_id", "event_id", name="user_saved_events_pkey"),
     )
 
     user_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
     event_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
-    google_event_id: Mapped[Optional[str]] = mapped_column(Text)
     saved_at: Mapped[datetime.datetime] = mapped_column(
         DateTime(True), server_default=text("now()")
     )
-    schedule_id: Mapped[Optional[int]] = mapped_column(BigInteger)
     # To the questions of the host, for all dates. Only its people read them.
     answers: Mapped[Optional[dict]] = mapped_column(JSONB(none_as_null=True))
 
     event: Mapped["Event"] = relationship("Event", back_populates="user_saved_events")
-    schedule: Mapped[Optional["Schedule"]] = relationship(
-        "Schedule", back_populates="user_saved_events"
-    )
     user: Mapped["User"] = relationship("User", back_populates="user_saved_events")
 
 

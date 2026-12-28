@@ -79,7 +79,13 @@ type Props = {
 /** The questions of the host, before someone signs up or to change what they said. */
 export default function Questions(props: Props) {
   const { title, submit, questions, first, isEditing, onSubmit, onClose } = props;
-  const [said, setSaid] = useState(first);
+  // The host wants one answer now where they gave several, so they choose again.
+  const mayStay = ({ id, several }: Question) => several || picksOf(first[id]).length < 2;
+  const [said, setSaid] = useState<Answers>(() =>
+    Object.fromEntries(
+      questions.filter(mayStay).flatMap(({ id }) => (first[id] ? [[id, first[id]]] : [])),
+    ),
+  );
   const asked = isEditing ? questions.map((one) => withOwn(one, first[one.id])) : questions;
   const answers: Answers = {};
   for (const { id, choices, several } of asked) {

@@ -103,9 +103,7 @@ def test_one_time_event_as_the_web_sends_it(
     client, world, db, make_event, patch, shown
 ):
     event_id = make_event()
-    db.add(
-        UserSavedEvent(user_id=world["alice"], event_id=event_id, google_event_id="g-1")
-    )
+    db.add(UserSavedEvent(user_id=world["alice"], event_id=event_id))
     db.commit()
 
     # With things that are not for the person to change.

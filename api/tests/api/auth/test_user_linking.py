@@ -11,8 +11,8 @@ def _me(client, bearer, **claims):
     return client.get("/api/me", headers=bearer(**claims))
 
 
-def test_links_existing_clerk_user_by_email(client, db, bearer, user_factory):
-    old = user_factory(email="Dana@andrew.cmu.edu", clerk_id="user_2clerk", fname=None)
+def test_links_an_account_from_before_by_email(client, db, bearer, user_factory):
+    old = user_factory(email="Dana@andrew.cmu.edu", fname=None)
     db.commit()
 
     resp = _me(
@@ -24,7 +24,6 @@ def test_links_existing_clerk_user_by_email(client, db, bearer, user_factory):
     db.expire_all()
     row = db.get(User, old.id)
     assert row.oidc_sub == "kc-dana"
-    assert row.clerk_id == "user_2clerk"  # legacy data is kept
     assert row.fname == "Dana"
     assert db.query(User).count() == 1
 
@@ -46,8 +45,8 @@ def test_never_steals_a_row_linked_to_another_account(client, db, bearer, user_f
 def test_links_a_real_realm_token_with_an_unverified_cmu_email(
     client, db, bearer, user_factory, username
 ):
-    # The shape of an actual scottylabs-realm access token: CMU logins carry the LDAP address (often a first.last@cmu.edu alias), email_verified is false, and preferred_username is the bare Andrew ID. Every account is created by the CMU login (other providers are link-only) and users cannot edit username or email, so this must link the Clerk-era row.
-    row = user_factory(email="jdoe@andrew.cmu.edu", clerk_id="user_2clerk")
+    # The shape of an actual scottylabs-realm access token: CMU logins carry the LDAP address (often a first.last@cmu.edu alias), email_verified is false, and preferred_username is the bare Andrew ID. Every account is created by the CMU login (other providers are link-only) and users cannot edit username or email, so this must link the row from before.
+    row = user_factory(email="jdoe@andrew.cmu.edu")
     db.commit()
     resp = _me(
         client,

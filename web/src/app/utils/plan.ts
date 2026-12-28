@@ -31,7 +31,7 @@ const HOUR = 60;
 const MIDNIGHT = 24 * HOUR;
 const HALF = 30;
 const QUARTER = 15;
-export const MOST_DAYS = 14;
+const MOST_DAYS = 14;
 
 /** One hour, in the five days from tomorrow on. */
 export function newWhen(): PlanWhen {
@@ -158,7 +158,7 @@ export function blocksOn(day: string, people: Person[], { day_start, day_end }: 
   return blocks;
 }
 
-export type Best = Time & { missing: Person[] };
+type Best = Time & { missing: Person[] };
 
 const SHOWN = 4;
 /** Someone who asks about all hours of the day does not mean 3 AM. */

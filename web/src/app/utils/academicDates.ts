@@ -33,7 +33,7 @@ export function datesFor(courses: Course[], dates: AcademicDate[]) {
 }
 
 /** A date, or several in a row with one name. */
-export type Stretch = { name: string; from: number; to: number };
+type Stretch = { name: string; from: number; to: number };
 
 /** Where they are in these days, by index. */
 export function stretchesIn(days: Date[], dates: AcademicDate[]): Stretch[] {

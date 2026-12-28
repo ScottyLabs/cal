@@ -5,7 +5,7 @@ import { changed } from "../../data/store";
 import { statusOf } from "../../utils/api/api";
 import { scanDoor } from "../../utils/api/events";
 import { inTab } from "../../utils/kept";
-import type { EventData } from "./useEvent";
+import type { EventPage } from "../../utils/types";
 
 type Result = "here" | "spot" | "full" | "expired" | "closed" | "failed";
 const REFUSALS: Record<number, Result> = { 409: "closed", 410: "expired" };
@@ -16,23 +16,22 @@ function takeFromAddress() {
   window.history.replaceState(null, "", url);
 }
 
-/** Checks in someone who opened the page with the code at the door. `day`: the one in the code. `door`: the key to sign in or up with, for someone who is not on the list. Keys are only in the tab, also while they sign in, so that a link they send to someone else has none. */
-export function useScan({ session, page, isHosting }: EventData) {
+type Shown = { id: number; key?: string; day?: string };
+type Found = { from: string; result: Result; at?: string; isAgain?: boolean };
+
+/** Checks in someone who opened the page with the code at the door, also before the page is there, because the code is soon too old. `day`: the one in the code. `door`: the key to sign in or up with, for someone who is not on the list. Keys are only in the tab, also while they sign in, so that a link they send to someone else has none. */
+export function useScan({ id, key, day = "" }: Shown, page?: EventPage) {
   const { isSignedIn } = useAuth();
-  const params = useSearchParams();
-  const inAddress = params.get("door");
-  const day = params.get("day") ?? session.day;
+  const inAddress = useSearchParams().get("door");
   const [door, setDoor] = useState<string | null>(null);
-  const [found, setFound] = useState<{
-    from: string;
-    result: Result;
-    at?: string;
-    door?: string | null;
-  }>();
-  const hereAt = page?.you?.here;
-  const isAsked = !!door && !!page?.guest_list && !isHosting && !hereAt;
+  const [found, setFound] = useState<Found>();
+  const you = page?.you;
+  const hereAt = you?.here;
+  const isAsked = !!door && !!day && (!page || (page.guest_list && !you?.hosting && !hereAt));
   const isKnown = !!door && found?.from === door;
-  const { event_id: id, key } = session;
+  const result = found?.result;
+  // They signed up after the key was too old for that.
+  const isLate = result === "spot" && !!you?.going && !you.waiting && !hereAt && !found?.isAgain;
   const slot = `door/${id}/${day}`;
 
   useEffect(() => {
@@ -40,8 +39,7 @@ export function useScan({ session, page, isHosting }: EventData) {
       inTab.set(slot, inAddress);
       takeFromAddress();
     }
-    const kept = inAddress ?? inTab.get(slot);
-    if (kept) setDoor(kept);
+    setDoor(inAddress ?? inTab.get(slot));
   }, [inAddress, slot]);
 
   useEffect(() => {
@@ -51,16 +49,22 @@ export function useScan({ session, page, isHosting }: EventData) {
   }, [hereAt, slot]);
 
   useEffect(() => {
-    if (!isAsked || isKnown) return;
+    if (!isAsked || (isKnown && !isLate)) return;
     let isCurrent = true;
     scanDoor({ id, key }, { day, door }).then(
       (answer) => {
         if (!isCurrent) return;
-        const at = answer.here ?? undefined;
         const spot = answer.is_full ? "full" : "spot";
-        setFound({ from: door, door: answer.door, result: at ? "here" : spot, at });
+        const from = answer.door ?? door;
         if (answer.door) inTab.set(slot, answer.door);
-        if (at) void changed("event/", "guests/");
+        setDoor(from);
+        setFound({
+          from,
+          result: answer.here ? "here" : spot,
+          at: answer.here ?? undefined,
+          isAgain: isLate,
+        });
+        if (answer.here) void changed("event/", "guests/");
       },
       (error: unknown) => {
         console.error("Failed to check in", error);
@@ -74,9 +78,8 @@ export function useScan({ session, page, isHosting }: EventData) {
     return () => {
       isCurrent = false;
     };
-  }, [isAsked, isKnown, id, key, day, door, slot]);
+  }, [isAsked, isKnown, isLate, id, key, day, door, slot]);
 
-  const result = found?.result;
   // Once the page says it, only that counts, because a host can take it back.
   const since = hereAt ?? (isAsked ? found?.at : undefined);
   const canJoin = isAsked && isKnown && (result === "spot" || result === "full");
@@ -87,7 +90,7 @@ export function useScan({ session, page, isHosting }: EventData) {
     arrivedAt: found && since,
     day,
     result: isAsked && (isSignedIn || !canJoin) ? result : undefined,
-    door: (canJoin && found.door) || undefined,
+    door: canJoin ? door : undefined,
     retry: () => setFound(undefined),
   };
 }

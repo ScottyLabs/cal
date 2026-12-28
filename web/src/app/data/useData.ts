@@ -43,7 +43,6 @@ export function useKeys<T>(keys: string[], source: Source) {
   return {
     data: entries.map((entry) => entry?.data as T | undefined),
     problem: entries.find((entry) => entry?.problem)?.problem,
-    failingSince: entries.find((entry) => entry?.failingSince)?.failingSince,
     version,
     retry: again,
   };
@@ -81,8 +80,6 @@ type Resource<T> = {
   data?: T;
   error?: Problem;
   retry: () => void;
-  /** When it began, in milliseconds, for data that is only true for a while. */
-  failingSince?: number;
 };
 
 /** What is at `key`: at once if it is known, or else once it is there. Without a key nothing is asked. The same key always means the same `load`, but how often it is asked for can change. */
@@ -96,6 +93,6 @@ export function useData<T>(
     // oxlint-disable-next-line react-hooks/exhaustive-deps -- see above
     [key, options.every],
   );
-  const { data, problem, retry: again, failingSince } = useKeys<T>(key ? [key] : [], source);
-  return { data: data[0], error: problem, retry: again, failingSince };
+  const { data, problem, retry: again } = useKeys<T>(key ? [key] : [], source);
+  return { data: data[0], error: problem, retry: again };
 }

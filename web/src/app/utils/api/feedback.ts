@@ -1,6 +1,6 @@
 import { apiGet, apiPost } from "./api";
 
-export interface Feedback {
+interface Feedback {
   id: number;
   message: string;
   /** The page it was sent from, or the event it is about. */
