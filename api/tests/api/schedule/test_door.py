@@ -248,6 +248,19 @@ def test_who_was_there_stays_so_when_the_date_moves(
     assert here(event_id, before) == [1]
 
 
+def test_who_came_is_not_forgotten_when_they_leave_the_series(
+    event, sign_up, scan, go, here, door
+):
+    event_id = event(weekly=True, start=START - WEEK)
+    sign_up(event_id, A, B)
+    scan(event_id, A)
+    go(A, event_id, going=False)
+    assert here(event_id) == [0]
+    screen = door(event_id).json
+    assert (screen["here"], screen["signed_up"]) == (1, 2)
+    assert here(event_id, TODAY + WEEK) == []
+
+
 def test_it_goes_with_the_account_and_the_event(event, sign_up, scan, api, db):
     event_id, other = event(), event(title="Other")
     sign_up(event_id, A, B)

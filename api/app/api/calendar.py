@@ -18,6 +18,7 @@ from app.models.going import (
     how_events_repeat,
     load_going,
     repeats_by_title,
+    who_goes,
 )
 from app.models.hosts import Second, one_is, other_host
 from app.models.models import (
@@ -329,10 +330,10 @@ def put_answers():
     db = g.db
     # The event cannot be split meanwhile, or get other questions.
     event = db.get(Event, event_id, with_for_update={"read": True})
-    before = load_said(db, event, day, me().id).get(me().id) if event else None
-    if not event or not event.questions or before is None:
+    if not event or not event.questions or me().id not in who_goes(db, event, day):
         abort(404, "You haven't signed up for this event")
     _check_open(event, day)
+    before = load_said(db, event, day, me().id)[me().id]
     answers = checked_answers(event, data.get("answers"), before)
     save_said(db, event, day, me().id, answers)
     db.commit()
