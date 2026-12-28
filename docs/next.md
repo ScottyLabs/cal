@@ -263,10 +263,6 @@ Any event can be printed: its poster on a full page, with a QR code that leads t
 
 In the week of finals, the buildings of a semester, the hours in each, the clubs. **Everything it needs is kept already, so do not delete it:** the classes of past semesters with their dates, one schedule for each semester with its sections, answers to past events, and past events themselves (imports only delete what was still to come). Rooms of classes are kept from spring 2027 on.
 
-## Later: columns that nothing uses
-
-`events.event_type`, `calendar_sources.default_event_type`, `calendar_sources.updated_at`, `users.clerk_id`, `user_saved_events.google_event_id` and `user_saved_events.schedule_id` are only in the database, and not in `models.py` any more. One migration with `op.drop_column` for each removes them, together with what is in them. `alembic revision --autogenerate` suggests that until then.
-
 ## Waiting for people
 
 - **The `sl-cal` Google Group** (a member of the team): request it in Grouper, add `scottylabs-svc` to its owners, let anyone on the web post. Then a six-line change to governance, a confirmation email from Cloudflare, and sending works.
