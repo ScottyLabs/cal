@@ -3,7 +3,7 @@
 from collections import defaultdict
 from datetime import date, datetime, time, timedelta
 
-from sqlalchemy import func, select
+from sqlalchemy import ColumnElement, func, select
 from sqlalchemy.orm import Session, load_only
 
 from app.models.dates import DAY, dates_of
@@ -17,9 +17,9 @@ from app.models.models import (
 )
 from app.models.schedule_sections import (
     event_ids,
-    final_exams,
     group_sections,
     resolve_choices,
+    split_exams,
     untimed_sections,
 )
 from app.utils.date import DEFAULT_TZ
@@ -32,57 +32,50 @@ STEP = 5
 MIN_FOLLOWERS = 10
 
 
-def _followers(db: Session, org_id: int) -> dict[int, Schedule]:
-    """The newest schedule of each person who follows this host, by user id."""
-    newest = select(func.max(Schedule.id)).where(Schedule.semester.isnot(None))
-    schedules = db.scalars(
-        select(Schedule)
+# The newest schedule of each person.
+NEWEST = (
+    select(func.max(Schedule.id))
+    .where(Schedule.semester.isnot(None))
+    .group_by(Schedule.user_id)
+    .correlate(None)
+)
+
+
+def class_ids(db: Session, *which: ColumnElement[bool]) -> dict[int, set[int]]:
+    """The events of the class sections that are in these schedules, by user id. Without one that follows nothing."""
+    links = db.execute(
+        select(Schedule.user_id, ScheduleOrg.org_id, ScheduleOrg.sections)
         .join(ScheduleOrg, ScheduleOrg.schedule_id == Schedule.id)
-        .where(
-            ScheduleOrg.org_id == org_id,
-            Schedule.id.in_(newest.group_by(Schedule.user_id)),
+        .where(*which)
+    ).all()
+    columns = Event.org_id, Event.title, Event.semester, Event.location, Event.kind
+    events, exams = split_exams(
+        db.scalars(
+            select(Event)
+            .where(
+                Event.org_id.in_({link.org_id for link in links}),
+                Event.kind.in_(("class", "exam")),
+            )
+            .options(load_only(*columns))
+            .order_by(Event.start_datetime, Event.id)
         )
     )
-    return {schedule.user_id: schedule for schedule in schedules}
-
-
-def _class_ids(db: Session, schedules: dict[int, Schedule]) -> dict[int, set[int]]:
-    """The events of the class sections each person is in."""
-    links = db.execute(
-        select(ScheduleOrg.schedule_id, ScheduleOrg.org_id, ScheduleOrg.sections).where(
-            ScheduleOrg.schedule_id.in_([s.id for s in schedules.values()])
-        )
-    ).all()
-    events = defaultdict(list)
-    for event in db.scalars(
-        select(Event)
-        .where(
-            Event.org_id.in_({link.org_id for link in links}),
-            Event.kind == "class",
-        )
-        .options(load_only(Event.org_id, Event.title, Event.semester, Event.location))
-        .order_by(Event.start_datetime, Event.id)
-    ):
-        events[event.org_id].append(event)
     untimed = untimed_sections(db, events)
-    exams = final_exams(db, events)
     terms = {
         org_id: group_sections(of_org, untimed.get(org_id))
         for org_id, of_org in events.items()
     }
 
-    in_schedule = defaultdict(set)
+    found = defaultdict(set)
     for link in links:
         choices = resolve_choices(terms.get(link.org_id, {}), link.sections)
-        in_schedule[link.schedule_id] |= event_ids(choices, exams[link.org_id])
-    return {user_id: in_schedule[s.id] for user_id, s in schedules.items()}
+        found[link.user_id] |= event_ids(choices, exams[link.org_id])
+    return found
 
 
-def _going(db: Session, class_ids: dict[int, set[int]]) -> dict[int, Going]:
+def load_everyone(db: Session, classes: dict[int, set[int]]) -> dict[int, Going]:
     """As load_going, for many people at once."""
-    everyone = {
-        user_id: Going(set(ids), set(), {}) for user_id, ids in class_ids.items()
-    }
+    everyone = {user_id: Going(set(ids), set(), {}) for user_id, ids in classes.items()}
     for user_id, event_id in db.execute(
         select(EVERY_TIME.c.user_id, EVERY_TIME.c.event_id)
         .join(Event, Event.id == EVERY_TIME.c.event_id)
@@ -148,10 +141,12 @@ def _round(count: int) -> int:
 
 def free_times(db: Session, org_id: int, sunday: date, minutes: int) -> dict | None:
     """For seven days from `sunday`: how many followers are busy in each quarter of an hour, and how many are free for `minutes` from then on. None with too few followers."""
-    schedules = _followers(db, org_id)
-    if len(schedules) < MIN_FOLLOWERS:
+    follow = select(ScheduleOrg.schedule_id).where(ScheduleOrg.org_id == org_id)
+    is_theirs = Schedule.id.in_(follow.correlate(None))
+    followers = class_ids(db, Schedule.id.in_(NEWEST), is_theirs)
+    if len(followers) < MIN_FOLLOWERS:
         return None
-    everyone = _going(db, _class_ids(db, schedules))
+    everyone = load_everyone(db, followers)
 
     first = datetime.combine(sunday, time(), DEFAULT_TZ)
     last = datetime.combine(sunday + timedelta(days=DAYS), time(), DEFAULT_TZ)

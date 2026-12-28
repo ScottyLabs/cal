@@ -127,18 +127,6 @@ def exam_sections(title: str) -> list[str]:
     return names.split(", ") if names else []
 
 
-def final_exams(db, org_ids) -> dict[int, list[Event]]:
-    """{org id: the final exams of a course, soonest first}"""
-    exams = defaultdict(list)
-    for event in db.scalars(
-        select(Event)
-        .where(Event.org_id.in_(org_ids), Event.kind == "exam")
-        .order_by(Event.start_datetime, Event.id)
-    ):
-        exams[event.org_id].append(event)
-    return exams
-
-
 def split_exams(events: Iterable[Event]) -> tuple[Events, Events]:
     """The classes and the final exams, by org id."""
     classes, exams = defaultdict(list), defaultdict(list)
