@@ -1,16 +1,21 @@
 import { expect, test } from "vitest";
 import { countChoices, fileName, toCsv } from "../app/components/event/guests";
 import type { Session } from "../app/utils/session";
+import type { Guest } from "../app/utils/types";
+
+const eve: Guest = {
+  id: 1,
+  name: "Eve",
+  email: "eve@andrew.cmu.edu",
+  waiting: false,
+  answers: [],
+  here: null,
+};
 
 test("a name cannot run as a formula or break out of its cell", () => {
   const guests = [
-    {
-      name: '=HYPERLINK("https://x.test")',
-      email: "eve@andrew.cmu.edu",
-      waiting: false,
-      answers: [],
-    },
-    { name: "O'Neil, Sam", email: "sam@andrew.cmu.edu", waiting: false, answers: [] },
+    { ...eve, name: '=HYPERLINK("https://x.test")' },
+    { ...eve, name: "O'Neil, Sam", email: "sam@andrew.cmu.edu" },
   ];
   expect(toCsv(guests, []).split("\r\n")).toEqual([
     '"Name","Email"',
@@ -19,13 +24,17 @@ test("a name cannot run as a formula or break out of its cell", () => {
   ]);
 });
 
-test("who is on the waitlist is in a column of its own, once there is one", () => {
-  const eve = { name: "Eve", email: "eve@andrew.cmu.edu", waiting: false, answers: [] };
-  const sam = { name: "Sam", email: "sam@andrew.cmu.edu", waiting: true, answers: [] };
+test("who waits and who came are in columns of their own, once there is someone", () => {
+  const sam = { ...eve, name: "Sam", email: "sam@andrew.cmu.edu", waiting: true };
   expect(toCsv([eve, sam], []).split("\r\n")).toEqual([
     '"Name","Email","Status"',
     '"Eve","eve@andrew.cmu.edu","Signed up"',
     '"Sam","sam@andrew.cmu.edu","On the waitlist"',
+  ]);
+  expect(toCsv([{ ...eve, here: "2027-02-06T23:12:00Z" }, sam], []).split("\r\n")).toEqual([
+    '"Name","Email","Status","Checked in"',
+    '"Eve","eve@andrew.cmu.edu","Signed up","6:12 PM"',
+    '"Sam","sam@andrew.cmu.edu","On the waitlist",""',
   ]);
   expect(toCsv([], [])).toBe('"Name","Email"');
 });
@@ -34,15 +43,16 @@ test("each question has a column, and its choices are counted", () => {
   const food = { id: "f", text: "Food?", choices: ["Vegan", "None"], required: false };
   const note = { id: "n", text: "Note?", choices: null, required: false };
   const guests = ["None", "Meat", "None", null].map((answer, i) => ({
+    ...eve,
     name: `${i}`,
     email: "",
-    waiting: false,
+    here: i === 0 ? "2027-02-06T23:12:00Z" : null,
     answers: [answer, i === 0 ? "=1+1" : null],
   }));
   expect(toCsv(guests, [food, note]).split("\r\n").slice(0, 3)).toEqual([
-    '"Name","Email","Food?","Note?"',
-    `"0","","None","'=1+1"`,
-    '"1","","Meat",""',
+    '"Name","Email","Food?","Note?","Checked in"',
+    `"0","","None","'=1+1","6:12 PM"`,
+    '"1","","Meat","",""',
   ]);
   // "Meat" was a choice before.
   const answers = guests.map((guest) => guest.answers[0]!);

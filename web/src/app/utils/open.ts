@@ -94,6 +94,10 @@ export function pathOf(open: Open): string | undefined {
   return undefined;
 }
 
+/** The screen at its door on one day, where guests check in. */
+export const doorPath = (event: { id: number; key?: string | null }, day: string) =>
+  `/events/${linkIdOf(event)}/door?day=${day}`;
+
 /** The page of a course or club with what its people can change open beside it. */
 export const managePath = (host: { id: number; name: string }) =>
   `${pathOf(openHost(host))}?open=${toParam({ kind: "manage", id: host.id })}`;
@@ -114,7 +118,7 @@ export const isPersonalPath = (pathname: string) => /^\/($|(manager|week)\b)/.te
 
 /** Without the frame of the app around it. */
 export const isScreenPath = (pathname: string) =>
-  /^\/(screen|focus|events\/[^/]+\/print)$/.test(pathname);
+  /^\/(screen|focus|events\/[^/]+\/(print|door))$/.test(pathname);
 
 /** Whether a page takes all the room, with no panel beside it: those, what site admins have, and the poster of a week. */
 export const isWidePath = (pathname: string) =>

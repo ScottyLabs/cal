@@ -301,10 +301,12 @@ def test_only_the_people_who_run_the_host_see_who_signed_up(api, hosted, go, wor
         "questions": [],
         "guests": [
             {
+                "id": world["alice"],
                 "name": "alice",
                 "email": ALICE["email"],
                 "waiting": False,
                 "answers": [],
+                "here": None,
             }
         ],
     }
@@ -379,6 +381,7 @@ def test_going_to_every_meeting_with_a_title_signs_up_for_none(
         "waiting": None,
         "hosting": False,
         "answers": None,
+        "here": None,
     }
     assert edit(second, guest_list=True).status_code == 409
 
@@ -391,6 +394,7 @@ def test_going_to_every_meeting_with_a_title_signs_up_for_none(
         "waiting": None,
         "hosting": False,
         "answers": None,
+        "here": None,
     }
     assert page(listed)["repeats"] is None
     # Leaving that one is not leaving the others.
@@ -546,6 +550,7 @@ def test_days_are_those_of_pittsburgh(api, hosted, go, page):
             "waiting": None,
             "hosting": False,
             "answers": None,
+            "here": None,
         }
         found = api("GET", f"/events/{event_id}/guests?day={day}", BOB).json
         assert len(found["guests"]) == 1

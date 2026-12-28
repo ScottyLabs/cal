@@ -23,6 +23,7 @@ from app.models.event_page import signup_end
 from app.models.going import day_of
 from app.models.models import (
     Cancellation,
+    CheckIn,
     Event,
     EventHost,
     EventOccurrence,
@@ -87,7 +88,7 @@ def hand_over(
     since: datetime | None = None,
     kept: set[datetime] | None = None,
 ) -> None:
-    """Gives all that people have with an event to the one with the id `to`: who goes and since when, what they answered, what was canceled, what they hear of it, and links. With `since` only that of the dates from then on, without those in `kept`. Who goes every time then goes to both."""
+    """Gives all that people have with an event to the one with the id `to`: who goes and since when, what they answered, who was there, what was canceled, what they hear of it, and links. With `since` only that of the dates from then on, without those in `kept`. Who goes every time then goes to both."""
     zone, starts = event.event_timezone, kept or set()
     days = {day_of(start, zone) for start in starts}
 
@@ -97,10 +98,14 @@ def hand_over(
     moved: list[tuple[Any, Any]] = [
         (table, is_later(table.start_datetime)) for table in (Cancellation, Update)
     ]
-    of_day = true()
+
+    def of_day(table):
+        if not since:
+            return true()
+        return and_(table.day >= day_of(since, zone), table.day.not_in(days))
+
     if since:
         moved.append((EventOccurrence, is_later(EventOccurrence.start_datetime)))
-        of_day = and_(GoingDate.day >= day_of(since, zone), GoingDate.day.not_in(days))
     else:
         moved.append((Plan, true()))
     for table, which in moved:
@@ -109,7 +114,12 @@ def hand_over(
         )
     for table, columns, which in (
         (UserSavedEvent, ["saved_at", "answers"], true()),
-        (GoingDate, ["day", "going", "answered_at", "answers"], of_day),
+        (
+            GoingDate,
+            ["day", "going", "answered_at", "answers"],
+            of_day(GoingDate),
+        ),
+        (CheckIn, ["day", "at", "by_id"], of_day(CheckIn)),
     ):
         theirs = and_(table.event_id == event.id, which)
         own = [getattr(table, name) for name in ("user_id", *columns)]
@@ -121,7 +131,7 @@ def hand_over(
             )
             .on_conflict_do_nothing()
         )
-        if table is GoingDate or not since:
+        if table is not UserSavedEvent or not since:
             db.execute(
                 delete(table).where(theirs),
                 execution_options={"synchronize_session": False},

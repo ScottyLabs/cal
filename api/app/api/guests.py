@@ -6,6 +6,7 @@ from flask import Blueprint, abort, g, jsonify
 
 from app.api.events import find_shown
 from app.api.request import body, day_arg, message_of
+from app.models.check_in import load_here
 from app.models.event_page import find_date
 from app.models.going import day_of, who_goes
 from app.models.limits import count_message
@@ -22,7 +23,7 @@ guests_bp = Blueprint("guests", __name__)
 MAX_GUEST_MESSAGE = 2000
 
 
-def _find_guests(
+def find_guests(
     db, event_id: int, day: date | None, lock: bool = False
 ) -> tuple[EventOccurrence, list[int]]:
     """The date, and who signed up for it in the order they did. Only for the people who hold it, so not for site admins."""
@@ -42,14 +43,15 @@ def _find_guests(
 
 @guests_bp.get("/events/<int:event_id>/guests")
 def get_guests(event_id: int):
-    """Who signed up for the next date of an event, or for the one on `day` (YYYY-MM-DD), in the order they did. `waiting`: all spots were taken. `has_email`: whether they can answer a message by email, see write_to_guests. `answers`: in the order of the `questions`, null where someone said nothing."""
+    """Who signed up for the next date of an event, or for the one on `day` (YYYY-MM-DD), in the order they did. `waiting`: all spots were taken. `has_email`: whether they can answer a message by email, see write_to_guests. `answers`: in the order of the `questions`, null where someone said nothing. `here`: when they were checked in."""
     db = g.db
-    shown, in_line = _find_guests(db, event_id, day_arg("day"))
+    shown, in_line = find_guests(db, event_id, day_arg("day"))
     event = shown.event
     users = {user.id: user for user in db.query(User).filter(User.id.in_(in_line))}
     day = day_of(shown.start_datetime, event.event_timezone)
     questions = event.questions or []
     said = load_said(db, event, day) if questions else {}
+    here = load_here(db, shown)
     return jsonify(
         {
             "day": day.isoformat(),
@@ -57,10 +59,12 @@ def get_guests(event_id: int):
             "questions": questions,
             "guests": [
                 {
+                    "id": id_,
                     "name": name_of(users[id_]),
                     "email": users[id_].email,
                     "waiting": event.spots is not None and place >= event.spots,
                     "answers": [said.get(id_, {}).get(q["id"]) for q in questions],
+                    "here": here[id_].isoformat() if id_ in here else None,
                 }
                 for place, id_ in enumerate(in_line)
             ],
@@ -82,7 +86,7 @@ def write_to_guests(event_id: int):
     if not (day := parse_day(data.get("day"))):
         abort(400, "day must be a date")
     # One after the other, or two at once would both be the last one of the day.
-    shown, in_line = _find_guests(db, event_id, day, lock=True)
+    shown, in_line = find_guests(db, event_id, day, lock=True)
     event = shown.event
     count_message(db, event)
     to = in_line if data.get("waiting") else in_line[: event.spots]

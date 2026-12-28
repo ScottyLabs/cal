@@ -1,0 +1,12 @@
+/* Of a page that is a screen of its own. They are gone when nobody moves the mouse. */
+.controls {
+  @apply absolute bottom-3 left-3 z-10 flex gap-1.5 transition-opacity duration-300;
+}
+
+.controls.is-idle:not(:focus-within) {
+  @apply opacity-0;
+}
+
+.controls button {
+  @apply h-9 rounded-control bg-surface px-3.5 text-13 font-semibold text-ink;
+}

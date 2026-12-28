@@ -85,6 +85,7 @@ def create_app():
         from app.api.calendars import calendars_bp
         from app.api.campus import campus_bp
         from app.api.claims import claims_bp
+        from app.api.door import door_bp
         from app.api.emails import emails_bp
         from app.api.events import events_bp
         from app.api.feeds import feeds_bp
@@ -135,6 +136,7 @@ def create_app():
             calendars_bp,
             campus_bp,
             claims_bp,
+            door_bp,
             emails_bp,
             events_bp,
             feeds_bp,

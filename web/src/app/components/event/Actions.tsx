@@ -1,15 +1,19 @@
 import { useDraft } from "~/context/DraftContext";
 import { acceptHosting, removeHost } from "../../utils/api/events";
+import { formatLongDay } from "../../utils/calendarUtils";
 import { campusNow } from "../../utils/clock";
+import { dayKey, fromKey } from "../../utils/days";
 import { openHost, pathOf } from "../../utils/open";
 import { endOf } from "../../utils/session";
 import type { EventPage } from "../../utils/types";
 import Button from "../ui/Button";
 import { quietLink } from "../ui/links";
+import { LoadError, Skeleton } from "../ui/States";
 import YesOrNo from "../YesOrNo";
 import Answer, { MAIN } from "./Answer";
 import EventMenu from "./EventMenu";
 import type { EventData } from "./useEvent";
+import { useScan } from "./useScan";
 import { useShare, useShareLink } from "./useShare";
 
 type Asked = { page: EventPage; asked: NonNullable<EventPage["asked"]> };
@@ -43,15 +47,47 @@ function Unmanaged({ asked }: Pick<Asked, "asked">) {
   );
 }
 
+/** What to say to someone who scanned the code at the door and is not checked in. */
+function NotHere({
+  result,
+  day,
+  retry,
+}: Pick<ReturnType<typeof useScan>, "result" | "day" | "retry">) {
+  if (result === "failed") {
+    return (
+      <div className="mt-2">
+        <LoadError onRetry={retry}>Couldn't check you in.</LoadError>
+      </div>
+    );
+  }
+  let text;
+  if (result === "expired") text = "This code has expired. Scan it again.";
+  if (result === "full") text = "This event is full. Ask a host at the door.";
+  if (result === "closed") {
+    const isToday = day === dayKey(campusNow());
+    text = isToday
+      ? "Check-in is closed."
+      : `This code was for ${formatLongDay(fromKey(day))}, not for today.`;
+  }
+  return (
+    text && (
+      <p role="alert" className="mt-4 text-14 font-semibold">
+        {text}
+      </p>
+    )
+  );
+}
+
 /** The one row of things to do with an event: the main one, Edit for who can, and the rest in a menu. An invite to co-host is answered first. */
 export default function Actions({ event, size }: { event: EventData; size: "panel" | "page" }) {
   const { session, page, isHosting } = event;
   const { edit } = useDraft();
   const { label, share } = useShare(session);
+  const scan = useScan(event);
   const isOver = endOf(session) < campusNow();
   const asked = page?.asked;
   const isInvited = !!asked?.can_answer;
-  const isForSharing = isHosting || isOver;
+  const isForSharing = isHosting || (isOver && !scan.door && !scan.isHere);
   const canEdit = isHosting || !!page?.can_edit;
   // "Go every week" takes its room. Only site admins see both.
   const withEdit = canEdit && (isForSharing || isInvited || !session.repeats);
@@ -92,8 +128,12 @@ export default function Actions({ event, size }: { event: EventData; size: "pane
       </section>
     );
   }
+  if (scan.isAsking) {
+    return <Skeleton className="arrives mt-[18px] h-[42px] max-md:h-12" />;
+  }
   return (
     <>
+      <NotHere {...scan} />
       {asked?.is_managed && <p className="mt-4 text-muted">Waiting for {asked.name} to accept</p>}
       {asked && !asked.is_managed && <Unmanaged asked={asked} />}
       {isForSharing ? (
@@ -109,7 +149,9 @@ export default function Actions({ event, size }: { event: EventData; size: "pane
           {rest}
         </div>
       ) : (
-        <Answer event={event}>{rest}</Answer>
+        <Answer event={event} door={scan.door} isHere={scan.isHere}>
+          {rest}
+        </Answer>
       )}
     </>
   );

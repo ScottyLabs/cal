@@ -28,12 +28,16 @@ const EVERY = {
 
 type Props = {
   event: EventData;
+  /** From the code at the door: whoever signs up with it is checked in too, also after sign-ups closed. */
+  door?: string;
+  /** They were checked in, which nobody takes back here. */
+  isHere: boolean;
   /** What else is in the row. */
   children: ReactNode;
 };
 
 /** Going to this date, or to all of them. Where people sign up, what the host will see is said first, and what the host asks is answered. */
-export default function Answer({ event: { session, page }, children }: Props) {
+export default function Answer({ event: { session, page }, door, isHere, children }: Props) {
   const { go } = useCalendar();
   const { isSignedIn } = useAuth();
   const color = useHostColor()(belongsTo(session));
@@ -44,12 +48,12 @@ export default function Answer({ event: { session, page }, children }: Props) {
   // What was just said, until the page has it.
   const [sent, setSent] = useState<{ to: string; answers: Answers }>();
   const { going, waiting, every, repeats, guest_list: isSignUp } = session;
-  const isIn = saidYes(session);
+  const isIn = isHere || saidYes(session);
   const spots = page && spotsOf(page, session);
   const deadline = page && deadlineOf(page);
   const link = page?.signup_url;
 
-  if (isSignUp && deadline?.isPast && !isIn) {
+  if (isSignUp && deadline?.isPast && !isIn && !door) {
     return (
       <div className="mt-[18px] flex items-center gap-2">
         <p className="flex-1 text-14 font-semibold">
@@ -60,14 +64,17 @@ export default function Answer({ event: { session, page }, children }: Props) {
     );
   }
 
-  const told = isSignUp && ({ guest_list: true, isFull: spots?.isFull } as const);
+  const told = isSignUp && ({ guest_list: true, isFull: spots?.isFull, door } as const);
   const place = page?.you?.waiting ?? spots?.waiting;
   let ask = "Go";
   const isFull = isSignUp && !!spots?.isFull;
-  if (isSignUp) ask = isFull ? "Join waitlist" : "Sign up";
+  if (isSignUp) ask = door ? "Sign up and check in" : "Sign up";
+  if (isFull) ask = "Join waitlist";
   let label = ask;
   // "Sign in to sign up" is a riddle.
   if (!isSignedIn) label = `Sign in to ${isFull ? "join the waitlist" : "attend"}`;
+  // They may be on the list.
+  if (!isSignedIn && door) label = "Sign in to check in";
   if (going) label = isSignUp ? "Signed up" : "Going";
   if (waiting) label = `On the waitlist${place ? `, ${ordinal(place)} in line` : ""}`;
   let look: "host" | "outline" | "primary" = link ? "outline" : "primary";
@@ -104,25 +111,36 @@ export default function Answer({ event: { session, page }, children }: Props) {
         </div>
       )}
       <div className={`flex gap-2 ${link ? "mt-2" : "mt-[18px]"}`}>
-        <Button
-          variant={look}
-          size="lg"
-          className={MAIN}
-          style={hostStyle(color)}
-          aria-pressed={isIn}
-          onClick={() => {
-            // Someone else gets it at once.
-            if (isIn && spots?.isFull) setIsLeaving(true);
-            else if (isIn) void go({ session, going: false, ...told });
-            // Whoever goes every time has answered for all dates.
-            else if (isAsked && !every) setAsking("date");
-            else signUp(false);
-          }}
-        >
-          {going && <Icon name="check" />}
-          {label}
-        </Button>
-        {repeats && isSignedIn && (every || canGoEach) && (
+        {isHere ? (
+          <p
+            role="status"
+            className={`${buttonClass({ variant: "host", size: "lg" })} pointer-events-none ${MAIN}`}
+            style={hostStyle(color)}
+          >
+            <Icon name="check" />
+            You're checked in
+          </p>
+        ) : (
+          <Button
+            variant={look}
+            size="lg"
+            className={MAIN}
+            style={hostStyle(color)}
+            aria-pressed={isIn}
+            onClick={() => {
+              // Someone else gets it at once.
+              if (isIn && spots?.isFull) setIsLeaving(true);
+              else if (isIn) void go({ session, going: false, ...told });
+              // Whoever goes every time has answered for all dates.
+              else if (isAsked && !every) setAsking("date");
+              else signUp(false);
+            }}
+          >
+            {going && <Icon name="check" />}
+            {label}
+          </Button>
+        )}
+        {repeats && isSignedIn && !door && !isHere && (every || canGoEach) && (
           <Button
             variant="outline"
             size="lg"

@@ -7,6 +7,7 @@ from sqlalchemy.orm import joinedload
 
 from app.api.request import body, day_arg, for_a_while, short_list
 from app.models.cancellation import canceled_sessions
+from app.models.check_in import arrive, is_open, scanned_key
 from app.models.dates import dates_of
 from app.models.event_page import find_date, signup_end
 from app.models.going import (
@@ -228,11 +229,19 @@ def _answers_of(db, event: Event, day: date | None, value) -> Answers | None:
     return checked_answers(event, {} if value is None else value, before or {})
 
 
+def _at_door(event: Event, day: date | None, key) -> EventOccurrence | None:
+    """The date whose code they scanned, if they did."""
+    shown = find_date(event, day) if day and key else None
+    if shown and is_open(shown) and scanned_key(shown, key):
+        return shown
+    return None
+
+
 @calendar_bp.put("/calendar/going")
 def put_going():
     """Applies {"schedule_id", "changes": [{"event_id", "key", "day", "going"}]} in order, all or nothing.
 
-    `key`: from the link of an event that is not listed. Without a `day`, or for an event that happens once, a change is about the whole event. Going to one with a guest list takes `"guest_list": true` in the change: the person was told that the host will see their name. When all spots are taken, they are on the waitlist. `answers` are those to the questions of the event, {id: text}. Whoever goes every time gave them already.
+    `key`: from the link of an event that is not listed. Without a `day`, or for an event that happens once, a change is about the whole event. Going to one with a guest list takes `"guest_list": true` in the change: the person was told that the host will see their name. When all spots are taken, they are on the waitlist. With the `door` of an answer to scan() they are there: they can also sign up after the last day for that, and whoever gets a spot is checked in. `answers` are those to the questions of the event, {id: text}. Whoever goes every time gave them already.
     """
     data = body()
     changes = short_list(data, "changes", dict, MAX_CHANGES)
@@ -283,12 +292,13 @@ def put_going():
         event = events.get(change["event_id"])
         if not event or not can_open(db, event, change.get("key")):
             abort(404, "Event not found")
-        day = parse_day(change.get("day"))
-        answers = None
+        day, answers, at_door = parse_day(change.get("day")), None, None
         if event.guest_list and change["going"] and not runs_event(db, event):
             if change.get("guest_list") is not True:
                 abort(409, "This event has a guest list")
-            _check_open(event, day)
+            at_door = _at_door(event, day, change.get("door"))
+            if not at_door:
+                _check_open(event, day)
             answers = _answers_of(db, event, day, change.get("answers"))
         if day and (event.recurrence_rules or repeats_by_title(db, event)):
             go_on_day(db, schedule, event, day, change["going"])
@@ -300,10 +310,10 @@ def put_going():
         db.flush()
         if answers is not None:
             save_said(db, event, day, me().id, answers)
-        if change["going"]:
-            confirm(db, event, day, me())
-        else:
+        if not change["going"]:
             forget(db, event, day, me().id)
+        elif not (at_door and arrive(db, at_door, me().id)):
+            confirm(db, event, day, me())
     tell_line(db, lines, load_lines(db, limited), me())
     db.commit()
     return "", 204

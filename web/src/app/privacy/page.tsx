@@ -34,6 +34,7 @@ export default function PrivacyPage() {
           Events you host and their posters, messages you send to guests, requests to manage a club,
           and feedback you send.
         </p>
+        <p>When you were checked in at an event, if its hosts do that.</p>
         <p>When you're busy, if you respond to a "Find a time" link.</p>
         <p>
           Which emails and updates you got. We delete those and canceled events after 90 days, and
@@ -49,6 +50,10 @@ export default function PrivacyPage() {
           When you sign up for an event on CMU Cal, its hosts see your name and email, and what you
           answer if they ask questions. We tell you before you sign up, and again if a co-host joins
           later.
+        </p>
+        <p>
+          If you check in at the door, the hosts see when. Their screen there shows your first name
+          and the first letter of your last name for a few seconds. Nobody else can see who came.
         </p>
         <p>
           If you host an event under your own name, anyone who can see the event can see your name

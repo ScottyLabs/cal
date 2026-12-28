@@ -47,6 +47,8 @@ export type Step = {
   guest_list?: true;
   /** To the questions of the host. */
   answers?: Answers;
+  /** The key of someone who scanned the code at the door. */
+  door?: string;
   /** All spots are taken, so signing up is for the waitlist. */
   isFull?: boolean;
 };
@@ -88,13 +90,14 @@ const SYNC_AFTER = 1500;
 /** An earlier sync that a deploy cut off is given up by then. */
 const SYNC_AGAIN = 130_000;
 
-const toChange = ({ session, going, every, guest_list, answers }: Step): Change => ({
+const toChange = ({ session, going, every, guest_list, answers, door }: Step): Change => ({
   event_id: session.event_id,
   ...(session.key && { key: session.key }),
   going,
   ...(!every && { day: session.day }),
   ...(guest_list && { guest_list }),
   ...(answers && { answers }),
+  ...(door && { door }),
 });
 
 const apply = (sessions: Session[], steps: Step[]) =>

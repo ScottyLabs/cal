@@ -2,12 +2,12 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
+import WholeScreen from "@components/frame/WholeScreen";
 import Horizon from "@components/focus/Horizon";
 import Leave from "@components/focus/Leave";
 import { campusOn, type Stop, stopsOn, tonightOf } from "@components/focus/stops";
 import { useAuth } from "~/context/AuthContext";
 import { useSessions } from "~/context/CalendarContext";
-import { useAwake } from "../hooks/useAwake";
 import { useKnowsWhenFree } from "../hooks/useKnowsWhenFree";
 import { useNow } from "../hooks/useNow";
 import { addDays, dayKey, fromKey } from "../utils/days";
@@ -16,7 +16,6 @@ import "~/styles/focus.css";
 
 /** In minutes, before something starts. */
 const TIME_TO_GO = 10;
-const IDLE = 3000;
 
 /** The middle of its building, in percent of the width. */
 function standsAt({ key }: Stop) {
@@ -35,34 +34,12 @@ function useShape() {
   return shape;
 }
 
-/** Whether the mouse was moved, or the screen touched, just now. */
-function useIsTouched() {
-  const [isTouched, setIsTouched] = useState(true);
-  useEffect(() => {
-    let timer = setTimeout(() => setIsTouched(false), IDLE);
-    const onMove = () => {
-      setIsTouched(true);
-      clearTimeout(timer);
-      timer = setTimeout(() => setIsTouched(false), IDLE);
-    };
-    const kinds = ["pointermove", "pointerdown", "keydown"];
-    kinds.forEach((kind) => document.addEventListener(kind, onMove));
-    return () => {
-      clearTimeout(timer);
-      kinds.forEach((kind) => document.removeEventListener(kind, onMove));
-    };
-  }, []);
-  return isTouched;
-}
-
 /** The day of the person as a poster, for a screen beside their work. */
 export default function FocusPage() {
   const now = useNow();
   const router = useRouter();
   const shape = useShape();
-  const isTouched = useIsTouched();
   const knowsWhenFree = useKnowsWhenFree();
-  useAwake();
 
   const today = dayKey(now);
   const tomorrow = dayKey(addDays(fromKey(today), 1));
@@ -109,19 +86,19 @@ export default function FocusPage() {
     );
   }
 
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      // In full screen the browser takes the first one for itself.
-      if (e.key === "Escape") router.push("/");
-    };
-    document.addEventListener("keydown", onKeyDown);
-    return () => document.removeEventListener("keydown", onKeyDown);
-  }, [router]);
-
   // The server knows neither the clock nor the screen of the person.
   if (!shape) return <main className="h-full bg-canvas" />;
   return (
-    <div className={`h-full ${isTouched ? "" : "cursor-none"}`}>
+    <WholeScreen
+      back="/"
+      instead={
+        !isSignedIn && (
+          <button type="button" onClick={() => signIn("/focus")}>
+            Sign in to see your day
+          </button>
+        )
+      }
+    >
       <Horizon
         now={now}
         stops={stops}
@@ -132,24 +109,6 @@ export default function FocusPage() {
         ask={ask}
       />
       {leaving && !isBusy && <Leave stop={leaving} now={now} from={standsAt(leaving)} />}
-      <div className={`focus-controls ${isTouched ? "" : "is-idle"}`}>
-        {/* An iPhone has none. */}
-        {document.fullscreenEnabled && (
-          <button
-            type="button"
-            onClick={() =>
-              void (document.fullscreenElement
-                ? document.exitFullscreen()
-                : document.documentElement.requestFullscreen())
-            }
-          >
-            Full screen
-          </button>
-        )}
-        <button type="button" onClick={() => (isSignedIn ? router.push("/") : signIn("/focus"))}>
-          {isSignedIn ? "Close" : "Sign in to see your day"}
-        </button>
-      </div>
-    </div>
+    </WholeScreen>
   );
 }

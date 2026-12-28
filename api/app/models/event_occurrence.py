@@ -1,7 +1,7 @@
 """Storing the dates of events, and what people said about those that change."""
 
 from collections import defaultdict
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from datetime import date, datetime, timedelta, timezone
 from itertools import takewhile
 from typing import NamedTuple
@@ -13,9 +13,11 @@ from sqlalchemy.orm import selectinload
 from app.models.cancellation import cancel
 from app.models.dates import class_times, date_row
 from app.models.enums import RecurrenceType
+from app.models.goes_on import copy_of
 from app.models.going import EVERY_TIME, day_of
 from app.models.models import (
     Cancellation,
+    CheckIn,
     Event,
     EventOccurrence,
     GoingDate,
@@ -127,6 +129,9 @@ def _follow_people(
     told = answers.keys() | every_time.keys()
     if not told:
         return changes
+    here = defaultdict(list)
+    for row in db.query(CheckIn).filter(CheckIn.event_id.in_(told)):
+        here[row.event_id].append(row)
     before = defaultdict(list)
     stored = (
         db.query(EventOccurrence)
@@ -179,7 +184,7 @@ def _follow_people(
                 Cancellation.start_datetime.in_(again),
             ).delete(synchronize_session=False)
         if new:
-            _move_answers(db, event, old, new, pairs, answers[event.id])
+            _move_answers(db, event, old, new, pairs, answers[event.id], here[event.id])
     db.flush()
     return changes
 
@@ -250,8 +255,9 @@ def move_to_clock(db, event: Event, zone: str) -> None:
         )
         for date_ in event.event_occurrences
     }
-    answers = db.query(GoingDate).filter_by(event_id=event.id)
-    _set_days(db, {answer: days.get(answer.day, answer.day) for answer in answers})
+    for table in (GoingDate, CheckIn):
+        rows = db.query(table).filter_by(event_id=event.id)
+        _set_days(db, {row: days.get(row.day, row.day) for row in rows})
 
 
 def _move_answers(
@@ -261,8 +267,10 @@ def _move_answers(
     new: list[dict],
     pairs: _Pairs,
     answers: list[GoingDate],
+    here: list[CheckIn],
 ) -> None:
-    """Who goes to a date, or skips it, still does when it moves to another day, and when the event starts or stops to repeat."""
+    """Who goes to a date, or skips it, still does when it moves to another day, and when the event starts or stops to repeat. Who was there still was."""
+    rows = [*answers, *here]
     zone = event.event_timezone
     days = {
         day_of(date_.start_datetime, zone): day_of(row["start_datetime"], zone)
@@ -273,19 +281,19 @@ def _move_answers(
         # What was said about an event with one date is true on any day.
         if repeated:
             [day] = {day_of(row["start_datetime"], zone) for row in new}
-            _set_days(db, {a: day if days.get(a.day) == day else None for a in answers})
+            _set_days(db, {r: day if days.get(r.day) == day else None for r in rows})
         return
     if repeated:
         # An answer about a date that was canceled is there in case that comes back, but not for another one that moves there.
         moved = {new_day for day, new_day in days.items() if day != new_day}
         _set_days(
             db,
-            {a: days.get(a.day, None if a.day in moved else a.day) for a in answers},
+            {r: days.get(r.day, None if r.day in moved else r.day) for r in rows},
         )
         return
     day = next(iter(days.values()))
     said = {answer.user_id for answer in answers}
-    _set_days(db, dict.fromkeys(answers, day))
+    _set_days(db, dict.fromkeys(rows, day))
     for saved in db.query(UserSavedEvent).filter_by(event_id=event.id):
         if saved.user_id not in said:
             db.add(
@@ -312,24 +320,13 @@ def _moved(old: set[date], new: set[date]) -> dict[date, date]:
     return left
 
 
-def _set_days(db, days: dict[GoingDate, date | None]) -> None:
-    """The new day of each answer, or None if it is about nothing any more. All leave their day first, because it is in the key and they can trade places."""
-    changed = {answer: day for answer, day in days.items() if answer.day != day}
-    for answer in changed:
-        db.delete(answer)
+def _set_days(db, days: Mapping[GoingDate | CheckIn, date | None]) -> None:
+    """The new day of each answer or check-in, or None if it is about nothing any more. All leave their day first, because it is in the key and they can trade places."""
+    changed = {row: day for row, day in days.items() if row.day != day}
+    for row in changed:
+        db.delete(row)
     db.flush()
-    db.add_all(
-        GoingDate(
-            user_id=answer.user_id,
-            event_id=answer.event_id,
-            day=day,
-            going=answer.going,
-            answered_at=answer.answered_at,
-            answers=answer.answers,
-        )
-        for answer, day in changed.items()
-        if day
-    )
+    db.add_all(copy_of(row, day=day) for row, day in changed.items() if day)
     db.flush()
 
 

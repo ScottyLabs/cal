@@ -210,7 +210,7 @@ export function isVisible(session: Session, { followed, host, campuses, selected
   return session.kind !== "class" && (!!session.hosting || isFollowed(session, followed));
 }
 
-/** A change to what the person goes to. `key` is that of the session. Without a day it is about every date. `guest_list`: they were told that the host will see their name, without which the API refuses to sign them up. `answers`: to the questions of the host. */
+/** A change to what the person goes to. `key` is that of the session. Without a day it is about every date. `guest_list`: they were told that the host will see their name, without which the API refuses to sign them up. `answers`: to the questions of the host. `door`: the key of someone who scanned the code at the door, who is then checked in too. */
 export type Change = {
   event_id: number;
   key?: string;
@@ -218,6 +218,7 @@ export type Change = {
   going: boolean;
   guest_list?: boolean;
   answers?: Answers;
+  door?: string;
 };
 
 const isSameSeries = (a: Session, b: Session) =>

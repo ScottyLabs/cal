@@ -197,25 +197,12 @@
   color: inherit;
 }
 
-/* They are gone when nobody moves the mouse. */
 .focus-address {
   right: 3vw;
   bottom: 3.2vh;
   font-size: min(1.3vw, 2.3vh);
   line-height: 1;
   @apply absolute font-semibold;
-}
-
-.focus-controls {
-  @apply absolute bottom-3 left-3 flex gap-1.5 transition-opacity duration-300;
-}
-
-.focus-controls.is-idle:not(:focus-within) {
-  @apply opacity-0;
-}
-
-.focus-controls button {
-  @apply h-9 rounded-control bg-surface px-3.5 text-13 font-semibold text-ink;
 }
 
 /* Upright, a day has fewer hours and larger words. */

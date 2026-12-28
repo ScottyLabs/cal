@@ -1,13 +1,13 @@
 "use client";
 
 import { useEffect } from "react";
-import { encode } from "uqr";
 import { formatBlockHours, formatDay } from "../../utils/calendarUtils";
 import { placeText } from "../../utils/places";
 import { hostNames } from "../../utils/session";
 import { paperOf, pictureUrl, POSTER_WIDTH, posterStyle, sizeOf } from "../../utils/poster";
 import type { EventPage } from "../../utils/types";
 import Button from "../ui/Button";
+import QrCode from "../ui/QrCode";
 import { ART } from "./posterArt";
 import { posterThere } from "./posterThere";
 import "~/styles/print.css";
@@ -21,15 +21,6 @@ type Props = {
   link: string;
 };
 
-/** Squares of a QR code, as one SVG path. */
-function squares(link: string) {
-  const { data, size } = encode(link, { border: 0, ecc: "M" });
-  const path = data
-    .flatMap((row, y) => row.map((isDark, x) => (isDark ? `M${x} ${y}h1v1h-1z` : "")))
-    .join("");
-  return { path, size };
-}
-
 export default function PrintPoster({ page, link }: Props) {
   const event = posterThere(page);
   const { host, cohost, date } = page;
@@ -37,7 +28,6 @@ export default function PrintPoster({ page, link }: Props) {
   const { kind, paper, text, shape } = posterStyle(event);
   const { title, start, end, allDay, picture } = event;
   const Art = ART[kind];
-  const code = squares(link);
 
   // Once the font is there. The dialog can also be opened again by the button.
   useEffect(() => {
@@ -74,14 +64,7 @@ export default function PrintPoster({ page, link }: Props) {
             <span>{hostNames({ host: host.name, cohost })}</span>
           </p>
           <p className="print-code">
-            <svg
-              role="img"
-              aria-label="QR code of the event"
-              viewBox={`0 0 ${code.size} ${code.size}`}
-              shapeRendering="crispEdges"
-            >
-              <path d={code.path} fill="currentColor" />
-            </svg>
+            <QrCode link={link} label="QR code of the event" />
             cmucal.com
           </p>
         </div>

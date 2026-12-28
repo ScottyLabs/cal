@@ -1106,6 +1106,44 @@ class GoingDate(Base):
     answers: Mapped[Optional[dict]] = mapped_column(JSONB(none_as_null=True))
 
 
+class CheckIn(Base):
+    """Someone was at one date of an event, see models/check_in.py."""
+
+    __tablename__ = "check_ins"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["event_id"],
+            ["events.id"],
+            ondelete="CASCADE",
+            name="check_ins_event_id_fkey",
+        ),
+        ForeignKeyConstraint(
+            ["user_id"],
+            ["users.id"],
+            ondelete="CASCADE",
+            name="check_ins_user_id_fkey",
+        ),
+        ForeignKeyConstraint(
+            ["by_id"],
+            ["users.id"],
+            ondelete="SET NULL",
+            name="check_ins_by_id_fkey",
+        ),
+        PrimaryKeyConstraint("event_id", "day", "user_id", name="check_ins_pkey"),
+        Index("check_ins_user_id_idx", "user_id"),
+    )
+
+    event_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    # As in GoingDate.
+    day: Mapped[datetime.date] = mapped_column(Date, primary_key=True)
+    user_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    at: Mapped[datetime.datetime] = mapped_column(
+        DateTime(True), server_default=text("now()")
+    )
+    # The host who did it by hand.
+    by_id: Mapped[Optional[int]] = mapped_column(BigInteger)
+
+
 class GoingTitle(Base):
     """A meeting someone goes to every time, whose host posts each date as an event of its own with the same title."""
 

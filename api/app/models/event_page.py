@@ -6,6 +6,7 @@ from zoneinfo import ZoneInfo
 from sqlalchemy.orm import Session
 from sqlalchemy.orm.attributes import set_committed_value
 
+from app.models.check_in import is_open, load_here
 from app.models.dates import dates_of
 from app.models.going import (
     count_newcomers,
@@ -159,10 +160,13 @@ def event_page(
         is_told = runs or bool(going.event_ids or going.waiting)
         each = going.by_title if repeats and not rule else going.series
         said = load_said(db, event, day, user.id) if event.questions else {}
+        here = load_here(db, shown).get(user.id) if is_open(shown) else None
         you = {
             "going": going.on(event.id, day),
             "every": event.id in each,
             "hosting": runs,
+            # When they were checked in, while anyone can be.
+            "here": here and here.isoformat(),
             "waiting": in_line.index(user.id) + 1 - len(people)
             if going.waits(event.id, day) and user.id in in_line
             else None,
