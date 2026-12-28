@@ -26,6 +26,7 @@ from app.models.models import (
     User,
 )
 from app.models.picture import picture_path
+from app.models.questions import Answers, checked_answers, load_said, save_said
 from app.models.schedule import current_schedule, find_schedule
 from app.models.schedule_sections import (
     schedule_sections,
@@ -217,11 +218,21 @@ def _check_open(event: Event, day: date | None) -> None:
         abort(409, "Sign-ups for this event are closed")
 
 
+def _answers_of(db, event: Event, day: date | None, value) -> Answers | None:
+    """What the caller says to the questions of an event, or what they said before if they do not say it again. None without questions."""
+    if not event.questions:
+        return None
+    before = load_said(db, event, day, me().id).get(me().id)
+    if value is None and before is not None:
+        return before
+    return checked_answers(event, {} if value is None else value, before or {})
+
+
 @calendar_bp.put("/calendar/going")
 def put_going():
     """Applies {"schedule_id", "changes": [{"event_id", "key", "day", "going"}]} in order, all or nothing.
 
-    `key`: from the link of an event that is not listed. Without a `day`, or for an event that happens once, a change is about the whole event. Going to one with a guest list takes `"guest_list": true` in the change: the person was told that the host will see their name. When all spots are taken, they are on the waitlist.
+    `key`: from the link of an event that is not listed. Without a `day`, or for an event that happens once, a change is about the whole event. Going to one with a guest list takes `"guest_list": true` in the change: the person was told that the host will see their name. When all spots are taken, they are on the waitlist. `answers` are those to the questions of the event, {id: text}. Whoever goes every time gave them already.
     """
     data = body()
     changes = short_list(data, "changes", dict, MAX_CHANGES)
@@ -273,10 +284,12 @@ def put_going():
         if not event or not can_open(db, event, change.get("key")):
             abort(404, "Event not found")
         day = parse_day(change.get("day"))
+        answers = None
         if event.guest_list and change["going"] and not runs_event(db, event):
             if change.get("guest_list") is not True:
                 abort(409, "This event has a guest list")
             _check_open(event, day)
+            answers = _answers_of(db, event, day, change.get("answers"))
         if day and (event.recurrence_rules or repeats_by_title(db, event)):
             go_on_day(db, schedule, event, day, change["going"])
         else:
@@ -285,10 +298,32 @@ def put_going():
             except ValueError as error:
                 abort(400, str(error))
         db.flush()
+        if answers is not None:
+            save_said(db, event, day, me().id, answers)
         if change["going"]:
             confirm(db, event, day, me())
         else:
             forget(db, event, day, me().id)
     tell_line(db, lines, load_lines(db, limited), me())
+    db.commit()
+    return "", 204
+
+
+@calendar_bp.put("/calendar/answers")
+def put_answers():
+    """Changes what the caller said to the questions of an event that they signed up for, until sign-ups close: {"event_id", "day", "answers"}, as in put_going."""
+    data = body()
+    event_id, day = data.get("event_id"), parse_day(data.get("day"))
+    if type(event_id) is not int or not day:
+        abort(400, "event_id must be an integer, and day a date")
+    db = g.db
+    # The event cannot be split meanwhile, or get other questions.
+    event = db.get(Event, event_id, with_for_update={"read": True})
+    before = load_said(db, event, day, me().id).get(me().id) if event else None
+    if not event or not event.questions or before is None:
+        abort(404, "You haven't signed up for this event")
+    _check_open(event, day)
+    answers = checked_answers(event, data.get("answers"), before)
+    save_said(db, event, day, me().id, answers)
     db.commit()
     return "", 204

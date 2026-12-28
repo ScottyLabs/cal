@@ -19,6 +19,19 @@ export interface AdminInOrg {
   category_id: number | null;
 }
 
+/** What a host asks people when they sign up. */
+export type Question = {
+  /** Stays when its text changes, so that the answers do too. */
+  id: string;
+  text: string;
+  /** One of these, or null for any answer. */
+  choices: string[] | null;
+  required: boolean;
+};
+
+/** By the id of the question. */
+export type Answers = Record<string, string>;
+
 export interface EventPayloadType {
   title: string;
   description: string;
@@ -38,6 +51,7 @@ export interface EventPayloadType {
   signup_closes?: string | null;
   /** People sign up on another site. */
   signup_url?: string | null;
+  questions?: Question[] | null;
   /** Off for an event that is only for people with the link. */
   is_listed?: boolean;
   /** See PosterEvent. */
@@ -396,6 +410,8 @@ export interface EventPage {
   signup_closes: string | null;
   /** People sign up there, and not here. */
   signup_url: string | null;
+  /** What the host asks whoever signs up. */
+  questions?: Question[];
   /** Off for an event that is only for people with the link. */
   is_listed: boolean;
   /** See PosterEvent. */
@@ -412,6 +428,8 @@ export interface EventPage {
     hosting: boolean;
     /** Their place in line, from 1. Null when they are in, or never signed up. */
     waiting: number | null;
+    /** To the questions, once they signed up. */
+    answers?: Answers | null;
   } | null;
   can_edit: boolean;
 }
@@ -444,8 +462,9 @@ export interface GuestList {
   day: string;
   /** Whether they can answer a message of the host by email. */
   has_email: boolean;
-  /** In the order they signed up. Those who wait for a spot come last. */
-  guests: { name: string; email: string; waiting: boolean }[];
+  questions: Question[];
+  /** In the order they signed up. Those who wait for a spot come last. `answers` are in the order of the questions, null where they said nothing. */
+  guests: { name: string; email: string; waiting: boolean; answers: (string | null)[] }[];
 }
 
 export type CreateEventResponse = { event_id: number; key: string | null };

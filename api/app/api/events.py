@@ -54,6 +54,7 @@ from app.models.models import (
 )
 from app.models.organization import default_category_id, own_host
 from app.models.picture import new_secret, picture_path
+from app.models.questions import checked_questions, forget_said
 from app.models.recurrence_rule import (
     move_recurrence,
     recurrence_rule_to_dict,
@@ -133,6 +134,8 @@ def checked(data: dict) -> dict[str, Any]:
         elif name == "spots":
             if type(value) is not int or not 1 <= value <= MAX_SPOTS:
                 abort(400, f"spots must be a number from 1 to {MAX_SPOTS}")
+        elif name == "questions":
+            fields[name] = checked_questions(value)
         else:
             try:
                 if name in ("start_datetime", "end_datetime", "signup_closes"):
@@ -152,8 +155,8 @@ def checked(data: dict) -> dict[str, Any]:
 
 
 def _check_signup(event: Event) -> None:
-    if not event.guest_list and (event.spots or event.signup_closes):
-        abort(400, "spots and signup_closes need a guest_list")
+    if not event.guest_list and (event.spots or event.signup_closes or event.questions):
+        abort(400, "spots, signup_closes and questions need a guest_list")
     if event.guest_list and event.signup_url:
         abort(400, "People sign up here or at signup_url, not both")
     closes = event.signup_closes
@@ -517,6 +520,8 @@ def _change_all(db, event: Event, fields: dict[str, Any], data: dict) -> None:
     if event.end_datetime < event.start_datetime:
         abort(400, "end_datetime is before start_datetime")
     _check_signup(event)
+    if "questions" in fields:
+        forget_said(db, event, before["questions"])
 
     rule = event.recurrence_rules[0] if event.recurrence_rules else None
     repeats = data.get("repeats")

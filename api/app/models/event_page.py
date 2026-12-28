@@ -25,6 +25,7 @@ from app.models.models import (
     User,
 )
 from app.models.picture import picture_path
+from app.models.questions import load_said
 from app.models.recurrence_rule import get_rrule_from_db_rule, how_it_repeats
 
 # Fewer people than this could be picked out.
@@ -157,6 +158,7 @@ def event_page(
             going.wait({(event.id, day if rule else None)})
         is_told = runs or bool(going.event_ids or going.waiting)
         each = going.by_title if repeats and not rule else going.series
+        said = load_said(db, event, day, user.id) if event.questions else {}
         you = {
             "going": going.on(event.id, day),
             "every": event.id in each,
@@ -164,6 +166,7 @@ def event_page(
             "waiting": in_line.index(user.id) + 1 - len(people)
             if going.waits(event.id, day) and user.id in in_line
             else None,
+            "answers": said.get(user.id),
         }
 
     return {
@@ -193,6 +196,7 @@ def event_page(
         "waiting": len(in_line) - len(people),
         "signup_closes": closes and closes.isoformat(),
         "signup_url": event.signup_url,
+        "questions": event.questions or [],
         "is_listed": event.is_listed,
         "poster": event.poster,
         "picture": picture_path(event.id, event.picture),

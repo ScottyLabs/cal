@@ -86,8 +86,9 @@ In this order. 3 and 4 come before email because they decide what there is to sa
 
 - One line in the form, "Who can come", in place of a switch: just show up, sign up here, or sign up on another site.
 - Signing up here can have a number of spots and a last day. After the last spot there is a waitlist, and it moves up by itself.
+- A host can ask up to three questions, with any answer or choices. They are asked when someone signs up, and answers can be changed until sign-ups close.
 - "Only people with the link" keeps an event off every list, and its link has a key that nobody can guess.
-- The host sees how full it is, drawn as one mark for each spot, and the names below.
+- The host sees how full it is, drawn as one mark for each spot, and the names below with their answers.
 
 **Replaces** the "Guest list" switch and its explanation.
 
@@ -97,9 +98,10 @@ In this order. 3 and 4 come before email because they decide what there is to sa
 - The waitlist is not stored. Everyone is in line by when they signed up, and the first `spots` are in. Someone leaves, or the host adds spots, and the next one is in. This needs the time of each answer (`answered_at` for one date, `saved_at` for a whole event), kept when an event moves.
 - Two people for the last spot: lock the event while saving.
 - An event with spots is signed up for one date at a time.
+- `questions` are on `events`, each with an id, so that one keeps its answers when its text changes. `answers` are in the row that says that someone goes, `user_saved_events` for all dates and `going_dates` for one. So they move and split with the event, and are gone when the person leaves. Answers to a question that the host removes are deleted. The rules are in `models/questions.py`.
 - `is_listed` is checked wherever events are read: calendar, campus, search, host pages, the hallway screen, the front page. One helper, and a test that goes through every route.
 
-**Not now:** questions to guests, approval of each guest, checking people in at the door, payment.
+**Not now:** approval of each guest, checking people in at the door, payment.
 
 ## 4. Changing one date, canceling
 
@@ -265,7 +267,6 @@ In the week of finals, the buildings of a semester, the hours in each, the clubs
 
 ## What someone from Luma would miss
 
-- Questions to guests when they sign up, such as food or a T-shirt size.
 - Checking people in at the door.
 
 ## Left out on purpose

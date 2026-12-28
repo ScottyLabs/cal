@@ -76,7 +76,11 @@ const DraftContext = createContext<DraftContextType | null>(null);
 
 function readKept(key: string): Writing | undefined {
   const text = inTab.get(key);
-  return text ? (JSON.parse(text) as Writing) : undefined;
+  if (!text) return;
+  const kept = JSON.parse(text) as Writing;
+  // An earlier version of the app can have written it.
+  const whole = (draft: Draft) => ({ ...newDraft(), ...draft });
+  return { ...kept, draft: whole(kept.draft), first: whole(kept.first) };
 }
 
 let last = 0;

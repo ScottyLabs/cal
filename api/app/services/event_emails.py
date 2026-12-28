@@ -141,7 +141,12 @@ def _place_in_line(
     return answers, list(answers).index(user_id) - spots
 
 
-SIGNED_UP = "You're receiving this because you signed up on CMU Cal. The hosts can see your name and email."
+def _what_hosts_see(shown: EventOccurrence) -> str:
+    return "name, email and answers" if shown.event.questions else "name and email"
+
+
+def _why_guest(shown: EventOccurrence) -> str:
+    return f"You're receiving this because you signed up on CMU Cal. The hosts can see your {_what_hosts_see(shown)}."
 
 
 def _signed_up(shown: EventOccurrence, title: str, text: str = "") -> Letter:
@@ -153,7 +158,7 @@ def _signed_up(shown: EventOccurrence, title: str, text: str = "") -> Letter:
         preview=_glance(shown),
         title=title,
         text=f"{text}If you can't make it, {leave}.",
-        why=SIGNED_UP,
+        why=_why_guest(shown),
     )
 
 
@@ -165,7 +170,7 @@ def _waiting(shown: EventOccurrence, before: int, text: str = "") -> Letter:
         title=title,
         text=f"{text}You're number {before + 1} in line. We'll email you if you get a spot.",
         buttons=[Link("View event page", event_url(shown))],
-        why=SIGNED_UP,
+        why=_why_guest(shown),
     )
 
 
@@ -387,7 +392,7 @@ def _new_host(shown: EventOccurrence, host: Organization) -> Letter:
         preview=str(when(shown)),
         title=title,
         facts=[str(when(shown)), place_name(shown.location, None)],
-        text="They can see your name and email. If you don't want that, cancel your sign-up.",
+        text=f"They can see your {_what_hosts_see(shown)}. If you don't want that, cancel your sign-up.",
         buttons=[Link("View event page", event_url(shown))],
         why=f"You're receiving this because you signed up for {shown.title}.",
     )

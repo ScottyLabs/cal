@@ -1,6 +1,6 @@
 import { formatDay, formatLongDay, formatStart } from "./calendarUtils";
 import { fromKey } from "./days";
-import type { Draft } from "./draft";
+import { type Draft, filledQuestions } from "./draft";
 import { DAYS, describeRepeat, type Repeat } from "./recurrence";
 
 /** Which dates of an event a change is for: `from` that day (YYYY-MM-DD), and `only` that one or all later ones too. */
@@ -21,7 +21,8 @@ export function changesOf(draft: Draft, first: Draft) {
   // The same for every date: who can come, the poster and the hosts.
   const settings = (one: Draft) => {
     const { signUp, spots, closes, signUpLink, isListed, poster, picture, category, cohost } = one;
-    return [signUp, spots, closes, signUpLink, isListed, poster, picture, category?.id, cohost];
+    const who = [signUp, spots, closes, filledQuestions(one), signUpLink, isListed];
+    return [...who, poster, picture, category?.id, cohost];
   };
   const isAnotherKind = when.allDay !== first.when.allDay || draft.timeZone !== first.timeZone;
   return {

@@ -6,9 +6,14 @@ import { formatMonthDay } from "../../utils/calendarUtils";
 import { siteOf } from "../../utils/links";
 import { hostStyle } from "../../utils/orgColors";
 import { belongsTo, keyOf, saidYes } from "../../utils/session";
+import { changed } from "../../data/store";
+import { saveAnswers } from "../../utils/api/calendar";
+import type { Answers } from "../../utils/types";
 import FormModal from "../FormModal";
 import Button, { buttonClass } from "../ui/Button";
 import Icon from "../ui/Icon";
+import { quietLink } from "../ui/links";
+import Questions from "./Questions";
 import { canGoEvery, deadlineOf, ordinal, spotsOf } from "./signUp";
 import type { EventData } from "./useEvent";
 
@@ -27,7 +32,7 @@ type Props = {
   children: ReactNode;
 };
 
-/** Going to this date, or to all of them. Where people sign up, what the host will see is said first. */
+/** Going to this date, or to all of them. Where people sign up, what the host will see is said first, and what the host asks is answered. */
 export default function Answer({ event: { session, page }, children }: Props) {
   const { go } = useCalendar();
   const { isSignedIn } = useAuth();
@@ -35,6 +40,9 @@ export default function Answer({ event: { session, page }, children }: Props) {
   // The date they signed up for while there was still a spot.
   const [hadSpot, setHadSpot] = useState<string>();
   const [isLeaving, setIsLeaving] = useState(false);
+  const [asking, setAsking] = useState<"date" | "every" | "edit">();
+  // What was just said, until the page has it.
+  const [sent, setSent] = useState<{ to: string; answers: Answers }>();
   const { going, waiting, every, repeats, guest_list: isSignUp } = session;
   const isIn = saidYes(session);
   const spots = page && spotsOf(page, session);
@@ -67,6 +75,19 @@ export default function Answer({ event: { session, page }, children }: Props) {
   if (waiting) look = "outline";
   const canGoEach = page ? canGoEvery(page) : !isSignUp;
 
+  const questions = (isSignUp && page?.questions) || [];
+  const isAsked = isSignedIn && questions.length > 0;
+  const said = page?.you?.answers ?? (sent?.to === keyOf(session) ? sent.answers : undefined) ?? {};
+  const edit = Object.keys(said).length > 0 ? "Edit answers" : "Add answers";
+  const signUp = (isEvery: boolean, answers?: Answers) => {
+    setHadSpot(!isIn && spots && !spots.isFull ? keyOf(session) : undefined);
+    if (answers) setSent({ to: keyOf(session), answers });
+    void go({ session, going: true, ...(isEvery && { every: true }), ...told, answers });
+  };
+  let submit = ask;
+  if (asking === "every" && repeats) submit = EVERY[repeats][0];
+  if (asking === "edit") submit = "Save";
+
   return (
     <>
       {link && (
@@ -90,10 +111,12 @@ export default function Answer({ event: { session, page }, children }: Props) {
           style={hostStyle(color)}
           aria-pressed={isIn}
           onClick={() => {
-            setHadSpot(!isIn && spots && !spots.isFull ? keyOf(session) : undefined);
             // Someone else gets it at once.
             if (isIn && spots?.isFull) setIsLeaving(true);
-            else void go({ session, going: !isIn, ...told });
+            else if (isIn) void go({ session, going: false, ...told });
+            // Whoever goes every time has answered for all dates.
+            else if (isAsked && !every) setAsking("date");
+            else signUp(false);
           }}
         >
           {going && <Icon name="check" />}
@@ -105,7 +128,11 @@ export default function Answer({ event: { session, page }, children }: Props) {
             size="lg"
             className="aria-pressed:bg-fill-strong aria-pressed:shadow-none"
             aria-pressed={every}
-            onClick={() => void go({ session, going: !every, every: true, ...told })}
+            onClick={() => {
+              if (every) void go({ session, going: false, every: true, ...told });
+              else if (isAsked) setAsking("every");
+              else signUp(true);
+            }}
           >
             {EVERY[repeats][every ? 1 : 0]}
           </Button>
@@ -128,6 +155,21 @@ export default function Answer({ event: { session, page }, children }: Props) {
           </p>
         </FormModal>
       )}
+      {asking && (
+        <Questions
+          title={asking === "edit" ? edit : `Sign up for ${session.title}`}
+          submit={submit}
+          questions={questions}
+          first={said}
+          isEditing={asking === "edit"}
+          onClose={() => setAsking(undefined)}
+          onSubmit={async (answers) => {
+            if (asking !== "edit") return signUp(asking === "every", answers);
+            await saveAnswers(session, answers);
+            await changed("event/", "guests/");
+          }}
+        />
+      )}
       {waiting && hadSpot === keyOf(session) && (
         <p role="alert" className="mt-2">
           Someone else got the last spot, so you're on the waitlist.
@@ -135,8 +177,16 @@ export default function Answer({ event: { session, page }, children }: Props) {
       )}
       {isSignUp && !isIn && (
         <p className="mt-2 text-faint">
-          The hosts will see your name and email. Other students only see how many people are going.
+          {questions.length > 0
+            ? "The hosts will see your name, email and answers."
+            : "The hosts will see your name and email."}{" "}
+          Other students only see how many people are going.
         </p>
+      )}
+      {isIn && isAsked && !deadline?.isPast && (
+        <button type="button" className={`${quietLink} mt-2`} onClick={() => setAsking("edit")}>
+          {edit}
+        </button>
       )}
     </>
   );

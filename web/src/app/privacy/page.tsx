@@ -25,7 +25,11 @@ export default function PrivacyPage() {
           Your name, email and Andrew ID, from your CMU sign-in. If someone adds you to a club or
           invites you to host an event before that, we store the Andrew ID they entered.
         </p>
-        <p>The courses, sections and clubs you follow, and the events you're going to.</p>
+        <p>
+          The courses, sections and clubs you follow, the events you're going to, and what you
+          answer when hosts ask questions at sign-up. If you give up your spot, we delete those
+          answers.
+        </p>
         <p>
           Events you host and their posters, messages you send to guests, requests to manage a club,
           and feedback you send.
@@ -42,8 +46,9 @@ export default function PrivacyPage() {
           people are going.
         </p>
         <p>
-          When you sign up for an event on CMU Cal, its hosts see your name and email. We tell you
-          before you sign up, and again if a co-host joins later.
+          When you sign up for an event on CMU Cal, its hosts see your name and email, and what you
+          answer if they ask questions. We tell you before you sign up, and again if a co-host joins
+          later.
         </p>
         <p>
           If you host an event under your own name, anyone who can see the event can see your name

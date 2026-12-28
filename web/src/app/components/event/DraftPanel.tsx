@@ -68,7 +68,7 @@ function hostOf(draft: Draft, event?: EventType): Host | undefined {
 const LINES = {
   when: ["when"],
   where: ["location"],
-  who: ["spots", "closes", "link"],
+  who: ["spots", "closes", "questions", "link"],
   repeats: ["repeat"],
   about: ["description"],
 } satisfies Record<string, (keyof ReturnType<typeof check>)[]>;
@@ -308,7 +308,7 @@ function DraftForm({ draft, first, event }: FormProps) {
                   draft={draft}
                   first={first}
                   isNew={isNew}
-                  errors={{ spots: shown.spots, closes: shown.closes, link: shown.link }}
+                  errors={shown}
                   line={lineOf("who")}
                   onChange={change}
                 />

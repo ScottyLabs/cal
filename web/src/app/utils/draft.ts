@@ -15,7 +15,7 @@ import {
   toRule,
   untilOf,
 } from "./recurrence";
-import type { CategoryOrg } from "./types";
+import type { CategoryOrg, Question } from "./types";
 import {
   beforeStart,
   clockOf,
@@ -49,6 +49,8 @@ export type Draft = {
   spots: string;
   /** The last moment to sign up, in minutes before the start, so that it moves along with the event. Null for none, empty while it is being typed. */
   closes: number | "" | null;
+  /** What people are asked when they sign up. One without a text is not saved. */
+  questions: Question[];
   /** Where people sign up elsewhere, as it is typed. */
   signUpLink: string;
   isListed: boolean;
@@ -82,6 +84,7 @@ export function newDraft(times?: Times, category?: CategoryOrg): Draft {
     signUp: "none",
     spots: "",
     closes: null,
+    questions: [],
     signUpLink: "",
     isListed: true,
   };
@@ -108,6 +111,7 @@ export function draftOf(event: EventType): Draft {
     closes: event.signup_closes
       ? minutesBefore(when, clockOf(event.signup_closes, timeZone))
       : null,
+    questions: event.questions ?? [],
     signUpLink: event.signup_url ?? "",
     isListed: event.is_listed ?? true,
     // Another name does not give it another poster: people know it by the one it has.
@@ -206,9 +210,18 @@ export const blockOf = (draft: Draft): PosterEvent => ({
   ...(!draft.when.allDay && timesOf(draft)),
 });
 
-// As in MAX_LENGTHS and MAX_SPOTS of the API.
-const LONGEST = { title: 200, location: 200, description: 5000, link: 500 };
+// As in the API.
+export const LONGEST = {
+  title: 200,
+  location: 200,
+  description: 5000,
+  link: 500,
+  question: 100,
+  choice: 40,
+};
 const MOST_SPOTS = 2000;
+export const MOST_QUESTIONS = 3;
+export const MOST_CHOICES = 8;
 const YEAR = 365 * 24 * 60;
 
 const tooLong = (text: string, longest: number) =>
@@ -251,6 +264,19 @@ export function enteredSpots({ spots }: Draft) {
   return number >= 1 && number <= MOST_SPOTS ? number : undefined;
 }
 
+export const newQuestion = (): Question => ({
+  id: Math.random().toString(36).slice(2),
+  text: "",
+  choices: null,
+  required: false,
+});
+
+/** Those that have a text, as they are saved. */
+export const filledQuestions = ({ questions }: Draft) =>
+  questions
+    .filter(({ text }) => text.trim())
+    .map((question) => ({ ...question, text: question.text.trim() }));
+
 function closesError(closes: Draft["closes"]) {
   if (closes === null) return;
   if (closes === "") return "Enter a date and time for the deadline.";
@@ -281,6 +307,10 @@ export function check(draft: Draft, first: Draft, isNew: boolean) {
         ? `Enter a number from 1 to ${MOST_SPOTS}.`
         : undefined,
     closes: isHere ? closesError(draft.closes) : undefined,
+    questions:
+      isHere && filledQuestions(draft).some(({ choices }) => choices?.length === 0)
+        ? "Add at least one choice."
+        : undefined,
     link: isElsewhere && !link ? "Enter a link to sign up." : tooLong(link ?? "", LONGEST.link),
   };
 }
@@ -295,7 +325,7 @@ const fieldsOf = (draft: Draft) => ({
   poster: draft.poster,
 });
 
-/** `guest_list` is what makes going a sign-up. The API takes spots and a last day only with it, and a link only without. */
+/** `guest_list` is what makes going a sign-up. The API takes spots, a last day and questions only with it, and a link only without. */
 function signUpOf(draft: Draft) {
   const { signUp, closes, when, timeZone, signUpLink, isListed } = draft;
   const isHere = signUp === "here";
@@ -304,6 +334,7 @@ function signUpOf(draft: Draft) {
     spots: (isHere && enteredSpots(draft)) || null,
     signup_closes:
       isHere && typeof closes === "number" ? toInstant(beforeStart(when, closes), timeZone) : null,
+    questions: (isHere && filledQuestions(draft).length > 0 && filledQuestions(draft)) || null,
     signup_url: (signUp === "elsewhere" && linkOf(signUpLink)) || null,
     is_listed: isListed,
   };
@@ -350,10 +381,13 @@ export function toUpdate(draft: Draft, first: Draft): Parameters<typeof updateEv
   const now = Object.entries(allOf(draft));
   const isRenamed = draft.title.trim() !== first.title.trim();
   return {
-    ...Object.fromEntries(now.filter(([name, value]) => value !== before[name])),
+    ...Object.fromEntries(
+      now.filter(([name, value]) => JSON.stringify(value) !== JSON.stringify(before[name])),
+    ),
     ...(isRenamed && { poster: draft.poster }),
     // The API refuses to end sign-ups while there are spots, which someone else can have added meanwhile.
-    ...(first.signUp === "here" && draft.signUp !== "here" && { spots: null, signup_closes: null }),
+    ...(first.signUp === "here" &&
+      draft.signUp !== "here" && { spots: null, signup_closes: null, questions: null }),
     // What was kept over a reload is the same without being the same object.
     ...(draft.repeat &&
       (JSON.stringify(draft.repeat) !== JSON.stringify(first.repeat) || rescheduled) && {

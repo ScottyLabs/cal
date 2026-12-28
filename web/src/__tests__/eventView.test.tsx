@@ -6,7 +6,7 @@ import { ApiError } from "../app/utils/api/api";
 import OpenPanel from "../app/components/frame/OpenPanel";
 import EventView from "../app/components/event/EventView";
 import { EventRow } from "../app/events/Row";
-import { fetchSessions, saveGoing } from "../app/utils/api/calendar";
+import { fetchSessions, saveAnswers, saveGoing } from "../app/utils/api/calendar";
 import {
   acceptHosting,
   deleteEvent,
@@ -577,6 +577,71 @@ describe("a sign-up", () => {
     expect(saved()[0]![0]).not.toHaveProperty("day");
   });
 
+  describe("with questions", () => {
+    const questions = [
+      { id: "f", text: "Food?", choices: ["Vegan", "None"], required: true },
+      { id: "n", text: "Note?", choices: null, required: false },
+    ];
+    const dialog = () => within(screen.getByRole("dialog", { name: /^Sign up for|answers$/ }));
+    const press = (name: string) => fireEvent.click(dialog().getByRole("button", { name }));
+
+    it("asks them before I sign up, and again when I want to change something", async () => {
+      has(listed);
+      isAbout({ guest_list: true, repeats: null, questions, you: out });
+      await openPanel();
+      click("Sign up");
+      expect(saveGoing).not.toHaveBeenCalled();
+      expect(dialog().getByText(/^The hosts will see your name, email and/)).toBeInTheDocument();
+      expect(dialog().getByRole("button", { name: "Sign up" })).toBeDisabled();
+      press("Vegan");
+      has({ ...listed, going: true });
+      await act(async () => press("Sign up"));
+      expect(saved()).toEqual([
+        [
+          {
+            event_id: 5,
+            day: "2027-02-06",
+            going: true,
+            guest_list: true,
+            answers: { f: "Vegan" },
+          },
+        ],
+      ]);
+
+      click("Edit answers");
+      expect(dialog().getByRole("button", { name: "Vegan" })).toHaveAttribute(
+        "aria-pressed",
+        "true",
+      );
+      fireEvent.change(dialog().getByLabelText("Note? (optional)"), { target: { value: " Hi " } });
+      await act(async () => press("Save"));
+      expect(vi.mocked(saveAnswers).mock.calls[0]![1]).toEqual({ f: "Vegan", n: "Hi" });
+      expect(saveGoing).toHaveBeenCalledTimes(1);
+    });
+
+    it("keeps an answer that is no longer a choice", async () => {
+      has({ ...listed, going: true });
+      const you = { ...out, going: true, answers: { f: "Meat" } };
+      isAbout({ guest_list: true, repeats: null, questions, you });
+      await openPanel();
+      click("Edit answers");
+      expect(dialog().getByRole("button", { name: "Meat" })).toHaveAttribute(
+        "aria-pressed",
+        "true",
+      );
+    });
+
+    it("does not ask again for one date of a series that I go to", async () => {
+      has({ ...games, guest_list: true, every: true });
+      const you = { ...out, every: true, answers: { f: "None" } };
+      isAbout({ guest_list: true, questions, you });
+      await openPanel();
+      click("Sign up");
+      await waitFor(() => expect(saveGoing).toHaveBeenCalled());
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    });
+  });
+
   it("on another site leads there, and can still be put on my calendar", async () => {
     isAbout({ repeats: null, signup_url: "https://www.forms.gle/abc?x=1" });
     has({ ...games, repeats: null });
@@ -644,6 +709,7 @@ describe("a guest list", () => {
       name: `Guest ${i + 1}`,
       email: `guest${i + 1}@andrew.cmu.edu`,
       waiting: i >= count,
+      answers: [],
     }));
   const isHosted = (count: number, waiting = 0, changes: Partial<EventPage> = {}) => {
     isAbout({
@@ -659,13 +725,14 @@ describe("a guest list", () => {
     vi.mocked(fetchGuests).mockResolvedValue({
       day: "2027-02-06",
       has_email: true,
+      questions: [],
       guests: guests(count, waiting),
     });
   };
   const list = async () => within(await screen.findByRole("region", { name: "Guest list" }));
   const marks = (name: string) => document.querySelectorAll(`[data-mark="${name}"]`);
   const names = (of: Awaited<ReturnType<typeof list>>) =>
-    of.getAllByRole("listitem").map((item) => item.firstElementChild!.textContent);
+    of.getAllByRole("listitem").map((item) => item.querySelector("span")!.textContent);
 
   it("counts who comes, with a mark for each spot and for everyone who waits", async () => {
     isHosted(40, 6);
@@ -700,6 +767,31 @@ describe("a guest list", () => {
     click("36 more");
     expect(names(shown)).toHaveLength(42);
     expect(screen.queryByRole("button", { name: /more$/ })).not.toBeInTheDocument();
+  });
+
+  it("has what each guest answered, and how many chose what", async () => {
+    isHosted(3);
+    const [one, two, three] = guests(3);
+    vi.mocked(fetchGuests).mockResolvedValue({
+      day: "2027-02-06",
+      has_email: true,
+      questions: [
+        { id: "f", text: "Food?", choices: ["Vegan", "None"], required: true },
+        { id: "n", text: "Note?", choices: null, required: false },
+      ],
+      guests: [
+        { ...one!, answers: ["None", "Late"] },
+        { ...two!, answers: ["Vegan", null] },
+        { ...three!, answers: ["None", null] },
+      ],
+    });
+    await openPanel();
+    const shown = await list();
+    expect(shown.getByText("Vegan 1, None 2")).toBeInTheDocument();
+    const said = shown
+      .getAllByRole("listitem")
+      .map((item) => [...item.querySelectorAll("p")].map((line) => line.textContent));
+    expect(said).toEqual([["Food? None", "Note? Late"], ["Food? Vegan"], ["Food? None"]]);
   });
 
   it("can be copied, and says who waits", async () => {
@@ -853,7 +945,12 @@ describe("the page of an event", () => {
     has({ ...games, repeats: null, guest_list: true, hosting: true });
     const you = { ...page.you!, hosting: true };
     isAbout({ guest_list: true, spots: 1, taken: 1, repeats: null, can_edit: true, you });
-    vi.mocked(fetchGuests).mockResolvedValue({ day: "2027-02-06", has_email: true, guests: [] });
+    vi.mocked(fetchGuests).mockResolvedValue({
+      day: "2027-02-06",
+      has_email: true,
+      questions: [],
+      guests: [],
+    });
     await openPage();
     await screen.findByRole("region", { name: "Guest list" });
     expect(button("Edit")).toBeInTheDocument();

@@ -295,6 +295,7 @@ def _move_answers(
                     day=day,
                     going=True,
                     answered_at=saved.saved_at,
+                    answers=saved.answers,
                 )
             )
         db.delete(saved)
@@ -324,6 +325,7 @@ def _set_days(db, days: dict[GoingDate, date | None]) -> None:
             day=day,
             going=answer.going,
             answered_at=answer.answered_at,
+            answers=answer.answers,
         )
         for answer, day in changed.items()
         if day
