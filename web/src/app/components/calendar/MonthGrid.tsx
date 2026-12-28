@@ -1,7 +1,7 @@
 import { useCalendar } from "~/context/CalendarContext";
 import { formatDay } from "../../utils/calendarUtils";
 import { dayKey } from "../../utils/days";
-import { keyOf, type Session, startOf } from "../../utils/session";
+import { keyOf, type Session } from "../../utils/session";
 import CampusTime from "../ui/CampusTime";
 import { DatesInMonth } from "./AcademicDates";
 import DayNumber, { weekday } from "./DayNumber";
