@@ -132,7 +132,10 @@ function Names({ guests, questions, isFound, onCheck }: NamesProps) {
           <li key={guest.id} className="[&>p:last-child]:pb-2">
             <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 pb-1 pt-[7px] last:pb-[7px] max-md:pt-2.5 max-md:last:pb-2.5">
               <span className="min-w-0 truncate font-semibold">{guest.name}</span>
-              <a href={`mailto:${guest.email}`} className={`${quietLink} !block min-w-0 truncate`}>
+              <a
+                href={`mailto:${guest.email}`}
+                className={`${quietLink} col-start-1 !block min-w-0 truncate`}
+              >
                 {guest.email}
               </a>
               <Here guest={guest} onCheck={onCheck && (() => onCheck(guest))} />

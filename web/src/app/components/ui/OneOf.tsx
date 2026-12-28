@@ -18,7 +18,7 @@ export default function OneOf<T extends string>(props: Props<T>) {
           key={key}
           type="button"
           aria-pressed={key === value}
-          className="h-8 whitespace-nowrap rounded font-medium text-muted hover:text-ink focus-visible:ring-inset focus-visible:ring-offset-0 aria-pressed:font-bold aria-pressed:text-ink max-md:h-10"
+          className="-mx-1 h-8 whitespace-nowrap px-1 rounded font-medium text-muted hover:text-ink focus-visible:ring-inset focus-visible:ring-offset-0 aria-pressed:font-bold aria-pressed:text-ink max-md:h-10"
           onClick={() => onChange(key)}
         >
           {options[key]}
