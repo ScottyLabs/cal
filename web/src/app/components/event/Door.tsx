@@ -1,33 +1,23 @@
 "use client";
 
-import { type CSSProperties, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { useAuth } from "~/context/AuthContext";
 import { useData } from "../../data/useData";
 import { useOften } from "../../data/useOften";
 import { useNow } from "../../hooks/useNow";
 import { fetchDoor } from "../../utils/api/events";
 import { linkIdOf } from "../../utils/open";
-import { textOn } from "../../utils/orgColors";
-import { paperOf, posterStyle, sizeOf } from "../../utils/poster";
-import type { Session } from "../../utils/session";
+import { sizeOf } from "../../utils/poster";
 import WholeScreen from "../frame/WholeScreen";
 import QrCode from "../ui/QrCode";
 import { whenOpen } from "./checkIn";
-import { posterOf } from "./times";
+import { inksOf } from "./inks";
 import { useEvent } from "./useEvent";
 import "~/styles/door.css";
 
 /** In milliseconds. */
 const PAUSE = 3000;
 const NOW = { fresh: PAUSE, isPlain: true };
-
-/** The inks of its poster. */
-function inksOf(session: Session) {
-  const { paper, text, shape } = posterStyle(posterOf(session));
-  if (!session.picture) return { paper, text, shape };
-  const own = paperOf(session.picture);
-  return { paper: own, text: textOn(own), shape: textOn(own) };
-}
 
 type Props = {
   id: number;
@@ -64,7 +54,6 @@ export default function Door({ id, day: wantedDay, linkKey, site }: Props) {
   }
 
   const page = `/events/${linkIdOf(about)}?day=${day}`;
-  const { paper, text, shape } = inksOf(session);
   const { here = 0, signed_up: signedUp = 0, names = [] } = data ?? {};
   let code: ReactNode;
   if (!canOpen) {
@@ -84,10 +73,7 @@ export default function Door({ id, day: wantedDay, linkKey, site }: Props) {
         )
       }
     >
-      <main
-        className="door"
-        style={{ "--paper": paper, "--text": text, "--shape": shape } as CSSProperties}
-      >
+      <main className="door" style={inksOf(session)}>
         <h1 className={`door-title door-${sizeOf(session.title)}`}>{session.title}</h1>
         <div className="door-code">
           {link && (

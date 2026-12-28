@@ -962,7 +962,8 @@ describe("the page of an event", () => {
     expect(button("Edit")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /^(Sign up|Join the waitlist)$/ })).toBeNull();
     expect(screen.queryByText("We play games. All are welcome!")).not.toBeInTheDocument();
-    click("Add to your calendar");
+    click("More options");
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Add to your calendar" }));
     await waitFor(() =>
       expect(saved()).toEqual([[{ event_id: 5, day: "2027-02-06", going: true }]]),
     );
@@ -1048,7 +1049,11 @@ describe("at the door", () => {
     isListed();
     vi.mocked(scanDoor).mockResolvedValue({ here: at(6, 12), door: "LONGER", is_full: false });
     await scanned();
-    expect(await screen.findByText("You're checked in")).toBeInTheDocument();
+    const shown = within(await screen.findByRole("dialog"));
+    expect(shown.getByText("Checked in at 12 PM")).toBeInTheDocument();
+    fireEvent.click(shown.getByRole("button", { name: "View event" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(screen.getByText("You're checked in")).toBeInTheDocument();
     expect(vi.mocked(scanDoor).mock.calls).toEqual([
       [
         { id: 5, key: undefined },
@@ -1112,7 +1117,7 @@ describe("at the door", () => {
     vi.mocked(scanDoor).mockResolvedValue({ here: null, door: "LONGER", is_full: true });
     await scanned();
     expect(
-      await screen.findByText("This event is full. Ask a host at the door."),
+      await screen.findByText(/^This event is full. Join the waitlist, and a host can still/),
     ).toBeInTheDocument();
     expect(button("Join waitlist")).toBeInTheDocument();
   });
@@ -1138,14 +1143,15 @@ describe("at the door", () => {
       });
     };
 
-    it("has a check for each guest, and a way to the screen", async () => {
+    it("is about checking in while they arrive, with a check for each guest", async () => {
       isHosted([guest(1), guest(2, { here: at(6, 12) })]);
       await openPanel();
       expect(await screen.findByRole("link", { name: "Check-in" })).toHaveAttribute(
         "href",
         "/events/5/door?day=2027-02-06",
       );
-      expect(screen.getByText("signed up, 1 here")).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Copy link" })).not.toBeInTheDocument();
+      expect(screen.getByText("of 2 here").parentElement).toHaveTextContent("1of 2 here");
       click("Check in Guest 1");
       expect(button("Guest 1, checked in at 12:30 PM")).toBeInTheDocument();
       click("Guest 2, checked in at 12 PM");

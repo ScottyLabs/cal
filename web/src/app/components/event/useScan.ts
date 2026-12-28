@@ -23,7 +23,7 @@ export function useScan({ session, page, isHosting }: EventData) {
   const params = useSearchParams();
   const door = params.get("door");
   const day = params.get("day") ?? session.day;
-  const [found, setFound] = useState<{ from: string; door: string; result: Result }>();
+  const [found, setFound] = useState<{ from: string; door: string; result: Result; at?: string }>();
   const isAsked = !!door && !!page?.guest_list && !isHosting && !page.you?.here;
   // The address gets the other key a moment later.
   const isKnown = !!door && (found?.from === door || found?.door === door);
@@ -35,8 +35,9 @@ export function useScan({ session, page, isHosting }: EventData) {
     scanDoor({ id, key }, { day, door }).then(
       (answer) => {
         if (!isCurrent) return;
+        const at = answer.here ?? undefined;
         const spot = answer.is_full ? "full" : "spot";
-        setFound({ from: door, door: answer.door, result: answer.here ? "here" : spot });
+        setFound({ from: door, door: answer.door, result: at ? "here" : spot, at });
         keepInAddress(answer.here ? undefined : answer.door);
         if (answer.here) void changed("event/", "guests/");
       },
@@ -53,10 +54,13 @@ export function useScan({ session, page, isHosting }: EventData) {
 
   const result = found?.result;
   const isHere = result === "here" || !!page?.you?.here;
+  // Whoever was checked in on this visit, also by signing up with the code.
+  const arrivedAt = found && (found.at ?? page?.you?.here);
   const canJoin = isAsked && isKnown && (result === "spot" || result === "full");
   return {
     isAsking: isAsked && !isKnown,
     isHere,
+    arrivedAt,
     day,
     result: isAsked && (isSignedIn || !canJoin) ? result : undefined,
     door: canJoin ? found.door : undefined,

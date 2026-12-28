@@ -39,7 +39,7 @@ const inShort = (text: string) =>
 
 /** All that is known of an event, but its title and host, in one order for everyone. Who holds it also has its guests, right after what they do with it. Each part waits for those above it, so that nothing moves once it is there. */
 export default function Details({ event, size }: Props) {
-  const { session, sessions, page, host, isHosting, isOwn } = event;
+  const { session, sessions, page, host, isHosting } = event;
   // With it is known whether there is something to say about how it fits.
   const { loading: isStarting } = useSchedule();
   const isPage = size === "page";
@@ -98,7 +98,6 @@ export default function Details({ event, size }: Props) {
           isWeekLoading={event.isWeekLoading}
           page={page}
           isHosting={isHosting}
-          isOwn={isOwn}
           isPage={isPage}
         />
       </div>

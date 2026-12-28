@@ -195,9 +195,8 @@ export default function Answer({ event: { session, page }, door, isHere, childre
       )}
       {isSignUp && !isIn && (
         <p className="mt-2 text-faint">
-          {questions.length > 0
-            ? "The hosts will see your name, email and answers."
-            : "The hosts will see your name and email."}{" "}
+          {/* With questions, the dialog says it. */}
+          {!isAsked && "The hosts will see your name and email. "}
           Other students only see how many people are going.
         </p>
       )}

@@ -1,16 +1,21 @@
+import { useState } from "react";
+import Link from "next/link";
 import { useDraft } from "~/context/DraftContext";
+import { useNow } from "../../hooks/useNow";
 import { acceptHosting, removeHost } from "../../utils/api/events";
 import { formatLongDay } from "../../utils/calendarUtils";
 import { campusNow } from "../../utils/clock";
 import { dayKey, fromKey } from "../../utils/days";
-import { openHost, pathOf } from "../../utils/open";
+import { doorPath, openHost, pathOf } from "../../utils/open";
 import { endOf } from "../../utils/session";
 import type { EventPage } from "../../utils/types";
-import Button from "../ui/Button";
+import Button, { buttonClass } from "../ui/Button";
 import { quietLink } from "../ui/links";
 import { LoadError, Skeleton } from "../ui/States";
 import YesOrNo from "../YesOrNo";
 import Answer, { MAIN } from "./Answer";
+import Arrived from "./Arrived";
+import { isDoorOpen } from "./checkIn";
 import EventMenu from "./EventMenu";
 import type { EventData } from "./useEvent";
 import { useScan } from "./useScan";
@@ -52,7 +57,8 @@ function NotHere({
   result,
   day,
   retry,
-}: Pick<ReturnType<typeof useScan>, "result" | "day" | "retry">) {
+  isWaiting,
+}: Pick<ReturnType<typeof useScan>, "result" | "day" | "retry"> & { isWaiting: boolean }) {
   if (result === "failed") {
     return (
       <div className="mt-2">
@@ -62,7 +68,11 @@ function NotHere({
   }
   let text;
   if (result === "expired") text = "This code has expired. Scan it again.";
-  if (result === "full") text = "This event is full. Ask a host at the door.";
+  if (result === "full") {
+    text = isWaiting
+      ? "This event is full, but a host can still let you in."
+      : "This event is full. Join the waitlist, and a host can still let you in.";
+  }
   if (result === "closed") {
     const isToday = day === dayKey(campusNow());
     text = isToday
@@ -78,16 +88,19 @@ function NotHere({
   );
 }
 
-/** The one row of things to do with an event: the main one, Edit for who can, and the rest in a menu. An invite to co-host is answered first. */
+/** The one row of things to do with an event: the main one, Edit for who can, and the rest in a menu. For who holds it the main one is to share it, and to check people in while they arrive. An invite to co-host is answered first. */
 export default function Actions({ event, size }: { event: EventData; size: "panel" | "page" }) {
   const { session, page, isHosting } = event;
   const { edit } = useDraft();
   const { label, share } = useShare(session);
   const scan = useScan(event);
-  const isOver = endOf(session) < campusNow();
+  const now = useNow();
+  const [isSeen, setIsSeen] = useState(false);
+  const isOver = endOf(session) < now;
   const asked = page?.asked;
   const isInvited = !!asked?.can_answer;
   const isForSharing = isHosting || (isOver && !scan.door && !scan.isHere);
+  const isAtDoor = isHosting && !!page?.guest_list && isDoorOpen(session, now);
   const canEdit = isHosting || !!page?.can_edit;
   // "Go every week" takes its room. Only site admins see both.
   const withEdit = canEdit && (isForSharing || isInvited || !session.repeats);
@@ -106,7 +119,7 @@ export default function Actions({ event, size }: { event: EventData; size: "pane
       <EventMenu
         event={event}
         size={size}
-        isCopyMain={isForSharing && !isInvited}
+        isCopyMain={isForSharing && !isInvited && !isAtDoor}
         withEdit={canEdit && !withEdit}
       />
     </>
@@ -133,19 +146,31 @@ export default function Actions({ event, size }: { event: EventData; size: "pane
   }
   return (
     <>
-      <NotHere {...scan} />
+      {scan.arrivedAt && !isSeen && (
+        <Arrived session={session} at={scan.arrivedAt} onClose={() => setIsSeen(true)} />
+      )}
+      <NotHere {...scan} isWaiting={!!session.waiting} />
       {asked?.is_managed && <p className="mt-4 text-muted">Waiting for {asked.name} to accept</p>}
       {asked && !asked.is_managed && <Unmanaged asked={asked} />}
       {isForSharing ? (
         <div className="mt-[18px] flex gap-2">
-          <Button
-            variant={isOver ? "outline" : "primary"}
-            size="lg"
-            className={MAIN}
-            onClick={share}
-          >
-            {label}
-          </Button>
+          {isAtDoor ? (
+            <Link
+              href={doorPath({ id: session.event_id, key: session.key }, session.day)}
+              className={`${buttonClass({ variant: isOver ? "outline" : "primary", size: "lg" })} ${MAIN}`}
+            >
+              Check-in
+            </Link>
+          ) : (
+            <Button
+              variant={isOver ? "outline" : "primary"}
+              size="lg"
+              className={MAIN}
+              onClick={share}
+            >
+              {label}
+            </Button>
+          )}
           {rest}
         </div>
       ) : (

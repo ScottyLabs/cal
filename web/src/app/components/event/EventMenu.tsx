@@ -5,10 +5,11 @@ import { useAuth } from "~/context/AuthContext";
 import { useCalendar } from "~/context/CalendarContext";
 import { useDraft } from "~/context/DraftContext";
 import { useIsMobile } from "../../hooks/useIsMobile";
+import { campusNow } from "../../utils/clock";
 import { fromKey } from "../../utils/days";
 import { linkIdOf, openOf, pathOf, toParam } from "../../utils/open";
 import { shortName } from "../../utils/api/organizations";
-import { titleOf } from "../../utils/session";
+import { endOf, titleOf } from "../../utils/session";
 import FeedbackModal from "../FeedbackModal";
 import { buttonClass } from "../ui/Button";
 import Icon from "../ui/Icon";
@@ -31,9 +32,9 @@ type Props = {
 
 /** What else can be done with an event, at the end of its row. */
 export default function EventMenu({ event, size, isCopyMain, withEdit }: Props) {
-  const { session, page, isHosting } = event;
+  const { session, page, isHosting, isOwn } = event;
   const { isSignedIn } = useAuth();
-  const { goTo } = useCalendar();
+  const { go, goTo } = useCalendar();
   const { edit, copy } = useDraft();
   const { label, share } = useShare(session);
   const isMobile = useIsMobile();
@@ -54,6 +55,9 @@ export default function EventMenu({ event, size, isCopyMain, withEdit }: Props) 
     router.push(isMobile ? "/" : `/?open=${toParam(openOf(session))}`);
   };
 
+  // Those who run a club choose which of its events are in their own week.
+  const canChoose = isHosting && !!page && !isOwn && endOf(session) > campusNow();
+  const { going, every, repeats } = session;
   const canReport = isSignedIn && !!page && !isHosting;
   if (isPage && !isSignedIn && isCopyMain && !canPrint) return null;
   return (
@@ -70,6 +74,13 @@ export default function EventMenu({ event, size, isCopyMain, withEdit }: Props) 
             <MenuItem href={pathOf(openOf(session))!}>View event page</MenuItem>
           )}
           {isPage && isSignedIn && <MenuItem onClick={showOnCalendar}>Show on calendar</MenuItem>}
+          {canChoose && (
+            <MenuItem
+              onClick={() => void go({ session, going: !going, every: going ? every : !!repeats })}
+            >
+              {going ? "Remove from your calendar" : "Add to your calendar"}
+            </MenuItem>
+          )}
           {!isCopyMain && <MenuItem onClick={share}>{label}</MenuItem>}
           {canPrint && (
             <MenuItem href={print} isNewTab>
