@@ -189,7 +189,8 @@
 }
 
 .arrived h2 {
-  @apply text-40 font-bold leading-10 tracking-tighter narrow;
+  font-stretch: 88%;
+  @apply text-40 font-bold leading-10 tracking-tighter;
 }
 
 .arrived div p {
