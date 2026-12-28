@@ -34,7 +34,7 @@ NOT_OPEN = "Check-in is not open"
 
 @door_bp.get("/events/<int:event_id>/door")
 def get_door(event_id: int):
-    """What the screen at the door shows for the date on `day` (YYYY-MM-DD), which asks every few seconds. `key`: for the link in the code, another one every minute, and null while check-in is not open. `here` of `signed_up`: whoever a host let in from the waitlist is in both. `names`: who just came, the latest first, and never in full, because anyone can read the screen."""
+    """What the screen at the door shows for the date on `day` (YYYY-MM-DD), which asks every few seconds. `key`: for the link in the code, another one every few seconds, and null while check-in is not open. `here` of `signed_up`: whoever a host let in from the waitlist is in both. `names`: who just came, the latest first, and never in full, because anyone can read the screen."""
     db = g.db
     shown, in_line = find_guests(db, event_id, day_arg("day"))
     here = load_here(db, shown)
@@ -61,7 +61,7 @@ def get_door(event_id: int):
 @door_bp.post("/events/<int:event_id>/door")
 @public
 def scan(event_id: int):
-    """The caller scanned the code of {"day", "door"}, its key. `here`: since when they are checked in, which they are now if they have a spot. If not, they sign in or up with the `door` of the answer, which is good for longer, see put_going. 409: it is for another day. 410: the key is too old, or not one of ours."""
+    """The caller scanned the code of {"day", "door"}, its key. `here`: since when they are checked in, which they are now if they have a spot. If not, they sign in or up with the `door` of the answer, which is good for longer, see put_going. It never goes into a link, so that it stays on their phone. 409: it is for another day. 410: the key is too old, or not one of ours."""
     db = g.db
     data = body()
     event = find_shown(db, event_id)
@@ -81,7 +81,7 @@ def scan(event_id: int):
     return jsonify(
         {
             "here": here and here.isoformat(),
-            "door": door,
+            "door": None if here else door,
             "is_full": event.spots is not None and len(in_line) >= event.spots,
         }
     )

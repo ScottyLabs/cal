@@ -307,10 +307,6 @@ export function check(draft: Draft, first: Draft, isNew: boolean) {
         ? `Enter a number from 1 to ${MOST_SPOTS}.`
         : undefined,
     closes: isHere ? closesError(draft.closes) : undefined,
-    questions:
-      isHere && filledQuestions(draft).some(({ choices }) => choices?.length === 0)
-        ? "Add at least one choice."
-        : undefined,
     link: isElsewhere && !link ? "Enter a link to sign up." : tooLong(link ?? "", LONGEST.link),
   };
 }

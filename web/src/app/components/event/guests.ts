@@ -1,9 +1,12 @@
 import { formatStart } from "../../utils/calendarUtils";
 import { onCampus } from "../../utils/clock";
 import type { Session } from "../../utils/session";
-import type { GuestList, Question } from "../../utils/types";
+import type { GuestList, Question, Said } from "../../utils/types";
 
 type Guests = GuestList["guests"];
+
+/** What someone said to one question, as a list. */
+export const picksOf = (said?: Said | null) => (said ? [said].flat() : []);
 
 const hasWaitlist = (guests: Guests) => guests.some(({ waiting }) => waiting);
 const hasCheckIns = (guests: Guests) => guests.some(({ here }) => here);
@@ -14,14 +17,15 @@ const rowsOf = (guests: Guests) =>
     name,
     email,
     ...(hasWaitlist(guests) ? [waiting ? "On the waitlist" : "Signed up"] : []),
-    ...answers.map((answer) => (answer ?? "").replaceAll(/\s+/g, " ")),
+    ...answers.map((answer) => picksOf(answer).join(", ").replaceAll(/\s+/g, " ")),
     ...(hasCheckIns(guests) ? [here ? formatStart(onCampus(here)) : ""] : []),
   ]);
 
-/** "Vegetarian 4, Vegan 1": how many chose each, in the order of the choices, and then what was one before. */
-export function countChoices({ choices }: Question, answers: (string | null)[]) {
-  const said = answers.filter((answer) => answer !== null);
-  return [...new Set([...(choices ?? []), ...said])]
+/** "Vegetarian 4, Vegan 1": how many chose each, in the order of the choices, and then what was one before. Of a question without choices, how many answered. */
+export function countAnswers({ choices }: Question, answers: (Said | null)[]) {
+  const said = answers.flatMap(picksOf);
+  if (!choices) return said.length > 0 && `${said.length} answer${said.length === 1 ? "" : "s"}`;
+  return [...new Set([...choices, ...said])]
     .map((choice) => [choice, said.filter((answer) => answer === choice).length] as const)
     .filter(([, count]) => count > 0)
     .map(([choice, count]) => `${choice} ${count}`)

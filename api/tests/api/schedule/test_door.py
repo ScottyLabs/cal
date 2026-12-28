@@ -63,11 +63,12 @@ def here(api):
 
 @pytest.fixture
 def later(monkeypatch):
-    """The key is read so many minutes from now."""
+    """The clock stands at the start of a minute, and then so many seconds after that."""
+    now = check_in._now() // 60 * 60
+    monkeypatch.setattr(check_in, "_now", lambda: now)
 
-    def wait(minutes):
-        now = check_in._minute()
-        monkeypatch.setattr(check_in, "_minute", lambda: now + minutes)
+    def wait(seconds):
+        monkeypatch.setattr(check_in, "_now", lambda: now + seconds)
 
     return wait
 
@@ -79,7 +80,9 @@ def test_whoever_scans_the_code_is_there(event, sign_up, scan, door, here, page,
     event_id = event()
     sign_up(event_id, A, B)
     first = scan(event_id, A).json["here"]
-    assert first and scan(event_id, A).json["here"] == first
+    again = scan(event_id, A).json
+    # Whoever is there has no key left to pass on.
+    assert first and (again["here"], again["door"]) == (first, None)
     assert here(event_id) == [0]
     assert page(event_id, user=A)["you"]["here"] == first
     assert page(event_id, user=B)["you"]["here"] is None
@@ -90,14 +93,14 @@ def test_whoever_scans_the_code_is_there(event, sign_up, scan, door, here, page,
     assert db.query(CheckIn).one().by_id is None
 
 
-@pytest.mark.parametrize("minutes, status", [(1, 200), (2, 410), (30, 410)])
+@pytest.mark.parametrize("seconds, status", [(29, 200), (30, 410), (3600, 410)])
 def test_a_photo_of_the_code_is_soon_worth_nothing(
-    event, sign_up, scan, door, later, here, minutes, status
+    event, sign_up, scan, door, later, here, seconds, status
 ):
     event_id = event()
     sign_up(event_id, A)
     key = door(event_id).json["key"]
-    later(minutes)
+    later(seconds)
     assert scan(event_id, A, key).status_code == status
     assert here(event_id) == ([0] if status == 200 else [])
 
@@ -123,12 +126,12 @@ def test_someone_has_time_to_sign_in_but_not_for_ever(
     key = door(event_id).json["key"]
     answer = scan(event_id, None, key).json
     assert answer["here"] is None
-    later(8)
+    later(9 * 60)
     # Asking again does not make it last longer.
     assert scan(event_id, None, answer["door"]).json["door"] == answer["door"]
     assert scan(event_id, A, key).status_code == 410
     assert scan(event_id, A, answer["door"]).json["here"]
-    later(2)
+    later(10 * 60)
     assert scan(event_id, None, answer["door"]).status_code == 410
 
 

@@ -87,6 +87,23 @@ def test_an_answer_has_to_fit_its_question(asks, go, join, change, said, line):
     assert said(event_id) == [["None", "Hi"], ["None", "Late"]]
 
 
+def test_some_questions_take_several_answers(asks, join, change, edit, said):
+    several = {**FOOD, "several": True, "required": False}
+    event_id = asks(questions=[several])
+    assert join(A, event_id, food=["None", " Vegan ", "None"]) == 204
+    assert join(B, event_id, food=[]) == 204
+    assert join(C, event_id, food=["Vegan", "Beef"]) == 409
+    assert join(C, event_id, food=["Vegan", 1]) == 400
+    assert said(event_id) == [[["None", "Vegan"]], [None]]
+
+    # The host wants only one after all, and another choice.
+    edit(event_id, questions=[{**FOOD, "choices": ["Vegan", "Meat"]}])
+    assert said(event_id) == [[["None", "Vegan"]], [None]]
+    assert change(A, event_id, food=["None", "Vegan"]) == 409
+    assert change(A, event_id, food="None") == 204
+    assert said(event_id) == [["None"], [None]]
+
+
 def test_answers_change_until_sign_ups_close(asks, join, change, edit, said):
     event_id = asks()
     join(A, event_id, food="Vegan")

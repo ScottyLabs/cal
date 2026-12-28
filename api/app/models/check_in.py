@@ -15,8 +15,8 @@ from app.utils.auth import has_key
 
 # Before it starts and after it ends.
 AROUND = timedelta(hours=2)
-# For how many minutes a key is good, with the one that it is from: long enough to scan it, but not to send a photo around. Whoever scanned it in time has longer, to sign in or up first.
-MINUTES = {"code": 2, "scanned": 10}
+# How many seconds each key is the newest, and how many of them are good. The code on the screen is good for long enough to scan it and load the page, but not to send a photo around. Whoever scanned it in time has longer, to sign in or up first.
+GOOD = {"code": (10, 3), "scanned": (60, 10)}
 
 
 def is_open(shown: EventOccurrence) -> bool:
@@ -32,18 +32,19 @@ def _day(shown: EventOccurrence):
 # ---- The key in the code
 
 
-def _minute() -> int:
-    return int(time.time() // 60)
+def _now() -> float:
+    return time.time()
 
 
 def _keys(shown: EventOccurrence, kind: str) -> list[str]:
     """Those that are good now, the newest first. Nothing has to be stored for them."""
     signer = Signer(current_app.config["SECRET_KEY"], salt="door")
     about = f"{kind}/{shown.event_id}/{_day(shown)}"
-    now = _minute()
+    seconds, number = GOOD[kind]
+    newest = int(_now() // seconds)
     return [
-        signer.get_signature(f"{about}/{now - ago}").decode()
-        for ago in range(MINUTES[kind])
+        signer.get_signature(f"{about}/{newest - ago}").decode()
+        for ago in range(number)
     ]
 
 

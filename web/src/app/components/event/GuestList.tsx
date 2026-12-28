@@ -11,7 +11,7 @@ import { SearchInput } from "../ui/Field";
 import { MenuItem, MenuItems } from "../ui/Menu";
 import { Empty, LoadError, Skeleton } from "../ui/States";
 import { cameOf, isDoorOpen } from "./checkIn";
-import { countChoices, fileName, toCsv, toLines } from "./guests";
+import { countAnswers, fileName, toCsv, toLines } from "./guests";
 import { buttonClass } from "../ui/Button";
 import Icon from "../ui/Icon";
 import Part from "../ui/Part";
@@ -98,13 +98,11 @@ export default function GuestList({
   const { guests, questions, has_email: hasEmail } = data;
   const coming = guests.filter(({ waiting }) => !waiting);
   const inLine = guests.filter(({ waiting }) => waiting);
-  const counts = questions.map(
-    (question, i) =>
-      question.choices &&
-      countChoices(
-        question,
-        coming.map(({ answers }) => answers[i] ?? null),
-      ),
+  const counts = questions.map((question, i) =>
+    countAnswers(
+      question,
+      coming.map(({ answers }) => answers[i] ?? null),
+    ),
   );
   const { here, of } = cameOf(guests);
   const isOver = endOf(session) < now;
@@ -202,7 +200,7 @@ export default function GuestList({
           </div>
         )}
         <div className="mt-3 empty:hidden">
-          <Said questions={questions} answers={counts} />
+          <Said questions={questions} answers={counts} withQuestions />
         </div>
         {guests.length >= MANY && (
           <SearchInput

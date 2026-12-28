@@ -17,8 +17,8 @@ import "~/styles/door.css";
 const NOW = { fresh: 3000, every: 3000, isPlain: true };
 /** In milliseconds: how often it looks whether the event moved. */
 const LOOK = 15_000;
-/** After so long without an answer, the code is too old. */
-const TOO_LONG = 40_000;
+/** After so long without an answer, the code is about to be too old. */
+const TOO_LONG = 10_000;
 
 type Props = {
   id: number;

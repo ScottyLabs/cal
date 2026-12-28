@@ -808,7 +808,8 @@ describe("a guest list", () => {
     });
     await openPanel();
     const shown = await list();
-    expect(shown.getByText("Vegan 1, None 2")).toBeInTheDocument();
+    expect(shown.getByText("Vegan 1, None 2").textContent).toBe("Food? Vegan 1, None 2");
+    expect(shown.getByText("1 answer")).toBeInTheDocument();
     const said = shown
       .getAllByRole("listitem")
       .map((item) => [...item.querySelectorAll("p")].map((line) => line.textContent));
@@ -1056,6 +1057,7 @@ describe("at the door", () => {
   const params = () => new URLSearchParams(window.location.search);
 
   beforeEach(() => {
+    sessionStorage.clear();
     vi.setSystemTime(new Date(2027, 1, 6, 12, 30));
     has({ ...games, guest_list: true, repeats: null });
   });
@@ -1064,7 +1066,7 @@ describe("at the door", () => {
     isListed();
     vi.mocked(scanDoor).mockImplementation(async () => {
       isListed({ you: { ...page.you!, going: true, here: at(6, 12) } });
-      return { here: at(6, 12), door: "LONGER", is_full: false };
+      return { here: at(6, 12), door: null, is_full: false };
     });
     await scanned();
     const shown = within(await screen.findByRole("dialog"));
@@ -1078,8 +1080,7 @@ describe("at the door", () => {
         { day: "2027-02-06", door },
       ],
     ]);
-    // A link that is copied from there does not have the key.
-    expect(params().has("door")).toBe(false);
+    expect(sessionStorage).toHaveLength(0);
 
     isListed({ you: { ...page.you!, going: true, here: null } });
     await act(() => changed("event/"));
@@ -1094,7 +1095,7 @@ describe("at the door", () => {
     isListed({ you: { ...page.you!, going: true, here: at(6, 12) } });
     fireEvent.click(await screen.findByRole("button", { name: "Sign up and check in" }));
     expect(await screen.findByText("Checked in at 12 PM")).toBeInTheDocument();
-    expect(params().has("door")).toBe(false);
+    expect(sessionStorage).toHaveLength(0);
   });
 
   it("lets someone sign up there, also after sign-ups closed", async () => {
@@ -1123,15 +1124,22 @@ describe("at the door", () => {
     );
   });
 
-  it("keeps the longer key for someone who signs in first", async () => {
+  it("keeps the longer key for someone who signs in first, but not in a link they send on", async () => {
     Object.assign(useAuth(), { isSignedIn: false });
     isListed({ you: null });
     vi.mocked(scanDoor).mockResolvedValue({ here: null, door: "LONGER", is_full: true });
     await scanned();
     expect(await screen.findByRole("button", { name: "Sign in to check in" })).toBeInTheDocument();
-    expect(params().get("door")).toBe("LONGER");
+    expect(params().has("door")).toBe(false);
     expect(screen.queryByText(/is full/)).not.toBeInTheDocument();
     expect(scanDoor).toHaveBeenCalledTimes(1);
+
+    cleanup();
+    Object.assign(useAuth(), { isSignedIn: true });
+    isListed();
+    await openPage("2027-02-06");
+    await waitFor(() => expect(scanDoor).toHaveBeenCalledTimes(2));
+    expect(vi.mocked(scanDoor).mock.lastCall![1]).toEqual({ day: "2027-02-06", door: "LONGER" });
   });
 
   it.each([
@@ -1257,9 +1265,9 @@ describe("at the door", () => {
       openDoor();
       await act(() => vi.advanceTimersByTimeAsync(5000));
       vi.mocked(fetchDoor).mockRejectedValue(new ApiError(undefined));
-      await act(() => vi.advanceTimersByTimeAsync(20_000));
+      await act(() => vi.advanceTimersByTimeAsync(6000));
       expect(screen.getByRole("img", { name: "QR code to check in" })).toBeInTheDocument();
-      await act(() => vi.advanceTimersByTimeAsync(30_000));
+      await act(() => vi.advanceTimersByTimeAsync(12_000));
       expect(screen.getByText(/^Couldn't connect/)).toBeInTheDocument();
     });
 

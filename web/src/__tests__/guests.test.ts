@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { countChoices, fileName, toCsv } from "../app/components/event/guests";
+import { countAnswers, fileName, toCsv } from "../app/components/event/guests";
 import type { Session } from "../app/utils/session";
 import type { Guest } from "../app/utils/types";
 
@@ -40,9 +40,15 @@ test("who waits and who came are in columns of their own, once there is someone"
 });
 
 test("each question has a column, and its choices are counted", () => {
-  const food = { id: "f", text: "Food?", choices: ["Vegan", "None"], required: false };
+  const food = {
+    id: "f",
+    text: "Food?",
+    choices: ["Vegan", "None"],
+    several: true,
+    required: false,
+  };
   const note = { id: "n", text: "Note?", choices: null, required: false };
-  const guests = ["None", "Meat", "None", null].map((answer, i) => ({
+  const guests = ["None", ["Meat", "None"], "None", null].map((answer, i) => ({
     ...eve,
     name: `${i}`,
     email: "",
@@ -52,11 +58,12 @@ test("each question has a column, and its choices are counted", () => {
   expect(toCsv(guests, [food, note]).split("\r\n").slice(0, 3)).toEqual([
     '"Name","Email","Food?","Note?","Checked in"',
     `"0","","None","'=1+1","6:12 PM"`,
-    '"1","","Meat","",""',
+    '"1","","Meat, None","",""',
   ]);
   // "Meat" was a choice before.
   const answers = guests.map((guest) => guest.answers[0]!);
-  expect(countChoices(food, answers)).toBe("None 2, Meat 1");
+  expect(countAnswers(food, answers)).toBe("None 3, Meat 1");
+  expect(countAnswers(note, ["Hi", null])).toBe("1 answer");
 });
 
 test("the file is named after the event and its day", () => {

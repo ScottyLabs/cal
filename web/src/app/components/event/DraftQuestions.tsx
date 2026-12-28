@@ -5,20 +5,18 @@ import Button from "../ui/Button";
 import Icon from "../ui/Icon";
 import OneOf from "../ui/OneOf";
 import { quietLink } from "../ui/links";
-import { describedBy, INPUT, Problem, Setting } from "./DraftLine";
+import { INPUT, Setting } from "./DraftLine";
 
-const KINDS = { any: "Any answer", choices: "Choices" };
+const COUNTS = { one: "One answer", several: "Several answers" };
 const NEEDS = { optional: "Optional", required: "Required" };
 
 type ChoicesProps = {
-  id: string;
   choices: string[];
-  error?: string;
   onChange: (choices: string[]) => void;
 };
 
 /** Typed one after the other. Enter adds one, and so does going on to something else. */
-function Choices({ id, choices, error, onChange }: ChoicesProps) {
+function Choices({ choices, onChange }: ChoicesProps) {
   const [typed, setTyped] = useState("");
   const add = () => {
     const choice = typed.trim();
@@ -33,36 +31,32 @@ function Choices({ id, choices, error, onChange }: ChoicesProps) {
     if (e.key === "Enter" || e.key === "Escape") add();
   };
   return (
-    <div>
-      <div className="flex flex-wrap gap-1.5">
-        {choices.map((choice) => (
-          <Button
-            key={choice}
-            variant="chip"
-            size="sm"
-            aria-label={`Remove ${choice}`}
-            onClick={() => onChange(choices.filter((one) => one !== choice))}
-          >
-            {choice}
-            <Icon name="close" size={12} className="text-faint" />
-          </Button>
-        ))}
-        {choices.length < MOST_CHOICES && (
-          <input
-            {...describedBy(id, error)}
-            autoComplete="off"
-            aria-label="Add a choice"
-            placeholder="Add a choice"
-            maxLength={LONGEST.choice}
-            className={`${INPUT} w-[112px] grow`}
-            value={typed}
-            onChange={(e) => setTyped(e.target.value)}
-            onKeyDown={onKeyDown}
-            onBlur={add}
-          />
-        )}
-      </div>
-      <Problem id={id}>{error}</Problem>
+    <div className="mt-1.5 flex flex-wrap gap-1.5">
+      {choices.map((choice) => (
+        <Button
+          key={choice}
+          variant="chip"
+          size="sm"
+          aria-label={`Remove ${choice}`}
+          onClick={() => onChange(choices.filter((one) => one !== choice))}
+        >
+          {choice}
+          <Icon name="close" size={12} className="text-faint" />
+        </Button>
+      ))}
+      {choices.length < MOST_CHOICES && (
+        <input
+          autoComplete="off"
+          aria-label="Add a choice"
+          placeholder={choices.length > 0 ? "Add a choice" : "Any answer, or add choices"}
+          maxLength={LONGEST.choice}
+          className={`${INPUT} w-[112px] grow`}
+          value={typed}
+          onChange={(e) => setTyped(e.target.value)}
+          onKeyDown={onKeyDown}
+          onBlur={add}
+        />
+      )}
     </div>
   );
 }
@@ -70,15 +64,13 @@ function Choices({ id, choices, error, onChange }: ChoicesProps) {
 type OneProps = {
   question: Question;
   number: number;
-  error?: string;
   onChange: (change: Partial<Question>) => void;
   onRemove: () => void;
 };
 
-function One({ question, number, error, onChange, onRemove }: OneProps) {
-  const { id, text, choices, required } = question;
-  // Those from before, for someone who looks at the other kind.
-  const [kept, setKept] = useState<string[]>([]);
+/** The words below it are the one thing there is to choose: with choices how many, and else whether it can be left out. One of several choices can always be none. */
+function One({ question, number, onChange, onRemove }: OneProps) {
+  const { text, choices, several, required } = question;
   return (
     <div className="pb-1.5">
       <div className="flex items-center gap-3">
@@ -101,31 +93,30 @@ function One({ question, number, error, onChange, onRemove }: OneProps) {
           Remove
         </button>
       </div>
-      <div className="flex flex-wrap justify-between gap-x-4">
+      <Choices
+        choices={choices ?? []}
+        onChange={(next) => {
+          if (next.length === 0) onChange({ choices: null, several: false, required: false });
+          else onChange({ choices: next, ...(!choices && { required: true }) });
+        }}
+      />
+      {choices ? (
         <OneOf
-          label={`Kind of answer to question ${number}`}
-          options={KINDS}
-          value={choices ? "choices" : "any"}
+          label={`How many answers to question ${number}`}
+          options={COUNTS}
+          value={several ? "several" : "one"}
           className="gap-3"
-          onChange={(kind) => {
-            if (choices) setKept(choices);
-            onChange({ choices: kind === "any" ? null : (choices ?? kept) });
-          }}
+          onChange={(count) =>
+            onChange({ several: count === "several", required: count === "one" })
+          }
         />
+      ) : (
         <OneOf
           label={`Whether question ${number} needs an answer`}
           options={NEEDS}
           value={required ? "required" : "optional"}
           className="gap-3"
           onChange={(need) => onChange({ required: need === "required" })}
-        />
-      </div>
-      {choices && (
-        <Choices
-          id={`choices-${id}`}
-          choices={choices}
-          error={text.trim() && choices.length === 0 ? error : undefined}
-          onChange={(choices) => onChange({ choices })}
         />
       )}
     </div>
@@ -134,12 +125,11 @@ function One({ question, number, error, onChange, onRemove }: OneProps) {
 
 type Props = {
   questions: Question[];
-  error?: string;
   onChange: (questions: Question[]) => void;
 };
 
 /** What people are asked when they sign up. */
-export default function DraftQuestions({ questions, error, onChange }: Props) {
+export default function DraftQuestions({ questions, onChange }: Props) {
   return (
     <>
       <Setting name="Questions">
@@ -159,7 +149,6 @@ export default function DraftQuestions({ questions, error, onChange }: Props) {
           key={question.id}
           question={question}
           number={i + 1}
-          error={error}
           onChange={(change) =>
             onChange(questions.map((one) => (one === question ? { ...one, ...change } : one)))
           }
