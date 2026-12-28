@@ -10,6 +10,7 @@ from app.models.event_page import find_date
 from app.models.going import day_of, who_goes
 from app.models.limits import count_message
 from app.models.models import Event, EventOccurrence, User
+from app.models.questions import load_said
 from app.models.user import name_of
 from app.services.email import is_on
 from app.services.updates import tell_guests
@@ -41,20 +42,25 @@ def _find_guests(
 
 @guests_bp.get("/events/<int:event_id>/guests")
 def get_guests(event_id: int):
-    """Who signed up for the next date of an event, or for the one on `day` (YYYY-MM-DD), in the order they did. `waiting`: all spots were taken. `has_email`: whether they can answer a message by email, see write_to_guests."""
+    """Who signed up for the next date of an event, or for the one on `day` (YYYY-MM-DD), in the order they did. `waiting`: all spots were taken. `has_email`: whether they can answer a message by email, see write_to_guests. `answers`: in the order of the `questions`, null where someone said nothing."""
     db = g.db
     shown, in_line = _find_guests(db, event_id, day_arg("day"))
     event = shown.event
     users = {user.id: user for user in db.query(User).filter(User.id.in_(in_line))}
+    day = day_of(shown.start_datetime, event.event_timezone)
+    questions = event.questions or []
+    said = load_said(db, event, day) if questions else {}
     return jsonify(
         {
-            "day": day_of(shown.start_datetime, event.event_timezone).isoformat(),
+            "day": day.isoformat(),
             "has_email": is_on(),
+            "questions": questions,
             "guests": [
                 {
                     "name": name_of(users[id_]),
                     "email": users[id_].email,
                     "waiting": event.spots is not None and place >= event.spots,
+                    "answers": [said.get(id_, {}).get(q["id"]) for q in questions],
                 }
                 for place, id_ in enumerate(in_line)
             ],

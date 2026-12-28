@@ -205,6 +205,18 @@ def test_a_person_cannot_import_a_calendar(api, hosted, db, path):
         {"guest_list": True, "signup_url": "https://x.test"},
         {"signup_url": "javascript:alert(1)"},
         {"signup_url": "https://x.test/" + "x" * 500},
+        {"questions": [{"id": "a", "text": "Food?"}]},
+        {"guest_list": True, "questions": [{"id": "a", "text": " "}]},
+        {"guest_list": True, "questions": [{"id": "a", "text": "x" * 101}]},
+        {"guest_list": True, "questions": [{"id": "a", "text": "x"}] * 2},
+        {
+            "guest_list": True,
+            "questions": [{"id": str(n), "text": "x"} for n in range(4)],
+        },
+        {
+            "guest_list": True,
+            "questions": [{"id": "a", "text": "x", "choices": list("123456789")}],
+        },
         {"is_listed": "no"},
         {"poster": 32},
         # Browsers do not know it.
@@ -286,7 +298,15 @@ def test_only_the_people_who_run_the_host_see_who_signed_up(api, hosted, go, wor
     assert guests == {
         "day": (TODAY + timedelta(days=1)).isoformat(),
         "has_email": False,
-        "guests": [{"name": "alice", "email": ALICE["email"], "waiting": False}],
+        "questions": [],
+        "guests": [
+            {
+                "name": "alice",
+                "email": ALICE["email"],
+                "waiting": False,
+                "answers": [],
+            }
+        ],
     }
 
 

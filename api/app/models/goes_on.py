@@ -39,6 +39,7 @@ ONLY_HERE = {
     "spots",
     "signup_closes",
     "signup_url",
+    "questions",
     "is_listed",
     "poster",
 }
@@ -86,7 +87,7 @@ def hand_over(
     since: datetime | None = None,
     kept: set[datetime] | None = None,
 ) -> None:
-    """Gives all that people have with an event to the one with the id `to`: who goes and since when, what was canceled, what they hear of it, and links. With `since` only that of the dates from then on, without those in `kept`. Who goes every time then goes to both."""
+    """Gives all that people have with an event to the one with the id `to`: who goes and since when, what they answered, what was canceled, what they hear of it, and links. With `since` only that of the dates from then on, without those in `kept`. Who goes every time then goes to both."""
     zone, starts = event.event_timezone, kept or set()
     days = {day_of(start, zone) for start in starts}
 
@@ -107,8 +108,8 @@ def hand_over(
             update(table).where(table.event_id == event.id, which).values(event_id=to)
         )
     for table, columns, which in (
-        (UserSavedEvent, ["saved_at"], true()),
-        (GoingDate, ["day", "going", "answered_at"], of_day),
+        (UserSavedEvent, ["saved_at", "answers"], true()),
+        (GoingDate, ["day", "going", "answered_at", "answers"], of_day),
     ):
         theirs = and_(table.event_id == event.id, which)
         own = [getattr(table, name) for name in ("user_id", *columns)]

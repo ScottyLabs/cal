@@ -629,6 +629,8 @@ class Event(Base):
     signup_closes: Mapped[Optional[datetime.datetime]] = mapped_column(DateTime(True))
     # Where to sign up, if not here.
     signup_url: Mapped[Optional[str]] = mapped_column(Text)
+    # What people are asked when they sign up, see models/questions.py.
+    questions: Mapped[Optional[list[dict]]] = mapped_column(JSONB(none_as_null=True))
     # Or only for people with the link. listed_for() says who still finds it.
     is_listed: Mapped[bool] = mapped_column(Boolean, server_default=text("true"))
     # Which of the POSTERS the host picked. Without one it follows from the title.
@@ -1060,6 +1062,8 @@ class UserSavedEvent(Base):
         DateTime(True), server_default=text("now()")
     )
     schedule_id: Mapped[Optional[int]] = mapped_column(BigInteger)
+    # To the questions of the host, for all dates. Only its people read them.
+    answers: Mapped[Optional[dict]] = mapped_column(JSONB(none_as_null=True))
 
     event: Mapped["Event"] = relationship("Event", back_populates="user_saved_events")
     schedule: Mapped[Optional["Schedule"]] = relationship(
@@ -1098,6 +1102,8 @@ class GoingDate(Base):
     answered_at: Mapped[datetime.datetime] = mapped_column(
         DateTime(True), server_default=text("now()")
     )
+    # As in UserSavedEvent, for this date.
+    answers: Mapped[Optional[dict]] = mapped_column(JSONB(none_as_null=True))
 
 
 class GoingTitle(Base):

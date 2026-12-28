@@ -499,7 +499,7 @@ def go_on_day(
         if change:
             db.delete(change)
     elif change:
-        change.going = going
+        change.going, change.answers = going, None
     else:
         db.add(
             GoingDate(
