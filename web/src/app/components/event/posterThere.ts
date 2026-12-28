@@ -15,14 +15,15 @@ export function posterThere(page: EventPage): PosterEvent {
   };
 }
 
-/** The same for a date that was canceled, whose own picture is gone. */
+/** The same for a date that was canceled. */
 export function canceledThere(page: CanceledPage): PosterEvent {
-  const { canceled: title, start, end, all_day, timezone, poster } = page;
+  const { canceled: title, start, end, all_day, timezone, poster, picture } = page;
   return {
     title,
     start: thereOf(start, timezone),
     end: thereOf(end, timezone),
     allDay: all_day,
     poster,
+    picture,
   };
 }

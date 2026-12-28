@@ -9,10 +9,19 @@ from collections import defaultdict
 from collections.abc import Callable, Hashable, Iterable
 from dataclasses import dataclass
 from datetime import datetime, timezone
-from typing import NamedTuple
+from typing import Any, NamedTuple, TypeVar
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import BigInteger, ColumnElement, and_, delete, literal, or_, select
+from sqlalchemy import (
+    BigInteger,
+    ColumnElement,
+    and_,
+    delete,
+    false,
+    literal,
+    or_,
+    select,
+)
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session, selectinload
 
@@ -30,6 +39,7 @@ from app.models.goes_on import RUN_HERE, go_on_as, hand_over, split_here
 from app.models.going import day_of
 from app.models.models import (
     AgentRun,
+    CalledOff,
     Category,
     Event,
     EventOccurrence,
@@ -40,6 +50,13 @@ from app.models.models import (
     RecurrenceRdate,
     RecurrenceRule,
     UserSavedEvent,
+)
+from app.services.called_off import (
+    CallOffs,
+    calendar_name,
+    identity,
+    same_words,
+    words_of,
 )
 from app.services.place_in_text import UNKNOWN, place_in_text
 from app.services.updates import tell_called_off, tell_changes, tell_gone
@@ -86,9 +103,13 @@ class Rank(NamedTuple):
 
     # What its links begin with.
     site: str
-    # Finds the events of the better sources, and those of the others.
-    better: ColumnElement[bool]
-    worse: ColumnElement[bool]
+    # Those of the better sources, and those of the others.
+    better: tuple[str, ...]
+    worse: tuple[str, ...]
+
+
+def _listed_at(sites: tuple[str, ...]) -> ColumnElement[bool]:
+    return or_(false(), *(Event.source_url.startswith(site) for site in sites))
 
 
 @dataclass(eq=False)
@@ -140,23 +161,14 @@ def _leave_out(
     return bool(starts)
 
 
-def identity(event: Event) -> tuple:
-    """What events_unique_soc allows once."""
-    return (
-        event.org_id,
-        event.title,
-        event.semester,
-        event.start_datetime.astimezone(timezone.utc),
-        event.end_datetime.astimezone(timezone.utc),
-        event.location,
-    )
+Row = TypeVar("Row", Event, CalledOff)
 
 
 def match(
     listings: list[Listing],
-    stored: list[Event],
-    keys: Iterable[Callable[[Event], Hashable]],
-) -> dict[Listing, Event]:
+    stored: list[Row],
+    keys: Iterable[Callable[[Any], Hashable]],
+) -> dict[Listing, Row]:
     """{listing: its stored row}, each a different one. The first key is tried for all of them, then the next for the ones that are left."""
     matched = {}
     for key in keys:
@@ -191,7 +203,7 @@ def sync(
 
     The scraper has a `run`, and leaves alone what it did not add.
 
-    What a manager made of an event stays as it is. When its source no longer has it, it is one of CMU Cal alone, and so is one that people sign up for here, as long as someone runs it: they are told. What the source says is canceled is canceled here too, whatever was made of it.
+    What a manager made of an event stays as it is. When its source no longer has it, it is one of CMU Cal alone, and so is one that people sign up for here, as long as someone runs it: they are told. What the source says is canceled is canceled here too, whatever was made of it, and so is the same event of another source. No source brings back what was canceled, see called_off.py.
     """
     listed = [listing.event for listing in listings]
     off = [listing for listing in listings if listing.is_canceled]
@@ -235,10 +247,26 @@ def sync(
         if day_of(row.start_datetime, row.event_timezone)
         in {day_of(start, row.event_timezone) for start in listing.canceled}
     }
+    # Classes and exams are as the university has them.
+    call_offs = None
+    if listed and listed[0].kind not in ("class", "exam"):
+        name = run.agent_version if run else calendar_name(listed[0].calendar_source_id)
+        sites = (*rank.better, rank.site, *rank.worse) if rank else ()
+        call_offs = CallOffs(db, name, sites)
+        # The keys of the others find any session of a course.
+        known = keys if rank or not run else (identity,)
+        call_offs.before = match([*listings, *off], call_offs.own, known)
+        news = [
+            listing.event
+            for listing in call_offs.find_news(off)
+            # Posted again, in another place.
+            if not any(call_offs.is_same(listing.event, x.event) for x in listings)
+        ]
+        called_off |= _of_others(db, news, stored, imported, rank)
     doubled = {}
     if rank:
         run_here = set(db.scalars(select(Event.id).where(source, RUN_HERE)))
-        better = or_(rank.better, and_(rank.worse, RUN_HERE))
+        better = or_(_listed_at(rank.better), and_(_listed_at(rank.worse), RUN_HERE))
         theirs = _doubles(db, listed, better)
         doubled = _doubles(db, [r for r in imported if r.id not in run_here], better)
         stay = {listing for listing, row in matched.items() if row.id in run_here}
@@ -249,7 +277,8 @@ def sync(
         links = {theirs[x.event]: x.event.source_url for x in left_out}
         was_here = Event.also_at.startswith(rank.site)
         for row in db.scalars(select(Event).where(or_(Event.id.in_(links), was_here))):
-            row.also_at = links.get(row.id)
+            if row not in called_off:
+                row.also_at = links.get(row.id)
 
     now = datetime.now(timezone.utc)
     found = set(matched.values())
@@ -304,7 +333,9 @@ def sync(
     new = [
         listing
         for listing in listings
-        if listing not in matched and not _is_of_edited(listing.event, imported)
+        if listing not in matched
+        and not _is_of_edited(listing.event, imported)
+        and not (call_offs and call_offs.is_still_off(listing))
     ]
     leaving = {*ours, *gone}
     # The database allows an event once, and some lists have one twice.
@@ -376,7 +407,7 @@ def sync(
     db.flush()
 
     if rank:
-        others = db.scalars(select(Event).where(rank.worse, ~RUN_HERE))
+        others = db.scalars(select(Event).where(_listed_at(rank.worse), ~RUN_HERE))
         now_doubled = _doubles(db, others, source)
         _hand_over(db, now_doubled)
         for row, other in now_doubled.items():
@@ -417,12 +448,20 @@ def sync(
     )
 
 
-# What does not tell two events apart: "Winter FAIR 2027 (Attendees)" is "The Winter FAIR".
-_FILLER = {"a", "an", "and", "carnegie", "cmu", "mellon", "of", "the"}
-
-
-def _words(title: str) -> set[str]:
-    return set(re.findall(r"[a-z]+", title.casefold())) - _FILLER
+def _of_others(
+    db: Session,
+    canceled: list[Event],
+    stored: Iterable[Event],
+    imported: list[Event],
+    rank: Rank | None,
+) -> set[Event]:
+    """The same events as other sources have them, but for those that are run here."""
+    same = {identity(event) for event in canceled}
+    ids = {row.id for row in stored if row not in imported and identity(row) in same}
+    if rank:
+        others = _listed_at((*rank.better, *rank.worse))
+        ids |= set(_doubles(db, canceled, others).values())
+    return set(db.scalars(select(Event).where(Event.id.in_(ids), ~RUN_HERE)))
 
 
 def _doubles(
@@ -436,12 +475,12 @@ def _doubles(
             others, Event.start_datetime > now
         )
     ):
-        stored[start].append((_words(title), id))
+        stored[start].append((words_of(title), id))
     doubles = {}
     for event in events:
-        words = _words(event.title)
+        words = words_of(event.title)
         for theirs, id in stored.get(event.start_datetime, ()):
-            if len(words & theirs) > 1 and (words <= theirs or theirs <= words):
+            if same_words(words, theirs):
                 doubles[event] = id
     return doubles
 

@@ -189,7 +189,8 @@ export default function Calendar() {
     body = (
       <TimeGrid
         days={view === "day" ? [day] : days}
-        shown={shown}
+        // What is above the hours comes at once.
+        shown={isWaitingForDates ? [] : shown}
         all={sessions}
         isLoading={loading || isWaitingForDates}
         onDay={showDay}

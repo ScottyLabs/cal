@@ -5,7 +5,7 @@ from datetime import datetime, timezone
 from sqlalchemy import and_, delete, func, or_, select, update
 from sqlalchemy.orm import Session
 
-from app.models.cancellation import remember_canceled
+from app.models.cancellation import forget_pictures, remember_canceled
 from app.models.models import (
     Cancellation,
     DeletedAccount,
@@ -71,10 +71,12 @@ def _end_events(db: Session, user: User, host: Organization) -> None:
 
 
 def _forget_what_they_sent(db: Session, user: User, host: Organization | None) -> None:
-    """Their name and address where others have them: canceled events, messages and emails."""
+    """Their name and address where others have them: canceled events with their posters, messages and emails."""
     if host:
         theirs = Cancellation.org_id == host.id
-        db.execute(update(Cancellation).where(theirs).values(host=NOBODY, message=None))
+        nothing = {"host": NOBODY, "message": None, "picture": None}
+        db.execute(update(Cancellation).where(theirs).values(nothing))
+        forget_pictures(db)
         # Of an event that they held with a club, there is only the text.
         ending = f" and {name_of(user)}"
         db.execute(

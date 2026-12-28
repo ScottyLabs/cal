@@ -22,7 +22,7 @@ from app.models.models import (
     Organization,
     RecurrenceRule,
 )
-from app.models.picture import picture_path
+from app.models.picture import picture_path, poster_of
 from app.models.schedule_sections import (
     DAYS,
     class_events,
@@ -70,6 +70,7 @@ def campus_week():
             EventOccurrence.is_all_day,
             EventOccurrence.location,
             Event.event_timezone,
+            Event.title.label("series"),
             Event.poster,
             Event.picture,
             Organization.id.label("org_id"),
@@ -120,7 +121,7 @@ def campus_week():
                     "org_type": o.org_type,
                     "logo": o.logo_url,
                     "cohost": second_of(o),
-                    "poster": o.poster,
+                    "poster": poster_of(o.title, o.series, o.poster),
                     "picture": picture_path(o.id, o.picture),
                 }
                 for o in shown

@@ -12,7 +12,7 @@ from icalendar import Calendar
 from sqlalchemy import text
 from sqlalchemy.orm import sessionmaker
 
-from app.models.free_times import _going
+from app.models.free_times import load_everyone
 from app.models.going import schedule_going
 from app.models.models import (
     Admin,
@@ -261,7 +261,7 @@ def test_who_waits_is_not_there_yet(api, client, db, hosted, sign_up, go, going_
     def busy(user):
         """As it counts for the free times of followers."""
         id_ = db.query(User.id).filter_by(email=user["email"]).scalar()
-        return _going(db, {id_: set()})[id_].on(event_id, SOON)
+        return load_everyone(db, {id_: set()})[id_].on(event_id, SOON)
 
     def everywhere(user):
         return feed(user), len(google_copies(db, going_of(user))), busy(user)

@@ -91,7 +91,7 @@ Hosting an event looks like the event it will be: the poster with the name and h
 
 ## Posters
 
-A host can upload a poster. It is shown whole at any shape, on flat ink in the color of its own edge, with the title and time below it. An event without one gets a poster made from its own day and time, in one of eight pairs of flat ink. There are four kinds: the week with its hours marked, a clock showing when and how long, the date, and the sky at that hour. The title is at the top, the date and time at the bottom, the host in the corner. It stays the same when the event gets another name.
+A host can upload a poster. It is shown whole at any shape, on flat ink in the color of its own edge, with the title and time below it. An event without one gets a poster made from its own day and time, in one of eight pairs of flat ink. There are four kinds: the week with its hours marked, a clock showing when and how long, the date, and the sky at that hour. The title is at the top, the date and time at the bottom, the host in the corner. It stays the same when the event, or one date of it, gets another name.
 
 **Every link is a poster too**, in the shape that chats show, about a quarter as wide as it is drawn: an event its own, a course its number over its week, a club its logo on its color with what is next, a time to find its title and days, and everything else the front page. They are in `preview/LinkPosters.tsx` and drawn by `server/linkPicture.tsx`. One of a link that only some people have is not kept on the way.
 
@@ -205,7 +205,7 @@ Colors, sizes and corners are Tailwind classes. The config replaces the defaults
 - `calendar/DayNumber`: `DayNumber` alone, `DayOfWeek` with its weekday, `DateMark` for the `when` of a row.
 - `ui/Field`, `ui/Menu`, `ui/Switch`, `Modal`, `FormModal`: forms, menus and dialogs. On a phone a dialog comes up from the bottom.
 - `ui/States`: `Empty`, `LoadError`, `Skeleton`. `useToast()` is only for what the screen does not already show, such as an undo.
-- `ui/Part`: a part of a panel or page under its heading, with `ui/More` for the rest of a long list. `ui/Fact`: when, where or who, with its icon. `ui/OneOf`: one of a few, as words.
+- `ui/Part`: a part of a panel or page under its heading, with `ui/More` for the rest of a long list. `ui/Fact`: when, where or who, with its icon, and without one whether it fits. `ui/OneOf`: one of a few, as words.
 - `ui/PanelBody`: what a panel holds, with a `PanelFooter` that stays in sight.
 - `event/Poster`, `courses/CourseWeek`, `host/HostWeek`, `place/CampusMap`, `plan/FreeHours`: the five things we draw. A building on the map is lit in the color of what is in it.
 - `host/HostPosters`: what a course or club holds next, as posters, with the empty one for its people.

@@ -4,7 +4,8 @@ from collections.abc import Iterable
 from datetime import date, datetime, timezone
 from typing import Any
 
-from sqlalchemy import exists, or_, select
+from sqlalchemy import delete, exists, or_, select
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session, contains_eager, selectinload
 
 from app.models.event_page import host_to_dict
@@ -12,19 +13,22 @@ from app.models.going import day_of, load_answers
 from app.models.hosts import host_names
 from app.models.models import (
     Admin,
+    CanceledPicture,
     Cancellation,
     Event,
     EventHost,
     EventOccurrence,
+    EventPicture,
     Organization,
 )
+from app.models.picture import picture_path, poster_of
 from app.utils.auth import ORG_ROLES, current_user, has_key
 
 
 def cancel(
     db: Session, shown: EventOccurrence, user_ids: Iterable[int], message: str | None
 ) -> list[Cancellation]:
-    """These people keep the date, as canceled."""
+    """These people keep the date, as canceled. Call keep_pictures() once, before the events are deleted."""
     event = shown.event
     canceled = [
         Cancellation(
@@ -40,12 +44,33 @@ def cancel(
             event_timezone=event.event_timezone,
             message=message,
             link_key=event.key,
-            poster=event.poster,
+            poster=poster_of(shown.title, event.title, event.poster),
+            picture=event.picture,
         )
         for user_id in user_ids
     ]
     db.add_all(canceled)
     return canceled
+
+
+def keep_pictures(db: Session, canceled: Iterable[Cancellation]) -> None:
+    ids = {row.event_id for row in canceled if row.picture}
+    if not ids:
+        return
+    uploaded = select(Event.picture, EventPicture.jpeg).join(
+        EventPicture, EventPicture.event_id == Event.id
+    )
+    db.execute(
+        insert(CanceledPicture)
+        .from_select(["picture", "jpeg"], uploaded.where(Event.id.in_(ids)))
+        .on_conflict_do_nothing()
+    )
+
+
+def forget_pictures(db: Session) -> None:
+    """Those that no cancellation has any more."""
+    is_kept = exists().where(Cancellation.picture == CanceledPicture.picture)
+    db.execute(delete(CanceledPicture).where(~is_kept))
 
 
 def remember_canceled(
@@ -79,6 +104,7 @@ def remember_canceled(
         day = day_of(shown.start_datetime, event.event_timezone)
         who = goers(event.id, day if event.recurrence_rules else None)
         canceled += cancel(db, shown, who, message)
+    keep_pictures(db, canceled)
     return canceled
 
 
@@ -94,6 +120,7 @@ def canceled_sessions(
             Cancellation.start_datetime < last,
             Cancellation.end_datetime > first,
         )
+        .order_by(Cancellation.start_datetime)
     )
     return [
         {
@@ -109,6 +136,7 @@ def canceled_sessions(
             "host": row.host,
             "logo": logo,
             "poster": row.poster,
+            "picture": picture_path(row.event_id, row.picture),
             "kind": "event",
             "repeats": None,
             "going": False,
@@ -160,6 +188,7 @@ def find_canceled(
         "all_day": row.is_all_day,
         "timezone": row.event_timezone,
         "poster": row.poster,
+        "picture": picture_path(row.event_id, row.picture),
         "is_listed": row.link_key is None,
         "message": row.message if theirs else None,
     }

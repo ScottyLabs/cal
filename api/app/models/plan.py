@@ -9,7 +9,7 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from app.models.dates import DAY
-from app.models.free_times import _class_ids, _going, busy_dates
+from app.models.free_times import NEWEST, busy_dates, class_ids, load_everyone
 from app.models.going import day_of
 from app.models.hosts import HELD
 from app.models.models import (
@@ -72,23 +72,13 @@ def _on_days(
             yield day, from_, to
 
 
-def _newest_schedules(db: Session, user_ids: list[int]) -> dict[int, Schedule]:
-    newest = (
-        select(func.max(Schedule.id))
-        .where(Schedule.user_id.in_(user_ids), Schedule.semester.isnot(None))
-        .group_by(Schedule.user_id)
-    )
-    found = db.scalars(select(Schedule).where(Schedule.id.in_(newest)))
-    return {schedule.user_id: schedule for schedule in found}
-
-
 def _taken(
     db: Session, plan: Plan, user_ids: list[int]
 ) -> tuple[dict[int, dict[str, list[dict]]], set[int]]:
     """What each of them goes to, by day, and who has classes at all."""
-    schedules = _newest_schedules(db, user_ids)
-    class_ids = _class_ids(db, schedules) if schedules else {}
-    everyone = _going(db, {id_: class_ids.get(id_, set()) for id_ in user_ids})
+    theirs = Schedule.user_id.in_(user_ids)
+    classes = class_ids(db, Schedule.id.in_(NEWEST.where(theirs)))
+    everyone = load_everyone(db, {id_: classes.get(id_, set()) for id_ in user_ids})
     # A person is at what they hold under their own name.
     hosts = {own_host_name(id_): id_ for id_ in user_ids}
     for name, event_id in db.execute(
@@ -117,7 +107,7 @@ def _taken(
                 title = host.name.split(" ")[0] if is_course else date_.title
                 for day, start, end in _on_days(plan, start_at, date_.end_datetime):
                     by_day[day].append({"start": start, "end": end, "title": title})
-    return taken, {user_id for user_id, ids in class_ids.items() if ids}
+    return taken, {user_id for user_id, ids in classes.items() if ids}
 
 
 def open_plans(db: Session, user: User) -> list[dict]:

@@ -155,12 +155,15 @@ export default function WeekPage() {
         </Link>
       </div>
       {nothing ? (
-        <div className="mx-auto w-full max-w-[460px] pt-3">
+        <div key="nothing" className="mx-auto w-full max-w-[460px] pt-3">
           <Heading />
           {nothing}
         </div>
       ) : (
-        <div className="flex min-h-0 flex-1 justify-center gap-16 pb-10 max-lg:gap-8 max-md:block max-md:pb-7">
+        <div
+          key="poster"
+          className="flex min-h-0 flex-1 justify-center gap-16 pb-10 max-lg:gap-8 max-md:block max-md:pb-7"
+        >
           <div className="flex min-w-0 justify-center">
             <canvas
               ref={canvas}
@@ -168,10 +171,13 @@ export default function WeekPage() {
               height={HEIGHT}
               role="img"
               aria-label="Poster of your week"
-              className="aspect-[4/5] max-h-full max-w-full self-start rounded bg-fill"
+              className={`aspect-[4/5] max-h-full max-w-full self-start rounded bg-fill ${loading ? "arrives" : ""}`}
             />
           </div>
-          <div className="flex w-[300px] flex-shrink-0 flex-col max-lg:w-[240px] max-md:w-auto">
+          {/* A week without anything has its heading elsewhere. */}
+          <div
+            className={`flex w-[300px] flex-shrink-0 flex-col max-lg:w-[240px] max-md:w-auto ${loading ? "invisible" : ""}`}
+          >
             <Heading />
             <OneOf
               label="Details"
@@ -217,13 +223,7 @@ export default function WeekPage() {
                 </button>
               ))}
             </div>
-            <Button
-              variant="primary"
-              size="lg"
-              className="mt-[18px]"
-              disabled={loading}
-              onClick={() => void share()}
-            >
+            <Button variant="primary" size="lg" className="mt-[18px]" onClick={() => void share()}>
               {verb === "share" ? "Share image" : "Save image"}
             </Button>
           </div>

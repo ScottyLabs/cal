@@ -8,7 +8,7 @@ import type { EventType } from "../../types/EventType";
 import { tooOften } from "../../utils/api/api";
 import { deleteEvent, fetchEvent } from "../../utils/api/events";
 import { people } from "../../utils/dates";
-import { sourceOf } from "../../utils/event";
+import { fromKey } from "../../utils/days";
 import type { Session } from "../../utils/session";
 import FormModal from "../FormModal";
 import Modal from "../Modal";
@@ -31,6 +31,7 @@ export default function CancelEvent({ session, size, onClose }: Props) {
     return (
       <Ask
         event={{ ...data, day: data.recurrence_rule ? day : undefined }}
+        shown={day}
         size={size}
         onClose={onClose}
       />
@@ -47,17 +48,23 @@ export default function CancelEvent({ session, size, onClose }: Props) {
   );
 }
 
-function Ask({ event, size, onClose }: { event: EventType } & Omit<Props, "session">) {
+type AskProps = Omit<Props, "session"> & {
+  /** With the `day` when it repeats. */
+  event: EventType;
+  /** The day that the person looks at. */
+  shown: string;
+};
+
+function Ask({ event, shown, size, onClose }: AskProps) {
   const { title, day, tells = { date: 0, later: 0 } } = event;
   const [only, setOnly] = useState(!!day);
   const [message, setMessage] = useState("");
-  const { refresh } = useCalendar();
+  const { refresh, goTo } = useCalendar();
   const { close } = useOpen();
   const router = useRouter();
   const toast = useToast();
   const count = only ? tells.date : tells.later;
   const verb = count > 0 ? "Cancel" : "Delete";
-  const source = sourceOf(event);
 
   return (
     <FormModal
@@ -74,8 +81,10 @@ function Ask({ event, size, onClose }: { event: EventType } & Omit<Props, "sessi
         });
         refresh();
         toast({ message: `${title} was ${count > 0 ? "canceled" : "deleted"}` });
-        if (size === "page") router.replace("/");
-        else close();
+        if (size === "panel") return close();
+        // Beside the calendar it is there already.
+        goTo(fromKey(shown));
+        router.replace("/");
       }}
     >
       {day && <WhichDates day={day} only={only} onChange={setOnly} />}
@@ -88,9 +97,6 @@ function Ask({ event, size, onClose }: { event: EventType } & Omit<Props, "sessi
         </>
       ) : (
         <p className="text-muted">This can't be undone.</p>
-      )}
-      {source && !day && (
-        <p>{`This event comes from ${source}. Delete it there too, or it will come back.`}</p>
       )}
     </FormModal>
   );

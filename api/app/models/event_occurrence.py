@@ -10,7 +10,7 @@ from zoneinfo import ZoneInfo
 from sqlalchemy import insert, or_, select
 from sqlalchemy.orm import selectinload
 
-from app.models.cancellation import cancel
+from app.models.cancellation import cancel, keep_pictures
 from app.models.dates import class_times, date_row
 from app.models.enums import RecurrenceType
 from app.models.goes_on import copy_of
@@ -185,6 +185,7 @@ def _follow_people(
             ).delete(synchronize_session=False)
         if new:
             _move_answers(db, event, old, new, pairs, answers[event.id], here[event.id])
+    keep_pictures(db, changes.canceled)
     db.flush()
     return changes
 

@@ -232,7 +232,7 @@ def test_an_exam_is_in_google(
 def test_an_exam_keeps_the_followers_of_a_club_busy(
     db, add_course, add_exam, user_factory
 ):
-    from app.models.free_times import _class_ids
+    from app.models.free_times import class_ids
 
     org = add_course("Lec 1", "Lec 2")
     exams = [add_exam(org, name) for name in ("Lec 1", "Lec 2")]
@@ -245,4 +245,6 @@ def test_an_exam_keeps_the_followers_of_a_club_busy(
     db.add(link)
     db.commit()
     lecture = db.query(Event).filter_by(title="15122 Lec 2").one()
-    assert _class_ids(db, {user.id: schedule}) == {user.id: {lecture.id, exams[1].id}}
+    assert class_ids(db, Schedule.id == schedule.id) == {
+        user.id: {lecture.id, exams[1].id}
+    }

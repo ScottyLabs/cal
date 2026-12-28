@@ -3,7 +3,9 @@
   @apply flex pl-[54px] pr-2.5;
 }
 
+/* What is above the hours grows, and TimeGrid keeps them in place, so the browser must not do it too. */
 .hours-scroller {
+  overflow-anchor: none;
   @apply relative min-h-0 flex-1 overflow-y-auto;
 }
 

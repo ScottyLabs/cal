@@ -72,11 +72,12 @@ function SectionTitle({ title, href, add }: { title: string; href: string; add: 
   );
 }
 
-function HostsLoading({ rows, height }: { rows: number; height: string }) {
+/** The clubs come with the courses, below however many there are. */
+function HostsLoading() {
   return (
     <div aria-busy className="arrives space-y-3 pt-1.5">
-      {Array.from({ length: rows }, (_, row) => (
-        <Skeleton key={row} className={height} />
+      {[0, 1, 2, 3].map((row) => (
+        <Skeleton key={row} className="h-[33px]" />
       ))}
     </div>
   );
@@ -166,7 +167,7 @@ export default function Sidebar() {
 
       <div className="relative no-scrollbar -mx-2.5 min-h-0 flex-1 overflow-y-auto px-2.5 pb-3">
         <SectionTitle title="Your courses" href="/courses" add="Browse courses" />
-        {!courses && <HostsLoading rows={4} height="h-[33px]" />}
+        {!courses && <HostsLoading />}
         <ul>
           {courses?.map(({ id, name, about }) => {
             const number = shortName(name);
@@ -192,8 +193,7 @@ export default function Sidebar() {
           })}
         </ul>
 
-        <SectionTitle title="Your clubs" href="/clubs" add="Browse clubs" />
-        {!clubs && <HostsLoading rows={2} height="h-7" />}
+        {clubs && <SectionTitle title="Your clubs" href="/clubs" add="Browse clubs" />}
         <ul>
           {clubs?.map(({ id, name, logo, isManaged }) => (
             <li key={id}>

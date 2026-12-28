@@ -6,11 +6,11 @@ import pytest
 from sqlalchemy import update
 
 from app.models.models import Event, Update
-from app.services.save_events import sync
+from app.services.save_events import Listing, sync
 from app.services.updates import HOLD
 
 from ..conftest import ALICE, BOB, CAROL, SITE_ADMIN
-from .test_hosting import TODAY, api, go, host, hosted, page  # noqa: F401
+from .test_hosting import JPEG, TODAY, api, go, host, hosted, page, upload  # noqa: F401
 
 
 def _calendar(api, user, days=30):  # noqa: F811
@@ -46,6 +46,35 @@ def test_a_series_leaves_the_dates_that_someone_goes_to(api, hosted, go):  # noq
     assert [day for _, day, _ in _calendar(api, ALICE)] == [
         (TODAY + timedelta(days=8)).isoformat()
     ]
+
+
+@pytest.mark.parametrize("is_listed", [True, False])
+def test_the_poster_that_people_know_it_by_stays(
+    client,
+    api,  # noqa: F811
+    hosted,  # noqa: F811
+    go,  # noqa: F811
+    upload,  # noqa: F811
+    is_listed,
+):
+    """Of one date and then of all of them, also when another one was uploaded in between. Without the link of an event that is not listed, nobody finds it."""
+    event_id = hosted(user=BOB, weekly=True, is_listed=is_listed)
+    key = api("GET", f"/events/{event_id}/page", BOB).get_json()["key"]
+    go(ALICE, event_id, key=key)
+    first, second = (TODAY + timedelta(days=days) for days in (1, 8))
+    pictures = []
+    for day, only in ((first, True), (second, False)):
+        pictures.append(upload(event_id).get_json()["picture"])
+        dates = {"from": day.isoformat(), "only": only}
+        assert api("DELETE", f"/events/{event_id}", BOB, dates=dates).status_code == 204
+
+    for day, picture in zip((first, second), pictures, strict=True):
+        path = f"/events/{event_id}/page?day={day}"
+        assert api("GET", path, ALICE).get_json()["picture"] == picture
+        assert client.get(f"/api/pictures/{picture}").data == JPEG
+        assert api("GET", path).status_code == (200 if is_listed else 404)
+        found = api("GET", f"{path}&key={key}").get_json()
+        assert (found["picture"], found["is_listed"]) == (picture, is_listed)
 
 
 @pytest.fixture
@@ -148,3 +177,36 @@ def test_an_event_that_its_source_takes_down(api, hosted, go, db):  # noqa: F811
     sync(db, None, [], Event.source_url == "https://club.test/1", (), whole=True)
     db.commit()
     assert len(_calendar(api, ALICE)) == 1
+
+
+@pytest.mark.parametrize("days_later", [0, 1])
+def test_a_linked_calendar_does_not_bring_back_what_its_host_deleted(
+    api,  # noqa: F811
+    hosted,  # noqa: F811
+    db,
+    club,
+    days_later,
+):
+    """Until it says something new about it."""
+    ids = {"org_id": club["org"], "category_id": club["in"]}
+    event = db.get(Event, hosted(user=BOB, **ids))
+    names = ("title", "location", "start_datetime", "end_datetime", "event_timezone")
+    fields = {name: getattr(event, name) for name in (*names, "semester")} | ids
+    fields |= {"calendar_source_id": club["source"], "ical_uid": "1"}
+    fields |= {"is_all_day": False}
+    event.calendar_source_id, event.ical_uid, event.user_edited = (
+        club["source"],
+        "1",
+        None,
+    )
+    db.commit()
+    assert api("DELETE", f"/events/{event.id}", BOB).status_code == 204
+
+    for name in ("start_datetime", "end_datetime"):
+        fields[name] += timedelta(days=days_later)
+    is_its = Event.calendar_source_id == club["source"]
+    sync(
+        db, None, [Listing(fields)], is_its, (lambda event: event.ical_uid,), whole=True
+    )
+    db.commit()
+    assert db.query(Event).count() == days_later
