@@ -187,7 +187,7 @@ def test_a_linked_calendar_does_not_bring_back_what_its_host_deleted(
     club,
     days_later,
 ):
-    """Until it says something new about it."""
+    """Until it says something new about it. It has it twice."""
     ids = {"org_id": club["org"], "category_id": club["in"]}
     event = db.get(Event, hosted(user=BOB, **ids))
     names = ("title", "location", "start_datetime", "end_datetime", "event_timezone")
@@ -205,8 +205,8 @@ def test_a_linked_calendar_does_not_bring_back_what_its_host_deleted(
     for name in ("start_datetime", "end_datetime"):
         fields[name] += timedelta(days=days_later)
     is_its = Event.calendar_source_id == club["source"]
-    sync(
-        db, None, [Listing(fields)], is_its, (lambda event: event.ical_uid,), whole=True
-    )
-    db.commit()
-    assert db.query(Event).count() == days_later
+    for _ in range(2):
+        twice = [Listing({**fields, "ical_uid": uid}) for uid in "12"]
+        sync(db, None, twice, is_its, (lambda event: event.ical_uid,), whole=True)
+        db.commit()
+        assert db.query(Event).count() == days_later

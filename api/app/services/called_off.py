@@ -94,6 +94,13 @@ class CallOffs:
             and same_words(words_of(one.title), words_of(other.title))
         )
 
+    def _is_told_by(self, row: CalledOff, event: Event) -> bool:
+        """Whether a row that is not about this listing says that its event was canceled."""
+        if row.source != self.source:
+            return self.is_same(row, event)
+        # The source has it twice. If it says itself that one is canceled, the other is on.
+        return not row.says_so and identity(row) == identity(event)
+
     def _write(self, listing: Listed, says_so: bool) -> None:
         said = {name: getattr(listing.event, name) for name in _SAID}
         said |= {"says_so": says_so, "is_edited": False}
@@ -118,15 +125,18 @@ class CallOffs:
         """Of an event that the source has as on, and that is not stored."""
         before = self.before.get(listing)
         if not before:
-            others = (row for row in self.all if row.source != self.source)
-            if not any(self.is_same(row, listing.event) for row in others):
+            if not any(self._is_told_by(row, listing.event) for row in self.all):
                 return False
         elif before.says_so or (
             not before.is_edited and _is_new(before, listing.event)
         ):
             # The others can have it again too. Those that say that it is canceled still do.
             for row in list(self.all):
-                if row is before or not row.says_so and self.is_same(row, before):
+                if row is before or (
+                    row.source != self.source
+                    and not row.says_so
+                    and self.is_same(row, before)
+                ):
                     self.all.remove(row)
                     self.db.delete(row)
             return False

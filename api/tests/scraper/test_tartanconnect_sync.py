@@ -357,6 +357,21 @@ def test_what_was_canceled_stays_canceled_until_something_new_is_said(
     assert titles == ([left] if left else [])
 
 
+def test_a_date_on_the_page_of_others_stays_canceled_after_it_was_edited(db, campus):
+    """All dates have one link, so the one that was canceled is not one of those that are on."""
+    page = {"url": "https://events.cmu.edu/event/7"}
+    campus(7, 14, **page)
+    later = db.query(Event).filter(Event.title != "Concert")
+    event = later.order_by(Event.start_datetime.desc()).first()
+    event.title, event.user_edited = "Dance", [1]
+    call_off(db, event)
+    db.delete(event)
+    db.flush()
+    for _ in range(2):
+        campus(7, 14, **page)
+        assert [e.start_datetime.date() for e in later] == [listing(7).start.date()]
+
+
 @pytest.fixture
 def old_row(db, org_factory, event_factory):
     """An event as the import stored it before it knew events by their link."""

@@ -255,7 +255,9 @@ def sync(
         call_offs = CallOffs(db, name, sites)
         # The keys of the others find any session of a course.
         known = keys if rank or not run else (identity,)
-        call_offs.before = match([*listings, *off], call_offs.own, known)
+        # One that is stored would take what is known of another date on its page.
+        unstored = [listing for listing in listings if listing not in matched]
+        call_offs.before = match([*unstored, *off], call_offs.own, known)
         news = [
             listing.event
             for listing in call_offs.find_news(off)
