@@ -61,6 +61,7 @@ from app.models.recurrence_rule import (
     recurrence_rule_to_dict,
     save_recurrence_rule,
 )
+from app.services.called_off import call_off
 from app.services.save_events import keep_going
 from app.services.updates import quote_of, tell_canceled, tell_changes, tell_spots
 from app.utils.auth import (
@@ -364,7 +365,7 @@ def get_event(event_id: int):
         abort(404, "The event is not on that day")
     second = event.second
     rule = event.recurrence_rules[0] if event.recurrence_rules else None
-    fields = {
+    fields: dict[str, Any] = {
         **event.as_dict(),
         "recurrence_rule": rule and recurrence_rule_to_dict(rule),
     }
@@ -543,7 +544,7 @@ def _change_all(db, event: Event, fields: dict[str, Any], data: dict) -> None:
 
 @events_bp.delete("/events/<int:event_id>")
 def delete_event(event_id: int):
-    """All of it, or with `dates` in the body only those, see _dates_arg. Everyone who goes keeps them as canceled and hears of it, with the `message`. What nobody goes to leaves no trace."""
+    """All of it, or with `dates` in the body only those, see _dates_arg. Everyone who goes keeps them as canceled and hears of it, with the `message`. What nobody goes to is gone. No import brings either back."""
     db = g.db
     data = body() if request.content_length else {}
     message = message_of(data)
@@ -562,6 +563,7 @@ def delete_event(event_id: int):
             return "", 204
     canceled = remember_canceled(db, [event_id], message)
     quote = quote_of(db, event, me(), message)
+    call_off(db, event)
     # The database deletes everything about it.
     db.query(Event).filter_by(id=event_id).delete()
     tell_canceled(db, canceled, me(), quote)

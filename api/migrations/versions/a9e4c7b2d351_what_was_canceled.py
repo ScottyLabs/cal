@@ -23,10 +23,39 @@ def upgrade() -> None:
         sa.Column("picture", sa.Text(), primary_key=True),
         sa.Column("jpeg", sa.LargeBinary(), nullable=False),
     )
-    # As for every other table: only the API reads it, not the address that Supabase opens to everyone.
+    op.create_table(
+        "called_off",
+        sa.Column("id", sa.BigInteger(), sa.Identity(), primary_key=True),
+        sa.Column("source", sa.Text()),
+        sa.Column("says_so", sa.Boolean(), nullable=False),
+        sa.Column("is_edited", sa.Boolean(), nullable=False),
+        sa.Column(
+            "said_at",
+            sa.DateTime(timezone=True),
+            nullable=False,
+            server_default=sa.text("now()"),
+        ),
+        sa.Column(
+            "org_id",
+            sa.BigInteger(),
+            sa.ForeignKey("organizations.id", ondelete="CASCADE"),
+            nullable=False,
+            index=True,
+        ),
+        sa.Column("title", sa.Text(), nullable=False),
+        sa.Column("semester", sa.Text(), nullable=False),
+        sa.Column("start_datetime", sa.DateTime(timezone=True), nullable=False),
+        sa.Column("end_datetime", sa.DateTime(timezone=True), nullable=False),
+        sa.Column("location", sa.Text(), nullable=False),
+        sa.Column("source_url", sa.Text()),
+        sa.Column("ical_uid", sa.Text()),
+    )
+    # As for every other table: only the API reads them, not the address that Supabase opens to everyone.
     op.execute("ALTER TABLE canceled_pictures ENABLE ROW LEVEL SECURITY")
+    op.execute("ALTER TABLE called_off ENABLE ROW LEVEL SECURITY")
 
 
 def downgrade() -> None:
+    op.drop_table("called_off")
     op.drop_table("canceled_pictures")
     op.drop_column("cancellations", "picture")

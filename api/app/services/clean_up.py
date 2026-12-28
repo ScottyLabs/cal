@@ -9,6 +9,7 @@ from app.models.cancellation import forget_pictures
 from app.models.limits import BETWEEN_CLAIMS
 from app.models.models import (
     Action,
+    CalledOff,
     Cancellation,
     Claim,
     DeletedAccount,
@@ -30,6 +31,8 @@ def clean_up(db: Session) -> None:
         delete(Email).where(Email.next_try.is_(None), Email.created_at < now - KEEP),
         delete(Update).where(known < now - KEEP, Update.ready_at < now - KEEP),
         delete(Cancellation).where(Cancellation.end_datetime < now - KEEP),
+        # Its source has not listed it since.
+        delete(CalledOff).where(CalledOff.said_at < now - KEEP),
         delete(DeletedAccount).where(DeletedAccount.at < now - KEEP),
         delete(Plan).where(Plan.last_day < (now - KEEP_PLANS).date()),
         # Not those that are open.

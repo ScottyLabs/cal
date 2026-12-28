@@ -12,6 +12,7 @@ from sqlalchemy import (
     DateTime,
     Enum,
     Float,
+    ForeignKey,
     ForeignKeyConstraint,
     Identity,
     Index,
@@ -1331,6 +1332,33 @@ class CanceledPicture(Base):
 
     picture: Mapped[str] = mapped_column(Text, primary_key=True)
     jpeg: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
+
+
+class CalledOff(Base):
+    """What a source said of an event that was canceled, see services/called_off.py. Or what the event was when a person canceled it."""
+
+    __tablename__ = "called_off"
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
+    # The name of the job or the calendar. None for an event that was only here.
+    source: Mapped[Optional[str]] = mapped_column(Text)
+    # The source itself says that it is canceled.
+    says_so: Mapped[bool] = mapped_column(Boolean, nullable=False)
+    # Someone had changed it here, so its source says something else.
+    is_edited: Mapped[bool] = mapped_column(Boolean, nullable=False)
+    said_at: Mapped[datetime.datetime] = mapped_column(
+        DateTime(True), server_default=text("now()")
+    )
+    org_id: Mapped[int] = mapped_column(
+        ForeignKey("organizations.id", ondelete="CASCADE"), index=True
+    )
+    title: Mapped[str] = mapped_column(Text)
+    semester: Mapped[str] = mapped_column(Text)
+    start_datetime: Mapped[datetime.datetime] = mapped_column(DateTime(True))
+    end_datetime: Mapped[datetime.datetime] = mapped_column(DateTime(True))
+    location: Mapped[str] = mapped_column(Text)
+    source_url: Mapped[Optional[str]] = mapped_column(Text)
+    ical_uid: Mapped[Optional[str]] = mapped_column(Text)
 
 
 class Plan(Base):

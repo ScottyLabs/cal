@@ -995,12 +995,11 @@ describe("taking an event down", () => {
 
   it("deletes one that nobody goes to, once I say so", async () => {
     has({ ...games, repeats: null });
-    isMine({ source_url: "https://tartanconnect.cmu.edu/rsvp?id=1" }, null);
+    isMine({}, null);
     await openPage();
     await more("Delete event");
     const shown = await dialog("Delete GBM?");
     expect(shown.getByText(/This can't be undone/)).toBeInTheDocument();
-    expect(shown.getByText(/Delete it there too, or it will come back/)).toBeInTheDocument();
     expect(shown.queryByRole("textbox")).not.toBeInTheDocument();
     fireEvent.click(shown.getByRole("button", { name: "Delete event" }));
     await waitFor(() => expect(useRouter().replace).toHaveBeenCalledWith("/"));

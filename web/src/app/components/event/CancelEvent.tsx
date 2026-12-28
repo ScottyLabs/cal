@@ -8,7 +8,6 @@ import type { EventType } from "../../types/EventType";
 import { tooOften } from "../../utils/api/api";
 import { deleteEvent, fetchEvent } from "../../utils/api/events";
 import { people } from "../../utils/dates";
-import { sourceOf } from "../../utils/event";
 import type { Session } from "../../utils/session";
 import FormModal from "../FormModal";
 import Modal from "../Modal";
@@ -57,7 +56,6 @@ function Ask({ event, size, onClose }: { event: EventType } & Omit<Props, "sessi
   const toast = useToast();
   const count = only ? tells.date : tells.later;
   const verb = count > 0 ? "Cancel" : "Delete";
-  const source = sourceOf(event);
 
   return (
     <FormModal
@@ -88,9 +86,6 @@ function Ask({ event, size, onClose }: { event: EventType } & Omit<Props, "sessi
         </>
       ) : (
         <p className="text-muted">This can't be undone.</p>
-      )}
-      {source && !day && (
-        <p>{`This event comes from ${source}. Delete it there too, or it will come back.`}</p>
       )}
     </FormModal>
   );

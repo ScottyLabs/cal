@@ -6,7 +6,7 @@ import pytest
 from sqlalchemy import update
 
 from app.models.models import Event, Update
-from app.services.save_events import sync
+from app.services.save_events import Listing, sync
 from app.services.updates import HOLD
 
 from ..conftest import ALICE, BOB, CAROL, SITE_ADMIN
@@ -177,3 +177,36 @@ def test_an_event_that_its_source_takes_down(api, hosted, go, db):  # noqa: F811
     sync(db, None, [], Event.source_url == "https://club.test/1", (), whole=True)
     db.commit()
     assert len(_calendar(api, ALICE)) == 1
+
+
+@pytest.mark.parametrize("days_later", [0, 1])
+def test_a_linked_calendar_does_not_bring_back_what_its_host_deleted(
+    api,  # noqa: F811
+    hosted,  # noqa: F811
+    db,
+    club,
+    days_later,
+):
+    """Until it says something new about it."""
+    ids = {"org_id": club["org"], "category_id": club["in"]}
+    event = db.get(Event, hosted(user=BOB, **ids))
+    names = ("title", "location", "start_datetime", "end_datetime", "event_timezone")
+    fields = {name: getattr(event, name) for name in (*names, "semester")} | ids
+    fields |= {"calendar_source_id": club["source"], "ical_uid": "1"}
+    fields |= {"is_all_day": False}
+    event.calendar_source_id, event.ical_uid, event.user_edited = (
+        club["source"],
+        "1",
+        None,
+    )
+    db.commit()
+    assert api("DELETE", f"/events/{event.id}", BOB).status_code == 204
+
+    for name in ("start_datetime", "end_datetime"):
+        fields[name] += timedelta(days=days_later)
+    is_its = Event.calendar_source_id == club["source"]
+    sync(
+        db, None, [Listing(fields)], is_its, (lambda event: event.ical_uid,), whole=True
+    )
+    db.commit()
+    assert db.query(Event).count() == days_later

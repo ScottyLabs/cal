@@ -120,6 +120,7 @@ def canceled_sessions(
             Cancellation.start_datetime < last,
             Cancellation.end_datetime > first,
         )
+        .order_by(Cancellation.start_datetime)
     )
     return [
         {

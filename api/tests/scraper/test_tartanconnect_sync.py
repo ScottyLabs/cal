@@ -12,6 +12,7 @@ from app.models.models import (
     Update,
     UserSavedEvent,
 )
+from app.services.called_off import call_off
 from app.utils.date import DEFAULT_TZ, infer_semester_from_datetime
 from scraper import tartanconnect, university
 from scraper.tartanconnect import Feed, Post, group_url
@@ -245,7 +246,7 @@ def test_who_goes_every_time_still_goes_to_a_date_that_gets_a_title_of_its_own(
 def campus(db, agent_run):
     """The calendar of the university, which is better than TartanConnect. It lists the same event under a longer name."""
 
-    def campus(*days):
+    def campus(*days, **change):
         listed = [listing(1, days=30), *(listing(n, days=n) for n in days)]
         posts = [
             university.Post(
@@ -256,7 +257,7 @@ def campus(db, agent_run):
                 post.location,
                 None,
                 f"https://events.cmu.edu/event/{post.id}",
-            )
+            )._replace(**(change if post.id != "1" else {}))
             for post in listed
         ]
         hosts = {post.host for post in posts}
@@ -300,6 +301,60 @@ def test_an_event_that_is_run_here_stays_whoever_else_lists_it(
     run(listing(14, "Swing Night", days=14), made=1)
     assert stored(14).id == id and goes_to() == {id}
     assert db.query(Event).count() == 2
+
+
+SWING = listing(14, "Swing Night", days=14)
+LATER = listing(14, "Swing Night", days=15)
+OFF = {"is_canceled": True}
+CLUB, CAMPUS = "Swing Night", "Swing Practice Night"
+
+
+@pytest.mark.parametrize(
+    "steps, left",
+    [
+        # The university cancels, and the club still has it.
+        ([SWING, {}, OFF, SWING, SWING], None),
+        # The club cancels, and the university still has it.
+        ([SWING, {}, SWING._replace(**OFF), {}, {}], None),
+        # Before the other one had it at all.
+        ([SWING._replace(**OFF), {}], None),
+        # By hand, also after it was edited here.
+        ([SWING, "delete", SWING, SWING, {}], None),
+        ([SWING, "edit", "delete", SWING, SWING], None),
+        # Something new is said about it.
+        ([SWING, "delete", SWING, LATER], CLUB),
+        ([SWING, "edit", "delete", SWING, LATER], CLUB),
+        ([SWING, "delete", SWING._replace(title="Swing Ball")], "Swing Ball"),
+        ([SWING, {}, OFF, SWING, {"title": "Swing Practice Night at 5"}, SWING],
+         "Swing Practice Night at 5"),
+        # That it was canceled is no news any more.
+        ([OFF, LATER, OFF], CLUB),
+        # Whoever canceled it has it again.
+        ([SWING, {}, OFF, SWING, {}], CAMPUS),
+        ([SWING, {}, SWING._replace(**OFF), {}, SWING, {}], CAMPUS),
+        # The club posted it again, in another place.
+        ([SWING, SWING._replace(id="15", location="Skibo"), {}], CAMPUS),
+    ],
+)  # fmt: skip
+def test_what_was_canceled_stays_canceled_until_something_new_is_said(
+    db, run, campus, steps, left
+):
+    """Each step is what TartanConnect lists, how the university lists it, or what a host does here."""
+    for step in steps:
+        found = db.query(Event).filter(Event.title != "Concert").first()
+        if step == "delete":
+            call_off(db, found)
+            db.delete(found)
+        elif step == "edit":
+            found.title, found.user_edited = "Dance", [1]
+            found.start_datetime += timedelta(hours=1)
+        elif isinstance(step, dict):
+            campus(14, **step)
+        else:
+            run(step)
+        db.flush()
+    titles = [title for (title,) in db.query(Event.title) if title != "Concert"]
+    assert titles == ([left] if left else [])
 
 
 @pytest.fixture
