@@ -1335,7 +1335,7 @@ class CanceledPicture(Base):
 
 
 class CalledOff(Base):
-    """What a source said of an event that was canceled, see services/called_off.py. Or what the event was when a person canceled it."""
+    """What a source said of an event that was canceled, see services/called_off.py. Or what the event was when a person canceled it. What the people who wanted to go keep of it is a Cancellation."""
 
     __tablename__ = "called_off"
 
