@@ -183,8 +183,12 @@ export default function Answer({ event: { session, page }, door, isHere, childre
           onClose={() => setAsking(undefined)}
           onSubmit={async (answers) => {
             if (asking !== "edit") return signUp(asking === "every", answers);
-            await saveAnswers(session, answers);
-            await changed("event/", "guests/");
+            try {
+              await saveAnswers(session, answers);
+            } finally {
+              // Also when it failed, because the questions can have changed.
+              await changed("event/", "guests/");
+            }
           }}
         />
       )}
