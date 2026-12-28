@@ -33,6 +33,7 @@ const INKS = [
   ["#719f94", "#182c4b", "#f3ead2"],
 ] as const;
 
+// Also in models/picture.py of the API.
 const hash = (text: string) =>
   [...text].reduce((sum, letter) => (sum * 31 + letter.codePointAt(0)!) >>> 0, 7);
 

@@ -91,7 +91,7 @@ Hosting an event looks like the event it will be: the poster with the name and h
 
 ## Posters
 
-A host can upload a poster. It is shown whole at any shape, on flat ink in the color of its own edge, with the title and time below it. An event without one gets a poster made from its own day and time, in one of eight pairs of flat ink. There are four kinds: the week with its hours marked, a clock showing when and how long, the date, and the sky at that hour. The title is at the top, the date and time at the bottom, the host in the corner. It stays the same when the event gets another name.
+A host can upload a poster. It is shown whole at any shape, on flat ink in the color of its own edge, with the title and time below it. An event without one gets a poster made from its own day and time, in one of eight pairs of flat ink. There are four kinds: the week with its hours marked, a clock showing when and how long, the date, and the sky at that hour. The title is at the top, the date and time at the bottom, the host in the corner. It stays the same when the event, or one date of it, gets another name.
 
 **Every link is a poster too**, in the shape that chats show, about a quarter as wide as it is drawn: an event its own, a course its number over its week, a club its logo on its color with what is next, a time to find its title and days, and everything else the front page. They are in `preview/LinkPosters.tsx` and drawn by `server/linkPicture.tsx`. One of a link that only some people have is not kept on the way.
 

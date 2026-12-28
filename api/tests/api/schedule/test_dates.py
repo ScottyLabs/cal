@@ -119,6 +119,23 @@ def test_the_form_is_about_one_date(api, series, change):
     assert form(SOON + timedelta(days=1)).status_code == 404
 
 
+def test_a_date_with_another_name_has_the_poster_of_its_series(
+    api, series, change, cancel, go, page
+):
+    """The number is the one in poster.test.ts of the web app."""
+    event_id = series(title="Game Night")
+    go(ALICE, event_id)
+    change(event_id, DATES[1], True, title="Finals")
+
+    query = f"start={DATES[0]}&end={DATES[1] + timedelta(days=1)}"
+    dates = [s["poster"] for s in api("GET", f"/calendar?{query}", ALICE).json]
+    assert dates == [None, 17]
+    assert api("GET", f"/events/{event_id}?day={DATES[1]}", BOB).json["poster"] == 17
+    assert [page(event_id, day)["poster"] for day in DATES[:2]] == [None, 17]
+    cancel(event_id, DATES[1], only=True)
+    assert page(event_id, DATES[1])["poster"] == 17
+
+
 def test_it_says_how_many_people_would_hear_of_it(api, series, go, sign_up):
     event_id = series(guest_list=True, spots=1)
     sign_up(event_id, A, B, day=DATES[1])

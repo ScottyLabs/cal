@@ -55,6 +55,7 @@ from app.models.models import (
 from app.models.organization import default_category_id, own_host
 from app.models.picture import new_secret, picture_path
 from app.models.questions import checked_questions, forget_said
+from app.models.picture import POSTERS, new_secret, picture_path, poster_of
 from app.models.recurrence_rule import (
     move_recurrence,
     recurrence_rule_to_dict,
@@ -104,8 +105,6 @@ MAX_SPOTS = 2000
 MAX_AGE = timedelta(days=5 * 365)
 # Beyond these, some timezones have no date for it.
 YEARS = range(2000, 2100)
-# As many as the web app can draw: utils/poster.ts.
-POSTERS = 32
 
 
 # ---- What someone wrote
@@ -376,6 +375,7 @@ def get_event(event_id: int):
     return jsonify(
         {
             **fields,
+            "poster": poster_of(fields["title"], event.title, event.poster),
             "picture": picture_path(event_id, event.picture),
             "org": event.org.name,
             "org_type": event.org.type,

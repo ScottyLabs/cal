@@ -28,6 +28,7 @@ from app.models.models import (
 )
 from app.models.picture import picture_path
 from app.models.questions import Answers, checked_answers, load_said, save_said
+from app.models.picture import picture_path, poster_of
 from app.models.schedule import current_schedule, find_schedule
 from app.models.schedule_sections import (
     schedule_sections,
@@ -176,7 +177,7 @@ def _sessions(
             "moved_from": date_.moved_from and date_.moved_from.isoformat(),
             "guest_list": event.guest_list,
             "hosting": not event.is_class and holds(going.runs, event),
-            "poster": event.poster,
+            "poster": poster_of(date_.title, event.title, event.poster),
             "picture": picture_path(event.id, event.picture),
         }
         if session["repeats"] and not event.recurrence_rules:

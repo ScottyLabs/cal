@@ -21,7 +21,7 @@ from app.models.models import (
     EventPicture,
     Organization,
 )
-from app.models.picture import picture_path
+from app.models.picture import picture_path, poster_of
 from app.utils.auth import ORG_ROLES, current_user, has_key
 
 
@@ -44,7 +44,7 @@ def cancel(
             event_timezone=event.event_timezone,
             message=message,
             link_key=event.key,
-            poster=event.poster,
+            poster=poster_of(shown.title, event.title, event.poster),
             picture=event.picture,
         )
         for user_id in user_ids

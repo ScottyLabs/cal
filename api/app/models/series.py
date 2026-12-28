@@ -10,7 +10,7 @@ from zoneinfo import ZoneInfo
 
 from app.models.going import day_of
 from app.models.models import EventOccurrence
-from app.models.picture import picture_path
+from app.models.picture import picture_path, poster_of
 from app.models.schedule_sections import DAYS
 
 # Fewer dates than this are not a habit.
@@ -119,7 +119,7 @@ def _to_dict(
         "is_all_day": row.is_all_day,
         "event_timezone": row.event.event_timezone,
         "location": row.location,
-        "poster": row.event.poster,
+        "poster": poster_of(row.title, row.event.title, row.event.poster),
         "picture": picture_path(row.event_id, row.event.picture),
         "repeats": repeats.get(row.event_id),
         "more_dates": more_dates,

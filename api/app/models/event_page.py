@@ -27,6 +27,7 @@ from app.models.models import (
 )
 from app.models.picture import picture_path
 from app.models.questions import load_said
+from app.models.picture import picture_path, poster_of
 from app.models.recurrence_rule import get_rrule_from_db_rule, how_it_repeats
 
 # Fewer people than this could be picked out.
@@ -202,7 +203,7 @@ def event_page(
         "signup_url": event.signup_url,
         "questions": event.questions or [],
         "is_listed": event.is_listed,
-        "poster": event.poster,
+        "poster": poster_of(shown.title, event.title, event.poster),
         "picture": picture_path(event.id, event.picture),
         "going": count(len(people)),
         "first_time": count(newcomers) if event.is_listed else None,

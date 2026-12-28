@@ -1,4 +1,4 @@
-"""The pictures that people upload: the poster of an event, the logo of a club."""
+"""The poster of an event and the logo of a club."""
 
 import re
 import secrets
@@ -36,6 +36,20 @@ def jpeg_size(jpeg: bytes) -> tuple[int, int] | None:
             sizes.append((width, height))
         at += int.from_bytes(jpeg[at : at + 2], "big")
     return sizes[0] if len(sizes) == 1 else None
+
+
+# As many as the web app can draw: utils/poster.ts.
+POSTERS = 32
+
+
+def poster_of(title: str, series: str, picked: int | None) -> int | None:
+    """Which of our posters a date has: the one that the host `picked`, or the one that follows from its title, for which it is None. On a date with a name of its own it follows from the title of the `series`, as in posterNumber() of the web app."""
+    if picked is not None or title == series:
+        return picked
+    number = 7
+    for letter in series:
+        number = (number * 31 + ord(letter)) % 2**32
+    return number % POSTERS
 
 
 def picture_path(event_id: int, picture: str | None) -> str | None:

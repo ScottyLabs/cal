@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { anotherPoster, paperOf, posterStyle, sizeOf } from "../app/utils/poster";
+import { anotherPoster, paperOf, posterNumber, posterStyle, sizeOf } from "../app/utils/poster";
 
 const event = {
   title: "Board Games",
@@ -19,6 +19,10 @@ it("shows every poster once before the first comes back", () => {
   expect(
     new Set([...seen].map((one) => JSON.stringify(posterStyle({ ...event, poster: one })))),
   ).toHaveProperty("size", 32);
+});
+
+it("gives a title the poster that the API finds for it too", () => {
+  expect(posterNumber({ title: "Game Night" })).toBe(17);
 });
 
 it.each([
