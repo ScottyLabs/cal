@@ -147,7 +147,12 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
   /** Another number after every change, for Google. */
   const [changes, setChanges] = useState(0);
   const { data: dates, error: noDates } = useAcademicDates(isSignedIn);
-  const academicDates = useMemo(() => datesFor(courses, dates ?? []), [courses, dates]);
+  // Which ones matter depends on the campus of the courses.
+  const isWaitingForDates = isSignedIn && (loading || (!dates && !noDates));
+  const academicDates = useMemo(
+    () => (isWaitingForDates ? [] : datesFor(courses, dates ?? [])),
+    [isWaitingForDates, courses, dates],
+  );
   const hasSchedule = isSignedIn && !loading && !!currentScheduleId;
   // A course that is open but not followed shows its sections too.
   const isVisited = isSignedIn && !loading && hostIsCourse && !!host && !followed.has(host);
@@ -284,7 +289,7 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
         setHost,
         pointed,
         academicDates,
-        isWaitingForDates: isSignedIn && !dates && !noDates,
+        isWaitingForDates,
         point,
       }}
     >

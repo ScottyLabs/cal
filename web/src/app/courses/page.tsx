@@ -37,7 +37,7 @@ function useFound(courses: ListedCourse[], term: string) {
 /** Every course of the semester: the person's own, then by department, or those that match a search. */
 export default function CoursesPage() {
   const { data, failed, retry } = useCourses();
-  const { courses: own } = useSchedule();
+  const { courses: own, loading: isStarting } = useSchedule();
   const { open } = useOpen();
   const department = useDepartment();
   const [term, setTerm] = useRemembered("courses.term", "");
@@ -74,7 +74,7 @@ export default function CoursesPage() {
         onChange: setTerm,
       }}
       view={view}
-      hasTimes={!isList && own.length > 0}
+      hasTimes={!isList && (isStarting || own.length > 0)}
     >
       {!isList && <YourCourses />}
       {failed && (
@@ -82,8 +82,11 @@ export default function CoursesPage() {
           <LoadError onRetry={retry}>Couldn't load courses.</LoadError>
         </ListSection>
       )}
-      {!failed && !data && <Loading isList={isList} />}
-      {data && !isList && data.courses.length > 0 && <Departments courses={data.courses} />}
+      {/* The departments are below the courses of the person, which can be none. */}
+      {!failed && !data && (isList || !isStarting) && <Loading isList={isList} />}
+      {data && !isList && !isStarting && data.courses.length > 0 && (
+        <Departments courses={data.courses} />
+      )}
       {data && data.courses.length === 0 && (
         <ListSection className="pt-3">
           <Empty>Next semester's courses aren't available yet.</Empty>

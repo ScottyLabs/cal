@@ -38,9 +38,9 @@ type Props = {
 
 /** The hours of one day or a week. */
 export default function TimeGrid({ days, shown, all, isLoading, onDay }: Props) {
-  const head = useRef<HTMLDivElement>(null);
+  const above = useRef<HTMLDivElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
-  const headHeight = useRef(0);
+  const heightAbove = useRef(0);
   const found = useRef("");
   const { selected } = useCalendar();
   const { open } = useOpen();
@@ -74,9 +74,10 @@ export default function TimeGrid({ days, shown, all, isLoading, onDay }: Props) 
 
   // A row of all-day events pushes the hours down. They stay where they were to the eye.
   useLayoutEffect(() => {
-    const height = head.current!.offsetHeight;
-    if (headHeight.current) scroller.current!.scrollTop += height - headHeight.current;
-    headHeight.current = height;
+    const height = above.current!.offsetHeight;
+    if (heightAbove.current) scroller.current!.scrollTop += height - heightAbove.current;
+    heightAbove.current = height;
+    scroller.current!.style.scrollPaddingTop = `${height}px`;
   });
 
   // What was opened from a list can be at an hour that is out of sight.
@@ -90,7 +91,7 @@ export default function TimeGrid({ days, shown, all, isLoading, onDay }: Props) 
 
   return (
     <div className="flex h-full flex-col">
-      <div ref={head} className="relative flex-shrink-0 border-b border-line-strong">
+      <div className="relative flex-shrink-0">
         {zone && (
           <span
             title={CAMPUS_TIME}
@@ -111,23 +112,25 @@ export default function TimeGrid({ days, shown, all, isLoading, onDay }: Props) 
             />
           ))}
         </div>
-        <DatesRow days={days} now={now} onDay={onDay} />
-        {allDay.some((list) => list.length > 0) && (
-          <div className="hours-row pb-1.5">
-            {allDay.map((list, i) => (
-              <div key={dayKey(days[i]!)} className="min-w-0 flex-1 space-y-0.5 pl-px pr-0.5">
-                {list.map((session) => (
-                  <SessionLine key={keyOf(session)} sessions={[session]} day={days[i]!} />
-                ))}
-              </div>
-            ))}
-          </div>
-        )}
       </div>
       <div
         ref={scroller}
         className={`hours-scroller no-scrollbar ${freeTimes ? "has-shading" : ""}`}
       >
+        <div ref={above} className="sticky top-0 z-[11] border-b border-line-strong bg-surface">
+          <DatesRow days={days} now={now} onDay={onDay} />
+          {allDay.some((list) => list.length > 0) && (
+            <div className="hours-row pb-1.5">
+              {allDay.map((list, i) => (
+                <div key={dayKey(days[i]!)} className="min-w-0 flex-1 space-y-0.5 pl-px pr-0.5">
+                  {list.map((session) => (
+                    <SessionLine key={keyOf(session)} sessions={[session]} day={days[i]!} />
+                  ))}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
         <div className="relative" style={{ height: 24 * HOUR }}>
           <div aria-hidden className="absolute inset-0">
             {HOURS.map((hour) => (
