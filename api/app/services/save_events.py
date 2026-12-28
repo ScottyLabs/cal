@@ -39,20 +39,20 @@ from app.models.goes_on import RUN_HERE, go_on_as, hand_over, split_here
 from app.models.going import day_of
 from app.models.models import (
     AgentRun,
-    CalledOff,
     Category,
     Event,
     EventOccurrence,
     EventOverride,
     GoingDate,
     GoingTitle,
+    ImportBlock,
     RecurrenceExdate,
     RecurrenceRdate,
     RecurrenceRule,
     UserSavedEvent,
 )
-from app.services.called_off import (
-    CallOffs,
+from app.services.import_blocks import (
+    ImportBlocks,
     calendar_name,
     identity,
     same_words,
@@ -161,7 +161,7 @@ def _leave_out(
     return bool(starts)
 
 
-Row = TypeVar("Row", Event, CalledOff)
+Row = TypeVar("Row", Event, ImportBlock)
 
 
 def match(
@@ -203,7 +203,7 @@ def sync(
 
     The scraper has a `run`, and leaves alone what it did not add.
 
-    What a manager made of an event stays as it is. When its source no longer has it, it is one of CMU Cal alone, and so is one that people sign up for here, as long as someone runs it: they are told. What the source says is canceled is canceled here too, whatever was made of it, and so is the same event of another source. No source brings back what was canceled, see called_off.py.
+    What a manager made of an event stays as it is. When its source no longer has it, it is one of CMU Cal alone, and so is one that people sign up for here, as long as someone runs it: they are told. What the source says is canceled is canceled here too, whatever was made of it, and so is the same event of another source. No source brings back what was canceled, see import_blocks.py.
     """
     listed = [listing.event for listing in listings]
     off = [listing for listing in listings if listing.is_canceled]
@@ -248,21 +248,21 @@ def sync(
         in {day_of(start, row.event_timezone) for start in listing.canceled}
     }
     # Classes and exams are as the university has them.
-    call_offs = None
+    blocks = None
     if listed and listed[0].kind not in ("class", "exam"):
         name = run.agent_version if run else calendar_name(listed[0].calendar_source_id)
         sites = (*rank.better, rank.site, *rank.worse) if rank else ()
-        call_offs = CallOffs(db, name, sites)
+        blocks = ImportBlocks(db, name, sites)
         # The keys of the others find any session of a course.
         known = keys if rank or not run else (identity,)
         # One that is stored would take what is known of another date on its page.
         unstored = [listing for listing in listings if listing not in matched]
-        call_offs.before = match([*unstored, *off], call_offs.own, known)
+        blocks.before = match([*unstored, *off], blocks.own, known)
         news = [
             listing.event
-            for listing in call_offs.find_news(off)
+            for listing in blocks.find_news(off)
             # Posted again, in another place.
-            if not any(call_offs.is_same(listing.event, x.event) for x in listings)
+            if not any(blocks.is_same(listing.event, x.event) for x in listings)
         ]
         called_off |= _of_others(db, news, stored, imported, rank)
     doubled = {}
@@ -337,7 +337,7 @@ def sync(
         for listing in listings
         if listing not in matched
         and not _is_of_edited(listing.event, imported)
-        and not (call_offs and call_offs.is_still_off(listing))
+        and not (blocks and blocks.keeps_away(listing))
     ]
     leaving = {*ours, *gone}
     # The database allows an event once, and some lists have one twice.

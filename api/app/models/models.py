@@ -1334,10 +1334,10 @@ class CanceledPicture(Base):
     jpeg: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
 
 
-class CalledOff(Base):
-    """What a source said of an event that was canceled, see services/called_off.py. Or what the event was when a person canceled it. What the people who wanted to go keep of it is a Cancellation."""
+class ImportBlock(Base):
+    """Keeps a canceled event from coming back, see services/import_blocks.py: what its source says of it, or what it was when a person canceled it. What the people who wanted to go still see is a Cancellation."""
 
-    __tablename__ = "called_off"
+    __tablename__ = "import_blocks"
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
     # The name of the job or the calendar. None for an event that was only here.
@@ -1356,6 +1356,7 @@ class CalledOff(Base):
     semester: Mapped[str] = mapped_column(Text)
     start_datetime: Mapped[datetime.datetime] = mapped_column(DateTime(True))
     end_datetime: Mapped[datetime.datetime] = mapped_column(DateTime(True))
+    event_timezone: Mapped[str] = mapped_column(Text)
     location: Mapped[str] = mapped_column(Text)
     source_url: Mapped[Optional[str]] = mapped_column(Text)
     ical_uid: Mapped[Optional[str]] = mapped_column(Text)

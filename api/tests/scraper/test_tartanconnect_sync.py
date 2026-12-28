@@ -12,7 +12,7 @@ from app.models.models import (
     Update,
     UserSavedEvent,
 )
-from app.services.called_off import call_off
+from app.services.import_blocks import block_import
 from app.utils.date import DEFAULT_TZ, infer_semester_from_datetime
 from scraper import tartanconnect, university
 from scraper.tartanconnect import Feed, Post, group_url
@@ -343,7 +343,7 @@ def test_what_was_canceled_stays_canceled_until_something_new_is_said(
     for step in steps:
         found = db.query(Event).filter(Event.title != "Concert").first()
         if step == "delete":
-            call_off(db, found)
+            block_import(db, found)
             db.delete(found)
         elif step == "edit":
             found.title, found.user_edited = "Dance", [1]
@@ -364,7 +364,7 @@ def test_a_date_on_the_page_of_others_stays_canceled_after_it_was_edited(db, cam
     later = db.query(Event).filter(Event.title != "Concert")
     event = later.order_by(Event.start_datetime.desc()).first()
     event.title, event.user_edited = "Dance", [1]
-    call_off(db, event)
+    block_import(db, event)
     db.delete(event)
     db.flush()
     for _ in range(2):

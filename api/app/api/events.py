@@ -60,7 +60,7 @@ from app.models.recurrence_rule import (
     recurrence_rule_to_dict,
     save_recurrence_rule,
 )
-from app.services.called_off import call_off
+from app.services.import_blocks import block_import
 from app.services.save_events import keep_going
 from app.services.updates import quote_of, tell_canceled, tell_changes, tell_spots
 from app.utils.auth import (
@@ -562,7 +562,7 @@ def delete_event(event_id: int):
             return "", 204
     canceled = remember_canceled(db, [event_id], message)
     quote = quote_of(db, event, me(), message)
-    call_off(db, event)
+    block_import(db, event)
     # The database deletes everything about it.
     db.query(Event).filter_by(id=event_id).delete()
     tell_canceled(db, canceled, me(), quote)

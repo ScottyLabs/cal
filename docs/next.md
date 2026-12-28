@@ -264,7 +264,7 @@ In the week of finals, the buildings of a semester, the hours in each, the clubs
 
 ## Later: columns that nothing uses
 
-`events.event_type`, `calendar_sources.default_event_type`, `calendar_sources.updated_at`, `users.clerk_id`, `user_saved_events.google_event_id` and `user_saved_events.schedule_id`. One migration with `op.drop_column` for each, and before it a release without them in `models.py`, because the old version still reads them while a deploy runs.
+The table `called_off`, which is `import_blocks` now. Also `events.event_type`, `calendar_sources.default_event_type`, `calendar_sources.updated_at`, `users.clerk_id`, `user_saved_events.google_event_id` and `user_saved_events.schedule_id`. One migration with `op.drop_column` for each, and before it a release without them in `models.py`, because the old version still reads them while a deploy runs.
 
 ## Waiting for people
 
