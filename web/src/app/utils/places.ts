@@ -216,7 +216,9 @@ export function whereShort(session: Located) {
   const room = href?.split(`/${code}-`)[1];
   const isNumbered = !!room && text.toUpperCase().includes(room);
   const { names } = BUILDINGS[code]!;
-  const written = [code, ...names].find((name) => text.toLowerCase().includes(name.toLowerCase()));
+  const written = [...names, code]
+    .sort((a, b) => b.length - a.length)
+    .find((name) => text.toLowerCase().includes(name.toLowerCase()));
   let short = isNumbered ? `${code} ${room}` : text;
   if (!isNumbered && written) {
     const at = text.toLowerCase().indexOf(written.toLowerCase());
@@ -225,7 +227,11 @@ export function whereShort(session: Located) {
     const own = [before, after]
       .filter((part) => part && !/^(the|(the )?jared l\.)$/i.test(part))
       .join(", ");
-    if (own) short = /^\w?\d/.test(own) ? `${code} ${own}` : `${own}, ${code}`;
+    if (own) {
+      // "348 Conference Room" is known by its number, but "4401 and 4405" are two.
+      const number = /^\w?\d+\w*(?= \D*$)/.exec(own)?.[0];
+      short = /^\w?\d/.test(own) ? `${code} ${number ?? own}` : `${own}, ${code}`;
+    }
   }
   return place.isInText ? `Probably ${short}` : short;
 }
