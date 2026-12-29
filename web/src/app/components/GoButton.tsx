@@ -6,6 +6,7 @@ import { formatDay } from "../utils/calendarUtils";
 import { openOf } from "../utils/open";
 import { hostStyle } from "../utils/orgColors";
 import { belongsTo, isSignUp, type Session, startOf } from "../utils/session";
+import { focusIfWanted } from "../utils/wanted";
 import OpenLink from "./OpenLink";
 import Button, { buttonClass } from "./ui/Button";
 
@@ -50,6 +51,7 @@ export default function GoButton({ session, name, onGo }: Props) {
   }
   return (
     <Button
+      ref={focusIfWanted(session)}
       {...look}
       style={hostStyle(color)}
       aria-pressed={going}

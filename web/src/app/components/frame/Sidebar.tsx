@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useSessions } from "~/context/CalendarContext";
 import { useSchedule } from "~/context/ScheduleContext";
+import { retry } from "../../data/store";
 import { useNow } from "../../hooks/useNow";
 import { useOpen } from "../../hooks/useOpen";
 import { formatStart } from "../../utils/calendarUtils";
@@ -17,6 +18,7 @@ import { ClubLogo, CourseNumber } from "../host/HostMark";
 import OpenLink from "../OpenLink";
 import GlobalSearch from "../search/GlobalSearch";
 import Icon from "../ui/Icon";
+import { textLink } from "../ui/links";
 import { Skeleton } from "../ui/States";
 import { Account, useManaged } from "./Account";
 import { hrefFrom, PLACES, placeOf } from "./places";
@@ -123,6 +125,7 @@ export default function Sidebar() {
   const pathname = usePathname();
   const { courses } = useYourCourses();
   const { clubs } = useYourClubs();
+  const { failed } = useSchedule();
   const { open } = useOpen();
   const now = useNow();
   const next = useNextOfHosts(now);
@@ -193,7 +196,18 @@ export default function Sidebar() {
           })}
         </ul>
 
-        {clubs && <SectionTitle title="Your clubs" href="/clubs" add="Browse clubs" />}
+        {failed && (
+          <p className="text-muted">
+            Couldn't load your courses and clubs.{" "}
+            <button type="button" className={textLink} onClick={retry}>
+              Try again
+            </button>
+          </p>
+        )}
+
+        {clubs && (clubs.length > 0 || !failed) && (
+          <SectionTitle title="Your clubs" href="/clubs" add="Browse clubs" />
+        )}
         <ul>
           {clubs?.map(({ id, name, logo, isManaged }) => (
             <li key={id}>

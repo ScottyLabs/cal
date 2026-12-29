@@ -43,7 +43,7 @@ export function FilterRow({ children }: { children: ReactNode }) {
   return (
     <div
       ref={row}
-      className="no-scrollbar -mt-2 flex gap-x-[30px] overflow-x-auto px-[22px] pb-1 text-14 max-md:px-[18px] max-md:text-15"
+      className="no-scrollbar relative -mt-2 flex gap-x-[30px] overflow-x-auto px-[22px] pb-1 text-14 max-md:px-[18px] max-md:text-15"
     >
       {children}
     </div>

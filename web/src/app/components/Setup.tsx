@@ -26,10 +26,8 @@ import Icon from "./ui/Icon";
 import PanelBody, { PanelFooter } from "./ui/PanelBody";
 import Row, { Rows } from "./ui/Row";
 import { Empty, LoadError, Skeleton } from "./ui/States";
-import { useSubscribe } from "./frame/Account";
 import GoogleAccess from "./GoogleAccess";
 import { connectGoogle } from "./useConnectGoogle";
-import { textLink } from "./ui/links";
 
 const CLUBS_SHOWN = 10;
 const NO_CLUBS: ClubListing[] = [];
@@ -179,7 +177,6 @@ function Questions({ step }: { step: Question }) {
   const seen = useRef(new Set<number>());
   const [openId, setOpenId] = useState<number>();
   const [isWarned, setIsWarned] = useState(false);
-  const subscribe = useSubscribe();
   const isOnlyCourses = step === "term" || step === "add";
   const hasCourses = step === "courses" || isOnlyCourses;
   const undecided = hasCourses ? courses.filter(isUndecided) : [];
@@ -258,19 +255,7 @@ function Questions({ step }: { step: Question }) {
     term: addCourses,
     add: addCourses,
     clubs: <ClubsStep />,
-    google: isConnected ? (
-      <p>Google Calendar is connected.</p>
-    ) : (
-      <>
-        <GoogleAccess />
-        <p className="mt-6 border-t border-line pt-4 text-muted">
-          Using Apple Calendar or Outlook?{" "}
-          <button type="button" className={textLink} onClick={subscribe}>
-            Add to another calendar
-          </button>
-        </p>
-      </>
-    ),
+    google: isConnected ? <p>Google Calendar is connected.</p> : <GoogleAccess />,
   };
 
   const footer = (

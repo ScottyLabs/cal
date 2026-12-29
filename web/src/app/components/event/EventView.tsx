@@ -62,7 +62,9 @@ function PanelHead({ event }: { event: EventData }) {
       <Poster event={posterOf(session)} mark={markOf(event)} />
       {/* Clear of the button that closes the panel. */}
       <div className="pt-8">
-        <h2 className={`title break-words ${titleSize(session.title)}`}>{session.title}</h2>
+        <h2 className={`title break-words ${titleSize(session.title)}`}>
+          <bdi>{session.title}</bdi>
+        </h2>
         <Host event={event} size="panel" />
       </div>
     </div>
@@ -108,7 +110,7 @@ function PageView({ event, children }: { event: EventData; children: ReactNode }
           <h1 className="text-40 font-bold leading-[42px] tracking-tighter narrow [text-wrap:balance] max-xl:text-28 max-xl:leading-8">
             {/* It is on a poster of ours, which is hidden from screen readers. */}
             {session.picture ? (
-              session.title
+              <bdi>{session.title}</bdi>
             ) : (
               <>
                 <span className="sr-only">{session.title}, </span>
@@ -202,9 +204,7 @@ export default function EventView({ id, day, linkKey, size }: Props) {
   const notes = (isAnotherDay || error) && (
     <div className="mb-4 pr-8">
       {isAnotherDay && (
-        <p className="text-muted">
-          {`This event ${session.repeats ? "isn't on" : "was moved from"} ${formatLongDay(fromKey(day))}.`}
-        </p>
+        <p className="text-muted">{`This event isn't on ${formatLongDay(fromKey(day))}.`}</p>
       )}
       {error && <LoadError onRetry={retry}>Couldn't load some details.</LoadError>}
     </div>

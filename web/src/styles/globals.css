@@ -202,6 +202,7 @@
 /* A high contrast theme takes backgrounds and shadows away, and with them what is drawn. */
 @media (forced-colors: active) {
   .session,
+  .week-block,
   .host-tint,
   .host-full,
   .draft-block {
@@ -212,7 +213,8 @@
     border-style: dashed;
   }
 
-  .session.host-full {
+  .session.host-full,
+  .week-block.is-yours {
     border-width: 3px;
   }
 

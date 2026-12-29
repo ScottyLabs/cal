@@ -7,6 +7,7 @@ import { formatMonthDay } from "../../utils/calendarUtils";
 import { siteOf } from "../../utils/links";
 import { hostStyle } from "../../utils/orgColors";
 import { belongsTo, keyOf, saidYes } from "../../utils/session";
+import { focusIfWanted } from "../../utils/wanted";
 import { changed } from "../../data/store";
 import { saveAnswers } from "../../utils/api/calendar";
 import type { Answers } from "../../utils/types";
@@ -146,6 +147,7 @@ export default function Answer({ event: { session, page }, door, isHere, childre
             variant={look}
             size="lg"
             className={MAIN}
+            ref={focusIfWanted(session)}
             style={hostStyle(color)}
             aria-pressed={isIn}
             onClick={() => {

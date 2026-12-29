@@ -36,8 +36,8 @@ from app.models.models import (
     User,
 )
 from app.models.recurrence_rule import get_rrule_from_db_rule
-from app.models.schedule_sections import for_other_calendars
 from app.models.user import update_user_calendar_id
+from app.services.calendar_file import for_other_calendars
 from app.utils.auth import me
 from app.utils.date import ensure_aware_datetime
 

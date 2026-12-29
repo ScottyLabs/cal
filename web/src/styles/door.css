@@ -3,7 +3,8 @@
   --edge: 3vw;
   background: var(--paper);
   color: var(--text);
-  padding: 5vh var(--edge) 9vh;
+  /* The buttons are at its foot, also on a phone on its side. */
+  padding: 5vh var(--edge) max(9vh, 60px);
   grid-template: "title code" auto "count code" minmax(0, 1fr) / minmax(0, 1fr) auto;
   gap: 2vh 4vw;
   @apply grid h-full overflow-hidden;

@@ -12,12 +12,11 @@ from app.emails.words import (
     When,
     event_url,
     host_url,
-    is_known,
     long_day,
     when,
 )
 from app.models.models import EventOccurrence
-from app.models.schedule_sections import for_other_calendars
+from app.services.calendar_file import for_other_calendars
 
 # As in orgColors.ts.
 PALETTE = (
@@ -150,8 +149,7 @@ class _Item:
     @property
     def words(self) -> str:
         title, place, _ = for_other_calendars(self.shown.event, self.shown)
-        known = [place] if place and is_known(place) else []
-        return ", ".join([self.time.hours, title, *known])
+        return ", ".join(filter(None, [self.time.hours, title, place]))
 
     @property
     def url(self) -> str:

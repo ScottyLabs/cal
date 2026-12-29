@@ -216,5 +216,14 @@ export function safeReturnTo(raw: string | null | undefined): string {
 /** The absolute URL to land on after login; always on the app's own origin. */
 export function returnUrl(returnTo: string, appUrl: URL): URL {
   const url = new URL(safeReturnTo(returnTo), appUrl);
+  // Why it failed the last time, see LoginError.tsx.
+  url.searchParams.delete("login_error");
   return url.origin === appUrl.origin ? url : new URL("/", appUrl);
+}
+
+/** The same page, which then says why they are not signed in. */
+export function failedUrl(returnTo: string, reason: string, appUrl: URL): URL {
+  const url = returnUrl(returnTo, appUrl);
+  url.searchParams.set("login_error", reason);
+  return url;
 }

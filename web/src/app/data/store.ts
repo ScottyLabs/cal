@@ -232,14 +232,15 @@ export function changed(...prefixes: string[]) {
 /** As `changed`, for what every tab sees by itself. */
 export const outdated = (...prefixes: string[]) => renew(prefixes);
 
-/** Tries again after a failure, as if for the first time. */
-export function retry(keys: string[]) {
+/** Tries again, as if for the first time, for everything on the screen that failed: what failed together mostly has one reason. */
+export function retry() {
+  const keys = inUse(({ problem }) => !!problem);
   for (const key of keys) {
     const entry = entryOf(key);
     entry.problem = undefined;
     tell(entry);
   }
-  return ask(keys);
+  void ask(keys);
 }
 
 /**

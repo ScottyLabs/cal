@@ -9,6 +9,7 @@ from app.models.enums import FrequencyType
 from app.models.models import (
     Event,
     EventOverride,
+    Organization,
     RecurrenceExdate,
     RecurrenceRule,
     User,
@@ -140,6 +141,12 @@ def test_cookie_survives_a_restart_and_holds_no_app_secret(client, world, google
         assert "client-secret" not in str(dict(session))
 
 
+def test_people_choose_an_account_that_google_does_not_block(client):
+    away = client.get("/api/google/authorize")
+    asked = parse_qs(urlsplit(away.location).query)
+    assert (asked["prompt"], asked["hd"]) == (["select_account consent"], ["*"])
+
+
 @pytest.mark.parametrize(
     "query", ["code=x&state=y", "error=access_denied&state={state}"]
 )
@@ -176,6 +183,7 @@ def test_class_repeats_on_the_days_it_meets():
     monday = datetime(2027, 1, 11, 19, 0, tzinfo=utc)
     moved = datetime(2027, 2, 2, 19, 0, tzinfo=utc)
     event = Event(
+        org=Organization(name="15-122 Principles", type="COURSE"),
         title="15122 1",
         location="DH 2210",
         event_timezone="America/New_York",
@@ -219,6 +227,7 @@ def test_class_repeats_on_the_days_it_meets():
 def test_all_day_event_has_dates_not_times():
     start = datetime(2027, 4, 1, 4, 0, tzinfo=timezone.utc)
     event = Event(
+        org=Organization(id=1, name="Spring Carnival", type="CLUB"),
         title="Carnival",
         location="Midway",
         event_timezone="America/New_York",

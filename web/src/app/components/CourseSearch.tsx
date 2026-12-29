@@ -29,6 +29,7 @@ export default function CourseSearch({ autoFocus = false }: { autoFocus?: boolea
   const shown = useDeferredValue(query);
   const [active, setActive] = useState(0);
   const [adding, setAdding] = useState<number[]>([]);
+  const [added, setAdded] = useState<CourseName>();
   const box = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const listId = useId();
@@ -40,7 +41,8 @@ export default function CourseSearch({ autoFocus = false }: { autoFocus?: boolea
     if (results.length > 0) box.current?.scrollIntoView({ block: "nearest" });
   }, [results]);
 
-  const add = async ({ id }: CourseName) => {
+  const add = async (course: CourseName) => {
+    const { id } = course;
     if (followed.has(id) || adding.includes(id)) return;
     // Selected, so that typing starts the next search right away.
     input.current?.select();
@@ -48,6 +50,7 @@ export default function CourseSearch({ autoFocus = false }: { autoFocus?: boolea
     await follow(id);
     setAdding((prev) => prev.filter((other) => other !== id));
     setQuery((now) => (now === query ? "" : now));
+    setAdded(course);
   };
 
   const onKeyDown = (event: KeyboardEvent) => {
@@ -79,6 +82,9 @@ export default function CourseSearch({ autoFocus = false }: { autoFocus?: boolea
         }}
         onKeyDown={onKeyDown}
       />
+      <p role="status" className="sr-only">
+        {added && followed.has(added.id) && `Added ${shortName(added.name)}`}
+      </p>
       {isSearching && error && <LoadError onRetry={retry}>Couldn't load courses.</LoadError>}
       {isSearching && !courses && !error && (
         <div className="space-y-4 px-2 py-4">

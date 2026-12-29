@@ -50,6 +50,25 @@
   }
 }
 
+/* On paper there is only the page, in its colors. */
+@media print {
+  * {
+    print-color-adjust: exact;
+  }
+
+  .frame {
+    @apply visible block p-0;
+  }
+
+  .frame > :not(main) {
+    @apply hidden;
+  }
+
+  .frame > main {
+    @apply h-full;
+  }
+}
+
 /* On a phone what is open comes up over the page. */
 .panel-over {
   animation: panel-over 0.3s cubic-bezier(0.2, 0.8, 0.2, 1);

@@ -58,8 +58,9 @@ def authorize():
     redirect_url = _safe_redirect(request.args.get("redirect"))
     log.debug("Google authorize, post-auth redirect: %s", redirect_url)
     flow = create_google_flow(current_app.config)
+    # Our Google project is only for accounts of the university. Google blocks any other one without a word about it, so people always choose, and "*" leaves out personal ones.
     authorization_url, state = flow.authorization_url(
-        access_type="offline", prompt="consent"
+        access_type="offline", prompt="select_account consent", hd="*"
     )
     session["state"] = state
     # PKCE: token exchange must send the same verifier used in authorization_url (new Flow on callback).

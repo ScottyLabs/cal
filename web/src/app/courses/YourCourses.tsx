@@ -6,6 +6,7 @@ import ListSection from "@components/list/ListSection";
 import { helpName } from "@components/calendar/names";
 import OpenLink from "@components/OpenLink";
 import { LoadError, Skeleton } from "@components/ui/States";
+import { retry } from "../data/store";
 import { useNow } from "../hooks/useNow";
 import { useHostColor } from "../hooks/useHostColor";
 import { shortName } from "../utils/api/organizations";
@@ -29,7 +30,7 @@ function helpText(session: Session, now: Date) {
 
 /** The week of each course the person follows, with their sections and the next office hours. */
 export default function YourCourses() {
-  const { courses, loading, failed, reloadSchedule, chosenId, term } = useSchedule();
+  const { courses, loading, failed, chosenId, term } = useSchedule();
   const title = chosenId !== null && term ? `Your courses in ${term}` : "Your courses";
   const now = useNow();
   // Two weeks back, to know which courses have some.
@@ -39,7 +40,7 @@ export default function YourCourses() {
   if (failed) {
     return (
       <ListSection title={title}>
-        <LoadError onRetry={() => void reloadSchedule()}>Couldn't load your courses.</LoadError>
+        <LoadError onRetry={retry}>Couldn't load your courses.</LoadError>
       </ListSection>
     );
   }

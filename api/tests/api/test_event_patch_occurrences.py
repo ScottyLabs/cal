@@ -377,6 +377,7 @@ def test_timezone_change(make_event, patch, shown):
         ({"event_timezone": "Mars/Olympus"}, "event_timezone"),
         ({"title": None}, "title"),
         ({"title": ""}, "title"),
+        ({"title": "\u200b"}, "title"),
         ({"end_datetime": _iso(START - timedelta(hours=1))}, "end_datetime"),
         ({"title": "x", "repeats": {"frequency": "HOURLY"}}, "frequency"),
         (

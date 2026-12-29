@@ -3,6 +3,7 @@
 import re
 from datetime import date, datetime, timedelta, timezone
 from typing import Any
+from unicodedata import category
 from zoneinfo import ZoneInfo
 
 from flask import abort
@@ -81,7 +82,10 @@ def checked(data: dict, before: dict | None = None) -> dict[str, Any]:
                     fields[name] = int(value)
             except (AttributeError, KeyError, TypeError, ValueError):
                 abort(400, f"Invalid {name}")
-    if fields.get("title") == "":
+    # Also not one of only spaces or letters that nobody can see.
+    if "title" in fields and all(
+        category(letter)[0] in "CZ" for letter in fields["title"]
+    ):
         abort(400, "An event needs a title")
     if "signup_closes" in fields:
         closes = fields.pop("signup_closes")

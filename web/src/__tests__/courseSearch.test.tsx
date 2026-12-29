@@ -60,6 +60,7 @@ it("adds several courses in a row", async () => {
     fireEvent.click(await screen.findByRole("option", { name: (name) => name.includes(number) }));
     await waitFor(() => expect(search).toHaveValue(""));
     expect(search).toHaveFocus();
+    expect(await screen.findByText(`Added ${number}`)).toBeInTheDocument();
     expect(vi.mocked(api.put).mock.lastCall).toEqual([`/schedules/7/organizations/${id}`]);
   }
   expect(screen.queryByRole("option")).not.toBeInTheDocument();

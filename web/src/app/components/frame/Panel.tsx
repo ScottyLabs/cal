@@ -33,7 +33,7 @@ export default function Panel({ label, children }: Props) {
             .querySelector<HTMLElement>(`a[href="${CSS.escape(link)}"]`)
             ?.focus({ preventScroll: true }),
         );
-      }
+      } else document.querySelector<HTMLElement>("#main")?.focus({ preventScroll: true });
     };
   }, []);
 

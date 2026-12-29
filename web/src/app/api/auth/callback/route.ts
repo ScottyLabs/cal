@@ -4,6 +4,7 @@ import { getAuthConfig } from "~/server/auth/config";
 import { finishLogin } from "~/server/auth/oidc";
 import {
   clearLogin,
+  failedUrl,
   LOGIN_COOKIE,
   readLogin,
   returnUrl,
@@ -29,15 +30,12 @@ async function sayHello(accessToken: string) {
 // Reached from Ricochet, never from Keycloak directly.
 export async function GET(req: NextRequest) {
   const config = getAuthConfig();
+  const tx = await readLogin(config, req.cookies.get(LOGIN_COOKIE)?.value);
   const fail = (reason: string) => {
-    const res = NextResponse.redirect(
-      new URL(`/?login_error=${encodeURIComponent(reason)}`, config.appUrl),
-    );
+    const res = NextResponse.redirect(failedUrl(tx?.returnTo ?? "/", reason, config.appUrl));
     clearLogin(res);
     return res;
   };
-
-  const tx = await readLogin(config, req.cookies.get(LOGIN_COOKIE)?.value);
   if (!tx) return fail("expired");
 
   const params = req.nextUrl.searchParams;

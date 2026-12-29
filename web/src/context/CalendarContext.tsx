@@ -29,6 +29,7 @@ import {
   startOf,
 } from "~/app/utils/session";
 import { openOf } from "~/app/utils/open";
+import { rememberGo } from "~/app/utils/wanted";
 import type { Answers } from "~/app/utils/types";
 import { useNewDay } from "~/app/hooks/useNow";
 import { useOpen } from "~/app/hooks/useOpen";
@@ -205,7 +206,10 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
 
   const go = useCallback(
     async function go(...steps: Step[]) {
-      if (!isSignedIn) return signIn();
+      if (!isSignedIn) {
+        if (steps[0]) rememberGo(steps[0].session);
+        return signIn();
+      }
       const signUp = steps.find(
         ({ session, going, guest_list }) => going && isSignUp(session) && !guest_list,
       );
@@ -288,7 +292,7 @@ export function useWeeks(sundays: string[], { isPublic = false } = {}) {
   const { isSignedIn } = useAuth();
   const { weeks } = useCalendar();
   const gcalEvents = useOwnEvents(sundays);
-  const { failed: hasNoSchedule, reloadSchedule } = useSchedule();
+  const { failed: hasNoSchedule } = useSchedule();
   const isLoaded = isSignedIn || isPublic;
   const keys = isLoaded ? sundays.map((sunday) => weeks.prefix + sunday) : [];
   const { data, problem, version, retry } = useKeys<Session[]>(keys, weeks.source);
@@ -304,7 +308,7 @@ export function useWeeks(sundays: string[], { isPublic = false } = {}) {
     sessions,
     loading: isLoaded && !isThere && !failed,
     failed,
-    retry: () => void (hasNoSchedule ? reloadSchedule() : retry()),
+    retry,
   };
 }
 

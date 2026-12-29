@@ -73,11 +73,7 @@ export const ScheduleProvider = ({ children }: { children: ReactNode }) => {
   const { isSignedIn, signIn } = useAuth();
   const toast = useToast();
   const [chosenId, setChosenId] = useState<number | null>(semesterInAddress);
-  const {
-    data: schedule,
-    error,
-    retry,
-  } = useData(isSignedIn ? `${SCHEDULE}${chosenId ?? ""}` : "", () =>
+  const { data: schedule, error } = useData(isSignedIn ? `${SCHEDULE}${chosenId ?? ""}` : "", () =>
     getSchedule(chosenId ?? undefined),
   );
   const failed = !!error;
@@ -86,13 +82,6 @@ export const ScheduleProvider = ({ children }: { children: ReactNode }) => {
   useEffect(() => {
     if (isGone) setChosenId(null);
   }, [isGone]);
-  useEffect(() => {
-    if (!failed) return;
-    toast({
-      message: "Couldn't load your schedule",
-      action: { label: "Try again", onClick: retry },
-    });
-  }, [failed, retry, toast]);
 
   const loading = isSignedIn && !schedule && !failed;
   const currentScheduleId = schedule ? (schedule.schedule_id ?? null) : chosenId;

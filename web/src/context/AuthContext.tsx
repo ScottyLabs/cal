@@ -12,6 +12,7 @@ import {
   useState,
 } from "react";
 
+import { signedOutUrl } from "~/app/components/LoginError";
 import { forgetAll } from "~/app/data/store";
 import { apiGet } from "~/app/utils/api/api";
 import { leaveGoogle } from "~/app/utils/api/googleCalendar";
@@ -88,7 +89,7 @@ export function AuthProvider({
     onSignedOut((isOther) => {
       leave();
       if (isOther) reload();
-      else void forgetGoogle().then(reload);
+      else void forgetGoogle().then(() => window.location.replace(signedOutUrl()));
     });
     const tabs = new BroadcastChannel("signedOut");
     tabs.addEventListener("message", () => {
