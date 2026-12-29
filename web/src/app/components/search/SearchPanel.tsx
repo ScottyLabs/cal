@@ -125,9 +125,7 @@ export default function SearchPanel({ onClose }: { onClose: () => void }) {
       />
       {failed ? (
         <div className="px-5 py-2">
-          <LoadError onRetry={courseNames.error ? courseNames.retry : index.retry}>
-            Couldn't load results.
-          </LoadError>
+          <LoadError onRetry={index.retry}>Couldn't load results.</LoadError>
         </div>
       ) : (
         <div
