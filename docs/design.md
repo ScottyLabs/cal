@@ -81,7 +81,7 @@ Every course and club has a home, with its name as large as it goes. That page a
 
 - **A club begins with its next events**, as posters. Under each: "You're free" or what it overlaps, how often and where. The next one has its "Go" there too. Below them is the week of the next event, with your own in gray behind it, only with the hours that are used, and only when it holds three things or one is in the way of something of yours. Beside them is what the club is, its tags last. Its panel has the same order.
 - **A club with nothing planned begins with who it is**, which is most of them: what it says of itself, large, how to join and its website. Then that nothing is planned, in a sentence, and what it did before. Beside it are up to three clubs that are like it. One that says nothing of itself says so.
-- **A course begins with its week**, because there the week is the answer: "11 of 14 fit your schedule". Office hours come before finals. Its events are posters below.
+- **A course begins with its week**, because there the week is the answer: "11 of 14 fit your schedule". Office hours come before finals. An evening that a lecture is also listed for, probably for its exams, is a gray line under its times. Its events are posters below.
 
 Its own people run it on the same page. Under each poster they see how many are going, after the last one is an empty poster for the next event, and **Manage** opens beside it.
 

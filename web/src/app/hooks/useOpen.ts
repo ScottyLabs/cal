@@ -37,7 +37,8 @@ export function useOpen() {
   const show = useCallback(
     (next: Open) => {
       const go = () => {
-        const path = pathOf(next);
+        // A single class has no page, and is on the calendar.
+        const path = next.kind === "course" && next.event ? undefined : pathOf(next);
         // Without signing in there is no panel either.
         if (!isSignedIn || (next.kind !== "manage" && isWidePath(window.location.pathname))) {
           if (path) router.push(path);

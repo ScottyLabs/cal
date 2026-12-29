@@ -1,4 +1,4 @@
-"""Final exams: whoever is in a section goes to its exam, and it is never a section to choose."""
+"""Final exams: whoever is in a section goes to its exam, and it is never a section to choose. And the evenings that a lecture is listed for, probably for its other exams."""
 
 from datetime import timedelta
 
@@ -248,3 +248,31 @@ def test_an_exam_keeps_the_followers_of_a_club_busy(
     assert class_ids(db, Schedule.id == schedule.id) == {
         user.id: {lecture.id, exams[1].id}
     }
+
+
+def test_an_evening_of_a_lecture_is_only_in_the_week_of_who_wants_it(
+    db, add_course, schedule, choose, load, calendar, put
+):
+    org = add_course("Lec 1", "Lec 2", "A")
+    evening = add_course.section(org, "evening")
+    evening.kind, evening.title = "evening", "15122 Lec 1"
+    evening.start_datetime += timedelta(hours=1)
+    db.commit()
+    mine = schedule(org)
+    choose(mine, org, "Lec 1")
+
+    def dates():
+        return [s["going"] for s in calendar(mine) if s["event_id"] == evening.id]
+
+    [lecture, *_] = load(mine)["terms"][0]["sections"]
+    assert len(lecture["meetings"]) == 1
+    assert [one["next"]["event_id"] for one in lecture["evenings"]] == [evening.id]
+    assert dates() and not any(dates())
+
+    put(mine, evening, True, day=lecture["evenings"][0]["next"]["day"])
+    assert dates().count(True) == 1
+    put(mine, evening, True)
+    assert all(dates())
+    # Like a class that was moved, it was for that lecture.
+    choose(mine, org, "Lec 2")
+    assert not any(dates())

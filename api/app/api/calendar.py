@@ -187,6 +187,8 @@ def _sessions(
             session["campus"] = date_.location
             session["section"] = section_of(date_.title)
             session["semester"] = event.semester
+            if event.kind == "evening":
+                session["is_evening"] = True
         elif host.type == "COURSE":
             session["kind"] = "help"
             session["course_id"] = host.id

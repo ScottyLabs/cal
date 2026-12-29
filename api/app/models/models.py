@@ -541,7 +541,9 @@ class Event(Base):
             ondelete="CASCADE",
             name="events_agent_run_id_fkey",
         ),
-        CheckConstraint("kind IN ('class', 'exam', 'event')", name="events_kind_check"),
+        CheckConstraint(
+            "kind IN ('class', 'evening', 'exam', 'event')", name="events_kind_check"
+        ),
         # Dedupe SOC events only
         UniqueConstraint(
             "org_id",
@@ -600,7 +602,7 @@ class Event(Base):
     source_url: Mapped[Optional[str]] = mapped_column(Text)
     # Of an online meeting, from a linked calendar. Only for those who go and those who hold it.
     meeting_url: Mapped[Optional[str]] = mapped_column(Text)
-    # "class" for a class section, "exam" for a final exam, and "event" for all others.
+    # "class" for a class section, "evening" for one of a lecture that is probably only for exams, "exam" for a final exam, and "event" for all others.
     kind: Mapped[str] = mapped_column(Text, server_default=text("'event'"))
     # When the first list was made that no longer had it. One list can be wrong, the next one decides.
     missing_since: Mapped[Optional[datetime.datetime]] = mapped_column(DateTime(True))

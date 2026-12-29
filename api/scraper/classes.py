@@ -13,6 +13,7 @@ from sqlalchemy import and_, select
 from sqlalchemy.orm import Session, joinedload
 
 from app.models.models import Admin, AgentRun, Course, Event, Organization
+from app.models.schedule_sections import MEETINGS
 from app.services.save_events import (
     WEEKDAYS,
     Listing,
@@ -48,6 +49,8 @@ TIMEZONES = {
     "Los Angeles, California": ZoneInfo("America/Los_Angeles"),
     "San Jose, California": ZoneInfo("America/Los_Angeles"),
 }
+# What a lecture has from then on beside its usual time is mostly for its exams.
+EVENING = time(18)
 _SEMESTER = re.compile(r"Semester:\s*(\w+)\s+20(\d\d)")
 
 
@@ -168,7 +171,7 @@ def save(db: Session, run: AgentRun, sections: list[Section]) -> None:
             db,
             run,
             build(rows, org_ids, categories),
-            and_(Event.kind == "class", Event.semester == semester),
+            and_(Event.kind.in_(MEETINGS), Event.semester == semester),
             SAME_SECTION,
             whole=True,
             unsure=lambda row: (row.semester, row.title) in odd,
@@ -235,6 +238,9 @@ def build(
         if not s.start:
             continue
         meetings[s.course, s.section, s.semester, s.start, s.end, s.campus].append(s)
+    starts = defaultdict(set)
+    for number, section, semester, start, _, campus in meetings:
+        starts[number, section, semester, campus].add(start)
     with_lecture = {(s.course, s.campus) for s in sections if is_lecture(s.section)}
 
     listings = []
@@ -243,6 +249,8 @@ def build(
         # A letter is a recitation only where the course also has a lecture on this campus. Else it is the class itself.
         recitation = (number, campus) in with_lecture and not is_lecture(section)
         category = "Recitations" if recitation else "Lectures"
+        by_day = min(starts[number, section, semester, campus]) < EVENING
+        is_evening = is_lecture(section) and by_day and start >= EVENING
         calendar = get_academic_calendar(semester, campus)
         first_day, last_day = calendar.section_dates(section)
         tz = TIMEZONES.get(campus, DEFAULT_TZ)
@@ -261,7 +269,7 @@ def build(
                     "event_timezone": tz.key,
                     "category_id": categories[category][org_id],
                     "description": f"{rows[0].name} :: {number} {section}",
-                    "kind": "class",
+                    "kind": "evening" if is_evening else "class",
                     "source_url": SOURCE_URL,
                 },
                 Repeats(

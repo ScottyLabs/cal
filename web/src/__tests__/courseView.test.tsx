@@ -150,6 +150,28 @@ it("says all of a course", async () => {
   expect(screen.getByText("Source: Schedule of Classes")).toBeInTheDocument();
 });
 
+it("leaves an evening that is probably only for exams to the person", async () => {
+  const evening = {
+    ...meets(["TU"], "19:00", "20:20"),
+    next: { event_id: 9, day: "2027-02-02" },
+  };
+  const [first, second] = [
+    sections[0]!,
+    section("Lec 2", [meets(["TU", "TH"], "11:00", "12:00")], { evenings: [evening] }),
+  ];
+  page = courseOf({ terms: [{ semester: "Spring_27", sections: [first, second] }] });
+  sessions = [
+    lecture(2, "2027-02-02T11:00", "Lec 2", true),
+    session(9, "2027-02-02T19:00", { section: "Lec 2", is_evening: true }),
+  ];
+  show({ event: 9, day: "2027-02-02" });
+  expect(await screen.findByRole("link", { name: "Tue 7 - 8:20 PM" })).toBeInTheDocument();
+  // Nothing that takes the place of their lecture.
+  fireEvent.click(await screen.findByRole("button", { name: "Go" }));
+  await screen.findByRole("button", { name: "Going" });
+  expect(sessions.map(({ going }) => going)).toEqual([true, true]);
+});
+
 it("tells the next office hours from the events of a course", async () => {
   page = { ...summary, help: [] };
   held = [

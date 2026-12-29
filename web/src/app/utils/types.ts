@@ -199,6 +199,8 @@ export interface ClassSection {
   last_day: string;
   /** Empty when its time is not known yet. */
   meetings: SectionMeeting[];
+  /** When a lecture is also listed, but probably only meets for its exams. It is in nobody's week by itself. */
+  evenings?: (SectionMeeting & { next: { event_id: number; day: string } | null })[];
 }
 
 export interface CourseTerm {

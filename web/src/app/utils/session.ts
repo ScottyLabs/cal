@@ -58,6 +58,8 @@ export type Session = {
   /** Of a class: "Lec 1" or "A". */
   section?: string;
   semester?: string;
+  /** Of a lecture, and probably only for its exams. */
+  is_evening?: boolean;
   /** "Pittsburgh, Pennsylvania". The location of a class is its room, if that is known. */
   campus?: string;
   /** The course a help session is for. */
@@ -95,6 +97,8 @@ export const isLecture = (session: Session) => !!session.section?.startsWith("Le
 /** What the API has as the section of a final exam. Nobody chooses it: it comes with a section. */
 export const EXAM = "Final exam";
 export const isExam = ({ section }: Session) => section === EXAM;
+/** A class that nobody can take in place of another one. */
+export const isAlone = (session: Session) => isExam(session) || !!session.is_evening;
 
 /** The course or club it belongs to for a student, which gives it its color. */
 export const belongsTo = (session: Session) => session.course_id ?? session.host_id;
@@ -127,7 +131,7 @@ export function sameThing(a: Session, b: Session) {
   if (a.kind === "help") return a.course_id === b.course_id;
   if (a.host_id !== b.host_id) return false;
   // That of another section is not another time for this one.
-  if (isExam(a) || isExam(b)) return a.event_id === b.event_id;
+  if (isAlone(a) || isAlone(b)) return a.event_id === b.event_id;
   if (a.kind === "event") return a.title === b.title;
   return a.semester === b.semester && a.campus === b.campus && isLecture(a) === isLecture(b);
 }
@@ -240,7 +244,7 @@ export function withChange(
         ? { ...session, going, waiting }
         : session;
     }
-    if (target.kind === "class" && !isExam(target) && sameThing(target, session)) {
+    if (target.kind === "class" && !isAlone(target) && sameThing(target, session)) {
       const chosen = session.section === target.section;
       return { ...session, going: chosen, every: chosen };
     }

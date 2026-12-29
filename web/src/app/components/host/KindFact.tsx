@@ -9,11 +9,16 @@ import {
 } from "../../utils/courseWeek";
 import { useKnowsWhenFree } from "../../hooks/useWhenFree";
 import { formatMinutes } from "../../utils/dateService";
+import type { ClassSection } from "../../utils/types";
+import OpenLink from "../OpenLink";
+import { textLink } from "../ui/links";
 import LabeledFact from "./LabeledFact";
 import type { Size } from "./HostWeek";
 
 type Props = {
   size: Size;
+  /** Of the course: "15-122" */
+  number: string;
   kind: Kind;
   week: CourseWeek;
   chosen: string[];
@@ -29,8 +34,34 @@ export type Instead = Pick<Slot, "day" | "start" | "end"> & {
   when: string;
 };
 
+/** What the Schedule of Classes lists of a lecture beside its usual time. It opens like a class, for who has that evening every week after all. */
+function Evenings({ number, section }: { number: string; section: ClassSection }) {
+  const { isSignedIn } = useAuth();
+  const evenings = section.evenings ?? [];
+  return meetingsOf(section, evenings).map(({ days, hours }, index) => {
+    const next = evenings[index]!.next;
+    const when = `${days} ${hours}`;
+    return (
+      <p key={when} className="text-faint">
+        Also listed:{" "}
+        {isSignedIn && next ? (
+          <OpenLink
+            to={{ kind: "course", number, event: next.event_id, day: next.day }}
+            className={textLink}
+          >
+            {when}
+          </OpenLink>
+        ) : (
+          when
+        )}
+        , often only for exams
+      </p>
+    );
+  });
+}
+
 /** The lecture or recitation of the person, or how many there are to choose from. */
-export default function KindFact({ size, kind, week, chosen, overlaps, instead }: Props) {
+export default function KindFact({ size, number, kind, week, chosen, overlaps, instead }: Props) {
   const { isSignedIn } = useAuth();
   const knowsWhenFree = useKnowsWhenFree();
   const { sections, name } = kind;
@@ -65,6 +96,7 @@ export default function KindFact({ size, kind, week, chosen, overlaps, instead }
               Time TBA
             </p>
           )}
+          <Evenings number={number} section={section} />
           {datesOf(section, week) && <p className="text-faint">{datesOf(section, week)}</p>}
           {numbers.length > 0 && <p className="text-now">Overlaps {numbers.join(", ")}</p>}
           {instead.map(({ when, name: other, room, day, start, end }) => (

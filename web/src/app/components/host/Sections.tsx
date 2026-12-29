@@ -6,6 +6,7 @@ import { useCalendar, useSessions } from "~/context/CalendarContext";
 import { useSchedule } from "~/context/ScheduleContext";
 import { useChooseSection } from "../../hooks/useChooseSection";
 import { useShowClasses } from "../../hooks/useShowClasses";
+import { shortName } from "../../utils/api/organizations";
 import { formatDay } from "../../utils/calendarUtils";
 import {
   busyIn,
@@ -306,6 +307,7 @@ function Week(props: WeekProps) {
               <KindFact
                 key={kind.name}
                 size={size}
+                number={shortName(course.name)}
                 kind={kind}
                 week={week}
                 chosen={chosen}

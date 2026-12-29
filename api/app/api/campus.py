@@ -29,6 +29,7 @@ from app.models.models import (
 )
 from app.models.picture import picture_path, poster_of
 from app.models.schedule_sections import (
+    ALL_KINDS,
     DAYS,
     class_events,
     current_semester,
@@ -369,6 +370,7 @@ def courses():
             Course.course_number,
             Course.course_name,
             Event.title,
+            Event.kind,
             Event.semester,
             Event.location,
             Event.event_timezone,
@@ -492,7 +494,7 @@ def course(number: str):
     if not course:
         abort(404, "Course not found")
 
-    found = split_exams(class_events(db, [course.org_id], ("class", "exam")))
+    found = split_exams(class_events(db, [course.org_id], ALL_KINDS))
     events, exams = (by_org[course.org_id] for by_org in found)
     terms = group_sections(events, course.untimed)
     current = {

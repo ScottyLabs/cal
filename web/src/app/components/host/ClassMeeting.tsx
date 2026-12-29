@@ -13,6 +13,7 @@ import { placeOf, placeText } from "../../utils/places";
 import { isLecture as isLectureName } from "../../utils/sections";
 import {
   endOf,
+  isAlone,
   isExam,
   keyOf,
   otherTimes,
@@ -87,7 +88,7 @@ export default function ClassMeeting({
   if (loading) return <Skeleton className="mt-1 h-24" />;
   if (!session?.section) return null;
 
-  const { section, going, every, semester = "", location, campus } = session;
+  const { section, going, every, semester = "", location, campus, is_evening: isEvening } = session;
   const now = campusNow();
   const isOver = endOf(session) <= now;
   const overlap = overlapOf(session, sessions);
@@ -105,7 +106,8 @@ export default function ClassMeeting({
   );
   const isFinal = isExam(session);
   const hasChosen =
-    isFinal || chosenIn(semester).some((name) => isLectureName(name) === isLectureName(section));
+    isAlone(session) ||
+    chosenIn(semester).some((name) => isLectureName(name) === isLectureName(section));
   // Also on the way back to their own section, from one that is only for this week.
   const isSwap = !going && !!own && (!every || !own.every);
   const times = otherTimes(session, sessions);
@@ -171,6 +173,20 @@ export default function ClassMeeting({
         >
           {label}
         </Button>
+      )}
+      {!isOver && isEvening && (
+        <>
+          <Button
+            variant="outline"
+            size="lg"
+            className="mt-2 w-full aria-pressed:bg-fill-strong aria-pressed:shadow-none"
+            aria-pressed={every}
+            onClick={() => void go({ session, going: !every, every: true })}
+          >
+            {every ? "Every week" : "Go every week"}
+          </Button>
+          <p className="mt-2 text-faint">Often only for exams. Check with your instructor.</p>
+        </>
       )}
       {!isOver && going && !every && left && (
         <button

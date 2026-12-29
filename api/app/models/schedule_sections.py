@@ -16,10 +16,16 @@ from zoneinfo import ZoneInfo
 from sqlalchemy import func, select
 from sqlalchemy.orm import joinedload
 
+from app.models.dates import class_times
 from app.models.models import Course, Event, RecurrenceRule, Schedule
 
 # An exam is an event of its course like a class, but not a section to choose. "15122 Final exam" is for everyone in the course on its campus, and "15122 Final exam Lec 1, Lec 2" for these sections.
 EXAM = "Final exam"
+
+# What the Schedule of Classes has of a section.
+MEETINGS = ("class", "evening")
+# And its final exam.
+ALL_KINDS = (*MEETINGS, "exam")
 
 DAYS = ("SU", "MO", "TU", "WE", "TH", "FR", "SA")
 
@@ -30,6 +36,8 @@ class Section:
     # None when its time is not known yet. It then runs as long as `like`, another one on its campus.
     events: list[Event] = field(default_factory=list)
     like: "Section | None" = None
+    # When a lecture is also listed, but probably only meets for its exams. Nobody has these in their week by themselves.
+    evenings: list[Event] = field(default_factory=list)
 
     @property
     def _dated(self) -> list[Event]:
@@ -64,23 +72,36 @@ class Section:
             "event_timezone": tz.key,
             "first_day": starts_at.astimezone(tz).date().isoformat(),
             "last_day": self.ends_at.astimezone(tz).date().isoformat(),
-            "meetings": [
+            "meetings": [_meeting(event, with_rooms) for event in self.events],
+            **(
                 {
-                    "days": sorted(
-                        {
-                            day
-                            for rule in event.recurrence_rules
-                            for day in rule.by_day or []
-                        },
-                        key=DAYS.index,
-                    ),
-                    "start_datetime": event.start_datetime.isoformat(),
-                    "end_datetime": event.end_datetime.isoformat(),
-                    "room": event.room if with_rooms else None,
+                    "evenings": [
+                        {**_meeting(event, with_rooms), "next": _next_date(event)}
+                        for event in self.evenings
+                    ]
                 }
-                for event in self.events
-            ],
+                if self.evenings
+                else {}
+            ),
         }
+
+
+def _meeting(event: Event, with_room: bool) -> dict:
+    days = {day for rule in event.recurrence_rules for day in rule.by_day or []}
+    return {
+        "days": sorted(days, key=DAYS.index),
+        "start_datetime": event.start_datetime.isoformat(),
+        "end_datetime": event.end_datetime.isoformat(),
+        "room": event.room if with_room else None,
+    }
+
+
+def _next_date(event: Event) -> dict | None:
+    """To open it."""
+    for start, _ in class_times(event, first=datetime.now(timezone.utc)):
+        day = start.astimezone(ZoneInfo(event.event_timezone)).date()
+        return {"event_id": event.id, "day": day.isoformat()}
+    return None
 
 
 # {org id: its events, soonest first}
@@ -89,8 +110,8 @@ Events = dict[int, list[Event]]
 Terms = dict[str, list[Section]]
 
 
-def class_events(db, org_ids, kinds=("class",)) -> list[Event]:
-    """Every class meeting of these courses, in every section. With the kind "exam" also their final exams, see split_exams."""
+def class_events(db, org_ids, kinds=MEETINGS) -> list[Event]:
+    """Every class meeting of these courses, in every section. With ALL_KINDS also their final exams, see split_exams."""
     return (
         db.query(Event)
         .filter(Event.org_id.in_(org_ids), Event.kind.in_(kinds))
@@ -149,7 +170,9 @@ def group_sections(events: Iterable[Event], untimed: dict | None = None) -> Term
     terms: dict[str, dict[str, Section]] = defaultdict(dict)
     for event in events:
         name = section_of(event.title)
-        terms[event.semester].setdefault(name, Section(name)).events.append(event)
+        section = terms[event.semester].setdefault(name, Section(name))
+        of = section.evenings if event.kind == "evening" else section.events
+        of.append(event)
     for semester, sections in terms.items():
         for name, campus in (untimed or {}).get(semester, {}).items():
             like = next((s for s in sections.values() if s.location == campus), None)
@@ -277,7 +300,7 @@ def pick_section(sections: list[Section], picked: list[str], name: str) -> list[
 def schedule_sections(db, schedule: Schedule) -> tuple[set[int], dict[int, list]]:
     """The events of the sections chosen in a schedule, with their final exams, and the sections to choose from by org id."""
     org_ids = [link.org_id for link in schedule.schedule_orgs]
-    classes, exams = split_exams(class_events(db, org_ids, ("class", "exam")))
+    classes, exams = split_exams(class_events(db, org_ids, ALL_KINDS))
     untimed = {
         course.org_id: course.untimed
         for link in schedule.schedule_orgs

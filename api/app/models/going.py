@@ -520,6 +520,12 @@ def forget_class_dates(db: Session, user_id: int, org_id: int) -> None:
             GoingDate.user_id == user_id, GoingDate.event_id.in_(in_course)
         )
     )
+    # An evening of a lecture that they went to every week.
+    db.execute(
+        delete(UserSavedEvent).where(
+            UserSavedEvent.user_id == user_id, UserSavedEvent.event_id.in_(in_course)
+        )
+    )
 
 
 def choose_section(

@@ -124,6 +124,23 @@ def test_rows_that_differ_only_in_their_days_are_one_event():
 
 
 @pytest.mark.parametrize(
+    ("name", "days", "evening", "kinds"),
+    [
+        ("Lec 1", "10:00AM", "07:00PM", ["class", "evening"]),
+        # A lab, a class that is always in the evening, and a second time by day.
+        ("A", "10:00AM", "07:00PM", ["class", "class"]),
+        ("Lec 1", "06:30PM", "07:00PM", ["class", "class"]),
+        ("Lec 1", "10:00AM", "05:00PM", ["class", "class"]),
+    ],
+)
+def test_an_evening_beside_a_lecture_by_day_is_no_class(name, days, evening, kinds):
+    found = listings(
+        section(name, "TR", days, "09:00PM"), section(name, "T", evening, "09:00PM")
+    )
+    assert [listing.event.kind for listing in found] == kinds
+
+
+@pytest.mark.parametrize(
     "other",
     [{"campus": DOHA}, {"start": "10:10AM"}, {"section": "B"}],
 )
