@@ -273,6 +273,16 @@ it("goes to another section for one week, to a third one, and back, and shows wh
   expect(new Set(changes.flat().map(({ day }) => day))).toEqual(new Set(["2027-02-04"]));
 });
 
+it("can drop the course from one of its classes", async () => {
+  sessions = [lecture(12, "2027-02-02T11:00", "Lec 2", true)];
+  show({ event: 12, day: "2027-02-02" });
+  expect(await screen.findByRole("button", { name: "Going" })).toBeInTheDocument();
+  vi.spyOn(api, "delete").mockResolvedValue({ data: {} });
+  followed = [];
+  fireEvent.click(screen.getByRole("button", { name: "Following 15-122" }));
+  expect(await screen.findByText("Unfollowed 15-122")).toBeInTheDocument();
+});
+
 it("says what a class overlaps, and offers it as the section where there is none", async () => {
   followed = [{ ...course, terms: [term(sections, { needs: "lecture" })] }];
   sessions = [

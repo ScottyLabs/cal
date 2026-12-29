@@ -106,6 +106,8 @@ function Course({ course, event, day, size }: Omit<Props, "number"> & { course: 
   const show = useShowClasses();
   const isPage = size === "page";
   const hasMeeting = event !== undefined && day !== undefined;
+  // The main button is about that class then.
+  const isInClass = hasMeeting && followed.has(org_id);
   useOpenHost(org_id, true);
 
   // Only on opening: afterwards the calendar stays where the person puts it. A phone has none beside this.
@@ -122,8 +124,11 @@ function Course({ course, event, day, size }: Omit<Props, "number"> & { course: 
       {hasMeeting && <ClassMeeting course={open} event={event} day={day} />}
       {!isPage && (
         <>
-          {!(hasMeeting && followed.has(org_id)) && <div className="mt-2">{follow}</div>}
-          <PageLink to={{ kind: "course", number }}>View course page</PageLink>
+          {!isInClass && <div className="mt-2">{follow}</div>}
+          <div className="flex items-baseline justify-between">
+            <PageLink to={{ kind: "course", number }}>View course page</PageLink>
+            {isInClass && <FollowButton orgId={org_id} name={number} />}
+          </div>
         </>
       )}
       <div className={isPage ? "" : "mt-[26px]"}>
