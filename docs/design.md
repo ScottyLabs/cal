@@ -125,9 +125,9 @@ An event that has no time yet has its days drawn as ink: the more people are fre
 - What is on its way has quiet gray shapes where it will be, and only when that takes a moment. Nothing moves once it is drawn: what comes below something that is not there yet waits for it.
 - **A day is its number, then its weekday**: beside it where there is room, under it where there is not. "22 Fri", never "Fri 22". In a list of dates it stands in the column of the time, with the month under it when that is another one, and once for several rows of one day.
 - **A row is the same in every list**: the time, date or building in a column of 50px, the mark, the title, its lines, and at the end the one thing to do with it. Rows in order of time fill when pointed at. Others are divided by thin lines.
-- **What a list says about an event has one order everywhere**: what the person has to do with it ("Going"), who holds it, where, and then one more thing, the first of these that there is: "Sign-ups closed", "Full" or "3 spots left" (5 or fewer, or a fifth of them), "34 going" (from 10 people on, because fewer make campus look empty), and on the wall "every week". Last, in red, what it overlaps. Who and where are a line each (`event/WhoAndWhere`), and the one more thing is at the end of the second: "WEH 5202, 34 going". Without room the start of a line is cut and that end never, so a line stays one line on any phone. What is not known leaves no gap. How many go comes after the list and makes no new line in it. It is only ever a number, and never the order of the list.
+- **What a list says about an event has one order everywhere**: what the person has to do with it ("Going"), where it is, one more thing, and who holds it, because people choose by where and when, and the logo says who. The one more thing is the first of these that there is: "sign-ups closed", "full" or "3 spots left" (5 or fewer, or a fifth of them), "34 going" (from 10 people on, because fewer make campus look empty), and on the wall "every week". Full and few spots stand out by their weight. Last, in red, what it overlaps. Where and who are a line each (`event/WhereAndWho`): "WEH 5202, 34 going", then "KGB". Of a course, what it is comes before the place: "Section A". Without room the start of a line is cut and its end never, so a line stays one line on any phone. What is not known leaves no gap. How many go comes after the list and makes no new line in it. It is only ever a number, and never the order of the list.
 - **A place in a list is short**: "WEH 5202", "Wiegand Gymnasium, CUC", "Hunt Library" (`whereShort`). The page of the event has all of it.
-- **The hours of a day are in the column at its left**, the start above the end, as in a timetable, and not again in the text. A row with the same hours as the one above leaves them out.
+- **The hours of a day are in the column at its left**, the start above and the end smaller and paler below it, as in a timetable, and not again in the text. Every row has them, also at the same time as the one above: a missing time looks like a mistake.
 - A panel scrolls, and its main action can stay in sight below, under a thin line.
 - Controls are 32px high, 40px on a phone. The main action of a panel is 42px. "Go" is a pill in every list, and nothing else is one.
 - A link by itself is gray, and black when pointed at. Only one inside a sentence is underlined.
@@ -166,7 +166,7 @@ Write what the person can see or do, in the words they already use. If a line so
 | Thursdays, 4 - 5 PM, for a time that is every week | Thu, Jan 14, 4 - 5 PM |
 | 1 hour 15 min | 1.25 hours |
 | Probably GHC 4401 | GHC 4401 (from the description) |
-| Fridays, 8 PM | Friday, 8 PM, for a club that meets every week |
+| Fridays, 8 PM, from Jan 15 | Friday, 8 PM, for a club that meets every week from then on |
 | Duplicate | Use again |
 | 12 people will be notified. | Tells 12 people, We'll tell them |
 | Nobody manages this club on CMU Cal yet | This club is unclaimed |

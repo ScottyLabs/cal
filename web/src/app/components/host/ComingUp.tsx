@@ -16,7 +16,7 @@ import Row from "../ui/Row";
 import Part from "../ui/Part";
 import { inSpans, nextDay, sessionOf, SPAN } from "./upcoming";
 import { DateMark } from "../calendar/DayNumber";
-import { crowdText } from "../event/signUp";
+import { crowdOf } from "../event/signUp";
 import SessionRow from "../calendar/SessionRow";
 
 const SHOWN = 6;
@@ -69,8 +69,8 @@ function Span({ org, upcoming }: { org: OrgSummary; upcoming: Series[] }) {
         canGo={!isSignedIn || sessions.includes(session)}
       >
         <span className="block">{[hours, rhythmOf(series)].filter(Boolean).join(", ")}</span>
-        <Line end={crowdText(session, series.crowd)}>
-          {[series.host && hostNames(session), whereShort(session)].filter(Boolean).join(", ")}
+        <Line end={crowdOf(session, series.crowd)}>
+          {[whereShort(session), series.host && hostNames(session)].filter(Boolean).join(", ")}
         </Line>
       </SessionRow>
     );

@@ -120,7 +120,7 @@ describe("ClubsPage", () => {
     ["2027-01-15T23:00:00Z", "Fri, Jan 15, 6 PM"],
     ["2026-12-23T23:00:00Z", "Today, 6 PM", { repeats: "weekly" as const }],
     ["2026-12-25T23:00:00Z", "Fridays, 6 PM", { repeats: "weekly" as const }],
-    ["2027-01-15T23:00:00Z", "Fridays, 6 PM", { repeats: "weekly" as const }],
+    ["2027-01-15T23:00:00Z", "Fridays, 6 PM, from Jan 15", { repeats: "weekly" as const }],
   ])("says when a club is next: %s %s", async (start_datetime, text, more?: object) => {
     const own = { repeats: null, start_datetime };
     const next = { ...games.next!, ...own, ...more };

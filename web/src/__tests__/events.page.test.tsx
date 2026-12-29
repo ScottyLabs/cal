@@ -211,7 +211,7 @@ it("has a poster for a weekly meeting this week, and then only a line", async ()
   ]);
 });
 
-it("says under a poster who holds it and where, and how many go only when that says something", async () => {
+it("says under a poster where it is and who holds it, and how many go only when that says something", async () => {
   const start = at("2027-02-02", "18:00");
   const place = { location: "DH 1212" };
   const events = [
@@ -236,14 +236,14 @@ it("says under a poster who holds it and where, and how many go only when that s
   expect(
     list()[0]!
       .slice(1)
-      .map((text) => text.split("KGB")[1]),
+      .map((text) => text.split(" PM, ")[1]),
   ).toEqual([
-    "DH 1212",
-    "DH 1212, every week",
-    "DH 1212, 34 going",
-    "DH 1212, 1 spot left",
-    "DH 1212, full",
-    ", 12 going",
+    "Going, DH 1212KGB",
+    "DH 1212, every weekKGB",
+    "DH 1212, 34 goingKGB",
+    "DH 1212, 1 spot leftKGB",
+    "DH 1212, fullKGB",
+    "KGB, 12 going",
   ]);
 });
 

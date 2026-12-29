@@ -10,7 +10,7 @@ import Part from "../ui/Part";
 import { LoadError } from "../ui/States";
 import { usePointing } from "./DayList";
 import { RowsLoading } from "./DayPanel";
-import DayRow, { isSameHours, timeOf } from "./DayRow";
+import DayRow, { timeOf } from "./DayRow";
 import { fitting, type Free, wholly } from "./free";
 import { useWeek } from "./useWeek";
 
@@ -28,12 +28,11 @@ export default function FreePanel({ day, start, end }: Free & { day: string }) {
 
   const rows = (list: Session[]) => (
     <ul className="space-y-[3px]">
-      {list.map((session, i) => (
+      {list.map((session) => (
         <DayRow
           key={keyOf(session)}
           sessions={[session]}
           time={timeOf(session, date)}
-          isSameTime={i > 0 && isSameHours([session], [list[i - 1]!])}
           overlap={overlapOf(session, sessions)}
         />
       ))}

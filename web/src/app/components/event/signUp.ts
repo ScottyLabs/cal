@@ -21,14 +21,15 @@ export function spotsOf(page: EventPage, session: Session) {
 }
 
 /** What a list says about who comes, and only the first of these: that it is too late, that few spots are left, or that many go. */
-export function crowdText(session: Session, crowd?: Crowd | null) {
-  if (isClosed(session)) return "sign-ups closed";
+export function crowdOf(session: Session, crowd?: Crowd | null) {
+  if (isClosed(session)) return { text: "sign-ups closed" };
   if (!crowd) return undefined;
-  if ("going" in crowd) return `${crowd.going} going`;
+  if ("going" in crowd) return { text: `${crowd.going} going` };
   // Who has a spot need not know.
   if (saidYes(session)) return undefined;
-  if (crowd.left === 0) return "full";
-  return `${crowd.left} ${crowd.left === 1 ? "spot" : "spots"} left`;
+  const { left } = crowd;
+  const text = left === 0 ? "full" : `${left} ${left === 1 ? "spot" : "spots"} left`;
+  return { text, isStrong: true };
 }
 
 /** Each date closes as long before it starts. */

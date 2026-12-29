@@ -10,7 +10,7 @@ import { hasHours, overlapOf, type Session, titleOf } from "../../utils/session"
 import type { OrgSummary, Series } from "../../utils/types";
 import EventPoster from "../event/EventPoster";
 import NewPoster from "../event/NewPoster";
-import { crowdText } from "../event/signUp";
+import { crowdOf } from "../event/signUp";
 import GoButton from "../GoButton";
 import CampusTime from "../ui/CampusTime";
 import More from "../ui/More";
@@ -28,7 +28,7 @@ const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 /** For the people who host it: "40 of 40 signed up, 6 on the waitlist" or "12 going". Nothing while nobody does. For others what every list says. */
 function countOf({ people, guest_list, crowd }: Series, session: Session) {
-  if (!people) return capital(crowdText(session, crowd) ?? "");
+  if (!people) return capital(crowdOf(session, crowd)?.text ?? "");
   const { going, waiting, spots, is_listed } = people;
   const count = [
     (going > 0 || spots !== null) &&
