@@ -1,5 +1,6 @@
 import { type ReactNode, useEffect, useRef } from "react";
 import { Dialog, DialogBackdrop, DialogPanel, DialogTitle } from "@headlessui/react";
+import { useSecondTap } from "../hooks/useSecondTap";
 import Button from "./ui/Button";
 import Icon from "./ui/Icon";
 
@@ -18,6 +19,7 @@ const MENU_CLOSED = 50;
 /** A dialog in the middle of the screen, or a sheet from the bottom on phones. */
 export default function Modal({ show, onClose, title, children, footer }: ModalProps) {
   const panel = useRef<HTMLDivElement>(null);
+  useSecondTap(show);
   useEffect(() => {
     if (!show) return;
     const timer = setTimeout(() => {

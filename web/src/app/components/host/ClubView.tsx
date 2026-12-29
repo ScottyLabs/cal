@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { type CSSProperties, useEffect } from "react";
 import { notFound, useRouter } from "next/navigation";
 import { useAuth } from "~/context/AuthContext";
 import { useCalendar, useOpenHost } from "~/context/CalendarContext";
@@ -30,6 +30,9 @@ function titleSize({ length }: string) {
   if (length > 26) return "host-title-s";
   return length > 14 ? "host-title-m" : "";
 }
+
+/** Letters of its longest word, which would break if it was too large. */
+const lettersOf = (name: string) => Math.max(...name.split(/\s|(?<=-)/).map((word) => word.length));
 
 function Club({ org, size }: { org: OrgSummary; size: Size }) {
   const { org_id, name, type, logo, yours, followers } = org;
@@ -69,7 +72,12 @@ function Club({ org, size }: { org: OrgSummary; size: Size }) {
             />
           )}
           <div className="min-w-0">
-            <h1 className={`host-title ${titleSize(name)}`}>{name}</h1>
+            <h1
+              className={`host-title ${titleSize(name)}`}
+              style={{ "--letters": lettersOf(name) } as CSSProperties}
+            >
+              {name}
+            </h1>
             {!!followers && (
               <p className="mt-2 text-muted">
                 {followers === 1 ? "1 follower" : `${followers} followers`}

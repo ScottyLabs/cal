@@ -1,5 +1,6 @@
 import { Dialog, DialogPanel, DialogTitle } from "@headlessui/react";
 import { useAuth } from "~/context/AuthContext";
+import { useSecondTap } from "../../hooks/useSecondTap";
 import { formatStart } from "../../utils/calendarUtils";
 import { onCampus } from "../../utils/clock";
 import { sizeOf } from "../../utils/poster";
@@ -17,6 +18,7 @@ type Props = {
 /** The phone of a guest who was just checked in, in the inks of the screen at the door, for a host to see from a step away. */
 export default function Arrived({ session, at, onClose }: Props) {
   const { user } = useAuth();
+  useSecondTap(true);
   return (
     <Dialog open onClose={onClose} className="relative z-50">
       <DialogPanel className="arrived" style={inksOf(session)}>

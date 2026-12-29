@@ -89,19 +89,21 @@
     @apply flex-nowrap gap-6 pb-[34px] pt-3.5;
   }
 
+  /* So that the longest of its words fits beside the logo and the button. */
   .host-title {
-    font-size: 104px;
-    line-height: 92px;
+    --fits: calc((100cqi - 390px) / (var(--letters) * 0.46));
+    font-size: min(104px, var(--fits));
+    line-height: 0.885;
   }
 
   .host-title-m {
-    font-size: 72px;
-    line-height: 70px;
+    font-size: min(72px, var(--fits));
+    line-height: 0.97;
   }
 
   .host-title-s {
-    font-size: 48px;
-    line-height: 50px;
+    font-size: min(48px, var(--fits));
+    line-height: 1.04;
   }
 
   .host-title-number {
