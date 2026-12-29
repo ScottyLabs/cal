@@ -1,6 +1,7 @@
 """The person who is signed in."""
 
 import logging
+import re
 from datetime import datetime, timedelta, timezone
 
 from flask import Blueprint, abort, g, jsonify, session
@@ -29,6 +30,8 @@ me_bp = Blueprint("me", __name__)
 MAX_FEEDBACK_LENGTH = 2000
 MAX_PAGE_LENGTH = 2000
 FEEDBACK_A_DAY = 20
+# Site admins get a link to it. The second one is a report, as the web app writes it.
+PAGE = re.compile(r"/(?![/\\\s]).*|event \d+, .+, \d{4}-\d\d-\d\d", re.DOTALL)
 
 
 @me_bp.get("/me")
@@ -174,6 +177,8 @@ def send_feedback():
         abort(400, "Missing page")
     if len(page) > MAX_PAGE_LENGTH:
         abort(400, "page is too long")
+    if not PAGE.fullmatch(page):
+        abort(400, "page must be a path here")
     sent = db.query(Feedback).filter(
         Feedback.user_id == me().id,
         Feedback.created_at > datetime.now(timezone.utc) - timedelta(days=1),

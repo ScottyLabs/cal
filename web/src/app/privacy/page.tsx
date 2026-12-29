@@ -48,8 +48,8 @@ export default function PrivacyPage() {
         </p>
         <p>
           When you sign up for an event on CMU Cal, its hosts see your name and email, and what you
-          answer if they ask questions. We tell you before you sign up, and again if a co-host joins
-          later.
+          answer if they ask questions. They can still see it after the event. We tell you before
+          you sign up, and again if a co-host joins later.
         </p>
         <p>
           If you check in at the door, the hosts see when. Their screen there shows your first name
@@ -61,7 +61,12 @@ export default function PrivacyPage() {
         </p>
         <p>
           Only people with the link can see an event that isn't listed. ScottyLabs members who
-          maintain CMU Cal can open and edit any event, but they don't see who signed up.
+          maintain CMU Cal can open and edit any event. They don't see who signed up, unless they
+          are added to the people who manage the club or course.
+        </p>
+        <p>
+          If you report a problem with an event, its hosts see your report without your name. The
+          CMU Cal team sees reports and feedback with your name.
         </p>
         <p>
           If you respond to a "Find a time" link, people with that link can see your name, whether
@@ -96,15 +101,27 @@ export default function PrivacyPage() {
       </Part>
       <Part title="Files you upload">
         <p>
-          An AI service reads images of your schedule and of posters to fill in the details. PDFs
-          are read without AI. We don't keep the image or PDF of your schedule. A poster stays with
-          its event, also after it's canceled, and anyone who can see the event can see it.
+          An AI model from OpenAI reads images of your schedule and of posters to fill in the
+          details. PDFs are read without AI. We don't keep the image or PDF of your schedule. A
+          poster stays with its event, also after it's canceled, and anyone who can see the event
+          can see it.
         </p>
       </Part>
       <Part title="Page views">
         <p>
-          We use PostHog to count page views, without your name and without anything that recognizes
-          you the next time. We don't record clicks or your screen.
+          We use PostHog to count page views. It gets the page, the site you came from and the type
+          of your browser, but not your name or anything that recognizes you the next time. We don't
+          record clicks or your screen.
+        </p>
+      </Part>
+      <Part title="Other companies">
+        <p>
+          Our database is hosted by Supabase, and everything you load or send goes through
+          Cloudflare. Sentry gets a report when something breaks on our server, without your name.
+        </p>
+        <p>
+          Club logos load from TartanConnect. CampusGroups, the company that runs it, can see your
+          IP address, but not which page you're on.
         </p>
       </Part>
       <Part title="Delete your data">

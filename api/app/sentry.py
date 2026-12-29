@@ -16,7 +16,9 @@ def get_sentry_dsn() -> str | None:
 
 
 def _without_who(event, _hint):
-    """Of the request only its method and address: a body can have a message, and a query the key of an event."""
+    """Of the request only its method and address: a body can have a message, and a query the key of an event. Of an error not the row that the database quotes in it."""
+    for error in event.get("exception", {}).get("values", ()):
+        error["value"] = (error.get("value") or "").partition("DETAIL:")[0]
     if request := event.get("request"):
         address = without_secrets(request.get("url", "").partition("?")[0])
         event["request"] = {"method": request.get("method"), "url": address}

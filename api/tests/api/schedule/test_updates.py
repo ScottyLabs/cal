@@ -303,7 +303,10 @@ def test_guests_hear_of_a_host_that_joins_later(api, hosted, go, look, kinds):
 
 def test_a_report_reaches_the_hosts_without_who_sent_it(api, hosted, look, db):
     event_id = hosted(weekly=True, is_listed=True)
-    report = {"message": "It is in DH 1211", "page": f"event {event_id}"}
+    report = {
+        "message": "It is in DH 1211",
+        "page": f"event {event_id}, Origami, 2027-01-14",
+    }
 
     for text in ("It is in DH 1211", "The door is locked"):
         about = {"event_id": event_id, "day": (SOON + WEEK).isoformat()}
@@ -322,7 +325,7 @@ def test_a_report_reaches_the_hosts_without_who_sent_it(api, hosted, look, db):
 
 def test_nobody_reports_an_event_that_they_cannot_open(api, hosted, look):
     event_id = hosted(is_listed=False)
-    report = {"message": "Hello", "page": "event", "event_id": event_id}
+    report = {"message": "Hello", "page": "/", "event_id": event_id}
 
     assert api("POST", "/feedback", A, **report).status_code == 404
     assert look(BOB)["updates"] == []
