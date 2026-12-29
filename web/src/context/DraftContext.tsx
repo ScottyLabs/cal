@@ -83,6 +83,8 @@ function readKept(key: string): Writing | undefined {
   return { ...kept, draft: whole(kept.draft), first: whole(kept.first) };
 }
 
+const isChanged = ({ draft, first, event }: Writing) => hasChanges(draft, first, !event);
+
 let last = 0;
 const asNew = (draft: Draft): Writing => ({ draft, first: draft, number: ++last });
 /** Something with friends, more than of a club. */
@@ -99,7 +101,7 @@ export function DraftProvider({ children }: { children: ReactNode }) {
   const { user, dbUser } = useAuth();
   const kept = `event:${user?.sub ?? ""}`;
   const isAdmin = !!dbUser?.is_site_admin;
-  const isUnsaved = !!writing && hasChanges(writing.draft, writing.first, !writing.event);
+  const isUnsaved = !!writing && isChanged(writing);
   const unsaved = useRef(false);
   unsaved.current = isUnsaved;
 
@@ -189,21 +191,24 @@ export function DraftProvider({ children }: { children: ReactNode }) {
   const done = useCallback(() => {
     unsaved.current = false;
     setWriting(undefined);
-    inTab.remove(kept);
-  }, [kept]);
+  }, []);
 
-  // The session can end while someone writes. After signing in again, and after a reload, it is still there.
+  // The session can end while someone writes. After signing in again, and after a reload, it is still there, until it is closed.
+  const wasWriting = useRef(false);
   useEffect(() => {
-    if (isUnsaved) inTab.set(kept, JSON.stringify(writing));
-  }, [kept, isUnsaved, writing]);
+    if (writing) inTab.set(kept, JSON.stringify(writing));
+    else if (wasWriting.current) inTab.remove(kept);
+    wasWriting.current = !!writing;
+  }, [kept, writing]);
 
   // Opened by its address, there is nothing yet. After it was left, there is nothing any more.
   useEffect(() => {
     const begin = () => (isFinding ? newPlan() : asNew(newDraft()));
     if (isOpen) {
       setWriting((prev) => {
-        if (isFinding && prev && !prev.draft.find && !unsaved.current) return begin();
-        return prev ?? readKept(kept) ?? begin();
+        const there = prev ?? readKept(kept);
+        if (!there || (isFinding && !there.draft.find && !isChanged(there))) return begin();
+        return there;
       });
     } else if (!unsaved.current) setWriting(undefined);
   }, [isOpen, isFinding, kept]);

@@ -212,7 +212,10 @@ export function hold(keys: string[], source: Source, notify: () => void) {
     for (const key of keys) {
       const entry = entries.get(key);
       entry?.users.delete(notify);
-      if (source.isBrief && entry?.users.size === 0) entries.delete(key);
+      if (entry?.users.size !== 0) continue;
+      // Whoever comes back to it is not to see the failure of before.
+      entry.problem = undefined;
+      if (source.isBrief) entries.delete(key);
     }
     if (--users === 0) stopClocks?.();
   };

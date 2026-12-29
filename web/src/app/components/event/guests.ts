@@ -11,6 +11,9 @@ export const picksOf = (said?: Said | null) => (said ? [said].flat() : []);
 const hasWaitlist = (guests: Guests) => guests.some(({ waiting }) => waiting);
 const hasCheckIns = (guests: Guests) => guests.some(({ here }) => here);
 
+/** People choose their names and answers, and a spreadsheet runs what starts like a formula. */
+const plain = (text: string) => text.replace(/^(?=[=+\-@\t\r])/, "'");
+
 /** Name and email, once there is a waitlist, who is on it, the answer to each question, and once someone was checked in, when. */
 const rowsOf = (guests: Guests) =>
   guests.map(({ name, email, waiting, answers, here }) => [
@@ -35,11 +38,10 @@ export function countAnswers({ choices }: Question, answers: (Said | null)[]) {
 /** One guest a line, in the columns a spreadsheet makes of it. */
 export const toLines = (guests: Guests) =>
   rowsOf(guests)
-    .map((row) => row.join("\t"))
+    .map((row) => row.map(plain).join("\t"))
     .join("\n");
 
-/** People choose their names, and a spreadsheet runs what starts like a formula. */
-const cell = (text: string) => `"${text.replace(/^(?=[=+\-@\t\r])/, "'").replaceAll('"', '""')}"`;
+const cell = (text: string) => `"${plain(text).replaceAll('"', '""')}"`;
 
 export function toCsv(guests: Guests, questions: Question[]) {
   const status = hasWaitlist(guests) ? ["Status"] : [];

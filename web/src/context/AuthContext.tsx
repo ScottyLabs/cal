@@ -7,7 +7,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import { forgetAll } from "~/app/data/store";
 import { apiGet } from "~/app/utils/api/api";
 import { leaveGoogle } from "~/app/utils/api/googleCalendar";
-import { clearAccessToken, onSignedOut, setHasSession } from "~/app/utils/api/token";
+import { clearAccessToken, onSignedOut, setPerson } from "~/app/utils/api/token";
 
 export interface AuthProfile {
   sub: string;
@@ -44,6 +44,15 @@ export function signInUrl(returnTo = "/"): string {
   return `/api/auth/login?returnTo=${encodeURIComponent(returnTo)}`;
 }
 
+/** Whoever uses this browser next has no business in their Google Calendar. */
+const forgetGoogle = () =>
+  leaveGoogle().catch((error: unknown) =>
+    console.error("Failed to forget the access to Google", error),
+  );
+
+/** The channel on which the other tabs hear of it. */
+const SIGNED_OUT = "signedOut";
+
 export function AuthProvider({
   initialUser,
   children,
@@ -55,20 +64,28 @@ export function AuthProvider({
   const [dbUser, setDbUser] = useState<DbUser | null>(null);
 
   // Before any child effect can call the API.
-  setHasSession(user !== null);
+  setPerson(user?.sub ?? null);
 
   useEffect(() => {
-    onSignedOut(() => {
-      // The Keycloak session ended; re-render the server layout signed out.
+    // The Keycloak session ended, or is that of someone else; render the server layout again.
+    const leave = () => {
       setUser(null);
       setDbUser(null);
       forgetAll();
-      // Whoever uses this browser next has no business in their Google Calendar.
-      void leaveGoogle()
-        .catch((error: unknown) => console.error("Failed to forget the access to Google", error))
-        // Once the page has let go of what it would ask about.
-        .finally(() => window.location.reload());
+    };
+    // Once the page has let go of what it would ask about.
+    const reload = () => setTimeout(() => window.location.reload());
+    onSignedOut((isOther) => {
+      leave();
+      if (isOther) reload();
+      else void forgetGoogle().then(reload);
     });
+    const tabs = new BroadcastChannel(SIGNED_OUT);
+    tabs.addEventListener("message", () => {
+      leave();
+      reload();
+    });
+    return () => tabs.close();
   }, []);
 
   useEffect(() => {
@@ -90,12 +107,12 @@ export function AuthProvider({
   }, []);
 
   const signOut = useCallback(async () => {
-    // Whoever uses this browser next has no business in their Google Calendar.
-    await leaveGoogle().catch((error: unknown) =>
-      console.error("Failed to forget the access to Google", error),
-    );
+    await forgetGoogle();
     try {
       await fetch("/api/auth/logout", { method: "POST", credentials: "same-origin" });
+      const tabs = new BroadcastChannel(SIGNED_OUT);
+      tabs.postMessage("");
+      tabs.close();
     } finally {
       clearAccessToken();
       window.location.assign("/");

@@ -6,7 +6,7 @@ import { useNow } from "../../hooks/useNow";
 import { useOpen } from "../../hooks/useOpen";
 import { CAMPUS_TIME } from "../../utils/clock";
 import { formatStart } from "../../utils/calendarUtils";
-import { dayKey, minutesOn, timeOn } from "../../utils/days";
+import { dayKey, minutesOn } from "../../utils/days";
 import { hasHours, keyOf, type Session, startOf } from "../../utils/session";
 import { DatesRow } from "./AcademicDates";
 import DayColumn from "./DayColumn";
@@ -16,6 +16,7 @@ import { down, HOUR } from "./hours";
 import { allDayOn } from "./placement";
 import { SessionLine } from "./SessionBlock";
 import { useZone } from "./useZone";
+import { formatHour } from "../../utils/dateService";
 
 const HOURS = Array.from({ length: 23 }, (_, i) => i + 1);
 /** Most classes are after 8. */
@@ -136,7 +137,7 @@ export default function TimeGrid({ days, shown, all, isLoading, onDay }: Props) 
             {HOURS.map((hour) => (
               <div key={hour} className="hour" style={{ top: hour * HOUR }}>
                 {(today < 0 || Math.abs(hour * 60 - passed) > NEAR) && (
-                  <span>{formatStart(timeOn(days[0]!, hour * 60))}</span>
+                  <span>{formatHour(hour * 60)}</span>
                 )}
               </div>
             ))}

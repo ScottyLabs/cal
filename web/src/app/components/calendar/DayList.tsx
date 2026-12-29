@@ -6,7 +6,7 @@ import { useKnowsWhenFree } from "../../hooks/useWhenFree";
 import { useNow } from "../../hooks/useNow";
 import { useWalks } from "../../hooks/useWalks";
 import { CAMPUS_TIME } from "../../utils/clock";
-import { formatBlockHours, formatLength, formatStart } from "../../utils/calendarUtils";
+import { formatBlockHours, formatLength } from "../../utils/calendarUtils";
 import { dayKey, timeOn } from "../../utils/days";
 import { keyOf, saidYes, type Session } from "../../utils/session";
 import OpenLink from "../OpenLink";
@@ -16,6 +16,7 @@ import DayRow, { timeOf } from "./DayRow";
 import { DAY, fitting, type Free, wholly } from "./free";
 import { fullName } from "./names";
 import { useZone } from "./useZone";
+import { formatHour } from "../../utils/dateService";
 
 /** Further ahead, how long it is still says nothing that its time does not. */
 const SOON = 180;
@@ -53,13 +54,13 @@ type FreeProps = {
 function OwnFreeRow({ day, free, sessions, isAll }: FreeProps) {
   const { followed } = useSchedule();
   const count = wholly(fitting(sessions, day, free, followed), sessions).length;
-  let title = `Free until ${formatStart(timeOn(day, free.end))}`;
+  let title = `Free until ${formatHour(free.end)}`;
   if (free.end === DAY.end) title = "Free for the rest of the day";
   if (isAll && free.start === DAY.start && free.end === DAY.end) title = "Free all day";
   return (
     <Row
       isFree
-      when={title === "Free all day" ? "" : formatStart(timeOn(day, free.start))}
+      when={title === "Free all day" ? "" : formatHour(free.start)}
       title={title}
       to={{ kind: "free", day: dayKey(day), ...free }}
     >

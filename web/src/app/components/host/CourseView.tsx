@@ -108,7 +108,7 @@ function Course({ course, event, day, size }: Omit<Props, "number"> & { course: 
   useEffect(() => {
     if (isReady) show(terms.flatMap(({ sections }) => sections));
     // oxlint-disable-next-line react-hooks/exhaustive-deps -- only on opening
-  }, [isReady, terms]);
+  }, [isReady]);
 
   const follow = <FollowButton orgId={org_id} name={number} primary />;
   return (

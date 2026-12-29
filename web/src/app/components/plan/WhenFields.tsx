@@ -1,9 +1,8 @@
 import { useId } from "react";
-import { formatStart } from "../../utils/calendarUtils";
-import { timeOn } from "../../utils/days";
 import { lengthOf, moveFirst, type PlanWhen } from "../../utils/plan";
 import Button, { buttonClass } from "../ui/Button";
 import WordInput from "../ui/WordInput";
+import { formatHour } from "../../utils/dateService";
 
 const LENGTHS = [30, 60, 90, 120];
 const HOURS = Array.from({ length: 25 }, (_, hour) => hour * 60);
@@ -27,7 +26,7 @@ function Hour({ label, value, hours, onChange }: HourProps) {
     >
       {hours.map((hour) => (
         <option key={hour} value={hour}>
-          {hour === 24 * 60 ? "Midnight" : formatStart(timeOn(new Date(), hour))}
+          {hour === 24 * 60 ? "Midnight" : formatHour(hour)}
         </option>
       ))}
     </select>

@@ -32,6 +32,7 @@ export default function Frame({ children }: { children: ReactNode }) {
           {/* Hours that were marked are still there after adding courses. */}
           {(!isSetup || isPlan) && (
             <main
+              key="page"
               hidden={isSetup}
               inert={isCovered}
               className="relative min-h-0 flex-1 overflow-y-auto"
@@ -59,6 +60,8 @@ export default function Frame({ children }: { children: ReactNode }) {
         <div className={`frame ${hasPanel ? "" : "frame-wide"}`}>
           <Sidebar />
           <main
+            // The same one when a phone is turned and gets the other layout, with all that is written in it.
+            key="page"
             id="main"
             tabIndex={-1}
             className="sheet focus-visible:ring-0 focus-visible:ring-offset-0"

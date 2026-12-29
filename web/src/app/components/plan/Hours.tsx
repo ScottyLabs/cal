@@ -1,9 +1,9 @@
 import type { KeyboardEvent, ReactNode, Ref } from "react";
 import { useIsMobile } from "../../hooks/useIsMobile";
-import { formatStart } from "../../utils/calendarUtils";
-import { fromKey, timeOn } from "../../utils/days";
+import { fromKey } from "../../utils/days";
 import { daysOf, type PlanWhen } from "../../utils/plan";
 import { DayOfWeek } from "../calendar/DayNumber";
+import { formatHour } from "../../utils/dateService";
 
 /** How high an hour is at least. */
 const HOUR = "[--hour:36px] md:[--hour:46px]";
@@ -17,8 +17,6 @@ export function boxOf(when: PlanWhen, from: number, to: number) {
   const share = (minutes: number) => `${(minutes / (when.day_end - when.day_start)) * 100}%`;
   return { top: share(from - when.day_start), height: share(to - from) };
 }
-
-const clock = (minutes: number) => formatStart(timeOn(new Date(), minutes));
 
 /** Moves the keyboard between the buttons of the days: up and down in time, left and right to the next day. Each says its `data-from` and `data-to`. Gives the button it went to. */
 export function moveFocus(e: KeyboardEvent<HTMLElement>) {
@@ -86,7 +84,7 @@ export default function Hours({ when, label, ref, onKeyDown, isLow, children }: 
                 className="absolute right-1 -translate-y-1/2 whitespace-nowrap leading-3"
                 style={{ top: boxOf(when, at, at).top }}
               >
-                {clock(at)}
+                {formatHour(at)}
               </span>
             ))}
           </div>

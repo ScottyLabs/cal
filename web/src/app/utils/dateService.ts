@@ -31,16 +31,19 @@ export function formatTimeRange(
   return isAllDay || zone === zoneName(end) ? range : `${range} ${zone}`;
 }
 
+/** ["6:30", "PM"], from minutes after midnight. */
+function clockAt(minutes: number) {
+  const hour = Math.floor(minutes / 60) % 24;
+  const rest = minutes % 60;
+  const time = `${hour % 12 || 12}${rest ? `:${String(rest).padStart(2, "0")}` : ""}`;
+  return [time, hour < 12 ? "AM" : "PM"];
+}
+
+/** "9 AM", also for an hour that a day in March does not have. */
+export const formatHour = (minutes: number) => clockAt(minutes).join(" ");
+
 /** "9 - 9:50 AM", from minutes after midnight. */
 export function formatMinutes(start: number, end: number) {
-  const clock = (minutes: number) => {
-    const hour = Math.floor(minutes / 60) % 24;
-    const rest = minutes % 60;
-    return {
-      time: `${hour % 12 || 12}${rest ? `:${String(rest).padStart(2, "0")}` : ""}`,
-      half: hour < 12 ? "AM" : "PM",
-    };
-  };
-  const [from, to] = [clock(start), clock(end)];
-  return `${from.time}${from.half === to.half ? "" : ` ${from.half}`} - ${to.time} ${to.half}`;
+  const [[from, half], [to, lastHalf]] = [clockAt(start), clockAt(end)];
+  return `${from}${half === lastHalf ? "" : ` ${half}`} - ${to} ${lastHalf}`;
 }

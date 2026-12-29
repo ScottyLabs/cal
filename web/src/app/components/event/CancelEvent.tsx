@@ -8,13 +8,13 @@ import type { EventType } from "../../types/EventType";
 import { tooOften } from "../../utils/api/api";
 import { deleteEvent, fetchEvent } from "../../utils/api/events";
 import { people } from "../../utils/dates";
-import { fromKey } from "../../utils/days";
 import type { Session } from "../../utils/session";
 import FormModal from "../FormModal";
 import Modal from "../Modal";
 import { LoadError, Skeleton } from "../ui/States";
 import HostMessage from "./HostMessage";
 import WhichDates from "./WhichDates";
+import { startOf } from "../../utils/session";
 
 type Props = {
   session: Session;
@@ -31,7 +31,7 @@ export default function CancelEvent({ session, size, onClose }: Props) {
     return (
       <Ask
         event={{ ...data, day: data.recurrence_rule ? day : undefined }}
-        shown={day}
+        shown={startOf(session)}
         size={size}
         onClose={onClose}
       />
@@ -51,8 +51,8 @@ export default function CancelEvent({ session, size, onClose }: Props) {
 type AskProps = Omit<Props, "session"> & {
   /** With the `day` when it repeats. */
   event: EventType;
-  /** The day that the person looks at. */
-  shown: string;
+  /** When the one is that the person looks at. */
+  shown: Date;
 };
 
 function Ask({ event, shown, size, onClose }: AskProps) {
@@ -83,7 +83,7 @@ function Ask({ event, shown, size, onClose }: AskProps) {
         toast({ message: `${title} was ${count > 0 ? "canceled" : "deleted"}` });
         if (size === "panel") return close();
         // Beside the calendar it is there already.
-        goTo(fromKey(shown));
+        goTo(shown);
         router.replace("/");
       }}
     >

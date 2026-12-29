@@ -1,7 +1,6 @@
 import type { KeyboardEvent, PointerEvent } from "react";
-import { formatStart } from "../utils/calendarUtils";
-import { fromKey, timeOn } from "../utils/days";
 import { BAR, MIDNIGHT, type Moment, STEP, timeAt, within } from "./onCampus";
+import { formatHour } from "../utils/dateService";
 
 const KEYS: Record<string, number> = {
   ArrowLeft: -STEP,
@@ -57,7 +56,7 @@ export default function DayBars({ moment: { day, minutes }, first, bars, count, 
       aria-valuemin={first}
       aria-valuemax={MIDNIGHT - STEP}
       aria-valuenow={minutes}
-      aria-valuetext={`${formatStart(timeOn(fromKey(day), minutes))}, ${count}`}
+      aria-valuetext={`${formatHour(minutes)}, ${count}`}
       className="relative cursor-ew-resize touch-none select-none rounded pt-3"
       onPointerDown={(e) => {
         if (e.button !== 0) return;
@@ -90,7 +89,7 @@ export default function DayBars({ moment: { day, minutes }, first, bars, count, 
       </div>
       <div className="relative mt-1.5 h-4 text-11 leading-4 text-faint">
         {labels.map((time) => {
-          const name = formatStart(timeOn(fromKey(day), time));
+          const name = formatHour(time);
           const at =
             time === first ? "" : time === MIDNIGHT ? "-translate-x-full" : "-translate-x-1/2";
           // Beside the first and the last, which are longer.

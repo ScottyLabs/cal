@@ -1,11 +1,11 @@
-import { type KeyboardEvent, useState } from "react";
+import { type KeyboardEvent, useId, useState } from "react";
 import { LONGEST, MOST_CHOICES, MOST_QUESTIONS, newQuestion } from "../../utils/draft";
 import type { Question } from "../../utils/types";
 import Button from "../ui/Button";
 import Icon from "../ui/Icon";
 import OneOf from "../ui/OneOf";
 import { quietLink } from "../ui/links";
-import { INPUT, Setting } from "./DraftLine";
+import { describedBy, INPUT, Problem, Setting } from "./DraftLine";
 
 const COUNTS = { one: "One answer", several: "Several answers" };
 const NEEDS = { optional: "Optional", required: "Required" };
@@ -64,17 +64,20 @@ function Choices({ choices, onChange }: ChoicesProps) {
 type OneProps = {
   question: Question;
   number: number;
+  error?: string;
   onChange: (change: Partial<Question>) => void;
   onRemove: () => void;
 };
 
 /** The words below it are the one thing there is to choose: with choices how many, and else whether it can be left out. One of several choices can always be none. */
-function One({ question, number, onChange, onRemove }: OneProps) {
+function One({ question, number, error, onChange, onRemove }: OneProps) {
+  const id = useId();
   const { text, choices, several, required } = question;
   return (
     <div className="pb-1.5">
       <div className="flex items-center gap-3">
         <input
+          {...describedBy(id, error)}
           autoFocus={!text}
           autoComplete="off"
           aria-label={`Question ${number}`}
@@ -93,6 +96,7 @@ function One({ question, number, onChange, onRemove }: OneProps) {
           Remove
         </button>
       </div>
+      <Problem id={id}>{error}</Problem>
       <Choices
         choices={choices ?? []}
         onChange={(next) => {
@@ -125,11 +129,13 @@ function One({ question, number, onChange, onRemove }: OneProps) {
 
 type Props = {
   questions: Question[];
+  /** Of those that have choices and no text. */
+  error?: string;
   onChange: (questions: Question[]) => void;
 };
 
 /** What people are asked when they sign up. */
-export default function DraftQuestions({ questions, onChange }: Props) {
+export default function DraftQuestions({ questions, error, onChange }: Props) {
   return (
     <>
       <Setting name="Questions">
@@ -149,6 +155,7 @@ export default function DraftQuestions({ questions, onChange }: Props) {
           key={question.id}
           question={question}
           number={i + 1}
+          error={question.choices && !question.text.trim() ? error : undefined}
           onChange={(change) =>
             onChange(questions.map((one) => (one === question ? { ...one, ...change } : one)))
           }

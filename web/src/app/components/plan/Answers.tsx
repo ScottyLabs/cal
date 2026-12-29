@@ -2,9 +2,9 @@ import { changed } from "../../data/store";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useCalendar } from "~/context/CalendarContext";
-import { formatDay, formatStart } from "../../utils/calendarUtils";
-import { formatMinutes } from "../../utils/dateService";
-import { fromKey, timeOn } from "../../utils/days";
+import { formatDay } from "../../utils/calendarUtils";
+import { formatMinutes, formatHour } from "../../utils/dateService";
+import { fromKey } from "../../utils/days";
 import { changePlan, chooseTime, deleteAnswer, deletePlan, type Plan } from "../../utils/api/plans";
 import { pathOf, planPath } from "../../utils/open";
 import {
@@ -193,8 +193,7 @@ export default function Answers({ token, plan, reload, onEdit }: Props) {
                 className="flex-1"
                 onClick={() => setDialog({ choose: chosen })}
               >
-                Choose {formatDay(fromKey(chosen.day)).split(",")[0]},{" "}
-                {formatStart(timeOn(fromKey(chosen.day), chosen.from))}
+                Choose {formatDay(fromKey(chosen.day)).split(",")[0]}, {formatHour(chosen.from)}
               </Button>
             </div>
             {!best.some(isSame) && people.length > 1 && (

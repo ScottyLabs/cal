@@ -22,7 +22,7 @@ function json(body: unknown, status = 200) {
   return res;
 }
 
-// GET /api/auth/token -> { accessToken, expiresAt } for the signed-in user.
+// GET /api/auth/token -> { sub, accessToken, expiresAt } for the signed-in user.
 // The browser sends it to the API as `Authorization: Bearer`. Same-origin
 // only: no CORS headers are set, so another site cannot read the response.
 export async function GET(req: NextRequest) {
@@ -34,19 +34,20 @@ export async function GET(req: NextRequest) {
     return res;
   }
 
+  const { sub } = session.profile;
   const force = req.nextUrl.searchParams.get("force") === "1";
-  const cached = await readAccessCache(
-    config,
-    req.cookies.get(ACCESS_COOKIE)?.value,
-    session.profile.sub,
-  );
+  const cached = await readAccessCache(config, req.cookies.get(ACCESS_COOKIE)?.value, sub);
   if (!force && cached && cached.accessTokenExpiresAt - Date.now() > MIN_REMAINING_MS) {
-    return json({ accessToken: cached.accessToken, expiresAt: cached.accessTokenExpiresAt });
+    return json({ sub, accessToken: cached.accessToken, expiresAt: cached.accessTokenExpiresAt });
   }
 
   try {
     const tokens = await refresh(config, session.refreshToken);
-    const res = json({ accessToken: tokens.accessToken, expiresAt: tokens.accessTokenExpiresAt });
+    const res = json({
+      sub,
+      accessToken: tokens.accessToken,
+      expiresAt: tokens.accessTokenExpiresAt,
+    });
     await writeSession(res, config, session.profile, tokens);
     return res;
   } catch (err) {
