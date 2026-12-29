@@ -19,7 +19,6 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
-from app.models.event_page import signup_end
 from app.models.going import day_of
 from app.models.models import (
     Cancellation,
@@ -38,7 +37,7 @@ from app.models.models import (
 ONLY_HERE = {
     "guest_list",
     "spots",
-    "signup_closes",
+    "signup_minutes",
     "signup_url",
     "questions",
     "is_listed",
@@ -69,7 +68,6 @@ def go_on_as(
     later.link_key = event.link_key
     for name in ONLY_HERE | {"picture"}:
         setattr(later, name, getattr(event, name))
-    later.signup_closes = signup_end(event, later.start_datetime)
     if picture := db.get(EventPicture, event.id):
         db.add(copy_of(picture, event_id=later.id))
     if event.second:

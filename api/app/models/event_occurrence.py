@@ -100,6 +100,8 @@ def build_occurrences(
     if stored:
         db.execute(insert(EventOccurrence), stored)
     for event in events:
+        # Goes with the column.
+        event.signup_closes = event.closes_for(event.start_datetime)
         for rule in event.recurrence_rules:
             rule.last_generated_at = now
     db.flush()

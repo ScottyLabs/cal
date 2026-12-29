@@ -14,7 +14,7 @@ from ..conftest import ALICE, BOB, CAROL, SITE_ADMIN
 from .test_dates import change
 from .test_emails import folder, post, read
 from .test_hosting import WEEK, api, edit, go, host, hosted, page
-from .test_signups import A, B, C, sign_up, times
+from .test_signups import A, B, C, line, sign_up, times
 
 # So that the door is open.
 START = datetime.now(DEFAULT_TZ).replace(microsecond=0) + timedelta(hours=1)
@@ -280,6 +280,14 @@ def test_who_came_is_not_forgotten_when_they_leave_the_series(
     screen = door(event_id).json
     assert (screen["here"], screen["signed_up"]) == (1, 2)
     assert here(event_id, TODAY + WEEK) == []
+
+
+def test_whoever_came_and_left_does_not_wait_for_a_spot(event, sign_up, scan, go, line):
+    event_id = event(spots=1)
+    sign_up(event_id, A, B)
+    scan(event_id, A)
+    go(A, event_id, going=False)
+    assert line(event_id) == ([1, 0], [])
 
 
 def test_it_goes_with_the_account_and_the_event(event, sign_up, scan, api, db):

@@ -94,7 +94,7 @@ In this order. 3 and 4 come before email because they decide what there is to sa
 
 **How**
 
-- New on `events`: `spots`, `signup_closes`, `signup_url`, `is_listed`. `guest_list` stays the fact that it asks for a sign-up.
+- New on `events`: `spots`, `signup_minutes`, `signup_url`, `is_listed`. The deadline is kept as so long before the start, so it moves along with the event. `guest_list` stays the fact that it asks for a sign-up.
 - The waitlist is not stored. Everyone is in line by when they signed up, and the first `spots` are in. Someone leaves, or the host adds spots, and the next one is in. This needs the time of each answer (`answered_at` for one date, `saved_at` for a whole event), kept when an event moves.
 - Two people for the last spot: lock the event while saving.
 - An event with spots is signed up for one date at a time.

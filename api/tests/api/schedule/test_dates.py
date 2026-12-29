@@ -350,6 +350,19 @@ def test_a_link_from_before_leads_to_the_series_that_goes_on(series, change, pag
     # It moved, and the link has the day before.
     assert found(DATES[4]) == (third, third, to.isoformat())
     assert found() == (event_id, event_id, SOON.isoformat())
+    change(event_id, DATES[1], True, **times(at(DATES[1] - timedelta(days=2))))
+    moved = (DATES[1] - timedelta(days=2)).isoformat()
+    assert found(DATES[1]) == (event_id, event_id, moved)
+
+
+def test_nobody_goes_to_a_date_that_is_not_there(series, change, go, api):
+    """Someone has a page open while the host changes it."""
+    event_id = series()
+    change(event_id, DATES[2], False, title="Chess")
+    for day in (DATES[0] + timedelta(days=1), DATES[3]):
+        assert go(ALICE, event_id, day).status_code == 409
+        assert go(ALICE, event_id, day, going=False).status_code == 204
+    assert go(ALICE, event_id, DATES[1]).status_code == 204
 
 
 def test_a_link_leads_on_when_its_series_is_gone(api, series, change, page):
@@ -793,6 +806,19 @@ def test_a_date_that_an_import_leaves_out_is_canceled(listed, go, crossed_out, p
     assert crossed_out(A) == isos(DATES[2])
     assert crossed_out(B) == []
     assert [who for who, _ in told(post(later=True))] == ["0"]
+
+
+def test_sign_ups_close_as_long_before_when_a_source_moves_an_event(
+    listed, edit, page, db
+):
+    [event_id] = listed({1: at(SOON)})
+    closes = at(SOON - timedelta(days=1), 12).isoformat()
+    edit(event_id, guest_list=True, signup_closes=closes)
+    listed({1: at(DATES[1], 20)})
+    found = datetime.fromisoformat(page(event_id)["signup_closes"])
+    assert found == at(DATES[1] - timedelta(days=1), 14)
+    # The version before this one still reads the time itself.
+    assert db.get(Event, event_id, populate_existing=True).signup_closes == found
 
 
 def test_dates_without_a_pattern_make_no_new_ones(listed, page, change, cancel, starts):

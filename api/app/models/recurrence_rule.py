@@ -239,10 +239,12 @@ def move_recurrence(db, rule: RecurrenceRule, before: dict, event) -> None:
     delta = new_start.replace(tzinfo=None) - old_start.replace(tzinfo=None)
     days = (new_start.date() - old_start.date()).days
 
-    until = rule.until and rule.until.astimezone(old_tz)
-    if until and until.time() < old_start.time():
-        until -= timedelta(days=1)
-    ends = until and end_of(until.replace(tzinfo=new_tz))
+    ends = None
+    if rule.until:
+        until = rule.until.astimezone(old_tz)
+        if until.time() < old_start.time():
+            until -= timedelta(days=1)
+        ends = end_of(until.replace(tzinfo=new_tz))
 
     # Dates without a pattern all move along.
     if days and rule.frequency:
@@ -252,14 +254,15 @@ def move_recurrence(db, rule: RecurrenceRule, before: dict, event) -> None:
             weekly = FrequencyType(rule.frequency) == FrequencyType.WEEKLY
             if weekly and not rule.by_day:
                 rule.by_day = [list(WEEKDAY_MAP)[old_start.weekday()]]
-            number = until and sum(1 for _ in get_rrule_from_db_rule(rule, old_tz))
+            dates = get_rrule_from_db_rule(rule, old_tz)
+            number = sum(1 for _ in dates) if ends else 0
             if rule.by_day:
                 rule.by_day = [_shift_day(d, new_start, days) for d in rule.by_day]
             if rule.by_month_day:
                 rule.by_month_day = new_start.day
             if rule.by_month:
                 rule.by_month = new_start.month
-            if number:
+            if ends and number:
                 # The last day stays, unless there would be more or fewer dates.
                 rule.start_datetime, rule.until = event.start_datetime, None
                 dates = get_rrule_from_db_rule(rule, new_tz)

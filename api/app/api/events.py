@@ -21,7 +21,6 @@ from app.models.event_dates import (
     Shift,
     as_of,
     change_date,
-    closes_for_first,
     end_before,
     find_later,
     set_change,
@@ -86,15 +85,16 @@ from app.utils.auth import (
 )
 from app.utils.date import (
     TIMEZONES,
-    ensure_aware_datetime,
     infer_semester_from_datetime,
     parse_day,
+    parse_time,
 )
 
 events_bp = Blueprint("events", __name__)
 
 # What a person writes. The form sends others back unchanged, and those are skipped.
-FIELDS = ONLY_HERE | {
+FIELDS = ONLY_HERE - {"signup_minutes"} | {
+    "signup_closes",
     "title",
     "description",
     "start_datetime",
@@ -114,15 +114,13 @@ MAX_TIMES = 200
 MAX_SPOTS = 2000
 MAX_TOPICS = 40
 MAX_AGE = timedelta(days=5 * 365)
-# Beyond these, some timezones have no date for it.
-YEARS = range(2000, 2100)
 
 
 # ---- What someone wrote
 
 
-def checked(data: dict) -> dict[str, Any]:
-    """The FIELDS in it, ready for the database."""
+def checked(data: dict, before: dict | None = None) -> dict[str, Any]:
+    """The FIELDS in it, ready for the database. `before`: those of the event that they change."""
     fields = {key: value for key, value in data.items() if key in FIELDS}
     for name, value in fields.items():
         if value is None:
@@ -131,6 +129,7 @@ def checked(data: dict) -> dict[str, Any]:
         elif name in MAX_LENGTHS:
             if not isinstance(value, str):
                 abort(400, f"{name} must be text")
+            value = fields[name] = value.strip()
             if len(value) > MAX_LENGTHS[name]:
                 abort(400, f"{name} can have at most {MAX_LENGTHS[name]} characters")
             if name == "signup_url" and not re.fullmatch(r"https?://[^\s<>\"]+", value):
@@ -153,9 +152,7 @@ def checked(data: dict) -> dict[str, Any]:
         else:
             try:
                 if name in ("start_datetime", "end_datetime", "signup_closes"):
-                    fields[name] = ensure_aware_datetime(value)
-                    if fields[name].year not in YEARS:
-                        raise ValueError
+                    fields[name] = parse_time(value)
                 elif name == "event_timezone":
                     if value not in TIMEZONES:
                         raise ValueError
@@ -165,17 +162,31 @@ def checked(data: dict) -> dict[str, Any]:
                 abort(400, f"Invalid {name}")
     if fields.get("title") == "":
         abort(400, "An event needs a title")
+    if "signup_closes" in fields:
+        closes = fields.pop("signup_closes")
+        fields["signup_minutes"] = closes and _minutes_before(
+            closes, {**(before or {}), **fields}
+        )
     return fields
 
 
-def _check_signup(event: Event) -> None:
-    if not event.guest_list and (event.spots or event.signup_closes or event.questions):
+def _minutes_before(closes: datetime, fields: dict[str, Any]) -> int:
+    zone = ZoneInfo(fields["event_timezone"])
+    before = fields["start_datetime"].astimezone(zone) - closes.astimezone(zone)
+    if abs(before) > timedelta(days=366):
+        abort(400, "signup_closes must be within a year of the event")
+    return before // timedelta(minutes=1)
+
+
+def _check(event: Event) -> None:
+    if event.end_datetime < event.start_datetime:
+        abort(400, "end_datetime is before start_datetime")
+    if not event.guest_list and (
+        event.spots or event.signup_minutes is not None or event.questions
+    ):
         abort(400, "spots, signup_closes and questions need a guest_list")
     if event.guest_list and event.signup_url:
         abort(400, "People sign up here or at signup_url, not both")
-    closes = event.signup_closes
-    if closes and abs(event.start_datetime - closes) > timedelta(days=366):
-        abort(400, "signup_closes must be within a year of the event")
 
 
 def _is_pattern(repeats: dict) -> bool:
@@ -215,7 +226,7 @@ def _check_repeats(repeats, start: datetime) -> None:
     if not _is_pattern(repeats):
         abort(400, "An event cannot repeat in that way")
     try:
-        ensure_aware_datetime(until or "2000-01-01")
+        parse_time(until or "2000-01-01")
     except (AttributeError, TypeError, ValueError):
         abort(400, "Invalid until")
     if not isinstance(repeats.get("skips_days_off", False), bool):
@@ -299,6 +310,10 @@ def _build_dates(
     dates = select(EventOccurrence.event_id).where(EventOccurrence.event_id.in_(ids))
     if set(db.scalars(dates)) != ids:
         abort(400, "The event would have no dates")
+    for event in events:
+        longest = 7 if event.recurrence_rules else 366
+        if event.end_datetime - event.start_datetime > timedelta(days=longest):
+            abort(400, f"The event can last at most {longest} days")
     return changes
 
 
@@ -318,8 +333,6 @@ def create_event():
     fields: dict[str, Any] = {"is_all_day": False, **checked(data)}
     fields["category_id"] = category_id
     start = fields["start_datetime"]
-    if fields["end_datetime"] < start:
-        abort(400, "end_datetime is before start_datetime")
     repeats = data.get("repeats")
     if repeats is not None:
         _check_repeats(repeats, start)
@@ -344,7 +357,7 @@ def add_event(
         semester=infer_semester_from_datetime(fields["start_datetime"]),
         user_edited=[me().id],
     )
-    _check_signup(event)
+    _check(event)
     db.add(event)
     _flush(db)
     if repeats:
@@ -462,8 +475,6 @@ def update_event(event_id: int):
             if "repeats" in data and not data["repeats"]:
                 gone = family(db, event)[1:]
         else:
-            if closes := fields.get("signup_closes"):
-                fields["signup_closes"] = closes_for_first(event, shown, closes)
             _change_all(db, event, fields, data)
     else:
         fields = _changed(data, event.as_dict())
@@ -493,7 +504,7 @@ def _changed(data: dict, before: dict) -> dict[str, Any]:
     before = {**before, "description": before["description"] or ""}
     return {
         name: value
-        for name, value in checked(data).items()
+        for name, value in checked(data, before).items()
         if (value or "" if name == "description" else value) != before[name]
     }
 
@@ -567,9 +578,7 @@ def _change_all(db, event: Event, fields: dict[str, Any], data: dict) -> None:
         # Whoever hides it means all of its dates, and one link is for all of them.
         for other in whole_series(db, event):
             other.is_listed, other.link_key = event.is_listed, event.link_key
-    if event.end_datetime < event.start_datetime:
-        abort(400, "end_datetime is before start_datetime")
-    _check_signup(event)
+    _check(event)
     if "questions" in fields:
         forget_said(db, event, before["questions"])
 
@@ -718,7 +727,7 @@ def get_event_page(event_id: int):
         ids = [each.id for each in series]
         if day and (canceled := find_canceled(db, ids, day, event.key)):
             return jsonify(canceled)
-        if later := find_later(series[1:], day):
+        if later := find_later(series, day):
             event, shown = later
             dates = all_dates(db, event)
     if not shown:

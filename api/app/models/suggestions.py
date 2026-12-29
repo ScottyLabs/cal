@@ -8,7 +8,7 @@ from datetime import datetime, time, timedelta, timezone
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, contains_eager
 
-from app.models.event_page import MIN_COUNT, signup_end
+from app.models.event_page import MIN_COUNT
 from app.models.going import (
     EVERY_TIME,
     Going,
@@ -142,7 +142,7 @@ def _has_place(event: Event, date: EventOccurrence) -> bool:
 def _is_open(date: EventOccurrence, now: datetime) -> bool:
     """Whether a guest could just come."""
     event, length = date.event, date.end_datetime - date.start_datetime
-    closes = signup_end(event, date.start_datetime)
+    closes = event.closes_for(date.start_datetime)
     about = f"{date.title}\n{date.description or ''}"
     return (
         length <= LONGEST

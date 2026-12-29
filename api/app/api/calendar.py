@@ -9,7 +9,7 @@ from app.api.request import body, day_arg, for_a_while, short_list
 from app.models.cancellation import canceled_sessions
 from app.models.check_in import arrive, is_open, scanned_key
 from app.models.dates import dates_of
-from app.models.event_page import find_date, signup_end
+from app.models.event_page import find_date
 from app.models.going import (
     Going,
     day_of,
@@ -227,13 +227,12 @@ def _check_open(event: Event, day: date | None) -> None:
     """Whether people can still sign up for this day, or without one for the next."""
     if event.spots and event.recurrence_rules and not day:
         abort(409, "Sign up for one date of this event at a time")
-    if not event.signup_closes:
-        return
+    now = datetime.now(timezone.utc)
     shown = find_date(event, day)
-    if not shown:
-        abort(404, "The event is not on that day")
-    closes = signup_end(event, shown.start_datetime)
-    if closes and closes <= datetime.now(timezone.utc):
+    if not shown or shown.end_datetime < now:
+        abort(409, "This event is over")
+    closes = event.closes_for(shown.start_datetime)
+    if closes and closes <= now:
         abort(409, "Sign-ups for this event are closed")
 
 
@@ -311,6 +310,10 @@ def put_going():
         if not event or not can_open(db, event, change.get("key")):
             abort(404, "Event not found")
         day, answers, at_door = parse_day(change.get("day")), None, None
+        if day and change["going"] and event.recurrence_rules and not event.is_class:
+            # The page can be from before a host changed it.
+            if not find_date(event, day):
+                abort(409, "This date was moved or canceled")
         if event.guest_list and change["going"] and not runs_event(db, event):
             if change.get("guest_list") is not True:
                 abort(409, "This event has a guest list")

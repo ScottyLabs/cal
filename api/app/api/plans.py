@@ -34,7 +34,7 @@ from app.models.plan import (
 )
 from app.services.updates import tell_time
 from app.utils.auth import current_user, me, public
-from app.utils.date import ensure_aware_datetime, parse_day
+from app.utils.date import parse_day, parse_time
 
 plans_bp = Blueprint("plans", __name__)
 
@@ -222,7 +222,7 @@ def choose_time(token: str):
     """Makes it an event at `start`, only for people with the link. Everyone who answered goes, and hears of it."""
     db = g.db
     try:
-        start = ensure_aware_datetime(body().get("start"))
+        start = parse_time(str(body().get("start")))
     except (AttributeError, TypeError, ValueError):
         abort(400, "Invalid start")
     plan = _find(db, token, lock=True)

@@ -9,7 +9,6 @@ from zoneinfo import ZoneInfo
 from sqlalchemy.orm import Session
 
 from app.models.event_occurrence import dates_in_rule
-from app.models.event_page import signup_end
 from app.models.goes_on import copy_of, go_on_as
 from app.models.going import day_of
 from app.models.models import (
@@ -65,19 +64,9 @@ def as_of(event: Event, shown: EventOccurrence) -> dict[str, Any]:
     return {
         **event.as_dict(),
         **{name: getattr(shown, name) for name in OF_ONE_DATE},
-        "signup_closes": signup_end(event, shown.start_datetime),
+        "signup_closes": event.closes_for(shown.start_datetime),
         "recurrence_rule": pattern,
     }
-
-
-def closes_for_first(
-    event: Event, shown: EventOccurrence, closes: datetime
-) -> datetime:
-    """When sign-ups close for the first date, if they close then for this one."""
-    zone = ZoneInfo(event.event_timezone)
-    before = shown.start_datetime.astimezone(zone) - closes.astimezone(zone)
-    first = next(iter(get_rrule_from_db_rule(event.recurrence_rules[0], zone)))
-    return first - before
 
 
 def take_change(db: Session, event: Event, usual: datetime) -> dict[str, str]:
@@ -261,7 +250,6 @@ def split(db: Session, event: Event, shown: EventOccurrence) -> Event:
         "end_datetime": start + (event.end_datetime - event.start_datetime),
     }
     if not earlier:
-        event.signup_closes = signup_end(event, start)
         for name, value in from_here.items():
             setattr(event, name, value)
         rule.start_datetime = start
@@ -299,9 +287,12 @@ def find_later(
         now = datetime.now(timezone.utc)
         return next((pair for pair in dates if pair[1].over_at > now), None)
 
-    def away(pair: tuple[Event, EventOccurrence]) -> int:
-        event, shown = pair
-        return abs((day_of(shown.start_datetime, event.event_timezone) - day).days)
+    def away(event: Event, start: datetime) -> int:
+        return abs((day_of(start, event.event_timezone) - day).days)
 
-    nearest = min(dates, key=away, default=None)
-    return nearest if nearest and away(nearest) < 7 else None
+    far = [
+        min(away(event, at) for at in (shown.start_datetime, shown.moved_from) if at)
+        for event, shown in dates
+    ]
+    nearest = min(far, default=7)
+    return dates[far.index(nearest)] if nearest < 7 else None
