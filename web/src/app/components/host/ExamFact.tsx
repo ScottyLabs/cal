@@ -24,12 +24,7 @@ export default function ExamFact({ size, exams, week, chosen, finals }: Props) {
   if (shown.length === 0 && !finals) return null;
   return (
     <LabeledFact size={size} label={EXAM}>
-      {shown.length === 0 && (
-        <>
-          <p className="text-muted">Not scheduled yet</p>
-          <p className="text-faint">Finals are {finals}</p>
-        </>
-      )}
+      {shown.length === 0 && <p className="text-muted">{finals}, not scheduled yet</p>}
       {shown.map((exam) => (
         <div key={`${exam.start} ${exam.sections.join()}`}>
           {own.length === 0 && exam.sections.length > 0 && (

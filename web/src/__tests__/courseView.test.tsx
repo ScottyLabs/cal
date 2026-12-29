@@ -459,7 +459,7 @@ it("says when finals are until the exam is scheduled", async () => {
   show();
   await title();
   await waitFor(() =>
-    expect(examFact()).toHaveTextContent("Final examNot scheduled yetFinals are May 6 - 10"),
+    expect(examFact()).toHaveTextContent("Final examMay 6 - 10, not scheduled yet"),
   );
 });
 

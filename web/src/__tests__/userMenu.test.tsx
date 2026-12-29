@@ -76,6 +76,7 @@ it("only sends a message of 1 to 2000 characters", async () => {
 });
 
 it("keeps the message after a failure, then says that it is sent and closes", async () => {
+  window.history.replaceState(null, "", "/?open=15-122");
   const { send, write } = await openFeedback();
   write("Room is wrong");
 
@@ -88,7 +89,8 @@ it("keeps the message after a failure, then says that it is sent and closes", as
   post.mockResolvedValueOnce({ data: {} });
   fireEvent.click(send);
   expect(await screen.findByText("Feedback sent")).toBeInTheDocument();
-  expect(post.mock.lastCall![1]).toEqual({ message: "Room is wrong", page: "/" });
+  expect(post.mock.lastCall![1]).toEqual({ message: "Room is wrong", page: "/?open=15-122" });
+  window.history.replaceState(null, "", "/");
   await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
 });
 
