@@ -1,12 +1,11 @@
-// `deno run -A scripts/draw-ground.ts`: draws the streets, lawns and paths around the buildings of campusMap.ts from OpenStreetMap, and writes them to campusGround.ts. Run it again when campus changes.
+// `deno run -A scripts/draw-campus.ts`: draws the buildings from CMU Maps (campusMap.ts), and the streets, lawns and paths around them from OpenStreetMap (campusGround.ts). Run it again when campus changes. Without a change there, it writes the same files.
 import { join } from "node:path";
-import { MAP } from "../web/src/app/utils/campusMap.ts";
 
 type Point = [number, number];
 type Box = [left: number, top: number, right: number, bottom: number];
 type Way = { tags: Record<string, string>; geometry: { lat: number; lon: number }[] };
 
-const OUT = join(import.meta.dirname!, "../web/src/app/utils/campusGround.ts");
+const OUT = join(import.meta.dirname!, "../web/src/app/utils");
 const AREA = "40.4365,-79.9550,40.4520,-79.9310";
 /** In units of the drawing: what a wide window shows around campus. */
 const WIDE: Box = [-420, -200, 1030, 780];
@@ -17,19 +16,13 @@ const ROUGH = 1;
 /** Areas that cover less are left out. */
 const SMALL = 200;
 
-/** Buildings whose outline is the same there, to lay one drawing over the other. */
-const SAME = {
-  DH: "Doherty Hall",
-  CUC: "Cohon University Center",
-  PCA: "Purnell Center for the Arts",
-  CYH: "Cyert Hall",
-  CIC: "Collaborative Innovation Center",
-  HL: "Hunt Library",
-  MM: "Margaret Morrison Carnegie Hall",
-  NSH: "Newell-Simon Hall",
-  AH: "Alumni House",
-  WH: "Warner Hall",
-};
+/** What people call campus. The others that CMU Maps has are further away, or houses beside it. */
+const BUILDINGS =
+  "AH AN BH BR CFA CIC CUC CYH DH DON EDS FM GHC GQ1 GQ2 GQ3 GQ4 GQ5 GQ6 HBH HH HL HOA MM MOE MOR NSH PC PCA PH POS REH RES SC SCO SH TCS TEP WEH WH WWG".split(
+    " ",
+  );
+/** All of these, with room at the top for the time on the hallway screen. */
+const BOX = "-10 -125 635 760";
 /** In meters. */
 const ROADS: Record<string, number> = {
   trunk: 12,
@@ -45,54 +38,24 @@ const PATHS = ["footway", "path", "pedestrian"];
 
 const query = `[out:json][timeout:60];(${["highway", "leisure", "landuse", "natural"]
   .map((key) => `way["${key}"](${AREA});`)
-  .join("")}way["building"]["name"](${AREA}););out geom;`;
+  .join("")});out geom;`;
 const response = await fetch("https://overpass-api.de/api/interpreter", {
   method: "POST",
-  headers: { "User-Agent": "draw-ground/1.0" },
+  headers: { "User-Agent": "draw-campus/1.0" },
   body: new URLSearchParams({ data: query }),
 });
 if (!response.ok) throw new Error(`OpenStreetMap answered ${response.status}`);
 const ways: Way[] = ((await response.json()) as { elements: Way[] }).elements;
 
-function middle(points: Point[]): Point {
-  const [xs, ys] = [points.map(([x]) => x), points.map(([, y]) => y)];
-  return [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2];
-}
-
-/** The line through these, as [slope, start]. */
-function fit(from: number[], to: number[]) {
-  const mean = (all: number[]) => all.reduce((a, b) => a + b) / all.length;
-  const [a, b] = [mean(from), mean(to)];
-  const slope =
-    from.reduce((sum, x, i) => sum + (x - a) * (to[i]! - b), 0) /
-    from.reduce((sum, x) => sum + (x - a) ** 2, 0);
-  return [slope, b - slope * a] as const;
-}
-
-const pairs = Object.entries(SAME).map(([code, name]) => {
-  const way = ways.find(({ tags }) => tags.building && tags.name === name);
-  if (!way) throw new Error(`OpenStreetMap has no building named ${name}`);
-  const ours = [...MAP[code]!.matchAll(/(-?[\d.]+) (-?[\d.]+)/g)].map(([, x, y]): Point => [
-    Number(x),
-    Number(y),
-  ]);
-  const theirs = way.geometry.map(({ lon, lat }): Point => [lon, lat]);
-  return [middle(theirs), middle(ours)] as const;
-});
-const [toX, x0] = fit(
-  pairs.map(([[lon]]) => lon),
-  pairs.map(([, [x]]) => x),
-);
-const [toY, y0] = fit(
-  pairs.map(([[, lat]]) => lat),
-  pairs.map(([, [, y]]) => y),
-);
-const off = Math.max(
-  ...pairs.map(([[lon, lat], [x, y]]) => Math.hypot(toX * lon + x0 - x, toY * lat + y0 - y)),
-);
-if (off > 4) throw new Error(`The drawings do not fit: ${off.toFixed(1)} units apart`);
+/** Where the drawing begins, and how many units of it a degree is. The same everywhere on campus. */
+const [NORTH, WEST] = [40.4468, -79.9475];
+const DEGREE = 100_000;
+const place = ({ lat, lon }: { lat: number; lon: number }): Point => [
+  (lon - WEST) * DEGREE * Math.cos((40.443 * Math.PI) / 180),
+  (NORTH - lat) * DEGREE,
+];
 /** Units of the drawing in a meter. */
-const METER = -toY / 111_132;
+const METER = DEGREE / 111_132;
 
 const isIn =
   ([left, top, right, bottom]: Box) =>
@@ -140,13 +103,7 @@ function cut(points: Point[], isArea: boolean, box: Box): Point[] {
 function draw(all: Way[], isArea: boolean, box = WIDE) {
   return (
     all
-      .map(({ geometry }) =>
-        cut(
-          geometry.map(({ lon, lat }): Point => [toX * lon + x0, toY * lat + y0]),
-          isArea,
-          box,
-        ),
-      )
+      .map(({ geometry }) => cut(geometry.map(place), isArea, box))
       .filter((points) => (isArea ? Math.abs(sizeOf(points)) > SMALL : points.length > 1))
       // Two that go around different ways would leave a hole where they overlap.
       .map((points) => (isArea && sizeOf(points) < 0 ? points.toReversed() : points))
@@ -192,11 +149,41 @@ const paths = draw(
   CAMPUS,
 );
 
-const text = `/** What is around the buildings of campusMap.ts, in the same units: made by scripts/draw-ground.ts from OpenStreetMap (openstreetmap.org/copyright). */
+const text = `/** What is around the buildings of campusMap.ts, in the same units: made by scripts/draw-campus.ts from OpenStreetMap (openstreetmap.org/copyright). */
 export const LAWNS = ${JSON.stringify(areas(LAWNS))};
 export const FIELDS = ${JSON.stringify(areas(FIELDS))};
 export const PATHS = ${JSON.stringify(paths)};
 export const ROADS = ${JSON.stringify(roads)};
 `;
-await Deno.writeTextFile(OUT, text);
-console.log(`Written, ${(text.length / 1000).toFixed(0)} kB, at most ${off.toFixed(1)} units off`);
+await Deno.writeTextFile(join(OUT, "campusGround.ts"), text);
+
+type Building = { shape: { latitude: number; longitude: number }[][] };
+const outlines = await fetch("https://api.cmumaps.com/buildings");
+if (!outlines.ok) throw new Error(`CMU Maps answered ${outlines.status}`);
+const buildings = (await outlines.json()) as Record<string, Building>;
+const round = (value: number) => Math.round(value * 10) / 10;
+const shapes = BUILDINGS.map((code) => {
+  const shape = buildings[code]?.shape;
+  if (!shape?.length) throw new Error(`CMU Maps has no outline of ${code}`);
+  const parts = shape.map((part) => {
+    // The last point is the first one again.
+    const points = part.slice(0, -1).map(({ latitude, longitude }) => {
+      const [x, y] = place({ lat: latitude, lon: longitude });
+      return `${round(x)} ${round(y)}`;
+    });
+    return `M${points.join("L")}Z`;
+  });
+  return `  ${code}: "${parts.join("")}",\n`;
+});
+await Deno.writeTextFile(
+  join(OUT, "campusMap.ts"),
+  `/** The buildings of campus from above, by the codes of buildings.ts, as SVG paths: made by scripts/draw-campus.ts from the outlines in https://api.cmumaps.com/buildings, north up. */
+export const MAP_BOX = "${BOX}";
+export const MAP: Record<string, string> = {
+${shapes.join("")}};
+`,
+);
+const others = Object.keys(buildings).filter(
+  (code) => buildings[code]!.shape?.length && !BUILDINGS.includes(code),
+);
+console.log(`Drawn. CMU Maps also has ${others.join(", ")}.`);

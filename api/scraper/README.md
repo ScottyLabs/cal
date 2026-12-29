@@ -53,6 +53,19 @@ uv run python -m scraper classes              # change it
 
 To add a source, write a file with `read` and `save` and add it to `JOBS`. One with an iCal feed only needs a line in `CALENDARS`. Look at its robots.txt first.
 
+## Everything can be made again
+
+Nobody edits imported data. What is wrong with it is fixed by a rule in a `read` or `save`, or in how it is shown, and never by a script that runs once or a migration that repairs rows. Code that changes is applied to everything by itself, at the next run of each source.
+
+On 29 December 2026 an empty database was filled by nothing but these jobs and compared with production, row by row: clubs, groups, events, classes with their patterns and days off, courses, dates and places were the same. What an empty database would not have:
+
+- **What is over.** Sites take it down, and the Schedule of Classes puts the next spring in the place of the last one. Classes of past semesters, courses that were only offered then and past events stay as they were read at the time.
+- **Rooms of classes**, see below. They need the session of a person.
+- **Walks and doors**, at first: a run asks for ten minutes, so all of them take some weeks. CMU Maps can name another door of a building the next time.
+- **What people made here:** accounts, events, sign-ups, and what a manager changed on a page.
+
+Typed in by hand are only the places to look at (`HOSTS`, `CALENDARS`, `SITES`), names that sites spell in several ways, outdoor places that CMU Maps does not have, and `TYPED_IN` in `semester.py`, which is empty. The drawing of campus in the web app is made by `scripts/draw-campus.ts`.
+
 ## When classes meet
 
 `class-days` reads what each campus posts, and `calendars()` in `semester.py` has it for all who need it:

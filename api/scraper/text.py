@@ -18,6 +18,7 @@ _NO_EVENT = re.compile(
     r"^HOLD\b|\b(roster|fees?|dues|payments?|team registration|deadline|merch|template)\b",
     re.IGNORECASE,
 )
+_NOTED = re.compile(r"^CONFIRMED\b[\s:-]*(?=\w)", re.IGNORECASE)
 # These can also be the name of an evening, but not when they go on for days.
 _NO_EVENT_FOR_DAYS = re.compile(
     r"\b(registration|sale|(pre-?)?orders?|t-?shirts?)\b", re.IGNORECASE
@@ -48,6 +49,11 @@ def is_event(title: str, start: datetime, end: datetime) -> bool:
     return not _NO_EVENT.search(title) and not (
         end - start >= timedelta(days=1) and _NO_EVENT_FOR_DAYS.search(title)
     )
+
+
+def tidy_title(title: str) -> str:
+    """Without what some offices note for themselves: "CONFIRMED MCC Workshop"."""
+    return _NOTED.sub("", title.strip())
 
 
 def tidy_place(place: str) -> str:

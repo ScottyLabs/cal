@@ -209,6 +209,15 @@ def test_a_sale_that_is_on_goes_once_it_is_known_to_be_none(db, run, stored, go)
     assert db.query(Cancellation).count() == 0
 
 
+def test_what_would_not_be_let_in_today_goes_also_when_it_is_over(db, run, stored):
+    run(listing(1, "Workshop", days=-1), listing(2, "Show", days=-1))
+    stored(1).title = "HOLD for Workshop"
+    db.commit()
+    for made in (0, 1):
+        run(made=made)
+    assert [event.title for event in db.query(Event)] == ["Show"]
+
+
 def test_dates_of_a_series_move_one_by_one(db, run, stored, go, goes_to):
     run(listing(1, days=7), listing(2, days=14), listing(3, days=21))
     ids = [go(stored(n)) for n in (1, 2, 3)]

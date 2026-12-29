@@ -179,7 +179,7 @@ def save(db: Session, run: AgentRun, sections: list[Section]) -> None:
 
 
 def save_courses(db: Session, sections: list[Section]) -> dict[str, int]:
-    """{course number: org id}. A course with a new title keeps its org, and so its followers."""
+    """{course number: org id}. A course with a new title keeps its org, and so its followers. One that is not offered any more loses the semester, and stays for those before."""
     names, semesters = {}, defaultdict(set)
     # Also empty, so that a section leaves it once its time is known.
     untimed = defaultdict(lambda: defaultdict(dict))
@@ -193,12 +193,24 @@ def save_courses(db: Session, sections: list[Section]) -> dict[str, int]:
 
     courses = {
         course.course_number: course
-        for course in db.scalars(
-            select(Course)
-            .options(joinedload(Course.org))
-            .where(Course.course_number.in_(names))
-        )
+        for course in db.scalars(select(Course).options(joinedload(Course.org)))
     }
+    for semester in {section.semester for section in sections}:
+        gone = [
+            course
+            for number, course in courses.items()
+            if semester in (course.semesters or ())
+            and semester not in semesters[number]
+        ]
+        if len(gone) > max(25, len(names) // 5):
+            log.warning(
+                "%s courses are missing from %s, so all stay", len(gone), semester
+            )
+            continue
+        for course in gone:
+            course.semesters = [s for s in course.semesters or () if s != semester]
+            left = {k: v for k, v in (course.untimed or {}).items() if k != semester}
+            course.untimed = left or None
     orgs = {
         org.unique_name: org
         for org in db.scalars(select(Organization).where(Organization.type == "COURSE"))

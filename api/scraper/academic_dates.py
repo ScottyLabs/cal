@@ -83,8 +83,10 @@ def short_name(title: str) -> str:
 
 
 def save(db: Session, run: AgentRun, dates: list[dict]) -> None:
-    """What is over is no longer in the feed, and stays."""
-    first = min(row["day"] for row in dates)
-    db.execute(delete(AcademicDate).where(AcademicDate.day >= first))
+    """What is over is no longer in the feed, and stays. So does what is after its last date: it ends about half a year ahead, not always on the same day, and some of its servers are a week behind."""
+    days = [row["day"] for row in dates]
+    db.execute(
+        delete(AcademicDate).where(AcademicDate.day.between(min(days), max(days)))
+    )
     db.add_all(AcademicDate(**row) for row in dates)
     db.flush()

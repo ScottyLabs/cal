@@ -79,3 +79,7 @@ def test_what_is_over_stays_and_the_rest_follows_the_feed(db, agent_run, feed, c
         for row in rows
         if row["day"] >= date(2027, 2, 1) and row["name"] != "Voucher deadline"
     ]
+    # The feed ends about half a year ahead, on some of its servers a week earlier.
+    before = db.query(AcademicDate).count()
+    last = max(row["day"] for row in later)
+    assert save([row for row in later if row["day"] < last]) == before
