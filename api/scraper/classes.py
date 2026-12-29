@@ -208,7 +208,7 @@ def save_courses(db: Session, sections: list[Section]) -> dict[str, int]:
             )
             continue
         for course in gone:
-            course.semesters = [s for s in course.semesters if s != semester]
+            course.semesters = [s for s in course.semesters or () if s != semester]
             left = {k: v for k, v in (course.untimed or {}).items() if k != semester}
             course.untimed = left or None
     orgs = {
