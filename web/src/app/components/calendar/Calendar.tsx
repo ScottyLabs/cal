@@ -19,6 +19,7 @@ import {
   endOf,
   overAt,
   isHeldBy,
+  isSkipped,
   isVisible,
   keyOf,
   type Session,
@@ -126,7 +127,7 @@ export default function Calendar() {
     const classes = sessions.filter(({ kind, going }) => kind === "class" && going);
     const campuses = new Set(classes.map(({ campus }) => campus));
     const view = { followed, host, campuses, selected };
-    return sessions.filter((session) => isVisible(session, view));
+    return sessions.filter((session) => isVisible(session, view) || isSkipped(session, sessions));
   }, [sessions, followed, host, selected]);
   const openKind = open?.kind;
   const shown = useMemo(() => {

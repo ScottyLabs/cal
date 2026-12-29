@@ -1,5 +1,13 @@
 import { dayKey, minutesOn } from "../../utils/days";
-import { overAt, isFollowed, overlapOf, saidYes, type Session, startOf } from "../../utils/session";
+import {
+  isFollowed,
+  isSkipped,
+  overAt,
+  overlapOf,
+  saidYes,
+  type Session,
+  startOf,
+} from "../../utils/session";
 import { type Walk, type Walks, walkTo } from "../../utils/walk";
 import { type Free, freeOn } from "./free";
 import { allDayOn, during, foldHelp, isOpenHelp, type Item } from "./placement";
@@ -25,6 +33,7 @@ export function agendaOf(sessions: Session[], day: Date, { now, followed, walks 
   const isHere = (session: Session) =>
     saidYes(session) ||
     ["event", "own"].includes(session.kind) ||
+    isSkipped(session, sessions) ||
     (session.kind === "help" && isFollowed(session, followed));
   const there = during(sessions, day)
     .filter((session) => isHere(session) && (!isToday || overAt(session) > now))

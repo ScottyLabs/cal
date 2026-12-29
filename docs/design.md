@@ -30,6 +30,7 @@ The same four everywhere: the week, the day, a course page, the phone.
 
 - **Go** fills an outline in. That is the one moment that gets an animation of its own. When setup is finished, the whole week fills in the same way, once, in the order of its days, beside "Welcome to CMU Cal".
 - Selected is the full color. What does not matter right now fades, it does not disappear.
+- Whatever one tap takes off the calendar has a way back. A class or meeting that is skipped once stays, outlined, and a message says "Skipped Thu, Jan 28" with "Undo". What leaves it altogether has the "Undo" too.
 - Red is now, a clash, what changed for someone, what went wrong, and what cannot be undone. Nothing else is. A clash also says so in words: "Overlaps 15-122 Lec 2". Of two things in your own week only the later one says it. So does a walk that there is no time for: "12 min walk to TEP, 10 min break". A walk with enough time is never red.
 
 ## Type

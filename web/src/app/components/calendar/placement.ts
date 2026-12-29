@@ -7,6 +7,7 @@ import {
   hasHours,
   isLecture,
   keyOf,
+  ownFirst,
   type Session,
   startOf,
 } from "../../utils/session";
@@ -179,7 +180,7 @@ export function layoutDay(sessions: Session[], day: Date, { most, host, selected
     .sort((a, b) => a.start - b.start);
 
   const items = groupBy(
-    today.filter((session) => !isBracket(session)),
+    ownFirst(today.filter((session) => !isBracket(session))),
     foldKey,
   ).map((same) => toItem(same, day));
   const blocks = runsOf(items).flatMap((run) => {

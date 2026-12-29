@@ -77,6 +77,11 @@ describe("the blocks of a day", () => {
     ]);
   });
 
+  test("open my own section among several, also when I skip it", () => {
+    const { blocks } = layout([section("A", 10), section("B", 10, { every: true })]);
+    expect(blocks.map((b) => b.sessions.map((s) => s.section))).toEqual([["B", "A"]]);
+  });
+
   test("take the room that is free beside them", () => {
     const { blocks } = layout([session(9, 10), session(12, 13), session(12, 14)]);
     expect(blocks.map((b) => b.width)).toEqual([1, 0.5, 0.5]);

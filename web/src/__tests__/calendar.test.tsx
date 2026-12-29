@@ -190,7 +190,7 @@ it("lists today in order of time, with what is next, free time, and all of campu
   expect(lines(await panel().findByRole("list"))).toEqual([
     "15-122 B in 1 hr",
     "Free 10 - 11 AM",
-    "15-122Recitation B",
+    "15-122Recitation BGoing",
     "KCapture the FlagCUCKGBOverlaps 15-122 BGo",
     "Free 12 - 11 PM",
     "15-122Office hoursCUC",
@@ -219,6 +219,22 @@ it("goes to something from the list, which fills it in and splits the free time"
   expect(await panel().findByRole("link", { name: "Free 12 - 6 PM" })).toBeInTheDocument();
   expect(panel().getByRole("button", { name: /^Going to Board Games/ })).toHaveFocus();
   expect(saveGoing).toHaveBeenLastCalledWith(1, [{ event_id: 6, day: "2027-02-02", going: true }]);
+});
+
+it("keeps a class that I skip once, with two ways back", async () => {
+  answer(section(1, "B", at(11), true), section(2, "C", at(11)));
+  show();
+  await block(/^15-122 Recitation B, .*, going$/);
+  fireEvent.click(await panel().findByRole("button", { name: /^Going to 15-122 B/ }));
+  answer({ ...section(1, "B", at(11)), every: true }, section(2, "C", at(11)));
+  expect(await block(/^15-122 Recitation B, Tue, Feb 2, 11 AM - 12 PM$/)).toHaveClass("is-open");
+  expect(await panel().findByRole("button", { name: /^Go to 15-122 B/ })).toBeInTheDocument();
+
+  expect(screen.getByText("Skipped Tue, Feb 2")).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+  await waitFor(() =>
+    expect(saveGoing).toHaveBeenLastCalledWith(1, [{ event_id: 1, day: "2027-02-02", going: true }]),
+  );
 });
 
 it("shows what is canceled, and leaves its time free", async () => {

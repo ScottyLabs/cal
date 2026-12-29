@@ -84,10 +84,8 @@ export default function SessionBlock({ sessions, style, height }: Props & { heig
   const sectionName = useSectionName();
   const [own] = sessions;
   // Their own class is called as it is written on it: "Lecture 1".
-  const asWritten =
-    sessions.length === 1 && own!.kind === "class" && own!.going
-      ? `${courseNumber(own!)} ${sectionName(own!)}`
-      : undefined;
+  const isOwnClass = sessions.length === 1 && own!.kind === "class" && (own!.going || own!.every);
+  const asWritten = isOwnClass ? `${courseNumber(own!)} ${sectionName(own!)}` : undefined;
   const { session, start, end, look, canceled, dimmed, past, color, link } = useDrawn(
     sessions,
     asWritten,
@@ -105,7 +103,7 @@ export default function SessionBlock({ sessions, style, height }: Props & { heig
   if (kind === "help") {
     name = courseNumber(session);
     note = helpName(sessions);
-  } else if (kind === "class" && going) {
+  } else if (isOwnClass) {
     name = courseNumber(session);
     note = sectionName(session);
     shortNote = session.section!;

@@ -17,6 +17,7 @@ import { useKeys, useUnder } from "~/app/data/useData";
 import { joined, weeksFor, weeksOf, type Whose, within } from "~/app/data/weeks";
 import { type AcademicDate, datesFor } from "~/app/utils/academicDates";
 import { saveGoing, syncGoogle } from "~/app/utils/api/calendar";
+import { formatDay } from "~/app/utils/calendarUtils";
 import { ApiError } from "~/app/utils/api/api";
 import { campusNow } from "~/app/utils/clock";
 import { dayKey, fromKey } from "~/app/utils/days";
@@ -27,6 +28,7 @@ import {
   type Session,
   withChange,
   startOf,
+  titleOf,
 } from "~/app/utils/session";
 import { openOf } from "~/app/utils/open";
 import { rememberGo } from "~/app/utils/wanted";
@@ -103,6 +105,15 @@ const apply = (sessions: Session[], steps: Step[]) =>
     const withIt = isThere || !step.going ? all : all.concat(step.session);
     return withChange(withIt, step.session, toChange(step), step.isFull);
   }, sessions);
+
+/** What one tap took off the calendar, to say so with a way back. Of a guest list the event says it, because a spot can be lost. */
+function takenOff(steps: Step[]) {
+  const [step] = steps;
+  if (!step?.session.every || steps.some(({ going }) => going) || isSignUp(step.session)) return;
+  return step.every
+    ? `Removed ${titleOf(step.session)}`
+    : `Skipped ${formatDay(startOf(step.session))}`;
+}
 
 /** What the API says no to for a reason that trying again does not change. */
 function reasonOf(error: unknown) {
@@ -214,6 +225,11 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
         ({ session, going, guest_list }) => going && isSignUp(session) && !guest_list,
       );
       if (signUp) return show(openOf(signUp.session));
+      const message = takenOff(steps);
+      if (message) {
+        const back = steps.map((step) => ({ ...step, going: true }));
+        toast({ message, action: { label: "Undo", onClick: () => void go(...back) } });
+      }
       const isNewSection = steps.some(({ session, every }) => every && session.kind === "class");
       try {
         await propose<Session[]>(
