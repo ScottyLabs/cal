@@ -99,7 +99,8 @@ def test_a_connection_that_ended_by_itself_is_reported_until_it_is_settled(
     headers = bearer(**ALICE)
 
     def status(who=headers):
-        return client.get("/api/google/calendar/status", headers=who).get_json()
+        found = client.get("/api/google/calendar/status", headers=who).get_json()
+        return {name: found[name] for name in ("authorized", "expired")}
 
     assert status() == {"authorized": False, "expired": False}
     _connect(client, headers)
@@ -251,3 +252,16 @@ def test_signing_out_takes_the_access_from_the_browser(client, world, bearer, go
     assert not _authorized(client, headers)
     # It stays connected on their other devices.
     assert google.grant_alive
+
+
+def test_the_calendars_that_are_shown_go_with_the_account(client, bearer, world):
+    def shown(who):
+        path = "/api/google/calendar/status"
+        return client.get(path, headers=bearer(**who)).get_json()["shown"]
+
+    path = "/api/google/calendars/shown"
+    chosen = {"ids": ["work@group.calendar.google.com"]}
+    assert client.put(path, json=chosen, headers=bearer(**ALICE)).status_code == 204
+    assert (shown(ALICE), shown(BOB)) == (chosen["ids"], None)
+    client.delete("/api/google/unauthorize", headers=bearer(**ALICE))
+    assert shown(ALICE) is None

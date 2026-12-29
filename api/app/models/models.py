@@ -271,6 +271,10 @@ class User(Base):
     fname: Mapped[Optional[str]] = mapped_column(Text)
     lname: Mapped[Optional[str]] = mapped_column(Text)
     calendar_id: Mapped[Optional[str]] = mapped_column(Text)
+    # The ids of the calendars in Google whose events they want to see here. Without a choice that is the primary one.
+    google_shown: Mapped[Optional[list[str]]] = mapped_column(
+        JSONB(none_as_null=True), deferred=True
+    )
     # Set while their Google calendar is written, see begin_sync().
     syncing_since: Mapped[Optional[datetime.datetime]] = mapped_column(
         DateTime(True), deferred=True

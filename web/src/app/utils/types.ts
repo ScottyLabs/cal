@@ -345,7 +345,12 @@ export interface GCalEvent {
 }
 
 /** `expired`: the connection ended without the person disconnecting. */
-export type AuthStatus = { authorized: boolean; expired: boolean };
+export type AuthStatus = {
+  authorized: boolean;
+  expired: boolean;
+  /** The calendars that the person chose to see here, on any device. */
+  shown?: string[] | null;
+};
 
 // Generic type for your jsonify response
 export type CoursesClubsResponse = {

@@ -14,6 +14,7 @@ import { useData, useKeys } from "~/app/data/useData";
 import { daysOver, inRuns, within } from "~/app/data/weeks";
 import {
   checkGoogleAuthStatus,
+  chooseGoogleCalendars,
   fetchGoogleEvents,
   listGoogleCalendars,
   unauthorizeGoogle,
@@ -99,15 +100,17 @@ function shownOf(calendars: CalendarFields[], chosen: string[] | null) {
 export function GoogleProvider({ children }: { children: ReactNode }) {
   const { isSignedIn, user } = useAuth();
   const slot = `googleCalendars:${user?.sub ?? ""}`;
-  const [chosen, setChosen] = useState(
-    () => JSON.parse(inBrowser.get(slot) ?? "null") as string[] | null,
-  );
   const {
     data: status,
     error: noStatus,
     retry: askStatus,
   } = useData(isSignedIn ? STATUS : "", checkGoogleAuthStatus, AS_GOOGLE);
   const isConnected = !!status?.authorized;
+  // It was only kept in the browser once.
+  const chosen = useMemo(
+    () => status?.shown ?? (JSON.parse(inBrowser.get(slot) ?? "null") as string[] | null),
+    [status, slot],
+  );
   const {
     data: calendars,
     error: noCalendars,
@@ -148,8 +151,14 @@ export function GoogleProvider({ children }: { children: ReactNode }) {
   if (noStatus || noCalendars) connection = "failed";
 
   const choose = (ids: string[]) => {
-    inBrowser.set(slot, JSON.stringify(ids));
-    setChosen(ids);
+    void propose<AuthStatus>(
+      STATUS,
+      (now) => ({ ...now, shown: ids }),
+      async () => {
+        await chooseGoogleCalendars(ids);
+        inBrowser.remove(slot);
+      },
+    ).catch((error) => console.error("Failed to save which calendars are shown", error));
   };
 
   return (
@@ -171,10 +180,9 @@ export function GoogleProvider({ children }: { children: ReactNode }) {
           if (problem) askEvents();
         },
         disconnect: async () => {
-          const off = () => ({ authorized: false, expired: false });
+          const off = () => ({ authorized: false, expired: false, shown: null });
           await propose<AuthStatus>(STATUS, off, unauthorizeGoogle, [GOOGLE]);
           inBrowser.remove(slot);
-          setChosen(null);
         },
       }}
     >

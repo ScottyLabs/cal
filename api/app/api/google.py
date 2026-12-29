@@ -74,6 +74,9 @@ def authorize():
 def unauthorize_google():
     try:
         revoke_user_google_credentials()
+        # The next account has other calendars.
+        me().google_shown = None
+        g.db.commit()
         return jsonify({"message": "Google account unauthorized"}), 200
     except Exception:
         log.exception("unauthorize_google failed")
@@ -118,8 +121,23 @@ def oauth2callback():
 
 @google_bp.get("/google/calendar/status")
 def calendar_status():
+    """`shown`: the ids of the calendars that the person chose to see here, on any device. Null without a choice."""
     authorized = fetch_user_credentials() is not None
-    return jsonify({"authorized": authorized, "expired": google_connection_expired()})
+    return jsonify(
+        {
+            "authorized": authorized,
+            "expired": google_connection_expired(),
+            "shown": me().google_shown,
+        }
+    )
+
+
+@google_bp.put("/google/calendars/shown")
+def choose_calendars():
+    """{"ids": [...]}"""
+    me().google_shown = short_list(body(), "ids", str, MAX_CALENDARS)
+    g.db.commit()
+    return "", 204
 
 
 @google_bp.post("/google/sync")
