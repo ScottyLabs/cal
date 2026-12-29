@@ -1,4 +1,3 @@
-import re
 from datetime import date, datetime, time, timezone
 
 from flask import Blueprint, abort, g, jsonify, request
@@ -39,6 +38,7 @@ from app.services.event_emails import confirm
 from app.services.updates import forget, load_lines, tell_line
 from app.utils.auth import can_open, holds, listed_for, me, public, runs_event
 from app.utils.date import DEFAULT_TZ, parse_day
+from app.utils.text import course_in
 
 calendar_bp = Blueprint("calendar_bp", __name__)
 
@@ -48,8 +48,6 @@ MAX_CHANGES = 100
 
 # More than are shown, because some can overlap with the person's own Google Calendar.
 MOST_SUGGESTED = 6
-
-COURSE_NUMBER = re.compile(r"\b(\d\d)-?(\d{3})\b")
 
 
 def _range() -> tuple[datetime, datetime]:
@@ -192,9 +190,9 @@ def _sessions(
         elif host.type == "COURSE":
             session["kind"] = "help"
             session["course_id"] = host.id
-        elif host.type == "DEPARTMENT" and (named := COURSE_NUMBER.search(date_.title)):
+        elif host.type == "DEPARTMENT" and (number := course_in(date_.title)):
             # Tutoring comes from an academic center, for one course.
-            course_id = courses.get("-".join(named.groups()))
+            course_id = courses.get(number)
             if not (course_id or session["going"] or session["waiting"]):
                 continue
             session["kind"] = "help"
@@ -204,6 +202,7 @@ def _sessions(
             session["topics"] = event.topics or []
             session["place_in_text"] = event.place_in_text
             session["is_personal"] = host.type == "PERSON"
+            session["about_course"] = courses.get(course_in(date_.title) or "")
         sessions.append(session)
     return sessions
 

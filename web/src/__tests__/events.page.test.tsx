@@ -210,6 +210,7 @@ it("has the office hours of the person's courses above the posters, one line for
     // Of a course that is only open beside the list.
     help(at("2027-02-02", "18:00"), { course_id: 5, host_id: 5, host: "21-127 Concepts" }),
     session("Lunch", at("2027-02-02", "11:00")),
+    session("Review", at("2027-02-02", "19:00"), 1, { about_course: 1 }),
   ];
   open();
   await waitFor(() =>
@@ -218,13 +219,20 @@ it("has the office hours of the person's courses above the posters, one line for
         "Today, February 2",
         "15-122Office hours, 12 - 2 PM, 1 more",
         "Lunch, Tue, Feb 2, 11 AM - 12 PM, KGB",
+        "Review, Tue, Feb 2, 7 - 8 PM, KGB",
       ],
     ]),
   );
   fireEvent.click(screen.getByRole("button", { name: "Your courses" }));
   await waitFor(() =>
     expect(list()).toEqual([
-      ["Today, February 2", "15-122Office hours, 12 - 2 PM", "15-122Office hours, 5 - 7 PM"],
+      [
+        "Today, February 2",
+        "15-122Office hours, 12 - 2 PM",
+        "15-122Office hours, 5 - 7 PM",
+        // Someone else holds it for that course.
+        "Review, Tue, Feb 2, 7 - 8 PM, KGB",
+      ],
     ]),
   );
 });

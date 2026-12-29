@@ -143,6 +143,8 @@ export interface Series {
   usual_days: { day: Weekday; time: string | null }[];
   /** The other host, if two hold it together. */
   cohost?: SecondHost | null;
+  /** Of what others hold for a course. */
+  host?: EventHost;
   /** Who comes to the next date, for the people who host it. */
   people?: { going: number; waiting: number; spots: number | null; is_listed: boolean };
 }
@@ -177,6 +179,8 @@ export interface OrgSummary extends HostStanding {
   upcoming: Series[];
   /** Only filled when nothing is upcoming, or for its own people. */
   past: Series[];
+  /** What clubs and students hold for a course, which its staff has no say in. */
+  others?: Series[];
   /** For its own people. */
   followers: number | null;
 }

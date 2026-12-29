@@ -5,7 +5,7 @@ import { useSessions } from "~/context/CalendarContext";
 import { formatBlockHours } from "../../utils/calendarUtils";
 import { addDays, dayKey } from "../../utils/days";
 import { rhythmOf, startsAt } from "../../utils/meetings";
-import { endOf, hasHours, overlapOf, startOf } from "../../utils/session";
+import { endOf, hasHours, hostNames, overlapOf, startOf } from "../../utils/session";
 import type { OrgSummary, Series } from "../../utils/types";
 import { whereText } from "../../utils/places";
 import CampusTime from "../ui/CampusTime";
@@ -67,7 +67,7 @@ function Span({ org, upcoming }: { org: OrgSummary; upcoming: Series[] }) {
         canGo={!isSignedIn || sessions.includes(session)}
       >
         <span className="block">{[hours, rhythmOf(series)].filter(Boolean).join(", ")}</span>
-        {whereText(session)}
+        {[series.host && hostNames(session), whereText(session)].filter(Boolean).join(", ")}
       </SessionRow>
     );
   });
@@ -76,12 +76,13 @@ function Span({ org, upcoming }: { org: OrgSummary; upcoming: Series[] }) {
 type Props = {
   org: OrgSummary;
   upcoming: Series[];
+  title?: string;
   /** What comes after it, which waits until its rows are as high as they will be. */
   children?: ReactNode;
 };
 
 /** What a course or club holds next, in a panel. */
-export default function ComingUp({ org, upcoming, children }: Props) {
+export default function ComingUp({ org, upcoming, title = "Upcoming events", children }: Props) {
   const [isAll, setIsAll] = useState(false);
   const spans = inSpans(upcoming.slice(0, SHOWN), SPAN);
   const start = spans[0] && nextDay(spans[0][0]!);
@@ -93,7 +94,7 @@ export default function ComingUp({ org, upcoming, children }: Props) {
   if (!start) return children;
   return (
     <>
-      <Part title="Upcoming events" note={<CampusTime />}>
+      <Part title={title} note={<CampusTime />}>
         <ul className="space-y-[3px]">
           {inSpans(upcoming.slice(0, isAll ? undefined : SHOWN), SPAN).map((span) => (
             <Span key={span[0]!.event_id} org={org} upcoming={span} />

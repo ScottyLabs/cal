@@ -64,6 +64,8 @@ export type Session = {
   campus?: string;
   /** The course a help session is for. */
   course_id?: number;
+  /** One of the person's courses, whose number is in the title of what someone else holds. */
+  about_course?: number | null;
 };
 
 const DAY = 24 * 3600_000;

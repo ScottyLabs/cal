@@ -83,7 +83,7 @@ function Span({ org, upcoming, isNext }: SpanProps) {
     );
     return (
       <li key={`${series.event_id}/${series.start_datetime}`} className="min-w-0">
-        <EventPoster session={session} of={org.org_id} />
+        <EventPoster session={session} of={series.host ? undefined : org.org_id} />
         <div className="mt-2 break-words text-13 leading-[18px] text-muted">
           <div
             className={`flex items-center gap-2 ${hasGo || (isFirst && loading) ? "min-h-8 max-md:min-h-10" : ""}`}
@@ -109,17 +109,23 @@ type Props = {
   org: OrgSummary;
   upcoming: Series[];
   /** After the last one is an empty poster, for the next event. */
-  canHost: boolean;
+  canHost?: boolean;
+  title?: string;
 };
 
 /** What a course or club holds next, as posters. */
-export default function HostPosters({ org, upcoming, canHost }: Props) {
+export default function HostPosters({
+  org,
+  upcoming,
+  canHost = false,
+  title = "Upcoming events",
+}: Props) {
   const { start } = useDraft();
   const [isAll, setIsAll] = useState(false);
   const { org_id, name, type } = org;
   if (upcoming.length === 0 && !canHost) return null;
   return (
-    <Part title="Upcoming events" note={upcoming.length > 0 && <CampusTime />}>
+    <Part title={title} note={upcoming.length > 0 && <CampusTime />}>
       <ul className="host-posters">
         {inSpans(upcoming.slice(0, isAll ? undefined : SHOWN), SPAN).map((span, index) => (
           <Span key={span[0]!.event_id} org={org} upcoming={span} isNext={index === 0} />

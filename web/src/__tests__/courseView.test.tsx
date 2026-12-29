@@ -74,6 +74,7 @@ let page: CourseSummary | Error;
 let sessions: Session[];
 /** What the course holds beside its classes. */
 let held: Series[];
+let others: Series[];
 
 beforeEach(() => {
   vi.useFakeTimers({ now: new Date("2027-02-01T15:00:00Z"), toFake: ["Date"] });
@@ -84,6 +85,7 @@ beforeEach(() => {
   page = summary;
   sessions = [];
   held = [];
+  others = [];
   // Remembers what the person goes to, like the API.
   put.mockReset().mockImplementation((_, body) => {
     const { changes = [] } = body as { changes?: Change[] };
@@ -105,7 +107,9 @@ beforeEach(() => {
         return page instanceof Error ? Promise.reject(page) : Promise.resolve({ data: page });
       }
       if (path === "/organizations/3/summary") {
-        return Promise.resolve({ data: clubOf({ org_id: 3, type: "COURSE", upcoming: held }) });
+        return Promise.resolve({
+          data: clubOf({ org_id: 3, type: "COURSE", upcoming: held, others }),
+        });
       }
       if (path === "/calendar") return Promise.resolve({ data: sessions });
       return Promise.reject(new Error(path));
@@ -201,6 +205,20 @@ it("tells the next office hours from the events of a course", async () => {
   expect((put.mock.calls[0]![1] as { changes: unknown }).changes).toEqual([
     { event_id: 2, day: "2027-02-02", going: true },
   ]);
+});
+
+it("has what students and clubs hold for it apart, with who that is", async () => {
+  held = [series("Review", "2027-02-03T21:00:00Z")];
+  others = [
+    {
+      ...series("15-122 study group", "2027-02-04T21:00:00Z"),
+      host: { id: 40, name: "Amy Smith", logo: null, kind: "person", course_number: null },
+    },
+  ];
+  show({ size: "page" });
+  expect(await part("Upcoming events")).not.toHaveTextContent("study group");
+  const theirs = within(await part("From students and clubs"));
+  expect(theirs.getByRole("link", { name: /study group.*Amy Smith/ })).toBeInTheDocument();
 });
 
 it("goes to another section for one week, to a third one, and back, and shows where they go", async () => {

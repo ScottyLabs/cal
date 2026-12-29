@@ -796,3 +796,26 @@ def test_a_series_that_moves_says_so_for_the_next_dates(api, hosted, go):
     marked = [s["moved_from"] is not None for s in found if s["event_id"] == event_id]
     assert marked[:2] == [True, True]
     assert not any(marked[2:])
+
+
+def test_a_course_has_what_others_hold_for_it(db, client, hosted, api, bearer, world):
+    course = Organization(unique_name="15-122 Principles", type="COURSE")
+    db.add(course)
+    db.commit()
+    for title in ("15122 study group", "15-122 study group", "Quiz 15-122", "15-122"):
+        hosted(user=ALICE, title=title)
+    hosted(org_id=world["org1"], title="Review for 15-122")
+    # Only the first one counts, and a room is no course.
+    for title in ("15-213 or 15-122", "Party in 115-1220"):
+        hosted(org_id=world["org1"], title=title)
+
+    def held(user=None):
+        response = api("GET", f"/organizations/{course.id}/summary", user)
+        return [(s["title"], s["host"]["kind"]) for s in response.json["others"]]
+
+    review = ("Review for 15-122", "club")
+    assert held() == [review]
+    mine = held(BOB)
+    assert review in mine
+    # One host has only a few of them.
+    assert [kind for _, kind in mine].count("person") == 3

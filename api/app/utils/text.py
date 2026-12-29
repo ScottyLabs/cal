@@ -92,3 +92,12 @@ _FREE_FOOD = re.compile(
 def has_free_food(*texts: str | None) -> bool:
     """Only when they say so in these words. No other kind of event can be told from words so surely."""
     return any(_FREE_FOOD.search(text) for text in texts if text)
+
+
+_COURSE = re.compile(r"\b(\d\d)-?(\d{3})\b")
+
+
+def course_in(title: str) -> str | None:
+    """The course that an event is for: "15-122" of "15122 study group". With several, it is for the first, so that nobody is on the page of every course."""
+    found = _COURSE.search(title)
+    return found and "-".join(found.groups())

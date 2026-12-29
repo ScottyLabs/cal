@@ -88,7 +88,7 @@ export function listed(sessions: Session[], { term, filter, followed }: Wanted):
     if (what && !isKind(session.topics ?? [], what)) return false;
     // A course that is only open beside the list brings its office hours too.
     if (isHelp && !isTheirs && !saidYes(session)) return false;
-    if (whose === "courses" && !isHelp) return false;
+    if (whose === "courses" && !isHelp && !followed.has(session.about_course ?? 0)) return false;
     if (whose === "clubs" && (isHelp || !isTheirs)) return false;
     return matches(session, term);
   };

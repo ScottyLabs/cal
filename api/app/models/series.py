@@ -20,11 +20,12 @@ MIN_DATES = 4
 def group_series(
     rows: Iterable[EventOccurrence], repeats: dict[int, str | None], now: datetime
 ) -> tuple[list[dict], list[dict]]:
-    """What is still to come, each with its next date and soonest first, and what is over, each with its last date and latest first. `rows`: the dates of one host in order, `repeats`: from how_events_repeat."""
+    """What is still to come, each with its next date and soonest first, and what is over, each with its last date and latest first. `rows`: dates in order, `repeats`: from how_events_repeat."""
     series = defaultdict(list)
     for row in rows:
         # People sign up for one event with a guest list, not for others with its title.
-        key = row.event_id if row.event.guest_list else row.title.strip().casefold()
+        title = row.event.org_id, row.title.strip().casefold()
+        key = row.event_id if row.event.guest_list else title
         series[key].append(row)
 
     upcoming, past = [], []
