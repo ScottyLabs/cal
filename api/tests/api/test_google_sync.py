@@ -141,6 +141,12 @@ def test_cookie_survives_a_restart_and_holds_no_app_secret(client, world, google
         assert "client-secret" not in str(dict(session))
 
 
+def test_people_choose_an_account_that_google_does_not_block(client):
+    away = client.get("/api/google/authorize")
+    asked = parse_qs(urlsplit(away.location).query)
+    assert (asked["prompt"], asked["hd"]) == (["select_account consent"], ["*"])
+
+
 @pytest.mark.parametrize(
     "query", ["code=x&state=y", "error=access_denied&state={state}"]
 )

@@ -88,7 +88,7 @@ export function useConnectGoogle() {
     },
     none: {
       title: "Connect Google Calendar",
-      body: <GoogleAccess />,
+      body: <GoogleAccess onLeave={close} />,
       footer: (
         <Button variant="primary" onClick={connectGoogle}>
           Connect
@@ -97,7 +97,11 @@ export function useConnectGoogle() {
     },
     expired: {
       title: "Reconnect Google Calendar",
-      body: <p>Google Calendar was disconnected. Reconnect to keep syncing.</p>,
+      body: (
+        <p>
+          Google Calendar was disconnected. Reconnect your Andrew Google account to keep syncing.
+        </p>
+      ),
       footer: (
         <>
           <Button onClick={() => void disconnect()} disabled={isDisconnecting}>

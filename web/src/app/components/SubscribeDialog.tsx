@@ -80,7 +80,7 @@ export default function SubscribeDialog({ scheduleId: id, onConnectGoogle, onClo
                   onConnectGoogle();
                 }}
               >
-                Google Calendar
+                Google Calendar, Andrew account
               </Button>
             </li>
             {feed
@@ -102,6 +102,10 @@ export default function SubscribeDialog({ scheduleId: id, onConnectGoogle, onClo
                   </li>
                 ))}
           </ul>
+          <p className="mb-2 text-muted">
+            For a personal Gmail, copy the link. Then open Google Calendar on a computer, and choose
+            "From URL" next to "Other calendars".
+          </p>
           <p className="text-muted">Anyone with this link can see your schedule.</p>
         </>
       )}
