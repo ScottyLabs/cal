@@ -145,7 +145,7 @@ export default function SessionBlock({ sessions, style, height }: Props & { heig
       )}
       <span className="session-text">
         <strong className={isCourse ? "num session-number" : "session-title"}>
-            {shortName ? <Name long={name} short={shortName} /> : <bdi>{name}</bdi>}
+          {shortName ? <Name long={name} short={shortName} /> : <bdi>{name}</bdi>}
         </strong>
         {height > 30 && note && <span className="session-note">{note}</span>}
         {room && <span className="session-note">{room}</span>}
