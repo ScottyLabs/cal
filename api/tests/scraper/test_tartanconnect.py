@@ -11,7 +11,7 @@ from scraper.tartanconnect import (
     parse_location,
     topics_of,
 )
-from scraper.text import is_event
+from scraper.text import is_event, tidy_title
 
 # Real events, saved Dec 27 2026: Origami Club posted the same meeting twice, and one is only a hold.
 FEED = (pathlib.Path(__file__).parent / "fixtures" / "tartanconnect.ics").read_text()
@@ -99,6 +99,19 @@ def test_a_hold_is_no_event_but_still_listed(feed):
 )
 def test_locations(listed, place):
     assert parse_location(listed) == place
+
+
+@pytest.mark.parametrize(
+    "listed, title",
+    [
+        ("CONFIRMED MCC Workshop", "MCC Workshop"),
+        ("Confirmed: Dinner", "Dinner"),
+        ("Confirmed", "Confirmed"),
+        ("Unconfirmed Sounds", "Unconfirmed Sounds"),
+    ],
+)
+def test_a_title_has_no_notes_of_the_office(listed, title):
+    assert tidy_title(listed) == title
 
 
 def test_an_event_posted_twice_is_one(feed):

@@ -1,4 +1,4 @@
-/** The buildings of campus from above, by the codes of buildings.ts, as SVG paths. Drawn from the outlines in https://api.cmumaps.com/buildings, north up. */
+/** The buildings of campus from above, by the codes of buildings.ts, as SVG paths: made by scripts/draw-campus.ts from the outlines in https://api.cmumaps.com/buildings, north up. */
 export const MAP_BOX = "-10 -125 635 760";
 export const MAP: Record<string, string> = {
   AH: "M416.7 212.6L419.7 198.5L413.4 197.2L414.5 191.8L408.7 190.6L404.7 210.1Z",

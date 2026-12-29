@@ -428,6 +428,23 @@ def test_another_semester_is_left_alone(db, save):
     assert db.query(Course).one().semesters == ["Fall_26", "Spring_27"]
 
 
+def test_a_course_that_is_not_offered_after_all_loses_the_semester(db, save, logs):
+    def offered():
+        return {course.course_number: course.semesters for course in db.query(Course)}
+
+    save(section(semester="Fall_26"), section(course="15150", semester="Fall_26"))
+    save(section(), section(course="15150")._replace(days="", start=None, end=None))
+    save(section())
+    assert offered() == {"15122": ["Fall_26", "Spring_27"], "15150": ["Fall_26"]}
+    assert db.query(Course).filter_by(course_number="15150").one().untimed is None
+
+    # A list that lost most of its courses is taken for incomplete.
+    save(section(), *(section(course=f"152{n}") for n in range(10, 40)))
+    save(section())
+    assert offered()["15210"] == ["Spring_27"]
+    assert any("30 courses are missing" in message for message in logs.messages)
+
+
 def test_a_course_with_a_new_title_keeps_its_org(db, save):
     org_id = save(section(name="Blockchains"))["15122 A"].org_id
     save(section(name='Fake "News"'), section(course="15150", name="Functional"))

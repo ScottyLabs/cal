@@ -25,7 +25,7 @@ from scraper.tartanconnect_groups import (
     parse_groups,
     save_groups,
 )
-from scraper.text import is_event, read_each, tidy_place
+from scraper.text import is_event, read_each, tidy_place, tidy_title
 from scraper.web import fetch
 
 log = logging.getLogger(__name__)
@@ -131,7 +131,7 @@ def parse_feed(text: str) -> Feed:
 def _post(component: Any) -> Post:
     return Post(
         id=_ID.findall(str(component["URL"]))[0],
-        title=str(component["SUMMARY"]).strip(),
+        title=tidy_title(str(component["SUMMARY"])),
         group=component["ORGANIZER"].params["CN"].strip(),
         start=component["DTSTART"].dt.astimezone(DEFAULT_TZ),
         end=component["DTEND"].dt.astimezone(DEFAULT_TZ),
@@ -253,7 +253,11 @@ def save(db: Session, run: AgentRun, found: tuple[list[dict], Feed]) -> None:
             identity,
         ),
         unsure=is_unsure,
-        no_event=lambda row: row.source_url in no_events,
+        # Also what was let in when the rules in is_event() were others.
+        no_event=lambda row: (
+            row.source_url in no_events
+            or not is_event(row.title, row.start_datetime, row.end_datetime)
+        ),
         rank=rank(TARTANCONNECT),
     )
 
