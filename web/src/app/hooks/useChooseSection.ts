@@ -15,21 +15,20 @@ const added = ({ org_id, name, terms }: OpenCourse): Course => ({
   isNew: true,
 });
 
-/** Chooses the sections of a course, each for its whole semester. A section of null means the course is not taken then. */
-export function useChooseSection(course: OpenCourse) {
+const chosenOf = (courses: Course[], id: number, semester: string) =>
+  courses.find(({ org_id }) => org_id === id)?.terms.find((term) => term.semester === semester)
+    ?.chosen ?? [];
+
+/** Chooses a section for its whole semester, and follows the course. A section of null means the course is not taken then. */
+export function useChoose() {
   const { courses, currentScheduleId, loading, failed } = useSchedule();
   const { isSignedIn, signIn } = useAuth();
   const toast = useToast();
-  const { org_id: id } = course;
 
-  /** The sections chosen in a semester. */
-  const chosenIn = (semester: string) =>
-    courses.find(({ org_id }) => org_id === id)?.terms.find((term) => term.semester === semester)
-      ?.chosen ?? [];
-
-  const choose = async (semester: string, section: string | null) => {
+  const choose = async (course: OpenCourse, semester: string, section: string | null) => {
     if (!isSignedIn) return signIn();
     if (loading || failed || !currentScheduleId) return;
+    const { org_id: id } = course;
     const pick = (one: Course) =>
       one.org_id === id
         ? {
@@ -39,10 +38,10 @@ export function useChooseSection(course: OpenCourse) {
             ),
           }
         : one;
-    const before = chosenIn(semester);
+    const before = chosenOf(courses, id, semester);
     if (section === null && before.length > 0) {
       const undo = async () => {
-        for (const one of before) await choose(semester, one);
+        for (const one of before) await choose(course, semester, one);
       };
       toast({
         message: `Removed ${shortName(course.name)} classes`,
@@ -66,10 +65,19 @@ export function useChooseSection(course: OpenCourse) {
       console.error("Failed to save the section", error);
       toast({
         message: "Couldn't save your section",
-        action: { label: "Try again", onClick: () => void choose(semester, section) },
+        action: { label: "Try again", onClick: () => void choose(course, semester, section) },
       });
     }
   };
+  return choose;
+}
 
-  return { choose, chosenIn };
+/** The same for one course, with the sections that are chosen in a semester. */
+export function useChooseSection(course: OpenCourse) {
+  const { courses } = useSchedule();
+  const choose = useChoose();
+  return {
+    choose: (semester: string, section: string | null) => choose(course, semester, section),
+    chosenIn: (semester: string) => chosenOf(courses, course.org_id, semester),
+  };
 }

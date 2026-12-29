@@ -1,5 +1,21 @@
 import { wordsOf } from "./helpers";
 
+const KINDS = /^(lec|lectures?|rec|recitations?|sec|sections?|oh|office|hours|final|exam)$/;
+
+/** "21-127 R" and "15-122 lec 2, M" are a course and its sections, which are only said there. */
+export function inCourse(term: string) {
+  const [, number, rest = ""] = /^\s*(\d\d[- ]?\d{3})\s+(.+)$/.exec(term.toLowerCase()) ?? [];
+  const words = rest.split(/[\s,]+/).filter(Boolean);
+  if (!number || !words.every((word) => KINDS.test(word) || /^(\d|[a-z]{1,2}\d?)$/.test(word))) {
+    return { term, sections: [] };
+  }
+  const names = words.filter((word) => !KINDS.test(word));
+  return {
+    term: number,
+    sections: names.map((name) => (/^\d$/.test(name) ? `Lec ${name}` : name.toUpperCase())),
+  };
+}
+
 /** Something that can be found, with its texts as they are searched. */
 export type Findable<T> = {
   item: T;

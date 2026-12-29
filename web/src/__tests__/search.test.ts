@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { toFindableClub } from "../app/clubs/search";
 import { toFindableEvent } from "../app/utils/event";
-import { search, searchAll, toFindable } from "../app/utils/search";
+import { inCourse, search, searchAll, toFindable } from "../app/utils/search";
 import type { Session } from "../app/utils/session";
 import type { ClubListing } from "../app/utils/types";
 
@@ -106,4 +106,14 @@ describe("the one search", () => {
       "The Tartan",
     ]);
   });
+});
+
+it.each([
+  ["21-127 R", "21-127", ["R"]],
+  ["15122 lecture 2, m", "15122", ["Lec 2", "M"]],
+  ["15-122 recitation", "15-122", []],
+  ["15-122 principles", "15-122 principles", []],
+  ["21-127", "21-127", []],
+])("tells the sections from the course: %s", (typed, term, sections) => {
+  expect(inCourse(typed)).toEqual({ term, sections });
 });

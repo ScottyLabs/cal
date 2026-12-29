@@ -7,7 +7,7 @@ import type { AcademicDate } from "../../utils/academicDates";
 import { formatDay, formatStart } from "../../utils/calendarUtils";
 import { addDays, dayKey, fromKey } from "../../utils/days";
 import { FIND_PATH, type Open, openOf, pathOf, planPath } from "../../utils/open";
-import { type Findable, searchAll, toFindable } from "../../utils/search";
+import { type Findable, inCourse, searchAll, toFindable } from "../../utils/search";
 import { endOf, hasHours, type Session, startOf } from "../../utils/session";
 import { weekday } from "../calendar/DayNumber";
 
@@ -128,7 +128,7 @@ const MOST = 6;
 
 /** The best of each kind. */
 export function findOptions(lists: ReturnType<typeof toLists>, term: string): Option[] {
-  const [courses, plans, dates, events, hosts] = searchAll([...lists], term);
+  const [courses, plans, dates, events, hosts] = searchAll([...lists], inCourse(term).term);
   return [
     ...courses.slice(0, MOST).map(({ id, name }) => courseOption(id, name)),
     ...plans.slice(0, MOST),
