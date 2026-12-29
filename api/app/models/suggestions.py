@@ -76,6 +76,7 @@ INTERESTS = {
     "Community service": {"Community Engagement", "Civic Engagement", "Philanthropy"},
     "Careers": {"Career", "Career Recruiting", "Networking", "Professional"},
 }
+FEW = 3
 # Only for people who follow the host: nobody wants to be told of these because of something else.
 PRIVATE_MATTERS = {
     "Religious/Spiritual",
@@ -259,7 +260,9 @@ class _Ties:
         self.likes: dict[str, str] = {}
         for host in [*hosts, *(host for _, host in chosen)]:
             name = self.courses.get(host.id, host.name)
-            for interest in interests(host):
+            about = interests(host)
+            # A club that is about everything is like nothing.
+            for interest in about if len(about) <= FEW else ():
                 self.likes.setdefault(interest, name)
 
         levels = [int(number[3:]) for number in self.courses.values()]

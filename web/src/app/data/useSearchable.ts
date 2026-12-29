@@ -6,7 +6,7 @@ import { fetchSearchIndex } from "../utils/api/search";
 import { campusNow } from "../utils/clock";
 import { titleKey, toFindableEvent, toSession } from "../utils/event";
 import { type Findable, toFindable } from "../utils/search";
-import { endOf, startOf } from "../utils/session";
+import { overAt, startOf } from "../utils/session";
 import type { ClubListing } from "../utils/types";
 import { LIST, useData } from "./useData";
 
@@ -49,7 +49,7 @@ export function useFindableEvents(isNeeded = true) {
       }),
     );
     const own = known
-      .filter((session) => session.kind === "event" && !session.canceled && endOf(session) > now)
+      .filter((session) => session.kind === "event" && !session.canceled && overAt(session) > now)
       .sort((a, b) => startOf(a).getTime() - startOf(b).getTime());
     for (const session of own) {
       const key = titleKey(session);

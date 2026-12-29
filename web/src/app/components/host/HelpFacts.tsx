@@ -6,6 +6,7 @@ import { placeText } from "../../utils/places";
 import type { HelpHours } from "../../utils/types";
 import OpenLink from "../OpenLink";
 import { nameLink } from "../ui/links";
+import { useComingHelp } from "./ComingHelp";
 import LabeledFact from "./LabeledFact";
 import type { Size } from "./HostWeek";
 
@@ -15,9 +16,14 @@ function placesOf(hours: HelpHours[]) {
   return places.length > 2 ? "Multiple locations" : places.join(", ");
 }
 
+type Props = { courseId: number; size: Size; help: HelpHours[] };
+
 /** Office hours and tutoring of a normal week. */
-export default function HelpFacts({ size, help }: { size: Size; help: HelpHours[] }) {
+export default function HelpFacts({ courseId, size, help }: Props) {
+  const { coming, loading } = useComingHelp(courseId, help);
   if (help.length === 0) {
+    // Each date is in the list below.
+    if (loading || coming.length > 0) return null;
     return (
       <LabeledFact size={size} label="Office hours">
         <p className="text-muted">Not posted yet</p>

@@ -31,7 +31,7 @@ function Title({ title: [name, rest] }: Pick<Props, "title">) {
   return (
     <>
       {name}{" "}
-      <span className="if-roomy font-normal text-faint max-md:text-20 max-[359px]:hidden md:ml-[3px]">
+      <span className="if-roomy font-normal text-faint max-md:text-20 max-md:condensed max-[359px]:hidden md:ml-[3px]">
         {rest}
       </span>
     </>
@@ -102,7 +102,7 @@ export default function CalendarBar(props: Props) {
   );
 }
 
-/** The same on a phone, where the title is the way to the month and back. */
+/** The same on a phone, where the title is the way to the month and back. A date that has no room beside its day is not there. */
 export function PhoneBar(props: Props) {
   const { title, view, isToday, onView, onStep, onToday, onUpdates, semester } = props;
   // Beside the arrows there is no room for more.
@@ -114,7 +114,7 @@ export function PhoneBar(props: Props) {
           <button
             type="button"
             aria-label={`${title.join(" ")}, show ${view === "month" ? "the day" : "the month"}`}
-            className="title block max-w-full truncate !leading-[44px] max-[359px]:text-20"
+            className="title flex h-11 max-w-full flex-wrap gap-x-1.5 overflow-hidden !leading-[44px] max-[359px]:text-20"
             onClick={() => onView(view === "month" ? "day" : "month")}
           >
             <Title title={view === "month" ? short : title} />
