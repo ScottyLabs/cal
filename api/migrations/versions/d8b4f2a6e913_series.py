@@ -1,7 +1,7 @@
 """How long before each date the sign-ups close, four indexes, and every table closed to the public address of the database.
 
 Revision ID: d8b4f2a6e913
-Revises: a3d9f6b1c824
+Revises: d4b7f2a9c516
 
 """
 
@@ -11,7 +11,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "d8b4f2a6e913"
-down_revision: Union[str, Sequence[str], None] = "a3d9f6b1c824"
+down_revision: Union[str, Sequence[str], None] = "d4b7f2a9c516"
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 

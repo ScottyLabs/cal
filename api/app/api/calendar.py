@@ -230,7 +230,7 @@ def _check_open(event: Event, day: date | None) -> None:
         abort(409, "Sign up for one date of this event at a time")
     now = datetime.now(timezone.utc)
     shown = find_date(event, day)
-    if not shown or shown.end_datetime < now:
+    if not shown or shown.over_at < now:
         abort(409, "This event is over")
     closes = event.closes_for(shown.start_datetime)
     if closes and closes <= now:

@@ -664,7 +664,11 @@ describe("an event that is there", () => {
     await edit({ recurrence_rule: { ...weekly, by_day: ["TU"] } });
     openLine("When");
     type("Start time", "19:00");
-    await saveLater();
+    click("Save");
+    // Not until when, because the dates after that can be another series.
+    expect(await screen.findByText("Every Tuesday, 7 PM")).toBeInTheDocument();
+    await saveFor(/^This and all later dates/);
+    await waitFor(() => expect(updateEvent).toHaveBeenCalled());
     expect(updated()).not.toHaveProperty("repeats");
     cleanup();
     vi.mocked(updateEvent).mockClear();

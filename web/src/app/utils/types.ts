@@ -420,8 +420,6 @@ export interface EventPage {
   timezone: string;
   repeats: "weekly" | "other" | null;
   date: EventDate;
-  /** The day that someone asked for, when it is not on then. */
-  notOn?: string;
   /** All that are still to come, soonest first. */
   next_dates: EventDate[];
   /** Going is signing up, and the people who run the host see the name and email. Say so before they do. */

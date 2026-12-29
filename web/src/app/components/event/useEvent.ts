@@ -22,7 +22,7 @@ const loadPage = async (event: { id: number; key?: string }, day?: string) => {
     const date = next && "date" in next ? next.date : undefined;
     return { ...page, next: date && overAt(date) > campusNow() ? date : undefined };
   } catch (error) {
-    if (day && statusOf(error) === 404) return { ...(await fetchEventPage(event)), notOn: day };
+    if (day && statusOf(error) === 404) return fetchEventPage(event);
     throw error;
   }
 };

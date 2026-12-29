@@ -93,7 +93,11 @@ export function describeLater(draft: Draft, first: Draft) {
     const days = `${DAYS[fromKey(when.startDate).getDay()]}s`;
     return time ? `${days} at ${time}` : days;
   }
-  return [describeRepeat(repeat, when.startDate), time].filter(Boolean).join(", ");
+  // Not until when, because the dates after that can be a series of their own.
+  const said = keepsPattern(draft, first)
+    ? { ...repeat, ends: "on" as const, goesOn: true }
+    : repeat;
+  return [describeRepeat(said, when.startDate), time].filter(Boolean).join(", ");
 }
 
 /** "Only Friday, January 22" */
