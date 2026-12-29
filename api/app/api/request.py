@@ -2,14 +2,15 @@
 
 import time
 from contextlib import contextmanager
-from datetime import date
+from datetime import date, datetime, timedelta, timezone
 from functools import wraps
+from typing import NamedTuple
 
 from flask import Response, abort, g, jsonify, request
+from sqlalchemy import ScalarSelect, column, func, select, table
 from werkzeug.exceptions import HTTPException, RequestEntityTooLarge
 from werkzeug.routing import IntegerConverter
 
-from app.env import detect_env
 from app.models.picture import MOST_PIXELS, jpeg_size
 from app.utils.auth import me
 from app.utils.date import parse_day
@@ -140,29 +141,63 @@ def for_a_while(response, seconds: int):
     return response
 
 
-# In the environment of a request of services/warming.py, which makes an answer again before it is too old, so that no visitor waits for it.
+# In the environment of a request of services/warming.py, which looks whether an answer is still true, so that no visitor waits for another one.
 RENEWS = "cal.renews"
 RENEWED_EVERY = 45
+# How long it takes at most until an answer has what was written: the database counts it within 10 seconds.
+LATE = 60
+# After so long without a look at it, whoever asks gets an answer of their own.
+ALONE = 600
 
-# {name of a view: (until when, its answer)}
-_kept: dict[str, tuple[float, bytes]] = {}
+
+class Kept(NamedTuple):
+    data: bytes
+    state: tuple
+    # In the time of the server: when it is over by itself, and when someone looked at it last.
+    until: float
+    seen: float
 
 
-def the_same_for_all(seconds: int):
-    """For a view without parameters that never looks at who asks. Browsers keep its answer, and so does the server for whoever comes next, both until it is this old. The server does so in production only, so that a developer sees every change at once."""
+# By the name of the view.
+_kept: dict[str, Kept] = {}
+
+
+COUNTS = ("n_tup_ins", "n_tup_upd", "n_tup_del")
+
+
+def written(*models) -> ScalarSelect:
+    """A number that is another one after anything was written to their tables. The database counts that anyway, so nothing is read. When it loses count, everything counts as changed."""
+    names = [model.__tablename__ for model in models]
+    counts = table("pg_stat_user_tables", *map(column, ("relname", *COUNTS)))
+    total = func.sum(sum(counts.c[name] for name in COUNTS))
+    return select(total).where(counts.c.relname.in_(names)).scalar_subquery()
+
+
+def the_same_for_all(seconds: int, *state: ScalarSelect):
+    """For a view without parameters that never looks at who asks. The server keeps its answer for as long as the `state` in the database is the same, so that has to say it when anything in the answer changes. The view also gives the time when its answer is over by itself, or None. A change is seen by everyone after this many seconds, for which browsers keep it too."""
 
     def decorate(view):
+        def make() -> tuple[bytes, float]:
+            response, until = view()
+            left = until - datetime.now(timezone.utc) if until else timedelta.max
+            return response.get_data(), time.monotonic() + left.total_seconds()
+
         @wraps(view)
         def answer():
-            now = time.monotonic()
-            until, data = _kept.get(view.__name__, (now, b""))
-            early = RENEWED_EVERY if RENEWS in request.environ else 0
-            if until <= now + early:
-                until, data = now + seconds, view().get_data()
-                if detect_env() == "production":
-                    _kept[view.__name__] = until, data
+            now, kept = time.monotonic(), _kept.get(view.__name__)
+            if RENEWS in request.environ:
+                # Before the answer, so that what is written meanwhile is found the next time.
+                found = tuple(g.db.execute(select(*state)).one())
+                if not kept or kept.state != found or kept.until <= now:
+                    data, until = make()
+                    kept = Kept(data, found, until, now)
+                _kept[view.__name__] = kept._replace(seen=now)
+            if kept and now - kept.seen < ALONE:
+                data = kept.data
+            else:
+                data, _ = make()
             response = Response(data, mimetype="application/json")
-            return for_a_while(response, round(until - now))
+            return for_a_while(response, seconds - LATE)
 
         return answer
 

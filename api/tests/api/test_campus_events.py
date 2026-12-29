@@ -73,7 +73,7 @@ def test_anyone_gets_only_what_the_page_shows(client, add, club):
         "CLUB",
         "https://logos.test/origami.png",
     )
-    assert response.headers["Cache-Control"] == "public, max-age=600"
+    assert response.headers["Cache-Control"] == "public, max-age=540"
 
 
 def test_the_answer_is_the_same_when_signed_in(campus, add, bearer):
@@ -169,7 +169,7 @@ def test_a_screen_gets_what_is_on_now_and_next(client, db, add, org_factory):
 
     response = client.get("/api/events/next")
 
-    assert response.headers["Cache-Control"] == "public, max-age=60"
+    assert response.headers["Cache-Control"] == "public, max-age=0"
     found = response.get_json()
     assert [(e["title"], e["is_help"]) for e in found] == [
         ("Office Hours", True),
