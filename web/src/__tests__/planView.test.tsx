@@ -18,7 +18,7 @@ const plan = {
   location: "",
   timezone: "America/New_York",
   version: "1",
-  you: { taken: {}, marked: null, has_classes: false },
+  you: { taken: {}, marked: null, skips: {}, has_classes: false },
   people: [],
 } as unknown as Plan;
 
@@ -51,6 +51,6 @@ it("keeps the hours that someone marked until they are saved or given up", async
   const saved = { ...plan, you: { ...plan.you, marked } } as unknown as Plan;
   vi.mocked(fetchPlan).mockResolvedValue(saved);
   fireEvent.click(await button("Share availability"));
-  await waitFor(() => expect(saveAnswer).toHaveBeenCalledWith("abc", marked));
+  await waitFor(() => expect(saveAnswer).toHaveBeenCalledWith("abc", { busy: marked, skips: {} }));
   await waitFor(() => expect(sessionStorage).toHaveLength(0));
 });

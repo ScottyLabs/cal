@@ -1,6 +1,7 @@
 import { type ReactNode, useState } from "react";
 import { useAuth } from "~/context/AuthContext";
 import { useCalendar } from "~/context/CalendarContext";
+import { useToast } from "~/context/ToastContext";
 import { useHostColor } from "../../hooks/useHostColor";
 import { formatMonthDay } from "../../utils/calendarUtils";
 import { siteOf } from "../../utils/links";
@@ -40,6 +41,7 @@ type Props = {
 export default function Answer({ event: { session, page }, door, isHere, children }: Props) {
   const { go } = useCalendar();
   const { isSignedIn } = useAuth();
+  const toast = useToast();
   const color = useHostColor()(belongsTo(session));
   // The date they signed up for while there was still a spot.
   const [hadSpot, setHadSpot] = useState<string>();
@@ -91,6 +93,25 @@ export default function Answer({ event: { session, page }, door, isHere, childre
     if (answers) setSent({ to: keyOf(session), answers });
     void go({ session, going: true, ...(isEvery && { every: true }), ...told, answers });
   };
+  /** One tap too many would lose the spot and what they wrote, so it can be taken back. */
+  const leave = (isEvery: boolean) => {
+    const answer = { session, ...(isEvery && { every: true }) };
+    void go({ ...answer, going: false, ...told });
+    if (!isSignUp || waiting) return;
+    toast({
+      message: "You're no longer signed up",
+      action: {
+        label: "Undo",
+        onClick: () => {
+          // Someone else can have the last spot by then, and the page says so.
+          setHadSpot(keyOf(session));
+          void go({ ...answer, going: true, ...told, ...(isAsked && { answers: said }) });
+        },
+      },
+    });
+  };
+  /** Signing up again would not give them back what they have. */
+  const isLost = isSignUp && (!!spots?.isFull || !!deadline?.isPast);
   let submit = ask;
   if (asking === "every" && repeats) submit = EVERY[repeats][0];
   if (asking === "edit") submit = "Save";
@@ -128,9 +149,8 @@ export default function Answer({ event: { session, page }, door, isHere, childre
             style={hostStyle(color)}
             aria-pressed={isIn}
             onClick={() => {
-              // Someone else gets it at once.
-              if (isIn && spots?.isFull) setIsLeaving(true);
-              else if (isIn) void go({ session, going: false, ...told });
+              if (isIn && isLost) setIsLeaving(true);
+              else if (isIn) leave(false);
               // Whoever goes every time has answered for all dates.
               else if (isAsked && !every) setAsking("date");
               else signUp(false);
@@ -147,7 +167,7 @@ export default function Answer({ event: { session, page }, door, isHere, childre
             className="aria-pressed:bg-fill-strong aria-pressed:shadow-none"
             aria-pressed={every}
             onClick={() => {
-              if (every) void go({ session, going: false, every: true, ...told });
+              if (every) leave(true);
               else if (isAsked) setAsking("every");
               else signUp(true);
             }}
@@ -167,9 +187,11 @@ export default function Answer({ event: { session, page }, door, isHere, childre
           onSubmit={async () => void go({ session, going: false, ...told })}
         >
           <p>
-            {waiting
-              ? "If you join again, you'll be last in line."
-              : `${session.title} is full. If you sign up again, you'll join the waitlist.`}
+            {deadline?.isPast && "Sign-ups are closed, so you can't sign up again."}
+            {!deadline?.isPast &&
+              (waiting
+                ? "If you join again, you'll be last in line."
+                : `${session.title} is full. If you sign up again, you'll join the waitlist.`)}
           </p>
         </FormModal>
       )}

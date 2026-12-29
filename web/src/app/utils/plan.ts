@@ -6,6 +6,8 @@ export type Span = [from: number, to: number];
 /** By day, YYYY-MM-DD. */
 export type Busy = Record<string, Span[]>;
 export type Taken = { start: number; end: number; title: string };
+/** What someone goes to, by day. */
+export type MyDays = Record<string, Taken[]>;
 
 /** The days and hours that are asked about, and how long the event is. */
 export type PlanWhen = {
@@ -110,6 +112,46 @@ export const paint = (busy: Busy, days: string[], span: Span, isBusy: boolean): 
 
 export const covers = (spans: Span[] | undefined, [from, to]: Span) =>
   !!spans?.some(([a, b]) => a <= from && b >= to);
+
+/** What someone changes about their days: when they can't, besides what they go to, and what of that they would skip. */
+export type Marks = { busy: Busy; skips: Busy };
+
+const during = (taken: Taken[] = [], [from, to]: Span) =>
+  taken.filter(({ start, end }) => start < to && end > from);
+
+/** Whether they can't at some time in these hours. */
+export const isBusyIn = ({ busy, skips }: Marks, taken: MyDays, day: string, span: Span) =>
+  covers(busy[day], span) ||
+  during(taken[day], span).some(
+    ({ start, end }) => !covers(skips[day], [Math.max(start, span[0]), Math.min(end, span[1])]),
+  );
+
+/** From the first to the last minute of what they go to in these hours. */
+export function wholeOf(taken: MyDays, day: string, [from, to]: Span): Span {
+  const there = during(taken[day], [from, to]);
+  return [
+    Math.min(from, ...there.map(({ start }) => start)),
+    Math.max(to, ...there.map(({ end }) => end)),
+  ];
+}
+
+/** Says of these hours of these days that they can't, or that they can, also when that means to skip something. */
+export function mark(
+  marks: Marks,
+  { taken, when }: { taken: MyDays; when: PlanWhen },
+  { days, span, isBusy }: { days: string[]; span: Span; isBusy: boolean },
+) {
+  let { busy, skips } = marks;
+  for (const day of days) {
+    for (const cell of cellsOf(when)) {
+      if (cell[0] >= span[1] || cell[1] <= span[0]) continue;
+      const isTaken = during(taken[day], cell).length > 0;
+      if (isTaken) skips = paint(skips, [day], cell, !isBusy);
+      if (!isTaken || !isBusy) busy = paint(busy, [day], cell, isBusy);
+    }
+  }
+  return { busy, skips };
+}
 
 /** The parts that a person can mark, half an hour each. */
 export const cellsOf = ({ day_start: start, day_end: end }: PlanWhen) =>

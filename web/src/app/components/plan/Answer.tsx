@@ -4,7 +4,7 @@ import { useGoogle } from "~/context/GoogleContext";
 import { useSchedule } from "~/context/ScheduleContext";
 import { ApiError } from "../../utils/api/api";
 import { deleteAnswer, type Plan, saveAnswer } from "../../utils/api/plans";
-import { type Busy, covers, daysOf, paint, type Span } from "../../utils/plan";
+import { daysOf, isBusyIn, mark, type Marks, type Span } from "../../utils/plan";
 import { isUndecided } from "../../utils/sections";
 import { hasHours, type Session } from "../../utils/session";
 import { useSetup } from "../../utils/setup";
@@ -54,13 +54,15 @@ export default function Answer({ token, plan, onDone, reload }: Props) {
   const { courses } = useSchedule();
   const { step, go: setUp } = useSetup();
   const isSettingUp = !!step;
-  const { marked, taken, has_classes: hasClasses } = plan.you;
+  const { marked, skips, taken, has_classes: hasClasses } = plan.you;
+  const saved: Marks = { busy: marked ?? {}, skips };
   // A session can end before they are saved, or the page is loaded again.
   const slot = `${planPath(token)}:${user?.sub ?? ""}`;
-  const [marks, setMarks] = useState<Busy>(
-    () => (JSON.parse(inTab.get(slot) ?? "null") as Busy | null) ?? marked ?? {},
-  );
-  const isUnsaved = JSON.stringify(marks) !== JSON.stringify(marked ?? {});
+  const [marks, setMarks] = useState<Marks>(() => ({
+    ...saved,
+    ...(JSON.parse(inTab.get(slot) ?? "{}") as Partial<Marks>),
+  }));
+  const isUnsaved = JSON.stringify(marks) !== JSON.stringify(saved);
   useEffect(() => {
     if (isUnsaved) inTab.set(slot, JSON.stringify(marks));
     else inTab.remove(slot);
@@ -68,16 +70,14 @@ export default function Answer({ token, plan, onDone, reload }: Props) {
   const guard = useUnsavedGuard(isUnsaved, {
     title: "Discard changes?",
     isHere: () => window.location.pathname === planPath(token),
-    onDiscard: () => setMarks(marked ?? {}),
+    onDiscard: () => setMarks(saved),
   });
   const [status, setStatus] = useState<"open" | "saving" | { problem: string }>("open");
   const hasAnswered = marked !== null;
   const others = plan.people.filter((person) => !person.is_you).length;
 
   const google = timesOf(gcalEvents, plan).filter(
-    ({ day, span }) =>
-      !covers(marks[day], span) &&
-      !taken[day]?.some(({ start, end }) => start <= span[0] && end >= span[1]),
+    ({ day, span }) => !isBusyIn(marks, taken, day, span),
   );
 
   const send = async (save: () => Promise<unknown>) => {
@@ -101,14 +101,16 @@ export default function Answer({ token, plan, onDone, reload }: Props) {
   const filledIn = hasClasses && (
     <b className="font-semibold text-ink">Your classes are filled in. </b>
   );
-  const other = hasClasses ? "other " : "";
   // The classes of a course are only known with its section.
   const isMissing = courses.some(isUndecided);
 
   return (
     <>
       <p className="mb-3 text-muted md:hidden">
-        {filledIn}Tap {other}times you can't make, or hold and drag.
+        {filledIn}
+        {hasClasses
+          ? "Tap one that you can skip, and other times you can't make. Hold and drag to mark more."
+          : "Tap times you can't make, or hold and drag."}
       </p>
       <div className="plan-days">
         <MarkHours when={plan} taken={taken} marks={marks} onChange={setMarks} />
@@ -117,7 +119,10 @@ export default function Answer({ token, plan, onDone, reload }: Props) {
       <aside className={`plan-aside ${isSettingUp ? "md:hidden" : ""}`}>
         <h2 className="heading max-md:hidden">When are you free?</h2>
         <p className="mt-2 text-muted max-md:hidden">
-          {filledIn}Drag over {other}times you can't make.
+          {filledIn}
+          {hasClasses
+            ? "Click one that you can skip, and drag over other times you can't make."
+            : "Drag over times you can't make."}
         </p>
         <p className="mt-2 flex flex-wrap gap-x-4 gap-y-3 empty:hidden">
           {(!hasClasses || isMissing) && (
@@ -131,7 +136,11 @@ export default function Answer({ token, plan, onDone, reload }: Props) {
               className={quietLink}
               onClick={() =>
                 setMarks(
-                  google.reduce((all, { day, span }) => paint(all, [day], span, true), marks),
+                  google.reduce(
+                    (all, { day, span }) =>
+                      mark(all, { taken, when: plan }, { days: [day], span, isBusy: true }),
+                    marks,
+                  ),
                 )
               }
             >
@@ -179,7 +188,7 @@ export default function Answer({ token, plan, onDone, reload }: Props) {
             onClick={() =>
               void send(async () => {
                 await deleteAnswer(token, dbUser.id);
-                setMarks({});
+                setMarks({ busy: {}, skips: {} });
               })
             }
           >

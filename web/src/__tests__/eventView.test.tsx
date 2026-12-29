@@ -627,6 +627,28 @@ describe("a sign-up", () => {
       expect(saveGoing).toHaveBeenCalledTimes(1);
     });
 
+    it("takes back that I gave up my spot, and says when someone else has it by then", async () => {
+      const signedUp = { ...listed, going: true };
+      has(signedUp);
+      isFor40(39, 0, { you: { ...out, going: true, answers: { f: "Vegan" } }, questions });
+      await openPanel();
+      click("Signed up");
+      expect(button("Sign up")).toBeInTheDocument();
+      has({ ...listed, waiting: true });
+      isFor40(40, 1, { you: { ...out, waiting: 1 }, questions });
+      click("Undo");
+      expect(await screen.findByRole("alert")).toHaveTextContent("Someone else got the last spot");
+      expect(saved().at(-1)).toEqual([
+        {
+          event_id: 5,
+          day: "2027-02-06",
+          going: true,
+          guest_list: true,
+          answers: { f: "Vegan" },
+        },
+      ]);
+    });
+
     it("has the new questions when the host changed them meanwhile", async () => {
       has({ ...listed, going: true });
       const you = { ...out, going: true, answers: { f: "Vegan" } };

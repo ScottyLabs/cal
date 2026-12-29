@@ -3,14 +3,16 @@ import { formatDay } from "../../utils/calendarUtils";
 import { formatMinutes } from "../../utils/dateService";
 import { fromKey } from "../../utils/days";
 import {
-  type Busy,
   cellsOf,
   covers,
   daysOf,
-  paint,
+  isBusyIn,
+  mark,
+  type Marks,
+  type MyDays,
   type PlanWhen,
   type Span,
-  type Taken,
+  wholeOf,
 } from "../../utils/plan";
 import Hours, { boxOf, moveFocus } from "./Hours";
 
@@ -33,35 +35,45 @@ const cellOf = (button: HTMLElement): Cell => ({
   span: [Number(button.dataset.from), Number(button.dataset.to)],
 });
 
+type Own = Pick<Props, "when" | "taken">;
+
+/** One half hour, or with it the whole class that it is in. */
+const tapped = (marks: Marks, { day, span }: Cell, own: Own) =>
+  mark(marks, own, {
+    days: [day],
+    span: wholeOf(own.taken, day, span),
+    isBusy: !isBusyIn(marks, own.taken, day, span),
+  });
+
 /** Everything between where the drag began and where it is. */
-function dragged(marks: Busy, { from, to, isBusy }: Drag, when: PlanWhen) {
+function dragged(marks: Marks, { from, to, isBusy }: Drag, own: Own) {
+  if (from.day === to.day && from.span[0] === to.span[0]) return tapped(marks, from, own);
   const [first, last] = [from.day, to.day].sort();
-  const days = daysOf(when).filter((day) => day >= first! && day <= last!);
+  const days = daysOf(own.when).filter((day) => day >= first! && day <= last!);
   const span: Span = [Math.min(from.span[0], to.span[0]), Math.max(from.span[1], to.span[1])];
-  return paint(marks, days, span, isBusy);
+  return mark(marks, own, { days, span, isBusy });
 }
 
 const hours = (from: number, to: number) => formatMinutes(from, to).replaceAll(/ [AP]M/g, "");
 
 type Props = {
   when: PlanWhen;
-  taken: Record<string, Taken[]>;
-  marks: Busy;
-  onChange: (marks: Busy) => void;
+  taken: MyDays;
+  marks: Marks;
+  onChange: (marks: Marks) => void;
 };
 
-/** Someone's own days: what they go to is filled in, and they drag over what else does not work. The keyboard goes from one half hour to the next, marks with Space, and more of them with Shift. */
+/** Someone's own days: what they go to is filled in, which a tap takes out, and they drag over what else does not work. The keyboard goes from one half hour to the next, marks with Space, and more of them with Shift. */
 export default function MarkHours({ when, taken, marks, onChange }: Props) {
   const grid = useRef<HTMLDivElement>(null);
   const [drag, setDrag] = useState<Drag>();
   const [at, setAt] = useState<string>();
   const cells = cellsOf(when);
-  const shown = drag ? dragged(marks, drag, when) : marks;
-  const isMarked = ({ day, span }: Cell) => covers(marks[day], span);
+  const shown = drag ? dragged(marks, drag, { when, taken }) : marks;
 
   // What a drag needs while it lasts, for listeners that are added once.
-  const now = useRef({ drag, marks, when, onChange });
-  now.current = { drag, marks, when, onChange };
+  const now = useRef({ drag, marks, when, taken, onChange });
+  now.current = { drag, marks, when, taken, onChange };
   const held = useRef<{ x: number; y: number; cell: Cell; timer?: number }>(undefined);
 
   useEffect(() => {
@@ -70,7 +82,7 @@ export default function MarkHours({ when, taken, marks, onChange }: Props) {
       const next = {
         from: cell,
         to: cell,
-        isBusy: !covers(now.current.marks[cell.day], cell.span),
+        isBusy: !isBusyIn(now.current.marks, now.current.taken, cell.day, cell.span),
       };
       now.current.drag = next;
       setDrag(next);
@@ -106,8 +118,8 @@ export default function MarkHours({ when, taken, marks, onChange }: Props) {
       if (!held.current) return;
       // A tap is over before it is held.
       if (!now.current.drag) start(held.current.cell);
-      const { drag: done, marks: before, when: asked, onChange: change } = now.current;
-      change(dragged(before, done!, asked));
+      const { drag: done, marks: before, onChange: change, ...own } = now.current;
+      change(dragged(before, done!, own));
       end();
     };
     // Once a finger marks, the page stays where it is.
@@ -137,13 +149,14 @@ export default function MarkHours({ when, taken, marks, onChange }: Props) {
     const from = cellOf(button);
     if (e.key === " " || e.key === "Enter") {
       e.preventDefault();
-      onChange(paint(marks, [from.day], from.span, !isMarked(from)));
+      onChange(tapped(marks, from, { when, taken }));
       return;
     }
     const next = moveFocus(e as KeyboardEvent<HTMLElement>);
     if (!next || !e.shiftKey) return;
     const to = cellOf(next);
-    onChange(paint(marks, [to.day], to.span, isMarked(from)));
+    const isBusy = isBusyIn(marks, taken, from.day, from.span);
+    onChange(mark(marks, { when, taken }, { days: [to.day], span: to.span, isBusy }));
   };
 
   const first = `${when.first_day}/${when.day_start}`;
@@ -170,12 +183,14 @@ export default function MarkHours({ when, taken, marks, onChange }: Props) {
                 className="absolute inset-x-0 overflow-hidden rounded bg-surface"
                 style={boxOf(when, start, end)}
               >
-                <p className="h-full truncate bg-fill-strong px-1.5 py-1 text-12 leading-4 text-muted max-md:px-1 max-md:text-11">
+                <p
+                  className={`h-full truncate rounded px-1.5 py-1 text-12 leading-4 max-md:px-1 max-md:text-11 ${covers(shown.skips[day], [start, end]) ? "text-faint shadow-outline" : "bg-fill-strong text-muted"}`}
+                >
                   {title}
                 </p>
               </div>
             ))}
-            {shown[day]?.map(([from, to]) => (
+            {shown.busy[day]?.map(([from, to]) => (
               <div
                 key={from}
                 className="absolute inset-x-0 overflow-hidden rounded border-y border-surface bg-muted px-1.5 py-1 text-12 font-medium leading-4 text-surface max-md:px-1 max-md:text-11"
@@ -196,7 +211,7 @@ export default function MarkHours({ when, taken, marks, onChange }: Props) {
                 data-from={from}
                 data-to={to}
                 tabIndex={key === current ? 0 : -1}
-                aria-pressed={covers(shown[day], span)}
+                aria-pressed={isBusyIn(shown, taken, day, span)}
                 aria-label={[
                   formatDay(fromKey(day)),
                   formatMinutes(from, to),

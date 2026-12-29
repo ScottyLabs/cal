@@ -1447,6 +1447,8 @@ class PlanAnswer(Base):
     user_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
     # Only what they marked: {"2027-01-19": [[540, 660]]}, in minutes from midnight. Their classes and events are read from their schedule each time.
     busy: Mapped[dict] = mapped_column(JSONB)
+    # In the same form, when they are free although something of theirs is on.
+    skips: Mapped[dict] = mapped_column(JSONB, server_default=text("'{}'"))
     # The days and hours that they answered about: {"2027-01-19": [540, 1320]}. Of any other time nobody learns whether they are free.
     asked: Mapped[dict] = mapped_column(JSONB, server_default=text("'{}'"))
     answered_at: Mapped[datetime.datetime] = mapped_column(

@@ -223,7 +223,7 @@ Any event can be printed: its poster on a full page, with a QR code that leads t
 **How**
 
 - `plans`: a random token, title, place, description, length, days, hours, who made it, and the event once there is one. It becomes an event that is only for people with the link, with everyone who answered going.
-- `plan_answers`: who, and only what they dragged. Classes and events are read from their schedule each time, so an answer stays right when a class changes. The engine is `free_times.py`, which hosts use already.
+- `plan_answers`: who, and only what they dragged, or tapped to say that they would skip a class. Classes and events are read from their schedule each time, so an answer stays right when a class changes. The engine is `free_times.py`, which hosts use already.
 - From their own Google Calendar only the times count, not what is in them, and only if the person says so. The browser knows those events and the API does not, so they are saved as times that don't work.
 - People with the link see names and when each is free, never what is in the way. They are told that before they answer.
 - Blocks next to each other with as many people free are one block. The best times are those with everyone, then with the fewest missing, soonest first, never in the middle of the night.

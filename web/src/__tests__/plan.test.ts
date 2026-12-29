@@ -3,7 +3,10 @@ import {
   bestTimes,
   blocksOn,
   type Busy,
+  isBusyIn,
+  mark,
   paint,
+  wholeOf,
   type Person,
   type PlanWhen,
   timeIn,
@@ -111,4 +114,27 @@ it("names who is missing, and only the first of many", () => {
   const [a, b, c] = people({}, {}, {});
   expect(whoIsMissing([a!, { ...b!, is_you: true }])).toBe("Without A and you");
   expect(whoIsMissing([a!, b!, c!, c!])).toBe("Without A, B and 2 more");
+});
+
+it("frees a class that someone would skip, without marking it a second time", () => {
+  // Until 10:50, which is told as 11.
+  const own = { taken: { [TUE]: [{ start: 585, end: 660, title: "15-122" }] }, when };
+  const none = { busy: {}, skips: {} };
+  const change = (marks: typeof none, span: [number, number], isBusy: boolean) =>
+    mark(marks, own, { days: [TUE], span, isBusy });
+  const isBusy = (marks: typeof none, from: number) =>
+    isBusyIn(marks, own.taken, TUE, [from, from + 30]);
+
+  expect(wholeOf(own.taken, TUE, [600, 630])).toEqual([585, 660]);
+  const skipped = change(none, [585, 660], false);
+  expect([570, 600, 630].map((from) => isBusy(skipped, from))).toEqual([false, false, false]);
+  // Dragged over the class and what is after it.
+  const dragged = change(skipped, [600, 690], true);
+  expect(dragged.busy).toEqual({ [TUE]: [[660, 690]] });
+  expect([570, 600, 630, 660].map((from) => isBusy(dragged, from))).toEqual([
+    false,
+    true,
+    true,
+    true,
+  ]);
 });
