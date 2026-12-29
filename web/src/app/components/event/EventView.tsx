@@ -98,7 +98,9 @@ function PageView({ event, children }: { event: EventData; children: ReactNode }
           event={posterOf(session)}
           mark={markOf(event)}
           tall
-          above={!isBeside && isSignedIn && <Back className="h-12 px-1.5 md:px-8 [&>a]:!text-current" />}
+          above={
+            !isBeside && isSignedIn && <Back className="h-12 px-1.5 md:px-8 [&>a]:!text-current" />
+          }
         />
       }
       back={isSignedIn && <Back className="-ml-3 h-full" />}
