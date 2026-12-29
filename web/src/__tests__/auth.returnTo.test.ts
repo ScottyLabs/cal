@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
 
-import { returnUrl, safeReturnTo } from "~/server/auth/session";
+import { failedUrl, returnUrl, safeReturnTo } from "~/server/auth/session";
 
 const APP = new URL("https://cmucal.com");
 
@@ -31,6 +31,12 @@ describe("safeReturnTo", () => {
 describe("returnUrl", () => {
   it("resolves a local path on the app origin", () => {
     expect(returnUrl("/manager?x=1", APP).href).toBe("https://cmucal.com/manager?x=1");
+  });
+
+  it("goes back to the page when it failed, and says why only until it works", () => {
+    const failed = failedUrl("/events/5?day=2027-02-02", "expired", APP);
+    expect(failed.href).toBe("https://cmucal.com/events/5?day=2027-02-02&login_error=expired");
+    expect(returnUrl(failed.pathname + failed.search, APP).search).toBe("?day=2027-02-02");
   });
 
   it.each(["/\t/evil.example", "//evil.example"])("never leaves the app origin for %j", (raw) => {

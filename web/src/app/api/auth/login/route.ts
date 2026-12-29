@@ -2,7 +2,7 @@ import { type NextRequest, NextResponse } from "next/server";
 
 import { getAuthConfig } from "~/server/auth/config";
 import { startLogin } from "~/server/auth/oidc";
-import { safeReturnTo, writeLogin } from "~/server/auth/session";
+import { failedUrl, safeReturnTo, writeLogin } from "~/server/auth/session";
 
 export const dynamic = "force-dynamic";
 
@@ -37,6 +37,6 @@ export async function GET(req: NextRequest) {
     return res;
   } catch (err) {
     console.error("[auth] could not start login:", err);
-    return NextResponse.redirect(new URL("/?login_error=unavailable", config.appUrl));
+    return NextResponse.redirect(failedUrl(returnTo, "unavailable", config.appUrl));
   }
 }

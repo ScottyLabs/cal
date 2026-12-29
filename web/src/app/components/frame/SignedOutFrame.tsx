@@ -18,7 +18,10 @@ export default function SignedOutFrame({ children }: { children: ReactNode }) {
   return (
     <Providers>
       {isScreenPath(pathname) ? (
-        children
+        <>
+          {children}
+          <LoginError className="fixed inset-x-0 top-0 z-30 bg-surface px-[18px] py-3 text-center" />
+        </>
       ) : (
         <div className="flex h-full flex-col">
           <SignedOutNav returnTo={returnTo} />

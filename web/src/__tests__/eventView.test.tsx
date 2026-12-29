@@ -1379,3 +1379,20 @@ describe("at the door", () => {
     });
   });
 });
+
+it("has the keyboard on the button of what someone wanted to go to before they signed in, once", async () => {
+  sessionStorage.setItem("go", "5/2027-02-02");
+  vi.resetModules();
+  const { focusIfWanted } = await import("../app/utils/wanted");
+  const button = document.createElement("button");
+  document.body.append(button);
+  const session = (day: string) => ({ event_id: 5, day }) as Session;
+  focusIfWanted(session("2027-02-09"))(button);
+  expect(button).not.toHaveFocus();
+  focusIfWanted(session("2027-02-02"))(button);
+  expect(button).toHaveFocus();
+  button.blur();
+  focusIfWanted(session("2027-02-02"))(button);
+  expect(button).not.toHaveFocus();
+  expect(sessionStorage.getItem("go")).toBeNull();
+});
