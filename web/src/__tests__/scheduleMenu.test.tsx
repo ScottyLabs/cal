@@ -134,6 +134,10 @@ it("puts the schedule in another calendar app, until the link is turned off", as
   await choose("Spring 2027", "Fall 2026");
   await choose("Fall 2026", "Add to another calendar");
 
+  // Whoever has the link can see the schedule, so looking at this does not make one.
+  const create = await screen.findByRole("button", { name: "Create link" });
+  expect(post).not.toHaveBeenCalled();
+  fireEvent.click(create);
   const feed = `${API_BASE_URL}/feeds/abc.ics`;
   expect(await screen.findByRole("link", { name: "Apple Calendar" })).toHaveAttribute(
     "href",
