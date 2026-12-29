@@ -5,6 +5,7 @@ import { AT_TIMES, useData } from "../../data/useData";
 import { useNow } from "../../hooks/useNow";
 import { fetchGuests, removeGuest, saveHere } from "../../utils/api/events";
 import type { EventPage, Guest, GuestList as Guests } from "../../utils/types";
+import { addDays } from "../../utils/days";
 import { overAt } from "../../utils/session";
 import FormModal from "../FormModal";
 import { SearchInput } from "../ui/Field";
@@ -58,6 +59,8 @@ function Marks({ taken, spots, waiting }: { taken: number; spots: number; waitin
   );
 }
 
+/** In days, as in the API: how long its hosts can write to those who were there. */
+const WRITTEN_TO = 14;
 /** From so many guests on there is a search. */
 const MANY = 20;
 /** While others can check people in too. */
@@ -188,7 +191,14 @@ export default function GuestList({
         )}
         {guests.length > 0 && (
           <div className="mt-3.5 flex flex-wrap items-center gap-x-4">
-            {!isOver && <MessageGuests session={session} guests={guests} hasEmail={hasEmail} />}
+            {now < addDays(overAt(session), WRITTEN_TO) && (
+              <MessageGuests
+                session={session}
+                // Once it is over, those who came, if anyone was checked in.
+                guests={isAfter ? guests.filter((guest) => guest.here) : isOver ? coming : guests}
+                hasEmail={hasEmail}
+              />
+            )}
             <button
               type="button"
               className={quietLink}

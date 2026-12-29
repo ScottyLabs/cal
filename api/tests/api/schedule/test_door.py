@@ -7,7 +7,14 @@ from datetime import datetime, timedelta
 import pytest
 
 from app.models import check_in
-from app.models.models import CheckIn, Email, GoingDate, User
+from app.models.models import (
+    CheckIn,
+    Email,
+    Event,
+    EventOccurrence,
+    GoingDate,
+    User,
+)
 from app.utils.date import DEFAULT_TZ
 
 from ..conftest import ALICE, BOB, CAROL, SITE_ADMIN
@@ -324,6 +331,43 @@ def test_its_people_see_how_many_came_to_each_date(
     for user, going in ((BOB, 2), (SITE_ADMIN, None)):
         last = api("GET", path, user).json["past"]
         assert [s["going"] for s in last] == ([going] if going else [])
+
+
+def test_its_hosts_write_to_who_came_for_two_weeks(event, sign_up, api, db, page):
+    event_id = event()
+    sign_up(event_id, A, B)
+    guests = api("GET", f"/events/{event_id}/guests", BOB).json["guests"]
+    api("PUT", f"/events/{event_id}/guests/{guests[0]['id']}/here", BOB)
+
+    def pass_by(**time):
+        """The event moves back instead of the clock on."""
+        for row in (Event, EventOccurrence):
+            db.query(row).update(
+                {
+                    "start_datetime": row.start_datetime - timedelta(**time),
+                    "end_datetime": row.end_datetime - timedelta(**time),
+                }
+            )
+        for row in (CheckIn, GoingDate):
+            db.query(row).update({"day": row.day - timedelta(**time)})
+        db.commit()
+
+    def write():
+        day = (START - timedelta(days=passed)).date().isoformat()
+        path = f"/events/{event_id}/guests/message"
+        return api("POST", path, BOB, day=day, message="The slides")
+
+    def heard(user):
+        rows = api("GET", "/me/updates", user).json["updates"]
+        return [change["quote"] for row in rows for change in row["changes"]]
+
+    passed = 3
+    pass_by(days=3)
+    assert write().json == {"sent": 1}
+    assert (heard(A), heard(B)) == (["The slides"], [])
+    passed = 17
+    pass_by(days=14)
+    assert write().status_code == 409
 
 
 def test_who_came_is_not_forgotten_when_they_leave_the_series(

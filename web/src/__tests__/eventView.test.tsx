@@ -1372,6 +1372,9 @@ describe("at the door", () => {
       expect((await screen.findByText("of 2 came")).parentElement).toHaveTextContent("1of 2 came");
       expect(screen.queryByRole("button", { name: /check/i })).not.toBeInTheDocument();
       expect(screen.queryByRole("link", { name: "Check-in" })).not.toBeInTheDocument();
+      // Whoever was there can still be written to.
+      click("Message guests");
+      expect(await screen.findByText(/^1 person will see this in CMU Cal/)).toBeInTheDocument();
     });
 
     const openDoor = () =>

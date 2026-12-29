@@ -13,6 +13,7 @@ from app.models.limits import count_message
 from app.models.models import Event, EventOccurrence, User
 from app.models.questions import NAMED_FOR, load_said
 from app.models.schedule import current_schedule
+from app.models.update import WRITTEN_TO
 from app.models.user import name_of
 from app.services.email import is_on
 from app.services.updates import (
@@ -123,7 +124,7 @@ def remove_guest(event_id: int, user_id: int):
 
 @guests_bp.post("/events/<int:event_id>/guests/message")
 def write_to_guests(event_id: int):
-    """Sends {"day", "message"} to everyone who has a spot on that day, and with `waiting` to the waitlist too. With `can_reply` they can answer the email that they get, and then see the address of the caller."""
+    """Sends {"day", "message"} to everyone who has a spot on that day, and with `waiting` to the waitlist too. Once it is over, for WRITTEN_TO, to those who came, if anyone was checked in. With `can_reply` they can answer the email that they get, and then see the address of the caller."""
     db = g.db
     data = body()
     message = message_of(data, MAX_GUEST_MESSAGE)
@@ -136,9 +137,13 @@ def write_to_guests(event_id: int):
         abort(400, "day must be a date")
     # One after the other, or two at once would both be the last one of the day.
     shown, in_line, _ = find_guests(db, event_id, day, lock=True)
-    event = shown.event
+    event, now = shown.event, datetime.now(timezone.utc)
+    if shown.over_at < now - WRITTEN_TO:
+        abort(409, "This event was more than two weeks ago")
     count_message(db, event)
     to = in_line if data.get("waiting") else in_line[: event.spots]
+    if shown.over_at < now:
+        to = list(load_here(db, shown)) or to
     to = [id_ for id_ in to if id_ != me().id]
     if not to:
         abort(409, "Nobody signed up yet")

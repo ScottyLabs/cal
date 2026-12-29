@@ -28,6 +28,8 @@ from app.utils.auth import ORG_ROLES
 # These stay until someone answers.
 ASKS = ("host", "claim")
 
+# How long after an event its hosts can write to those who were there.
+WRITTEN_TO = timedelta(days=14)
 # To answer a request, until site admins hear of it too.
 ADMINS_HAVE = timedelta(days=14)
 
@@ -115,7 +117,14 @@ def load_news(db: Session, *which) -> list[News]:
                 EventOccurrence.event_id == Update.event_id,
                 EventOccurrence.start_datetime
                 == func.coalesce(Update.start_datetime, next_start),
-                EventOccurrence.over_at > now,
+                or_(
+                    EventOccurrence.over_at > now,
+                    # The slides, or when the next one is.
+                    and_(
+                        Update.kind == "message",
+                        EventOccurrence.over_at > now - WRITTEN_TO,
+                    ),
+                ),
                 Update.kind != "canceled",
             ),
         )
