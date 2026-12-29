@@ -34,7 +34,7 @@ export default function AboutClub({ host, onChange }: ManageProps) {
         {description ?? "Say what your club does and who can join."}
       </p>
       {website && (
-        <p className="truncate text-muted">{website.replace(/^https?:\/\/(www\.)?/, "")}</p>
+        <p className="truncate text-muted">{website.replaceAll(/^https?:\/\/(www\.)?|\/$/g, "")}</p>
       )}
       {isEditing && (
         <EditAbout

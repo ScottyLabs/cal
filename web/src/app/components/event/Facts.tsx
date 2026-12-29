@@ -16,26 +16,26 @@ import { quietLink } from "../ui/links";
 import { movedFrom, timesOf } from "./times";
 import { point } from "../../hooks/usePointed";
 
-/** "Moved from 5 PM", what the host said about that and wrote to the guests, or that it is over. */
+/** That it is over, or "Moved from 5 PM" and why, and what the host wrote to the guests. */
 function News({ session, page }: Pick<Props, "session" | "page">) {
   const moved = movedFrom(session);
   const { date, messages = [], you } = page ?? {};
   return (
     <>
-      {moved && <span className="block text-now">{moved}</span>}
-      {moved && date?.moved_message && <Folded text={`"${date.moved_message}"`} />}
-      {messages.map(({ text, by }, i) => (
-        <div key={i}>
-          <span className="block">From {by}</span>
-          <Folded text={`"${text}"`} />
-        </div>
-      ))}
       {isOver(session) && (
         <span className="block">
           {session.repeats ? "This date has passed" : "This event has ended"}
           {you?.here && ". You were there."}
         </span>
       )}
+      {moved && <span className="block text-now">{moved}</span>}
+      {moved && date?.moved_message && <Folded isShort text={`"${date.moved_message}"`} />}
+      {messages.map(({ text, by }, i) => (
+        <div key={i}>
+          <span className="block">From {by}</span>
+          <Folded isShort text={`"${text}"`} />
+        </div>
+      ))}
     </>
   );
 }
