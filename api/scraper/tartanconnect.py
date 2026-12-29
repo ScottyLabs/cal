@@ -104,6 +104,8 @@ def read(today: date) -> tuple[list[dict], Feed]:
 
 
 _ID = re.compile(r"[?&]id=(\d+)")
+# What the form there has filled in already. Any other dress code was chosen.
+_USUAL_DRESS = re.compile(r"^Dress Code: Casual \(jeans ok\)\s*$", re.MULTILINE)
 
 
 def parse_feed(text: str) -> Feed:
@@ -135,7 +137,9 @@ def _post(component: Any) -> Post:
         end=component["DTEND"].dt.astimezone(DEFAULT_TZ),
         location=parse_location(str(component["LOCATION"])),
         # The page of the event follows, which the website links itself.
-        description=clean(str(component["DESCRIPTION"]).rpartition("---\n")[0]),
+        description=clean(
+            _USUAL_DRESS.sub("", str(component["DESCRIPTION"]).rpartition("---\n")[0])
+        ),
         tags=parse_tags(component),
         is_canceled=str(component.get("STATUS")).upper() == "CANCELLED"
         or is_called_off(str(component["SUMMARY"])),

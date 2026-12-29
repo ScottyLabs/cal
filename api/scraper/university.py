@@ -5,6 +5,7 @@ Much of it is for staff, visitors and applicants, or is a holiday or an exhibiti
 
 import logging
 import re
+from collections import Counter
 from datetime import date, datetime
 from typing import NamedTuple
 
@@ -102,6 +103,17 @@ def parse(pages: list[dict]) -> Feed:
     posts = [post for post in found if post]
     if not posts:
         raise RuntimeError("There are no events of the hosts in the feed")
+    others = Counter(
+        host
+        for event in events
+        if event.get("group_title") and not event["is_all_day"]
+        if (host := _host(event)) not in {*HOSTS, SASC} and _is_for_students(event)
+    )
+    # One with much for students may belong in HOSTS.
+    log.info(
+        "Hosts we leave out, with their events for students: %s",
+        ", ".join(f"{host} ({count})" for host, count in others.most_common()),
+    )
     return Feed(
         posts,
         {str(event.get("url")) for event in odd},
@@ -129,6 +141,10 @@ def _is_wanted(event: dict) -> bool:
         return False
     if host not in WITH_UNLISTED and UNLISTED in (event["event_types"] or ()):
         return False
+    return _is_for_students(event)
+
+
+def _is_for_students(event: dict) -> bool:
     audience = event.get("event_types_audience")
     return (
         not STUDENTS.isdisjoint(audience)
