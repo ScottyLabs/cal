@@ -24,9 +24,9 @@ LONG = "We " + "really " * 30 + "like birds."
             "We fold paper, e.g. Cranes and boats, in the U.S. All are welcome.",
             "We fold paper, e.g. Cranes and boats, in the U.S. All are welcome.",
         ),
-        # Never cut inside a sentence, nor left at a greeting.
-        (LONG, None),
-        (f"Welcome! {LONG}", None),
+        # A long one is cut at a word, and none is left at a greeting.
+        (LONG, "We" + " really" * 27 + "..."),
+        (f"Welcome! {LONG}", "Welcome! We" + " really" * 26 + "..."),
     ],
 )
 def test_about_is_the_first_sentence_that_says_something(description, about):

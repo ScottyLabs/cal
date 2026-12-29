@@ -11,9 +11,10 @@ _SENTENCE_END = re.compile(
 
 
 def first_sentence(description: str | None) -> str | None:
-    """The beginning of a description up to a sentence end, or None if that is too long to read in a list."""
+    """The beginning of a description up to a sentence end, or up to a word when that is too long to read in a list."""
     text = " ".join((description or "").split())
-    for match in _SENTENCE_END.finditer(text):
-        if match.end() >= MIN_LENGTH:
-            return text[: match.end()] if match.end() <= MAX_LENGTH else None
-    return text if 0 < len(text) <= MAX_LENGTH else None
+    ends = (match.end() for match in _SENTENCE_END.finditer(text))
+    said = text[: next((end for end in ends if end >= MIN_LENGTH), None)]
+    if len(said) > MAX_LENGTH:
+        said = said[: MAX_LENGTH - 3].rpartition(" ")[0].rstrip(",;:") + "..."
+    return said or None
