@@ -1,4 +1,7 @@
+import { BUILDINGS } from "../../utils/buildings";
 import { MAP } from "../../utils/campusMap";
+import { instantOf } from "../../utils/clock";
+import { sunOver } from "../../utils/sky";
 
 type Point = { x: number; y: number };
 type Box = Point & { width: number; height: number };
@@ -13,6 +16,15 @@ const partsOf = (code: string): Point[][] =>
         y: Number(y),
       })),
     );
+
+/** All shapes go around the same way, because two that do not would leave a hole where they overlap. */
+function turned(shape: Point[]) {
+  const area = shape.reduce((sum, { x, y }, i) => {
+    const next = shape[(i + 1) % shape.length]!;
+    return sum + x * next.y - next.x * y;
+  }, 0);
+  return area < 0 ? [...shape].reverse() : shape;
+}
 
 export function boxOf(code: string): Box {
   const points = partsOf(code).flat();
@@ -43,6 +55,46 @@ export function viewAround(code: string, [width, height]: [number, number]) {
     height: height * scale,
   };
   return { view, scale };
+}
+
+const sunAt = (time: Date) => sunOver(new Date(instantOf(time)));
+
+/** The last light is gone. `time` is on our clock. */
+export const isNight = (time: Date) => sunAt(time).height < -4;
+
+/** In map units, by the number of floors that we know. It is lower than it is, or the shadows would hide the paths. */
+const heightOf = (code: string) => 2 + (BUILDINGS[code]?.floors?.split(" ").length ?? 4) / 4;
+/** How many times its height a shadow is at most, when the sun is low. */
+const LONGEST = 3;
+
+/** The shadows of all buildings as one shape, or nothing without the sun. */
+export function shadowsAt(time: Date) {
+  const { height, side } = sunAt(time);
+  if (height <= 0) return "";
+  const [up, along] = [height, side].map((degrees) => (degrees * Math.PI) / 180) as [
+    number,
+    number,
+  ];
+  const length = Math.min(LONGEST, 1 / Math.tan(up));
+  return Object.keys(MAP)
+    .flatMap((code) => {
+      const reach = length * heightOf(code);
+      const move = ({ x, y }: Point) => ({
+        x: x - Math.sin(along) * reach,
+        y: y + Math.cos(along) * reach,
+      });
+      // What each wall passes over on the way, and the roof at the end.
+      return partsOf(code).flatMap((part) => [
+        part.map(move),
+        ...part.map((a, i) => {
+          const b = part[(i + 1) % part.length]!;
+          return [a, b, move(b), move(a)];
+        }),
+      ]);
+    })
+    .map(turned)
+    .map((shape) => `M${shape.map(({ x, y }) => `${x.toFixed(1)} ${y.toFixed(1)}`).join("L")}Z`)
+    .join("");
 }
 
 /** How far a point is from a wall. */

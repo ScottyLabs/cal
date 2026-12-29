@@ -1,7 +1,7 @@
 import { render } from "@testing-library/react";
 import { expect, it } from "vitest";
 import CampusMap, { INK } from "../app/components/place/CampusMap";
-import { boxOf, viewAround } from "../app/components/place/drawing";
+import { boxOf, isNight, shadowsAt, viewAround } from "../app/components/place/drawing";
 import { MAP, MAP_BOX } from "../app/utils/campusMap";
 import { PALETTE } from "../app/utils/orgColors";
 
@@ -39,6 +39,29 @@ it("shows all of any building", () => {
     });
   };
   expect(Object.keys(MAP).filter((building) => !isWhole(building))).toEqual([]);
+});
+
+it("has shadows away from the sun, and none at night", () => {
+  const { x, y, width, height } = boxOf("TCS");
+  /** How far the shadows reach beyond the building in the northwest. */
+  const beyond = (hour: number) => {
+    const points = [...shadowsAt(new Date(2027, 0, 26, hour)).matchAll(/(-?[\d.]+) (-?[\d.]+)/g)]
+      .map(([, x, y]) => [Number(x), Number(y)] as const)
+      .filter((point) => point[0] < x + width + 20 && point[1] < y + height + 10);
+    return {
+      left: x - Math.min(...points.map(([x]) => x)),
+      top: y - Math.min(...points.map(([, y]) => y)),
+    };
+  };
+  const [morning, noon] = [beyond(9), beyond(12)];
+  expect(morning.left).toBeGreaterThan(noon.left + 2);
+  expect(noon.top).toBeGreaterThan(2);
+  expect(shadowsAt(new Date(2027, 0, 26, 19))).toBe("");
+  expect([12, 17, 19].map((hour) => isNight(new Date(2027, 0, 26, hour)))).toEqual([
+    false,
+    false,
+    true,
+  ]);
 });
 
 it("writes the code of a small building only when it is lit, and then below it", () => {

@@ -80,7 +80,8 @@ export default function ScreenPage() {
   return (
     <main className="screen">
       <div className="screen-campus">
-        <CampusMap lit={litBy(rows, chosen)} className="screen-map" />
+        <CampusMap lit={litBy(rows, chosen)} at={isHere ? now : undefined} className="screen-map" />
+        <small className="screen-credit">&copy; OpenStreetMap</small>
         {isHere && (
           <p className="screen-clock">
             <time>{formatStart(now).replace(/ [AP]M/, "")}</time>

@@ -39,6 +39,7 @@ export default function PlaceMap({ session, sessions = NONE, isPage }: Props) {
         rel="noopener noreferrer"
         tabIndex={-1}
         aria-hidden
+        title="Map data from OpenStreetMap"
         className="block overflow-hidden rounded bg-fill"
       >
         <CampusMap

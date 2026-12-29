@@ -1,0 +1,58 @@
+/* Our drawing of campus: flat inks for the ground, quiet enough that only what is lit has a color. */
+.campus {
+  --lawn: #edf2ea;
+  --field: #e3ecdf;
+  --path: #ffffff;
+  --road: #f1f1f3;
+  --walls: #e1e2e5;
+  --shade: #cfd0d6;
+}
+
+/* On gray, where the edges of the map have to be seen. */
+.campus-around {
+  --lawn: #e7ece4;
+  --field: #dfe7da;
+  --road: #ffffff;
+  --walls: #dadbdf;
+}
+
+.dark .campus {
+  --lawn: #19211e;
+  --field: #1c2622;
+  --path: #15161a;
+  --road: #212228;
+  --walls: #34363d;
+  --shade: #0c0d0f;
+}
+
+.dark .campus-around {
+  --road: #2a2b32;
+  --path: #202126;
+}
+
+/* After the sun has set, everything on the map is on navy, also in light mode. */
+.campus-night {
+  --surface: 20 35 63;
+  --ink: 243 234 210;
+  --muted: 168 180 205;
+  --faint: 150 164 193;
+  --now: 246 98 109;
+  background: rgb(var(--surface));
+  color: rgb(var(--ink));
+}
+
+.campus-night .campus {
+  --lawn: #182c45;
+  --field: #1a324a;
+  --path: #14233f;
+  --road: #1d3052;
+  --walls: #2b3f63;
+}
+
+/* The time is over the streets. */
+.campus-clock {
+  text-shadow:
+    0 0 10px rgb(var(--surface)),
+    0 0 10px rgb(var(--surface)),
+    0 0 20px rgb(var(--surface));
+}
