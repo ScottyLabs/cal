@@ -92,7 +92,7 @@ function Course({ course, event, day, size }: Omit<Props, "number"> & { course: 
   const open = { org_id, name: `${number} ${name}`, terms };
   const { followed } = useSchedule();
   const canManage = useCanManage(course);
-  const { day: dayInView } = useCalendar();
+  const { day: dayInView, selected } = useCalendar();
   const { data: host, error: hostError } = useData(`host/${org_id}`, () =>
     getOrgSummary(String(org_id)),
   );
@@ -169,7 +169,12 @@ function Course({ course, event, day, size }: Omit<Props, "number"> & { course: 
               </div>
             )}
             <div className="mt-[26px]">
-              <HostStatus host={{ ...course, name: open.name }} kind="course" isPage={isPage} />
+              <HostStatus
+                host={{ ...course, name: open.name }}
+                kind="course"
+                isPage={isPage}
+                meeting={hasMeeting ? selected : undefined}
+              />
             </div>
           </>
         )}

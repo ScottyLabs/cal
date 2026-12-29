@@ -8,8 +8,8 @@ import { useIsMobile } from "../../hooks/useIsMobile";
 import { eventFile, removeHost } from "../../utils/api/events";
 import { linkIdOf, openOf, pathOf, toParam } from "../../utils/open";
 import { shortName } from "../../utils/api/organizations";
-import { isOver, startOf, titleOf } from "../../utils/session";
-import FeedbackModal from "../FeedbackModal";
+import { isOver, startOf } from "../../utils/session";
+import FeedbackModal, { pageOfDate } from "../FeedbackModal";
 import FormModal from "../FormModal";
 import { buttonClass } from "../ui/Button";
 import Icon from "../ui/Icon";
@@ -109,11 +109,10 @@ export default function EventMenu({ event, size, isCopyMain, withEdit }: Props) 
       </Menu>
       {dialog === "report" && (
         <FeedbackModal
-          title="Report a problem"
           about={{
-            ...session,
-            title: titleOf(session),
-            hosts: page?.managed_by.map(peopleOf).join(" and "),
+            what: "event",
+            page: pageOfDate(session),
+            event: { ...session, hosts: page?.managed_by.map(peopleOf).join(" and ") },
           }}
           onClose={() => setDialog(undefined)}
         />
