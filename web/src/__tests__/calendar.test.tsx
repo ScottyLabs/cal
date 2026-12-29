@@ -248,7 +248,9 @@ it("keeps a class that I skip once, with two ways back", async () => {
   expect(screen.getByText("Skipped Tue, Feb 2")).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Undo" }));
   await waitFor(() =>
-    expect(saveGoing).toHaveBeenLastCalledWith(1, [{ event_id: 1, day: "2027-02-02", going: true }]),
+    expect(saveGoing).toHaveBeenLastCalledWith(1, [
+      { event_id: 1, day: "2027-02-02", going: true },
+    ]),
   );
 });
 

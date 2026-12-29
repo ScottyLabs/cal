@@ -90,7 +90,11 @@ afterEach(() => {
 
 it("has one button for each time, reached once, that says when it is and what it overlaps", async () => {
   await show([term([...lectures, ...recitations])]);
-  expect(screen.getAllByRole("button", { name: /[AP]M/ }).map((block) => block.getAttribute("aria-label"))).toEqual([
+  expect(
+    screen
+      .getAllByRole("button", { name: /[AP]M/ })
+      .map((block) => block.getAttribute("aria-label")),
+  ).toEqual([
     "Lecture 1, Tue Thu 9:30 - 10:50 AM, Tue 7 - 8:20 PM",
     "Lecture 2, Tue Thu 11 AM - 12:20 PM, Tue 7 - 8:20 PM",
     "Sections A, J, Fri 9 - 9:50 AM",

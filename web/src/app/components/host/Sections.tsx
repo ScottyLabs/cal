@@ -333,7 +333,9 @@ function Week(props: WeekProps) {
               />
             ))}
           {help && <HelpFacts courseId={orgId} size={size} help={help} />}
-          {exams && <ExamFact size={size} exams={exams} week={week} chosen={chosen} finals={finals} />}
+          {exams && (
+            <ExamFact size={size} exams={exams} week={week} chosen={chosen} finals={finals} />
+          )}
         </div>
       </div>
       {isOpen && count("Lecture") > 1 && count("Recitation") > 1 && (

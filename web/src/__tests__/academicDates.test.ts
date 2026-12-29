@@ -62,7 +62,11 @@ it("has the finals of these sections: of a mini its own", () => {
     ...["03", "04", "10"].map((day) => date(`2027-05-${day}`, "Final exams")),
     date("2027-05-11", "Make-up exams"),
   ];
-  const of = (...days: string[]) => finalsOf(days.map((last_day) => ({ last_day })), finals);
+  const of = (...days: string[]) =>
+    finalsOf(
+      days.map((last_day) => ({ last_day })),
+      finals,
+    );
   expect(of("2027-03-05", "2027-04-30")).toBe("May 3 - 10");
   expect(of("2027-03-05")).toBe("March 6");
   expect(of("2027-08-01")).toBeUndefined();

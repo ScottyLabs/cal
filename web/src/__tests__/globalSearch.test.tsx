@@ -238,7 +238,9 @@ it("has what I went to after what is to come, with its day", async () => {
     session(42, "2025-10-14T18:00", { ...over, title: "Chess open", host_id: 8 }),
   ];
   await searchChess();
-  await waitFor(async () => expect((await texts()).at(-1)).toMatch(/^.?Chess talk, KGBOct 14, 2025$/));
+  await waitFor(async () =>
+    expect((await texts()).at(-1)).toMatch(/^.?Chess talk, KGBOct 14, 2025$/),
+  );
   expect(await texts()).toHaveLength(4);
 });
 
@@ -251,10 +253,7 @@ it.each([
   const box = await openSearch();
   await screen.findByRole("option", { name: /Origami Club/ });
   type(box, typed);
-  expect(await screen.findByRole("option", { name: new RegExp(`^${title}`) })).toHaveAttribute(
-    "aria-selected",
-    "true",
-  );
+  await waitFor(() => expect(selected()).toHaveTextContent(title));
 });
 
 it("opens the dialog of what it found", async () => {

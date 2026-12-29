@@ -16,6 +16,8 @@ vi.stubGlobal("matchMedia", () => ({
   removeEventListener() {},
 }));
 
+// oxlint-disable-next-line react-hooks/rules-of-hooks -- a mock, the same everywhere
+const auth = useAuth();
 const post = vi.spyOn(api, "post");
 
 beforeEach(() => {
@@ -24,7 +26,7 @@ beforeEach(() => {
 });
 
 function openMenu(hasEmail = false) {
-  useAuth().dbUser!.has_email = hasEmail;
+  auth.dbUser!.has_email = hasEmail;
   render(
     <ThemeProvider attribute="class" defaultTheme="system">
       <Providers>

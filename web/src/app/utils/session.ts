@@ -195,10 +195,7 @@ export const isSkipped = (session: Session, sessions: Session[]) =>
   !saidYes(session) &&
   !sessions.some(
     (other) =>
-      other.going &&
-      !other.every &&
-      sameThing(session, other) &&
-      weekOf(other) === weekOf(session),
+      other.going && !other.every && sameThing(session, other) && weekOf(other) === weekOf(session),
   );
 
 /** What it is called where there is little room: "15-122" or "Game night". That it is an exam always has room. */

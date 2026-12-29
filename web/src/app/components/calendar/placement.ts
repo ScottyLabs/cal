@@ -179,10 +179,9 @@ export function layoutDay(sessions: Session[], day: Date, { most, host, selected
     .flatMap((items, lane) => items.map((item): Bracket => ({ ...item, lane })))
     .sort((a, b) => a.start - b.start);
 
-  const items = groupBy(
-    ownFirst(today.filter((session) => !isBracket(session))),
-    foldKey,
-  ).map((same) => toItem(same, day));
+  const items = groupBy(ownFirst(today.filter((session) => !isBracket(session))), foldKey).map(
+    (same) => toItem(same, day),
+  );
   const blocks = runsOf(items).flatMap((run) => {
     // Blocks side by side keep the same distance from the brackets, or they would not line up.
     const beside = brackets.filter((bracket) => run.some((item) => meet(item, bracket)));

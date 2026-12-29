@@ -1,7 +1,9 @@
 import { addDays, DAYS } from "./days";
 
 const MONTHS =
-  "january february march april may june july august september october november december".split(" ");
+  "january february march april may june july august september october november december".split(
+    " ",
+  );
 const NEAR: Record<string, number> = { yesterday: -1, today: 0, tonight: 0, tomorrow: 1 };
 /** Further back than this, that day of the next year is meant. */
 const RECENT = 60;
