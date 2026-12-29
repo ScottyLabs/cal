@@ -5,11 +5,12 @@ import { useDraft } from "~/context/DraftContext";
 import { useKnowsWhenFree } from "../../hooks/useWhenFree";
 import { addDays, dayKey } from "../../utils/days";
 import { rhythmOf } from "../../utils/meetings";
-import { whereText } from "../../utils/places";
+import { whereShort } from "../../utils/places";
 import { hasHours, overlapOf, type Session, titleOf } from "../../utils/session";
 import type { OrgSummary, Series } from "../../utils/types";
 import EventPoster from "../event/EventPoster";
 import NewPoster from "../event/NewPoster";
+import { crowdOf } from "../event/signUp";
 import GoButton from "../GoButton";
 import CampusTime from "../ui/CampusTime";
 import More from "../ui/More";
@@ -23,9 +24,11 @@ const SHOWN = 9;
 /** With no more than these, a club shows each large. A course has its week above them. */
 const FEW = 2;
 
-/** For the people who host it: "40 of 40 signed up, 6 on the waitlist" or "34 going". Nothing while nobody does. */
-function countOf({ people, guest_list }: Series) {
-  if (!people) return;
+const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+
+/** For the people who host it: "40 of 40 signed up, 6 on the waitlist" or "12 going". Nothing while nobody does. For others what every list says. */
+function countOf({ people, guest_list, crowd }: Series, session: Session) {
+  if (!people) return capital(crowdOf(session, crowd)?.text ?? "");
   const { going, waiting, spots, is_listed } = people;
   const count = [
     (going > 0 || spots !== null) &&
@@ -35,7 +38,7 @@ function countOf({ people, guest_list }: Series) {
   ]
     .filter(Boolean)
     .join(", ");
-  return count.charAt(0).toUpperCase() + count.slice(1);
+  return capital(count);
 }
 
 /** Whether it fits. `sessions`: what else is on then. Nothing for what has no hours, or for someone of whom nobody knows when they are free. */
@@ -64,13 +67,11 @@ function Span({ org, upcoming, isNext, isLarge }: SpanProps) {
   return upcoming.map((series, index) => {
     const session = sessionOf(series, org, sessions);
     const isFirst = isNext && index === 0;
-    const count = countOf(series);
+    const count = countOf(series, session);
     const rhythm = rhythmOf(series);
     const about = (
       <p className="line-clamp-2 text-faint">
-        {[rhythm && rhythm.charAt(0).toUpperCase() + rhythm.slice(1), whereText(session)]
-          .filter(Boolean)
-          .join(", ")}
+        {[rhythm && capital(rhythm), whereShort(session)].filter(Boolean).join(", ")}
       </p>
     );
     // The calendar leaves out tutoring for a course the person does not follow.

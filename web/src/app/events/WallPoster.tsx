@@ -3,9 +3,10 @@ import { ClubLogo } from "@components/host/HostMark";
 import Poster from "@components/event/Poster";
 import PosterText from "@components/event/PosterText";
 import { lastDayOf, posterOf } from "@components/event/times";
+import WhereAndWho from "@components/event/WhereAndWho";
 import { formatBlockHours, formatDay } from "../utils/calendarUtils";
 import { openOf } from "../utils/open";
-import { endOf, hasHours, hostNames, startOf } from "../utils/session";
+import { endOf, hasHours, startOf } from "../utils/session";
 import type { Listed } from "./days";
 import { Overlaps, Said } from "./Row";
 
@@ -35,8 +36,7 @@ export default function WallPoster({ session, overlap }: Listed) {
               {isTimed && `, ${formatBlockHours(start, end)}`},{" "}
             </span>
           )}
-          <Said session={session} />
-          {hostNames(session)}
+          <WhereAndWho session={session} lead={<Said session={session} />} withRhythm />
           {lastDay && <span className="block">Until {lastDay}</span>}
           {overlap && <Overlaps session={overlap} />}
         </span>

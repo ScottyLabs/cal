@@ -35,7 +35,7 @@ def trips(engine):
         ("/events/{event}/page", 8),
         ("/schedule", 4),
         ("/courses/15-122", 6),
-        ("/organizations/{host}/summary", 5),
+        ("/organizations/{host}/summary", 6),
         ("/me/updates", 2),
     ],
 )

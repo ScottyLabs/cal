@@ -16,6 +16,7 @@ KEPT = (
     "/api/courses",
     "/api/events/campus",
     "/api/events/next",
+    "/api/events/crowds",
     "/api/courses/names",
     "/api/academic-dates",
     "/api/search",

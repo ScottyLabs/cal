@@ -59,7 +59,7 @@ function OwnFreeRow({ day, free, sessions, isAll }: FreeProps) {
   return (
     <Row
       isFree
-      when={title === "Free all day" ? "" : formatHour(free.start)}
+      when={title !== "Free all day" && <span className="text-ink">{formatHour(free.start)}</span>}
       title={title}
       to={{ kind: "free", day: dayKey(day), ...free }}
     >
@@ -92,7 +92,7 @@ export default function DayList({ day, sessions, isOwn = false }: Props) {
   const zone = useZone(listed, day);
   usePointing();
 
-  const toRow = (entry: Entry, i: number, list: Entry[]) => {
+  const toRow = (entry: Entry, _: number, list: Entry[]) => {
     if (entry.kind === "free") {
       const { start, end } = entry;
       const free = { day, free: { start, end } };
@@ -101,7 +101,6 @@ export default function DayList({ day, sessions, isOwn = false }: Props) {
       const isAll = list.length + underWay.length === 1;
       return <OwnFreeRow key={`free/${start}`} {...free} sessions={sessions} isAll={isAll} />;
     }
-    const before = list.slice(0, i).findLast(({ kind }) => kind === "session");
     const { far } = entry;
     return (
       <Fragment key={keyOf(entry.sessions[0]!)}>
@@ -113,7 +112,6 @@ export default function DayList({ day, sessions, isOwn = false }: Props) {
         <DayRow
           sessions={entry.sessions}
           time={timeOf(entry.sessions[0]!, day)}
-          isSameTime={before?.start === entry.start}
           overlap={entry.overlap}
         />
       </Fragment>
@@ -127,13 +125,8 @@ export default function DayList({ day, sessions, isOwn = false }: Props) {
         <p className="text-14 leading-5 text-muted">No events</p>
       )}
       <ul className="space-y-[3px]">
-        {allDay.map((session, i) => (
-          <DayRow
-            key={keyOf(session)}
-            sessions={[session]}
-            time={timeOf(session, day)}
-            isSameTime={i > 0}
-          />
+        {allDay.map((session) => (
+          <DayRow key={keyOf(session)} sessions={[session]} time={timeOf(session, day)} />
         ))}
         {underWay.map(toRow)}
         {isToday && isSomething && !isOwn && (

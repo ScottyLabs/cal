@@ -48,6 +48,10 @@ export type Session = {
   topics?: string[];
   /** Going is signing up, and the host sees who goes. */
   guest_list?: boolean;
+  /** Where people sign up, if not here. */
+  signup_url?: string | null;
+  /** The last moment to sign up here. */
+  signup_closes?: string | null;
   /** The person is one of those who hold it. They take no spot and are not on the guest list. */
   hosting?: boolean;
   /** See PosterEvent. */
@@ -169,6 +173,13 @@ export const overlapOf = (session: Session, sessions: Session[]) =>
 
 /** Whether going is signing up for them. */
 export const isSignUp = ({ guest_list, hosting }: Session) => !!guest_list && !hosting;
+
+/** Whether it is too late for them to sign up. */
+export const isClosed = (session: Session) =>
+  isSignUp(session) &&
+  !saidYes(session) &&
+  !!session.signup_closes &&
+  onCampus(session.signup_closes) <= campusNow();
 
 /** Whether the person goes, or waits for a spot. */
 export const saidYes = ({ going, waiting }: Session) => going || !!waiting;

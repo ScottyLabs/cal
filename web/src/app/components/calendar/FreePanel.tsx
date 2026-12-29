@@ -28,12 +28,11 @@ export default function FreePanel({ day, start, end }: Free & { day: string }) {
 
   const rows = (list: Session[]) => (
     <ul className="space-y-[3px]">
-      {list.map((session, i) => (
+      {list.map((session) => (
         <DayRow
           key={keyOf(session)}
           sessions={[session]}
           time={timeOf(session, date)}
-          isSameTime={list[i - 1]?.start === session.start}
           overlap={overlapOf(session, sessions)}
         />
       ))}

@@ -121,6 +121,7 @@ def _to_dict(
     later: list[EventOccurrence],
     days: list[dict],
 ) -> dict:
+    closes = row.event.closes_for(row.start_datetime)
     return {
         **_link(row),
         "title": row.title,
@@ -133,6 +134,8 @@ def _to_dict(
         "picture": picture_path(row.event_id, row.event.picture),
         "repeats": repeats.get(row.event_id),
         "guest_list": row.event.guest_list,
+        "signup_url": row.event.signup_link,
+        "signup_closes": closes and closes.isoformat(),
         "more_dates": len(later),
         "next_dates": [
             {**_link(each), "start": each.start_datetime.isoformat()}

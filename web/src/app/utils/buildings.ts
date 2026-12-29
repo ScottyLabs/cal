@@ -92,7 +92,7 @@ export const BUILDINGS: Record<string, Building> = {
   PC: { offMaps: "40.441505,-79.942463", names: ["Posner Center"], floors: "1" },
   PCA: {
     door: "40.443213,-79.943417",
-    names: ["Purnell Center"],
+    names: ["Purnell Center", "Purnell Center for the Arts"],
     short: ["Purnell"],
     floors: "A 1 2 3",
   },

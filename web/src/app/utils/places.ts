@@ -197,9 +197,41 @@ export function apartFrom(session: Located) {
   return "Other locations";
 }
 
-/** The same in a line of a list. */
+/** The same in a line of other text. */
 export function whereText(session: Located) {
   const place = whereOf(session);
   if (!isKnown(place)) return "";
-  return place.isInText ? `${place.text} (from the description)` : place.text;
+  return place.isInText ? `Probably ${place.text}` : place.text;
+}
+
+/** What is around the name of a building: "The ... (MCS), Room" */
+const AROUND = /^(?:[\s,:;-]|\([^)]*\)|(?:room|rm\.?)(?=\s))+|[\s,:;-]+$/gi;
+
+/** In a list, where the page of the event has the rest: "WEH 5202", "Wiegand Gymnasium, CUC", "Hunt Library". */
+export function whereShort(session: Located) {
+  const place = whereOf(session);
+  const { text, building: code, href } = place;
+  if (!isKnown(place) || !code) return whereText(session);
+  // One that has a name is known by that, and not by its number.
+  const room = href?.split(`/${code}-`)[1];
+  const isNumbered = !!room && text.toUpperCase().includes(room);
+  const { names } = BUILDINGS[code]!;
+  const written = [...names, code]
+    .sort((a, b) => b.length - a.length)
+    .find((name) => text.toLowerCase().includes(name.toLowerCase()));
+  let short = isNumbered ? `${code} ${room}` : text;
+  if (!isNumbered && written) {
+    const at = text.toLowerCase().indexOf(written.toLowerCase());
+    const parts = [text.slice(0, at), text.slice(at + written.length)];
+    const [before = "", after = ""] = parts.map((part) => part.replaceAll(AROUND, ""));
+    const own = [before, after]
+      .filter((part) => part && !/^(the|(the )?jared l\.)$/i.test(part))
+      .join(", ");
+    if (own) {
+      // "348 Conference Room" is known by its number, but "4401 and 4405" are two.
+      const number = /^\w?\d+\w*(?= \D*$)/.exec(own)?.[0];
+      short = /^\w?\d/.test(own) ? `${code} ${number ?? own}` : `${own}, ${code}`;
+    }
+  }
+  return place.isInText ? `Probably ${short}` : short;
 }

@@ -120,6 +120,9 @@ export interface ClubListing {
 
 export type Weekday = "SU" | "MO" | "TU" | "WE" | "TH" | "FR" | "SA";
 
+/** How many go, from ten on, or how many spots are left, when that is few. */
+export type Crowd = { going: number } | { left: number };
+
 /** Something a club holds, however often, with the next of its dates or the last one. */
 export interface Series {
   event_id: number;
@@ -137,8 +140,10 @@ export interface Series {
   poster: number | null;
   picture: string | null;
   repeats: "weekly" | "other" | null;
-  /** People sign up for it. */
+  /** People sign up for it, here or there, and until when. */
   guest_list: boolean;
+  signup_url: string | null;
+  signup_closes: string | null;
   /** How many dates come after this one. */
   more_dates: number;
   /** The first of them. */
@@ -151,6 +156,8 @@ export interface Series {
   host?: EventHost;
   /** Who comes to the next date, for the people who host it. */
   people?: { going: number; waiting: number; spots: number | null; is_listed: boolean };
+  /** The same for everyone, as in a list. */
+  crowd: Crowd | null;
 }
 
 export type HostKind = "club" | "course" | "group";

@@ -1,9 +1,11 @@
 import { courseNumber, helpName } from "@components/calendar/names";
 import { lastDayOf } from "@components/event/times";
+import WhereAndWho from "@components/event/WhereAndWho";
 import { ClubLogo, CourseNumber } from "@components/host/HostMark";
 import Row from "@components/ui/Row";
 import { formatBlockHours } from "../utils/calendarUtils";
 import { openOf } from "../utils/open";
+import { whereShort } from "../utils/places";
 import { belongsTo, endOf, hasHours, nameOf, type Session, startOf } from "../utils/session";
 import type { Help, Listed } from "./days";
 
@@ -40,8 +42,13 @@ export function HelpRow({ session, more }: Help) {
       }
     >
       <Said session={session} />
-      {helpName([session])}, {formatBlockHours(startOf(session), endOf(session))}
-      {more > 0 && `, ${more} more`}
+      {[
+        helpName([session]),
+        formatBlockHours(startOf(session), endOf(session)),
+        more > 0 ? `${more} more` : whereShort(session),
+      ]
+        .filter(Boolean)
+        .join(", ")}
     </Row>
   );
 }
@@ -50,6 +57,8 @@ export function HelpRow({ session, more }: Help) {
 export function EventRow({ session, overlap }: Listed) {
   const { title, host_id, host, logo } = session;
   const lastDay = lastDayOf(session);
+  let hours = lastDay ? `Until ${lastDay}` : "All day";
+  if (hasHours(session)) hours = formatBlockHours(startOf(session), endOf(session));
   return (
     <Row
       isFlush
@@ -57,9 +66,15 @@ export function EventRow({ session, overlap }: Listed) {
       mark={<ClubLogo id={host_id} name={host} logo={logo} size={30} />}
       title={<span className="line-clamp-2">{title}</span>}
     >
-      <Said session={session} />
-      {hasHours(session) && formatBlockHours(startOf(session), endOf(session))}
-      {!hasHours(session) && (lastDay ? `Until ${lastDay}` : "All day")}
+      <WhereAndWho
+        session={session}
+        lead={
+          <>
+            <Said session={session} />
+            {hours},{" "}
+          </>
+        }
+      />
       {overlap && <Overlaps session={overlap} />}
     </Row>
   );

@@ -174,8 +174,12 @@ def changed_fields(data: dict, before: dict) -> dict[str, Any]:
     """Those that are not as `before`."""
     # An empty description is the same as none.
     before = {**before, "description": before["description"] or ""}
-    return {
+    changed = {
         name: value
         for name, value in checked(data, before).items()
         if (value or "" if name == "description" else value) != before[name]
     }
+    # None would be what its source says again.
+    if changed.get("signup_url", "") is None:
+        changed["signup_url"] = ""
+    return changed

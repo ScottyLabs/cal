@@ -26,6 +26,7 @@ PUBLIC = {
     "/api/events/<int:event_id>/door",
     "/api/events/<int:event_id>/page",
     "/api/events/campus",
+    "/api/events/crowds",
     "/api/events/next",
     "/api/feeds/<token>.ics",
     "/api/google/session",

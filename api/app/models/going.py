@@ -10,9 +10,11 @@ from zoneinfo import ZoneInfo
 
 from sqlalchemy import (
     Boolean,
+    ColumnElement,
     Date,
     Text,
     and_,
+    case,
     cast,
     delete,
     exists,
@@ -363,6 +365,83 @@ def load_waiting(
         for user_id in list(in_line(event_id, day))[spots:]:
             waiting[user_id].add((event_id, day))
     return waiting
+
+
+# With fewer people, how many go makes an event look empty.
+CROWD = 10
+# So many spots, or a fifth of them, are few.
+FEW_SPOTS = 5
+
+
+def crowds(
+    db: Session, *which: ColumnElement[bool]
+) -> dict[tuple[int, date], dict[str, int]]:
+    """What a list says about who goes to the dates to come of `which` events, by event and day: {"going": 34} from CROWD people on, or {"left": 3} where few spots are left. Counted in the database, because most events have nothing to say."""
+
+    def of_event(table):
+        return and_(Event.id == table.event_id, Event.kind == "event", *which)
+
+    every = (
+        select(EVERY_TIME.c.user_id, EVERY_TIME.c.event_id)
+        .join(Event, of_event(EVERY_TIME.c))
+        .where(_is_guest(EVERY_TIME.c.user_id))
+        .distinct()
+        .cte("every")
+    )
+    usual = (
+        select(every.c.event_id, func.count().label("people"))
+        .group_by(every.c.event_id)
+        .subquery()
+    )
+    is_usual = exists().where(
+        every.c.user_id == GoingDate.user_id, every.c.event_id == GoingDate.event_id
+    )
+    day = case((HAS_RULE, GoingDate.day))
+    changes = (
+        select(
+            GoingDate.event_id,
+            day.label("day"),
+            func.sum(
+                case(
+                    (and_(GoingDate.going, ~is_usual), 1),
+                    (and_(~GoingDate.going, is_usual), -1),
+                    else_=0,
+                )
+            ).label("people"),
+        )
+        .join(Event, of_event(GoingDate))
+        .where(_is_guest(GoingDate.user_id))
+        .group_by(GoingDate.event_id, day)
+        .subquery()
+    )
+    on = cast(func.timezone(Event.event_timezone, EventOccurrence.start_datetime), Date)
+    people = func.coalesce(usual.c.people, 0) + func.coalesce(changes.c.people, 0)
+    left = Event.spots - people
+    found = db.execute(
+        select(Event.id, on, people, left)
+        .join(EventOccurrence, EventOccurrence.event_id == Event.id)
+        .outerjoin(usual, usual.c.event_id == Event.id)
+        .outerjoin(
+            changes,
+            and_(
+                changes.c.event_id == Event.id,
+                or_(changes.c.day.is_(None), changes.c.day == on),
+            ),
+        )
+        .where(
+            *which,
+            Event.kind == "event",
+            EventOccurrence.over_at > func.now(),
+            case(
+                (Event.spots.is_(None), people >= CROWD),
+                else_=left <= func.greatest(FEW_SPOTS, Event.spots / 5),
+            ),
+        )
+    )
+    return {
+        (event_id, day): {"going": going} if free is None else {"left": max(0, free)}
+        for event_id, day, going, free in found
+    }
 
 
 def count_newcomers(

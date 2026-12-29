@@ -76,6 +76,7 @@ class Post(NamedTuple):
     url: str
     is_canceled: bool = False
     topics: tuple[str, ...] = ()
+    signup_url: str | None = None
 
 
 class Feed(NamedTuple):
@@ -159,8 +160,7 @@ def _post(event: dict) -> Post:
         location = "Virtual" if event["is_online"] else "See event page"
     description = html_text(event["summary"])
     # Left out of the feed when the event has none.
-    if register := event.get("custom_event_registration_url"):
-        description = f"{description}\n\nRegister: {register}".strip()
+    register = event.get("custom_event_registration_url") or ""
     host = _host(event)
     kinds = [KINDS.get(html_text(kind)) for kind in event["event_types"] or ()]
     return Post(
@@ -171,6 +171,7 @@ def _post(event: dict) -> Post:
         location=tidy_place(location.replace("\n", " ")),
         description=clean(description),
         url=event["url"],
+        signup_url=register if register.startswith("http") else None,
         topics=(TOPICS[host],) if host in TOPICS else tuple(filter(None, kinds)),
         is_canceled=bool(event["is_canceled"])
         or is_called_off(html_text(event["title"])),
@@ -271,6 +272,7 @@ def build(
                 "description": post.description,
                 "topics": list(post.topics),
                 "source_url": post.url,
+                **({"source_signup_url": post.signup_url} if post.signup_url else {}),
             },
             is_canceled=post.is_canceled,
         )

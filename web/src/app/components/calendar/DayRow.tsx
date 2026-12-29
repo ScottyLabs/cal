@@ -1,7 +1,8 @@
-import { formatStart, unbroken } from "../../utils/calendarUtils";
+import { formatStart } from "../../utils/calendarUtils";
 import { openOf } from "../../utils/open";
-import { whereOf, whereText } from "../../utils/places";
-import { belongsTo, hasHours, hostNames, type Session, startOf } from "../../utils/session";
+import { whereShort } from "../../utils/places";
+import { belongsTo, hasHours, type Session, startOf } from "../../utils/session";
+import WhereAndWho from "../event/WhereAndWho";
 import { ClubLogo, CourseNumber } from "../host/HostMark";
 import { courseNumber, fullName, helpName, hoursOf } from "./names";
 import SessionRow from "./SessionRow";
@@ -11,28 +12,35 @@ type Props = {
   /** Several office hours that overlap are one row, which opens the course. */
   sessions: Session[];
   time: string;
-  /** The row above starts at the same time, which is then only said to a screen reader. */
-  isSameTime?: boolean;
   /** What the person goes to at that time. */
   overlap?: Session;
 };
 
 /** Something on a day, with its time. */
-export default function DayRow({ sessions, time, isSameTime, overlap }: Props) {
+export default function DayRow({ sessions, time, overlap }: Props) {
   const sectionName = useSectionName();
   const session = sessions[0]!;
   const { kind, going, host_id, host, logo } = session;
   const isCourse = kind === "class" || kind === "help";
   const number = courseNumber(session);
 
-  let about = kind === "class" ? sectionName(session) : hostNames(session);
-  if (kind === "help") about = helpName(sessions);
+  let what = kind === "class" ? sectionName(session) : undefined;
+  if (kind === "help") what = helpName(sessions);
   const { start, end } = hoursOf(sessions);
-  if ((going || kind === "help") && hasHours(session) && end > start) {
-    about = [about, `until ${formatStart(end)}`].filter(Boolean).join(", ");
-  }
-  const places = new Set(sessions.map(whereText));
-  const place = places.size === 1 ? [...places][0] : "";
+  const until = hasHours(session) && end > start && formatStart(end);
+  const hours = (
+    <>
+      <span className="text-ink">{time}</span>
+      {until && (
+        <>
+          <span className="sr-only"> to </span>
+          <span className="block text-11 leading-[14px]">{until}</span>
+        </>
+      )}
+    </>
+  );
+  const places = new Set(sessions.map(whereShort));
+  const place = places.size === 1 ? [...places][0]! : "";
 
   let title;
   if (isCourse) {
@@ -47,7 +55,7 @@ export default function DayRow({ sessions, time, isSameTime, overlap }: Props) {
   return (
     <SessionRow
       sessions={sessions}
-      when={isSameTime ? <span className="sr-only">{time}</span> : time}
+      when={hours}
       mark={
         kind === "event" && !going && <ClubLogo id={host_id} name={host} logo={logo} size={30} />
       }
@@ -58,13 +66,11 @@ export default function DayRow({ sessions, time, isSameTime, overlap }: Props) {
       isOnDay
       canGo={sessions.length === 1 && (kind === "help" || kind === "event")}
     >
-      {about && (
-        <span className="block">{unbroken(about.charAt(0).toUpperCase() + about.slice(1))}</span>
-      )}
-      {place && (
-        // The mark at its end has to stay in view.
-        <span className={`block ${whereOf(session).isInText ? "" : "truncate"}`}>{place}</span>
-      )}
+      <WhereAndWho
+        session={session}
+        place={place}
+        what={what && what.charAt(0).toUpperCase() + what.slice(1)}
+      />
     </SessionRow>
   );
 }

@@ -640,6 +640,8 @@ class Event(Timed, Base):
     signup_minutes: Mapped[Optional[int]] = mapped_column(Integer)
     # Where to sign up, if not here.
     signup_url: Mapped[Optional[str]] = mapped_column(Text)
+    # The same as its source says it. What is set here counts more, see signup_link.
+    source_signup_url: Mapped[Optional[str]] = mapped_column(Text)
     # What people are asked when they sign up, see models/questions.py.
     questions: Mapped[Optional[list[dict]]] = mapped_column(JSONB(none_as_null=True))
     # Or only for people with the link. listed_for() says who still finds it.
@@ -691,6 +693,14 @@ class Event(Timed, Base):
         """Or a final exam. Both come from the university, and nobody changes them here."""
         return self.kind != "event"
 
+    @property
+    def signup_link(self) -> str | None:
+        """Where people sign up, if that is not here. Someone can say here, with an empty `signup_url`, that they need not."""
+        if self.guest_list:
+            return None
+        link = self.source_signup_url if self.signup_url is None else self.signup_url
+        return link or None
+
     def closes_for(self, start: datetime.datetime) -> datetime.datetime | None:
         """When the sign-ups for the date that starts then close."""
         if self.signup_minutes is None:
@@ -703,10 +713,15 @@ class Event(Timed, Base):
         columns = {
             c.name: getattr(self, c.name)
             for c in self.__table__.columns
-            if c.name not in ("room", "kind", "link_key")
+            if c.name not in ("room", "kind", "link_key", "source_signup_url")
         }
         closes = self.closes_for(self.start_datetime)
-        return {**columns, "signup_closes": closes, "key": self.key}
+        return {
+            **columns,
+            "signup_url": self.signup_link,
+            "signup_closes": closes,
+            "key": self.key,
+        }
 
 
 class EventHost(Base):

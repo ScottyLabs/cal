@@ -38,7 +38,7 @@ def test_the_workshops(feed):
     lines = thrive.description.split("\n")
     assert lines[0] == "The audience of this workshop is #undergraduate-students."
     assert "- Peer Tutoring" in lines
-    assert lines[-1] == "Register: https://forms.gle/qbVqUy9zMdJaefhB8"
+    assert thrive.signup_url == "https://forms.gle/qbVqUy9zMdJaefhB8"
 
 
 def test_only_what_is_for_students_is_read(feed):

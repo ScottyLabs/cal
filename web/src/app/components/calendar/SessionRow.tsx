@@ -23,7 +23,7 @@ type Props = {
   /** What the button calls it, where the title does not. */
   name?: string;
   to?: Open;
-  /** Under the title. Its host and place when left out. */
+  /** Under the title. Its place and host when left out. */
   children?: ReactNode;
   /** What the person goes to at that time. Said while they do not go to this, and on a day. */
   overlap?: Session;
@@ -48,7 +48,7 @@ export default function SessionRow(props: Props) {
   const moved = sessions.length === 1 && movedFrom(session);
   const {
     title = canceled ? <s>{titleOf(session)}</s> : titleOf(session),
-    children = [hostNames(session), whereText(session)].filter(Boolean).join(", "),
+    children = [whereText(session), hostNames(session)].filter(Boolean).join(", "),
   } = row;
 
   return (

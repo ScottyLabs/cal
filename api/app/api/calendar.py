@@ -178,6 +178,10 @@ def _sessions(
             "poster": poster_of(date_.title, event.title, event.poster),
             "picture": picture_path(event.id, event.picture),
         }
+        if link := event.signup_link:
+            session["signup_url"] = link
+        if closes := event.closes_for(date_.start_datetime):
+            session["signup_closes"] = closes.isoformat()
         if session["repeats"] and not event.recurrence_rules:
             session["every"] = event.id in going.by_title
         if event.is_class:
