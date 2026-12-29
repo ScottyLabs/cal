@@ -138,7 +138,7 @@ export function searchAll<L extends Findable<unknown>[][]>(lists: [...L], term: 
     const found = best.map((one) => one.found);
     const isBeside = isLong && best[0] && best[0].rank >= BESIDE;
     if (!isNothing && !isBeside) return found.map(({ item }) => item);
-    const more = close(lists[i]!, words).filter((one) => !found.includes(one));
+    const more = close(lists[i], words).filter((one) => !found.includes(one));
     return [...found, ...more].map(({ item }) => item);
   }) as { [K in keyof L]: L[K][number]["item"][] };
 }

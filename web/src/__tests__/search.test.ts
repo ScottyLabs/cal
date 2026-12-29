@@ -33,7 +33,7 @@ const clubs = [
   club("Tartan Productions", [], "", "films"),
   club("CMU Board Game Club", ["Gaming"]),
   club("Women's Club Basketball"),
-  club("Agap\u00e9 Ministry"),
+  club("Agap\u00E9 Ministry"),
 ];
 
 const event = (title: string, more: Partial<Session> = {}, words = "") =>
@@ -67,7 +67,7 @@ describe("the one search", () => {
     ["physics 1", ["33-141"]],
     ["physics ii", ["33-142"]],
     ["imperative princ", ["15-122"]],
-    ["agape", ["Agap\u00e9 Minist"]],
+    ["agape", ["Agap\u00E9 Minist"]],
     ["film", ["Film Club", "Tartan Produ"]],
     ["hiking", ["CMU Explorer"]],
     ["pizza", ["Tea"]],

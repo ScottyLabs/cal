@@ -25,8 +25,8 @@ type ScheduleContextType = Orgs & {
   currentScheduleId: number | null;
   /** "Spring 2027" */
   term?: string;
-  /** Shows the schedule of another semester, until the app is opened again. */
-  setCurrentScheduleId: (id: number) => void;
+  /** Shows the schedule of another semester, until the app is opened again. Null is that of this one. */
+  setChosenId: (id: number | null) => void;
   /** The one that was chosen here, or null for that of this semester, which the API knows. Nobody has to wait for `currentScheduleId` to ask about it. */
   chosenId: number | null;
   /** What the account still asks them, see useSetup. */
@@ -79,10 +79,6 @@ export const ScheduleProvider = ({ children }: { children: ReactNode }) => {
   const loading = isSignedIn && !schedule && !failed;
   const currentScheduleId = schedule ? (schedule.schedule_id ?? null) : chosenId;
   const { courses, clubs } = schedule ?? NO_ORGS;
-
-  const setCurrentScheduleId = useCallback((id: number) => {
-    setChosenId(id);
-  }, []);
 
   const reloadSchedule = useCallback(async () => {
     void changed(...FROM_SCHEDULE);
@@ -171,7 +167,7 @@ export const ScheduleProvider = ({ children }: { children: ReactNode }) => {
         clubs,
         currentScheduleId,
         term: schedule?.name,
-        setCurrentScheduleId,
+        setChosenId,
         chosenId,
         setup: schedule?.setup ?? null,
         loading,

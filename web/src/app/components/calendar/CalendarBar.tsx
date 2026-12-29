@@ -23,6 +23,8 @@ type Props = {
   onToday: () => void;
   /** Opens the day with what changed, when something did and no day is there. */
   onUpdates?: () => void;
+  /** The semester, when it is not that of today. Beside a sidebar it is there. */
+  semester?: string;
 };
 
 function Title({ title: [name, rest] }: Pick<Props, "title">) {
@@ -102,7 +104,7 @@ export default function CalendarBar(props: Props) {
 
 /** The same on a phone, where the title is the way to the month and back. */
 export function PhoneBar(props: Props) {
-  const { title, view, isToday, onView, onStep, onToday, onUpdates } = props;
+  const { title, view, isToday, onView, onStep, onToday, onUpdates, semester } = props;
   // Beside the arrows there is no room for more.
   const short: Props["title"] = [title[0].slice(0, 3), isToday ? title[1] : ""];
   return (
@@ -133,6 +135,7 @@ export function PhoneBar(props: Props) {
         <HostEventButton />
         <PhoneAccount />
       </div>
+      {semester && <p className="mb-3 ml-[18px] text-14 leading-5 text-muted">{semester}</p>}
       {onUpdates && (
         <button
           type="button"

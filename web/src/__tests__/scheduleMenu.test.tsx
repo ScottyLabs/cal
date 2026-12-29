@@ -3,6 +3,7 @@ import { beforeEach, expect, it, vi } from "vitest";
 
 import { Account, AccountProvider } from "../app/components/frame/Account";
 import { api, API_BASE_URL } from "../app/utils/api/api";
+import { useCalendar } from "../context/CalendarContext";
 import Providers from "../app/components/frame/Providers";
 
 vi.unmock("~/app/utils/api/schedules");
@@ -12,9 +13,23 @@ const post = vi.spyOn(api, "post");
 const del = vi.spyOn(api, "delete");
 
 let semesters: { id: number; name: string }[];
+/** The courses of a schedule, by its id. */
+let taken: Record<number, unknown[]>;
+
+function InView() {
+  const { day, goTo } = useCalendar();
+  return (
+    <>
+      <output aria-label="Day">{day}</output>
+      <button onClick={() => goTo(new Date())}>Today</button>
+    </>
+  );
+}
+const inView = () => screen.getByRole("status", { name: "Day" });
 
 beforeEach(() => {
   [post, del].forEach((method) => method.mockReset());
+  taken = {};
   semesters = [
     { id: 2, name: "Spring 2027" },
     { id: 1, name: "Fall 2026" },
@@ -23,7 +38,9 @@ beforeEach(() => {
     if (path === "/schedules") return Promise.resolve({ data: semesters });
     const { schedule_id = 2 } = (options?.params ?? {}) as { schedule_id?: number };
     const name = semesters.find(({ id }) => id === schedule_id)?.name;
-    return Promise.resolve({ data: { schedule_id, name, courses: [], clubs: [] } });
+    return Promise.resolve({
+      data: { schedule_id, name, courses: taken[schedule_id] ?? [], clubs: [] },
+    });
   });
 });
 
@@ -32,6 +49,7 @@ function renderMenu() {
     <Providers>
       <AccountProvider>
         <Account />
+        <InView />
       </AccountProvider>
     </Providers>,
   );
@@ -45,11 +63,26 @@ async function choose(from: string, item: string) {
   fireEvent.click(await screen.findByRole("menuitem", { name: item }));
 }
 
-it("shows another semester", async () => {
+it.each([
+  ["with classes, to the first of them", ["A"], "2026-08-25"],
+  ["without, about to its beginning", [], "2026-08-31"],
+])("takes the calendar to a semester %s, and back", async (_, chosen, first) => {
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date("2027-01-25T15:00:00Z") });
+  const terms = [{ chosen, sections: [{ name: "A", first_day: "2026-08-25" }] }];
+  taken = { 1: [{ org_id: 5, name: "15-122 Imperative Computation", terms }] };
   renderMenu();
-  await choose("Spring 2027", "Fall 2026");
-
-  expect(await trigger("Fall 2026")).toBeInTheDocument();
+  for (const back of [
+    () => fireEvent.click(screen.getByRole("button", { name: "Today" })),
+    () => choose("Fall 2026", "Spring 2027"),
+  ]) {
+    await choose("Spring 2027", "Fall 2026");
+    await trigger("Fall 2026");
+    await waitFor(() => expect(inView()).toHaveTextContent(first));
+    await back();
+    await trigger("Spring 2027");
+    expect(inView()).toHaveTextContent("2027-01-25");
+  }
+  vi.useRealTimers();
 });
 
 it("has nothing to choose in the first semester", async () => {

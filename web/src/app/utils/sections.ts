@@ -92,6 +92,23 @@ export function choiceOf({ terms }: Course) {
         .join(", ");
 }
 
+/** The first day (YYYY-MM-DD) with one of their classes. */
+export const firstDayOf = (courses: Course[]) =>
+  courses
+    .flatMap(({ terms }) =>
+      terms.flatMap(({ sections, chosen }) => sections.filter(({ name }) => chosen.includes(name))),
+    )
+    .map(({ first_day }) => first_day)
+    .sort()[0];
+
+const STARTS = { Spring: [0, 20], Summer: [4, 20], Fall: [7, 31] };
+
+/** About when "Fall 2026" began, for a semester without classes. */
+export function startOfTerm(term: string) {
+  const [month, day] = STARTS[term.split(" ")[0] as keyof typeof STARTS] ?? STARTS.Spring;
+  return new Date(Number(term.slice(-4)), month!, day);
+}
+
 /** Those in Pittsburgh, if there are any: other campuses begin their terms on other days. */
 export function onMainCampus(sections: ClassSection[]) {
   const here = sections.filter(({ location }) => location.startsWith("Pittsburgh"));
