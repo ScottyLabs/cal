@@ -13,6 +13,7 @@ import { quietLink } from "../ui/links";
 import { AlsoFrom } from "./Dates";
 import Poster from "./Poster";
 import PosterMark from "./PosterMark";
+import PosterPage, { PageTitle } from "./PosterPage";
 import { timesOf } from "./times";
 import { titleSize } from "./titleSize";
 
@@ -60,7 +61,7 @@ export default function CanceledView({ canceled, host, size, back }: Props) {
       tall={size === "page"}
       isCanceled
       // The way back lies there, and does not fade with it.
-      above={back && <span className="block h-12 md:hidden" />}
+      above={back && <span className="block h-12 wide:hidden" />}
     />
   );
   const details = (
@@ -105,32 +106,26 @@ export default function CanceledView({ canceled, host, size, back }: Props) {
     );
   }
   return (
-    <article className="relative h-full md:grid md:grid-cols-[minmax(0,46%)_minmax(0,1fr)]">
-      <div className="absolute left-[18px] top-1.5 z-[1] md:hidden">{back}</div>
-      {poster}
-      <div className="relative no-scrollbar px-11 pb-[50px] max-md:px-[18px] max-md:pb-10 md:overflow-y-auto">
-        <div className="mb-[30px] flex h-[60px] items-center max-md:mb-0 max-md:h-5">
-          <div className="max-md:hidden">{back}</div>
-        </div>
-        <div className="max-w-[460px]">
-          <Host canceled={canceled} isPage />
-          <h1 className="text-40 font-bold leading-[42px] tracking-tighter narrow [text-wrap:balance] max-xl:text-28 max-xl:leading-8">
-            {isDaySaid ? (
-              <>
-                <span className="sr-only">{title}, </span>
-                <s>
-                  {longDay}
-                  <br />
-                  {hours}
-                </s>
-              </>
-            ) : (
-              <s>{title}</s>
-            )}
-          </h1>
-          {details}
-        </div>
-      </div>
-    </article>
+    <>
+      <div className="absolute left-[18px] top-1.5 z-[1] md:left-11 wide:hidden">{back}</div>
+      <PosterPage poster={poster} back={back}>
+        <Host canceled={canceled} isPage />
+        <PageTitle>
+          {isDaySaid ? (
+            <>
+              <span className="sr-only">{title}, </span>
+              <s>
+                {longDay}
+                <br />
+                {hours}
+              </s>
+            </>
+          ) : (
+            <s>{title}</s>
+          )}
+        </PageTitle>
+        {details}
+      </PosterPage>
+    </>
   );
 }

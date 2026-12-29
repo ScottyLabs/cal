@@ -1,3 +1,10 @@
+/* How wide the paper is that a poster lies on. */
+@property --paper {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+
 /* Sizes are shares of the width of the poster, so it looks the same at any size. */
 .poster {
   container-type: inline-size;
@@ -5,10 +12,17 @@
   @apply relative block w-full overflow-hidden rounded;
 }
 
+.poster-paper {
+  /* On a phone or tablet it is a band above what else there is, which is in sight too. In a low window, as when someone zooms in, it stays large enough to read. */
+  --height: clamp(260px, 42svh, 400px);
+  --edge: 44px;
+  container-type: inline-size;
+  @apply max-md:[--edge:18px];
+}
+
 .poster-tall {
-  /* On a phone what comes after it is in sight too. In a low window, as when someone zooms in, it stays large enough to read. */
-  --height: max(42svh, 260px);
-  @apply rounded-none max-md:h-[--height] max-md:w-auto max-md:overflow-visible md:aspect-auto md:h-full;
+  --paper: 100cqw;
+  @apply rounded-none max-wide:h-[--height] max-wide:w-auto max-wide:overflow-visible wide:aspect-auto wide:h-full;
 }
 
 /* What is cut off by the edge of the drawing goes on over the paper beside it. */
@@ -80,13 +94,19 @@
   --logo: 12cqw;
 }
 
-/* To the edge of the paper, which on a phone is wider than the poster. */
-.poster-tall :is(.poster-title, .poster-mark) {
-  @apply max-md:right-[calc(6cqw-max(0px,100vw-0.8*var(--height)))];
+/* In a band it is in line with what is below, to both edges of the paper, which is wider than the poster. */
+@media (max-width: 1099px) {
+  .poster-tall :is(.poster-title, .poster-mark) {
+    right: calc(var(--edge) - max(0px, var(--paper) - 0.8 * var(--height)));
+  }
+
+  .poster-tall :is(.poster-title, .poster-date) {
+    left: var(--edge);
+  }
 }
 
 .poster-tall .poster-title {
-  @apply max-md:[font-size:max(24px,var(--size))];
+  @apply max-wide:[font-size:max(24px,var(--size))];
 }
 
 .poster-tall .poster-s {

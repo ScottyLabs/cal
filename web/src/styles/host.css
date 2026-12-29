@@ -151,7 +151,10 @@
 
 @container next (min-width: 560px) {
   .host-next > div {
-    grid-template: "poster when" 1fr "poster facts" "poster go" "poster dates" / 300px minmax(0, 1fr);
+    grid-template: "poster when" 1fr "poster facts" "poster go" "poster dates" / 300px minmax(
+        0,
+        1fr
+      );
     @apply gap-x-[30px] text-15 leading-[21px];
   }
 

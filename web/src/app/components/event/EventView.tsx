@@ -4,7 +4,7 @@ import { type ReactNode, useEffect } from "react";
 import Link from "next/link";
 import { notFound, useRouter } from "next/navigation";
 import { useAuth } from "~/context/AuthContext";
-import { useIsMobile } from "../../hooks/useIsMobile";
+import { useHasPanel } from "../../hooks/useIsMobile";
 import { useOpen } from "../../hooks/useOpen";
 import { formatLongDay } from "../../utils/calendarUtils";
 import { onCampus } from "../../utils/clock";
@@ -18,6 +18,7 @@ import { buttonClass } from "../ui/Button";
 import Icon from "../ui/Icon";
 import { LoadError, Skeleton } from "../ui/States";
 import CanceledView from "./CanceledView";
+import PosterPage, { PageTitle } from "./PosterPage";
 import Details from "./Details";
 import Host from "./Host";
 import { quietLink } from "../ui/links";
@@ -87,59 +88,57 @@ const Back = ({ className }: { className: string }) => (
 function PageView({ event, children }: { event: EventData; children: ReactNode }) {
   const { session } = event;
   const [day, hours] = timesOf(session);
-  const isMobile = useIsMobile();
+  const isBeside = useHasPanel();
   // Others have a header with it.
   const { isSignedIn } = useAuth();
   return (
-    <article className="h-full md:grid md:grid-cols-[minmax(0,46%)_minmax(0,1fr)]">
-      <Poster
-        event={posterOf(session)}
-        mark={markOf(event)}
-        tall
-        above={isMobile && isSignedIn && <Back className="h-12 px-1.5 [&>a]:!text-current" />}
-      />
-      <div className="relative no-scrollbar px-11 pb-[50px] max-md:px-[18px] max-md:pb-10 md:overflow-y-auto">
-        {!isMobile && isSignedIn ? (
-          <Back className="-ml-3 mb-[30px] h-[60px]" />
+    <PosterPage
+      poster={
+        <Poster
+          event={posterOf(session)}
+          mark={markOf(event)}
+          tall
+          above={!isBeside && isSignedIn && <Back className="h-12 px-1.5 md:px-8 [&>a]:!text-current" />}
+        />
+      }
+      back={isSignedIn && <Back className="-ml-3 h-full" />}
+    >
+      {children}
+      <Host event={event} size="page" />
+      <PageTitle>
+        {/* It is on a poster of ours, which is hidden from screen readers. */}
+        {session.picture ? (
+          session.title
         ) : (
-          <div className="h-[90px] max-md:h-5" />
+          <>
+            <span className="sr-only">{session.title}, </span>
+            {day}
+            <span className="sr-only">, </span>
+            <br />
+            {hours}
+          </>
         )}
-        <div className="max-w-[460px]">
-          {children}
-          <Host event={event} size="page" />
-          <h1 className="text-40 font-bold leading-[42px] tracking-tighter narrow [text-wrap:balance] max-xl:text-28 max-xl:leading-8">
-            {/* It is on a poster of ours, which is hidden from screen readers. */}
-            {session.picture ? (
-              <bdi>{session.title}</bdi>
-            ) : (
-              <>
-                <span className="sr-only">{session.title}, </span>
-                {day}
-                <span className="sr-only">, </span>
-                <br />
-                {hours}
-              </>
-            )}
-          </h1>
-          <Details event={event} size="page" />
-        </div>
-      </div>
-    </article>
+      </PageTitle>
+      <Details event={event} size="page" />
+    </PosterPage>
   );
 }
 
 function Loading({ size }: { size: Props["size"] }) {
   if (size === "page") {
     return (
-      <div
-        aria-busy
-        className="h-full md:grid md:grid-cols-[minmax(0,46%)_minmax(0,1fr)] md:gap-11"
-      >
-        <div className="aspect-[4/5] bg-fill md:aspect-auto" />
-        <div className="space-y-4 max-md:p-[18px] md:pt-[90px]">
+      <div aria-busy className="h-full">
+        <PosterPage
+          poster={
+            <div className="poster-paper bg-fill">
+              <div className="max-wide:h-[calc(48px+var(--height))]" />
+            </div>
+          }
+          back={null}
+        >
           <Skeleton className="h-6 w-40" />
-          <Skeleton className="h-20 w-72" />
-        </div>
+          <Skeleton className="mt-4 h-20 w-72" />
+        </PosterPage>
       </div>
     );
   }
@@ -178,7 +177,7 @@ export default function EventView({ id, day, linkKey, size }: Props) {
 
   const inset = isPage ? "px-11 pt-7 max-md:px-[18px]" : "";
   if (canceled) {
-    const back = isSignedIn && <Back className="-ml-3 h-9" />;
+    const back = isSignedIn && <Back className="-ml-3 h-9 wide:h-full" />;
     return <CanceledView canceled={canceled} host={host} size={size} back={back} />;
   }
   if (classOf || (!event && !error)) return <Loading size={size} />;
