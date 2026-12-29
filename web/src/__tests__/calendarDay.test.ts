@@ -318,13 +318,15 @@ describe("the list of a day", () => {
     expect(farIn([first, second], new Date(2027, 1, 5, 10, 55))).toEqual([]);
   });
 
-  test("says what something would overlap", () => {
-    const { coming } = agendaOf(all, FRIDAY, { now: MONDAY, followed });
+  test("says what something would overlap, and of two things I go to only at the later one", () => {
+    const clash = session(11, 11.5, going);
+    const { coming } = agendaOf([clash, ...all], FRIDAY, { now: MONDAY, followed });
     const overlaps = coming.flatMap((e) =>
       e.kind === "session" && e.overlap ? [[e.sessions[0], e.overlap]] : [],
     );
     expect(overlaps).toEqual([
-      [onNow, mine],
+      [onNow, clash],
+      [mine, clash],
       [inClass, mine],
     ]);
   });

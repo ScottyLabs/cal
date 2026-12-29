@@ -7,7 +7,7 @@ import { allDayOn, during, foldHelp, isOpenHelp, type Item } from "./placement";
 export type Entry =
   | (Item & {
       kind: "session";
-      /** What the person goes to at that time. */
+      /** What the person goes to at that time. Of two that they go to, only the later one has the other. */
       overlap?: Session;
       /** From what they go to before it, when there is not enough time for it. */
       far?: Walk;
@@ -26,10 +26,14 @@ export function agendaOf(sessions: Session[], day: Date, { now, followed, walks 
     saidYes(session) ||
     ["event", "own"].includes(session.kind) ||
     (session.kind === "help" && isFollowed(session, followed));
-  const there = during(sessions, day).filter(
-    (session) => isHere(session) && (!isToday || overAt(session) > now),
-  );
+  const there = during(sessions, day)
+    .filter((session) => isHere(session) && (!isToday || overAt(session) > now))
+    .sort((a, b) => Date.parse(a.start) - Date.parse(b.start));
   const going = there.filter((session) => session.going);
+  const overlapIn = (session: Session, at: number) => {
+    if (session.kind === "own") return undefined;
+    return overlapOf(session, session.going ? there.slice(0, at) : sessions);
+  };
   const farOf = (session: Session) => {
     // On its second day, it is where the person is already.
     if (!session.going || session.canceled || startOf(session) < day) return undefined;
@@ -39,15 +43,15 @@ export function agendaOf(sessions: Session[], day: Date, { now, followed, walks 
 
   const entries: Entry[] = [
     ...there
-      .filter((session) => !isOpenHelp(session))
-      .map((session): Entry => ({
+      .map((session, i): Entry => ({
         kind: "session",
         sessions: [session],
         start: Math.max(0, minutesOn(day, startOf(session))),
         end: minutesOn(day, overAt(session)),
-        overlap: session.kind === "own" ? undefined : overlapOf(session, sessions),
+        overlap: overlapIn(session, i),
         far: farOf(session),
-      })),
+      }))
+      .filter((entry) => entry.kind === "session" && !isOpenHelp(entry.sessions[0]!)),
     ...foldHelp(there.filter(isOpenHelp), day).map((item): Entry => ({ kind: "session", ...item })),
     ...freeOn(sessions, day, now).map((free): Entry => ({ kind: "free", ...free })),
   ].sort((a, b) => a.start - b.start || rank(a) - rank(b));

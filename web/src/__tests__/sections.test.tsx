@@ -2,6 +2,8 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import Sections from "../app/components/host/Sections";
 import { api } from "../app/utils/api/api";
+import { dayKey, fromKey } from "../app/utils/days";
+import { nextWeekOf } from "../app/utils/sections";
 import { getSchedule } from "../app/utils/api/schedules";
 import type { Course, CourseTerm } from "../app/utils/types";
 import { useAuth } from "../context/AuthContext";
@@ -261,4 +263,17 @@ it("shows everything to someone who is not signed in, and asks them to sign in t
   expect(auth.signIn).not.toHaveBeenCalled();
   fireEvent.click(button("Choose: Section K"));
   expect(auth.signIn).toHaveBeenCalled();
+});
+
+it.each([
+  ["before a semester, its first one", "2026-12-27", "2027-01-17"],
+  ["in a break, the one after", "2027-03-07", "2027-03-14"],
+  ["after it, none", "2027-05-02", undefined],
+])("finds the next week with classes of theirs: %s", (_, sunday, next) => {
+  const [first_day, last_day] = ["2027-01-19", "2027-04-30"];
+  const own = { ...section("A", []), first_day, last_day };
+  const other = { ...own, name: "B", first_day: "2027-01-05" };
+  const course = { ...algebra, terms: [term([own, other], { chosen: ["A"] })] };
+  const found = nextWeekOf([course], fromKey(sunday));
+  expect(found && dayKey(found)).toBe(next);
 });

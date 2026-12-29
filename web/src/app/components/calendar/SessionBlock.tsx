@@ -66,6 +66,9 @@ function useDrawn(sessions: Session[], name = fullName(sessions), day?: Date) {
   };
 }
 
+/** Letters of "DH A302E". */
+const CODE = 8;
+
 /** Between the hours: filled when the person goes, outlined when it is open to them, in full color when it is open. `height` is in pixels. */
 export default function SessionBlock({ sessions, style, height }: Props & { height: number }) {
   const sectionName = useSectionName();
@@ -87,6 +90,7 @@ export default function SessionBlock({ sessions, style, height }: Props & { heig
   let note = "";
   // Beside another block there is only room for "Lec 2".
   let shortNote = "";
+  let room = "";
   if (kind === "help") {
     name = courseNumber(session);
     note = helpName(sessions);
@@ -94,6 +98,11 @@ export default function SessionBlock({ sessions, style, height }: Props & { heig
     name = courseNumber(session);
     note = sectionName(session);
     shortNote = session.section!;
+    room = placeText(session.location);
+    // A class of 50 minutes has two lines, enough for "Lec 5, BH A51" but not for the name of a hall.
+    if (height < 52 && room && room.length <= CODE)
+      [note, room] = [`${session.section}, ${room}`, ""];
+    if (height < 52) room = "";
   } else if (kind === "class") {
     name = sectionsOf(sessions).join(", ");
     note = formatBlockHours(start, end);
@@ -106,7 +115,7 @@ export default function SessionBlock({ sessions, style, height }: Props & { heig
   }
   const isCourse = kind === "class" || kind === "help";
   const lines = {
-    "--lines": Math.max(1, Math.floor((height - (note ? 20 : 6)) / 15)),
+    "--lines": Math.max(1, Math.floor((height - (note ? 20 : 6) - (room ? 15 : 0)) / 15)),
     "--narrow-lines": Math.max(1, Math.floor((height - 4) / 15)),
   } as CSSProperties;
 
@@ -124,6 +133,7 @@ export default function SessionBlock({ sessions, style, height }: Props & { heig
       <span className="session-text">
         <strong className={isCourse ? "num session-number" : "session-title"}>{name}</strong>
         {height > 30 && note && <span className="session-note">{note}</span>}
+        {room && <span className="session-note">{room}</span>}
         {height > 30 && shortNote && <span className="session-short-note">{shortNote}</span>}
       </span>
     </OpenLink>

@@ -92,14 +92,24 @@ export function choiceOf({ terms }: Course) {
         .join(", ");
 }
 
+/** The sections that the person is in. */
+const ownSections = (courses: Course[]) =>
+  courses.flatMap(({ terms }) =>
+    terms.flatMap(({ sections, chosen }) => sections.filter(({ name }) => chosen.includes(name))),
+  );
+
+const firstOf = (sections: ClassSection[]) => sections.map(({ first_day }) => first_day).sort()[0];
+
 /** The first day (YYYY-MM-DD) with one of their classes. */
-export const firstDayOf = (courses: Course[]) =>
-  courses
-    .flatMap(({ terms }) =>
-      terms.flatMap(({ sections, chosen }) => sections.filter(({ name }) => chosen.includes(name))),
-    )
-    .map(({ first_day }) => first_day)
-    .sort()[0];
+export const firstDayOf = (courses: Course[]) => firstOf(ownSections(courses));
+
+/** The Sunday of the first week after that of `sunday` that has classes of theirs. */
+export function nextWeekOf(courses: Course[], sunday: Date) {
+  const next = addDays(sunday, 7);
+  const first = firstOf(ownSections(courses).filter(({ last_day }) => last_day >= dayKey(next)));
+  if (!first) return undefined;
+  return first > dayKey(next) ? startOfWeek(fromKey(first)) : next;
+}
 
 const STARTS = { Spring: [0, 20], Summer: [4, 20], Fall: [7, 31] };
 
