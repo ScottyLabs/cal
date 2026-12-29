@@ -8,5 +8,5 @@
 }
 
 .controls button {
-  @apply h-9 rounded-control bg-surface px-3.5 text-13 font-semibold text-ink;
+  @apply h-9 max-md:h-10 rounded-control bg-surface px-3.5 text-13 font-semibold text-ink;
 }

@@ -7,4 +7,4 @@ export const textLink =
   "tap rounded text-ink underline decoration-line-strong underline-offset-2 hover:decoration-current";
 
 /** What is in black already, such as the name of a place, and leads somewhere. */
-export const nameLink = "rounded underline-offset-2 hover:underline";
+export const nameLink = "tap rounded underline-offset-2 hover:underline";
