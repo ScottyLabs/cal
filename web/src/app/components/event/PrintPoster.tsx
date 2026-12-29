@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect } from "react";
-import { formatBlockHours, formatDay } from "../../utils/calendarUtils";
+import { formatBlockHours, formatDay, formatMonthDay } from "../../utils/calendarUtils";
+import { campusNow, onCampus } from "../../utils/clock";
+import { DAYS } from "../../utils/days";
 import { placeText } from "../../utils/places";
 import { hostNames } from "../../utils/session";
 import { paperOf, pictureUrl, POSTER_WIDTH, posterStyle, sizeOf } from "../../utils/poster";
@@ -25,9 +27,18 @@ export default function PrintPoster({ page, link }: Props) {
   const event = posterThere(page);
   const { host, cohost, date } = page;
   const location = placeText(date.location);
-  const { kind, paper, text, shape } = posterStyle(event);
+  // It hangs all semester, so it says every week and not only the next one.
+  const isWeekly = page.repeats === "weekly" && page.next_dates.length > 1;
+  const { kind: usual, paper, text, shape } = posterStyle(event);
+  const kind = isWeekly && usual === "date" ? "week" : usual;
   const { title, start, end, allDay, picture } = event;
   const Art = ART[kind];
+  const now = campusNow();
+  let needed = "";
+  if (page.guest_list || page.signup_url) needed = "Sign up to attend";
+  if (page.signup_closes && !isWeekly) {
+    needed = `Sign up by ${formatMonthDay(onCampus(page.signup_closes))}`;
+  }
 
   // Once the font is there. The dialog can also be opened again by the button.
   useEffect(() => {
@@ -60,10 +71,12 @@ export default function PrintPoster({ page, link }: Props) {
         <div className={picture ? "print-facts is-apart" : "print-facts"}>
           <p>
             {picture && <b>{title}</b>}
-            {formatDay(start)}
+            {isWeekly ? `${DAYS[start.getDay()]}s` : formatDay(start)}
             {!allDay && `, ${formatBlockHours(start, end)}`}
+            {isWeekly && start > now && <span>From {formatMonthDay(start)}</span>}
             {location && <span>{location}</span>}
             <span>{hostNames({ host: host.name, cohost })}</span>
+            {needed && <span>{needed}</span>}
           </p>
           <p className="print-code">
             <QrCode link={link} label="QR code of the event" />

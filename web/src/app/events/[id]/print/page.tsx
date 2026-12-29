@@ -12,6 +12,8 @@ export default async function PrintPage({ params, searchParams }: Props) {
   const [{ id }, { day }] = await Promise.all([params, searchParams]);
   const event = await loadEvent(id, day);
   if (!event || !("title" in event)) notFound();
-  const link = `${process.env.APP_URL}/events/${id}${day ? `?day=${day}` : ""}`;
+  // The code on a poster for every week leads to the next one.
+  const isOnce = day && event.repeats !== "weekly";
+  const link = `${process.env.APP_URL}/events/${id}${isOnce ? `?day=${day}` : ""}`;
   return <PrintPoster page={event} link={link} />;
 }
