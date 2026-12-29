@@ -100,7 +100,8 @@ function useView() {
 
 /** The person's week, a day in order of time on phones, or a month. */
 export default function Calendar() {
-  const { day: inView, goTo, host, selected, isWaitingForDates } = useCalendar();
+  const { day: inView, goTo, host, selected, isWaitingForDates, academicDates } =
+    useCalendar();
   const { followed, courses, term, chosenId, loading: isStarting } = useSchedule();
   const { step: setupStep, go: setUp } = useSetup();
   const { updates } = useUpdates();
@@ -208,9 +209,12 @@ export default function Calendar() {
     );
   }
 
+  // What the university has then stands above it, such as finals.
+  const isSaid = others.length === 0 && academicDates.some(({ day }) => daysShown.some((shown) => dayKey(shown) === day));
   const nothing = isEmpty && !loading && !isStarting && !failed && (
-    <p className="mx-auto flex w-fit flex-wrap justify-center gap-x-3 gap-y-1 rounded-control bg-surface px-3 py-2 text-muted">
-      {others.length > 0 ? "Nothing on your calendar" : "No events"} this {isList ? "week" : view}
+    <p className="mx-auto flex w-fit flex-wrap justify-center gap-x-3 gap-y-1 rounded-control bg-surface px-3 py-2 text-muted empty:hidden">
+      {!isSaid &&
+        `${others.length > 0 ? "Nothing on your calendar" : "No events"} this ${isList ? "week" : view}`}
       {nextClass && (
         <button type="button" className={textLink} onClick={() => goTo(nextClass)}>
           Classes start {formatDay(nextClass)}

@@ -73,6 +73,7 @@ export const courseOf = (rest: Partial<CourseSummary> = {}): CourseSummary => ({
   terms: [],
   about: null,
   exams: [],
+  exams_unknown: [],
   help: [],
   ...rest,
 });

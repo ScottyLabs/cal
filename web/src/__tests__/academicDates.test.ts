@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { datesFor, daysOffIn, stretchesIn } from "../app/utils/academicDates";
+import { datesFor, daysOffIn, finalsOf, stretchesIn } from "../app/utils/academicDates";
 import { daysFrom, fromKey } from "../app/utils/days";
 import type { Course } from "../app/utils/types";
 
@@ -54,4 +54,16 @@ it("names the breaks that a series runs into, but not the one it starts in", () 
     "Spring Break and Spring Carnival",
   );
   expect(daysOffIn([["2027-02-01"], ["2027-02-01", "2027-02-10"]], dates)).toBeUndefined();
+});
+
+it("has the finals of these sections: of a mini its own", () => {
+  const finals = [
+    date("2027-03-06", "Mini-3 final exams"),
+    ...["03", "04", "10"].map((day) => date(`2027-05-${day}`, "Final exams")),
+    date("2027-05-11", "Make-up exams"),
+  ];
+  const of = (...days: string[]) => finalsOf(days.map((last_day) => ({ last_day })), finals);
+  expect(of("2027-03-05", "2027-04-30")).toBe("May 3 - 10");
+  expect(of("2027-03-05")).toBe("March 6");
+  expect(of("2027-08-01")).toBeUndefined();
 });

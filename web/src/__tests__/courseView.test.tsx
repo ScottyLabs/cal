@@ -5,6 +5,7 @@ import { forgetAll } from "../app/data/store";
 import CourseView from "../app/components/host/CourseView";
 import { useOpen } from "../app/hooks/useOpen";
 import { api, ApiError } from "../app/utils/api/api";
+import { fetchAcademicDates } from "../app/utils/api/academicDates";
 import { getSchedule } from "../app/utils/api/schedules";
 import type { Change, Session } from "../app/utils/session";
 import type { Course, CourseSummary, FinalExam, Series } from "../app/utils/types";
@@ -426,6 +427,18 @@ it("has the final exam of the person", async () => {
   show({ size: "page" });
   await screen.findByRole("button", { name: "Following 15-122" });
   expect(examFact()).toHaveTextContent(/^Final examMon, May 3, 1 - 4 PMTEP 1403$/);
+});
+
+it("says when finals are until the exam is scheduled", async () => {
+  vi.mocked(fetchAcademicDates).mockResolvedValue(
+    ["2027-05-06", "2027-05-10"].map((day) => ({ day, name: "Final exams", note: null })),
+  );
+  page = { ...summary, exams_unknown: ["Spring_27"] };
+  show();
+  await title();
+  await waitFor(() =>
+    expect(examFact()).toHaveTextContent("Final examNot scheduled yetFinals are May 6 - 10"),
+  );
 });
 
 it("has the final exams of all sections until one is chosen", async () => {

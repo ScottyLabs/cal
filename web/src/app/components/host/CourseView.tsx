@@ -133,7 +133,7 @@ function Course({ course, event, day, size }: Omit<Props, "number"> & { course: 
       )}
       <div className={isPage ? "" : "mt-[26px]"}>
         {terms.length > 0 ? (
-          <Sections course={open} size={size} exams={exams} help={help} />
+          <Sections {...{ size, exams, help }} course={open} examsUnknown={course.exams_unknown} />
         ) : (
           <>
             <p className="mb-4 text-muted">

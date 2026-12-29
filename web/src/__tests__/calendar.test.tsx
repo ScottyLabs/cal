@@ -407,6 +407,17 @@ it("goes from an empty week to the first day of classes", async () => {
   expect(week().getByText("2 AM")).toBeInTheDocument();
 });
 
+it("says nothing about an empty week in which the university has something", async () => {
+  const finals = { day: "2027-02-04", name: "Final exams", note: null };
+  vi.mocked(fetchAcademicDates).mockResolvedValue([finals]);
+  answer();
+  show();
+  expect(await week().findByRole("button", { name: /^Final exams/ })).toBeInTheDocument();
+  await waitFor(() => expect(week().queryByText(/^No events/)).not.toBeInTheDocument());
+  press("Next week");
+  expect(await week().findByText(/^No events this week/)).toBeInTheDocument();
+});
+
 it("does not say that nothing is on when it is only not mine", async () => {
   answer(session(1, at(18), { host_id: 5, host: "KGB" }));
   show();

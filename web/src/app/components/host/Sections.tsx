@@ -21,6 +21,7 @@ import {
   type Slot,
   weeksOf,
 } from "../../utils/courseWeek";
+import { finalsOf } from "../../utils/academicDates";
 import { campusNow, CLOCK } from "../../utils/clock";
 import { addDays, dayKey, fromKey, startOfWeek } from "../../utils/days";
 import { haveLectures, sectionName, semesterName, timeTba, weekWith } from "../../utils/sections";
@@ -41,6 +42,8 @@ type Props = {
   course: OpenCourse;
   size: Size;
   exams?: FinalExam[];
+  /** The semesters whose exams are not known yet. */
+  examsUnknown?: string[];
   /** Office hours and tutoring of a normal week, where the course is all there is to see. */
   help?: HelpHours[];
   /** The button above it asks for a section already. */
@@ -48,7 +51,8 @@ type Props = {
 };
 
 /** Every section of a course, as weeks to choose in: one for each semester, and for another campus when asked. */
-export default function Sections({ course, size, exams, help, isAskedAbove }: Props) {
+export default function Sections(props: Props) {
+  const { course, size, exams, examsUnknown, help, isAskedAbove } = props;
   const { terms } = course;
   const { chosenIn } = useChooseSection(course);
   // The same ones as long as the course is the same, because an open slot is one of them.
@@ -82,6 +86,7 @@ export default function Sections({ course, size, exams, help, isAskedAbove }: Pr
             exams={exams?.filter(
               (exam) => exam.semester === semester && exam.campus.startsWith(week.campus),
             )}
+            isExamUnknown={examsUnknown?.includes(semester)}
             help={index === 0 && week === main ? help : undefined}
             canLeave={week === main}
             isAskedAbove={isAskedAbove}
@@ -112,6 +117,7 @@ type WeekProps = {
   /** "Spring 2027" or "Doha", where it is not the only one. */
   name?: string;
   exams?: FinalExam[];
+  isExamUnknown?: boolean;
   help?: HelpHours[];
   /** Someone can follow a course that they do not take that semester, such as its staff. */
   canLeave: boolean;
@@ -120,6 +126,7 @@ type WeekProps = {
 
 function Week(props: WeekProps) {
   const { course, semester, week, size, name, exams, help, canLeave, isAskedAbove } = props;
+  const { isExamUnknown } = props;
   const { isSignedIn } = useAuth();
   const { courses } = useSchedule();
   const { day, known, academicDates } = useCalendar();
@@ -201,6 +208,11 @@ function Week(props: WeekProps) {
   const note = [about, off && `no classes ${off}`, otherZone(week.timezone)]
     .filter(Boolean)
     .join(", ");
+  const own = all.filter((section) => chosen.includes(section.name));
+  const finals =
+    isExamUnknown && week.timezone === CLOCK
+      ? finalsOf(own.length > 0 ? own : all, academicDates)
+      : undefined;
   const count = (kind: string) =>
     week.kinds.find((other) => other.name === kind)?.sections.length ?? 0;
 
@@ -321,7 +333,7 @@ function Week(props: WeekProps) {
               />
             ))}
           {help && <HelpFacts courseId={orgId} size={size} help={help} />}
-          {exams && <ExamFact size={size} exams={exams} week={week} chosen={chosen} />}
+          {exams && <ExamFact size={size} exams={exams} week={week} chosen={chosen} finals={finals} />}
         </div>
       </div>
       {isOpen && count("Lecture") > 1 && count("Recitation") > 1 && (

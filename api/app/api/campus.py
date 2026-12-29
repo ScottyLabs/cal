@@ -520,14 +520,18 @@ def course(number: str):
     db = g.db
     with_rooms = current_user() is not None
     number = number.replace("-", "")
-    course = (
-        db.query(Course)
+    with_exams = select(func.array_agg(Event.semester.distinct())).where(
+        Event.kind == "exam"
+    )
+    found = (
+        db.query(Course, with_exams.scalar_subquery())
         .options(joinedload(Course.org))
         .filter(Course.course_number == number)
         .first()
     )
-    if not course:
+    if not found:
         abort(404, "Course not found")
+    course, with_exams = found
 
     found = split_exams(class_events(db, [course.org_id], ALL_KINDS))
     events, exams = (by_org[course.org_id] for by_org in found)
@@ -568,6 +572,8 @@ def course(number: str):
                 for exam in exams
                 if exam.end_datetime > datetime.now(timezone.utc)
             ],
+            # The semesters whose final exams nobody knows yet, of any course.
+            "exams_unknown": sorted(set(current) - set(with_exams or [])),
             "help": _find_help(db, course),
         }
     )
