@@ -41,7 +41,7 @@ from app.models.recurrence_rule import how_it_repeats
 from app.models.update import News, load_news, same_place
 from app.models.user import name_of
 from app.services.calendar_file import calendar_file
-from app.services.email import UNSENT, is_on, queue, to_send
+from app.services.email import UNSENT, is_on, queue, to_send, written
 
 # How many letters are written at once.
 BATCH = 50
@@ -217,8 +217,9 @@ def mail_updates(db: Session) -> None:
     )
     while updates := db.scalars(due).all():
         news = load_news(db, Update.id.in_([update.id for update in updates]))
-        queue(db, [_write(db, item, buildings) for item in news])
-        true = {item.update.id for item in news}
+        letters = list(written(db, news, lambda item: [_write(db, item, buildings)]))
+        queue(db, [email for _, email in letters])
+        true = {item.update.id for item, _ in letters}
         for update in updates:
             if update.id in true:
                 update.emailed_at = datetime.now(timezone.utc)

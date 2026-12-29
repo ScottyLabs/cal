@@ -63,6 +63,7 @@ const page: EventPage = {
   managed_by: [],
   asked: null,
   source_url: null,
+  also_at: null,
   has_meeting: false,
   meeting_url: null,
   is_linked: false,

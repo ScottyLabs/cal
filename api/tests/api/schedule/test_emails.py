@@ -26,8 +26,8 @@ from app.models.models import (
     Update,
     User,
 )
-from app.services import evening_emails
-from app.services.email import send_due
+from app.services import evening_emails, event_emails
+from app.services.email import send_due, to_send
 from app.services.evening_emails import tell_about_tomorrow
 from app.services.event_emails import mail_updates
 from app.services.save_events import Listing, sync
@@ -561,6 +561,29 @@ def evening(db, post):
         return post()
 
     return run
+
+
+def test_one_email_that_fails_does_not_stop_the_others(
+    api, hosted, go, edit, post, evening, monkeypatch
+):
+    ids = [hosted(title=title) for title in ("Chess", "Go")]
+    for user, event_id in ((A, ids[0]), (B, ids[1])):
+        go(user, event_id)
+        edit(event_id, location="Wean Hall")
+        api("PATCH", "/me/emails", user, reminders=True)
+
+    def fail(letter, *rest, **more):
+        if "Chess" in letter.subject:
+            raise ValueError("It has no words")
+        return to_send(letter, *rest, **more)
+
+    for module in (event_emails, evening_emails):
+        monkeypatch.setattr(module, "to_send", fail)
+    assert told(post(later=True)) == [("1", "Moved to Wean Hall: Go")]
+    assert told(evening()) == [("1", "Tomorrow, 6 PM: Go")]
+    # Nor is it tried again and again.
+    monkeypatch.setattr(event_emails, "to_send", to_send)
+    assert post() == []
 
 
 def test_a_reminder_is_for_those_who_asked_for_it(api, hosted, go, sign_up, evening):
