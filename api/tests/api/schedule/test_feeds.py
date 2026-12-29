@@ -118,3 +118,28 @@ def test_what_is_over_for_long_is_left_out(
     db.commit()
     [event] = Calendar.from_ical(feed(schedule()).data).walk("VEVENT")
     assert event["summary"] == "20 days ago"
+
+
+def test_an_event_says_whose_it_is_and_where_its_page_is(
+    db, alice, schedule, event_factory, occurrence_factory, feed
+):
+    start = datetime.now(timezone.utc).replace(microsecond=0) + timedelta(days=3)
+    event = event_factory(
+        title="Tea",
+        description="Bring a cup.",
+        location="See TartanConnect",
+        is_listed=False,
+        link_key="5f0c",
+    )
+    was = start - timedelta(days=1)
+    occurrence_factory(event.id, start, timedelta(0)).moved_from = was
+    db.add(UserSavedEvent(user_id=alice.id, event_id=event.id))
+    db.commit()
+
+    [tea] = Calendar.from_ical(feed(schedule()).data).walk("VEVENT")
+
+    page = f"http://localhost:3000/events/{event.id}-5f0c"
+    assert tea["description"] == (f"Bring a cup.\n\nHosted by {event.org.name}\n{page}")
+    assert "location" not in tea and "dtend" not in tea
+    # As before it moved, so that the app moves it too.
+    assert tea["uid"] == f"{event.id}-{was:%Y%m%dT%H%M}@cal.scottylabs.org"

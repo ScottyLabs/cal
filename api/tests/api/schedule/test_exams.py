@@ -203,7 +203,7 @@ def test_an_exam_is_in_the_feed(client, bearer, add_course, add_exam, schedule):
     assert (event["summary"], event["location"], event["description"]) == (
         "15-122 Final exam",
         ROOM,
-        "Principles",
+        "Principles\nhttp://localhost:3000/courses/15-122",
     )
 
 
