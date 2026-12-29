@@ -6,7 +6,16 @@ import { linkOf } from "./links";
 import type { createPlan } from "./api/plans";
 import { type PosterEvent, posterNumber } from "./poster";
 import { type PlanWhen, whenProblem } from "./plan";
-import { fromRule, lastPossibleDay, noRepeat, type Repeat, toRule, untilOf } from "./recurrence";
+import {
+  follow,
+  fromRule,
+  lastPossibleDay,
+  moveDays,
+  noRepeat,
+  type Repeat,
+  toRule,
+  untilOf,
+} from "./recurrence";
 import type { CategoryOrg, Question } from "./types";
 import {
   beforeStart,
@@ -369,9 +378,23 @@ export function toPlan(draft: Draft): Parameters<typeof createPlan>[0] {
   };
 }
 
+const followed = ({ repeat, when }: Draft, startDate: string) =>
+  repeat && follow(repeat, when.startDate, startDate);
+
+/** Whether nobody changed how it repeats. The API then moves the pattern along with the date. */
+export const keepsPattern = (draft: Draft, first: Draft) =>
+  JSON.stringify(draft.repeat) === JSON.stringify(followed(first, draft.when.startDate));
+
+/** The draft with another start, and with the days that it repeats on. */
+export const moveTo = (draft: Draft, first: Draft, when: When): Pick<Draft, "when" | "repeat"> => ({
+  when,
+  repeat: keepsPattern(draft, first)
+    ? followed(first, when.startDate)
+    : draft.repeat && moveDays(draft.repeat, draft.when.startDate, when.startDate),
+});
+
 /** Only what was changed, so that what someone else changes meanwhile stays. */
 export function toUpdate(draft: Draft, first: Draft): Parameters<typeof updateEvent>[1] {
-  const rescheduled = JSON.stringify(draft.when) !== JSON.stringify(first.when);
   const allOf = (one: Draft): Record<string, unknown> => ({
     ...fieldsOf(one),
     ...signUpOf(one),
@@ -388,11 +411,7 @@ export function toUpdate(draft: Draft, first: Draft): Parameters<typeof updateEv
     // The API refuses to end sign-ups while there are spots, which someone else can have added meanwhile.
     ...(first.signUp === "here" &&
       draft.signUp !== "here" && { spots: null, signup_closes: null, questions: null }),
-    // What was kept over a reload is the same without being the same object.
-    ...(draft.repeat &&
-      (JSON.stringify(draft.repeat) !== JSON.stringify(first.repeat) || rescheduled) && {
-        repeats: ruleOf(draft),
-      }),
+    ...(draft.repeat && !keepsPattern(draft, first) && { repeats: ruleOf(draft) }),
   };
 }
 

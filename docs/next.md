@@ -125,7 +125,7 @@ In this order. 3 and 4 come before email because they decide what there is to sa
 
 **How**
 
-- One date: `event_overrides` and `recurrence_exdates`, which imports already use. Later dates: end the series the day before and start another one with the same people going.
+- One date: `event_overrides` and `recurrence_exdates`, which imports already use. Later dates: end the series the day before and start another one with the same people going. All later dates are also those of the series that go on after that: what a host changes goes for them too, and what the host left alone stays as it is there. A new pattern ends where the next series begins.
 - `cancellations` gets a `message`. It has a row for each date and person.
 - `events.follows_id` says which series goes on with which, so that a link from before still leads to its date.
 - An import that moves or cancels more than 5 events that people go to tells nobody, because it has probably read something wrong.

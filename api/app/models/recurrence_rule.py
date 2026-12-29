@@ -1,6 +1,7 @@
 import logging
 from calendar import monthrange
 from datetime import datetime, timedelta
+from itertools import islice
 from typing import List, Optional, Union
 from zoneinfo import ZoneInfo
 
@@ -179,6 +180,24 @@ def get_rrule_from_db_rule(rule, event_tz) -> rrule | rruleset:
     return rrule(**kwargs)
 
 
+def end_of(day: datetime) -> datetime:
+    """The last second of a day, which is how a rule keeps its last one."""
+    return day.replace(hour=23, minute=59, second=59, microsecond=0)
+
+
+def is_on_pattern(rule: RecurrenceRule, start: datetime) -> bool:
+    """Whether the rule could have a date on this day, on the clock of `start`. One without a pattern can have any."""
+    if not rule.frequency:
+        return True
+    first = rule.start_datetime.astimezone(start.tzinfo)
+    if FrequencyType(rule.frequency) == FrequencyType.WEEKLY and not rule.by_day:
+        return first.weekday() == start.weekday()
+    pattern = get_rrule_from_db_rule(rule, start.tzinfo)
+    assert isinstance(pattern, rrule)
+    pattern = pattern.replace(dtstart=start, count=None, until=None)
+    return next(iter(pattern)).date() == start.date()
+
+
 def _shift_day(code: str, new_start: datetime, days: int) -> str:
     """Move a by_day entry ("MO", "2TU", "-1FR") along with the start date."""
     weekdays = list(WEEKDAY_MAP)
@@ -188,7 +207,9 @@ def _shift_day(code: str, new_start: datetime, days: int) -> str:
     if code.startswith("-"):
         month_days = monthrange(new_start.year, new_start.month)[1]
         return f"-{(month_days - new_start.day) // 7 + 1}{day}"
-    return f"{(new_start.day - 1) // 7 + 1}{day}"
+    number = (new_start.day - 1) // 7 + 1
+    # Few months have a fifth one, so that is the last.
+    return f"{number if number < 5 else -1}{day}"
 
 
 def move_recurrence(db, rule: RecurrenceRule, before: dict, event) -> None:
@@ -218,27 +239,34 @@ def move_recurrence(db, rule: RecurrenceRule, before: dict, event) -> None:
     delta = new_start.replace(tzinfo=None) - old_start.replace(tzinfo=None)
     days = (new_start.date() - old_start.date()).days
 
+    until = rule.until and rule.until.astimezone(old_tz)
+    if until and until.time() < old_start.time():
+        until -= timedelta(days=1)
+    ends = until and end_of(until.replace(tzinfo=new_tz))
+
     # Dates without a pattern all move along.
     if days and rule.frequency:
-        weekly = FrequencyType(rule.frequency) == FrequencyType.WEEKLY
-        if weekly and not rule.by_day:
-            rule.by_day = [list(WEEKDAY_MAP)[old_start.weekday()]]
-        pattern = get_rrule_from_db_rule(rule, old_tz)
-        assert isinstance(pattern, rrule)
-        pattern = pattern.replace(count=None, until=None)
-        old_fits, new_fits = (
-            next(iter(pattern.replace(dtstart=start))).date() == start.date()
-            for start in (old_start, new_start)
-        )
-        if new_fits or not old_fits:
+        if is_on_pattern(rule, new_start) or not is_on_pattern(rule, old_start):
             delta -= timedelta(days=days)
         else:
+            weekly = FrequencyType(rule.frequency) == FrequencyType.WEEKLY
+            if weekly and not rule.by_day:
+                rule.by_day = [list(WEEKDAY_MAP)[old_start.weekday()]]
+            number = until and sum(1 for _ in get_rrule_from_db_rule(rule, old_tz))
             if rule.by_day:
                 rule.by_day = [_shift_day(d, new_start, days) for d in rule.by_day]
             if rule.by_month_day:
                 rule.by_month_day = new_start.day
             if rule.by_month:
                 rule.by_month = new_start.month
+            if number:
+                # The last day stays, unless there would be more or fewer dates.
+                rule.start_datetime, rule.until = event.start_datetime, None
+                dates = get_rrule_from_db_rule(rule, new_tz)
+                last, following = islice(dates, number - 1, number + 1)
+                ends = min(
+                    max(ends, end_of(last)), end_of(following - timedelta(days=1))
+                )
     rule.start_datetime = event.start_datetime
 
     def moved(dt):
@@ -253,7 +281,5 @@ def move_recurrence(db, rule: RecurrenceRule, before: dict, event) -> None:
         o.recurrence_date = moved(o.recurrence_date)
         if o.new_end and not o.new_start:
             o.new_end = moved(o.new_end)
-    # Without this a later start time would drop the last date.
-    if rule.until:
-        rule.until = moved(rule.until)
+    rule.until = ends
     db.flush()

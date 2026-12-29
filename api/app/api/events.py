@@ -3,8 +3,10 @@
 import re
 from datetime import date, datetime, timedelta, timezone
 from typing import Any
+from zoneinfo import ZoneInfo
 
 from flask import Blueprint, abort, g, jsonify, request
+from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import joinedload
 
@@ -16,14 +18,17 @@ from app.models.days_off import keep_days_off, skip_days_off, skips_days_off
 from app.models.enums import FrequencyType
 from app.models.event_dates import (
     OF_ONE_DATE,
+    Shift,
     as_of,
-    as_usual,
     change_date,
     closes_for_first,
     end_before,
     find_later,
+    set_change,
     skip_date,
     split,
+    stop_before,
+    take_change,
     usual_start,
 )
 from app.models.event_occurrence import Changes, build_occurrences, move_to_clock
@@ -45,6 +50,7 @@ from app.models.hosts import hosts_of
 from app.models.limits import count_action, count_message
 from app.models.models import (
     CalendarSource,
+    Cancellation,
     Category,
     Event,
     EventHost,
@@ -57,6 +63,7 @@ from app.models.organization import default_category_id, own_host
 from app.models.picture import POSTERS, new_secret, picture_path, poster_of
 from app.models.questions import checked_questions, forget_said
 from app.models.recurrence_rule import (
+    is_on_pattern,
     move_recurrence,
     recurrence_rule_to_dict,
     save_recurrence_rule,
@@ -265,8 +272,9 @@ def _save_repeats(db, event: Event, rule: RecurrenceRule, repeats: dict) -> None
         start_datetime=event.start_datetime,
         **{name: repeats.get(name) for name in PATTERN},
     )
-    if repeats.get("skips_days_off"):
-        skip_days_off(db, event)
+    start = event.start_datetime.astimezone(ZoneInfo(event.event_timezone))
+    if not is_on_pattern(rule, start):
+        abort(400, "The first date is not on one of its days")
 
 
 def _flush(db) -> None:
@@ -281,13 +289,15 @@ def _flush(db) -> None:
 
 def _build_dates(
     db,
-    event: Event,
+    events: list[Event],
     message: str | None = None,
     known: dict[datetime, datetime] | None = None,
 ) -> Changes:
     _flush(db)
-    changes = build_occurrences(db, [event.id], message, known)
-    if not db.query(EventOccurrence.id).filter_by(event_id=event.id).first():
+    ids = {event.id for event in events}
+    changes = build_occurrences(db, ids, message, known)
+    dates = select(EventOccurrence.event_id).where(EventOccurrence.event_id.in_(ids))
+    if set(db.scalars(dates)) != ids:
         abort(400, "The event would have no dates")
     return changes
 
@@ -339,7 +349,9 @@ def add_event(
     _flush(db)
     if repeats:
         _save_repeats(db, event, RecurrenceRule(event_id=event.id), repeats)
-    _build_dates(db, event)
+        if repeats.get("skips_days_off"):
+            skip_days_off(db, event)
+    _build_dates(db, [event])
     return event
 
 
@@ -396,13 +408,14 @@ def get_event(event_id: int):
 def _count_told(db, event: Event, shown: EventOccurrence) -> dict[str, int]:
     """Everyone who goes or waits, but the person who asks, for this date and for all from it on."""
     now = datetime.now(timezone.utc)
-    in_line = load_answers(db, [event.id], with_hosts=True)
+    series = family(db, event)
+    in_line = load_answers(db, [each.id for each in series], with_hosts=True)
     later: set[int] = set()
     on_date: set[int] = set()
-    for date_ in event.event_occurrences:
+    for date_ in (date_ for each in series for date_ in each.event_occurrences):
         if date_.over_at < now or date_.start_datetime < shown.start_datetime:
             continue
-        people = set(in_line(event.id, day_key(date_)))
+        people = set(in_line(date_.event_id, day_key(date_)))
         later |= people
         if date_.id == shown.id:
             on_date = people
@@ -427,7 +440,7 @@ def update_event(event_id: int):
     event = find_edited(db, event_id, lock=True)
     if message:
         count_message(db, event, "Save without a message.")
-    known, spots = None, event.spots
+    known, spots, changed, gone = None, event.spots, [event], []
 
     if dates := _dates_arg(db, event, data):
         shown, only = dates
@@ -440,14 +453,14 @@ def update_event(event_id: int):
                 **fields,
             }
         if only:
-            known = _change_one(event, shown, fields, data)
+            known = _change_one(db, event, shown, fields, data)
         elif "repeats" in data or fields.keys() & OF_DATES:
-            start = usual_start(event, shown)
             # Both of them are no longer as they were imported.
             _mark_edited(event)
-            event = split(db, event, shown)
-            as_usual(event, start, set(fields))
-            _change_all(db, event, fields, data)
+            changed = _change_later(db, event, shown, fields, data)
+            event = changed[0]
+            if "repeats" in data and not data["repeats"]:
+                gone = family(db, event)[1:]
         else:
             if closes := fields.get("signup_closes"):
                 fields["signup_closes"] = closes_for_first(event, shown, closes)
@@ -456,13 +469,15 @@ def update_event(event_id: int):
         fields = _changed(data, event.as_dict())
         _change_all(db, event, fields, data)
 
-    # An import leaves alone what a person has edited.
-    is_own = event.source_url is None and event.calendar_source_id is None
-    if is_own or fields.keys() - ONLY_HERE or "repeats" in data:
-        _mark_edited(event)
-    event.last_updated_at = datetime.now(timezone.utc)
-    changes = _build_dates(db, event, message, known)
-    tell_changes(db, [event.id], changes, me(), message)
+    for each in changed:
+        # An import leaves alone what a person has edited.
+        is_own = each.source_url is None and each.calendar_source_id is None
+        if is_own or fields.keys() - ONLY_HERE or "repeats" in data:
+            _mark_edited(each)
+        each.last_updated_at = datetime.now(timezone.utc)
+    changes = _build_dates(db, changed, message, known)
+    changes.canceled.extend(_delete(db, gone, message))
+    tell_changes(db, [each.id for each in changed], changes, me(), message)
     if event.spots != spots:
         tell_spots(db, event, spots, me())
     db.commit()
@@ -484,7 +499,7 @@ def _changed(data: dict, before: dict) -> dict[str, Any]:
 
 
 def _change_one(
-    event: Event, shown: EventOccurrence, fields: dict[str, Any], data: dict
+    db, event: Event, shown: EventOccurrence, fields: dict[str, Any], data: dict
 ) -> dict[datetime, datetime]:
     """Gives where the date is now."""
     if "repeats" in data or fields.keys() - OF_ONE_DATE:
@@ -499,8 +514,35 @@ def _change_one(
         for date_ in event.event_occurrences
     ):
         abort(409, "The event is already on that day")
-    change_date(event, shown, fields)
-    return {shown.start_datetime: start}
+    return {shown.start_datetime: change_date(db, event, shown, fields)}
+
+
+def _change_later(
+    db, event: Event, shown: EventOccurrence, fields: dict[str, Any], data: dict
+) -> list[Event]:
+    """Changes this date and all later ones, also those that are a series of their own since an earlier change. Gives those series, first the one that goes on from this date."""
+    usual, shift = usual_start(event, shown), Shift.between(event, shown, fields)
+    event = split(db, event, shown)
+    texts = take_change(db, event, usual)
+    changed = family(db, event)
+    if "repeats" in data:
+        # The new pattern begins with this date, wherever it was, and ends where another series goes on.
+        here = {"start_datetime": shift.start, "end_datetime": shift.end}
+        _change_all(db, event, fields | here, data)
+        if data["repeats"] and changed[1:]:
+            stop_before(event, changed[1].start_datetime)
+        changed, usual = [event], shift.start
+    else:
+        for each in changed:
+            theirs = {name: fields[name] for name in fields.keys() & OF_DATES}
+            if "start_datetime" in fields:
+                theirs |= shift.of(each, each.start_datetime)
+            _change_all(db, each, {**(fields if each is event else {}), **theirs}, {})
+        usual = event.start_datetime
+    if event.recurrence_rules:
+        own = {name: text for name, text in texts.items() if name not in fields}
+        set_change(db, event, usual, own, shift.start, shift.end)
+    return changed
 
 
 def _change_all(db, event: Event, fields: dict[str, Any], data: dict) -> None:
@@ -534,7 +576,8 @@ def _change_all(db, event: Event, fields: dict[str, Any], data: dict) -> None:
     rule = event.recurrence_rules[0] if event.recurrence_rules else None
     repeats = data.get("repeats")
     # On other days or at another time, others of its dates are on days without classes.
-    if rule and repeats and skips:
+    skips_again = skips and data.get("repeats", "start_datetime" in fields)
+    if skips_again:
         keep_days_off(db, event)
     if rule and "repeats" in data and repeats is None:
         # The database deletes the exceptions of the rule with it.
@@ -545,8 +588,10 @@ def _change_all(db, event: Event, fields: dict[str, Any], data: dict) -> None:
         move_recurrence(db, rule, before, event)
     if repeats is not None:
         _check_repeats(repeats, event.start_datetime)
-        repeats = {"skips_days_off": skips, **repeats}
+        skips_again = repeats.get("skips_days_off", skips)
         _save_repeats(db, event, rule or RecurrenceRule(event_id=event.id), repeats)
+    if skips_again:
+        skip_days_off(db, event)
 
 
 @events_bp.delete("/events/<int:event_id>")
@@ -558,25 +603,34 @@ def delete_event(event_id: int):
     event = find_edited(db, event_id, lock=True)
     if message:
         count_message(db, event, "Cancel without a message.")
+    quote = quote_of(db, event, me(), message)
+    gone, canceled = [event], []
     if dates := _dates_arg(db, event, data):
         shown, only = dates
+        if not only:
+            gone = family(db, event)
         if (skip_date if only else end_before)(db, event, shown):
+            gone.remove(event)
             _mark_edited(event)
             event.last_updated_at = datetime.now(timezone.utc)
             _flush(db)
-            changes = build_occurrences(db, [event_id], message)
-            tell_changes(db, [event_id], changes, me(), message)
-            db.commit()
-            return "", 204
-    canceled = remember_canceled(db, [event_id], message)
-    quote = quote_of(db, event, me(), message)
-    others = any(row.user_id != me().id for row in canceled)
-    block_import(db, event, was_canceled=others)
-    # The database deletes everything about it.
-    db.query(Event).filter_by(id=event_id).delete()
+            canceled += build_occurrences(db, [event_id], message).canceled
+    canceled += _delete(db, gone, message)
     tell_canceled(db, canceled, me(), quote)
     db.commit()
     return "", 204
+
+
+def _delete(db, events: list[Event], message: str | None) -> list[Cancellation]:
+    canceled = remember_canceled(db, [event.id for event in events], message)
+    for event in events:
+        others = any(
+            row.event_id == event.id and row.user_id != me().id for row in canceled
+        )
+        block_import(db, event, was_canceled=others)
+    # The database deletes everything about them.
+    db.query(Event).filter(Event.id.in_([event.id for event in events])).delete()
+    return canceled
 
 
 def find_edited(db, event_id: int, lock: bool = False) -> Event:

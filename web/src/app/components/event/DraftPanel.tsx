@@ -298,6 +298,7 @@ function DraftForm({ draft, first, event }: FormProps) {
           <div className="mt-5 grid gap-[15px]">
             <DraftWhen
               draft={draft}
+              first={first}
               eventId={event?.id}
               isOneDate={!!event?.day}
               error={shown.when}

@@ -1,6 +1,6 @@
 import { formatDay, formatLongDay, formatStart } from "./calendarUtils";
 import { DAYS, fromKey } from "./days";
-import { type Draft, filledQuestions } from "./draft";
+import { type Draft, filledQuestions, keepsPattern } from "./draft";
 import { describeRepeat, type Repeat } from "./recurrence";
 
 /** Which dates of an event a change is for: `from` that day (YYYY-MM-DD), and `only` that one or all later ones too. */
@@ -14,10 +14,7 @@ export function changesOf(draft: Draft, first: Draft) {
   const isOnAnotherDay = when.startDate !== first.when.startDate;
   const isAtAnotherTime = isOnAnotherDay || when.startTime !== first.when.startTime;
   const isElsewhere = draft.location.trim() !== first.location.trim();
-  // The days of a week that it repeats on move along with its date.
-  const patternOf = ({ repeat }: Draft) =>
-    repeat && isOnAnotherDay ? { ...repeat, custom: { ...repeat.custom, days: [] } } : repeat;
-  const repeats = !isSame(patternOf(draft), patternOf(first));
+  const repeats = !keepsPattern(draft, first);
   // The same for every date: who can come, its kind, the poster and the hosts.
   const settings = (one: Draft) => {
     const { signUp, spots, closes, signUpLink, isListed, poster, picture, category, cohost } = one;
@@ -92,7 +89,7 @@ export function describeLater(draft: Draft, first: Draft) {
     return `${repeat.skipsDaysOff ? "Skips" : "Includes"} breaks and holidays`;
   }
   const time = when.allDay ? "" : timeOf(when.startDate, when.startTime);
-  if (repeat.choice === "weekly" && isSame(repeat.until, first.repeat?.until)) {
+  if (repeat.choice === "weekly" && keepsPattern(draft, first)) {
     const days = `${DAYS[fromKey(when.startDate).getDay()]}s`;
     return time ? `${days} at ${time}` : days;
   }

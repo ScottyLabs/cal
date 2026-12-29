@@ -4,6 +4,7 @@ import {
   datesOf,
   describeRepeat,
   fromRule,
+  follow,
   moveDays,
   noRepeat,
   presetName,
@@ -77,6 +78,17 @@ describe("Repeats", () => {
     repeat.custom = { ...repeat.custom, days: [2, 4] };
     expect(moveDays(repeat, THURSDAY, "2027-01-15").custom.days).toEqual([3, 5]);
     expect(moveDays(repeat, THURSDAY, "2027-01-19").custom.days).toEqual([2, 4]);
+  });
+
+  // As in test_the_last_day_of_a_series_that_moves of the API.
+  it.each([
+    ["2027-02-05", "2027-01-15", "2027-02-05"],
+    ["2027-02-04", "2027-01-15", "2027-02-05"],
+    ["2027-02-10", "2027-01-13", "2027-02-09"],
+    ["2027-02-10", "2027-01-21", "2027-02-10"],
+  ])("ends on %s, and when it moves to %s on %s", (until, to, then) => {
+    const repeat: Repeat = { ...noRepeat(THURSDAY), choice: "weekly", until };
+    expect(follow(repeat, THURSDAY, to).until).toBe(then);
   });
 
   it.each<[string, Partial<RecurrenceRule>, Repeat["choice"], string]>([
