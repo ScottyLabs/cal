@@ -40,6 +40,7 @@ from app.utils.date import parse_day, parse_time
 
 plans_bp = Blueprint("plans", __name__)
 
+TEXTS = ("title", "location", "description")
 MAX_DAYS = 14
 MAX_PEOPLE = 50
 MIDNIGHT = 24 * 60
@@ -124,7 +125,7 @@ def create_plan():
     """`title`, `location`, `description`, `poster`, `event_timezone`, and `org_id` for a host as with an event. With `minutes`, `first_day`, `last_day`, `day_start` and `day_end`, and `repeats` as with an event, but without its days: those come with the time. Whoever makes it has answered, with what is in their schedule."""
     db = g.db
     data = body()
-    names = ("title", "location", "description", "event_timezone")
+    names = (*TEXTS, "event_timezone")
     fields = checked(
         {name: data.get(name) or "" for name in names} | {"poster": data.get("poster")}
     )
@@ -172,10 +173,14 @@ def get_plan(token: str):
 
 @plans_bp.patch("/plans/<token>")
 def update_plan(token: str):
-    """Other days, hours, another length or way to repeat, all of them at once. Answers stay, for what they were about. Whoever changes it has answered."""
+    """Other days, hours, another length or way to repeat, all of them at once, and any of `title`, `location` and `description`. Answers stay, for what they were about. Whoever changes it has answered."""
     db = g.db
     plan = _find_own(db, token)
-    _set_when(plan, body())
+    data = body()
+    _set_when(plan, data)
+    texts = {name: data[name] for name in TEXTS if name in data}
+    for name, value in checked(texts).items():
+        setattr(plan, name, value)
     if own := db.get(PlanAnswer, (plan.id, me().id)):
         own.asked = asked_now(plan)
     db.commit()

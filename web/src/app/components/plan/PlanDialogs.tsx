@@ -4,7 +4,7 @@ import { useCalendar } from "~/context/CalendarContext";
 import { daysOffIn } from "../../utils/academicDates";
 import { formatMonthDay } from "../../utils/calendarUtils";
 import { fromKey } from "../../utils/days";
-import { repeatProblem } from "../../utils/draft";
+import { LONGEST, repeatProblem } from "../../utils/draft";
 import {
   datesOf,
   describeRepeat,
@@ -13,7 +13,7 @@ import {
   toOpenRule,
 } from "../../utils/recurrence";
 import { tooOften } from "../../utils/api/api";
-import type { Plan } from "../../utils/api/plans";
+import type { Plan, PlanChange } from "../../utils/api/plans";
 import {
   dayName,
   freeAt,
@@ -25,6 +25,7 @@ import {
   whoIsMissing,
 } from "../../utils/plan";
 import FormModal from "../FormModal";
+import Field, { inputClass } from "../ui/Field";
 import RepeatFields, { DaysOff } from "../RepeatFields";
 import WhenFields from "./WhenFields";
 
@@ -62,28 +63,76 @@ export function ChooseTime({ plan, time, ...props }: Props & { plan: Plan; time:
 
 type ChangeProps = Omit<Props, "onSubmit"> & {
   plan: Plan;
-  onSubmit: (when: PlanWhen) => Promise<void>;
+  onSubmit: (change: PlanChange) => Promise<void>;
 };
 
-export function ChangeDates({ plan, onSubmit, onClose }: ChangeProps) {
+/** What it is about, and when to look for a time. Responses stay. */
+export function EditPlan({ plan, onSubmit, onClose }: ChangeProps) {
   const { minutes, first_day, last_day, day_start, day_end, repeats, timezone } = plan;
   const { academicDates } = useCalendar();
   const [when, setWhen] = useState<PlanWhen>({ minutes, first_day, last_day, day_start, day_end });
   const [repeat, setRepeat] = useState(() =>
     repeats ? fromOpenRule(repeats, last_day, timezone) : noRepeat(last_day),
   );
+  const [title, setTitle] = useState(plan.title);
+  const [location, setLocation] = useState(plan.location);
+  const [description, setDescription] = useState(plan.description);
   const last = when.last_day;
   const problem = whenProblem(when);
   const wrong = problem ? undefined : repeatProblem(repeat, last, true);
   return (
     <FormModal
-      title="Change dates"
+      title="Edit event"
       submit="Save"
-      disabled={!!problem || !!wrong}
-      onSubmit={() => onSubmit({ ...when, repeats: toOpenRule(repeat, last, timezone) })}
-      onFail={() => "Couldn't save the dates. Try again."}
+      disabled={!title.trim() || !!problem || !!wrong}
+      onSubmit={() =>
+        onSubmit({
+          ...when,
+          repeats: toOpenRule(repeat, last, timezone),
+          title: title.trim(),
+          location: location.trim(),
+          description: description.trim(),
+        })
+      }
+      onFail={() => "Couldn't save your changes. Try again."}
       onClose={onClose}
     >
+      <Field label="Event name">
+        {(control) => (
+          <input
+            {...control}
+            autoComplete="off"
+            maxLength={LONGEST.title}
+            className={inputClass}
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+          />
+        )}
+      </Field>
+      <Field label="Location">
+        {(control) => (
+          <input
+            {...control}
+            autoComplete="off"
+            maxLength={LONGEST.location}
+            className={inputClass}
+            value={location}
+            onChange={(e) => setLocation(e.target.value)}
+          />
+        )}
+      </Field>
+      <Field label="Description">
+        {(control) => (
+          <textarea
+            {...control}
+            rows={2}
+            maxLength={LONGEST.description}
+            className={`${inputClass} block resize-none [field-sizing:content]`}
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+          />
+        )}
+      </Field>
       <WhenFields when={when} error={problem} onChange={setWhen} />
       <RepeatFields
         repeat={repeat}
