@@ -13,6 +13,7 @@
 }
 
 .screen-campus {
+  border-right: 1px solid var(--rule);
   @apply relative overflow-hidden;
 }
 
@@ -28,8 +29,6 @@
   --road: #1d1e23;
   --walls: #2d2f36;
   --shade: #08090a;
-  /* The streets go on, and the list beside it has the same paper. */
-  mask-image: linear-gradient(to right, black 82%, transparent);
 }
 
 .screen-map [data-building] {
@@ -65,7 +64,7 @@
 }
 
 .screen-list {
-  padding: 2.4vw 3vw 2vw 1vw;
+  padding: 2.4vw 3vw 2vw 2vw;
   @apply flex min-h-0 flex-col;
 }
 
@@ -163,10 +162,8 @@
 
   .screen-campus {
     height: 100vw;
-  }
-
-  .screen .screen-map {
-    mask-image: linear-gradient(black 85%, transparent);
+    border: 0;
+    border-bottom: 1px solid var(--rule);
   }
 
   .screen-credit {

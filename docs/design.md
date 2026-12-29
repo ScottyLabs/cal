@@ -207,7 +207,7 @@ Colors, sizes and corners are Tailwind classes. The config replaces the defaults
 - `ui/States`: `Empty`, `LoadError`, `Skeleton`. `useToast()` is only for what the screen does not already show, such as an undo.
 - `ui/Part`: a part of a panel or page under its heading, with `ui/More` for the rest of a long list. `ui/Fact`: when, where or who, with its icon, and without one whether it fits. `ui/OneOf`: one of a few, as words.
 - `ui/PanelBody`: what a panel holds, with a `PanelFooter` that stays in sight.
-- `place/CampusMap`: buildings in gray on a quiet ground of streets, lawns and paths, so that only what is lit has a color. The colors of the ground are in `campus.css` and nowhere else. The small map of one place has no shadows. The ground is drawn by `scripts/draw-ground.ts` from OpenStreetMap, which a large map has to name.
+- `place/CampusMap`: buildings in gray on a quiet ground of streets, lawns and paths, so that only what is lit has a color. The colors of the ground are in `campus.css` and nowhere else. The shadows are drawn like the buildings, flat and with hard edges, and the small map of one place has none. The ground is drawn by `scripts/draw-ground.ts` from OpenStreetMap, which a large map has to name.
 - `event/Poster`, `courses/CourseWeek`, `host/HostWeek`, `place/CampusMap`, `plan/FreeHours`: the five things we draw. A building on the map is lit in the color of what is in it.
 - `host/HostPosters`: what a course or club holds next, as posters, with the empty one for its people.
 - `list/ListPage`: the title, search and filters of a list. `list/Filters` is one group of filters, and `FilterRow` holds several. `frame/Panel`: what is open beside the calendar.

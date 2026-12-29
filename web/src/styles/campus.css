@@ -48,11 +48,3 @@
   --road: #1d3052;
   --walls: #2b3f63;
 }
-
-/* The time is over the streets. */
-.campus-clock {
-  text-shadow:
-    0 0 10px rgb(var(--surface)),
-    0 0 10px rgb(var(--surface)),
-    0 0 20px rgb(var(--surface));
-}

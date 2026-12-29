@@ -196,7 +196,7 @@ export default function MapView({ term, filter, isBeside, aside, nothing }: Prop
         className={`relative flex flex-shrink-0 touch-pan-y flex-col overflow-hidden pt-[60px] max-md:pt-[66px] ${paper} ${isBeside ? "min-h-[440px] flex-1" : ""}`}
         {...swipe}
       >
-        <p className="campus-clock pointer-events-none absolute z-[1] left-[22px] top-[18px] max-md:left-[18px] max-md:top-3.5">
+        <p className="pointer-events-none absolute z-[1] left-[22px] top-[18px] max-md:left-[18px] max-md:top-3.5">
           <span className="num block text-[clamp(60px,6.1vw,88px)] leading-[0.8] tracking-tighter compressed">
             {clock!.includes(":") ? clock : `${clock}:00`}
             <span className="ml-1.5 text-28 tracking-tight"> {half}</span>
@@ -247,7 +247,7 @@ export default function MapView({ term, filter, isBeside, aside, nothing }: Prop
           href="https://www.openstreetmap.org/copyright"
           target="_blank"
           rel="noopener noreferrer"
-          className="campus-clock absolute bottom-1 right-[22px] z-[1] text-11 text-faint hover:text-ink max-md:right-[18px]"
+          className="absolute bottom-1 right-[22px] z-[1] text-11 text-faint hover:text-ink max-md:right-[18px]"
         >
           &copy; OpenStreetMap
         </a>
