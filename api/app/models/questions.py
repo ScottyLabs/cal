@@ -175,9 +175,13 @@ def forget_old(db: Session) -> None:
     limit = datetime.now(timezone.utc) - NAMED_FOR
     for table in (UserSavedEvent, GoingDate):
         # Whoever goes every time said it once for all dates.
-        is_over = ~exists().where(
-            EventOccurrence.event_id == table.event_id,
-            EventOccurrence.end_datetime >= limit,
+        is_over = and_(
+            # Dates that are far away are not stored yet.
+            exists().where(Event.id == table.event_id, Event.end_datetime < limit),
+            ~exists().where(
+                EventOccurrence.event_id == table.event_id,
+                EventOccurrence.end_datetime >= limit,
+            ),
         )
         if table is GoingDate:
             # The day of an event with one date can be from before it moved.

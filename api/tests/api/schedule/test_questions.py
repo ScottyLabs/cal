@@ -290,3 +290,15 @@ def test_an_answer_for_every_date_stays_until_the_last_is_old(
     clean_up(db)
     db.commit()
     assert stored() == [{"food": "Vegan"}]
+
+
+def test_answers_stay_when_the_first_date_is_too_far_away_to_be_stored(
+    db, asks, join, stored
+):
+    event_id = asks(weekly=True)
+    assert join(A, event_id, food="Vegan") == 204
+    assert join(C, event_id, SOON, food="None") == 204
+    db.query(EventOccurrence).filter(EventOccurrence.event_id == event_id).delete()
+    clean_up(db)
+    db.commit()
+    assert len(stored()) == 2
