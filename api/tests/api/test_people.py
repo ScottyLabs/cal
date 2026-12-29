@@ -3,7 +3,7 @@
 import pytest
 
 from app.models.models import Admin, User
-from tests.api.conftest import BOB
+from tests.api.conftest import BOB, CAROL
 
 
 @pytest.fixture
@@ -32,6 +32,15 @@ def test_who_is_added_has_the_whole_org(client, world, bearer, add):
     people = client.get(path, headers=bearer(**BOB)).get_json()
     [new] = [person for person in people if person["andrew_id"] == "new"]
     assert (new["role"], new["category_id"]) == ("admin", None)
+    assert people[0]["has_account"] and not new["has_account"]
+
+
+def test_anyone_can_leave_but_not_send_others_away(client, world, bearer, db):
+    people = f"/api/organizations/{world['org1']}/people"
+    for who, status in (("bob", 403), ("carol", 204)):
+        resp = client.delete(f"{people}/{world[who]}", headers=bearer(**CAROL))
+        assert resp.status_code == status
+    assert db.get(Admin, (world["bob"], world["org1"]))
 
 
 def test_a_mixed_list_says_who_had_access(add, db):

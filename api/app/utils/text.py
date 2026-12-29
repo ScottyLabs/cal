@@ -1,6 +1,16 @@
 """What people wrote about a group or an event, as the website shows it."""
 
 import re
+from html import unescape
+
+from bs4 import BeautifulSoup
+
+# With names, because someone can also write "a <b and c> d".
+_TAG = re.compile(
+    r"</?(?:html|html-blob|body|p|br|div|span|a|b|i|u|em|strong|font|ul|ol|li|h[1-6]|table|tr|td)(?:\s+[\w-]+=[^<>]*)?\s*/?>",
+    re.IGNORECASE,
+)
+_LINES = ["br", "p", "div", "li", "tr", "h1", "h2", "h3", "h4", "h5", "h6"]
 
 _MEETING = "|".join(
     (
@@ -35,12 +45,35 @@ def fix_encoding(text: str) -> str:
         return text
 
 
+def _bare(link: str) -> str:
+    return re.sub(r"^https?://(www\.)?|/$", "", link.strip()).lower()
+
+
+def from_html(text: str) -> str:
+    """What it says, for calendars and sites that have it as HTML. "Sign up" of a link becomes "Sign up (https://...)"."""
+    if not _TAG.search(text):
+        return re.sub(r"&(#\d+|#x[\da-f]+|[a-z]+);", lambda m: unescape(m[0]), text)
+    soup = BeautifulSoup(text, "html.parser")
+    for tag in soup(["script", "style"]):
+        tag.decompose()
+    for link in soup("a", href=re.compile(r"^\s*(https?://|mailto:)", re.IGNORECASE)):
+        address = str(link["href"]).strip().removeprefix("mailto:")
+        if _bare(link.text) == _bare(address):
+            link.string = address
+        elif address not in link.text:
+            link.append(f" ({address})")
+    for tag in soup(["ul", "ol"]):
+        tag.insert(0, "\n")
+    for tag in soup(_LINES):
+        tag.append("\n")
+    return soup.get_text()
+
+
 def clean(text: str, *, with_addresses: bool = True) -> str | None:
     """Its paragraphs, without the sentences that have the link or the password of an online meeting."""
     private = _MEETING if with_addresses else _MEETING_OR_ADDRESS
-    # Some write it as for a chat, and some calendars have it as HTML.
-    text = re.sub(r"\*\*|^#+ ", "", text, flags=re.MULTILINE)
-    text = re.sub(r"<br\s*/?>|</p>", "\n", text, flags=re.IGNORECASE)
+    # Some write it as for a chat.
+    text = re.sub(r"\*\*|^#+ ", "", from_html(text), flags=re.MULTILINE)
     aside = re.compile(rf"\s*\([^()]*(?:{private})[^()]*\)", re.IGNORECASE)
     lines = []
     for line in fix_encoding(text.replace("\xa0", " ")).split("\n"):
@@ -66,7 +99,7 @@ _ONLY_ONLINE = re.compile(
 def meeting_link(*texts: str) -> str | None:
     """The first link to an online meeting in them."""
     found = (_MEETING_LINK.search(text) for text in texts)
-    return next((link[0] for link in found if link), None)
+    return next((link[0].replace("&amp;", "&") for link in found if link), None)
 
 
 def without_meeting(place: str) -> str:

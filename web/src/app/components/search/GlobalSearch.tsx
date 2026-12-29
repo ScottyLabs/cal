@@ -3,6 +3,7 @@
 import { type FocusEvent, useEffect, useState, useSyncExternalStore } from "react";
 import { Dialog, DialogBackdrop, DialogPanel } from "@headlessui/react";
 import { useIsMobile } from "../../hooks/useIsMobile";
+import { useSecondTap } from "../../hooks/useSecondTap";
 import Button from "../ui/Button";
 import Icon from "../ui/Icon";
 import SearchPanel, { LABEL } from "./SearchPanel";
@@ -27,6 +28,7 @@ export default function GlobalSearch() {
   const isMobile = useIsMobile();
   const shortcut = useShortcut();
   const open = () => setIsOpen(true);
+  useSecondTap(isOpen);
 
   useEffect(() => {
     const onKeyDown = (e: globalThis.KeyboardEvent) => {

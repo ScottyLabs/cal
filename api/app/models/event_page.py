@@ -2,11 +2,11 @@
 
 from datetime import date, datetime, timezone
 
-from sqlalchemy import or_
+from sqlalchemy import func, or_, select, true
 from sqlalchemy.orm import Session
 from sqlalchemy.orm.attributes import set_committed_value
 
-from app.models.check_in import is_open, load_here
+from app.models.check_in import load_here, opens_at
 from app.models.dates import dates_of
 from app.models.goes_on import in_series_of
 from app.models.going import (
@@ -24,6 +24,7 @@ from app.models.models import (
     EventHost,
     EventOccurrence,
     Organization,
+    Update,
     User,
 )
 from app.models.picture import picture_path, poster_of
@@ -105,6 +106,25 @@ def _date_to_dict(occurrence: EventOccurrence, is_told: bool) -> dict:
     }
 
 
+def _load_messages(
+    db: Session, shown: EventOccurrence, reader: User | None
+) -> list[dict]:
+    """What the host wrote to the guests of this date, first to last: to this one, or without a `reader` to any of them."""
+    quote = Update.facts["quote"]
+    sent = (
+        select(quote)
+        .where(
+            Update.event_id == shown.event_id,
+            Update.kind == "message",
+            Update.start_datetime == shown.start_datetime,
+            true() if reader is None else Update.user_id == reader.id,
+        )
+        .group_by(quote)
+        .order_by(func.min(Update.id))
+    )
+    return [{"text": text, "by": by} for text, by, *_ in db.scalars(sent)]
+
+
 def event_page(
     db: Session,
     event: Event,
@@ -137,7 +157,7 @@ def event_page(
     def count(number: int) -> int | None:
         return number if runs or number >= MIN_COUNT else None
 
-    you, is_told = None, runs
+    you, is_told, messages = None, runs, []
     if user:
         going, limited = said_by(db, user.id, set(), event.id)
         if limited and user.id in in_line[event.spots :]:
@@ -145,12 +165,16 @@ def event_page(
         is_told = runs or bool(going.event_ids or going.waiting)
         each = going.by_title if repeats and not rule else going.series
         said = load_said(db, event, day, user.id) if event.questions else {}
-        here = load_here(db, shown).get(user.id) if is_open(shown) else None
+        here = None
+        if event.guest_list and is_told:
+            messages = _load_messages(db, shown, None if runs else user)
+        if event.guest_list and opens_at(shown) <= now:
+            here = load_here(db, shown).get(user.id)
         you = {
             "going": going.on(event.id, day),
             "every": event.id in each,
             "hosting": runs,
-            # When they were checked in, while anyone can be.
+            # When they were checked in.
             "here": here and here.isoformat(),
             "waiting": in_line.index(user.id) + 1 - len(people)
             if going.waits(event.id, day) and user.id in in_line
@@ -176,6 +200,7 @@ def event_page(
         "timezone": event.event_timezone,
         "repeats": repeats,
         "date": _date_to_dict(shown, is_told),
+        "messages": messages,
         "next_dates": [_date_to_dict(o, is_told) for o in dates if o.over_at > now],
         "guest_list": event.guest_list,
         "spots": event.spots,

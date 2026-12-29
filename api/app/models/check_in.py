@@ -19,10 +19,14 @@ AROUND = timedelta(hours=2)
 GOOD = {"code": (10, 3), "scanned": (60, 10)}
 
 
+def opens_at(shown: EventOccurrence) -> datetime:
+    return shown.start_datetime - AROUND
+
+
 def is_open(shown: EventOccurrence) -> bool:
     """Whether people can be checked in now."""
     now = datetime.now(timezone.utc)
-    return shown.start_datetime - AROUND <= now <= shown.over_at + AROUND
+    return opens_at(shown) <= now <= shown.over_at + AROUND
 
 
 def _day(shown: EventOccurrence):

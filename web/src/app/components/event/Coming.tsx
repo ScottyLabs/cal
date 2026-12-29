@@ -1,8 +1,9 @@
 import { formatDay, formatMonthDay, formatStart } from "../../utils/calendarUtils";
-import { campusNow } from "../../utils/clock";
-import { overAt, saidYes, type Session } from "../../utils/session";
+import { siteOf } from "../../utils/links";
+import { isOver, saidYes, type Session } from "../../utils/session";
 import type { EventPage } from "../../utils/types";
 import Fact from "../ui/Fact";
+import { nameLink } from "../ui/links";
 import { deadlineOf, spotsOf } from "./signUp";
 
 /** How many go on this date. The page may be older than the answer of the person. */
@@ -34,15 +35,28 @@ function Count({ page, session }: { page: EventPage; session: Session }) {
 
 /** How many people come, until when they can sign up, and whether anyone can find it. Its hosts have the guest list, which counts them. Site admins do not see that. */
 export default function Coming({ page, session }: { page: EventPage; session: Session }) {
-  const isOver = overAt(session) < campusNow();
   const hasList = page.guest_list && !!page.you?.hosting;
-  const isCounted = !isOver && !hasList && (page.spots !== null || !!countOf(page, session));
+  const isCounted =
+    !isOver(session) && !hasList && (page.spots !== null || !!countOf(page, session));
   const deadline = deadlineOf(page);
+  // Others have it as their main button.
+  const link = !isOver(session) && page.you?.hosting && page.signup_url;
   const isUnlisted = page.can_edit && !page.is_listed;
-  const isAsked = !isOver && (hasList || !saidYes(session)) && deadline && !deadline.isPast;
-  if (!isCounted && !isAsked && !isUnlisted && !hasList) return null;
+  const isAsked =
+    !isOver(session) && (hasList || !saidYes(session)) && deadline && !deadline.isPast;
+  if (!isCounted && !isAsked && !isUnlisted && !hasList && !link) return null;
   return (
     <Fact icon="people" title={hasList && "Sign-up required"}>
+      {link && (
+        <a
+          href={link}
+          target="_blank"
+          rel="noopener noreferrer"
+          className={`${nameLink} block font-semibold text-ink`}
+        >
+          Sign up on {siteOf(link)}
+        </a>
+      )}
       {isCounted && <Count page={page} session={session} />}
       {isAsked && (
         <span className="block">

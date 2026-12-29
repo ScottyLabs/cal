@@ -53,6 +53,13 @@ function Moved({ change, date }: { change: Change & { kind: "moved" }; date: Upd
   );
 }
 
+/** To an invite to co-host. */
+const ANSWERS = {
+  yes: "is now a co-host",
+  no: "declined to co-host",
+  left: "is no longer a co-host",
+};
+
 /** What changed, in a line. */
 function Said({ change, update: { host, date } }: { change: Change; update: Update }) {
   const what = host?.kind === "course" ? "course" : host?.kind === "group" ? "page" : "club";
@@ -101,6 +108,12 @@ function Said({ change, update: { host, date } }: { change: Change; update: Upda
         <span className="block">
           {change.by} is now a co-host, and can see your name
           {change.has_questions ? ", email and answers" : " and email"}
+        </span>
+      );
+    case "answered":
+      return (
+        <span className="block">
+          {change.by} {ANSWERS[change.answer]}
         </span>
       );
     case "host":

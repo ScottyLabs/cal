@@ -291,7 +291,7 @@ function DraftForm({ draft, first, event }: FormProps) {
           </DraftPoster>
           {source && (
             <p className="mt-3 text-muted">
-              {`This event comes from ${source}. If you edit its details here, it will stop updating from ${source}, and stay here if it's removed there.`}
+              {`This event comes from ${source}. If you edit its details here, it will stop updating from there, and stay here if it's removed there.`}
             </p>
           )}
 
@@ -328,6 +328,7 @@ function DraftForm({ draft, first, event }: FormProps) {
                   draft={draft}
                   first={first}
                   isNew={isNew}
+                  going={event?.tells?.later}
                   errors={shown}
                   line={lineOf("who")}
                   onChange={change}

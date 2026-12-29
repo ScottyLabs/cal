@@ -214,6 +214,24 @@ def test_one_answer_is_for_the_later_dates_too(api, together, page, answer, is_p
     assert api("GET", "/me/updates", ALICE).json["updates"] == []
 
 
+def test_the_first_host_hears_the_answer(api, together, page, clubs):
+    event_id = together(agreed=False)
+
+    def answer(method, user=ALICE):
+        api(method, f"/events/{event_id}/host", user)
+        rows = api("GET", "/me/updates", BOB).json["updates"]
+        return [change["answer"] for row in rows for change in row["changes"]]
+
+    assert answer("POST") == ["yes"]
+    assert page(event_id, user=ALICE)["is_cohost"]
+    assert not page(event_id, user=BOB)["is_cohost"]
+    # Only the last word counts.
+    assert answer("DELETE") == ["left"]
+    # Whoever takes it back knows that.
+    api("PUT", f"/events/{event_id}/host", BOB, org_id=clubs[1])
+    assert answer("DELETE", BOB) == ["left"]
+
+
 def test_who_holds_it_is_not_its_guest(
     api, together, go, page, clubs, db, world, edit, sessions, line
 ):

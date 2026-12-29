@@ -20,7 +20,12 @@ from app.models.models import (
 )
 from app.models.organization import own_host
 from app.models.user import name_of
-from app.services.updates import lines_move, tell_host_asked, tell_new_host
+from app.services.updates import (
+    lines_move,
+    tell_answered,
+    tell_host_asked,
+    tell_new_host,
+)
 from app.utils.auth import (
     can_answer_for,
     can_edit_category,
@@ -120,6 +125,7 @@ def agree(event_id: int):
             abort(409, "This is the host of the event already")
         for each in hosts:
             tell_new_host(db, each.event, each, me())
+    tell_answered(db, hosts, "yes", me())
     db.commit()
     return "", 204
 
@@ -132,6 +138,8 @@ def leave(event_id: int):
     if not can_answer_for(db, second) and not can_edit_event(db, second.event):
         abort(403)
     hosts = _and_later(db, second)
+    if can_answer_for(db, second):
+        tell_answered(db, hosts, "left" if second.agreed else "no", me())
     with lines_move(db, Event.id.in_([each.event_id for each in hosts]), me()):
         for each in hosts:
             db.delete(each)

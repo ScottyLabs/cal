@@ -10,6 +10,7 @@ import {
   untilOf,
 } from "../utils/recurrence";
 import { DAYS } from "../utils/days";
+import type { repeatProblem } from "../utils/draft";
 import Button from "./ui/Button";
 import Field, { inputClass } from "./ui/Field";
 
@@ -25,17 +26,21 @@ type Props = {
   /** The first date, which "every week" and "every month" follow. */
   startDate: string;
   onChange: (repeat: Repeat) => void;
-  error?: string;
+  problem?: ReturnType<typeof repeatProblem>;
 };
 
-export default function RepeatFields({ repeat, startDate, onChange, error }: Props) {
+export default function RepeatFields({ repeat, startDate, onChange, problem }: Props) {
   const { choice, custom } = repeat;
   const setCustom = (change: Partial<Pattern>) =>
     onChange({ ...repeat, custom: { ...custom, ...change } });
 
+  const isWrong = (field: NonNullable<typeof problem>["field"]) =>
+    ({ "aria-invalid": problem?.field === field ? true : undefined }) as const;
+
   const until = (control: object) => (
     <input
       {...control}
+      {...isWrong("end")}
       type="date"
       className={inputClass}
       min={startDate}
@@ -51,7 +56,7 @@ export default function RepeatFields({ repeat, startDate, onChange, error }: Pro
         {(control) => (
           <select
             {...control}
-            aria-invalid={error ? true : undefined}
+            {...isWrong("choice")}
             className={inputClass}
             value={choice}
             onChange={(e) =>
@@ -81,6 +86,7 @@ export default function RepeatFields({ repeat, startDate, onChange, error }: Pro
             <input
               type="number"
               inputMode="numeric"
+              {...isWrong("interval")}
               aria-label="Interval"
               min={1}
               max={99}
@@ -162,6 +168,7 @@ export default function RepeatFields({ repeat, startDate, onChange, error }: Pro
               <input
                 type="number"
                 inputMode="numeric"
+                {...isWrong("end")}
                 aria-label="Number of events"
                 min={1}
                 className={inputClass}
@@ -173,9 +180,9 @@ export default function RepeatFields({ repeat, startDate, onChange, error }: Pro
         </>
       )}
 
-      {error && (
+      {problem && (
         <p role="alert" className="-mt-2 text-now">
-          {error}
+          {problem.text}
         </p>
       )}
     </div>

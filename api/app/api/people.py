@@ -29,10 +29,11 @@ def _role(data: dict, otherwise: str | None) -> str:
     return role
 
 
-def _find(db, org_id: int, user_id: int) -> Admin:
-    if not can_manage_org(db, org_id):
-        abort(403)
+def _find(db, org_id: int, user_id: int, can_be_own: bool = False) -> Admin:
     admin = db.get(Admin, (user_id, org_id))
+    is_own = can_be_own and admin is not None and user_id == me().id
+    if not is_own and not can_manage_org(db, org_id):
+        abort(403)
     if not admin:
         abort(404, "Admin not found")
     return admin
@@ -71,6 +72,7 @@ def get_people(org_id: int):
                 "user_id": admin.user_id,
                 "name": name_of(user),
                 "andrew_id": andrew_id_of(user),
+                "has_account": user.oidc_sub is not None,
                 "role": admin.role,
                 "category_id": admin.category_id,
             }
@@ -139,8 +141,9 @@ def update_person(org_id: int, user_id: int):
 
 @people_bp.delete("/organizations/<int:org_id>/people/<int:user_id>")
 def remove_person(org_id: int, user_id: int):
+    """Anyone can leave."""
     db = g.db
-    admin = _find(db, org_id, user_id)
+    admin = _find(db, org_id, user_id, can_be_own=True)
     _keep_an_admin(db, admin)
     with lines_move(db, held_by([org_id]), me()):
         db.delete(admin)

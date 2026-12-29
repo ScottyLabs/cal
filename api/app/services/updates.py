@@ -5,7 +5,7 @@ from collections import Counter
 from collections.abc import Collection, Generator, Iterable
 from contextlib import contextmanager
 from datetime import date, datetime, timedelta, timezone
-from typing import Any, NamedTuple
+from typing import Any, Literal, NamedTuple
 from urllib.parse import urlsplit
 
 from sqlalchemy import ColumnElement, exists, select, tuple_
@@ -581,6 +581,25 @@ def tell_host_asked(db: Session, event: Event, second: EventHost, by: User) -> N
     people -= set(db.scalars(told))
     facts = {"by_id": by.id}
     _add(db, "host", people, event_id=event.id, org_id=second.org_id, facts=facts)
+
+
+def tell_answered(
+    db: Session, hosts: list[EventHost], answer: Literal["yes", "no", "left"], by: User
+) -> None:
+    """The people of the first host hear what became of their invite. `hosts`: the same one of each series that goes on with the event."""
+    coming = dates_to_come(db, [each.event_id for each in hosts])
+    if not coming:
+        return
+    second = hosts[0]
+    who = name_of(by) if second.andrew_id or not second.org else second.org.name
+    _add(
+        db,
+        "answered",
+        _people_of(db, second.event.org_id, ORG_ROLES, by),
+        by_email=False,
+        event_id=coming[0].event_id,
+        facts={"by": who, "by_id": by.id, "answer": answer},
+    )
 
 
 def tell_invites(db: Session, claim: Claim) -> None:

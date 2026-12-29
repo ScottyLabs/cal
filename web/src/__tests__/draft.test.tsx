@@ -703,7 +703,7 @@ describe("an event that is there", () => {
   it("says what a change does to an event from elsewhere", async () => {
     await edit({ source_url: "https://tartanconnect.cmu.edu/rsvp?id=1" });
     expect(
-      screen.getByText(/comes from TartanConnect.*stop updating from TartanConnect/),
+      screen.getByText(/comes from TartanConnect.*stop updating from there/),
     ).toBeInTheDocument();
   });
 

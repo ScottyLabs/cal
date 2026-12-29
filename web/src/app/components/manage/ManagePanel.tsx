@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { useAuth } from "~/context/AuthContext";
 import { useCalendar } from "~/context/CalendarContext";
+import { useSchedule } from "~/context/ScheduleContext";
 import { useOpen } from "../../hooks/useOpen";
 import { AT_TIMES, useData } from "../../data/useData";
 import { statusOf } from "../../utils/api/api";
@@ -54,6 +55,7 @@ async function load(id: number): Promise<Managed | null> {
 export default function ManagePanel({ id }: { id: number }) {
   const { dbUser } = useAuth();
   const { refresh } = useCalendar();
+  const { reloadSchedule } = useSchedule();
   const { close } = useOpen();
   const { data, error, retry } = useData(`manage/${id}`, () => load(id), WHILE_IMPORTING);
 
@@ -88,7 +90,12 @@ export default function ManagePanel({ id }: { id: number }) {
     ...data,
     canManage,
     canEdit: (categoryId) => hasAll || me?.category_id === categoryId,
-    onChange: refresh,
+    onChange: () => {
+      refresh();
+      // It is in the sidebar and the menu too.
+      reloadManaged();
+      void reloadSchedule();
+    },
   };
   const isClub = host.type !== "COURSE";
   // An import would make it again, without its people and followers.
@@ -98,13 +105,7 @@ export default function ManagePanel({ id }: { id: number }) {
   const rest = (
     <>
       <Calendars {...parts} />
-      <People
-        {...parts}
-        onLeft={() => {
-          reloadManaged();
-          close();
-        }}
-      />
+      <People {...parts} onLeft={close} />
       {canManage && isClub && <AboutClub {...parts} />}
       {canManage && isClub && <Logo {...parts} />}
       {canDelete && isClub && <DeleteClub {...parts} />}

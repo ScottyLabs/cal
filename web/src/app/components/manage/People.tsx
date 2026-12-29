@@ -64,11 +64,12 @@ export default function People({ host, people, canManage, onChange, onLeft }: Pr
           <li key={person.user_id} className="flex min-h-10 items-center gap-3 max-md:min-h-11">
             <span className="min-w-0 flex-1 truncate font-semibold">
               {person.name}
-              {person.name !== person.andrew_id && (
-                <span className="font-normal text-faint"> {person.andrew_id}</span>
-              )}
+              <span className="font-normal text-faint">
+                {person.name !== person.andrew_id && ` ${person.andrew_id}`}
+                {!person.has_account && " Hasn't signed in yet"}
+              </span>
             </span>
-            {canManage ? (
+            {canManage || isMe(person) ? (
               <Menu>
                 <MenuButton
                   aria-label={`${person.name}: ${roleOf(person)}`}
@@ -137,14 +138,16 @@ export default function People({ host, people, canManage, onChange, onLeft }: Pr
 /** "a, b and c" */
 const list = (items: string[]) => new Intl.ListFormat("en-GB").format(items);
 
-/** Andrew IDs separated by commas or spaces, with or without the address. */
+/** Andrew IDs separated by commas, with or without the address. A space is part of a name, whose words can be the Andrew IDs of others. */
 function parseAndrewIds(text: string) {
   const ids = text
-    .toLowerCase()
-    .split(/[\s,;]+/)
-    .filter(Boolean)
-    .map((id) => id.replace(/@andrew\.cmu\.edu$/, ""));
-  return { ids: [...new Set(ids)], invalid: ids.filter((id) => !/^[a-z0-9]+$/.test(id)) };
+    .split(/[\n,;]/)
+    .map((id) => id.trim().replace(/@andrew\.cmu\.edu$/i, ""))
+    .filter(Boolean);
+  return {
+    ids: [...new Set(ids.map((id) => id.toLowerCase()))],
+    invalid: ids.filter((id) => !/^[a-z0-9]+$/i.test(id)),
+  };
 }
 
 type AddProps = { hostId: number; onAdded: () => void; onClose: () => void };

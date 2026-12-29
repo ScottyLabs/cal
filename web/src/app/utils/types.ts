@@ -14,6 +14,8 @@ export interface AdminInOrg {
   /** Their Andrew ID when CMU did not give us one. */
   name: string;
   andrew_id: string;
+  /** Off until they first sign in. */
+  has_account: boolean;
   role: string;
   /** The only part of its events that they can edit, or null for all. */
   category_id: number | null;
@@ -420,6 +422,8 @@ export interface EventPage {
   timezone: string;
   repeats: "weekly" | "other" | null;
   date: EventDate;
+  /** What the host wrote to the guests of this date, first to last: to this person, or for those who hold it all. */
+  messages: { text: string; by: string }[];
   /** All that are still to come, soonest first. */
   next_dates: EventDate[];
   /** Going is signing up, and the people who run the host see the name and email. Say so before they do. */
@@ -454,10 +458,12 @@ export interface EventPage {
     waiting: number | null;
     /** To the questions, once they signed up. */
     answers?: Answers | null;
-    /** When they were checked in at the door, while anyone can be. */
+    /** When they were checked in at the door. */
     here?: string | null;
   } | null;
   can_edit: boolean;
+  /** They run only the second host. */
+  is_cohost: boolean;
 }
 
 /** A class section has no page of its own, only its course ("15-122"). */

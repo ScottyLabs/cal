@@ -1,14 +1,14 @@
 import { useState } from "react";
 import { useSchedule } from "~/context/ScheduleContext";
 import { useWhenFree } from "../../hooks/useWhenFree";
-import { campusNow } from "../../utils/clock";
 import type { EventPage } from "../../utils/types";
 import { hasPage } from "../../utils/event";
 import { whereOf } from "../../utils/places";
-import { hasHours, keyOf, overAt, saidYes, type Session } from "../../utils/session";
+import { hasHours, isOver, keyOf, saidYes, type Session } from "../../utils/session";
 import Place from "../Place";
 import { isOnMap } from "../place/PlaceMap";
 import Fact from "../ui/Fact";
+import Folded from "../ui/Folded";
 import { Skeleton } from "../ui/States";
 import Coming from "./Coming";
 import { fitOf } from "./fit";
@@ -16,12 +16,26 @@ import { quietLink } from "../ui/links";
 import { movedFrom, timesOf } from "./times";
 import { point } from "../../hooks/usePointed";
 
-/** "Moved from 5 PM", and what the host said about that. */
-function Moved({ text, message }: { text: string; message?: string | null }) {
+/** That it is over, or "Moved from 5 PM" and why, and what the host wrote to the guests. */
+function News({ session, page }: Pick<Props, "session" | "page">) {
+  const moved = movedFrom(session);
+  const { date, messages = [], you } = page ?? {};
   return (
     <>
-      <span className="block text-now">{text}</span>
-      {message && <span className="block whitespace-pre-line">"{message}"</span>}
+      {isOver(session) && (
+        <span className="block">
+          {session.repeats ? "This date has passed" : "This event has ended"}
+          {you?.here && ". You were there."}
+        </span>
+      )}
+      {moved && <span className="block text-now">{moved}</span>}
+      {moved && date?.moved_message && <Folded isShort text={`"${date.moved_message}"`} />}
+      {messages.map(({ text, by }, i) => (
+        <div key={i}>
+          <span className="block">From {by}</span>
+          <Folded isShort text={`"${text}"`} />
+        </div>
+      ))}
     </>
   );
 }
@@ -52,14 +66,14 @@ export default function Facts(props: Props) {
   const { session, sessions, isWeekLoading, page, isHosting, isPage } = props;
   const [day, hours] = timesOf(session);
   const withTime = !isPage || !!session.picture;
-  const moved = movedFrom(session);
   const isWeekly = session.repeats === "weekly";
-  const isOver = overAt(session) < campusNow();
+  const isPast = isOver(session);
+  const hasNews = isPast || !!movedFrom(session) || !!page?.messages.length;
   const place = whereOf(session);
   const whenFree = useWhenFree();
   const { loading: isStarting } = useSchedule();
   const fitWith = (one: Session) =>
-    isOver || !sessions ? undefined : fitOf(one, sessions, whenFree === "known");
+    isPast || !sessions ? undefined : fitOf(one, sessions, whenFree === "known");
   const fit = fitWith(session);
   // Pressing "Go" does not move the button: the line keeps its place, and whoever went before gets none.
   const [opened, setOpened] = useState({ key: keyOf(session), going: session.going });
@@ -71,7 +85,7 @@ export default function Facts(props: Props) {
   const isFitLoading =
     !fit &&
     (whenFree === "loading" || (isWeekLoading && (isStarting || whenFree === "known"))) &&
-    !isOver &&
+    !isPast &&
     !saidYes(session) &&
     hasHours(session);
 
@@ -81,13 +95,13 @@ export default function Facts(props: Props) {
         <Fact icon="clock" title={day}>
           {hours}
           {isWeekly && ", every week"}
-          {moved && <Moved text={moved} message={page?.date.moved_message} />}
+          <News session={session} page={page} />
         </Fact>
       )}
-      {!withTime && (isWeekly || moved) && (
+      {!withTime && (isWeekly || hasNews) && (
         <Fact icon="clock">
           {isWeekly && "Every week"}
-          {moved && <Moved text={moved} message={page?.date.moved_message} />}
+          <News session={session} page={page} />
         </Fact>
       )}
       <Fact

@@ -85,6 +85,8 @@ const page: EventPage = {
   first_time: 9,
   you: { going: false, every: false, waiting: null, hosting: false },
   can_edit: false,
+  is_cohost: false,
+  messages: [],
 };
 
 const games: Session = {
@@ -862,7 +864,7 @@ describe("a guest list", () => {
     await list();
     click("Copy list");
     expect(writeText).toHaveBeenCalledWith(
-      "Guest 1\tguest1@andrew.cmu.edu\tSigned up\nGuest 2\tguest2@andrew.cmu.edu\tOn the waitlist",
+      "Name\tEmail\tStatus\nGuest 1\tguest1@andrew.cmu.edu\tSigned up\nGuest 2\tguest2@andrew.cmu.edu\tOn the waitlist",
     );
     vi.unstubAllGlobals();
   });
@@ -1066,7 +1068,8 @@ describe("taking an event down", () => {
     await openPanel();
     await more("Cancel event");
     // Nobody goes to this one.
-    const shown = await dialog("Delete GBM?");
+    const shown = await dialog("Cancel GBM?");
+    expect(shown.queryByRole("textbox")).not.toBeInTheDocument();
     expect(fetchEvent).toHaveBeenCalledWith(5, "2027-02-06");
     expect(shown.getByRole("radio", { name: "Only Saturday, February 6" })).toBeChecked();
 
@@ -1123,6 +1126,14 @@ describe("at the door", () => {
     await act(() => changed("event/"));
     expect(screen.queryByText("You're checked in")).not.toBeInTheDocument();
     expect(scanDoor).toHaveBeenCalledTimes(1);
+  });
+
+  it("says that they were there once it is over", async () => {
+    isListed({ you: { ...page.you!, going: true, here: at(6, 12) } });
+    vi.setSystemTime(new Date(2027, 1, 7, 12));
+    await openPage("2027-02-06");
+    expect(await screen.findByText("This event has ended. You were there.")).toBeInTheDocument();
+    expect(screen.queryByText("You're checked in")).not.toBeInTheDocument();
   });
 
   it("forgets the key also after someone signed up there", async () => {

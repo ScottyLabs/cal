@@ -74,12 +74,13 @@ export function toSession(event: ListedEvent): Session {
   });
 }
 
-/** Google Calendar feeds send HTML descriptions; the rest are plain text. */
-export function plainText(description: string) {
-  if (!/<(html|p|br|div|span|a|b|ul)\b/i.test(description)) return description.trim();
-  const html = description.replaceAll(/<br\s*\/?>|<\/(p|div|li)>/gi, "\n");
-  return new DOMParser().parseFromString(html, "text/html").body.textContent?.trim() ?? "";
-}
+/** Without the tags of a calendar, which the API only leaves in texts from before. Also on the server, which cannot read HTML. */
+export const plainText = (description: string) =>
+  description
+    .replaceAll(/<br\s*\/?>|<\/(p|div|li)>/gi, "\n")
+    .replaceAll(/<\/?(html|html-blob|p|div|span|a|b|i|u|em|strong|font|ul|ol|li)( [^<>]*)?>/gi, "")
+    .replaceAll("&nbsp;", " ")
+    .trim();
 
 /** The same thing on other dates has the same. */
 export const titleKey = ({ host_id, title }: Pick<Session, "host_id" | "title">) =>

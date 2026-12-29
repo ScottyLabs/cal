@@ -22,8 +22,8 @@ test("a name cannot run as a formula or break out of its cell", () => {
     `"'=HYPERLINK(""https://x.test"")","eve@andrew.cmu.edu"`,
     '"O\'Neil, Sam","sam@andrew.cmu.edu"',
   ]);
-  expect(toLines(guests)).toBe(
-    `'=HYPERLINK("https://x.test")\teve@andrew.cmu.edu\nO'Neil, Sam\tsam@andrew.cmu.edu`,
+  expect(toLines(guests, [])).toBe(
+    `Name\tEmail\n'=HYPERLINK("https://x.test")\teve@andrew.cmu.edu\nO'Neil, Sam\tsam@andrew.cmu.edu`,
   );
 });
 
