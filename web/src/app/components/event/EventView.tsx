@@ -110,7 +110,7 @@ function PageView({ event, children }: { event: EventData; children: ReactNode }
       <PageTitle>
         {/* It is on a poster of ours, which is hidden from screen readers. */}
         {session.picture ? (
-          session.title
+          <bdi>{session.title}</bdi>
         ) : (
           <>
             <span className="sr-only">{session.title}, </span>
