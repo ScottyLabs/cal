@@ -3,15 +3,13 @@ import timezone from "dayjs/plugin/timezone";
 import utc from "dayjs/plugin/utc";
 import { formatStart } from "./calendarUtils";
 import { onCampus } from "./clock";
-import { fromKey } from "./days";
+import { DAY_CODES, DAYS, fromKey } from "./days";
 import { groupBy } from "./helpers";
 import type { Series } from "./types";
 
 dayjs.extend(utc);
 dayjs.extend(timezone);
 
-const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
-const DAY_CODES = ["SU", "MO", "TU", "WE", "TH", "FR", "SA"];
 const listFormat = new Intl.ListFormat("en-US");
 
 type Dated = Pick<Series, "start_datetime" | "event_timezone" | "is_all_day">;

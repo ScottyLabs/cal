@@ -113,6 +113,7 @@ async function askTogether({ load, isPlain }: Source, keys: string[]) {
       // Something changed since it was asked, or it is not on the screen any more.
       if (entry.request !== request || entries.get(keys[i]!) !== entry) return;
       const answer = answers?.[i];
+      const { data: before, problem: problemBefore } = entry;
       if (answer === undefined) problem ??= "failed";
       entry.request = undefined;
       entry.isOld = answer === undefined;
@@ -124,7 +125,7 @@ async function askTogether({ load, isPlain }: Source, keys: string[]) {
       }
       // Without a connection, what is there stays.
       entry.problem = entry.said === undefined ? problem : undefined;
-      tell(entry);
+      if (entry.data !== before || entry.problem !== problemBefore) tell(entry);
     });
   })();
   for (const entry of mine) entry.request = request;

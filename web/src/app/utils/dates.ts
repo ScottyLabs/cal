@@ -1,7 +1,7 @@
 import { formatDay, formatLongDay, formatStart } from "./calendarUtils";
-import { fromKey } from "./days";
+import { DAYS, fromKey } from "./days";
 import { type Draft, filledQuestions } from "./draft";
-import { DAYS, describeRepeat, type Repeat } from "./recurrence";
+import { describeRepeat, type Repeat } from "./recurrence";
 
 /** Which dates of an event a change is for: `from` that day (YYYY-MM-DD), and `only` that one or all later ones too. */
 export type Dates = { from: string; only: boolean };

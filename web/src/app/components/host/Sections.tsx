@@ -34,6 +34,7 @@ import type { Size } from "./HostWeek";
 import KindFact, { type Instead } from "./KindFact";
 import SectionMap from "./SectionMap";
 import SlotOptions from "./SlotOptions";
+import { point } from "../../hooks/usePointed";
 
 type Props = {
   course: OpenCourse;
@@ -120,7 +121,7 @@ function Week(props: WeekProps) {
   const { course, semester, week, size, name, exams, help, canLeave, isAskedAbove } = props;
   const { isSignedIn } = useAuth();
   const { courses } = useSchedule();
-  const { day, known, point, academicDates } = useCalendar();
+  const { day, known, academicDates } = useCalendar();
   const { choose, chosenIn } = useChooseSection(course);
   const orgId = course.org_id;
   const show = useShowClasses();

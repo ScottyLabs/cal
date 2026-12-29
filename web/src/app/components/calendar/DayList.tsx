@@ -1,5 +1,4 @@
 import { Fragment, useEffect } from "react";
-import { useCalendar } from "~/context/CalendarContext";
 import { useSchedule } from "~/context/ScheduleContext";
 import "~/styles/calendar.css";
 import { useKnowsWhenFree } from "../../hooks/useWhenFree";
@@ -17,14 +16,14 @@ import { DAY, fitting, type Free, wholly } from "./free";
 import { fullName } from "./names";
 import { useZone } from "./useZone";
 import { formatHour } from "../../utils/dateService";
+import { point } from "../../hooks/usePointed";
 
 /** Further ahead, how long it is still says nothing that its time does not. */
 const SOON = 180;
 
 /** A list that points at the calendar, until it is gone. */
 export function usePointing() {
-  const { point } = useCalendar();
-  useEffect(() => () => point(), [point]);
+  useEffect(() => () => point(), []);
 }
 
 /** Free time is what a list leaves open. A finger, the keyboard and a screen reader find it here, a mouse in the week. */

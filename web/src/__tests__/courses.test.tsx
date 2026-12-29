@@ -1,7 +1,8 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import CoursesPage from "../app/courses/page";
-import { countText, sectionsText, weekOfFollowed, weekOfListed } from "../app/courses/week";
+import { choiceOf } from "../app/utils/sections";
+import { countText, weekOfFollowed, weekOfListed } from "../app/courses/week";
 import { memory } from "../app/hooks/useRemembered";
 import { api } from "../app/utils/api/api";
 import { getSchedule } from "../app/utils/api/schedules";
@@ -83,7 +84,7 @@ describe("the week of a course", () => {
     [course([]), "Classes hidden"],
     [{ ...course([]), terms: [] }, "Not offered this semester"],
   ])("says which sections the person is in: %#", (followed, text) => {
-    expect(sectionsText(followed)).toBe(text);
+    expect(choiceOf(followed)).toBe(text);
   });
 
   it("counts the sections, and says when they are not in Pittsburgh", () => {

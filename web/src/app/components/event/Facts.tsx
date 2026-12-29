@@ -1,4 +1,3 @@
-import { useCalendar } from "~/context/CalendarContext";
 import { useSchedule } from "~/context/ScheduleContext";
 import { useWhenFree } from "../../hooks/useWhenFree";
 import { campusNow } from "../../utils/clock";
@@ -14,6 +13,7 @@ import Coming from "./Coming";
 import { fitOf } from "./fit";
 import { quietLink } from "../ui/links";
 import { movedFrom, timesOf } from "./times";
+import { point } from "../../hooks/usePointed";
 
 /** "Moved from 5 PM", and what the host said about that. */
 function Moved({ text, message }: { text: string; message?: string | null }) {
@@ -49,7 +49,6 @@ type Props = {
 /** When and where, how many go, and what else the person has then. */
 export default function Facts(props: Props) {
   const { session, sessions, isWeekLoading, page, isHosting, isPage } = props;
-  const { point } = useCalendar();
   const [day, hours] = timesOf(session);
   const withTime = !isPage || !!session.picture;
   const moved = movedFrom(session);

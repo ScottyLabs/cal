@@ -1,4 +1,4 @@
-import { hash } from "../utils/helpers";
+import { hash, wordsOf } from "../utils/helpers";
 import { findOrgs, toOption } from "../utils/orgSearch";
 import type { ClubListing } from "../utils/types";
 
@@ -91,15 +91,6 @@ export function suggestClubs(clubs: ClubListing[], person: string, count: number
   }
   return found;
 }
-
-// Case, accents and punctuation do not matter: "mens" finds "Men's".
-const wordsOf = (text: string) =>
-  text
-    .normalize("NFD")
-    .replaceAll(/[\p{M}'\u2019]/gu, "")
-    .toLowerCase()
-    .split(/[^\p{L}\p{N}]+/u)
-    .filter(Boolean);
 
 // With a space before every word, to find the start of one.
 const toKey = (words: string[]) => words.map((word) => ` ${word}`).join("");

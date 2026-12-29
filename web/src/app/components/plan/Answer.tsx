@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useAuth } from "~/context/AuthContext";
 import { useGoogle } from "~/context/GoogleContext";
 import { useSchedule } from "~/context/ScheduleContext";
@@ -12,6 +12,9 @@ import { clockOf } from "../../utils/when";
 import { quietLink } from "../ui/links";
 import Button from "../ui/Button";
 import MarkHours from "./MarkHours";
+import { useUnsavedGuard } from "../../hooks/useUnsavedGuard";
+import { inTab } from "../../utils/kept";
+import { planPath } from "../../utils/open";
 
 const HALF = 30;
 const MIDNIGHT = 24 * 60;
@@ -46,13 +49,27 @@ type Props = {
 
 /** Someone says when they are free: their classes are filled in, and they mark what else is in the way. */
 export default function Answer({ token, plan, onDone, reload }: Props) {
-  const { dbUser } = useAuth();
+  const { user, dbUser } = useAuth();
   const { gcalEvents } = useGoogle();
   const { courses } = useSchedule();
   const { step, go: setUp } = useSetup();
   const isSettingUp = !!step;
   const { marked, taken, has_classes: hasClasses } = plan.you;
-  const [marks, setMarks] = useState<Busy>(marked ?? {});
+  // A session can end before they are saved, or the page is loaded again.
+  const slot = `${planPath(token)}:${user?.sub ?? ""}`;
+  const [marks, setMarks] = useState<Busy>(
+    () => (JSON.parse(inTab.get(slot) ?? "null") as Busy | null) ?? marked ?? {},
+  );
+  const isUnsaved = JSON.stringify(marks) !== JSON.stringify(marked ?? {});
+  useEffect(() => {
+    if (isUnsaved) inTab.set(slot, JSON.stringify(marks));
+    else inTab.remove(slot);
+  }, [slot, isUnsaved, marks]);
+  const guard = useUnsavedGuard(isUnsaved, {
+    title: "Discard changes?",
+    isHere: () => window.location.pathname === planPath(token),
+    onDiscard: () => setMarks(marked ?? {}),
+  });
   const [status, setStatus] = useState<"open" | "saving" | { problem: string }>("open");
   const hasAnswered = marked !== null;
   const others = plan.people.filter((person) => !person.is_you).length;
@@ -67,6 +84,7 @@ export default function Answer({ token, plan, onDone, reload }: Props) {
     setStatus("saving");
     try {
       await save();
+      inTab.remove(slot);
       await reload();
       onDone();
     } catch (error) {
@@ -132,7 +150,14 @@ export default function Answer({ token, plan, onDone, reload }: Props) {
             {hasAnswered ? "Save" : "Share availability"}
           </Button>
           {hasAnswered && (
-            <Button variant="outline" size="lg" onClick={onDone}>
+            <Button
+              variant="outline"
+              size="lg"
+              onClick={() => {
+                inTab.remove(slot);
+                onDone();
+              }}
+            >
               Cancel
             </Button>
           )}
@@ -151,7 +176,12 @@ export default function Answer({ token, plan, onDone, reload }: Props) {
           <button
             type="button"
             className={`${quietLink} mt-4`}
-            onClick={() => void send(() => deleteAnswer(token, dbUser.id))}
+            onClick={() =>
+              void send(async () => {
+                await deleteAnswer(token, dbUser.id);
+                setMarks({});
+              })
+            }
           >
             Remove my response
           </button>
@@ -162,6 +192,7 @@ export default function Answer({ token, plan, onDone, reload }: Props) {
           </button>
         )}
       </aside>
+      {guard}
     </>
   );
 }

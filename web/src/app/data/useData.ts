@@ -15,9 +15,7 @@ const MINUTE = 60_000;
 /** For what changes without the person: a class can be canceled at noon. */
 export const LIVE = { fresh: MINUTE, every: 5 * MINUTE, isPlain: true };
 /** For everything else. */
-export const AT_TIMES = { fresh: MINUTE };
-/** For what is mostly the same as before. */
-export const STEADY = { fresh: MINUTE, isPlain: true };
+export const AT_TIMES = { fresh: MINUTE, isPlain: true };
 /** For long lists that are the same for everyone. */
 export const LIST = { fresh: 10 * MINUTE };
 /** For what is asked anew each time that it opens, and then stays as it is. */

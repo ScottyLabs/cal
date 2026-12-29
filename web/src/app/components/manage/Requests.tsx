@@ -21,9 +21,10 @@ type Request = {
   answer: (isYes: boolean) => Promise<unknown>;
 };
 
+const load = () => Promise.all([getClaims(), getHostRequests()]);
+
 /** Those for one course or club, or without its id everything that a site admin decides. */
-async function loadRequests(hostId?: number): Promise<Request[]> {
-  const [claims, hosting] = await Promise.all([getClaims(), getHostRequests()]);
+function requestsOf([claims, hosting]: Awaited<ReturnType<typeof load>>, hostId?: number) {
   const isHere = (id: number | null) => !hostId || id === hostId;
   return [
     ...claims
@@ -70,11 +71,8 @@ type Props = {
 
 /** Who asks to run a course or club, to add a club, or to hold an event together. Takes no space when nobody does. */
 export default function Requests({ hostId, children }: Props) {
-  const {
-    data: requests,
-    error,
-    retry,
-  } = useData(`requests/${hostId ?? ""}`, () => loadRequests(hostId));
+  const { data, error, retry } = useData("requests/all", load);
+  const requests = data && requestsOf(data, hostId);
 
   if (!requests && !error) return null;
   return (

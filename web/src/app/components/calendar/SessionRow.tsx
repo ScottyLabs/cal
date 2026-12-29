@@ -11,6 +11,7 @@ import { lastDayOf, movedFrom } from "../event/times";
 import GoButton from "../GoButton";
 import Row from "../ui/Row";
 import { fullName } from "./names";
+import { point, useIsPointed } from "../../hooks/usePointed";
 
 type Props = {
   /** Several at one time are one row, which is about the first. */
@@ -37,11 +38,12 @@ type Props = {
 /** Something at a time, in any list: filled when the person goes. Pointing at it shows it on the calendar. */
 export default function SessionRow(props: Props) {
   const { sessions, name, overlap, onGo, canGo = true, isOnDay, ...row } = props;
-  const { point, pointed, selected } = useCalendar();
+  const { selected } = useCalendar();
+  const isPointed = useIsPointed(sessions);
   const colorOf = useHostColor();
   const session = sessions[0]!;
   const { going, canceled } = session;
-  const keys = new Set([...pointed, ...(selected ? [keyOf(selected)] : [])]);
+  const isSelected = !!selected && sessions.some((one) => keyOf(one) === keyOf(selected));
   const lastDay = lastDayOf(session);
   const moved = sessions.length === 1 && movedFrom(session);
   const {
@@ -55,7 +57,7 @@ export default function SessionRow(props: Props) {
       {...row}
       title={title}
       fill={going ? colorOf(belongsTo(session)) : undefined}
-      isOpen={sessions.some((one) => keys.has(keyOf(one)))}
+      isOpen={isPointed || isSelected}
       onMouseEnter={() => point(...sessions)}
       onMouseLeave={() => point()}
       onFocus={() => point(...sessions)}

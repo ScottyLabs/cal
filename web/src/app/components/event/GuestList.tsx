@@ -1,7 +1,7 @@
 import { type ReactNode, useRef, useState } from "react";
 import { useToast } from "~/context/ToastContext";
 import { propose } from "../../data/store";
-import { STEADY, useData } from "../../data/useData";
+import { AT_TIMES, useData } from "../../data/useData";
 import { useNow } from "../../hooks/useNow";
 import { fetchGuests, saveHere } from "../../utils/api/events";
 import type { EventPage, Guest, GuestList as Guests } from "../../utils/types";
@@ -59,7 +59,7 @@ function Marks({ taken, spots, waiting }: { taken: number; spots: number; waitin
 /** From so many guests on there is a search. */
 const MANY = 20;
 /** While others can check people in too. */
-const ARRIVING = { ...STEADY, every: 8000 };
+const ARRIVING = { ...AT_TIMES, every: 8000 };
 
 /** Who signed up for this date, for the people who hold it. */
 export default function GuestList({
@@ -77,7 +77,7 @@ export default function GuestList({
   const key = `guests/${id}/${day}`;
   const now = useNow();
   const isOpen = isDoorOpen(session, now);
-  const often = isOpen ? ARRIVING : STEADY;
+  const often = isOpen ? ARRIVING : AT_TIMES;
   const { data, error, retry } = useData(key, () => fetchGuests(id, day), often);
   const [term, setTerm] = useState("");
   const saving = useRef(new Set<number>());

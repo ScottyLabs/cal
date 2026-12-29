@@ -1,4 +1,9 @@
 import { campusNow } from "./clock";
+
+/** From Sunday, as `getDay` counts them, with their names and as calendars write them. */
+export const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+export const DAY_CODES = ["SU", "MO", "TU", "WE", "TH", "FR", "SA"];
+
 /** Days as the person looking sees them, written YYYY-MM-DD. */
 export const dayKey = (date: Date) =>
   [date.getFullYear(), date.getMonth() + 1, date.getDate()]

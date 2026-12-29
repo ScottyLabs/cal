@@ -37,6 +37,7 @@ import {
   within,
 } from "./onCampus";
 import PlaceList from "./PlaceList";
+import { usePointed } from "../hooks/usePointed";
 
 /** In pixels: how large the code of a building is, and of one that is lit at most. */
 const CODE = [11, 27] as const;
@@ -90,7 +91,8 @@ type Props = {
 /** Campus at any time: what is on lights up its building. */
 export default function MapView({ term, filter, isBeside, aside, nothing }: Props) {
   const { followed } = useSchedule();
-  const { pointed, selected } = useCalendar();
+  const { selected } = useCalendar();
+  const pointed = usePointed();
   const { open, close } = useOpen();
   const { resolvedTheme } = useTheme();
   const router = useRouter();

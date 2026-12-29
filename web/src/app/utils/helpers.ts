@@ -17,3 +17,14 @@ export function hash(text: string) {
   value = Math.imul(value ^ (value >>> 15), 2246822507);
   return (value ^ (value >>> 13)) >>> 0;
 }
+
+/** Without accents, so that "cafe" finds "Caf\u00e9". */
+export const withoutAccents = (text: string) => text.normalize("NFD").replaceAll(/\p{M}/gu, "");
+
+/** The words to search in. Case, accents and punctuation do not matter: "mens" finds "Men's". */
+export const wordsOf = (text: string) =>
+  withoutAccents(text)
+    .replaceAll(/['\u2019]/g, "")
+    .toLowerCase()
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter(Boolean);

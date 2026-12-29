@@ -10,7 +10,7 @@ import {
 } from "react";
 import { useAuth } from "~/context/AuthContext";
 import { changed, propose } from "~/app/data/store";
-import { STEADY, useData } from "~/app/data/useData";
+import { useData } from "~/app/data/useData";
 import { useToast } from "~/context/ToastContext";
 import type { Club, Course, CoursesClubsResponse } from "~/app/utils/types";
 import { chooseSection, getSchedule } from "~/app/utils/api/schedules";
@@ -64,10 +64,8 @@ export const ScheduleProvider = ({ children }: { children: ReactNode }) => {
     data: schedule,
     error,
     retry,
-  } = useData(
-    isSignedIn ? `${SCHEDULE}${chosenId ?? ""}` : "",
-    () => getSchedule(chosenId ?? undefined),
-    STEADY,
+  } = useData(isSignedIn ? `${SCHEDULE}${chosenId ?? ""}` : "", () =>
+    getSchedule(chosenId ?? undefined),
   );
   const failed = !!error;
   useEffect(() => {

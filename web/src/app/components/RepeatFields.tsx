@@ -1,6 +1,5 @@
 import {
   choose,
-  DAYS,
   type Frequency,
   lastPossibleDay,
   type MonthDay,
@@ -10,6 +9,7 @@ import {
   type Repeat,
   untilOf,
 } from "../utils/recurrence";
+import { DAYS } from "../utils/days";
 import Button from "./ui/Button";
 import Field, { inputClass } from "./ui/Field";
 

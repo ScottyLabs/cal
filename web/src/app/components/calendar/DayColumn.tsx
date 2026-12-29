@@ -12,6 +12,7 @@ import { down } from "./hours";
 import { isOpenHelp, layoutDay } from "./placement";
 import Shading from "./Shading";
 import SessionBlock, { Ghost, HelpBracket } from "./SessionBlock";
+import { usePointed } from "../../hooks/usePointed";
 
 const between = ({ start, end }: Free) => ({ top: down(start), height: down(end - start) });
 
@@ -72,11 +73,23 @@ type Props = {
   onDay: (day: Date) => void;
 };
 
+/** What is pointed at in a list and is not on the calendar. */
+function Ghosts({ day, shown, all, most }: Pick<Props, "day" | "shown" | "all" | "most">) {
+  const pointed = usePointed();
+  const ghosts = all.filter(
+    (session) => pointed.includes(keyOf(session)) && !shown.includes(session),
+  );
+  const { blocks } = layoutDay(ghosts, day, { most, selected: ghosts[0] && keyOf(ghosts[0]) });
+  return blocks.map(({ sessions, ...time }) => (
+    <Ghost key={keyOf(sessions[0]!)} session={sessions[0]!} style={between(time)} />
+  ));
+}
+
 /** The hours of one day. */
 export default function DayColumn({ day, now, shown, all, isLoading, most, onDay }: Props) {
   const { open } = useOpen();
   const { block, freeTimes, place } = useDraft();
-  const { host, pointed, selected } = useCalendar();
+  const { host, selected } = useCalendar();
   const key = dayKey(day);
   const selectedKey = selected && keyOf(selected);
   const hasShading = !!freeTimes;
@@ -88,9 +101,6 @@ export default function DayColumn({ day, now, shown, all, isLoading, most, onDay
   const isWriting = open?.kind === "draft" && !!block && !block.allDay;
   const free = isLoading || isWriting ? [] : freeOn(all, day, now);
   const chosen = open?.kind === "free" && open.day === key ? open : undefined;
-  const ghosts = all.filter(
-    (session) => pointed.includes(keyOf(session)) && !shown.includes(session),
-  );
 
   return (
     <div role="group" aria-label={formatDay(day)} aria-busy={isLoading} className="day-column">
@@ -175,11 +185,7 @@ export default function DayColumn({ day, now, shown, all, isLoading, most, onDay
           label={label && { top: down(label.at), right: label.clears * LANE + 1 }}
         />
       ))}
-      {layoutDay(ghosts, day, { most, selected: ghosts[0] && keyOf(ghosts[0]) }).blocks.map(
-        ({ sessions, ...time }) => (
-          <Ghost key={keyOf(sessions[0]!)} session={sessions[0]!} style={between(time)} />
-        ),
-      )}
+      <Ghosts day={day} shown={shown} all={all} most={most} />
     </div>
   );
 }

@@ -217,4 +217,5 @@ Colors, sizes and corners are Tailwind classes. The config replaces the defaults
 - `OpenLink` and `useOpen()`: opens a course, club or event beside what the person is doing.
 - `useData(key, load)`: what the API says, once for the whole app and all tabs. After a change, `changed("host/")` asks again for what begins with that key. With `every` it asks again and again while someone looks, such as every few seconds while people arrive.
 - `propose(prefix, how, save)`: a change that shows at once, before it is saved, over every answer that comes meanwhile. When saving fails only that change is gone. `how` gives the same when it is done twice.
+- `useUnsavedGuard(isUnsaved, ...)`: asks before something written is lost, by a link, Back, or closing it. `point(session)` highlights it on the calendar.
 - `useSessions(start, end)`, `useCalendar()`: what is on, and going to it. The rules about one event are in `utils/session.ts`.

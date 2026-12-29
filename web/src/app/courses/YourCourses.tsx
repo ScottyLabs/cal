@@ -13,7 +13,8 @@ import { dayName, formatStart } from "../utils/calendarUtils";
 import { addDays, dayKey } from "../utils/days";
 import { endOf, type Session, startOf } from "../utils/session";
 import CourseWeek from "./CourseWeek";
-import { sectionsText, weekOfFollowed } from "./week";
+import { choiceOf } from "../utils/sections";
+import { weekOfFollowed } from "./week";
 
 const GRID = "grid grid-cols-4 gap-y-6 max-lg:grid-cols-2 max-md:-mr-3.5";
 
@@ -83,7 +84,7 @@ export default function YourCourses() {
                 <span className="num block text-28 leading-8 tracking-tight condensed">
                   {shortName(course.name)}
                 </span>
-                <span className="mt-px block text-muted">{sectionsText(course)}</span>
+                <span className="mt-px block text-muted">{choiceOf(course)}</span>
                 <span className="mt-px block min-h-[18px] text-muted">
                   {help && helpText(help, now)}
                   {!help && all.length > 0 && "No office hours posted this week"}
