@@ -1,3 +1,4 @@
+import { shortName } from "./api/organizations";
 import { campusNow } from "./clock";
 import { addDays, dayKey, fromKey, startOfWeek } from "./days";
 import { groupBy } from "./helpers";
@@ -66,6 +67,13 @@ export const isUndecided = ({ terms }: Course) => terms.some(({ needs }) => need
 /** What is left to choose: "lecture", or "section" while that is all of them. */
 const missingKind = ({ needs, chosen }: Pick<CourseTerm, "needs" | "chosen">) =>
   needs === "section" && chosen.some(isLecture) ? "recitation" : needs;
+
+/** What of a course is not on the calendar until they choose: all of it, or "the 21-127 recitation". */
+export function leftOut({ name, terms }: Course) {
+  const number = shortName(name);
+  const term = terms.find(({ needs, chosen }) => needs && chosen.length > 0);
+  return term ? `the ${number} ${missingKind(term)}` : number;
+}
 
 /** "Choose your lecture", said wherever a course has its sections. */
 export const askFor = (term: Pick<CourseTerm, "needs" | "chosen">) =>

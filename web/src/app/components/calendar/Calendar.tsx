@@ -33,6 +33,7 @@ import { RowsLoading } from "./DayPanel";
 import MonthGrid from "./MonthGrid";
 import { isOpenHelp } from "./placement";
 import TimeGrid from "./TimeGrid";
+import MissingSections from "./MissingSections";
 import Updates from "./Updates";
 import { useSwipe } from "./useSwipe";
 import WeekStrip from "./WeekStrip";
@@ -186,6 +187,7 @@ export default function Calendar() {
           {updates && (
             <>
               <Updates />
+              <MissingSections />
               <DatesOfDay day={inView} />
             </>
           )}

@@ -11,7 +11,7 @@ import { useClubs } from "../hooks/useClubs";
 import { useShowClasses } from "../hooks/useShowClasses";
 import { shortName } from "../utils/api/organizations";
 import { formatTimeRange } from "../utils/dateService";
-import { choiceOf, hasChoice, isUndecided } from "../utils/sections";
+import { choiceOf, hasChoice, isUndecided, leftOut } from "../utils/sections";
 import { type Question, type SetupStep, useBackInSetup, useSetup } from "../utils/setup";
 import type { ClubListing, Course } from "../utils/types";
 import CourseSearch from "./CourseSearch";
@@ -277,7 +277,7 @@ function Questions({ step }: { step: Question }) {
     <PanelFooter
       note={
         isWarning &&
-        `Without a section, ${listFormat.format(undecided.map(({ name }) => shortName(name)))} won't be on your calendar.`
+        `Your calendar won't have ${listFormat.format(undecided.map(leftOut))} until you choose a section.`
       }
       of={`${step} ${isWarning}`}
     >

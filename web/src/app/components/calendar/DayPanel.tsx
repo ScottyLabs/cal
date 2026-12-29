@@ -10,6 +10,7 @@ import PanelBody from "../ui/PanelBody";
 import { LoadError, Skeleton } from "../ui/States";
 import { DatesOfDay } from "./AcademicDates";
 import DayList from "./DayList";
+import MissingSections from "./MissingSections";
 import Updates from "./Updates";
 import { useWeek } from "./useWeek";
 
@@ -70,6 +71,7 @@ export default function DayPanel() {
         <h2 className="title">{name}</h2>
         {/* "February 5" under "Friday" */}
         <p className="mb-3.5 mt-[3px] text-muted">{longDay.replace(`${name}, `, "")}</p>
+        <MissingSections />
         <Day day={day} {...week} />
       </PanelBody>
     </section>

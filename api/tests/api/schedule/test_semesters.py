@@ -73,7 +73,7 @@ def test_clubs_go_on_and_old_courses_do_not(
     assert len(open_app(fall)["courses"]) == 3
 
 
-def test_setup_asks_until_there_are_classes_or_it_is_skipped(
+def test_setup_asks_until_it_is_finished_or_in_a_new_semester_until_there_are_classes(
     open_app, semester, client, bearer, add_course
 ):
     semester("Spring_27")
@@ -86,16 +86,19 @@ def test_setup_asks_until_there_are_classes_or_it_is_skipped(
         body = {"semester": "Spring_27", "section": section}
         client.put(f"{path}/section", headers=bearer(**ALICE), json=body)
 
-    # On any device, also with a course that still needs a section.
-    client.put(path, headers=bearer(**ALICE))
-    assert (first["setup"], open_app()["setup"]) == ("first", "first")
+    # On any device, also with classes.
     choose("A")
-    assert open_app()["setup"] is None
-    choose(None)
+    assert (first["setup"], open_app()["setup"]) == ("first", "first")
     assert client.delete(f"{base}/setup", headers=bearer(**ALICE)).status_code == 204
     assert open_app()["setup"] is None
     semester("Fall_27")
     assert open_app()["setup"] == "term"
+    base = f"/api/schedules/{open_app()['schedule_id']}"
+    path = f"{base}/organizations/{course.id}"
+    choose(None)
+    assert open_app()["setup"] == "term"
+    choose("A")
+    assert open_app()["setup"] is None
 
 
 @pytest.mark.parametrize(
