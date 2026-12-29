@@ -436,6 +436,8 @@ export interface EventPage {
   /** How many go, and how many of them to this host for the first time. Null when it is too few to say, except for who can edit. */
   going: number | null;
   first_time: number | null;
+  /** Puts this date in Google Calendar, for someone who is not signed in. */
+  google_url?: string | null;
   /** Null when not signed in. */
   you: {
     going: boolean;

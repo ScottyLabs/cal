@@ -17,6 +17,7 @@ from app.models.models import (
     Organization,
     Place,
 )
+from app.services.place_in_text import UNKNOWN
 from app.utils.date import DEFAULT_TZ
 
 # ---- When
@@ -200,7 +201,9 @@ def google_url(date: EventOccurrence) -> str:
         "action": "TEMPLATE",
         "text": date.title,
         "dates": dates,
-        "location": date.location,
+        "location": date.event.place_in_text or ""
+        if UNKNOWN.fullmatch(date.location)
+        else date.location,
         "details": event_url(date),
     }
     return f"https://calendar.google.com/calendar/render?{urlencode(query)}"

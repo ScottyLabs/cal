@@ -10,17 +10,20 @@ from app.models.models import EventOccurrence
 from app.models.schedule_sections import for_other_calendars
 
 
-def calendar_file(dates: Iterable[EventOccurrence]) -> Calendar:
+def calendar_file(
+    dates: Iterable[EventOccurrence], with_meetings: bool = True
+) -> Calendar:
+    """`with_meetings`: with the links of online meetings, which are only for those who go."""
     calendar = Calendar()
     # RFC 5545 asks for both. Outlook rejects files without them.
     calendar.add("prodid", "-//ScottyLabs//CMUCal//EN")
     calendar.add("version", "2.0")
     for date in dates:
-        calendar.add_component(_to_ical(date))
+        calendar.add_component(_to_ical(date, with_meetings))
     return calendar
 
 
-def _to_ical(date: EventOccurrence) -> Event:
+def _to_ical(date: EventOccurrence, with_meeting: bool) -> Event:
     event = Event()
     # The same each time, so that an app sees a change and not another event.
     start = date.start_datetime.astimezone(timezone.utc)
@@ -36,7 +39,7 @@ def _to_ical(date: EventOccurrence) -> Event:
     else:
         event.add("dtstart", start)
         event.add("dtend", date.end_datetime.astimezone(timezone.utc))
-    title, place, description = for_other_calendars(date.event, date)
+    title, place, description = for_other_calendars(date.event, date, with_meeting)
     event.add("summary", title or "Untitled event")
     if place:
         event.add("location", place)

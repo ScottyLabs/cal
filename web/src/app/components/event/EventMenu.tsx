@@ -9,6 +9,7 @@ import { campusNow } from "../../utils/clock";
 import { linkIdOf, openOf, pathOf, toParam } from "../../utils/open";
 import { shortName } from "../../utils/api/organizations";
 import { overAt, startOf, titleOf } from "../../utils/session";
+import { eventFile } from "../../utils/api/events";
 import FeedbackModal from "../FeedbackModal";
 import { buttonClass } from "../ui/Button";
 import Icon from "../ui/Icon";
@@ -55,7 +56,8 @@ export default function EventMenu({ event, size, isCopyMain, withEdit }: Props) 
   };
 
   // Those who run a club choose which of its events are in their own week.
-  const canChoose = isHosting && !!page && !isOwn && overAt(session) > campusNow();
+  const isToCome = overAt(session) > campusNow();
+  const canChoose = isHosting && !!page && !isOwn && isToCome;
   const { going, every, repeats } = session;
   const canReport = isSignedIn && !!page && !isHosting;
   if (isPage && !isSignedIn && isCopyMain && !canPrint) return null;
@@ -81,6 +83,9 @@ export default function EventMenu({ event, size, isCopyMain, withEdit }: Props) 
             </MenuItem>
           )}
           {!isCopyMain && <MenuItem onClick={share}>{label}</MenuItem>}
+          {page?.google_url && isToCome && (
+            <MenuItem href={eventFile(session)}>Add to another calendar</MenuItem>
+          )}
           {canPrint && (
             <MenuItem href={print} isNewTab>
               Print poster

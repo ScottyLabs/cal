@@ -1,4 +1,4 @@
-import { api, apiGet, apiPost, apiPatch, apiDelete, LONG, putJpeg } from "./api";
+import { API_BASE_URL, api, apiGet, apiPost, apiPatch, apiDelete, LONG, putJpeg } from "./api";
 import type { CanceledPage, ChangeOfDates } from "../types";
 import {
   EventPayloadType,
@@ -12,6 +12,7 @@ import {
 } from "../types";
 import { EventType } from "../../types/EventType";
 import type { ListedEvent } from "../event";
+import type { Session } from "../session";
 import type { Flyer } from "../flyer";
 import { paperOf, pictureUrl } from "../poster";
 
@@ -106,3 +107,9 @@ type GuestMessage = { day: string; message: string; waiting: boolean; can_reply:
 /** To everyone with a spot on that day, and to those `waiting` too. Says to how many. */
 export const messageGuests = (eventId: number, message: GuestMessage) =>
   apiPost<{ sent: number }>(`/events/${eventId}/guests/message`, message);
+
+/** One date of an event, for other calendar apps. */
+export const eventFile = ({ event_id, day, key }: Pick<Session, "event_id" | "day" | "key">) => {
+  const query = new URLSearchParams({ day, ...(key && { key }) });
+  return `${API_BASE_URL}/events/${event_id}/calendar.ics?${query.toString()}`;
+};

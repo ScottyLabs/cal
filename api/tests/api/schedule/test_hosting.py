@@ -438,6 +438,8 @@ def test_anyone_can_read_a_page_and_it_says_only_this(hosted, page, world):
         for key in ("start", "end"):
             moment = datetime.fromisoformat(date_[key])
             date_[key] = moment.astimezone(DEFAULT_TZ).isoformat()
+    # To keep it without an account.
+    assert body.pop("google_url").startswith("https://calendar.google.com/")
     assert body == {
         "id": event_id,
         "key": None,
@@ -492,6 +494,30 @@ def test_only_who_goes_or_hosts_sees_the_link_of_a_meeting(db, hosted, go, page,
     assert seen == [None] * 3 and page(event_id)["has_meeting"]
     assert page(event_id, user=CAROL)["meeting_url"] == "https://cmu.zoom.us/j/1"
     assert page(event_id, user=BOB)["meeting_url"] == "https://cmu.zoom.us/j/1"
+
+
+def test_anyone_can_keep_a_date_but_not_the_link_of_its_meeting(
+    client, db, hosted, page, world
+):
+    event_id = hosted(org_id=world["org1"])
+    event = db.get(Event, event_id)
+    event.meeting_url = "https://cmu.zoom.us/j/1"
+    db.commit()
+
+    def file(key=None):
+        query = {"key": key} if key else {}
+        path = f"/api/events/{event_id}/calendar.ics"
+        return client.get(path, query_string=query)
+
+    assert page(event_id, user=ALICE)["google_url"] is None
+    assert "zoom" not in page(event_id)["google_url"]
+    text = file().get_data(as_text=True)
+    assert "SUMMARY:Board games" in text and "zoom" not in text
+
+    event.is_listed = False
+    db.commit()
+    assert file().status_code == 404
+    assert file(event.link_key).status_code == 200
 
 
 def test_a_weekly_page_is_about_the_next_date_or_the_chosen_one(api, hosted, page):

@@ -9,6 +9,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import joinedload
 
 from app.api.request import body, day_arg, jpeg_body, message_of, short_list
+from app.emails.words import google_url
 from app.models.cancellation import find_canceled, remember_canceled
 from app.models.claim import with_managed
 from app.models.days_off import keep_days_off, skip_days_off, skips_days_off
@@ -60,6 +61,7 @@ from app.models.recurrence_rule import (
     recurrence_rule_to_dict,
     save_recurrence_rule,
 )
+from app.services.calendar_file import calendar_file
 from app.services.import_blocks import block_import
 from app.services.save_events import keep_going
 from app.services.updates import quote_of, tell_canceled, tell_changes, tell_spots
@@ -669,14 +671,31 @@ def get_event_page(event_id: int):
         abort(404, "The event is not on that day")
     runs = runs_event(db, event)
     can_edit = runs or is_site_admin()
-    page = event_page(db, event, dates, shown, current_user(), can_edit, runs)
+    user = current_user()
+    page = event_page(db, event, dates, shown, user, can_edit, runs)
     return jsonify(
         {
             **page,
             "managed_by": [host.name for host in hosts_of(event) if host.is_managed],
             "asked": _asked_host(db, event, can_edit),
+            # The others have it in their week here.
+            "google_url": None if user else google_url(shown),
         }
     )
+
+
+@events_bp.get("/events/<int:event_id>/calendar.ics")
+@public
+def get_event_file(event_id: int):
+    """One date for other calendar apps: the next one, or that on `day`."""
+    event = find_shown(g.db, event_id)
+    shown = event and not event.is_class and find_date(event, day_arg("day"))
+    if not shown:
+        abort(404, "Event not found")
+    return calendar_file([shown], with_meetings=False).to_ical(), {
+        "Content-Type": "text/calendar; charset=utf-8",
+        "Content-Disposition": 'attachment; filename="event.ics"',
+    }
 
 
 def _asked_host(db, event: Event, can_edit: bool) -> dict | None:

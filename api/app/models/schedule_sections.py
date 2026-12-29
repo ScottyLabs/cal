@@ -121,11 +121,17 @@ def class_events(db, org_ids, kinds=MEETINGS) -> list[Event]:
     )
 
 
-def for_other_calendars(event: Event, shown) -> tuple[str, str | None, str | None]:
+def for_other_calendars(
+    event: Event, shown, with_meeting: bool = True
+) -> tuple[str, str | None, str | None]:
     """The title, place and description where nothing else says that it is a class. `shown` has them: the event, or one date of it."""
     place = event.room or shown.location
     if not event.is_class:
-        about = "\n\n".join(filter(None, (shown.description, event.meeting_url)))
+        about = "\n\n".join(
+            filter(
+                None, (shown.description, event.meeting_url if with_meeting else None)
+            )
+        )
         return shown.title, place, about or None
     # "Pittsburgh, Pennsylvania" is only the campus. A room has a number.
     if not event.room and not re.search(r"\d", place):
