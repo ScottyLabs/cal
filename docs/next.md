@@ -30,7 +30,7 @@ The app draws time well. This stage lets it draw **place**, lets a host run a wh
 | 2 | Campus map | Built |  |
 | 3 | Sign-ups | Built |  |
 | 4 | Changing one date, canceling | Built |  |
-| 5 | Email | Built, waits for its settings | the `sl-cal` group, see below |
+| 5 | Email | Built, waits for its settings | governance, see below |
 | 6 | A club's page, run in place | Built |  |
 | 7 | Courses: finals and what it is about | Built | the exam schedule, by March 1 |
 | 8 | Weekly email | Built, off | 5, and a yes from devops, then `EMAIL_WEEK=on` |
@@ -265,7 +265,7 @@ In the week of finals, the buildings of a semester, the hours in each, the clubs
 
 ## Waiting for people
 
-- **The `sl-cal` Google Group** (a member of the team): request it in Grouper, add `scottylabs-svc` to its owners, let anyone on the web post. Then a six-line change to governance, a confirmation email from Cloudflare, and sending works.
+- **Email**: the `sl-cal` Google Group is there and anyone can post to it. Someone who reaches Grouper adds `scottylabs-svc` to its Owners-Include, then ScottyLabs/governance#629 can be merged. Cloudflare sends the group an email to confirm, the change is applied once more, and sending works.
 - **The CMU Maps team**: is it fine to read all rooms once a week, and can public directions end at the door of a building? Then our list of doors can go.
 - **Devops**: how many emails a day we may send, and whether a weekly email people ask for is fine. The sending service is meant for transactional email.
 

@@ -638,8 +638,6 @@ class Event(Timed, Base):
     spots: Mapped[Optional[int]] = mapped_column(Integer)
     # How many minutes before each date starts, on the clock of the event. None for no deadline, below zero for one after the start.
     signup_minutes: Mapped[Optional[int]] = mapped_column(Integer)
-    # The deadline of the first date, only for the version before this one. Drop it with the next release.
-    signup_closes: Mapped[Optional[datetime.datetime]] = mapped_column(DateTime(True))
     # Where to sign up, if not here.
     signup_url: Mapped[Optional[str]] = mapped_column(Text)
     # What people are asked when they sign up, see models/questions.py.
