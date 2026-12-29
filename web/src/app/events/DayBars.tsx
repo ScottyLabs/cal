@@ -1,5 +1,5 @@
 import type { KeyboardEvent, PointerEvent } from "react";
-import { BAR, MIDNIGHT, type Moment, STEP, timeAt, within } from "./onCampus";
+import { BAR, MIDNIGHT, STEP, timeAt, within } from "./onCampus";
 import { formatHour } from "../utils/dateService";
 
 const KEYS: Record<string, number> = {
@@ -14,7 +14,8 @@ const KEYS: Record<string, number> = {
 };
 
 type Props = {
-  moment: Moment;
+  /** The time, after midnight. */
+  minutes: number;
   /** In minutes after midnight. */
   first: number;
   /** How much is on in each quarter of an hour. */
@@ -25,7 +26,7 @@ type Props = {
 };
 
 /** The day as bars, and a red line at the time. Dragging along them or the arrow keys move it. */
-export default function DayBars({ moment: { day, minutes }, first, bars, count, onMove }: Props) {
+export default function DayBars({ minutes, first, bars, count, onMove }: Props) {
   const share = (time: number) => `${((time - first) / (MIDNIGHT - first)) * 100}%`;
   const most = Math.max(1, ...bars);
   const hours = (MIDNIGHT - first) / 60;

@@ -130,7 +130,6 @@ export default function MapView({ term, filter, isBeside, aside, nothing }: Prop
   const allDay = useMemo(() => allDayOn(events, day), [events, day]);
 
   const minutes = within(wanted, first);
-  const moment = { day, minutes };
   const at = timeOn(fromKey(day), minutes);
   const time = formatStart(at);
   const isDark = isNight(at);
@@ -259,7 +258,7 @@ export default function MapView({ term, filter, isBeside, aside, nothing }: Prop
         className={`flex-shrink-0 px-[22px] pb-3 max-md:px-[18px] max-md:pb-1.5 ${isBeside ? `pt-1 ${paper}` : "sticky bottom-0 z-[5] order-last border-t border-line bg-surface pt-2"}`}
       >
         <DayBars
-          moment={moment}
+          minutes={minutes}
           first={first}
           bars={bars}
           count={counted(isNow.length)}

@@ -2,7 +2,15 @@
 
 // Signed-in state for client components. The server layout reads the encrypted session cookie and passes the profile in, so signed-in state is known on the first render. `dbUser` is the API's own users row (GET /me), which the
 // API creates or links on the first authenticated call.
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 
 import { forgetAll } from "~/app/data/store";
 import { apiGet } from "~/app/utils/api/api";
@@ -50,9 +58,6 @@ const forgetGoogle = () =>
     console.error("Failed to forget the access to Google", error),
   );
 
-/** The channel on which the other tabs hear of it. */
-const SIGNED_OUT = "signedOut";
-
 export function AuthProvider({
   initialUser,
   children,
@@ -62,6 +67,9 @@ export function AuthProvider({
 }) {
   const [user, setUser] = useState<AuthProfile | null>(initialUser);
   const [dbUser, setDbUser] = useState<DbUser | null>(null);
+
+  /** They hear of it when the person signs out here. */
+  const otherTabs = useRef<BroadcastChannel>(undefined);
 
   // Before any child effect can call the API.
   setPerson(user?.sub ?? null);
@@ -80,11 +88,12 @@ export function AuthProvider({
       if (isOther) reload();
       else void forgetGoogle().then(reload);
     });
-    const tabs = new BroadcastChannel(SIGNED_OUT);
+    const tabs = new BroadcastChannel("signedOut");
     tabs.addEventListener("message", () => {
       leave();
       reload();
     });
+    otherTabs.current = tabs;
     return () => tabs.close();
   }, []);
 
@@ -110,9 +119,8 @@ export function AuthProvider({
     await forgetGoogle();
     try {
       await fetch("/api/auth/logout", { method: "POST", credentials: "same-origin" });
-      const tabs = new BroadcastChannel(SIGNED_OUT);
-      tabs.postMessage("");
-      tabs.close();
+      // oxlint-disable-next-line unicorn/require-post-message-target-origin -- a channel has none
+      otherTabs.current?.postMessage("");
     } finally {
       clearAccessToken();
       window.location.assign("/");
