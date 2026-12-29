@@ -18,7 +18,7 @@ export function policyWith(nonce: string) {
       isDev && "'unsafe-eval'",
     ],
     "style-src": ["'self'", "'unsafe-inline'"],
-    // Logos come from TartanConnect, which sends the browser on to where its files are. A poster is a data URL until it is saved.
+    // Logos that were not copied yet come from TartanConnect, which sends the browser on to where its files are. A poster is a data URL until it is saved.
     "img-src": [
       "'self'",
       "data:",
@@ -27,14 +27,7 @@ export function policyWith(nonce: string) {
       "https://tartanconnect.cmu.edu",
       "https://*.campusgroups.com",
     ],
-    // PostHog has its settings on a host of their own.
-    "connect-src": [
-      "'self'",
-      "data:",
-      api,
-      posthog,
-      posthog.replace(".i.posthog.com", "-assets.i.posthog.com"),
-    ],
+    "connect-src": ["'self'", "data:", api, posthog],
     "object-src": ["'none'"],
     "base-uri": ["'none'"],
     "form-action": ["'self'"],

@@ -93,7 +93,7 @@ it("keeps the message after a failure, then says that it is sent and closes", as
 });
 
 describe("which emails I get", () => {
-  const mine = { reminders: false, counts: true, is_on: true };
+  const mine = { reminders: false, counts: true };
   const get = vi.spyOn(api, "get");
   const patch = vi.spyOn(api, "patch");
   const reminders = () => screen.findByRole("switch", { name: /^Event reminders/ });

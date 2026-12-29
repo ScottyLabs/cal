@@ -34,12 +34,11 @@ beforeEach(() => {
     { id: 2, name: "Spring 2027" },
     { id: 1, name: "Fall 2026" },
   ];
-  get.mockImplementation((path, options) => {
-    if (path === "/schedules") return Promise.resolve({ data: semesters });
+  get.mockImplementation((_path, options) => {
     const { schedule_id = 2 } = (options?.params ?? {}) as { schedule_id?: number };
     const name = semesters.find(({ id }) => id === schedule_id)?.name;
     return Promise.resolve({
-      data: { schedule_id, name, courses: taken[schedule_id] ?? [], clubs: [] },
+      data: { schedule_id, name, semesters, courses: taken[schedule_id] ?? [], clubs: [] },
     });
   });
 });
@@ -90,6 +89,22 @@ it("has nothing to choose in the first semester", async () => {
   renderMenu();
   fireEvent.click(await trigger("Spring 2027"));
   expect((await screen.findAllByRole("menuitem"))[0]).toHaveTextContent("Find a time");
+});
+
+it("leads back from a semester that does not load", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => undefined);
+  renderMenu();
+  await trigger("Spring 2027");
+  const answer = get.getMockImplementation()!;
+  get.mockImplementation((path, options) =>
+    (options?.params as { schedule_id?: number })?.schedule_id === 1
+      ? Promise.reject(new Error("Network Error"))
+      : answer(path, options),
+  );
+  await choose("Spring 2027", "Fall 2026");
+  fireEvent.click(await screen.findByRole("button", { name: /^Account, Test User$/ }));
+  fireEvent.click(await screen.findByRole("menuitem", { name: "Spring 2027" }));
+  expect(await trigger("Spring 2027")).toBeInTheDocument();
 });
 
 it("puts the schedule in another calendar app, until the link is turned off", async () => {

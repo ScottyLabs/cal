@@ -4,6 +4,7 @@ import re
 import time
 from contextlib import contextmanager
 from datetime import date, datetime, timedelta, timezone
+from datetime import time as clock
 from functools import wraps
 from typing import NamedTuple
 
@@ -14,7 +15,7 @@ from werkzeug.routing import IntegerConverter
 
 from app.models.picture import MOST_PIXELS, jpeg_size
 from app.utils.auth import me
-from app.utils.date import parse_day
+from app.utils.date import DEFAULT_TZ, parse_day
 
 # The largest number that a column can have.
 BIGGEST = 2**63 - 1
@@ -80,6 +81,21 @@ def day_arg(name: str) -> date | None:
     if text and not day:
         abort(400, f"{name} must be a date")
     return day
+
+
+# Six weeks of a month, and a day on both sides for people in other timezones.
+MAX_DAYS = 44
+
+
+def weeks_arg() -> tuple[datetime, datetime]:
+    """From the start of `start` up to the start of `end`, both YYYY-MM-DD in the address."""
+    start, end = day_arg("start"), day_arg("end")
+    if not start or not end or not 0 < (end - start).days <= MAX_DAYS:
+        abort(400, f"start and end must be dates at most {MAX_DAYS} days apart")
+    return (
+        datetime.combine(start, clock(), DEFAULT_TZ),
+        datetime.combine(end, clock(), DEFAULT_TZ),
+    )
 
 
 MAX_MESSAGE = 500

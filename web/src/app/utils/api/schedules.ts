@@ -8,11 +8,6 @@ export const getSchedule = (id?: number) =>
 /** They finished or skipped it, so nobody asks again. */
 export const finishSetup = (scheduleId: number) => apiDelete(`/schedules/${scheduleId}/setup`);
 
-export type ScheduleName = { id: number; name: string };
-
-/** One for each semester, newest first. */
-export const listSchedules = () => apiGet<ScheduleName[]>("/schedules");
-
 /** Adds the course too if it is not in the schedule. `null` means not taken that semester. */
 export const chooseSection = (
   scheduleId: number,

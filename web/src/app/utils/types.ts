@@ -331,6 +331,8 @@ export type CoursesClubsResponse = {
   schedule_id?: number;
   /** "Spring 2027" */
   name?: string;
+  /** All that the person has a schedule for, newest first. */
+  semesters?: { id: number; name: string }[];
   /** What to ask the person: all of setup, or the courses of a new semester. */
   setup?: "first" | "term" | null;
 };
@@ -496,9 +498,13 @@ export interface GuestList {
   /** Whether they can answer a message of the host by email. */
   has_email: boolean;
   questions: Question[];
-  /** In the order they signed up. Those who wait for a spot come last. */
-  guests: Guest[];
+  /** In the order they signed up. Those who wait for a spot come last. Null once the date is over for a year, and then there are only `counts`. */
+  guests: Guest[] | null;
+  counts?: GuestCounts;
 }
+
+/** `here`: how many came, `of` how many. */
+export type GuestCounts = { signed_up: number; waiting: number; here: number; of: number };
 
 export type Guest = {
   id: number;

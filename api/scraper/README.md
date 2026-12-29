@@ -5,6 +5,7 @@ Reads what others list about campus and makes our database say the same. In prod
 | Source | What | From |
 | -- | -- | -- |
 | `tartanconnect` | Clubs, campus groups and their events | https://tartanconnect.cmu.edu: the list of groups and the public calendar feed |
+| `logos` | Copies of the logos of those groups | The addresses on that list |
 | `classes` | Courses and when their sections meet | The public Schedule of Classes |
 | `class-days` | The first and last day of classes, minis and breaks of each semester | The calendars that the campuses post, see below |
 | `supplemental-instruction`, `tutoring` | Weekly sessions | https://www.cmu.edu/student-success |
@@ -35,7 +36,7 @@ uv run python -m scraper classes              # change it
 - `agent_runs` has what each run found and how long it took. `health.py` reports a source that gives less than half of what it gave before, or was not read for three times its interval.
 - If many events are missing at once, the list is taken for incomplete and none are deleted.
 - The feed of TartanConnect can be days old, and lacks some events that are still on. An event is deleted when two different feeds in a row lack it (`missing_since`).
-- `robots.txt` of TartanConnect disallows `/mobile_ws/` and `/upload/`. The scraper reads neither. The addresses of logos, which are under `/upload/`, are on the list of groups, and the browser of each visitor loads the picture from there.
+- `robots.txt` of TartanConnect disallows `/mobile_ws/` and `/upload/`. The scraper does not read the first. Of the second it reads only the logos of the groups on the public list, which the owner of CMU Cal decided on 29 December 2026: they are public pictures of CMU clubs, which the browser of each visitor loaded from there before. `logos` copies those that are new or changed, says who asks, waits a second between two, and stops for the day at the first that is refused (anything but a 404). Do not work around a refusal. A logo that was not copied, is larger than 300 KB or is no JPEG, PNG or GIF is still loaded from there by the browser. One that a club uploads always wins.
 - What two sources have is shown once (`rank.py`): that of https://events.cmu.edu before that of TartanConnect, and both before the iCal feeds. Who goes to the one that is left out goes to the other. One that a host edited or takes sign-ups for comes before all of them. So does what the same host has here by itself, and after that what is in the calendar that it linked, when both start at the same time and one title has all words of the other. A weekly event here takes the place of the single dates that TartanConnect has. When a site drops an event that another still lists, it goes on as that of the other (`also_at`).
 - What one source calls canceled is canceled for all, and so is what a host cancels here. None of them brings it back until it has another time or title there, or the one that called it canceled has it as on again (`app/services/import_blocks.py`).
 - Fees, holds, sales, deadlines and registrations are left out (`is_event()` in `text.py`), on TartanConnect also when they have begun, and what the university marks as only for staff or applicants.

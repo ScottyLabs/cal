@@ -28,6 +28,7 @@ from scraper import (
     course_sites,
     final_exams,
     health,
+    logos,
     sasc,
     tartanconnect,
     university,
@@ -88,6 +89,7 @@ JOBS = {
             every=timedelta(weeks=1),
         ),
         Job("campus", campus.read, campus.save, every=timedelta(weeks=1)),
+        Job("logos", logos.read, logos.save),
         # Not a site: the dates of events that repeat for longer than the dates we have.
         Job("later-dates", lambda today: None, lambda db, *_: extend_occurrences(db)),
         # Nor this.

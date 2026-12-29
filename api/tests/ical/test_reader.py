@@ -292,6 +292,8 @@ def test_an_event_stays_when_it_gets_old(db, link):
         # The last day is in it, also when only the day is given.
         ("FREQ=WEEKLY;UNTIL=20270126", ["01-12", "01-19", "01-26"]),
         ("FREQ=WEEKLY;UNTIL=20270126T230000Z", ["01-12", "01-19", "01-26"]),
+        # There are no such days.
+        ("FREQ=YEARLY;BYMONTH=2;BYMONTHDAY=30", ["01-12"]),
     ],
 )
 def test_rules(link, dates, rule, expected):
@@ -446,6 +448,15 @@ def test_an_event_without_a_title_or_place(link):
 @pytest.mark.parametrize("text", ["", "<html></html>", "BEGIN:VCALENDAR"])
 def test_what_is_not_a_calendar(text):
     with pytest.raises(ICalFetchError, match="isn't a calendar"):
+        ical.read(text)
+
+
+def test_a_calendar_that_takes_long_to_read_is_refused(monkeypatch):
+    never = "RRULE:FREQ=YEARLY;BYMONTH=2;BYMONTHDAY=30,31"
+    text = calendar(*(event(str(i), TODAY, never) for i in range(9)))
+    assert len(ical.read(text).entries) == 9
+    monkeypatch.setattr(ical, "MAX_SECONDS", 0.1)
+    with pytest.raises(ICalFetchError, match="too large"):
         ical.read(text)
 
 

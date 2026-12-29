@@ -1,12 +1,12 @@
 import re
 from collections import defaultdict
-from datetime import date, datetime, time, timezone
+from datetime import date, datetime, timezone
 
 from flask import Blueprint, abort, g, jsonify, request
 from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import aliased, joinedload
 
-from app.api.request import body, day_arg, for_a_while, short_list
+from app.api.request import body, for_a_while, short_list, weeks_arg
 from app.models.cancellation import canceled_sessions
 from app.models.check_in import arrive, is_open, scanned_key
 from app.models.dates import dates_of
@@ -46,8 +46,6 @@ from app.utils.text import course_in
 
 calendar_bp = Blueprint("calendar_bp", __name__)
 
-# Six weeks of a month, and a day on both sides for people in other timezones.
-MAX_DAYS = 44
 MAX_CHANGES = 100
 
 _ONLINE = re.compile(r"(virtual|online|remote|zoom)\b", re.IGNORECASE)
@@ -56,22 +54,11 @@ _ONLINE = re.compile(r"(virtual|online|remote|zoom)\b", re.IGNORECASE)
 MOST_SUGGESTED = 6
 
 
-def _range() -> tuple[datetime, datetime]:
-    """From the start of `start` up to the start of `end`, both YYYY-MM-DD."""
-    start, end = day_arg("start"), day_arg("end")
-    if not start or not end or not 0 < (end - start).days <= MAX_DAYS:
-        abort(400, f"start and end must be dates at most {MAX_DAYS} days apart")
-    return (
-        datetime.combine(start, time(), DEFAULT_TZ),
-        datetime.combine(end, time(), DEFAULT_TZ),
-    )
-
-
 @calendar_bp.get("/calendar/campus")
 @public
 def get_campus_calendar():
     """What clubs and the university hold in these days, for anyone"""
-    first, last = _range()
+    first, last = weeks_arg()
     dates = dates_of(
         g.db,
         one_is("CLUB", "GROUP"),
@@ -88,7 +75,7 @@ def get_calendar():
 
     `going` is the answer for this date and `every` the one for the whole event. `waiting`: they said yes, but all spots are taken. `hosting`: they are one of those who hold it. Without a `schedule_id` it is for that of this semester, so that nobody has to ask for that first.
     """
-    first, last = _range()
+    first, last = weeks_arg()
     schedule_id = request.args.get("schedule_id", type=int)
 
     db = g.db

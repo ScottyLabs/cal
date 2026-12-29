@@ -23,7 +23,12 @@ def test_an_address_that_is_not_there(client, world, bearer):
         ("PUT", "/calendar/going", {"changes": [{"event_id": 2**63}]}),
         ("PUT", "/calendar/going", {"changes": [{}] * 101}),
         ("POST", "/feedback", {"message": "a\0b", "page": "/"}),
-        ("POST", "/google/calendar/events/bulk", {"calendarIds": ["a"] * 101}),
+        (
+            "POST",
+            "/google/calendar/events/bulk?start=2027-01-23&end=2027-02-01",
+            {"calendarIds": ["a"] * 101},
+        ),
+        ("POST", "/google/calendar/events/bulk", {"calendarIds": ["a"]}),
         ("POST", "/organizations/{org1}/people", {"emails": ["a@cmu.edu"] * 101}),
     ],
 )

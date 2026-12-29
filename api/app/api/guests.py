@@ -1,6 +1,6 @@
 """Who signed up for an event, for the people who hold it."""
 
-from datetime import date
+from datetime import date, datetime, timezone
 
 from flask import Blueprint, abort, g, jsonify
 
@@ -11,7 +11,7 @@ from app.models.event_page import find_date
 from app.models.going import day_of, who_goes
 from app.models.limits import count_message
 from app.models.models import Event, EventOccurrence, User
-from app.models.questions import load_said
+from app.models.questions import NAMED_FOR, load_said
 from app.models.user import name_of
 from app.services.email import is_on
 from app.services.updates import tell_guests
@@ -45,7 +45,7 @@ def find_guests(
 
 @guests_bp.get("/events/<int:event_id>/guests")
 def get_guests(event_id: int):
-    """Who signed up for the next date of an event, or for the one on `day` (YYYY-MM-DD), in the order they did. `waiting`: all spots were taken. `has_email`: whether they can answer a message by email, see write_to_guests. `answers`: in the order of the `questions`, null where someone said nothing. `here`: when they were checked in."""
+    """Who signed up for the next date of an event, or for the one on `day` (YYYY-MM-DD), in the order they did. `waiting`: all spots were taken. `has_email`: whether they can answer a message by email, see write_to_guests. `answers`: in the order of the `questions`, null where someone said nothing. `here`: when they were checked in. Once the date is over for NAMED_FOR, `guests` is null and there are only `counts`: how many signed up, waited and came, and out of how many."""
     db = g.db
     shown, in_line, left = find_guests(db, event_id, day_arg("day"))
     event = shown.event
@@ -56,6 +56,16 @@ def get_guests(event_id: int):
     questions = event.questions or []
     said = load_said(db, event, day) if questions else {}
     here = load_here(db, shown)
+    if shown.end_datetime < datetime.now(timezone.utc) - NAMED_FOR:
+        coming = {*in_line[: event.spots], *left}
+        counts = {
+            "signed_up": len(coming),
+            "waiting": len(in_line[event.spots :]) if event.spots else 0,
+            "here": len(here),
+            "of": len(coming | here.keys()),
+        }
+        nothing = {"has_email": False, "questions": [], "guests": None}
+        return jsonify({"day": day.isoformat(), **nothing, "counts": counts})
     return jsonify(
         {
             "day": day.isoformat(),

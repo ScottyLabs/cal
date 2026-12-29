@@ -153,13 +153,21 @@ def test_unusable_callback_returns_to_the_site(client, world, bearer, google, qu
     assert not _authorized(client, bearer(**ALICE))
 
 
-def test_unticked_calendar_permission_returns_to_the_site(
-    client, world, bearer, google
+@pytest.mark.parametrize(
+    ("granted", "is_enough"),
+    [
+        # Unticked, but allowed in an older version.
+        ("openid https://www.googleapis.com/auth/userinfo.email", False),
+        ("openid https://www.googleapis.com/auth/calendar", True),
+    ],
+)
+def test_what_google_allows_can_be_less_or_more(
+    client, world, bearer, google, granted, is_enough
 ):
-    google.granted_scopes = "openid https://www.googleapis.com/auth/userinfo.email"
+    google.granted_scopes = granted
 
     assert _consent(client).status_code == 302
-    assert not _authorized(client, bearer(**ALICE))
+    assert _authorized(client, bearer(**ALICE)) == is_enough
 
 
 def test_class_repeats_on_the_days_it_meets():

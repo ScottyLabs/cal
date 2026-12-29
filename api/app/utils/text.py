@@ -77,7 +77,7 @@ def clean(text: str, *, with_addresses: bool = True) -> str | None:
     aside = re.compile(rf"\s*\([^()]*(?:{private})[^()]*\)", re.IGNORECASE)
     lines = []
     for line in fix_encoding(text.replace("\xa0", " ")).split("\n"):
-        sentences = re.split(r"(?<=[.!?])\s+", aside.sub("", line.strip()))
+        sentences = re.split(r"(?<=[.!?])\s+", aside.sub("", " ".join(line.split())))
         lines.append(
             " ".join(s for s in sentences if not re.search(private, s, re.IGNORECASE))
         )

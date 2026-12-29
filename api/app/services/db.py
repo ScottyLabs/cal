@@ -41,7 +41,13 @@ def init_db():
 
 def _connect(**options) -> Engine:
     # The connection used last is used next, so that few of them are ever idle.
-    engine = create_engine(os.environ["SUPABASE_DB_URL"], pool_use_lifo=True, **options)
+    engine = create_engine(
+        os.environ["SUPABASE_DB_URL"],
+        pool_use_lifo=True,
+        # An error goes to the log and to Sentry, with what people wrote in it.
+        hide_parameters=True,
+        **options,
+    )
     event.listen(engine, "checkin", _was_used)
     event.listen(engine, "checkout", _is_there)
     return engine

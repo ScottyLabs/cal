@@ -28,6 +28,10 @@ def test_feedback_is_saved_with_its_author_and_page(client, world, bearer, db):
         {"message": 5, "page": "/"},
         {"message": "x" * 2001, "page": "/"},
         {"message": "Room is wrong"},
+        *(
+            {"message": "Room is wrong", "page": page}
+            for page in ("https://x.example", "//x.example", "/\t/x.example", "clubs")
+        ),
     ],
 )
 def test_bad_feedback_is_rejected(client, world, bearer, db, body):

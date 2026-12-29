@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { useState } from "react";
 import { beforeEach, expect, it, vi } from "vitest";
 
 import { useConnectGoogle } from "../app/components/useConnectGoogle";
@@ -10,7 +11,7 @@ import {
 } from "../app/utils/api/googleCalendar";
 import type { CalendarFields } from "../app/utils/types";
 import { useWhenFree } from "../app/hooks/useWhenFree";
-import { useGoogle } from "../context/GoogleContext";
+import { useOwnEvents } from "../context/GoogleContext";
 import { ToastProvider } from "../context/ToastContext";
 import Providers from "../app/components/frame/Providers";
 
@@ -25,10 +26,12 @@ const calendar = (id: string, extra = {}) => ({ id, summary: id, ...extra }) as 
 
 function Entry() {
   const { modals, label, open } = useConnectGoogle();
-  const { gcalEvents } = useGoogle();
+  const [weeks, setWeeks] = useState(["2027-01-17"]);
+  const gcalEvents = useOwnEvents(weeks);
   return (
     <>
       <button onClick={open}>{label}</button>
+      <button onClick={() => setWeeks(["2027-01-24"])}>Next week</button>
       <p data-testid="events">{gcalEvents.map((event) => event.title).join()}</p>
       <p data-testid="free">{useWhenFree()}</p>
       {modals}
@@ -101,6 +104,26 @@ it("shows the primary one when those chosen before are of another account", asyn
   await waitFor(() =>
     expect(screen.getByTestId("events")).toHaveTextContent(/^from me@andrew.cmu.edu$/),
   );
+});
+
+it("asks only for the weeks that are shown", async () => {
+  vi.mocked(fetchGoogleEvents).mockClear();
+  show();
+  await waitFor(() => expect(screen.getByTestId("free")).toHaveTextContent("known"));
+  const own = ["me@andrew.cmu.edu"];
+  expect(vi.mocked(fetchGoogleEvents).mock.calls).toEqual([
+    [own, { start: "2027-01-16", end: "2027-01-25" }],
+  ]);
+  fireEvent.click(screen.getByRole("button", { name: "Next week" }));
+  // Until then, that nothing is there does not mean that they are free.
+  expect(screen.getByTestId("free")).toHaveTextContent("loading");
+  await waitFor(() => expect(screen.getByTestId("free")).toHaveTextContent("known"));
+  expect(vi.mocked(fetchGoogleEvents).mock.lastCall).toEqual([
+    own,
+    { start: "2027-01-23", end: "2027-02-01" },
+  ]);
+  // What was opened from the week before is still there.
+  expect(screen.getByTestId("events")).toHaveTextContent(/^from me@andrew.cmu.edu$/);
 });
 
 it("knows when they are free only with the events of every calendar, and says so once", async () => {

@@ -37,3 +37,15 @@ def test_a_bad_dsn_does_not_stop_startup(monkeypatch, caplog, value):
     init_sentry("production")
     assert "not a valid DSN" in caplog.text
     assert value not in caplog.text
+
+
+def test_a_report_does_not_say_who_or_what(monkeypatch, init_calls):
+    monkeypatch.setenv("SENTRY_DSN", DSN)
+    init_sentry("production")
+    text = "(UniqueViolation) duplicate key\nDETAIL:  Key (email)=(amy@cmu.edu) exists."
+    request = {"method": "GET", "url": "https://x/api/plans/SECRET?key=1", "data": "Hi"}
+    event = {"exception": {"values": [{"value": text}]}, "request": request}
+    assert init_calls[0]["before_send"](event, None) == {
+        "exception": {"values": [{"value": "(UniqueViolation) duplicate key\n"}]},
+        "request": {"method": "GET", "url": "https://x/api/plans/***"},
+    }

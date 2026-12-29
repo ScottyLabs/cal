@@ -61,6 +61,7 @@ vi.mock("~/context/AuthContext", () => {
       lname: "User",
       calendar_id: null,
       is_site_admin: false,
+      has_email: false,
     },
     signIn: vi.fn(),
     signOut: vi.fn(),

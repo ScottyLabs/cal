@@ -4,7 +4,6 @@ import "~/styles/poster.css";
 
 import type { Metadata, Viewport } from "next";
 import { headers } from "next/headers";
-import { preconnect } from "react-dom";
 import ThemeProvider from "@components/ThemeProvider";
 import PhoneProvider from "@components/frame/PhoneProvider";
 import Shell from "@components/frame/Shell";
@@ -13,7 +12,6 @@ import PostHogPageViews from "@components/PostHogPageViews";
 import { getSessionProfile } from "~/server/auth/current";
 import { NONCE } from "~/server/policy";
 import { archivo } from "./fonts/archivo";
-import { LOGO_FILES } from "./utils/logo";
 import { pageTitle } from "./utils/pageTitle";
 import { previewOf } from "./utils/shared";
 
@@ -48,8 +46,6 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const nonce = asked.get(NONCE) ?? undefined;
   // Or a phone gets the page of a computer, shows nothing of it, and draws its own once the scripts are there.
   const isPhone = /iPhone|Android.+Mobile/.test(asked.get("user-agent") ?? "");
-  // Logos are on nearly every page, and the way there is ready when the list of them comes.
-  preconnect(LOGO_FILES);
 
   return (
     <AuthProvider initialUser={profile}>

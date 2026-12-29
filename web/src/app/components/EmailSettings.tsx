@@ -22,7 +22,7 @@ const KINDS = {
     about: "How many people are coming, the evening before",
   },
 };
-export const EMAILS = "me/emails";
+const EMAILS = "me/emails";
 const NAMES = ["week", "reminders", "counts"] as const;
 
 /** Which emails the person gets. A change is saved at once. */

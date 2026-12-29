@@ -4,7 +4,7 @@ from urllib.parse import urlsplit
 
 import pytest
 
-from app.models.models import Admin, CalendarSource, Event
+from app.models.models import Admin, CalendarSource, Event, Logo
 from app.services.calendar_sync import (
     claim_due_calendar,
     import_calendar,
@@ -204,7 +204,7 @@ def test_a_club_says_what_it_is(client, world, bearer):
     assert save(BOB) == 204
 
 
-def test_a_club_uploads_its_logo(client, world, bearer):
+def test_a_club_uploads_its_logo(client, world, bearer, db):
     path = f"/api/organizations/{world['org1']}"
     logo = jpeg()
 
@@ -218,3 +218,8 @@ def test_a_club_uploads_its_logo(client, world, bearer):
     assert client.get(f"{path}/summary").get_json()["logo"] == second
     assert client.get(urlsplit(second).path).data == logo
     assert client.get(urlsplit(first).path).status_code == 404
+
+    # A copy from TartanConnect can be another kind of picture.
+    db.query(Logo).update({"jpeg": b"\x89PNG\r\n"})
+    db.commit()
+    assert client.get(urlsplit(second).path).mimetype == "image/png"

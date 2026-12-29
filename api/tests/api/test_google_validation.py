@@ -5,7 +5,8 @@ import pytest
 from app.models.models import User
 from tests.api.conftest import ALICE
 
-BULK = "/api/google/calendar/events/bulk"
+WEEK = "?start=2027-01-23&end=2027-02-01"
+BULK = f"/api/google/calendar/events/bulk{WEEK}"
 
 
 @pytest.fixture

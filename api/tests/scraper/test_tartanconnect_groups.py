@@ -3,6 +3,7 @@ import pathlib
 import pytest
 
 from app.models.models import Organization
+from app.models.picture import copy_name
 from scraper.tartanconnect_groups import (
     build_group_orgs,
     clean_mission,
@@ -237,6 +238,13 @@ def test_a_new_mission_replaces_the_old_one_unless_the_club_has_an_admin(
     assert theirs.description == "Ours"
     assert theirs.tags == ["Gaming"]
     assert theirs.logo_url.endswith("_Logojpg_729152246.jpeg")
+
+    # A copy of that one stays, but not one of another.
+    listed = theirs.logo_url
+    for source, is_kept in ((listed, True), ("https://old.test", False)):
+        theirs.logo_url = copy = f"https://api.test/api/logos/2/{copy_name(source)}.png"
+        save_groups(db, groups)
+        assert theirs.logo_url == (copy if is_kept else listed)
 
     # Until they upload one.
     theirs.logo_url = own = "https://api.test/api/logos/2/x"

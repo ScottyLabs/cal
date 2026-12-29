@@ -5,6 +5,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
@@ -21,10 +22,14 @@ import { addOrgToSchedule, removeOrgFromSchedule, shortName } from "~/app/utils/
 type Orgs = { courses: Course[]; clubs: Club[] };
 type Setup = NonNullable<CoursesClubsResponse["setup"]> | null;
 
+type Semesters = NonNullable<CoursesClubsResponse["semesters"]>;
+
 type ScheduleContextType = Orgs & {
   currentScheduleId: number | null;
   /** "Spring 2027" */
   term?: string;
+  /** All that they have a schedule for, newest first, also while another one loads. */
+  semesters: Semesters;
   /** Shows the schedule of another semester, until the app is opened again. Null is that of this one. */
   setChosenId: (id: number | null) => void;
   /** The one that was chosen here, or null for that of this semester, which the API knows. Nobody has to wait for `currentScheduleId` to ask about it. */
@@ -79,6 +84,8 @@ export const ScheduleProvider = ({ children }: { children: ReactNode }) => {
   const loading = isSignedIn && !schedule && !failed;
   const currentScheduleId = schedule ? (schedule.schedule_id ?? null) : chosenId;
   const { courses, clubs } = schedule ?? NO_ORGS;
+  const semesters = useRef<Semesters>([]);
+  semesters.current = schedule?.semesters ?? semesters.current;
 
   const reloadSchedule = useCallback(async () => {
     void changed(...FROM_SCHEDULE);
@@ -167,6 +174,7 @@ export const ScheduleProvider = ({ children }: { children: ReactNode }) => {
         clubs,
         currentScheduleId,
         term: schedule?.name,
+        semesters: semesters.current,
         setChosenId,
         chosenId,
         setup: schedule?.setup ?? null,

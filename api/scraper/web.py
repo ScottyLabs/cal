@@ -82,6 +82,13 @@ def fetch(url: str, **kwargs) -> requests.Response:
     return visit.fetch(url, **kwargs) if visit else _ask(url, **kwargs)
 
 
+def once(url: str) -> requests.Response:
+    """A file that is saved right away, so there is no need to keep it."""
+    if visit := _visit.get():
+        visit.check_time()
+    return _ask(url)
+
+
 def _ask(url: str, **kwargs) -> requests.Response:
     host = urlsplit(url).netloc
     site = _sites.setdefault(host, Site())
@@ -129,11 +136,14 @@ class Visit:
             raise Unchanged
         return _response(page)
 
+    def check_time(self) -> None:
+        if time.monotonic() > self.stop_at:
+            raise OutOfTime(f"{self.job} took longer than {LIMIT // 60} minutes")
+
     def _read(
         self, page: ScrapePage | None, address: str, url: str, **kwargs
     ) -> ScrapePage:
-        if time.monotonic() > self.stop_at:
-            raise OutOfTime(f"{self.job} took longer than {LIMIT // 60} minutes")
+        self.check_time()
         headers = {
             "If-None-Match": page and page.etag,
             "If-Modified-Since": page and page.last_modified,

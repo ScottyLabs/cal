@@ -5,7 +5,7 @@ import { statusOf } from "../../utils/api/api";
 import { messageGuests } from "../../utils/api/events";
 import { people } from "../../utils/dates";
 import type { Session } from "../../utils/session";
-import type { GuestList } from "../../utils/types";
+import type { Guest } from "../../utils/types";
 import FormModal from "../FormModal";
 import Field, { inputClass } from "../ui/Field";
 import Button from "../ui/Button";
@@ -42,7 +42,7 @@ export default function MessageGuests({
   hasEmail,
 }: {
   session: Session;
-  guests: GuestList["guests"];
+  guests: Guest[];
   /** Otherwise they only see it in the app, and cannot answer. */
   hasEmail: boolean;
 }) {

@@ -1270,7 +1270,7 @@ class EventPicture(Base):
 
 
 class Logo(Base):
-    """The logo of a club, as its people uploaded it. `Organization.logo_url` is where it is, or that of the one on TartanConnect."""
+    """The logo of a club, as its people uploaded it, or a copy of the one on TartanConnect. `Organization.logo_url` is where it is, or that of one that was not copied."""
 
     __tablename__ = "logos"
     __table_args__ = (
@@ -1283,6 +1283,7 @@ class Logo(Base):
     )
 
     org_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    # A copy can also be a PNG or a GIF.
     jpeg: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
 
 

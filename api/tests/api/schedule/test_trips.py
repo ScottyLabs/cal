@@ -33,7 +33,7 @@ def trips(engine):
         (f"/calendar?start={TODAY}&end={TODAY + 6 * WEEK}", 9),
         # One of them is for the messages to its guests.
         ("/events/{event}/page", 8),
-        ("/schedule", 3),
+        ("/schedule", 4),
         ("/courses/15-122", 6),
         ("/organizations/{host}/summary", 5),
         ("/me/updates", 2),

@@ -9,7 +9,6 @@ import Providers from "../app/components/frame/Providers";
 
 vi.mock("../app/utils/api/schedules", () => ({
   getSchedule: vi.fn(),
-  listSchedules: () => Promise.resolve([]),
 }));
 
 const NOTHING = { schedule_id: 1, courses: [], clubs: [] };
