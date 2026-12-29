@@ -1,7 +1,7 @@
 """Which reports are only for site admins.
 
 Revision ID: a6f3b8d1e472
-Revises: c7d2e9a4b160
+Revises: e5b8c3f7a264
 
 """
 
@@ -11,7 +11,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "a6f3b8d1e472"
-down_revision: Union[str, Sequence[str], None] = "c7d2e9a4b160"
+down_revision: Union[str, Sequence[str], None] = "e5b8c3f7a264"
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
