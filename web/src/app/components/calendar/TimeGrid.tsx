@@ -32,13 +32,14 @@ type Props = {
   shown: Session[];
   /** With the rest of campus. */
   all: Session[];
-  /** Nothing is free before it is known what is on. */
+  /** Nothing is free before it is known what is on, nor when that failed. */
   isLoading: boolean;
+  failed: boolean;
   onDay: (day: Date) => void;
 };
 
 /** The hours of one day or a week. */
-export default function TimeGrid({ days, shown, all, isLoading, onDay }: Props) {
+export default function TimeGrid({ days, shown, all, isLoading, failed, onDay }: Props) {
   const above = useRef<HTMLDivElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const heightAbove = useRef(0);
@@ -151,6 +152,7 @@ export default function TimeGrid({ days, shown, all, isLoading, onDay }: Props) 
                 shown={shown}
                 all={all}
                 isLoading={isLoading}
+                failed={failed}
                 most={days.length > 1 ? 3 : 8}
                 onDay={onDay}
               />

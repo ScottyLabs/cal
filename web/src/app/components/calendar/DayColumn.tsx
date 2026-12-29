@@ -68,6 +68,7 @@ type Props = {
   /** With the rest of campus. */
   all: Session[];
   isLoading: boolean;
+  failed: boolean;
   /** How many things can be side by side. */
   most: number;
   onDay: (day: Date) => void;
@@ -86,7 +87,8 @@ function Ghosts({ day, shown, all, most }: Pick<Props, "day" | "shown" | "all" |
 }
 
 /** The hours of one day. */
-export default function DayColumn({ day, now, shown, all, isLoading, most, onDay }: Props) {
+export default function DayColumn(props: Props) {
+  const { day, now, shown, all, isLoading, failed, most, onDay } = props;
   const { open } = useOpen();
   const { block, freeTimes, place } = useDraft();
   const { host, selected } = useCalendar();
@@ -99,7 +101,7 @@ export default function DayColumn({ day, now, shown, all, isLoading, most, onDay
     return layoutDay(drawn, fromKey(key), { most, host, selected: selectedKey });
   }, [shown, key, most, host, selectedKey, hasShading]);
   const isWriting = open?.kind === "draft" && !!block && !block.allDay;
-  const free = isLoading || isWriting ? [] : freeOn(all, day, now);
+  const free = isLoading || failed || isWriting ? [] : freeOn(all, day, now);
   const chosen = open?.kind === "free" && open.day === key ? open : undefined;
 
   return (

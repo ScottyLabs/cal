@@ -396,6 +396,9 @@ it("offers another try when the calendar does not load", async () => {
   vi.mocked(fetchSessions).mockRejectedValue(new Error("offline"));
   show();
   expect(await week().findByText("Couldn't load your calendar.")).toBeInTheDocument();
+  // Once, over a week where nothing is said to be free.
+  expect(screen.getAllByText("Couldn't load your calendar.")).toHaveLength(1);
+  expect(screen.queryByLabelText(/^Free/)).not.toBeInTheDocument();
   answer(...SESSIONS);
   press("Try again");
   expect(await block(/^15-122 Recitation B/)).toBeInTheDocument();
