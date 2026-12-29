@@ -15,6 +15,13 @@
   @apply w-full;
 }
 
+/* At the right edge wherever it is not as wide as the page. */
+@container (min-width: 560px) {
+  .host-follow {
+    @apply ml-auto w-[150px] flex-shrink-0;
+  }
+}
+
 .host-title {
   font-size: 54px;
   line-height: 52px;
@@ -87,10 +94,6 @@
   /* As high with the number of followers as without it. */
   .host-header {
     @apply min-h-[166px] flex-nowrap gap-6 pb-[34px] pt-3.5;
-  }
-
-  .host-follow {
-    @apply ml-auto w-[150px] flex-shrink-0;
   }
 
   /* So that the longest of its words fits beside the logo and the button. */

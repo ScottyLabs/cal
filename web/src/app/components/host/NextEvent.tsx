@@ -56,7 +56,7 @@ export default function NextEvent(props: Props) {
         <div className="mt-4 grid gap-2 [grid-area:facts]">
           <Fact icon="pin">{whereText(session) || "Location TBA"}</Fact>
           {count && <Fact icon="people" title={count} />}
-          {fit && <Fact>{fit}</Fact>}
+          {fit && <Fact title={fit} />}
         </div>
         {(hasGo || isWaiting) && (
           <div className="mt-4 min-h-8 [grid-area:go] max-md:min-h-10">
