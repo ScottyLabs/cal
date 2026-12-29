@@ -96,6 +96,11 @@ def test_officers_are_not_kept(groups, orgs):
         ("Meet us. Zoom: https://cmu.zoom.us/j/1?pwd=x Bring tea.", "Meet us."),
         ("Come by (Zoom passcode 123). Bring tea.", "Come by. Bring tea."),
         ("We row.<br/>Contact: rower@andrew.cmu.edu", "We row."),
+        (
+            'Join our <a href="https://discord.gg/x?a=1&amp;amp;b=2">Discord</a>. See <a href="https://www.row.org/">row.org</a><ul><li>All <b>levels</b></li><li>No fee</li></ul>',
+            "Join our Discord (https://discord.gg/x?a=1&b=2). See https://www.row.org/\nAll levels\nNo fee",
+        ),
+        ("For 1 <b and b> 2 &amp; more.", "For 1 <b and b> 2 & more."),
     ],
 )
 def test_clean_mission(html, text):

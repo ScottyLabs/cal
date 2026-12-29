@@ -86,9 +86,7 @@ def clean_name(name: str) -> str:
 
 def clean_mission(html: str) -> str | None:
     """The mission as plain text with its paragraphs, without meeting links and email addresses."""
-    text = re.sub(r"<br\s*/?>|</p>|</li>", "\n", re.sub(r"\s+", " ", unescape(html)))
-    text = unescape(re.sub(r"</?[a-z][^>]*>", "", text))
-    return clean(text, with_addresses=False)
+    return clean(re.sub(r"\s+", " ", unescape(html)), with_addresses=False)
 
 
 def name_key(name: str) -> str:
