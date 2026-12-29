@@ -166,10 +166,10 @@ def event_page(
         each = going.by_title if repeats and not rule else going.series
         said = load_said(db, event, day, user.id) if event.questions else {}
         here = None
-        if event.guest_list:
+        if event.guest_list and is_told:
             messages = _load_messages(db, shown, None if runs else user)
-            if opens_at(shown) <= now:
-                here = load_here(db, shown).get(user.id)
+        if event.guest_list and opens_at(shown) <= now:
+            here = load_here(db, shown).get(user.id)
         you = {
             "going": going.on(event.id, day),
             "every": event.id in each,

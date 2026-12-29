@@ -31,7 +31,8 @@ def trips(engine):
     "path, most",
     [
         (f"/calendar?start={TODAY}&end={TODAY + 6 * WEEK}", 9),
-        ("/events/{event}/page", 7),
+        # One of them is for the messages to its guests.
+        ("/events/{event}/page", 8),
         ("/schedule", 3),
         ("/courses/15-122", 6),
         ("/organizations/{host}/summary", 5),
