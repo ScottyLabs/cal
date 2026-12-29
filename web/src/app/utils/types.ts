@@ -355,7 +355,11 @@ export type CoursesClubsResponse = {
   /** "Spring 2027" */
   name?: string;
   /** All that the person has a schedule for, newest first. */
-  semesters?: { id: number; name: string }[];
+  semesters?: {
+    id: number;
+    name: string;
+    /** It has a link for other calendars. */ is_shared?: boolean;
+  }[];
   /** What to ask the person: all of setup, or the courses of a new semester. */
   setup?: "first" | "term" | null;
 };

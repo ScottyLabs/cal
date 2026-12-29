@@ -11,11 +11,21 @@ import SubscribeDialog from "./SubscribeDialog";
 /** The semesters of the person, and their schedule in another calendar app. */
 export function useSchedules(onConnectGoogle: () => void) {
   const schedule = useSchedule();
-  const { currentScheduleId, chosenId, term, semesters, courses, loading, setChosenId } = schedule;
+  const {
+    currentScheduleId,
+    chosenId,
+    term,
+    semesters,
+    courses,
+    loading,
+    setChosenId,
+    reloadSchedule,
+  } = schedule;
   const { day, goTo } = useCalendar();
   const [isSubscribing, setIsSubscribing] = useState(false);
   // Other apps get the newest, and by themselves the next one.
   const newest = semesters[0]?.id ?? currentScheduleId;
+  const isShared = !!semesters[0]?.is_shared;
 
   // The calendar goes where that semester was, first about, and once its classes are there to their first week.
   const isNew = useRef(false);
@@ -43,12 +53,15 @@ export function useSchedules(onConnectGoogle: () => void) {
     /** The semester that is shown, once it is known. */
     term,
     semesters,
+    isShared,
     currentId: currentScheduleId,
     choose,
     subscribe: () => setIsSubscribing(true),
     dialog: isSubscribing && newest && (
       <SubscribeDialog
         scheduleId={newest}
+        isShared={isShared}
+        onChange={() => void reloadSchedule()}
         onConnectGoogle={onConnectGoogle}
         onClose={() => setIsSubscribing(false)}
       />

@@ -34,7 +34,7 @@ def _find(db, schedule_id: int) -> Schedule:
 
 @schedules_bp.get("/schedule")
 def get_schedule():
-    """The one with `schedule_id`, or else that of this semester. `setup`: what to ask the person, "first" or "term", until they finish or skip it. `semesters`: all that the person has, newest first."""
+    """The one with `schedule_id`, or else that of this semester. `setup`: what to ask the person, "first" or "term", until they finish or skip it. `semesters`: all that the person has, newest first. `is_shared`: it has a link for other calendars."""
     db = g.db
     schedule_id = request.args.get("schedule_id", type=int)
     schedule = find_schedule(db, me(), schedule_id) if schedule_id else None
@@ -55,7 +55,11 @@ def get_schedule():
             "schedule_id": schedule.id,
             "name": term_name(schedule.semester or ""),
             "semesters": [
-                {"id": one.id, "name": term_name(one.semester or "")}
+                {
+                    "id": one.id,
+                    "name": term_name(one.semester or ""),
+                    "is_shared": one.feed_token is not None,
+                }
                 for one in list_schedules(db, me())
             ],
             "setup": schedule.setup,
