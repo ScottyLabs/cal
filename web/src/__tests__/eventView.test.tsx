@@ -16,6 +16,7 @@ import {
   fetchGuests,
   fetchDoor,
   messageGuests,
+  letIn,
   saveHere,
   scanDoor,
 } from "../app/utils/api/events";
@@ -1354,6 +1355,32 @@ describe("at the door", () => {
       expect(screen.getByText("Amy B.")).toBeInTheDocument();
       fireEvent.keyDown(document, { key: "Escape" });
       expect(useRouter().push).toHaveBeenCalledWith("/events/5?day=2027-02-06");
+    });
+
+    it("finds a guest whose phone is dead, and lets in who did not sign up", async () => {
+      isHosted([guest(1), guest(2, { name: "Dee Osei", email: "dosei@andrew.cmu.edu" })]);
+      vi.mocked(fetchDoor).mockResolvedValue({ key: door, here: 0, signed_up: 2, names: [] });
+      openDoor();
+      const look = async (term: string) => {
+        fireEvent.click(await screen.findByRole("button", { name: "Find a guest" }));
+        const dialog = within(await screen.findByRole("dialog"));
+        fireEvent.change(dialog.getByLabelText("Name or Andrew ID"), { target: { value: term } });
+        return dialog;
+      };
+      // The screen is there for everyone to read.
+      let dialog = await look("d");
+      expect(dialog.queryByText("Dee Osei")).toBeNull();
+      fireEvent.keyDown(document, { key: "Escape" });
+      expect(useRouter().push).not.toHaveBeenCalled();
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+      dialog = await look("dee");
+      fireEvent.click(await dialog.findByRole("button", { name: /^Dee Osei/ }));
+      await waitFor(() => expect(saveHere).toHaveBeenCalledWith(5, "2027-02-06", 2, true));
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+
+      dialog = await look("jdoe");
+      fireEvent.click(await dialog.findByRole("button", { name: /^Check in jdoe/ }));
+      await waitFor(() => expect(letIn).toHaveBeenCalledWith(5, "2027-02-06", "jdoe"));
     });
 
     it("follows its date when that moves, and says when it is canceled", async () => {

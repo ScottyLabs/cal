@@ -1,5 +1,6 @@
 """Checking people in at an event: the screen at the door, whoever scans its code, and a host by hand."""
 
+import re
 from datetime import datetime, timedelta, timezone
 
 from flask import Blueprint, abort, g, jsonify
@@ -19,8 +20,8 @@ from app.models.check_in import (
 from app.models.event_page import find_date
 from app.models.going import day_of, who_goes
 from app.models.models import EventOccurrence, User
-from app.models.user import short_name_of
-from app.utils.auth import current_user, me, public
+from app.models.user import get_user_by_email, short_name_of
+from app.utils.auth import ANDREW_DOMAIN, current_user, me, public
 from app.utils.date import parse_day
 
 door_bp = Blueprint("door", __name__)
@@ -30,6 +31,7 @@ GREETED_FOR = timedelta(seconds=12)
 MOST_GREETED = 4
 
 NOT_OPEN = "Check-in is not open"
+ANDREW_ID = r"[a-z][a-z0-9]{2,7}"
 
 
 @door_bp.get("/events/<int:event_id>/door")
@@ -101,6 +103,27 @@ def put_here(event_id: int, user_id: int):
     """Checks in a guest by hand on `day`, also one on the waitlist."""
     db = g.db
     check_in(db, _find_guest(db, event_id, user_id), user_id, by_id=me().id)
+    db.commit()
+    return "", 204
+
+
+@door_bp.post("/events/<int:event_id>/guests/here")
+def add_here(event_id: int):
+    """Checks in someone who did not sign up and has no phone that works, by their "andrew_id", on `day`. They are on the guest list then, and have no spot."""
+    db = g.db
+    andrew_id = body().get("andrew_id")
+    if not isinstance(andrew_id, str) or not re.fullmatch(ANDREW_ID, andrew_id):
+        abort(400, "andrew_id must be an Andrew ID")
+    shown, _, _ = find_guests(db, event_id, day_arg("day"))
+    if not is_open(shown):
+        abort(409, NOT_OPEN)
+    email = f"{andrew_id}@{ANDREW_DOMAIN}"
+    user = get_user_by_email(db, email)
+    if not user:
+        user = User(email=email)
+        db.add(user)
+        db.flush()
+    check_in(db, shown, user.id, by_id=me().id)
     db.commit()
     return "", 204
 

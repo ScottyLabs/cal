@@ -214,6 +214,27 @@ def test_only_the_hosts_check_in_others_and_see_who_came(
     assert api("PUT", path, BOB).status_code == 404
 
 
+def test_a_host_lets_in_someone_without_a_phone_who_did_not_sign_up(
+    event, sign_up, api, door, here, page
+):
+    event_id = event(spots=1)
+    sign_up(event_id, A)
+
+    def let_in(andrew_id, user=BOB, day=TODAY):
+        path = f"/events/{event_id}/guests/here?day={day}"
+        return api("POST", path, user, andrew_id=andrew_id).status_code
+
+    assert let_in("student2") == 204
+    # Also one who never signed in here.
+    assert let_in("student9") == let_in("student9") == 204
+    assert here(event_id) == [2, 9]
+    counts = door(event_id).json
+    assert (counts["here"], counts["signed_up"]) == (2, 3)
+    assert page(event_id, TODAY)["taken"] == 1
+    assert let_in("student3", user=A) == 403
+    assert let_in("Dee Osei") == 400
+
+
 def test_nobody_is_there_on_another_day(event, sign_up, api, door):
     event_id = event(start=START + timedelta(days=1))
     sign_up(event_id, A)

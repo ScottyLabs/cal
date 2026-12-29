@@ -36,6 +36,10 @@ export const saveHere = (eventId: number, day: string, guestId: number, isHere: 
     params: { day },
   });
 
+/** Checks in someone who did not sign up. */
+export const letIn = (eventId: number, day: string, andrewId: string) =>
+  api.post(`/events/${eventId}/guests/here`, { andrew_id: andrewId }, { params: { day } });
+
 /** For the screen at the door, for the people who run the host. */
 export const fetchDoor = (eventId: number, day: string) =>
   apiGet<AtDoor>(`/events/${eventId}/door`, { params: { day } });
