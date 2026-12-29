@@ -30,10 +30,10 @@ def _role(data: dict, otherwise: str | None) -> str:
 
 
 def _find(db, org_id: int, user_id: int, can_be_own: bool = False) -> Admin:
-    is_own = can_be_own and user_id == me().id
+    admin = db.get(Admin, (user_id, org_id))
+    is_own = can_be_own and admin is not None and user_id == me().id
     if not is_own and not can_manage_org(db, org_id):
         abort(403)
-    admin = db.get(Admin, (user_id, org_id))
     if not admin:
         abort(404, "Admin not found")
     return admin

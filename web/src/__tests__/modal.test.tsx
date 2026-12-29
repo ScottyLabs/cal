@@ -27,7 +27,7 @@ it("takes the second tap of a double tap, which would hit what was below", () =>
   expect(onTab).not.toHaveBeenCalled();
   fireEvent.click(tab, { ...at, clientX: 100 });
   expect(onTab).toHaveBeenCalledTimes(1);
-  act(() => vi.advanceTimersByTime(500));
+  act(() => void vi.advanceTimersByTime(500));
   fireEvent.click(tab, at);
   expect(onTab).toHaveBeenCalledTimes(2);
 });
