@@ -16,6 +16,8 @@ import {
   fetchGuests,
   fetchDoor,
   messageGuests,
+  letIn,
+  removeGuest,
   saveHere,
   scanDoor,
 } from "../app/utils/api/events";
@@ -72,6 +74,7 @@ const page: EventPage = {
   repeats: "weekly",
   date: date(6),
   next_dates: [date(6), date(13), date(20)],
+  past_dates: [],
   guest_list: false,
   spots: null,
   taken: null,
@@ -448,6 +451,8 @@ describe("a sign-up", () => {
   });
 
   it.each([
+    [7, 0, "40 spots", "Sign up"],
+    [8, 0, "8 of 40 spots taken", "Sign up"],
     [23, 0, "23 of 40 spots taken", "Sign up"],
     [40, 0, "Full", "Join waitlist"],
     [40, 6, "Full, 6 on the waitlist", "Join waitlist"],
@@ -875,6 +880,39 @@ describe("a guest list", () => {
     expect(said).toEqual([["Food? None", "Note? Late"], ["Food? Vegan"], ["Food? None"]]);
   });
 
+  it("shows the host what guests are asked", async () => {
+    isHosted(3, 0, {
+      questions: [{ id: "n", text: "Allergies?", choices: null, required: false }],
+    });
+    await openPanel();
+    fireEvent.click(await screen.findByRole("button", { name: "1 question" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "What guests are asked" }));
+    expect(dialog.getByLabelText("Allergies? (optional)")).toBeInTheDocument();
+  });
+
+  it("lets a host take someone off, before anyone arrives", async () => {
+    isHosted(2, 1);
+    await openPanel();
+    await list();
+    click("Remove Guest 1");
+    const dialog = within(await screen.findByRole("dialog", { name: "Remove Guest 1?" }));
+    expect(dialog.getByText(/The next person on the waitlist gets the spot/)).toBeInTheDocument();
+    fireEvent.click(dialog.getByRole("button", { name: "Remove" }));
+    await waitFor(() => expect(removeGuest).toHaveBeenCalledWith(5, "2027-02-06", 1));
+  });
+
+  it("has the emails of those who have a spot, as an email takes them", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal("navigator", { ...navigator, clipboard: { writeText } });
+    isHosted(2, 1);
+    await openPanel();
+    await list();
+    click("Copy emails");
+    expect(writeText).toHaveBeenCalledWith("guest1@andrew.cmu.edu, guest2@andrew.cmu.edu");
+    expect(await screen.findByText("Copied 2 emails")).toBeVisible();
+    vi.unstubAllGlobals();
+  });
+
   it("can be copied, and says who waits", async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     vi.stubGlobal("navigator", { ...navigator, clipboard: { writeText } });
@@ -1117,7 +1155,9 @@ describe("taking an event down", () => {
 
     fireEvent.click(shown.getByRole("radio", { name: "This and all later dates" }));
     const canceling = await dialog("Cancel GBM?");
-    expect(canceling.getByText(/^12 people will be notified/)).toBeVisible();
+    expect(
+      canceling.getByText("12 people will see it as canceled in CMU Cal. This can't be undone."),
+    ).toBeVisible();
     fireEvent.change(canceling.getByRole("textbox"), { target: { value: "No food" } });
     fireEvent.click(canceling.getByRole("button", { name: "Cancel event" }));
     await waitFor(() => expect(window.location.search).toBe(""));
@@ -1264,6 +1304,17 @@ describe("at the door", () => {
     expect(button("Join waitlist")).toBeInTheDocument();
   });
 
+  it("has its earlier dates with how many came, for the people who hold it", async () => {
+    const past = [
+      { event_id: 5, day: "2027-01-23", start: at(23, 13).replace("-02-", "-01-"), came: 34 },
+    ];
+    isListed({ past_dates: past, you: { ...page.you!, hosting: true } });
+    await openPanel();
+    fireEvent.click(await screen.findByRole("button", { name: "Earlier dates" }));
+    const row = screen.getByRole("link", { name: /Jan 23$/ }).closest("li");
+    expect(row).toHaveTextContent("Sat, Jan 2334 came");
+  });
+
   describe("for its hosts", () => {
     const guest = (id: number, changes = {}) => ({
       id,
@@ -1321,6 +1372,9 @@ describe("at the door", () => {
       expect((await screen.findByText("of 2 came")).parentElement).toHaveTextContent("1of 2 came");
       expect(screen.queryByRole("button", { name: /check/i })).not.toBeInTheDocument();
       expect(screen.queryByRole("link", { name: "Check-in" })).not.toBeInTheDocument();
+      // Whoever was there can still be written to.
+      click("Message guests");
+      expect(await screen.findByText(/^1 person will see this in CMU Cal/)).toBeInTheDocument();
     });
 
     const openDoor = () =>
@@ -1340,6 +1394,36 @@ describe("at the door", () => {
       expect(screen.getByText("Amy B.")).toBeInTheDocument();
       fireEvent.keyDown(document, { key: "Escape" });
       expect(useRouter().push).toHaveBeenCalledWith("/events/5?day=2027-02-06");
+    });
+
+    it("finds a guest whose phone is dead, and lets in who did not sign up", async () => {
+      isHosted([guest(1), guest(2, { name: "Dee Osei", email: "dosei@andrew.cmu.edu" })]);
+      vi.mocked(fetchDoor).mockResolvedValue({ key: door, here: 0, signed_up: 2, names: [] });
+      openDoor();
+      vi.mocked(letIn).mockResolvedValue({ id: 9, name: "jdoe", has_account: false });
+      const look = async (term: string) => {
+        fireEvent.click(await screen.findByRole("button", { name: "Find a guest" }));
+        const dialog = within(await screen.findByRole("dialog"));
+        fireEvent.change(dialog.getByLabelText("Name or Andrew ID"), { target: { value: term } });
+        return dialog;
+      };
+      // The screen is there for everyone to read.
+      let dialog = await look("d");
+      expect(dialog.queryByText("Dee Osei")).toBeNull();
+      fireEvent.keyDown(document, { key: "Escape" });
+      expect(useRouter().push).not.toHaveBeenCalled();
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+      dialog = await look("dee");
+      fireEvent.click(await dialog.findByRole("button", { name: /^Dee Osei/ }));
+      await waitFor(() => expect(saveHere).toHaveBeenCalledWith(5, "2027-02-06", 2, true));
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+
+      dialog = await look("jdoe");
+      fireEvent.click(await dialog.findByRole("button", { name: /^Check in jdoe/ }));
+      await waitFor(() => expect(letIn).toHaveBeenCalledWith(5, "2027-02-06", "jdoe"));
+      expect(await screen.findByText(/^Checked in jdoe\. .* check the spelling/)).toBeVisible();
+      click("Undo");
+      await waitFor(() => expect(saveHere).toHaveBeenLastCalledWith(5, "2027-02-06", 9, false));
     });
 
     it("follows its date when that moves, and says when it is canceled", async () => {

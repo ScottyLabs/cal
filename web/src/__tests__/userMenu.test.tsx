@@ -1,6 +1,6 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { ThemeProvider } from "next-themes";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { Account, AccountProvider } from "../app/components/frame/Account";
 import Providers from "../app/components/frame/Providers";
@@ -59,6 +59,21 @@ it("goes from one theme to the next, and stays open for that", async () => {
     expect(theme).toHaveAccessibleName(`Theme ${name}`);
     expect(document.documentElement.classList.contains("dark")).toBe(isDark);
   }
+});
+
+it("leads to the events of someone who has hosted under their own name", async () => {
+  const me = useAuth().dbUser!;
+  onTestFinished(() => void (me.host_id = undefined));
+  openMenu();
+  await screen.findByRole("menuitem", { name: "Find a time" });
+  expect(screen.queryByText("You manage")).toBeNull();
+  cleanup();
+  me.host_id = 12;
+  openMenu();
+  expect(await screen.findByRole("menuitem", { name: "Your events" })).toHaveAttribute(
+    "href",
+    "/clubs/12",
+  );
 });
 
 it("only sends a message of 1 to 2000 characters", async () => {

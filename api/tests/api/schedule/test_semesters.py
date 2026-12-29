@@ -34,7 +34,13 @@ def test_a_new_person_gets_one(open_app, semester):
     # A second tab gets the same one.
     again = open_app()
     assert again["schedule_id"] == first["schedule_id"]
-    assert first["semesters"] == [{"id": first["schedule_id"], "name": "Spring 2027"}]
+    assert first["semesters"] == [
+        {
+            "id": first["schedule_id"],
+            "name": "Spring 2027",
+            "is_shared": False,
+        }
+    ]
 
 
 def test_clubs_go_on_and_old_courses_do_not(

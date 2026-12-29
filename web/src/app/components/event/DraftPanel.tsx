@@ -59,7 +59,7 @@ function hostOf(draft: Draft, event?: EventType): Host | undefined {
   if (draft.category) {
     return { id: Number(draft.category.org_id), name: draft.category.organization_name };
   }
-  if (event?.org && event.org_type !== "PERSON") {
+  if (draft.category !== null && event?.org && event.org_type !== "PERSON") {
     return { id: Number(event.org_id), name: event.org };
   }
 }
@@ -81,6 +81,13 @@ function whoSees({ find, isListed }: Draft, isPerson: boolean) {
   }
   const what = `this event${isPerson ? " and your name" : ""}`;
   return isListed ? `Anyone can see ${what}.` : `Only people with the link can see ${what}.`;
+}
+
+/** Who has it from now on, so that the host knows whether there is still something to do. */
+function published({ isListed }: Draft, followers = 0) {
+  if (!isListed) return "Published. Share the link with your guests.";
+  if (followers === 0) return "Published. People can find it under Events.";
+  return `Published. ${followers} follower${followers === 1 ? " sees" : "s see"} it on their calendar.`;
 }
 
 type FormProps = { draft: Draft; first: Draft; event?: EventType };
@@ -194,6 +201,7 @@ function DraftForm({ draft, first, event }: FormProps) {
           toast({ message: `${what} ${tooOften(error) ?? "Edit the event to try again."}` });
         });
       }
+      if (isNew) toast({ message: published(draft, "followers" in saved ? saved.followers : 0) });
       refresh();
       finish(
         pathOf({

@@ -5,11 +5,12 @@ import re
 from datetime import datetime, timedelta, timezone
 
 from flask import Blueprint, abort, g, jsonify, session
-from sqlalchemy import or_
+from sqlalchemy import any_, literal, or_, select
 
 from app.api.request import body
 from app.models.event_page import find_date
 from app.models.models import Admin, Category, Event, Feedback, Organization, User
+from app.models.organization import own_host_name
 from app.models.user import name_of
 from app.services.account import delete_account
 from app.services.email import is_on
@@ -37,8 +38,10 @@ PAGE = re.compile(r"/(?![/\\\s]).*|event \d+, .+, \d{4}-\d\d-\d\d", re.DOTALL)
 
 @me_bp.get("/me")
 def get_me():
-    """`has_email`: whether any email is sent at all."""
+    """`has_email`: whether any email is sent at all. `host_id`: the host of what they hold under their own name, once there is something."""
     user = me()
+    own = select(Event.org_id).join(Organization, Organization.id == Event.org_id)
+    is_own = Organization.unique_name == own_host_name(user.id)
     return jsonify(
         {
             "id": user.id,
@@ -48,6 +51,7 @@ def get_me():
             "calendar_id": user.calendar_id,
             "is_site_admin": is_site_admin(),
             "has_email": is_on(),
+            "host_id": g.db.scalar(own.where(is_own).limit(1)),
         }
     )
 
@@ -108,12 +112,24 @@ def get_my_organizations():
 
 @me_bp.get("/me/categories")
 def get_my_categories():
-    """Where the caller can put an event, by the same rule as can_edit_category"""
+    """Where the caller can put an event, by the same rule as can_edit_category. `is_last`: they hosted for this club or course the last time."""
     rows = _run_by_me(
         g.db.query(Category, Organization.name)
         .join(Organization, Organization.id == Category.org_id)
         .join(Admin, Admin.org_id == Category.org_id)
     ).filter(or_(Admin.category_id.is_(None), Admin.category_id == Category.id))
+    last = g.db.scalar(
+        select(Event.org_id)
+        .join(Organization, Organization.id == Event.org_id)
+        .where(
+            literal(me().id) == any_(Event.user_edited),
+            Event.source_url.is_(None),
+            Event.calendar_source_id.is_(None),
+            Organization.type != "PERSON",
+        )
+        .order_by(Event.id.desc())
+        .limit(1)
+    )
     return jsonify(
         [
             {
@@ -121,6 +137,7 @@ def get_my_categories():
                 "name": category.name,
                 "org_id": category.org_id,
                 "organization_name": name,
+                "is_last": category.org_id == last,
             }
             for category, name in rows.order_by(Organization.name, Category.id)
         ]

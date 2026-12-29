@@ -200,6 +200,16 @@ def test_only_who_asks_can_change_it(api, plan, answer):
     assert api("GET", plan).status_code == 404
 
 
+def test_a_typo_can_be_put_right_without_losing_the_responses(api, plan, answer):
+    answer(A)
+    said = {"title": "15-440 demo", "location": " GHC 5222 ", "description": ""}
+    assert api("PATCH", plan, BOB, **WHEN, **said).status_code == 204
+    seen = api("GET", plan, BOB).get_json()
+    assert (seen["title"], seen["location"]) == ("15-440 demo", "GHC 5222")
+    assert len(seen["people"]) == 2
+    assert api("PATCH", plan, BOB, **WHEN, title=" ").status_code == 400
+
+
 def test_says_when_someone_is_free_only_for_what_they_answered_about(
     api, host, plan, answer
 ):

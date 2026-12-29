@@ -103,12 +103,14 @@ export default function DraftHosts({ draft, event, host, onChange }: Props) {
   const [isAdding, setIsAdding] = useState(false);
   const { category: value, cohost } = draft;
 
-  // Someone who runs one club mostly hosts for it. With more of them, any would be a guess.
+  // Someone who runs one club mostly hosts for it, and with more of them for the last one again.
   useEffect(() => {
     const clubs = groupBy(data ?? [], ({ org_id }) => org_id)
       .map(([first]) => first!)
       .filter((category) => !isCourse(category));
+    const last = data?.find((category) => category.is_last);
     if (clubs.length === 1) suggestHost(clubs[0]!);
+    else if (last) suggestHost(last);
   }, [data, suggestHost]);
 
   // Started from its page, only the host is known.
@@ -122,13 +124,13 @@ export default function DraftHosts({ draft, event, host, onChange }: Props) {
   const isMine = event || !value || mine.some((category) => isSameHost(category, value));
   const categories = isMine ? mine : [value, ...mine];
   // An event goes in the first category of its host, unless another is chosen.
-  const hosts = event
-    ? []
-    : groupBy(categories, ({ org_id }) => org_id)
-        .map(([first]) => first!)
-        .sort((a, b) => a.organization_name.localeCompare(b.organization_name));
+  const canChoose = !event || !!event.can_move;
+  const hosts = groupBy(canChoose ? categories : [], ({ org_id }) => org_id)
+    .map(([first]) => first!)
+    .filter(({ org_id }) => Number(org_id) !== cohost?.id)
+    .sort((a, b) => a.organization_name.localeCompare(b.organization_name));
   const canAdd = !cohost && !draft.find;
-  const name = host?.name ?? (event?.org || "You");
+  const name = host?.name ?? ((value !== null && event?.org) || "You");
   const shown = <HostName id={host?.id ?? PERSON} name={name} />;
   const line = "flex min-w-0 max-w-full items-center gap-[7px] font-semibold";
 
@@ -144,18 +146,18 @@ export default function DraftHosts({ draft, event, host, onChange }: Props) {
             {hosts.map((category) => (
               <MenuItem key={category.org_id} onClick={() => onChange({ category })}>
                 <HostName id={Number(category.org_id)} name={category.organization_name} />
-                {value && isSameHost(category, value) && <Icon name="check" className="ml-auto" />}
+                {Number(category.org_id) === host?.id && <Icon name="check" className="ml-auto" />}
               </MenuItem>
             ))}
-            {!event && (
-              <MenuItem onClick={() => onChange({ category: undefined })}>
+            {canChoose && (
+              <MenuItem onClick={() => onChange({ category: event ? null : undefined })}>
                 <HostName id={PERSON} name="You" />
-                {!value && <Icon name="check" className="ml-auto" />}
+                {!host && <Icon name="check" className="ml-auto" />}
               </MenuItem>
             )}
             {canAdd && (
               <>
-                {!event && <MenuDivider />}
+                {canChoose && <MenuDivider />}
                 <MenuItem onClick={() => setIsAdding(true)}>Add co-host</MenuItem>
               </>
             )}

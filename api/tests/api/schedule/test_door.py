@@ -7,7 +7,14 @@ from datetime import datetime, timedelta
 import pytest
 
 from app.models import check_in
-from app.models.models import CheckIn, Email, User
+from app.models.models import (
+    CheckIn,
+    Email,
+    Event,
+    EventOccurrence,
+    GoingDate,
+    User,
+)
 from app.utils.date import DEFAULT_TZ
 
 from ..conftest import ALICE, BOB, CAROL, SITE_ADMIN
@@ -214,6 +221,56 @@ def test_only_the_hosts_check_in_others_and_see_who_came(
     assert api("PUT", path, BOB).status_code == 404
 
 
+def test_a_host_lets_in_someone_without_a_phone_who_did_not_sign_up(
+    event, sign_up, api, door, here, page
+):
+    event_id = event(spots=1)
+    sign_up(event_id, A)
+
+    def let_in(andrew_id, user=BOB, day=TODAY):
+        path = f"/events/{event_id}/guests/here?day={day}"
+        return api("POST", path, user, andrew_id=andrew_id).status_code
+
+    assert let_in("student2") == 201
+    # Also one who never signed in here.
+    assert let_in("student9") == let_in("student9") == 201
+    assert here(event_id) == [2, 9]
+    counts = door(event_id).json
+    assert (counts["here"], counts["signed_up"]) == (2, 3)
+    assert page(event_id, TODAY)["taken"] == 1
+    assert let_in("student3", user=A) == 403
+    assert let_in("Dee Osei") == 400
+
+
+def test_a_typo_at_the_door_leaves_nobody_behind(event, sign_up, api, door, db, world):
+    event_id = event(org_id=world["org1"])
+    sign_up(event_id, A)
+    emails = {email for (email,) in db.query(User.email)}
+
+    def let_in(andrew_id):
+        path = f"/events/{event_id}/guests/here?day={TODAY}"
+        return api("POST", path, BOB, andrew_id=andrew_id).json
+
+    def undo(who):
+        path = f"/events/{event_id}/guests/{who['id']}/here?day={TODAY}"
+        assert api("DELETE", path, BOB).status_code == 204
+
+    nobody, officer, known = (let_in(id_) for id_ in ("jdoee", "newone", "student1"))
+    assert (nobody["name"], nobody["has_account"]) == ("jdoee", False)
+    assert known["has_account"]
+    people = f"/organizations/{world['org1']}/people"
+    api("POST", people, BOB, emails=["newone@andrew.cmu.edu"])
+    # One from long before the door is nobody's typo.
+    old = User(email="old@andrew.cmu.edu", created_at=START - WEEK)
+    db.add(old)
+    db.commit()
+    for who in (nobody, officer, known, let_in("old")):
+        undo(who)
+    assert door(event_id).json["here"] == 0
+    left = {email for (email,) in db.query(User.email)} - emails
+    assert left == {"newone@andrew.cmu.edu", "old@andrew.cmu.edu"}
+
+
 def test_nobody_is_there_on_another_day(event, sign_up, api, door):
     event_id = event(start=START + timedelta(days=1))
     sign_up(event_id, A)
@@ -267,6 +324,79 @@ def test_who_came_when_an_event_moves(event, sign_up, scan, edit, here, by, came
     scan(event_id, A)
     assert edit(event_id, **times(START + by)).status_code == 200
     assert here(event_id, (START + by).date()) == came
+
+
+def test_its_people_see_how_many_came_to_each_date(
+    event, sign_up, page, api, db, world
+):
+    first = START - 2 * WEEK
+    event_id = event(start=first, weekly=True, org_id=world["org1"], title="Chess")
+    ended = event(start=first, org_id=world["org1"], title="Opening")
+    days = [(first + n * WEEK).date() for n in range(2)]
+    # Makes them users.
+    sign_up(event_id, A, B, C, day=(first + 3 * WEEK).date())
+    ids = [db.query(User.id).filter_by(email=x["email"]).scalar() for x in (A, B, C)]
+    for id_, day, people in (
+        (event_id, days[0], 2),
+        (event_id, days[1], 3),
+        (ended, days[0], 2),
+    ):
+        for user in ids[:people]:
+            db.add(GoingDate(event_id=id_, day=day, user_id=user, going=True))
+    db.add(CheckIn(event_id=event_id, day=days[0], user_id=ids[0]))
+    db.commit()
+
+    def past(user):
+        dates = page(event_id, user=user)["past_dates"]
+        return [(d["day"], d.get("came"), d.get("going")) for d in dates]
+
+    assert past(BOB) == [
+        (days[1].isoformat(), None, 3),
+        (days[0].isoformat(), 1, None),
+    ]
+    assert past(A) == []
+
+    path = f"/organizations/{world['org1']}/summary"
+    for user, going in ((BOB, 2), (SITE_ADMIN, None)):
+        last = api("GET", path, user).json["past"]
+        assert [s["going"] for s in last] == ([going] if going else [])
+
+
+def test_its_hosts_write_to_who_came_for_two_weeks(event, sign_up, api, db, page):
+    event_id = event()
+    sign_up(event_id, A, B)
+    guests = api("GET", f"/events/{event_id}/guests", BOB).json["guests"]
+    api("PUT", f"/events/{event_id}/guests/{guests[0]['id']}/here", BOB)
+
+    def pass_by(**time):
+        """The event moves back instead of the clock on."""
+        for row in (Event, EventOccurrence):
+            db.query(row).update(
+                {
+                    "start_datetime": row.start_datetime - timedelta(**time),
+                    "end_datetime": row.end_datetime - timedelta(**time),
+                }
+            )
+        for row in (CheckIn, GoingDate):
+            db.query(row).update({"day": row.day - timedelta(**time)})
+        db.commit()
+
+    def write():
+        day = (START - timedelta(days=passed)).date().isoformat()
+        path = f"/events/{event_id}/guests/message"
+        return api("POST", path, BOB, day=day, message="The slides")
+
+    def heard(user):
+        rows = api("GET", "/me/updates", user).json["updates"]
+        return [change["quote"] for row in rows for change in row["changes"]]
+
+    passed = 3
+    pass_by(days=3)
+    assert write().json == {"sent": 1}
+    assert (heard(A), heard(B)) == (["The slides"], [])
+    passed = 17
+    pass_by(days=14)
+    assert write().status_code == 409
 
 
 def test_who_came_is_not_forgotten_when_they_leave_the_series(

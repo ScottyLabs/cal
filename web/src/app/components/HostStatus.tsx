@@ -75,6 +75,36 @@ export default function HostStatus({ host, kind, isPage = false, meeting }: Prop
     </>
   );
 
+  const request = !canManage && (isSignedIn || kind !== "group") && (
+    <>
+      {host.declined && !isWaiting && <span>Your request was declined</span>}
+      <button
+        type="button"
+        className={quietLink}
+        aria-disabled={isWaiting}
+        onClick={() => {
+          if (isSignedIn) setIsAsking(!isWaiting);
+          else signIn(`${window.location.pathname}?${ASKS}`);
+        }}
+      >
+        {isWaiting
+          ? "Request pending"
+          : host.declined
+            ? "Send another request"
+            : host.managed && kind !== "course"
+              ? "Are you an officer?"
+              : ask}
+      </button>
+      {isAsking && (
+        <ClaimDialog
+          host={{ ...host, kind }}
+          onSent={() => setAskedFor(host.org_id)}
+          onClose={() => setIsAsking(false)}
+        />
+      )}
+    </>
+  );
+
   if (host.yours) return link && <Line>{link}</Line>;
   if (host.managed) {
     return (
@@ -84,6 +114,7 @@ export default function HostStatus({ host, kind, isPage = false, meeting }: Prop
           Managed by {people}
         </span>
         {link}
+        {request}
         {report}
       </Line>
     );
@@ -93,28 +124,8 @@ export default function HostStatus({ host, kind, isPage = false, meeting }: Prop
     <Line>
       {host.source && <span>Source: {host.source}</span>}
       {link}
-      {host.declined && !isWaiting && !canManage && <span>Your request was declined</span>}
-      {!canManage && (isSignedIn || kind !== "group") && (
-        <button
-          type="button"
-          className={quietLink}
-          aria-disabled={isWaiting}
-          onClick={() => {
-            if (isSignedIn) setIsAsking(!isWaiting);
-            else signIn(`${window.location.pathname}?${ASKS}`);
-          }}
-        >
-          {isWaiting ? "Request pending" : host.declined ? "Send another request" : ask}
-        </button>
-      )}
+      {request}
       {report}
-      {isAsking && (
-        <ClaimDialog
-          host={{ ...host, kind }}
-          onSent={() => setAskedFor(host.org_id)}
-          onClose={() => setIsAsking(false)}
-        />
-      )}
     </Line>
   );
 }

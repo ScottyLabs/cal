@@ -8,7 +8,7 @@ from datetime import date, datetime, timedelta, timezone
 from typing import Any, Literal, NamedTuple
 from urllib.parse import urlsplit
 
-from sqlalchemy import ColumnElement, exists, select, tuple_
+from sqlalchemy import ColumnElement, delete, exists, select, tuple_
 from sqlalchemy import update as update_
 from sqlalchemy.orm import Session
 
@@ -237,6 +237,29 @@ def forget(db: Session, event: Event, day: date | None, user_id: int) -> None:
         start = update.start_datetime
         if not day or start and day_of(start, event.event_timezone) == day:
             db.delete(update)
+
+
+def tell_removed(db: Session, shown: EventOccurrence, user_id: int, by: User) -> None:
+    """A host took them off the guest list."""
+    _add(
+        db,
+        "removed",
+        [user_id],
+        event_id=shown.event_id,
+        start_datetime=shown.start_datetime,
+        facts={"by_id": by.id},
+    )
+
+
+def forget_removed(db: Session, event: Event, user_id: int) -> None:
+    """They signed up again."""
+    db.execute(
+        delete(Update).where(
+            Update.user_id == user_id,
+            Update.event_id == event.id,
+            Update.kind == "removed",
+        )
+    )
 
 
 # ---- What a host changes
@@ -621,6 +644,21 @@ def tell_asked(db: Session, claim: Claim, by: User) -> None:
     if claim.org_id:
         people = _people_of(db, claim.org_id, ["admin"], by)
         _add(db, "claim", people, org_id=claim.org_id, claim_id=claim.id)
+
+
+def tell_added(db: Session, admin: Admin, by: User) -> None:
+    """Whoever is added to a host or becomes its admin. Someone without an account hears of it when they first sign in."""
+    if admin.user_id == by.id:
+        return
+    db.execute(
+        delete(Update).where(
+            Update.user_id == admin.user_id,
+            Update.kind == "added",
+            Update.org_id == admin.org_id,
+        )
+    )
+    facts = {"by": name_of(by), "by_id": by.id, "role": admin.role}
+    _add(db, "added", [admin.user_id], org_id=admin.org_id, facts=facts)
 
 
 def tell_decided(db: Session, claim: Claim, by: User) -> None:

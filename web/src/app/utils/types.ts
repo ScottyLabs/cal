@@ -47,8 +47,8 @@ export interface EventPayloadType {
   is_all_day: boolean;
   event_timezone: string;
   location: string;
-  /** Without a host, the person holds it under their own name. Without a category, it goes into the first one of the host. */
-  org_id?: string;
+  /** Without a host, the person holds it under their own name. Without a category, it goes into the first one of the host. Null gives an event back to the person. */
+  org_id?: string | null;
   category_id?: number;
   /** Going is signing up, and the people who run the host see who goes. */
   guest_list?: boolean;
@@ -76,6 +76,8 @@ export interface CategoryOrg {
   name?: string;
   org_id: string;
   organization_name: string;
+  /** The person hosted for this club or course the last time. */
+  is_last?: boolean;
 }
 
 /** A course or club in a schedule. */
@@ -120,11 +122,17 @@ export interface ClubListing {
 
 export type Weekday = "SU" | "MO" | "TU" | "WE" | "TH" | "FR" | "SA";
 
+/** How many people hear of a change to a date, or to it and all later ones, and whether they also get an email. */
+export type Tells = { date: number; later: number; by_email?: boolean };
+
 /** How many go, from ten on, or how many spots are left, when that is few. */
 export type Crowd = { going: number } | { left: number };
 
+/** How many were there, or else how many said that they go. */
+export type Attendance = { came?: number; going?: number };
+
 /** Something a club holds, however often, with the next of its dates or the last one. */
-export interface Series {
+export interface Series extends Attendance {
   event_id: number;
   /** In the link of an event that only people with the link can see. */
   key?: string | null;
@@ -337,7 +345,12 @@ export interface GCalEvent {
 }
 
 /** `expired`: the connection ended without the person disconnecting. */
-export type AuthStatus = { authorized: boolean; expired: boolean };
+export type AuthStatus = {
+  authorized: boolean;
+  expired: boolean;
+  /** The calendars that the person chose to see here, on any device. */
+  shown?: string[] | null;
+};
 
 // Generic type for your jsonify response
 export type CoursesClubsResponse = {
@@ -347,7 +360,11 @@ export type CoursesClubsResponse = {
   /** "Spring 2027" */
   name?: string;
   /** All that the person has a schedule for, newest first. */
-  semesters?: { id: number; name: string }[];
+  semesters?: {
+    id: number;
+    name: string;
+    /** It has a link for other calendars. */ is_shared?: boolean;
+  }[];
   /** What to ask the person: all of setup, or the courses of a new semester. */
   setup?: "first" | "term" | null;
 };
@@ -447,6 +464,8 @@ export interface EventPage {
   messages: { text: string; by: string }[];
   /** All that are still to come, soonest first. */
   next_dates: EventDate[];
+  /** Those that are over, the latest first, for the people who hold it. */
+  past_dates: (DateLink & Attendance)[];
   /** Going is signing up, and the people who run the host see the name and email. Say so before they do. */
   guest_list: boolean;
   /** How many can sign up, how many of those are taken, and how many people wait for one. Null for no limit. */
@@ -484,7 +503,7 @@ export interface EventPage {
   } | null;
   can_edit: boolean;
   /** How many hear of it when this date is canceled, or all from it on. Null for who can't edit it. */
-  tells?: { date: number; later: number } | null;
+  tells?: Tells | null;
   /** They run only the second host. */
   is_cohost: boolean;
 }
@@ -556,7 +575,8 @@ export type Scanned = {
   is_full: boolean;
 };
 
-export type CreateEventResponse = { event_id: number; key: string | null };
+/** `followers`: how many have it on their calendar now. */
+export type CreateEventResponse = { event_id: number; key: string | null; followers?: number };
 
 export interface CalendarSourceType {
   id: number;

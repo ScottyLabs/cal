@@ -271,6 +271,10 @@ class User(Base):
     fname: Mapped[Optional[str]] = mapped_column(Text)
     lname: Mapped[Optional[str]] = mapped_column(Text)
     calendar_id: Mapped[Optional[str]] = mapped_column(Text)
+    # The ids of the calendars in Google whose events they want to see here. Without a choice that is the primary one.
+    google_shown: Mapped[Optional[list[str]]] = mapped_column(
+        JSONB(none_as_null=True), deferred=True
+    )
     # Set while their Google calendar is written, see begin_sync().
     syncing_since: Mapped[Optional[datetime.datetime]] = mapped_column(
         DateTime(True), deferred=True
@@ -1570,7 +1574,7 @@ class Update(Base):
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
     user_id: Mapped[int] = mapped_column(BigInteger)
-    # "moved", "canceled", "in" and "waiting" for a spot, "time", "message", "cohost" for a second host that joined, "answered" for the first one when it did or did not, "gone" for the hosts of an event that its source no longer has, "problem" for them when someone reports one, "host" and "claim" for what they are asked, "decided" for what they asked.
+    # "moved", "canceled", "in" and "waiting" for a spot, "time", "message", "cohost" for a second host that joined, "answered" for the first one when it did or did not, "gone" for the hosts of an event that its source no longer has, "problem" for them when someone reports one, "host" and "claim" for what they are asked, "decided" for what they asked, "added" for the host that someone lets them run, "removed" for the guest list that a host took them off.
     kind: Mapped[str] = mapped_column(Text)
     # There may be no such event any more.
     event_id: Mapped[Optional[int]] = mapped_column(BigInteger)

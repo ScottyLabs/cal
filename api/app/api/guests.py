@@ -6,15 +6,23 @@ from flask import Blueprint, abort, g, jsonify
 
 from app.api.events import find_shown
 from app.api.request import body, day_arg, message_of
-from app.models.check_in import load_here
+from app.models.check_in import load_here, take_back
 from app.models.event_page import find_date
-from app.models.going import day_of, who_goes
+from app.models.going import day_of, go_every_time, go_on_day, who_goes
 from app.models.limits import count_message
 from app.models.models import Event, EventOccurrence, User
 from app.models.questions import NAMED_FOR, load_said
+from app.models.schedule import current_schedule
+from app.models.update import WRITTEN_TO
 from app.models.user import name_of
 from app.services.email import is_on
-from app.services.updates import tell_guests
+from app.services.updates import (
+    forget,
+    load_lines,
+    tell_guests,
+    tell_line,
+    tell_removed,
+)
 from app.utils.auth import me, runs_event
 from app.utils.date import parse_day
 
@@ -88,9 +96,35 @@ def get_guests(event_id: int):
     )
 
 
+@guests_bp.delete("/events/<int:event_id>/guests/<int:user_id>")
+def remove_guest(event_id: int, user_id: int):
+    """Takes someone off the list for the date on `day`, who hears of it. Whoever is next in line gets the spot. They can sign up again."""
+    db = g.db
+    shown, in_line, left = find_guests(db, event_id, day_arg("day"), lock=True)
+    if user_id not in in_line + left:
+        abort(404, "They did not sign up")
+    event, user = shown.event, db.get_one(User, user_id)
+    lines = load_lines(db, [event] if event.spots else [])
+    take_back(db, shown, user_id)
+    if user_id in in_line:
+        schedule = current_schedule(db, user)
+        day = day_of(shown.start_datetime, event.event_timezone)
+        if event.recurrence_rules:
+            go_on_day(db, schedule, event, day, False)
+        else:
+            go_every_time(db, schedule, event, False)
+        db.flush()
+        forget(db, event, day, user_id)
+        if shown.over_at > datetime.now(timezone.utc):
+            tell_removed(db, shown, user_id, me())
+        tell_line(db, lines, load_lines(db, [event] if event.spots else []), me())
+    db.commit()
+    return "", 204
+
+
 @guests_bp.post("/events/<int:event_id>/guests/message")
 def write_to_guests(event_id: int):
-    """Sends {"day", "message"} to everyone who has a spot on that day, and with `waiting` to the waitlist too. With `can_reply` they can answer the email that they get, and then see the address of the caller."""
+    """Sends {"day", "message"} to everyone who has a spot on that day, and with `waiting` to the waitlist too. Once it is over, for WRITTEN_TO, to those who came, if anyone was checked in. With `can_reply` they can answer the email that they get, and then see the address of the caller."""
     db = g.db
     data = body()
     message = message_of(data, MAX_GUEST_MESSAGE)
@@ -103,9 +137,13 @@ def write_to_guests(event_id: int):
         abort(400, "day must be a date")
     # One after the other, or two at once would both be the last one of the day.
     shown, in_line, _ = find_guests(db, event_id, day, lock=True)
-    event = shown.event
+    event, now = shown.event, datetime.now(timezone.utc)
+    if shown.over_at < now - WRITTEN_TO:
+        abort(409, "This event was more than two weeks ago")
     count_message(db, event)
     to = in_line if data.get("waiting") else in_line[: event.spots]
+    if shown.over_at < now:
+        to = list(load_here(db, shown)) or to
     to = [id_ for id_ in to if id_ != me().id]
     if not to:
         abort(409, "Nobody signed up yet")

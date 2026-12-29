@@ -1,11 +1,13 @@
 import { type ReactNode, useRef, useState } from "react";
 import { useToast } from "~/context/ToastContext";
-import { propose } from "../../data/store";
+import { changed, propose } from "../../data/store";
 import { AT_TIMES, useData } from "../../data/useData";
 import { useNow } from "../../hooks/useNow";
-import { fetchGuests, saveHere } from "../../utils/api/events";
+import { fetchGuests, removeGuest, saveHere } from "../../utils/api/events";
 import type { EventPage, Guest, GuestList as Guests } from "../../utils/types";
+import { addDays } from "../../utils/days";
 import { overAt } from "../../utils/session";
+import FormModal from "../FormModal";
 import { SearchInput } from "../ui/Field";
 import { quietLink } from "../ui/links";
 import { Empty, LoadError, Skeleton } from "../ui/States";
@@ -57,6 +59,8 @@ function Marks({ taken, spots, waiting }: { taken: number; spots: number; waitin
   );
 }
 
+/** In days, as in the API: how long its hosts can write to those who were there. */
+const WRITTEN_TO = 14;
 /** From so many guests on there is a search. */
 const MANY = 20;
 /** While others can check people in too. */
@@ -82,6 +86,7 @@ export default function GuestList({
   const { data, error, retry } = useData(key, () => fetchGuests(id, day), often);
   const [term, setTerm] = useState("");
   const saving = useRef(new Set<number>());
+  const [removing, setRemoving] = useState<Guest>();
   if (error) {
     return (
       <>
@@ -156,12 +161,13 @@ export default function GuestList({
     questions,
     isFound: !!wanted,
     onCheck: isOpen ? (guest: Guest) => void check(guest) : undefined,
+    onRemove: isOpen || isOver ? undefined : setRemoving,
   };
 
-  const copy = async () => {
+  const copy = async (text: string, message: string) => {
     try {
-      await navigator.clipboard.writeText(toLines(guests, questions));
-      toast({ message: "Guest list copied" });
+      await navigator.clipboard.writeText(text);
+      toast({ message });
     } catch (error) {
       console.error("Failed to copy the guest list", error);
       toast({ message: "Couldn't copy the list. Download it instead." });
@@ -184,11 +190,36 @@ export default function GuestList({
           <p className="mt-3 text-muted">Names are shown for a year after an event.</p>
         )}
         {guests.length > 0 && (
-          <div className="mt-3.5 flex flex-wrap items-center gap-x-4">
-            {!isOver && <MessageGuests session={session} guests={guests} hasEmail={hasEmail} />}
-            <button type="button" className={quietLink} onClick={() => void copy()}>
+          <div className="mt-3.5 flex flex-wrap items-center gap-x-4 gap-y-2">
+            {now < addDays(overAt(session), WRITTEN_TO) && (
+              <MessageGuests
+                session={session}
+                // Once it is over, those who came, if anyone was checked in.
+                guests={isAfter ? guests.filter((guest) => guest.here) : isOver ? coming : guests}
+                hasEmail={hasEmail}
+              />
+            )}
+            <button
+              type="button"
+              className={quietLink}
+              onClick={() => void copy(toLines(guests, questions), "Guest list copied")}
+            >
               Copy list
             </button>
+            {coming.length > 0 && (
+              <button
+                type="button"
+                className={quietLink}
+                onClick={() =>
+                  void copy(
+                    coming.map(({ email }) => email).join(", "),
+                    `Copied ${coming.length} email${coming.length === 1 ? "" : "s"}`,
+                  )
+                }
+              >
+                Copy emails
+              </button>
+            )}
             <button
               type="button"
               className={quietLink}
@@ -224,6 +255,24 @@ export default function GuestList({
           <Empty>{`No guests match "${term.trim()}"`}</Empty>
         )}
       </section>
+      {removing && (
+        <FormModal
+          title={`Remove ${removing.name}?`}
+          submit="Remove"
+          danger
+          onFail={() => `Couldn't remove ${removing.name}. Try again.`}
+          onClose={() => setRemoving(undefined)}
+          onSubmit={async () => {
+            await removeGuest(id, day, removing.id);
+            await changed(key, "event/");
+          }}
+        >
+          <p>
+            {`They'll see this in CMU Cal${hasEmail ? " or by email" : ""}, and can sign up again.`}
+            {!removing.waiting && waiting > 0 && " The next person on the waitlist gets the spot."}
+          </p>
+        </FormModal>
+      )}
       {children}
     </>
   );

@@ -2,9 +2,11 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import { useState } from "react";
 import { beforeEach, expect, it, vi } from "vitest";
 
+import { forgetAll } from "../app/data/store";
 import { useConnectGoogle } from "../app/components/useConnectGoogle";
 import {
   checkGoogleAuthStatus,
+  chooseGoogleCalendars,
   fetchGoogleEvents,
   listGoogleCalendars,
   unauthorizeGoogle,
@@ -17,6 +19,7 @@ import Providers from "../app/components/frame/Providers";
 
 vi.mock("../app/utils/api/googleCalendar", () => ({
   checkGoogleAuthStatus: vi.fn(),
+  chooseGoogleCalendars: vi.fn(),
   fetchGoogleEvents: vi.fn(),
   listGoogleCalendars: vi.fn(),
   unauthorizeGoogle: vi.fn(),
@@ -80,7 +83,18 @@ beforeEach(() => {
     });
 });
 
-it("shows the primary calendar until others are chosen, and remembers the choice", async () => {
+it("shows the primary calendar until others are chosen, also on another device", async () => {
+  // As the server keeps it.
+  let shown: string[] | null = null;
+  vi.mocked(checkGoogleAuthStatus).mockImplementation(async () => ({
+    authorized: true,
+    expired: false,
+    shown,
+  }));
+  vi.mocked(chooseGoogleCalendars).mockImplementation(async (ids) => {
+    shown = ids;
+    return {} as never;
+  });
   const { unmount } = show();
   await waitFor(() =>
     expect(screen.getByTestId("events")).toHaveTextContent(/^from me@andrew.cmu.edu$/),
@@ -94,6 +108,8 @@ it("shows the primary calendar until others are chosen, and remembers the choice
   await waitFor(() => expect(screen.getByTestId("events")).toHaveTextContent(/^from Holidays$/));
 
   unmount();
+  forgetAll();
+  localStorage.clear();
   show();
   await waitFor(() => expect(screen.getByTestId("events")).toHaveTextContent(/^from Holidays$/));
 });

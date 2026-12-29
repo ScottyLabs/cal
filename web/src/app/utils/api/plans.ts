@@ -59,7 +59,10 @@ export const fetchPlans = () => apiGet<OpenPlan[]>("/plans");
 export const fetchPlan = async (token: string, known?: string) =>
   (await apiGet<Plan | PlanAbout | "">(`/plans/${token}`, { params: { known } })) || undefined;
 
-export const changePlan = (token: string, when: PlanWhen) => apiPatch(`/plans/${token}`, when);
+export type PlanChange = PlanWhen & Pick<PlanAbout, "title" | "location" | "description">;
+
+export const changePlan = (token: string, change: PlanChange) =>
+  apiPatch(`/plans/${token}`, change);
 
 export const deletePlan = (token: string) => apiDelete(`/plans/${token}`);
 

@@ -6,7 +6,7 @@ import { useAuth } from "~/context/AuthContext";
 import { useUpdates } from "~/context/UpdatesContext";
 import { useNextTheme } from "../hooks/useNextTheme";
 import { shortName } from "../utils/api/organizations";
-import { FIND_PATH, managePath } from "../utils/open";
+import { FIND_PATH, managePath, pathOf } from "../utils/open";
 import type { Org } from "../utils/types";
 import HostMark from "./host/HostMark";
 import Icon from "./ui/Icon";
@@ -35,7 +35,7 @@ export type Dialog = "email" | "feedback" | "delete";
 type Props = {
   schedules: Pick<
     ReturnType<typeof useSchedules>,
-    "semesters" | "currentId" | "choose" | "subscribe"
+    "semesters" | "currentId" | "choose" | "subscribe" | "isShared"
   >;
   google: Pick<ReturnType<typeof useConnectGoogle>, "label" | "isConnected" | "open">;
   /** The courses and clubs they help to run. */
@@ -54,9 +54,10 @@ type Props = {
 export default function UserMenu(props: Props) {
   const { schedules, google, managed, hasEmail, onAsk, children, to } = props;
   const { user, dbUser, signOut } = useAuth();
-  const { semesters, currentId, choose, subscribe } = schedules;
+  const { semesters, currentId, choose, subscribe, isShared } = schedules;
   const { waiting } = useUpdates();
   const isAdmin = !!dbUser?.is_site_admin;
+  const ownHost = dbUser?.host_id;
 
   if (!user) return null;
   return (
@@ -90,10 +91,15 @@ export default function UserMenu(props: Props) {
             <MenuItem onClick={google.open} note={google.isConnected && "Connected"}>
               {google.label}
             </MenuItem>
-            <MenuItem onClick={subscribe}>Add to another calendar</MenuItem>
+            <MenuItem onClick={subscribe} note={isShared && "On"}>
+              Add to another calendar
+            </MenuItem>
           </MenuGroup>
-          {(managed.length > 0 || isAdmin) && (
+          {(managed.length > 0 || isAdmin || ownHost) && (
             <MenuGroup title="You manage">
+              {ownHost && (
+                <MenuItem href={pathOf({ kind: "club", id: ownHost })!}>Your events</MenuItem>
+              )}
               {managed.map((host) => (
                 <MenuItem key={host.id} href={managePath(host)}>
                   <HostMark {...host} size={20} />

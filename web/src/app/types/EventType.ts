@@ -1,5 +1,5 @@
 import type { RecurrenceRule } from "../utils/recurrence";
-import type { Question } from "../utils/types";
+import type { Question, Tells } from "../utils/types";
 
 export type EventType = {
   id: number; //string;
@@ -36,8 +36,10 @@ export type EventType = {
   } | null;
   recurrence_rule?: RecurrenceRule | null; // these only from fetchEvent
   /** How many people hear of a change to the date that is edited, and to that and all later ones. */
-  tells?: { date: number; later: number };
+  tells?: Tells;
   /** Of an event that repeats, the date that is edited: YYYY-MM-DD. */
   day?: string;
   calendar_source_id?: number | null;
+  /** It can get another host, because nobody goes yet. */
+  can_move?: boolean;
 };

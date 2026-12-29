@@ -36,6 +36,20 @@ export const saveHere = (eventId: number, day: string, guestId: number, isHere: 
     params: { day },
   });
 
+/** Takes someone off the guest list of that day. */
+export const removeGuest = (eventId: number, day: string, guestId: number) =>
+  apiDelete(`/events/${eventId}/guests/${guestId}`, undefined, { params: { day } });
+
+/** Checks in someone who did not sign up, and says who that is: nobody signed in with an Andrew ID that has no account, so it can be a typo. */
+export const letIn = async (eventId: number, day: string, andrewId: string) =>
+  (
+    await api.post<{ id: number; name: string; has_account: boolean }>(
+      `/events/${eventId}/guests/here`,
+      { andrew_id: andrewId },
+      { params: { day } },
+    )
+  ).data;
+
 /** For the screen at the door, for the people who run the host. */
 export const fetchDoor = (eventId: number, day: string) =>
   apiGet<AtDoor>(`/events/${eventId}/door`, { params: { day } });

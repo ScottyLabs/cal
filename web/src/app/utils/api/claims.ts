@@ -8,6 +8,7 @@ export interface Claim {
   name: string | null;
   email: string;
   note: string;
+  sent: string;
 }
 
 /** Why the API refused, with the host that already has the name. */

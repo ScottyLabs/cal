@@ -128,6 +128,7 @@ def test_requests_say_who_asks_and_for_what(ask, pending, world, db):
 
     claim, new = pending(SITE_ADMIN)
 
+    assert claim.pop("sent")
     assert claim | {"id": 0} == {
         "id": 0,
         "org_id": world["org2"],

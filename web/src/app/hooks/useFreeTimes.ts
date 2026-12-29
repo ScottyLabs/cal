@@ -15,7 +15,7 @@ export function useFreeTimes(writing?: Writing): FreeTimes | undefined {
   const [times, setTimes] = useState<FreeTimes>();
   const { draft, event } = writing ?? {};
   const ofEvent = event && event.org_type !== "PERSON" ? event.org_id : undefined;
-  const host = Number(ofEvent ?? draft?.category?.org_id ?? 0);
+  const host = Number(draft?.category === null ? 0 : (draft?.category?.org_id ?? ofEvent ?? 0));
   // They are counted on the clock of campus, so on another one they would be off.
   const isOnCampus = draft?.timeZone === CAMPUS && CLOCK === CAMPUS;
   const minutes = draft && isTimed(draft) && !draft.when.allDay ? draft.when.minutes : 0;

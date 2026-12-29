@@ -39,7 +39,7 @@ from app.models.schedule_sections import (
 )
 from app.models.suggestions import first_weeks, load_person, open_dates, suggest
 from app.services.event_emails import confirm
-from app.services.updates import forget, load_lines, tell_line
+from app.services.updates import forget, forget_removed, load_lines, tell_line
 from app.utils.auth import can_open, holds, listed_for, me, public, runs_event
 from app.utils.date import DEFAULT_TZ, parse_day
 from app.utils.text import course_in
@@ -381,7 +381,10 @@ def put_going():
             save_said(db, event, day, me().id, answers)
         if not change["going"]:
             forget(db, event, day, me().id)
-        elif not (at_door and arrive(db, at_door, me().id)) and event.id in asked:
+            continue
+        if event.guest_list:
+            forget_removed(db, event, me().id)
+        if not (at_door and arrive(db, at_door, me().id)) and event.id in asked:
             confirm(db, event, day, me())
     tell_line(db, lines, load_lines(db, limited), me())
     db.commit()

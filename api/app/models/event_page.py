@@ -6,7 +6,7 @@ from sqlalchemy import func, or_, select, true
 from sqlalchemy.orm import Session
 from sqlalchemy.orm.attributes import set_committed_value
 
-from app.models.check_in import load_here, opens_at
+from app.models.check_in import attendance, load_here, opens_at
 from app.models.dates import dates_of
 from app.models.goes_on import in_series_of
 from app.models.going import (
@@ -106,6 +106,23 @@ def _date_to_dict(occurrence: EventOccurrence, is_told: bool) -> dict:
     }
 
 
+def _past_dates(db: Session, dates: list[EventOccurrence], now: datetime) -> list[dict]:
+    """Those that are over, the latest first, each with how many were there."""
+    over = [o for o in reversed(dates) if o.over_at <= now]
+    counts = attendance(db, over) if over else {}
+    return [
+        {
+            "event_id": o.event_id,
+            "key": o.event.key,
+            "day": day.isoformat(),
+            "start": o.start_datetime.isoformat(),
+            **counts[o.event_id, day],
+        }
+        for o in over
+        for day in [day_of(o.start_datetime, o.event.event_timezone)]
+    ]
+
+
 def _load_messages(
     db: Session, shown: EventOccurrence, reader: User | None
 ) -> list[dict]:
@@ -202,6 +219,7 @@ def event_page(
         "date": _date_to_dict(shown, is_told),
         "messages": messages,
         "next_dates": [_date_to_dict(o, is_told) for o in dates if o.over_at > now],
+        "past_dates": _past_dates(db, dates, now) if runs else [],
         "guest_list": event.guest_list,
         "spots": event.spots,
         # Said even when it is one person, because people need to know what is left.

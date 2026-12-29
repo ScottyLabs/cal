@@ -1,7 +1,17 @@
 import re
 
-from app.models.models import Admin, Category, Organization, User
+from sqlalchemy import func, select
+
+from app.models.models import (
+    Admin,
+    Category,
+    Organization,
+    Schedule,
+    ScheduleOrg,
+    User,
+)
 from app.models.user import name_of
+from scraper.tartanconnect_groups import name_key
 
 
 def own_host_name(user_id: int) -> str:
@@ -27,6 +37,15 @@ def own_host(db, user: User) -> Organization:
 def find_own_host(db, user_id: int) -> Organization | None:
     name = own_host_name(user_id)
     return db.query(Organization).filter_by(unique_name=name).first()
+
+
+def find_host(db, name: str) -> Organization | None:
+    """The one that has this name in any spelling, as the TartanConnect import compares them."""
+    key = name_key(name)
+    for org in db.query(Organization.id, Organization.name, Organization.type):
+        if name_key(org.name) == key:
+            return org
+    return None
 
 
 def first_category(db, org_id: int) -> Category:
@@ -56,3 +75,17 @@ def default_category_id(db, org: Organization, user: User, title: str) -> int:
         db.add(category)
         db.flush()
     return category.id
+
+
+def count_followers(db, org_id: int) -> int:
+    """In their newest schedule: everyone has one for each semester."""
+    newest = select(func.max(Schedule.id)).where(Schedule.semester.isnot(None))
+    followers = (
+        select(func.count())
+        .select_from(ScheduleOrg)
+        .where(
+            ScheduleOrg.org_id == org_id,
+            ScheduleOrg.schedule_id.in_(newest.group_by(Schedule.user_id)),
+        )
+    )
+    return db.scalar(followers)

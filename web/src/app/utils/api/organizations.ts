@@ -23,7 +23,13 @@ export const getFreeTimes = async (orgId: number, start: string, minutes: number
 /** What its page says about it. Empty is none. */
 export const updateOrganization = (
   orgId: number,
-  about: { description: string; website: string },
+  about: {
+    website: string;
+    description?: string;
+    name?: string;
+    tags?: string[];
+    join_url?: string;
+  },
 ) => apiPatch(`/organizations/${orgId}`, about);
 
 /** The clubs and courses that the person helps to run, by name. */

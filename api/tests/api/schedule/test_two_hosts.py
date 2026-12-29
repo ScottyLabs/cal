@@ -73,6 +73,8 @@ def test_it_is_held_by_both_only_once_the_second_agrees(
 
     # Only the first host chooses who holds it, and the second can leave.
     assert api("PUT", host, ALICE, org_id=clubs[1]).status_code == 403
+    assert edit(event_id, ALICE, org_id=clubs[1]).status_code == 403
+    assert edit(event_id, ALICE, org_id=None).status_code == 403
     assert api("DELETE", host, CAROL).status_code == 403
     assert api("DELETE", host, ALICE).status_code == 204
     assert edit(event_id, ALICE, title="Ball").status_code == 403

@@ -8,7 +8,7 @@ from app.api.request import body, short_list
 from app.models.hosts import held_by
 from app.models.models import Admin, Category, User
 from app.models.user import andrew_id_of, get_user_by_email, name_of
-from app.services.updates import lines_move
+from app.services.updates import lines_move, tell_added
 from app.utils.auth import (
     CMU_EMAIL_DOMAINS,
     ORG_ROLES,
@@ -110,7 +110,9 @@ def add_people(org_id: int):
             if db.get(Admin, (user.id, org_id)):
                 already.append(email)
             else:
-                db.add(Admin(org_id=org_id, user_id=user.id, role=role))
+                admin = Admin(org_id=org_id, user_id=user.id, role=role)
+                db.add(admin)
+                tell_added(db, admin, me())
     db.commit()
     return jsonify({"already": already}), 201
 
@@ -132,9 +134,12 @@ def update_person(org_id: int, user_id: int):
         abort(400, "Category does not belong to that org")
     if role != "admin" or category_id is not None:
         _keep_an_admin(db, admin)
+    is_promoted = role == "admin" and admin.role != role and category_id is None
     with lines_move(db, held_by([org_id]), me()):
         admin.role = role
         admin.category_id = category_id
+    if is_promoted:
+        tell_added(db, admin, me())
     db.commit()
     return jsonify({"role": role, "category_id": category_id})
 

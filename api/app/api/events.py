@@ -37,13 +37,22 @@ from app.models.models import (
     EventPicture,
     Organization,
 )
+from app.models.organization import count_followers
 from app.models.picture import new_secret, picture_path, poster_of
 from app.models.recurrence_rule import (
     recurrence_rule_to_dict,
 )
 from app.services.calendar_file import calendar_file
+from app.services.email import is_on
 from app.services.event_fields import REQUIRED, check_repeats, checked
-from app.services.hosting import Dates, add_event, cancel_event, change_event, where
+from app.services.hosting import (
+    Dates,
+    add_event,
+    can_move_host,
+    cancel_event,
+    change_event,
+    where,
+)
 from app.utils.auth import (
     can_answer_for,
     can_edit_event,
@@ -83,7 +92,12 @@ def create_event():
     if host.type != "PERSON" and runs_event(db, event):
         go_as_host(db, me().id, event)
     db.commit()
-    return jsonify({"event_id": event.id, "key": event.key}), 201
+    # Who has it on their calendar from now on, so that the host knows what is left to do.
+    followers = 0
+    if host.type != "PERSON" and event.is_listed:
+        followers = count_followers(db, host.id)
+    made = {"event_id": event.id, "key": event.key, "followers": followers}
+    return jsonify(made), 201
 
 
 def _dates_arg(db, event: Event, data: dict) -> Dates | None:
@@ -107,7 +121,7 @@ def _dates_arg(db, event: Event, data: dict) -> Dates | None:
 
 @events_bp.get("/events/<int:event_id>")
 def get_event(event_id: int):
-    """The event as it is edited, for the people who can. With a `day` (YYYY-MM-DD) one that repeats is as on that date, and as if it was the first. `tells`: how many people hear of a change to this date, or to it and all later ones."""
+    """The event as it is edited, for the people who can. With a `day` (YYYY-MM-DD) one that repeats is as on that date, and as if it was the first. `tells`: how many people hear of a change to this date, or to it and all later ones, and whether by email too. `can_move`: whether it can get another host."""
     db = g.db
     event = find_edited(db, event_id)
     shown = find_date(event, day_arg("day"))
@@ -132,12 +146,13 @@ def get_event(event_id: int):
             "org_type": event.org.type,
             "cohost": second and {**second_to_dict(second), "agreed": second.agreed},
             "tells": _count_told(db, event, shown),
+            "can_move": can_move_host(db, event),
         }
     )
 
 
 def _count_told(db, event: Event, shown: EventOccurrence) -> dict[str, int]:
-    """Everyone who goes or waits, but the person who asks, for this date and for all from it on."""
+    """Everyone who goes or waits, but the person who asks, for this date and for all from it on, and whether they also get an email."""
     now = datetime.now(timezone.utc)
     series = family(db, event)
     in_line = load_answers(db, [each.id for each in series], with_hosts=True)
@@ -153,12 +168,13 @@ def _count_told(db, event: Event, shown: EventOccurrence) -> dict[str, int]:
     return {
         "date": len(on_date - {me().id}),
         "later": len(later - {me().id}),
+        "by_email": is_on(),
     }
 
 
 @events_bp.patch("/events/<int:event_id>")
 def update_event(event_id: int):
-    """Any of the FIELDS, and `repeats`: a pattern, or null for an event that no longer repeats. With `skips_days_off` it leaves out breaks and holidays.
+    """Any of the FIELDS, and `repeats`: a pattern, or null for an event that no longer repeats. `org_id`: another host, or null for the caller, see can_move_host. With `skips_days_off` it leaves out breaks and holidays.
 
     `dates` says for which dates, see _dates_arg, and the times are then those of that date. From one date on, the series ends the day before and another one starts there: the answer has its id. What is the same for every date, such as the number of spots, is changed for the whole event.
 

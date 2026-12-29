@@ -187,6 +187,33 @@ def test_the_line_moves_up_by_itself(hosted, sign_up, go, edit, line):
     assert line(event_id) == ([1, 2, 3, 0], [])
 
 
+def test_a_host_takes_someone_off_the_list(api, hosted, sign_up, line, sessions):
+    weekly = hosted(weekly=True, start=at(SOON), guest_list=True, spots=1)
+    once = hosted(guest_list=True, spots=1, title="Dinner")
+
+    def remove(event_id, number, user=BOB, day=SOON):
+        names = api("GET", f"/events/{event_id}/guests?day={day}", BOB).json["guests"]
+        ids = {int(guest["email"][7]): guest["id"] for guest in names}
+        path = f"/events/{event_id}/guests/{ids[number]}?day={day}"
+        return api("DELETE", path, user).status_code
+
+    def heard(user):
+        rows = api("GET", "/me/updates", user).json["updates"]
+        return [change["kind"] for row in rows for change in row["changes"]]
+
+    for event_id in (weekly, once):
+        sign_up(event_id, A, B, day=SOON)
+        assert remove(event_id, 0, user=A) == 403
+        assert remove(event_id, 0) == 204
+        assert line(event_id, SOON) == ([1], [])
+        assert not any(sessions(event_id, A)[SOON.isoformat()])
+    assert (heard(A), heard(B)) == (["removed"] * 2, ["in"] * 2)
+    # They are last in line then.
+    sign_up(once, A)
+    assert line(once) == ([1], [0])
+    assert heard(A) == ["removed"]
+
+
 def test_saying_yes_again_changes_nothing(hosted, sign_up, line):
     once = hosted(guest_list=True, spots=1)
     weekly = hosted(guest_list=True, spots=1, weekly=True, title="Chess")

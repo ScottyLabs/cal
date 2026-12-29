@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import { expect, it, vi } from "vitest";
 import Providers from "../app/components/frame/Providers";
 import PlanView from "../app/components/plan/PlanView";
-import { chooseTime, fetchPlan, type Plan, saveAnswer } from "../app/utils/api/plans";
+import { changePlan, chooseTime, fetchPlan, type Plan, saveAnswer } from "../app/utils/api/plans";
 
 vi.mock("../app/utils/api/calendar", () => ({ fetchSessions: () => Promise.resolve([]) }));
 vi.mock("../app/utils/api/plans");
@@ -80,5 +80,30 @@ it("is chosen for every week, from which day until when", async () => {
   fireEvent.click(await button("Choose Thursdays, 9 AM"));
   expect(await screen.findByRole("dialog", { name: "Thursdays, 9 - 10 AM" })).toHaveTextContent(
     "Every Thursday until Apr 30, starting Feb 5.",
+  );
+});
+
+it("keeps the responses when its name is put right", async () => {
+  vi.mocked(fetchPlan).mockResolvedValue({
+    ...plan,
+    description: "",
+    is_yours: true,
+    you: { ...plan.you, marked: {} },
+  } as unknown as Plan);
+  vi.mocked(changePlan).mockResolvedValue(undefined);
+  render(
+    <Providers>
+      <PlanView token="typo" />
+    </Providers>,
+  );
+  fireEvent.click(await button("Edit event"));
+  const name = await screen.findByLabelText("Event name");
+  fireEvent.change(name, { target: { value: "15-440 project" } });
+  fireEvent.click(await button("Save"));
+  await waitFor(() =>
+    expect(changePlan).toHaveBeenCalledWith(
+      "typo",
+      expect.objectContaining({ title: "15-440 project", minutes: 60 }),
+    ),
   );
 });

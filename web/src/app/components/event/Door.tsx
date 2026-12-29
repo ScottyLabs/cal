@@ -10,6 +10,7 @@ import { sizeOf } from "../../utils/poster";
 import WholeScreen from "../frame/WholeScreen";
 import QrCode from "../ui/QrCode";
 import { whenOpen } from "./checkIn";
+import FindGuest from "./FindGuest";
 import { inksOf } from "./inks";
 import { sessionOf, useEventPage } from "./useEvent";
 import "~/styles/door.css";
@@ -45,6 +46,7 @@ export default function Door({ id, day: wantedDay, linkKey, site }: Props) {
   const [last, setLast] = useState<number>();
   const at = data?.at ?? 0;
   const isLost = last === at;
+  const [isFinding, setIsFinding] = useState(false);
   useEffect(() => {
     const timer = setTimeout(() => setLast(at), TOO_LONG);
     return () => clearTimeout(timer);
@@ -75,6 +77,13 @@ export default function Door({ id, day: wantedDay, linkKey, site }: Props) {
   return (
     <WholeScreen
       back={page}
+      more={
+        data?.key && (
+          <button type="button" onClick={() => setIsFinding(true)}>
+            Find a guest
+          </button>
+        )
+      }
       instead={
         !isSignedIn && (
           <button type="button" onClick={() => signIn()}>
@@ -110,6 +119,7 @@ export default function Door({ id, day: wantedDay, linkKey, site }: Props) {
           </div>
         )}
       </main>
+      {isFinding && <FindGuest session={session} onClose={() => setIsFinding(false)} />}
     </WholeScreen>
   );
 }

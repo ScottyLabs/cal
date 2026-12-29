@@ -16,6 +16,8 @@ export type Change = { quote?: string } & (
   | { kind: "canceled"; more: number; events?: boolean }
   /** Got a spot, or lost it. `held`: they were one of its hosts until now, who need none. */
   | { kind: "in" | "waiting"; held?: boolean }
+  /** A host took them off the guest list. */
+  | { kind: "removed" }
   /** An event they run is not where it came from any more, a `site` or else a linked calendar. It is still on here. */
   | { kind: "gone"; site: string | null }
   /** `by` chose a time for an event that had none. */
@@ -33,6 +35,8 @@ export type Change = { quote?: string } & (
   | { kind: "claim"; claim_id: number; by: string; andrew_id: string }
   /** For site admins: what people sent, of which so many say that an event is unsafe. */
   | { kind: "feedback"; unsafe: number; other: number }
+  /** `by` lets them run a course or club. */
+  | { kind: "added"; by: string; role: "admin" | "manager" }
   /** What became of their own request. */
   | { kind: "decided"; approved: boolean }
 );

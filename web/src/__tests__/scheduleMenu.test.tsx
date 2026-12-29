@@ -12,7 +12,7 @@ const get = vi.spyOn(api, "get");
 const post = vi.spyOn(api, "post");
 const del = vi.spyOn(api, "delete");
 
-let semesters: { id: number; name: string }[];
+let semesters: { id: number; name: string; is_shared?: boolean }[];
 /** The courses of a schedule, by its id. */
 let taken: Record<number, unknown[]>;
 
@@ -124,6 +124,13 @@ it("leads back from a semester that does not load", async () => {
   expect(await trigger("Spring 2027")).toBeInTheDocument();
 });
 
+it("says in the menu that there is a link for other calendars", async () => {
+  semesters[0]!.is_shared = true;
+  renderMenu();
+  fireEvent.click(await trigger("Spring 2027"));
+  expect(await screen.findByRole("menuitem", { name: "Add to another calendar On" })).toBeVisible();
+});
+
 it("puts the schedule in another calendar app, until the link is turned off", async () => {
   const writeText = vi.fn().mockResolvedValue(undefined);
   vi.stubGlobal("navigator", { ...navigator, clipboard: { writeText } });
@@ -134,6 +141,10 @@ it("puts the schedule in another calendar app, until the link is turned off", as
   await choose("Spring 2027", "Fall 2026");
   await choose("Fall 2026", "Add to another calendar");
 
+  // Whoever has the link can see the schedule, so looking at this does not make one.
+  const create = await screen.findByRole("button", { name: "Create link" });
+  expect(post).not.toHaveBeenCalled();
+  fireEvent.click(create);
   const feed = `${API_BASE_URL}/feeds/abc.ics`;
   expect(await screen.findByRole("link", { name: "Apple Calendar" })).toHaveAttribute(
     "href",

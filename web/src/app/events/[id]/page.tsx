@@ -40,7 +40,8 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
   const { title, host, cohost, date } = event;
   const { start, end, allDay } = posterThere(event);
   const when = [formatLongDay(start), ...(allDay ? [] : [formatBlockHours(start, end)])];
-  const about = [...when, placeText(date.location), hostNames({ host: host.name, cohost })]
+  const again = event.repeats === "weekly" && "every week";
+  const about = [...when, again, placeText(date.location), hostNames({ host: host.name, cohost })]
     .filter(Boolean)
     .join(", ");
   return {

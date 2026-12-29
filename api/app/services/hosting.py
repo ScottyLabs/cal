@@ -28,6 +28,7 @@ from app.models.goes_on import ONLY_HERE, family, whole_series
 from app.models.going import (
     anyone_goes,
     day_of,
+    go_as_host,
 )
 from app.models.limits import count_action
 from app.models.models import (
@@ -60,6 +61,7 @@ from app.utils.auth import (
     can_edit_category,
     is_org_member,
     me,
+    runs_category,
 )
 from app.utils.date import (
     infer_semester_from_datetime,
@@ -98,6 +100,7 @@ def change_event(
 ) -> Event:
     """`data`: as in PATCH /events/ID. Gives the event, or the series that goes on from that date."""
     known, spots, changed, gone = None, event.spots, [event], []
+    parts = _move_host(db, event, data) if "org_id" in data else []
 
     if dates:
         shown, only = dates
@@ -130,7 +133,7 @@ def change_event(
         if is_own or fields.keys() - ONLY_HERE or "repeats" in data:
             _mark_edited(each)
         each.last_updated_at = datetime.now(timezone.utc)
-    changes = _build_dates(db, changed, message, known)
+    changes = _build_dates(db, list({*changed, *parts}), message, known)
     changes.canceled.extend(_delete(db, gone, message))
     ids = [each.id for each in changed]
     tell_changes(db, ids, changes, me(), message)
@@ -155,6 +158,44 @@ def cancel_event(db, event: Event, dates: Dates | None, message: str | None) -> 
             canceled += build_occurrences(db, [event.id], message).canceled
     canceled += _delete(db, gone, message)
     tell_canceled(db, canceled, me(), quote)
+
+
+def can_move_host(db, event: Event) -> bool:
+    """Whether the caller can give it to another host: someone who runs the first one, for an event that was added here, before anyone goes to any of its dates."""
+    return (
+        runs_category(db, event.org_id, event.category_id)
+        and event.source_url is None
+        and event.calendar_source_id is None
+        and not any(anyone_goes(db, each) for each in whole_series(db, event))
+    )
+
+
+def _move_host(db, event: Event, data: dict) -> list[Event]:
+    """Gives all that has other dates now."""
+    if data["org_id"] is not None and str(data["org_id"]) == str(event.org_id):
+        return []
+    if not runs_category(db, event.org_id, event.category_id):
+        abort(403)
+    host = {name: data.pop(name, None) for name in ("org_id", "category_id")}
+    org_id, category_id = where(db, {**host, "title": event.title})
+    if org_id == event.org_id:
+        return []
+    if not can_move_host(db, event):
+        abort(409, "People are going, so the host can't change")
+    parts = whole_series(db, event)
+    if any(part.second and part.second.org_id == org_id for part in parts):
+        abort(409, "This host is the co-host already")
+    host_org = db.get_one(Organization, org_id)
+    if host_org.type == "PERSON":
+        count_action(db, "event")
+    for part in parts:
+        part.org_id, part.category_id = org_id, category_id
+        if host_org.type != "PERSON":
+            go_as_host(db, me().id, part)
+    _flush(db)
+    for part in parts:
+        db.expire(part, ["org"])
+    return parts
 
 
 def _delete(db, events: list[Event], message: str | None) -> list[Cancellation]:

@@ -9,7 +9,7 @@ from app.models.claim import runs_whole_org
 from app.models.hosts import held_by
 from app.models.limits import count_claim
 from app.models.models import Admin, Claim, Organization, User
-from app.models.organization import first_category
+from app.models.organization import find_host, first_category
 from app.services.updates import lines_move, tell_asked, tell_decided, tell_invites
 from app.utils.auth import (
     can_manage_org,
@@ -18,7 +18,6 @@ from app.utils.auth import (
     me,
     org_admin_record,
 )
-from scraper.tartanconnect_groups import name_key
 
 claims_bp = Blueprint("claims", __name__)
 
@@ -38,17 +37,16 @@ def _text(value, max_length: int) -> str | None:
 
 
 def _taken(db, name: str):
-    """The answer when a host has this name in any spelling, as the TartanConnect import compares them."""
-    key = name_key(name)
-    for org in db.query(Organization.id, Organization.name, Organization.type):
-        if name_key(org.name) == key:
-            return jsonify(
-                {
-                    "error": f"{org.name} is already on CMU Cal",
-                    "org": {"id": org.id, "name": org.name, "type": org.type},
-                }
-            ), 409
-    return None
+    """The answer when a host has this name."""
+    org = find_host(db, name)
+    if not org:
+        return None
+    return jsonify(
+        {
+            "error": f"{org.name} is already on CMU Cal",
+            "org": {"id": org.id, "name": org.name, "type": org.type},
+        }
+    ), 409
 
 
 @claims_bp.post("/claims")
@@ -123,6 +121,7 @@ def get_claims():
                 "name": " ".join(filter(None, (user.fname, user.lname))) or None,
                 "email": user.email,
                 "note": claim.note,
+                "sent": claim.created_at.isoformat(),
             }
             for claim, user, org_name in g.db.execute(query)
         ]

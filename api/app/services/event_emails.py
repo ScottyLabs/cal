@@ -162,6 +162,19 @@ def _signed_up(shown: EventOccurrence, title: str, text: str = "") -> Letter:
     )
 
 
+def _removed(shown: EventOccurrence) -> Letter:
+    title = "You're no longer on the guest list"
+    text = "The hosts removed you. If you think this is a mistake, contact them."
+    return Letter(
+        subject=f"{title}: {shown.title}",
+        preview=_glance(shown),
+        title=title,
+        text=text,
+        buttons=[Link("View event page", event_url(shown))],
+        why=f"You're receiving this because you signed up for {shown.title}.",
+    )
+
+
 def _waiting(shown: EventOccurrence, before: int, text: str = "") -> Letter:
     title = "You're on the waitlist"
     return Letter(
@@ -258,6 +271,8 @@ def _letter(db: Session, news: News, buildings: list[Place]) -> Letter:
         return _claim(claim, org, asker)
     if claim:
         return _decided(claim, org)
+    if org and kind == "added":
+        return _added(org, facts)
     if not shown:
         raise ValueError(f"Update {update.id} is about nothing")
     if kind == "host":
@@ -266,6 +281,8 @@ def _letter(db: Session, news: News, buildings: list[Place]) -> Letter:
         return _new_host(shown, org)
     if kind == "message":
         return _message(shown, facts)
+    if kind == "removed":
+        return _removed(shown)
 
     _, before = _place_in_line(db, shown, update.user_id)
     if kind == "moved":
@@ -433,6 +450,22 @@ def _claim(claim: Claim, host: Organization, asker: User) -> Letter:
         title=title,
         quote=(claim.note, f"{name_of(asker)}, {asker.email}"),
         buttons=[Link("Review request", manage_url(host))],
+        why=f"You're receiving this because you manage {host.name}.",
+    )
+
+
+def _added(host: Organization, facts: dict) -> Letter:
+    title = f"{facts['by']} added you to {host.name}"
+    text = "You can now add events and see who signed up."
+    if facts["role"] == "admin":
+        title = f"{facts['by']} made you an admin of {host.name}"
+        text = "You can now add events, link a calendar, and add other people."
+    return Letter(
+        subject=title,
+        preview=text,
+        title=title,
+        text=text,
+        buttons=[Link("View page", host_url(host))],
         why=f"You're receiving this because you manage {host.name}.",
     )
 

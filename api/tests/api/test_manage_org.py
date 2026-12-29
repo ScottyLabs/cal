@@ -4,7 +4,7 @@ from urllib.parse import urlsplit
 
 import pytest
 
-from app.models.models import Admin, CalendarSource, Event, Logo
+from app.models.models import Admin, CalendarSource, Event, Logo, Organization
 from app.services.calendar_sync import (
     claim_due_calendar,
     import_calendar,
@@ -202,6 +202,31 @@ def test_a_club_says_what_it_is(client, world, bearer):
     assert save(BOB, website="javascript:alert(1)") == 400
     assert save(BOB, description="x" * 2001) == 400
     assert save(BOB) == 204
+
+
+def test_only_a_club_that_was_added_here_has_a_name_of_its_own(
+    client, world, bearer, db
+):
+    org = db.get(Organization, world["org1"])
+
+    def save(**about):
+        path = f"/api/organizations/{org.id}"
+        return client.patch(path, json=about, headers=bearer(**BOB)).status_code
+
+    org.description = "We fold."
+    db.commit()
+    own = {"name": "Origami Club", "tags": ["Social"], "join_url": "https://join.test"}
+    assert save(**own) == 204
+    db.expire_all()
+    assert (org.name, org.tags, org.join_url) == tuple(own.values())
+    # What is not in it stays.
+    assert org.description == "We fold."
+    assert save(name=" ") == save(join_url="javascript:x") == save(tags="Social") == 400
+    assert save(name="ORG two") == 409
+    org.join_url = "https://tartanconnect.cmu.edu/club_signup?club_id=1"
+    db.commit()
+    assert save(name="Folders") == 400
+    assert save(website="https://origami.test") == 204
 
 
 def test_a_club_uploads_its_logo(client, world, bearer, db):

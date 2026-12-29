@@ -26,7 +26,7 @@ import { quietLink } from "../ui/links";
 import Part from "../ui/Part";
 import { Rows } from "../ui/Row";
 import FreeHours from "./FreeHours";
-import { ChangeDates, ChooseTime, DeletePlan, RemovePerson } from "./PlanDialogs";
+import { EditPlan, ChooseTime, DeletePlan, RemovePerson } from "./PlanDialogs";
 
 const minutesOf = ({ time }: Clock) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
 const clock = (minutes: number) =>
@@ -85,7 +85,7 @@ type Props = {
   onEdit: () => void;
 };
 
-type Dialog = { choose: Time } | { remove: Person } | "dates" | "delete";
+type Dialog = { choose: Time } | { remove: Person } | "edit" | "delete";
 
 /** When everyone is free, and beside it the best times and who answered. Whoever asks chooses one of them. */
 export default function Answers({ token, plan, reload, onEdit }: Props) {
@@ -229,8 +229,8 @@ export default function Answers({ token, plan, reload, onEdit }: Props) {
           )}
           {isYours && (
             <>
-              <button type="button" className={quietLink} onClick={() => setDialog("dates")}>
-                Change dates
+              <button type="button" className={quietLink} onClick={() => setDialog("edit")}>
+                Edit event
               </button>
               <button type="button" className={quietLink} onClick={() => setDialog("delete")}>
                 Delete
@@ -258,11 +258,11 @@ export default function Answers({ token, plan, reload, onEdit }: Props) {
           onClose={close}
         />
       )}
-      {dialog === "dates" && (
-        <ChangeDates
+      {dialog === "edit" && (
+        <EditPlan
           plan={plan}
-          onSubmit={async (when) => {
-            await changePlan(token, when);
+          onSubmit={async (change) => {
+            await changePlan(token, change);
             await reload();
           }}
           onClose={close}

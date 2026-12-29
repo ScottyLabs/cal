@@ -8,7 +8,7 @@ import pytest
 from sqlalchemy import update
 
 from app.api.updates import is_news
-from app.models.models import Admin, Email, Event, Update, User
+from app.models.models import Admin, Claim, Email, Event, Update, User
 from app.services.email import send_due
 from app.services.event_emails import mail_updates
 from app.services.updates import HOLD
@@ -244,6 +244,37 @@ def test_site_admins_answer_when_nobody_else_can(db, api, world, look, kinds):
     api("POST", f"/claims/{asked[0]}", SITE_ADMIN, approve=True)
     assert kinds(SITE_ADMIN) == [["claim"]]
     assert look(CAROL)["updates"] == []
+
+
+def test_a_new_officer_hears_of_it_until_they_are_gone_again(db, api, world, look):
+    def said(user):
+        return [
+            (row["title"], change["kind"], change["role"])
+            for row in look(user)["updates"]
+            for change in row["changes"]
+        ]
+
+    people = f"/organizations/{world['org1']}/people"
+    emails = [ALICE["email"], "new1@andrew.cmu.edu"]
+    api("POST", people, BOB, emails=emails, role="manager")
+    # Also one who only now has an account.
+    new = {"sub": "sub-new", "email": "new1@andrew.cmu.edu"}
+    assert said(ALICE) == said(new) == [("Org One", "added", "manager")]
+    api("PATCH", f"{people}/{world['alice']}", BOB, role="admin")
+    assert said(ALICE) == [("Org One", "added", "admin")]
+    api("DELETE", f"{people}/{world['alice']}", BOB)
+    assert said(ALICE) == []
+    assert look(BOB)["updates"] == []
+
+
+def test_site_admins_hear_of_a_request_that_the_admins_leave_open(
+    db, api, world, look, kinds
+):
+    api("POST", "/claims", ALICE, org_id=world["org1"], note="president")
+    assert (kinds(BOB), kinds(SITE_ADMIN)) == ([["claim"]], [])
+    db.query(Claim).update({"created_at": Claim.created_at - timedelta(days=15)})
+    db.commit()
+    assert kinds(BOB) == kinds(SITE_ADMIN) == [["claim"]]
 
 
 @pytest.mark.parametrize("path", ["", "/calendars/{cs1}"])

@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { useToast } from "~/context/ToastContext";
 import { BRIEF, useData } from "../data/useData";
 import { shareFeed, stopFeed } from "../utils/api/schedules";
@@ -17,15 +18,27 @@ const apps = (feed: string) => {
 
 type Props = {
   scheduleId: number;
+  /** There is a link already. */
+  isShared: boolean;
+  /** There is one now, or not any more. */
+  onChange: () => void;
   /** There is a better way for that one, which is not a day behind. */
   onConnectGoogle: () => void;
   onClose: () => void;
 };
 
 /** Puts the schedule in another calendar app, which then keeps up with it by itself. */
-export default function SubscribeDialog({ scheduleId: id, onConnectGoogle, onClose }: Props) {
+export default function SubscribeDialog(props: Props) {
+  const { scheduleId: id, isShared, onChange, onConnectGoogle, onClose } = props;
   const toast = useToast();
-  const { data: feed, error, retry } = useData(`me/feed/${id}`, () => shareFeed(id), BRIEF);
+  // Whoever has the link can see the schedule, so looking at this does not make one.
+  const [isWanted, setIsWanted] = useState(isShared);
+  const load = async () => {
+    const link = await shareFeed(id);
+    if (!isShared) onChange();
+    return link;
+  };
+  const { data: feed, error, retry } = useData(isWanted ? `me/feed/${id}` : "", load, BRIEF);
 
   const copy = async (link: string) => {
     try {
@@ -40,6 +53,7 @@ export default function SubscribeDialog({ scheduleId: id, onConnectGoogle, onClo
   const turnOff = async () => {
     try {
       await stopFeed(id);
+      onChange();
       toast({ message: "Calendar link turned off" });
       onClose();
     } catch (err) {
@@ -54,13 +68,19 @@ export default function SubscribeDialog({ scheduleId: id, onConnectGoogle, onClo
       onClose={onClose}
       title="Add to another calendar"
       footer={
-        feed && (
-          <>
-            <Button onClick={() => void turnOff()}>Turn off link</Button>
-            <Button variant="primary" onClick={() => void copy(feed)}>
-              Copy link
-            </Button>
-          </>
+        isWanted ? (
+          feed && (
+            <>
+              <Button onClick={() => void turnOff()}>Turn off link</Button>
+              <Button variant="primary" onClick={() => void copy(feed)}>
+                Copy link
+              </Button>
+            </>
+          )
+        ) : (
+          <Button variant="primary" onClick={() => setIsWanted(true)}>
+            Create link
+          </Button>
         )
       }
     >
@@ -96,17 +116,24 @@ export default function SubscribeDialog({ scheduleId: id, onConnectGoogle, onClo
                     </a>
                   </li>
                 ))
-              : [1, 2].map((n) => (
+              : isWanted &&
+                [1, 2].map((n) => (
                   <li key={n}>
                     <Skeleton className="h-11" />
                   </li>
                 ))}
           </ul>
-          <p className="mb-2 text-muted">
-            For a personal Gmail, copy the link. Then open Google Calendar on a computer, and choose
-            "From URL" next to "Other calendars".
+          {isWanted && (
+            <p className="mb-2 text-muted">
+              For a personal Gmail, copy the link. Then open Google Calendar on a computer, and
+              choose "From URL" next to "Other calendars".
+            </p>
+          )}
+          <p className="text-muted">
+            {isWanted
+              ? "Anyone with this link can see your schedule."
+              : "Apple Calendar, Outlook and a personal Gmail need a link. Anyone who has it can see your schedule, and you can turn it off."}
           </p>
-          <p className="text-muted">Anyone with this link can see your schedule.</p>
         </>
       )}
     </Modal>

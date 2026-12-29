@@ -11,19 +11,21 @@ type Props = {
   back: string;
   /** In place of "Close". */
   instead?: ReactNode;
+  /** A button beside that. */
+  more?: ReactNode;
   children: ReactNode;
 };
 
 /** A page that is a screen of its own and stays on. Its buttons are gone when nobody moves the mouse. */
-export default function WholeScreen({ back, instead, children }: Props) {
+export default function WholeScreen({ back, instead, more, children }: Props) {
   const router = useRouter();
   const isTouched = useIsTouched();
   useAwake();
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      // In full screen the browser takes the first one for itself.
-      if (e.key === "Escape") router.push(back);
+      // In full screen the browser takes the first one for itself, and a dialog closes by it.
+      if (e.key === "Escape" && !document.querySelector("[role=dialog]")) router.push(back);
     };
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
@@ -58,6 +60,7 @@ export default function WholeScreen({ back, instead, children }: Props) {
             Close
           </button>
         )}
+        {more}
       </div>
     </div>
   );
