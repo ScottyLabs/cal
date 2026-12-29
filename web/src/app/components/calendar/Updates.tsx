@@ -91,6 +91,8 @@ function Said({ change, update: { host, date } }: { change: Change; update: Upda
           {change.held ? "You no longer manage this event." : "The number of spots was reduced."}
         </span>
       );
+    case "removed":
+      return <span className="block">The hosts removed you from the guest list</span>;
     case "gone":
       return (
         <span className="block">

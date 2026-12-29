@@ -239,6 +239,29 @@ def forget(db: Session, event: Event, day: date | None, user_id: int) -> None:
             db.delete(update)
 
 
+def tell_removed(db: Session, shown: EventOccurrence, user_id: int, by: User) -> None:
+    """A host took them off the guest list."""
+    _add(
+        db,
+        "removed",
+        [user_id],
+        event_id=shown.event_id,
+        start_datetime=shown.start_datetime,
+        facts={"by_id": by.id},
+    )
+
+
+def forget_removed(db: Session, event: Event, user_id: int) -> None:
+    """They signed up again."""
+    db.execute(
+        delete(Update).where(
+            Update.user_id == user_id,
+            Update.event_id == event.id,
+            Update.kind == "removed",
+        )
+    )
+
+
 # ---- What a host changes
 
 

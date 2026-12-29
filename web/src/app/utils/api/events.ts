@@ -36,6 +36,10 @@ export const saveHere = (eventId: number, day: string, guestId: number, isHere: 
     params: { day },
   });
 
+/** Takes someone off the guest list of that day. */
+export const removeGuest = (eventId: number, day: string, guestId: number) =>
+  apiDelete(`/events/${eventId}/guests/${guestId}`, undefined, { params: { day } });
+
 /** Checks in someone who did not sign up. */
 export const letIn = (eventId: number, day: string, andrewId: string) =>
   api.post(`/events/${eventId}/guests/here`, { andrew_id: andrewId }, { params: { day } });

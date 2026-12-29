@@ -162,6 +162,19 @@ def _signed_up(shown: EventOccurrence, title: str, text: str = "") -> Letter:
     )
 
 
+def _removed(shown: EventOccurrence) -> Letter:
+    title = "You're no longer on the guest list"
+    text = "The hosts removed you. If you think this is a mistake, contact them."
+    return Letter(
+        subject=f"{title}: {shown.title}",
+        preview=_glance(shown),
+        title=title,
+        text=text,
+        buttons=[Link("View event page", event_url(shown))],
+        why=f"You're receiving this because you signed up for {shown.title}.",
+    )
+
+
 def _waiting(shown: EventOccurrence, before: int, text: str = "") -> Letter:
     title = "You're on the waitlist"
     return Letter(
@@ -268,6 +281,8 @@ def _letter(db: Session, news: News, buildings: list[Place]) -> Letter:
         return _new_host(shown, org)
     if kind == "message":
         return _message(shown, facts)
+    if kind == "removed":
+        return _removed(shown)
 
     _, before = _place_in_line(db, shown, update.user_id)
     if kind == "moved":

@@ -2,6 +2,7 @@ import { type ReactNode, useState } from "react";
 import { formatStart } from "../../utils/calendarUtils";
 import { onCampus } from "../../utils/clock";
 import type { Guest, Question } from "../../utils/types";
+import Button from "../ui/Button";
 import Icon from "../ui/Icon";
 import { quietLink } from "../ui/links";
 import More from "../ui/More";
@@ -73,10 +74,12 @@ type Props = {
   isFound: boolean;
   /** While people can be checked in. */
   onCheck?: (guest: Guest) => void;
+  /** Before that. */
+  onRemove?: (guest: Guest) => void;
 };
 
 /** Each with their email, answers, and whether they are here. */
-export default function GuestNames({ guests, questions, isFound, onCheck }: Props) {
+export default function GuestNames({ guests, questions, isFound, onCheck, onRemove }: Props) {
   const [isAllShown, setIsAll] = useState(false);
   const isAll = isAllShown || isFound;
   const withQuestions = canMix(questions);
@@ -95,6 +98,17 @@ export default function GuestNames({ guests, questions, isFound, onCheck }: Prop
                 {guest.email}
               </a>
               <Here guest={guest} onCheck={onCheck && (() => onCheck(guest))} />
+              {onRemove && (
+                <Button
+                  variant="faint"
+                  size="icon"
+                  className="col-start-2 row-span-2 row-start-1 -mr-2"
+                  aria-label={`Remove ${guest.name}`}
+                  onClick={() => onRemove(guest)}
+                >
+                  <Icon name="close" size={14} />
+                </Button>
+              )}
             </div>
             <Said
               questions={questions}

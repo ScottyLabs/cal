@@ -1,11 +1,12 @@
 import { type ReactNode, useRef, useState } from "react";
 import { useToast } from "~/context/ToastContext";
-import { propose } from "../../data/store";
+import { changed, propose } from "../../data/store";
 import { AT_TIMES, useData } from "../../data/useData";
 import { useNow } from "../../hooks/useNow";
-import { fetchGuests, saveHere } from "../../utils/api/events";
+import { fetchGuests, removeGuest, saveHere } from "../../utils/api/events";
 import type { EventPage, Guest, GuestList as Guests } from "../../utils/types";
 import { overAt } from "../../utils/session";
+import FormModal from "../FormModal";
 import { SearchInput } from "../ui/Field";
 import { quietLink } from "../ui/links";
 import { Empty, LoadError, Skeleton } from "../ui/States";
@@ -82,6 +83,7 @@ export default function GuestList({
   const { data, error, retry } = useData(key, () => fetchGuests(id, day), often);
   const [term, setTerm] = useState("");
   const saving = useRef(new Set<number>());
+  const [removing, setRemoving] = useState<Guest>();
   if (error) {
     return (
       <>
@@ -156,6 +158,7 @@ export default function GuestList({
     questions,
     isFound: !!wanted,
     onCheck: isOpen ? (guest: Guest) => void check(guest) : undefined,
+    onRemove: isOpen || isOver ? undefined : setRemoving,
   };
 
   const copy = async (text: string, message: string) => {
@@ -242,6 +245,24 @@ export default function GuestList({
           <Empty>{`No guests match "${term.trim()}"`}</Empty>
         )}
       </section>
+      {removing && (
+        <FormModal
+          title={`Remove ${removing.name}?`}
+          submit="Remove"
+          danger
+          onFail={() => `Couldn't remove ${removing.name}. Try again.`}
+          onClose={() => setRemoving(undefined)}
+          onSubmit={async () => {
+            await removeGuest(id, day, removing.id);
+            await changed(key, "event/");
+          }}
+        >
+          <p>
+            {`They'll see this in CMU Cal${hasEmail ? " or by email" : ""}, and can sign up again.`}
+            {!removing.waiting && waiting > 0 && " The next person on the waitlist gets the spot."}
+          </p>
+        </FormModal>
+      )}
       {children}
     </>
   );

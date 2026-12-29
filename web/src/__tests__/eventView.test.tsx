@@ -17,6 +17,7 @@ import {
   fetchDoor,
   messageGuests,
   letIn,
+  removeGuest,
   saveHere,
   scanDoor,
 } from "../app/utils/api/events";
@@ -887,6 +888,17 @@ describe("a guest list", () => {
     fireEvent.click(await screen.findByRole("button", { name: "1 question" }));
     const dialog = within(await screen.findByRole("dialog", { name: "What guests are asked" }));
     expect(dialog.getByLabelText("Allergies? (optional)")).toBeInTheDocument();
+  });
+
+  it("lets a host take someone off, before anyone arrives", async () => {
+    isHosted(2, 1);
+    await openPanel();
+    await list();
+    click("Remove Guest 1");
+    const dialog = within(await screen.findByRole("dialog", { name: "Remove Guest 1?" }));
+    expect(dialog.getByText(/The next person on the waitlist gets the spot/)).toBeInTheDocument();
+    fireEvent.click(dialog.getByRole("button", { name: "Remove" }));
+    await waitFor(() => expect(removeGuest).toHaveBeenCalledWith(5, "2027-02-06", 1));
   });
 
   it("has the emails of those who have a spot, as an email takes them", async () => {

@@ -16,6 +16,8 @@ export type Change = { quote?: string } & (
   | { kind: "canceled"; more: number; events?: boolean }
   /** Got a spot, or lost it. `held`: they were one of its hosts until now, who need none. */
   | { kind: "in" | "waiting"; held?: boolean }
+  /** A host took them off the guest list. */
+  | { kind: "removed" }
   /** An event they run is not where it came from any more, a `site` or else a linked calendar. It is still on here. */
   | { kind: "gone"; site: string | null }
   /** `by` chose a time for an event that had none. */
