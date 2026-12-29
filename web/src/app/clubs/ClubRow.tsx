@@ -25,7 +25,7 @@ export default function ClubRow({ club: { id, name, logo, next, about }, isOpen 
         </span>
         {coming && (
           <span
-            className={`block truncate leading-[18px] ${coming.isOn ? "font-semibold text-now" : coming.isSoon ? "font-semibold text-ink" : "text-faint"}`}
+            className={`block leading-[18px] ${coming.isOn ? "font-semibold text-now" : coming.isSoon ? "font-semibold text-ink" : "text-faint"}`}
           >
             {coming.text}
           </span>

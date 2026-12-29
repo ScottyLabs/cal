@@ -190,11 +190,11 @@ it("lists today in order of time, with what is next, free time, and all of campu
   expect(lines(await panel().findByRole("list"))).toEqual([
     "15-122 B in 1 hr",
     "Free 10 - 11 AM",
-    "15-122Recitation B, until 12 PM",
-    "KCapture the FlagKGB, until 12:30 PMCUCOverlaps 15-122 BGo",
+    "15-122Recitation B",
+    "KCapture the FlagKGBCUCOverlaps 15-122 BGo",
     "Free 12 - 11 PM",
-    "15-122Office hours, until 5 PMCUC",
-    "BBoard GamesBoard Game Club, until 7 PMCUCGo",
+    "15-122Office hoursCUC",
+    "BBoard GamesBoard Game ClubCUCGo",
   ]);
 });
 
@@ -251,6 +251,25 @@ it("leads to the event where people sign up elsewhere, and offers nothing once i
   expect(panel().queryByRole("link", { name: /^Sign up for Workshop/ })).toBeNull();
 });
 
+it("says the hours of a row beside it, and those of the row above only once", async () => {
+  answer(
+    session(6, at(18)),
+    session(7, at(18), { title: "Chess" }),
+    session(8, at(18), { title: "Film", end: at(21).toISOString() }),
+  );
+  show();
+  await panel().findByRole("link", { name: /^Film/ });
+  const hours = [/^Board Games/, /^Chess/, /^Film/].map((name) => {
+    const { firstElementChild: when } = panel().getByRole("link", { name }).closest("li")!;
+    return [when!.textContent, !!when!.querySelector(":scope > .sr-only > .text-muted")];
+  });
+  expect(hours).toEqual([
+    ["6 PM to 7 PM", false],
+    ["6 PM to 7 PM", true],
+    ["6 PM to 9 PM", false],
+  ]);
+});
+
 it("shows where something of the list would be, only while it is pointed at", async () => {
   show();
   const row = await panel().findByRole("link", { name: /Capture the Flag/ });
@@ -268,10 +287,10 @@ it("lists what fits in free time, and offers to host something", async () => {
   expect(panel().getByRole("heading", { name: "Free 12 - 11 PM" })).toBeInTheDocument();
   expect(panel().getByText("Tuesday, February 2, 11 hr")).toBeInTheDocument();
   expect(panel().getAllByRole("list").flatMap(lines)).toEqual([
-    "BBoard GamesBoard Game Club, until 7 PMCUCGo",
-    "15-122Office hours, until 4 PMCUCGo",
-    "15-122Office hours, until 5 PMCUCGo",
-    "15-122Recitation D, until 2 PM",
+    "BBoard GamesBoard Game ClubCUCGo",
+    "15-122Office hoursCUCGo",
+    "15-122Office hoursCUCGo",
+    "15-122Recitation D",
   ]);
   // The week steps back, and what can be dropped in to is only in the list.
   expect(await block(/^Board Games/)).toHaveClass("is-dimmed");
@@ -526,7 +545,7 @@ it("has a week on a tablet, where a day is a list because no panel says what is 
   expect(await week().findByRole("group", { name: "Fri, Feb 5" })).toBeInTheDocument();
   fireEvent.click(week().getByRole("button", { name: /^Fri, Feb 5/ }));
   expect(week().getByRole("heading")).toHaveTextContent("Friday Feb 5");
-  expect(lines(await week().findByRole("list"))).toContain("KPizzaKGB, until 1 PMCUCGo");
+  expect(lines(await week().findByRole("list"))).toContain("KPizzaKGBCUCGo");
   choose("week");
   expect(await week().findByRole("group", { name: "Fri, Feb 5" })).toBeInTheDocument();
 });
@@ -539,10 +558,7 @@ it("is a list of one day under its week on phones", async () => {
 
   press("Fri, Feb 5");
   expect(week().getByRole("heading")).toHaveTextContent("Friday Feb 5");
-  expect(lines(week().getByRole("list"))).toEqual([
-    "Free 8 AM - 11 PM",
-    "KPizzaKGB, until 1 PMCUCGo",
-  ]);
+  expect(lines(week().getByRole("list"))).toEqual(["Free 8 AM - 11 PM", "KPizzaKGBCUCGo"]);
   press("Next week");
   expect(week().getByRole("button", { name: "Fri, Feb 12" })).toHaveAttribute(
     "aria-current",

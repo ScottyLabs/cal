@@ -7,7 +7,7 @@ import { addDays, dayKey } from "../../utils/days";
 import { rhythmOf, startsAt } from "../../utils/meetings";
 import { endOf, hasHours, hostNames, overlapOf, startOf } from "../../utils/session";
 import type { OrgSummary, Series } from "../../utils/types";
-import { whereText } from "../../utils/places";
+import { whereShort } from "../../utils/places";
 import CampusTime from "../ui/CampusTime";
 import { LoadError, Skeleton } from "../ui/States";
 import Line from "../ui/Line";
@@ -70,7 +70,7 @@ function Span({ org, upcoming }: { org: OrgSummary; upcoming: Series[] }) {
       >
         <span className="block">{[hours, rhythmOf(series)].filter(Boolean).join(", ")}</span>
         <Line end={crowdText(session, series.crowd)}>
-          {[series.host && hostNames(session), whereText(session)].filter(Boolean).join(", ")}
+          {[series.host && hostNames(session), whereShort(session)].filter(Boolean).join(", ")}
         </Line>
       </SessionRow>
     );

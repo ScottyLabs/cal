@@ -5,7 +5,7 @@ import { useDraft } from "~/context/DraftContext";
 import { useKnowsWhenFree } from "../../hooks/useWhenFree";
 import { addDays, dayKey } from "../../utils/days";
 import { rhythmOf } from "../../utils/meetings";
-import { whereText } from "../../utils/places";
+import { whereShort } from "../../utils/places";
 import { hasHours, overlapOf, type Session, titleOf } from "../../utils/session";
 import type { OrgSummary, Series } from "../../utils/types";
 import EventPoster from "../event/EventPoster";
@@ -71,7 +71,7 @@ function Span({ org, upcoming, isNext, isLarge }: SpanProps) {
     const rhythm = rhythmOf(series);
     const about = (
       <p className="line-clamp-2 text-faint">
-        {[rhythm && capital(rhythm), whereText(session)].filter(Boolean).join(", ")}
+        {[rhythm && capital(rhythm), whereShort(session)].filter(Boolean).join(", ")}
       </p>
     );
     // The calendar leaves out tutoring for a course the person does not follow.

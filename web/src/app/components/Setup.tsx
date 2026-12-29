@@ -109,7 +109,7 @@ function ClubRow({ club: { id, name, logo, about, next } }: { club: ClubListing 
       end={<FollowButton orgId={id} name={name} />}
     >
       {about && <span className="line-clamp-2">{about}</span>}
-      {next && <span className="block truncate text-faint">{nextOf(next).text}</span>}
+      {next && <span className="block text-faint">{nextOf(next).text}</span>}
     </Row>
   );
 }

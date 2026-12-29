@@ -32,7 +32,7 @@ it("lists the times of campus, and says so", async () => {
   const next = { ...meeting, start_datetime: "2027-02-03T18:00:00Z" };
   vi.spyOn(api, "get").mockResolvedValue({ data: [{ ...club, next }] });
   render(<ClubsPage />, { wrapper: Providers });
-  expect(await screen.findByText(/^Today, 1 PM, /)).toBeInTheDocument();
+  expect(await screen.findByText("Today, 1 PM")).toBeInTheDocument();
   expect(screen.getByText("Pittsburgh time")).toBeInTheDocument();
 });
 

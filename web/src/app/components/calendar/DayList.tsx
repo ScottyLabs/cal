@@ -11,7 +11,7 @@ import { keyOf, saidYes, type Session } from "../../utils/session";
 import OpenLink from "../OpenLink";
 import Row from "../ui/Row";
 import { agendaOf, type Entry } from "./agenda";
-import DayRow, { timeOf } from "./DayRow";
+import DayRow, { isSameHours, timeOf } from "./DayRow";
 import { DAY, fitting, type Free, wholly } from "./free";
 import { fullName } from "./names";
 import { useZone } from "./useZone";
@@ -113,7 +113,7 @@ export default function DayList({ day, sessions, isOwn = false }: Props) {
         <DayRow
           sessions={entry.sessions}
           time={timeOf(entry.sessions[0]!, day)}
-          isSameTime={before?.start === entry.start}
+          isSameTime={before?.kind === "session" && isSameHours(entry.sessions, before.sessions)}
           overlap={entry.overlap}
         />
       </Fragment>

@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import Place from "../app/components/Place";
-import { placeOf, placeText, whereOf, whereText } from "../app/utils/places";
+import { placeOf, placeText, whereOf, whereShort, whereText } from "../app/utils/places";
 
 const MAPS = "https://cmumaps.com/";
 
@@ -154,6 +154,22 @@ describe("Place", () => {
     // What the source says wins.
     expect(whereText({ ...session, location: "DH 1212" })).toBe("DH 1212");
   });
+});
+
+// Places of real events.
+it.each([
+  ["Wean Hall, 8330", "WEH 8330"],
+  ["WEH 5202 (Windows Computer Lab)", "WEH 5202"],
+  ["Traffic21 Classroom, Gates Hillman 6501", "GHC 6501"],
+  ["Tepper Quad, Room 2111", "TEP 2111"],
+  ["Mellon Institute (MCS), 348 Conference Room", "MI 348 Conference Room"],
+  ["Jared L. Cohon University Center: Wiegand Gymnasium", "Wiegand Gymnasium, CUC"],
+  ["Hunt Library", "Hunt Library"],
+  ["College of Fine Arts", "College of Fine Arts"],
+  ["Swimming and Diving Pool", "Swimming and Diving Pool"],
+  ["See TartanConnect", ""],
+])("is short in a list: %s", (location, short) => {
+  expect(whereShort({ location })).toBe(short);
 });
 
 it("looks for the room of a class on its campus", () => {

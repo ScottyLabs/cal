@@ -1,11 +1,11 @@
 import { courseNumber, helpName } from "@components/calendar/names";
 import { lastDayOf } from "@components/event/times";
-import WhereLine from "@components/event/WhereLine";
+import WhoAndWhere from "@components/event/WhoAndWhere";
 import { ClubLogo, CourseNumber } from "@components/host/HostMark";
-import Line from "@components/ui/Line";
 import Row from "@components/ui/Row";
 import { formatBlockHours } from "../utils/calendarUtils";
 import { openOf } from "../utils/open";
+import { whereShort } from "../utils/places";
 import {
   belongsTo,
   endOf,
@@ -30,10 +30,6 @@ export function Said({ session: { going, waiting } }: { session: Session }) {
   );
 }
 
-/** How often it is, for what comes again. */
-export const again = ({ repeats }: Session) =>
-  repeats ? (repeats === "weekly" ? "every week" : "more dates") : undefined;
-
 export const Overlaps = ({ session }: { session: Session }) => (
   <span className="block text-now">Overlaps {nameOf(session)}</span>
 );
@@ -54,9 +50,13 @@ export function HelpRow({ session, more }: Help) {
       }
     >
       <Said session={session} />
-      {helpName([session])}, {formatBlockHours(startOf(session), endOf(session))}
-      {more > 0 && `, ${more} more`}
-      <WhereLine session={session} />
+      {[
+        helpName([session]),
+        formatBlockHours(startOf(session), endOf(session)),
+        more > 0 ? `${more} more` : whereShort(session),
+      ]
+        .filter(Boolean)
+        .join(", ")}
     </Row>
   );
 }
@@ -65,7 +65,7 @@ export function HelpRow({ session, more }: Help) {
 export function EventRow({ session, overlap }: Listed) {
   const { title, host_id, host, logo } = session;
   const lastDay = lastDayOf(session);
-  let hours = lastDay ? `until ${lastDay}` : "all day";
+  let hours = lastDay ? `Until ${lastDay}` : "All day";
   if (hasHours(session)) hours = formatBlockHours(startOf(session), endOf(session));
   return (
     <Row
@@ -74,11 +74,10 @@ export function EventRow({ session, overlap }: Listed) {
       mark={<ClubLogo id={host_id} name={host} logo={logo} size={30} />}
       title={<span className="line-clamp-2">{title}</span>}
     >
-      <Line end={hours}>
+      <WhoAndWhere session={session}>
         <Said session={session} />
-        {hostNames(session)}
-      </Line>
-      <WhereLine session={session} otherwise={again(session)} />
+        {hours}, {hostNames(session)}
+      </WhoAndWhere>
       {overlap && <Overlaps session={overlap} />}
     </Row>
   );

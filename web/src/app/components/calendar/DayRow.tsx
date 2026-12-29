@@ -1,10 +1,9 @@
 import { formatStart } from "../../utils/calendarUtils";
 import { openOf } from "../../utils/open";
-import { whereText } from "../../utils/places";
+import { whereShort } from "../../utils/places";
 import { belongsTo, hasHours, hostNames, type Session, startOf } from "../../utils/session";
-import WhereLine from "../event/WhereLine";
+import WhoAndWhere from "../event/WhoAndWhere";
 import { ClubLogo, CourseNumber } from "../host/HostMark";
-import Line from "../ui/Line";
 import { courseNumber, fullName, helpName, hoursOf } from "./names";
 import SessionRow from "./SessionRow";
 import { useSectionName } from "./useSectionName";
@@ -13,7 +12,7 @@ type Props = {
   /** Several office hours that overlap are one row, which opens the course. */
   sessions: Session[];
   time: string;
-  /** The row above starts at the same time, which is then only said to a screen reader. */
+  /** The row above has the same hours, which are then only said to a screen reader. */
   isSameTime?: boolean;
   /** What the person goes to at that time. */
   overlap?: Session;
@@ -30,8 +29,19 @@ export default function DayRow({ sessions, time, isSameTime, overlap }: Props) {
   let about = kind === "class" ? sectionName(session) : hostNames(session);
   if (kind === "help") about = helpName(sessions);
   const { start, end } = hoursOf(sessions);
-  const until = hasHours(session) && end > start ? `until ${formatStart(end)}` : undefined;
-  const places = new Set(sessions.map(whereText));
+  const until = hasHours(session) && end > start && formatStart(end);
+  const hours = (
+    <>
+      <span className="text-muted">{time}</span>
+      {until && (
+        <>
+          <span className="sr-only"> to </span>
+          <span className="block">{until}</span>
+        </>
+      )}
+    </>
+  );
+  const places = new Set(sessions.map(whereShort));
   const place = places.size === 1 ? [...places][0]! : "";
 
   let title;
@@ -47,7 +57,7 @@ export default function DayRow({ sessions, time, isSameTime, overlap }: Props) {
   return (
     <SessionRow
       sessions={sessions}
-      when={isSameTime ? <span className="sr-only">{time}</span> : time}
+      when={isSameTime ? <span className="sr-only">{hours}</span> : hours}
       mark={
         kind === "event" && !going && <ClubLogo id={host_id} name={host} logo={logo} size={30} />
       }
@@ -58,10 +68,18 @@ export default function DayRow({ sessions, time, isSameTime, overlap }: Props) {
       isOnDay
       canGo={sessions.length === 1 && (kind === "help" || kind === "event")}
     >
-      <Line end={until}>{about.charAt(0).toUpperCase() + about.slice(1)}</Line>
-      <WhereLine session={session} place={place} />
+      <WhoAndWhere session={session} place={place}>
+        {about.charAt(0).toUpperCase() + about.slice(1)}
+      </WhoAndWhere>
     </SessionRow>
   );
+}
+
+/** Whether both rows would say the same time. */
+export function isSameHours(some: Session[], others: Session[] = []) {
+  if (others.length === 0) return false;
+  const [a, b] = [hoursOf(some), hoursOf(others)];
+  return a.start.getTime() === b.start.getTime() && a.end.getTime() === b.end.getTime();
 }
 
 export const timeOf = (session: Session, day: Date) =>

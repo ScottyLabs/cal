@@ -188,7 +188,7 @@ it("says once what goes on for weeks, and until when", async () => {
 
   expect(list()).toEqual([
     ["Today, February 2", "Lunch, Tue, Feb 2, 12 - 1 PM, KGB"],
-    ["Happening now", "Merch saleKGB, until Wed, Mar 31"],
+    ["Happening now", "Merch saleUntil Wed, Mar 31, KGB"],
     ["Friday, February 5", "Hackathon, Fri, Feb 5, KGBUntil Sun, Feb 7"],
     ["Monday, February 8", "No classes, Mon, Feb 8, KGB"],
     ["Friday, March 5", "Late show, Fri, Mar 5, 11 PM - 2 AM, KGB"],
@@ -205,13 +205,13 @@ it("has a poster for a weekly meeting this week, and then only a line", async ()
   expect(list().map(([, text]) => text)).toEqual([
     "Practice, Tue, Feb 2, 7 - 8 PM, KGB",
     "Practice, Fri, Feb 5, 7 - 8 PM, KGB",
-    "PracticeKGB, 7 - 8 PM",
-    "PracticeKGB, 7 - 8 PM",
-    "PracticeKGB, 7 - 8 PM",
+    "Practice7 - 8 PM, KGB",
+    "Practice7 - 8 PM, KGB",
+    "Practice7 - 8 PM, KGB",
   ]);
 });
 
-it("says under a poster where it is, and of how many go or how often it is only the first", async () => {
+it("says under a poster who holds it and where, and how many go only when that says something", async () => {
   const start = at("2027-02-02", "18:00");
   const place = { location: "DH 1212" };
   const events = [
@@ -220,7 +220,7 @@ it("says under a poster where it is, and of how many go or how often it is only 
     session("Film", start, 1, { ...place, guest_list: true }),
     session("Forum", start, 1, place),
     session("Gala", at("2027-02-02", "17:00"), 1, { ...place, guest_list: true, going: true }),
-    session("Hike", start, 1, { repeats: "weekly" }),
+    session("Hike", start),
   ];
   campus = events;
   const key = (n: number) => `${events[n]!.event_id}/2027-02-02`;
@@ -229,6 +229,7 @@ it("says under a poster where it is, and of how many go or how often it is only 
     [key(2)]: { left: 1 },
     [key(3)]: { left: 0 },
     [key(4)]: { left: 0 },
+    [key(5)]: { going: 12 },
   });
   open();
   await screen.findByRole("link", { name: /34 going/ });
@@ -242,25 +243,8 @@ it("says under a poster where it is, and of how many go or how often it is only 
     "DH 1212, 34 going",
     "DH 1212, 1 spot left",
     "DH 1212, full",
-    "Every week",
+    ", 12 going",
   ]);
-});
-
-it("makes no new line for how many go when that comes after the list", async () => {
-  const events = [
-    session("Chess", at("2027-02-02", "18:00")),
-    session("Dance", at("2027-02-02", "18:00"), 1, { location: "DH 1212" }),
-  ];
-  campus = events;
-  let come: (found: Crowds) => void = () => undefined;
-  crowds = new Promise((resolve) => (come = resolve));
-  open();
-  await screen.findByRole("link", { name: /Dance/ });
-  await act(async () =>
-    come(Object.fromEntries(events.map((one) => [`${one.event_id}/${one.day}`, { going: 34 }]))),
-  );
-  expect(await screen.findByRole("link", { name: /Dance/ })).toHaveTextContent("DH 1212, 34 going");
-  expect(screen.getByRole("link", { name: /Chess/ })).not.toHaveTextContent("going");
 });
 
 it("has the office hours of the person's courses above the posters, one line for each course", async () => {
@@ -467,7 +451,7 @@ it("has the day at the top of the list beside it: what the person goes to, and h
   expect(day.getByRole("heading", { name: "Your Wednesday" })).toBeInTheDocument();
   expect(rows()).toEqual([
     "8 AMFree until 12 PM1 event fits",
-    expect.stringMatching(/^12 PM.*until 1 PM/),
+    "12 PM to 1 PM15-122Section A",
     "1 PMFree for the rest of the day1 event fits",
   ]);
 });

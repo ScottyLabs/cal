@@ -428,9 +428,7 @@ it("suggests clubs with what is next, and keeps their order when one is followed
   press("Next");
   await heading("Follow clubs");
   const follow = await screen.findByRole("button", { name: "Follow Origami Club" });
-  expect(follow.closest("li")).toHaveTextContent(
-    "Origami ClubWe fold paper.Wednesdays, 5 PM, from Jan 20",
-  );
+  expect(follow.closest("li")).toHaveTextContent("Origami ClubWe fold paper.Wednesdays, 5 PM");
   const before = suggested();
   expect(before).toHaveLength(10);
 
