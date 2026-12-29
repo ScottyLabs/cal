@@ -114,6 +114,24 @@ def test_what_is_on_now_is_next_but_not_what_began_days_ago(directory, club, hol
     assert directory()[0]["next"]["title"] == "Tournament"
 
 
+@pytest.mark.parametrize(("minutes", "is_on"), [(50, True), (70, False)])
+def test_what_does_not_say_when_it_ends_is_on_for_an_hour(
+    client, summary, club, event_factory, occurrence_factory, db, minutes, is_on
+):
+    chess = club()
+    start = datetime.now(DEFAULT_TZ) - timedelta(minutes=minutes)
+    game = event_factory(org=chess, title="Open board", start_datetime=start)
+    occurrence_factory(game.id, start, timedelta(0))
+    db.commit()
+
+    assert bool(summary(chess)["upcoming"]) is is_on
+    assert bool(client.get("/api/events/next").get_json()) is is_on
+    page = client.get(f"/api/events/{game.id}/page").get_json()
+    assert bool(page["next_dates"]) is is_on
+    # To show, there is no end.
+    assert page["date"]["end"] == page["date"]["start"]
+
+
 def test_the_number_of_queries_does_not_grow_with_the_clubs(
     directory, club, hold, session_factory
 ):

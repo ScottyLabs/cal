@@ -1,5 +1,5 @@
 import { dayKey, minutesOn } from "../../utils/days";
-import { endOf, isFollowed, overlapOf, saidYes, type Session, startOf } from "../../utils/session";
+import { overAt, isFollowed, overlapOf, saidYes, type Session, startOf } from "../../utils/session";
 import { type Walk, type Walks, walkTo } from "../../utils/walk";
 import { type Free, freeOn } from "./free";
 import { allDayOn, during, foldHelp, isOpenHelp, type Item } from "./placement";
@@ -27,7 +27,7 @@ export function agendaOf(sessions: Session[], day: Date, { now, followed, walks 
     ["event", "own"].includes(session.kind) ||
     (session.kind === "help" && isFollowed(session, followed));
   const there = during(sessions, day).filter(
-    (session) => isHere(session) && (!isToday || endOf(session) > now),
+    (session) => isHere(session) && (!isToday || overAt(session) > now),
   );
   const going = there.filter((session) => session.going);
   const farOf = (session: Session) => {
@@ -44,7 +44,7 @@ export function agendaOf(sessions: Session[], day: Date, { now, followed, walks 
         kind: "session",
         sessions: [session],
         start: Math.max(0, minutesOn(day, startOf(session))),
-        end: minutesOn(day, endOf(session)),
+        end: minutesOn(day, overAt(session)),
         overlap: session.kind === "own" ? undefined : overlapOf(session, sessions),
         far: farOf(session),
       })),

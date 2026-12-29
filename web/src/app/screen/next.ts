@@ -5,6 +5,7 @@ import { onCampus } from "../utils/clock";
 import { formatLength, formatStart } from "../utils/calendarUtils";
 import { addDays, dayKey } from "../utils/days";
 import { placeOf } from "../utils/places";
+import { overAt } from "../utils/session";
 
 const ROWS = 7;
 /** Some courses have help all day. It gets this many rows, and more only when little else is on. */
@@ -27,7 +28,7 @@ export type Row = {
 const SOON = 120;
 
 function whenOf(start: Date, end: Date, now: Date) {
-  if (start <= now) return `until ${formatStart(end)}`;
+  if (start <= now) return end > start ? `until ${formatStart(end)}` : "";
   const minutes = Math.ceil((start.getTime() - now.getTime()) / 60_000);
   if (minutes <= SOON) return `in ${formatLength(minutes)}`;
   // The large number beside it has no room for AM and PM.
@@ -61,7 +62,7 @@ export function nextRows(events: NextEvent[], now: Date): Row[] {
   const open = events.filter((event) => {
     const key = event.is_help ? courseNumber(event) : `${event.host}/${event.title}`;
     const isOnline = placeOf(event.location).kind === "online";
-    if (isOnline || onCampus(event.end) <= now || known.has(key)) return false;
+    if (isOnline || overAt(event) <= now || known.has(key)) return false;
     known.add(key);
     return true;
   });

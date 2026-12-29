@@ -114,7 +114,7 @@ def not_over(db, *columns):
         .join(Event, EventOccurrence.event_id == Event.id)
         .join(Organization, Event.org_id == Organization.id)
     ).filter(
-        EventOccurrence.end_datetime > datetime.now(timezone.utc),
+        EventOccurrence.over_at > datetime.now(timezone.utc),
         ~Event.is_class,
         Event.is_switched_on,
         listed_for(),

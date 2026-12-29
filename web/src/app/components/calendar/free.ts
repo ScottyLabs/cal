@@ -2,7 +2,7 @@ import { minutesOn, timeOn } from "../../utils/days";
 import { groupBy } from "../../utils/helpers";
 import {
   isFollowed,
-  endOf,
+  overAt,
   hasHours,
   isLecture,
   overlapOf,
@@ -28,7 +28,7 @@ export function freeOn(sessions: Session[], day: Date, now: Date): Free[] {
     .filter((session) => session.going && hasHours(session))
     .map((session) => ({
       start: minutesOn(day, startOf(session)),
-      end: minutesOn(day, endOf(session)),
+      end: minutesOn(day, overAt(session)),
     }))
     .sort((a, b) => a.start - b.start);
 
@@ -61,7 +61,7 @@ export function fitting(sessions: Session[], day: Date, free: Free, followed: Se
   const enough = SHORTEST * 60_000;
   const found = sessions.filter((session) => {
     if (session.going || !hasHours(session)) return false;
-    const [start, end] = [startOf(session).getTime(), endOf(session).getTime()];
+    const [start, end] = [startOf(session).getTime(), overAt(session).getTime()];
     const isLong = Math.min(end, to) - Math.max(start, from) >= enough;
     if (session.kind === "event") {
       const isClear = !overlapOf(session, sessions);

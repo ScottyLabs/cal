@@ -6,7 +6,7 @@ import { isKind, type Kind, KIND_NAMES } from "../utils/kinds";
 import {
   belongsTo,
   isFollowed,
-  endOf,
+  overAt,
   hasHours,
   keyOf,
   overlapOf,
@@ -106,7 +106,7 @@ export function toDays(sessions: Session[], { from, shown, ...wanted }: Options)
   const isFirst = dayKey(from) === today;
   const seen = new Set(shown);
   const toCome = listed(sessions, wanted).filter(
-    ({ session }) => endOf(session) > now && (isFirst || startOf(session) >= from),
+    ({ session }) => overAt(session) > now && (isFirst || startOf(session) >= from),
   );
 
   const isGoingOn = ({ session }: Listed) =>

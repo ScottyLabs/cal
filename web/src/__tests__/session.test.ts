@@ -96,6 +96,13 @@ test("office hours that someone goes to are no clash, and hide none", () => {
   expect(overlapOf(session(2, 18, 19, { host_id: 4 }), [help, lecture])).toBeUndefined();
 });
 
+test("something without an end is in the way for an hour", () => {
+  const opera = session(5, 19, 19);
+  const during = [19, 19.5].map((from) => session(5, from, 21, { ...going, host_id: 3 }));
+  for (const other of during) expect(overlapOf(opera, [other])).toBe(other);
+  expect(overlapOf(opera, [session(5, 20, 21, { ...going, host_id: 3 })])).toBeUndefined();
+});
+
 test("another section does not overlap the one it would replace", () => {
   const mine = section("B", 5, 10, going);
   const other = section("C", 5, 10);

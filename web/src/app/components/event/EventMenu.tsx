@@ -8,7 +8,7 @@ import { useIsMobile } from "../../hooks/useIsMobile";
 import { campusNow } from "../../utils/clock";
 import { linkIdOf, openOf, pathOf, toParam } from "../../utils/open";
 import { shortName } from "../../utils/api/organizations";
-import { endOf, startOf, titleOf } from "../../utils/session";
+import { overAt, startOf, titleOf } from "../../utils/session";
 import FeedbackModal from "../FeedbackModal";
 import { buttonClass } from "../ui/Button";
 import Icon from "../ui/Icon";
@@ -55,7 +55,7 @@ export default function EventMenu({ event, size, isCopyMain, withEdit }: Props) 
   };
 
   // Those who run a club choose which of its events are in their own week.
-  const canChoose = isHosting && !!page && !isOwn && endOf(session) > campusNow();
+  const canChoose = isHosting && !!page && !isOwn && overAt(session) > campusNow();
   const { going, every, repeats } = session;
   const canReport = isSignedIn && !!page && !isHosting;
   if (isPage && !isSignedIn && isCopyMain && !canPrint) return null;

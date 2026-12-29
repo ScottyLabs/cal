@@ -159,7 +159,7 @@ def get_host_requests():
         .where(
             ~EventHost.agreed,
             or_(mine, nobody) if is_site_admin() else mine,
-            EventOccurrence.end_datetime > datetime.now(timezone.utc),
+            EventOccurrence.over_at > datetime.now(timezone.utc),
         )
         .distinct(EventOccurrence.event_id)
         .order_by(EventOccurrence.event_id, EventOccurrence.start_datetime)

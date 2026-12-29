@@ -23,6 +23,7 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
     and_,
+    case,
     exists,
     func,
     literal_column,
@@ -41,6 +42,28 @@ from sqlalchemy.orm import (
 
 from app.models.enums import FrequencyType, RecurrenceType
 from app.services.db import Base
+
+# What does not say when it ends is on for so long.
+AN_HOUR = datetime.timedelta(hours=1)
+
+
+class Timed:
+    """What has a start and an end. Without a known end that is the start."""
+
+    start_datetime: Mapped[datetime.datetime]
+    end_datetime: Mapped[datetime.datetime]
+
+    @hybrid_property
+    def over_at(self) -> datetime.datetime:
+        """To ask whether it is over. To show, there is only `end_datetime`."""
+        start, end = self.start_datetime, self.end_datetime
+        return end if end > start else start + AN_HOUR
+
+    @over_at.inplace.expression
+    @classmethod
+    def _over_at(cls) -> ColumnElement[datetime.datetime]:
+        start, end = cls.start_datetime, cls.end_datetime
+        return case((end > start, end), else_=start + AN_HOUR)
 
 
 class AgentRun(Base):
@@ -514,7 +537,7 @@ class SyncedEvent(Base):
     user: Mapped["User"] = relationship("User", back_populates="synced_events")
 
 
-class Event(Base):
+class Event(Timed, Base):
     __tablename__ = "events"
     __table_args__ = (
         ForeignKeyConstraint(
@@ -762,7 +785,7 @@ class ScheduleOrg(Base):
     )
 
 
-class EventOccurrence(Base):
+class EventOccurrence(Timed, Base):
     __tablename__ = "event_occurrences"
     __table_args__ = (
         ForeignKeyConstraint(
@@ -1264,7 +1287,7 @@ class Logo(Base):
     jpeg: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
 
 
-class Cancellation(Base):
+class Cancellation(Timed, Base):
     """A date that someone wanted to go to, and that was canceled since. They still see that it does not happen."""
 
     __tablename__ = "cancellations"

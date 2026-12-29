@@ -91,7 +91,7 @@ def remember_canceled(
         )
         .where(
             EventOccurrence.event_id.in_(ids),
-            EventOccurrence.end_datetime > now,
+            EventOccurrence.over_at > now,
             # People go to a class by their section.
             ~Event.is_class,
         )

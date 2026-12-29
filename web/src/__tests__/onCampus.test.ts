@@ -80,10 +80,10 @@ describe("what is on", () => {
     expect(titles(allDayOn(events, DAY))).toEqual(["Sale", "No classes"]);
   });
 
-  it("shows an event that does not say when it ends for half an hour", () => {
+  it("shows an event that does not say when it ends for an hour", () => {
     const [concert] = placedOn([event("Concert", `${DAY} 19:00`, 0)], DAY);
-    expect(isOn(19 * HOUR + 20)(concert!)).toBe(true);
-    expect(isOn(19 * HOUR + 30)(concert!)).toBe(false);
+    expect(isOn(19 * HOUR + 50)(concert!)).toBe(true);
+    expect(isOn(20 * HOUR)(concert!)).toBe(false);
   });
 
   it("never guesses a building", () => {

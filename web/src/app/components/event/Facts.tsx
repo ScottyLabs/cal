@@ -4,7 +4,7 @@ import { campusNow } from "../../utils/clock";
 import type { EventPage } from "../../utils/types";
 import { hasPage } from "../../utils/event";
 import { whereOf } from "../../utils/places";
-import { endOf, hasHours, saidYes, type Session } from "../../utils/session";
+import { overAt, hasHours, saidYes, type Session } from "../../utils/session";
 import Place from "../Place";
 import { isOnMap } from "../place/PlaceMap";
 import Fact from "../ui/Fact";
@@ -53,7 +53,7 @@ export default function Facts(props: Props) {
   const withTime = !isPage || !!session.picture;
   const moved = movedFrom(session);
   const isWeekly = session.repeats === "weekly";
-  const isOver = endOf(session) < campusNow();
+  const isOver = overAt(session) < campusNow();
   const place = whereOf(session);
   const whenFree = useWhenFree();
   const { loading: isStarting } = useSchedule();

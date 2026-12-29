@@ -29,7 +29,7 @@ def group_series(
 
     upcoming, past = [], []
     for dates in series.values():
-        coming = [row for row in dates if row.end_datetime >= now]
+        coming = [row for row in dates if row.over_at >= now]
         if coming:
             upcoming.append(
                 _to_dict(coming[0], repeats, len(coming) - 1, usual_days(dates, now))
@@ -67,7 +67,7 @@ def _next_on(day: str, dates: list[EventOccurrence], now: datetime) -> dict:
     """The link of the next one on this weekday, which usual_days() says there is."""
     for row in dates:
         on = day_of(row.start_datetime, row.event.event_timezone)
-        if row.end_datetime >= now and DAYS[on.isoweekday() % 7] == day:
+        if row.over_at >= now and DAYS[on.isoweekday() % 7] == day:
             return {
                 "event_id": row.event_id,
                 "key": row.event.key,

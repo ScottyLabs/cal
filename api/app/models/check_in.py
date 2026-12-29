@@ -22,7 +22,7 @@ GOOD = {"code": (10, 3), "scanned": (60, 10)}
 def is_open(shown: EventOccurrence) -> bool:
     """Whether people can be checked in now."""
     now = datetime.now(timezone.utc)
-    return shown.start_datetime - AROUND <= now <= shown.end_datetime + AROUND
+    return shown.start_datetime - AROUND <= now <= shown.over_at + AROUND
 
 
 def _day(shown: EventOccurrence):

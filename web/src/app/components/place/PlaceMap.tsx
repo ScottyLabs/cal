@@ -3,7 +3,7 @@ import { useWalks } from "../../hooks/useWalks";
 import { MAP } from "../../utils/campusMap";
 import { campusNow } from "../../utils/clock";
 import { type Place, whereOf } from "../../utils/places";
-import { belongsTo, endOf, nameOf, type Session } from "../../utils/session";
+import { belongsTo, overAt, nameOf, type Session } from "../../utils/session";
 import { walkFrom, walkTo } from "../../utils/walk";
 import { Skeleton } from "../ui/States";
 import CampusMap from "./CampusMap";
@@ -22,7 +22,7 @@ type Props = {
 /** Where on campus an event is, and the walk from what the person goes to before it. */
 export default function PlaceMap({ session, sessions = NONE, isPage }: Props) {
   const place = whereOf(session);
-  const isOver = endOf(session) < campusNow();
+  const isOver = overAt(session) < campusNow();
   const walks = useWalks(!isOver && sessions.some(({ going }) => going));
   const color = useHostColor()(belongsTo(session));
   const building = place.building;

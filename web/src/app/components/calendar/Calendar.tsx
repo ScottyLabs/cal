@@ -15,7 +15,15 @@ import { campusNow } from "../../utils/clock";
 import { addDays, dayKey, daysFrom, fromKey, monthStart, startOfWeek } from "../../utils/days";
 import { useIsFilling, useSetup } from "../../utils/setup";
 import { onMainCampus } from "../../utils/sections";
-import { endOf, isHeldBy, isVisible, keyOf, type Session, startOf } from "../../utils/session";
+import {
+  endOf,
+  overAt,
+  isHeldBy,
+  isVisible,
+  keyOf,
+  type Session,
+  startOf,
+} from "../../utils/session";
 import { CALENDAR_VIEW } from "../frame/places";
 import { LoadError } from "../ui/States";
 import { DatesOfDay } from "./AcademicDates";
@@ -138,7 +146,7 @@ export default function Calendar() {
   const others = sessions.filter((session) => session.kind === "event" && isShown(session));
   const now = campusNow();
   const isNow = daysShown.some((day) => dayKey(day) === dayKey(now));
-  const toCome = isNow ? others.filter((session) => endOf(session) > now).length : 0;
+  const toCome = isNow ? others.filter((session) => overAt(session) > now).length : 0;
   const nextClass = useNextClass(daysShown.at(-1)!);
 
   const step = (by: View) => (way: 1 | -1) => {

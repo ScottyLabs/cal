@@ -34,8 +34,6 @@ from app.utils.date import DEFAULT_TZ
 
 MOST = 3
 TWO_WEEKS = timedelta(days=14)
-# What says no end is on for at least so long.
-SHORTEST = timedelta(hours=1)
 LONGEST = timedelta(hours=8)
 # Longer titles do not fit on a poster.
 LONGEST_TITLE = 70
@@ -209,14 +207,8 @@ def _host_ids(event: Event) -> set[int]:
     return {host.id for host in hosts_of(event)}
 
 
-def _hours(date: EventOccurrence) -> tuple[datetime, datetime]:
-    start = date.start_datetime
-    return start, max(date.end_datetime, start + SHORTEST)
-
-
 def _overlap(one: EventOccurrence, other: EventOccurrence) -> bool:
-    (start, end), (from_, to) = _hours(one), _hours(other)
-    return start < to and from_ < end
+    return one.start_datetime < other.over_at and other.start_datetime < one.over_at
 
 
 class _Ties:
@@ -255,12 +247,12 @@ class _Ties:
         self.been = {
             host.id
             for date, host in chosen
-            if date.end_datetime < now
-            and date.end_datetime > since.get(date.event_id, date.start_datetime)
+            if date.over_at < now
+            and date.over_at > since.get(date.event_id, date.start_datetime)
         }
 
         # They have something from these already.
-        self.coming = {host.id for date, host in chosen if date.end_datetime >= now}
+        self.coming = {host.id for date, host in chosen if date.over_at >= now}
 
         # {interest: what it is known from}
         self.likes: dict[str, str] = {}

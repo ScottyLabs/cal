@@ -1,6 +1,8 @@
 import { formatStart } from "../../utils/calendarUtils";
 import {
   endOf,
+  hasEnd,
+  overAt,
   hasHours,
   sameThing,
   type Session,
@@ -20,7 +22,7 @@ export function fitOf(session: Session, sessions: Session[], knowsWhenFree: bool
   // The button says it.
   if (session.going || !knowsWhenFree) return undefined;
 
-  const [start, end] = [startOf(session), endOf(session)];
+  const [start, end] = [startOf(session), overAt(session)];
   const others = sessions
     .filter(
       (other) =>
@@ -32,9 +34,9 @@ export function fitOf(session: Session, sessions: Session[], knowsWhenFree: bool
     )
     .sort((a, b) => startOf(a).getTime() - startOf(b).getTime());
   // Help is open for longer than anyone stays.
-  if (others.some((other) => startOf(other) < end && endOf(other) > start)) return undefined;
-  const before = others.findLast((other) => endOf(other) <= start);
-  if (before && start.getTime() - endOf(before).getTime() <= NEAR) {
+  if (others.some((other) => startOf(other) < end && overAt(other) > start)) return undefined;
+  const before = others.findLast((other) => overAt(other) <= start);
+  if (before && hasEnd(before) && start.getTime() - endOf(before).getTime() <= NEAR) {
     return { text: `You're free. ${titleOf(before)} ends at ${formatStart(endOf(before))}.` };
   }
   const after = others.find((other) => startOf(other) >= end);

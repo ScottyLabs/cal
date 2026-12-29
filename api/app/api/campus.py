@@ -102,6 +102,7 @@ def campus_week():
             EventOccurrence.title,
             EventOccurrence.start_datetime,
             EventOccurrence.end_datetime,
+            EventOccurrence.over_at.label("over_at"),
             EventOccurrence.is_all_day,
             EventOccurrence.location,
             Event.event_timezone,
@@ -123,7 +124,7 @@ def campus_week():
             one_is("CLUB", "GROUP"),
             Event.is_switched_on,
             listed_for(),
-            EventOccurrence.end_datetime > now,
+            EventOccurrence.over_at > now,
             EventOccurrence.start_datetime >= midnight,
             EventOccurrence.start_datetime < midnight + timedelta(weeks=WEEKS_AHEAD),
         )
@@ -163,7 +164,7 @@ def campus_week():
             ],
         }
     )
-    return answer, _over(o.end_datetime for o in shown)
+    return answer, _over(o.over_at for o in shown)
 
 
 @campus_bp.get("/events/next")
@@ -178,6 +179,7 @@ def next_events():
             EventOccurrence.title,
             EventOccurrence.start_datetime,
             EventOccurrence.end_datetime,
+            EventOccurrence.over_at.label("over_at"),
             EventOccurrence.location,
             Organization.name.label("org"),
             Organization.type.label("org_type"),
@@ -194,7 +196,7 @@ def next_events():
             Event.is_switched_on,
             listed_for(),
             ~EventOccurrence.is_all_day,
-            EventOccurrence.end_datetime > now,
+            EventOccurrence.over_at > now,
             # What has been on for days is not worth walking to now.
             EventOccurrence.start_datetime > now - timedelta(hours=12),
             EventOccurrence.start_datetime < now + timedelta(days=7),
@@ -217,7 +219,7 @@ def next_events():
             for o in occurrences
         ]
     )
-    return answer, _over(o.end_datetime for o in occurrences)
+    return answer, _over(o.over_at for o in occurrences)
 
 
 @campus_bp.get("/academic-dates")
@@ -288,7 +290,7 @@ def clubs():
             listed_for(),
             # On now counts, but not something that has been going on for weeks.
             EventOccurrence.start_datetime >= today,
-            EventOccurrence.end_datetime >= now,
+            EventOccurrence.over_at >= now,
         )
         .options(
             # The descriptions are most of what these tables have.
@@ -337,7 +339,7 @@ def clubs():
         for club in _club_directory().get_json()
     ]
     answer = jsonify(sorted(found, key=order))
-    return answer, _over(date.end_datetime for _, date in rows)
+    return answer, _over(date.over_at for _, date in rows)
 
 
 def _week_of(meeting) -> tuple[str, int, int]:

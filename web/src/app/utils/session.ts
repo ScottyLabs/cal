@@ -88,6 +88,17 @@ export const keyOf = (session: Session) => `${session.event_id}/${session.start}
 export const startOf = (session: Pick<Session, "start">) => onCampus(session.start);
 export const endOf = (session: Pick<Session, "end">) => onCampus(session.end);
 
+const AN_HOUR = 3600_000;
+type Times = Pick<Session, "start" | "end">;
+
+/** Without a known end, that is the start. */
+export const hasEnd = ({ start, end }: Times) => Date.parse(end) > Date.parse(start);
+
+/** To ask whether it is over, or what is on at the same time. Without a known end it is on for an hour, as in the API. To show, there is only `endOf`. */
+export const overAt = (session: Times) => onCampus(over(session));
+const over = (session: Times) =>
+  hasEnd(session) ? Date.parse(session.end) : Date.parse(session.start) + AN_HOUR;
+
 /** All-day events and sales that run for weeks are not somewhere to be at a time. */
 export const hasHours = (session: Pick<Session, "start" | "end" | "all_day">) =>
   !session.all_day && Date.parse(session.end) - Date.parse(session.start) < DAY;
@@ -137,10 +148,7 @@ export function sameThing(a: Session, b: Session) {
 }
 
 const overlap = (a: Session, b: Session) =>
-  hasHours(a) &&
-  hasHours(b) &&
-  Date.parse(a.start) < Date.parse(b.end) &&
-  Date.parse(b.start) < Date.parse(a.end);
+  hasHours(a) && hasHours(b) && Date.parse(a.start) < over(b) && Date.parse(b.start) < over(a);
 
 /** Something else the person goes to at that time. Help is open for hours, to come and go. */
 export const overlapOf = (session: Session, sessions: Session[]) =>
@@ -181,7 +189,7 @@ export function otherTimes(session: Session, sessions: Session[], now = campusNo
       !other.going &&
       keyOf(other) !== keyOf(session) &&
       sameThing(session, other) &&
-      endOf(other) > now,
+      overAt(other) > now,
   );
   return groupBy(ownFirst(others), ({ start, end }) => `${start}/${end}`)
     .map((group) => ({ sessions: group, overlap: overlapOf(group[0]!, sessions) }))

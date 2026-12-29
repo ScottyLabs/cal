@@ -8,7 +8,7 @@ import { getOrgSummary } from "../../utils/api/organizations";
 import { campusNow } from "../../utils/clock";
 import { addDays, dayKey, fromKey, startOfWeek } from "../../utils/days";
 import { linkIdOf } from "../../utils/open";
-import { endOf, onSameDay, type Session } from "../../utils/session";
+import { overAt, onSameDay, type Session } from "../../utils/session";
 import type { EventPage, OrgSummary } from "../../utils/types";
 import { useScan } from "./useScan";
 
@@ -20,7 +20,7 @@ const loadPage = async (event: { id: number; key?: string }, day?: string) => {
     // Its other dates may still be on.
     const next = await fetchEventPage(event).catch(() => undefined);
     const date = next && "date" in next ? next.date : undefined;
-    return { ...page, next: date && endOf(date) > campusNow() ? date : undefined };
+    return { ...page, next: date && overAt(date) > campusNow() ? date : undefined };
   } catch (error) {
     if (day && statusOf(error) === 404) return fetchEventPage(event);
     throw error;

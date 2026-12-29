@@ -398,7 +398,7 @@ def _count_told(db, event: Event, shown: EventOccurrence) -> dict[str, int]:
     later: set[int] = set()
     on_date: set[int] = set()
     for date_ in event.event_occurrences:
-        if date_.end_datetime < now or date_.start_datetime < shown.start_datetime:
+        if date_.over_at < now or date_.start_datetime < shown.start_datetime:
             continue
         people = set(in_line(event.id, day_key(date_)))
         later |= people
@@ -657,7 +657,7 @@ def get_event_page(event_id: int):
         return jsonify({"class_of": event.org.name.split(" ")[0]})
     dates = all_dates(db, event)
     shown = find_date(event, day)
-    if not shown or (not day and shown.end_datetime < datetime.now(timezone.utc)):
+    if not shown or (not day and shown.over_at < datetime.now(timezone.utc)):
         series = family(db, event)
         ids = [each.id for each in series]
         if day and (canceled := find_canceled(db, ids, day, event.key)):

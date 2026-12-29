@@ -6,6 +6,7 @@ import { campusNow, onCampus } from "../../utils/clock";
 import { addDays, dayKey, startOfWeek } from "../../utils/days";
 import {
   endOf,
+  overAt,
   hasHours,
   keyOf,
   onSameDay,
@@ -34,7 +35,7 @@ export function OtherTimes({ session, sessions }: { session: Session; sessions: 
   const times = sessions
     .filter(
       (other) =>
-        keyOf(other) !== keyOf(session) && sameThing(session, other) && endOf(other) > campusNow(),
+        keyOf(other) !== keyOf(session) && sameThing(session, other) && overAt(other) > campusNow(),
     )
     .sort((a, b) => Date.parse(a.start) - Date.parse(b.start));
   if (times.length === 0) return null;

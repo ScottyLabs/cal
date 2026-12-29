@@ -1,6 +1,6 @@
 import type { FreeTimes } from "../../utils/api/organizations";
 import { addDays, minutesOn, timeOn } from "../../utils/days";
-import { endOf, hasHours, type Session, startOf } from "../../utils/session";
+import { overAt, hasHours, type Session, startOf } from "../../utils/session";
 
 const SLOT = 15;
 const STEP = 30;
@@ -29,7 +29,7 @@ export function bestTimes(times: FreeTimes, minutes: number, sessions: Session[]
     let found: (Suggestion & { score: number }) | undefined;
     for (let from = EARLIEST; from + minutes <= LATEST; from += STEP) {
       const [start, end] = [timeOn(day, from), timeOn(day, from + minutes)];
-      if (busy.some((session) => startOf(session) < end && endOf(session) > start)) continue;
+      if (busy.some((session) => startOf(session) < end && overAt(session) > start)) continue;
       const count = freeAt(times, start)!;
       const isFriday = day.getDay() === 5 && from > 17 * 60;
       const score =
