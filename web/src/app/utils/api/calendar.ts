@@ -20,6 +20,10 @@ export const fetchSessions = async (params: {
   course_id?: number;
 }) => (await apiGet<Session[]>("/calendar", { params })).flatMap(readable);
 
+/** The events that the person went to, the latest first. */
+export const fetchPast = async () =>
+  (await apiGet<Session[]>("/calendar/past")).flatMap(readable);
+
 /** What clubs and the university hold from `start` up to `end`, for someone who is not signed in. */
 export const fetchCampusSessions = async (params: { start: string; end: string }) =>
   (await apiGet<Session[]>("/calendar/campus", { params })).flatMap(readable);

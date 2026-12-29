@@ -141,8 +141,11 @@ function close<T>(list: Findable<T>[], words: string[]) {
 /** Hardly another word is one letter away from so long a one. */
 const LONG = 8;
 
+/** `isNamed`: by its name, and not only by its other texts. */
+type Found<T> = { item: T; isNamed: boolean };
+
 /** What matches in each of these lists, the best first. Where nothing does in any of them, what comes close, and for a long word also when it is only in the text of something. */
-export function searchAll<L extends Findable<unknown>[][]>(lists: [...L], term: string) {
+export function findAll<L extends Findable<unknown>[][]>(lists: [...L], term: string) {
   const words = toWords(term);
   // "15-1" is on the way to 15-122, and not 69-151.
   const typed = term.trim().split(/\s+/);
@@ -158,13 +161,19 @@ export function searchAll<L extends Findable<unknown>[][]>(lists: [...L], term: 
   const isNothing = ranked.every((found) => found.length === 0);
   const isLong = words.join("").length >= LONG;
   return ranked.map((best, i) => {
-    const found = best.map((one) => one.found);
+    const found = best.map(({ found: { item }, rank }) => ({ item, isNamed: rank < BESIDE }));
     const isBeside = isLong && best[0] && best[0].rank >= BESIDE;
-    if (!isNothing && !isBeside) return found.map(({ item }) => item);
-    const more = close(lists[i], words).filter((one) => !found.includes(one));
-    return [...found, ...more].map(({ item }) => item);
-  }) as { [K in keyof L]: L[K][number]["item"][] };
+    if (!isNothing && !isBeside) return found;
+    const more = close(lists[i], words).filter((one) => !best.some((other) => other.found === one));
+    return [...found, ...more.map(({ item }) => ({ item, isNamed: true }))];
+  }) as { [K in keyof L]: Found<L[K][number]["item"]>[] };
 }
+
+/** Only what it is. */
+export const searchAll = <L extends Findable<unknown>[][]>(lists: [...L], term: string) =>
+  findAll(lists, term).map((found) => found.map(({ item }) => item)) as {
+    [K in keyof L]: L[K][number]["item"][];
+  };
 
 /** The same in one list. */
 export const search = <T>(list: Findable<T>[], term: string) => searchAll([list], term)[0];

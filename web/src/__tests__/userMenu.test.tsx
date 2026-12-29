@@ -1,11 +1,11 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { MenuButton } from "@headlessui/react";
 import { ThemeProvider } from "next-themes";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import UserMenu from "../app/components/UserMenu";
+import { Account, AccountProvider } from "../app/components/frame/Account";
+import Providers from "../app/components/frame/Providers";
 import { api } from "../app/utils/api/api";
-import { ToastProvider } from "../context/ToastContext";
+import { useAuth } from "../context/AuthContext";
 
 // jsdom has none either, and next-themes asks it for the system theme.
 vi.stubGlobal("matchMedia", () => ({
@@ -24,21 +24,17 @@ beforeEach(() => {
 });
 
 function openMenu(hasEmail = false) {
+  useAuth().dbUser!.has_email = hasEmail;
   render(
     <ThemeProvider attribute="class" defaultTheme="system">
-      <ToastProvider>
-        <UserMenu
-          managed={[]}
-          hasEmail={hasEmail}
-          google={{ label: "Google Calendar", isConnected: true, open: vi.fn() }}
-          schedules={{ semesters: [], currentId: 1, choose: vi.fn(), subscribe: vi.fn() }}
-        >
-          <MenuButton>Account</MenuButton>
-        </UserMenu>
-      </ToastProvider>
+      <Providers>
+        <AccountProvider>
+          <Account />
+        </AccountProvider>
+      </Providers>
     </ThemeProvider>,
   );
-  fireEvent.click(screen.getByRole("button", { name: "Account" }));
+  fireEvent.click(screen.getByRole("button", { name: /^Account/ }));
 }
 
 async function openFeedback() {

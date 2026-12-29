@@ -8,6 +8,9 @@ import { api } from "../app/utils/api/api";
 import type { OpenPlan } from "../app/utils/api/plans";
 import * as schedules from "../app/utils/api/schedules";
 import type { SearchIndex } from "../app/utils/api/search";
+import type { Session } from "../app/utils/session";
+import { AccountProvider } from "../app/components/frame/Account";
+import { session } from "./hosts";
 import Providers from "../app/components/frame/Providers";
 
 // The formats of dates are made when their module loads.
@@ -36,11 +39,13 @@ const index = {
 /** What the API says of all there is to search in. */
 let answer: () => Promise<{ data: unknown }>;
 let plans: OpenPlan[];
+let past: Session[];
 let push: ReturnType<typeof useRouter>["push"];
 
 beforeEach(() => {
   answer = () => Promise.resolve({ data: index });
   plans = [];
+  past = [];
   vi.spyOn(console, "error").mockImplementation(() => undefined);
   vi.spyOn(schedules, "getSchedule").mockResolvedValue({
     schedule_id: 1,
@@ -49,6 +54,7 @@ beforeEach(() => {
   });
   vi.spyOn(api, "get").mockImplementation((path) => {
     if (path === "/plans") return Promise.resolve({ data: plans });
+    if (path === "/calendar/past") return Promise.resolve({ data: past });
     if (path === "/courses/names") return Promise.resolve({ data: names });
     return path === "/search" ? answer() : Promise.resolve({ data: [] });
   });
@@ -65,7 +71,9 @@ async function openSearch(address = "/") {
   render(
     <Providers>
       <Router />
-      <GlobalSearch />
+      <AccountProvider>
+        <GlobalSearch />
+      </AccountProvider>
       <textarea aria-label="Notes" />
     </Providers>,
   );
@@ -111,9 +119,9 @@ it("has the person's own courses and clubs before they type", async () => {
 it("says what each thing is, or when, and to a screen reader who holds it", async () => {
   await searchChess();
   expect(screen.getAllByRole("option").map((option) => option.textContent)).toEqual([
-    "98-100\u2002ChessCourse",
     "TChess open, TepperJan 28, 6:30 PM",
     "Chess ClubClub",
+    "98-100\u2002ChessCourse",
   ]);
   expect(document.querySelector('[role="option"] img')).toHaveAttribute("src", "/chess.png");
 });
@@ -137,17 +145,17 @@ it("leads back to what still has no time, also by its name", async () => {
 
 it("moves with the arrows, around the ends, and opens in the panel with Enter", async () => {
   const box = await searchChess();
-  expect(selected()).toHaveTextContent("98-100");
+  expect(selected()).toHaveTextContent("Chess open");
 
   fireEvent.keyDown(box, { key: "ArrowUp" });
-  expect(selected()).toHaveTextContent("Chess Club");
+  expect(selected()).toHaveTextContent("98-100");
   expect(box).toHaveAttribute("aria-activedescendant", selected().id);
   fireEvent.keyDown(box, { key: "ArrowDown" });
-  expect(selected()).toHaveTextContent("98-100");
+  expect(selected()).toHaveTextContent("Chess open");
   fireEvent.keyDown(box, { key: "ArrowDown" });
   fireEvent.keyDown(box, { key: "Enter" });
 
-  expect(inPanel()).toBe("event-11.2027-01-28");
+  expect(inPanel()).toBe("club-7");
   expect(push).not.toHaveBeenCalled();
   await waitFor(() => expect(box).not.toBeInTheDocument());
 });
@@ -164,14 +172,14 @@ it("leaves a click with the command key to the browser, which opens a tab", asyn
 it("opens the full page with Cmd+Enter", async () => {
   const box = await searchChess();
   fireEvent.keyDown(box, { key: "Enter", metaKey: true });
-  expect(push).toHaveBeenCalledWith("/courses/98-100");
+  expect(push).toHaveBeenCalledWith("/events/11?day=2027-01-28");
   expect(inPanel()).toBeNull();
 });
 
 it("goes to the full page where there is no panel", async () => {
   const box = await searchChess("/manager");
   fireEvent.keyDown(box, { key: "Enter" });
-  expect(push).toHaveBeenCalledWith("/courses/98-100");
+  expect(push).toHaveBeenCalledWith("/events/11?day=2027-01-28");
 });
 
 it("opens the first result when Enter comes before there is something to search in", async () => {
@@ -183,7 +191,7 @@ it("opens the first result when Enter comes before there is something to search 
   expect(inPanel()).toBeNull();
   await waitFor(() => expect(api.get).toHaveBeenCalledWith("/search", undefined));
   arrive();
-  await waitFor(() => expect(inPanel()).toBe("98-100"));
+  await waitFor(() => expect(inPanel()).toBe("event-11.2027-01-28"));
 });
 
 it("leads to the next day of what the university says", async () => {
@@ -209,4 +217,51 @@ it("says when nothing matches, and when the search failed", async () => {
   expect(await screen.findByText("Chess Club")).toBeInTheDocument();
   type(box, "zzz");
   expect(await screen.findByText("No results")).toBeInTheDocument();
+});
+
+const texts = async () =>
+  (await screen.findAllByRole("option")).map((option) => option.textContent);
+
+it("goes to a day that is typed", async () => {
+  const box = await openSearch();
+  await screen.findByRole("option", { name: /Origami Club/ });
+  type(box, "oct 14 2027");
+  await waitFor(async () => expect(await texts()).toEqual(["Thu, Oct 14, 2027Your day"]));
+  expect(selected()).toHaveAttribute("href", "/?day=2027-10-14");
+});
+
+it("has what I went to after what is to come, with its day", async () => {
+  const over = { kind: "event", title: "Chess talk", host: "KGB", going: true } as const;
+  past = [
+    session(41, "2025-10-14T18:00", over),
+    // It comes again.
+    session(42, "2025-10-14T18:00", { ...over, title: "Chess open", host_id: 8 }),
+  ];
+  await searchChess();
+  await waitFor(async () => expect((await texts()).at(-1)).toMatch(/^.?Chess talk, KGBOct 14, 2025$/));
+  expect(await texts()).toHaveLength(4);
+});
+
+it.each([
+  ["google calendar", "Connect Google Calendar"],
+  ["dark mode", "Theme"],
+  ["export", "Add to another calendar"],
+  ["add drop", "Your courses"],
+])("knows the app: %s", async (typed, title) => {
+  const box = await openSearch();
+  await screen.findByRole("option", { name: /Origami Club/ });
+  type(box, typed);
+  expect(await screen.findByRole("option", { name: new RegExp(`^${title}`) })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+});
+
+it("opens the dialog of what it found", async () => {
+  const box = await openSearch();
+  await screen.findByRole("option", { name: /Origami Club/ });
+  type(box, "feedback");
+  await screen.findByRole("option", { name: /^Send feedback/ });
+  fireEvent.keyDown(box, { key: "Enter" });
+  expect(await screen.findByRole("textbox", { name: "What can we improve?" })).toBeInTheDocument();
 });

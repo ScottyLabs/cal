@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, type ReactNode, useContext } from "react";
+import { createContext, type ReactNode, useContext, useState } from "react";
 import { MenuButton } from "@headlessui/react";
 import { useAuth } from "~/context/AuthContext";
 import { useIsMobile } from "../../hooks/useIsMobile";
@@ -12,7 +12,10 @@ import { buttonClass } from "../ui/Button";
 import Icon from "../ui/Icon";
 import { useConnectGoogle } from "../useConnectGoogle";
 import { useSchedules } from "../useSchedules";
-import UserMenu from "../UserMenu";
+import DeleteAccount from "../DeleteAccount";
+import EmailSettings from "../EmailSettings";
+import FeedbackModal from "../FeedbackModal";
+import UserMenu, { type Dialog } from "../UserMenu";
 
 type AccountContextType = {
   schedules: ReturnType<typeof useSchedules>;
@@ -21,6 +24,7 @@ type AccountContextType = {
   /** It is not known yet what they manage. */
   isWaiting: boolean;
   hasEmail: boolean;
+  onAsk: (dialog: Dialog) => void;
 };
 
 const NONE: Org[] = [];
@@ -40,14 +44,19 @@ export function AccountProvider({ children }: { children: ReactNode }) {
   const hasEmail = !!dbUser?.has_email;
   const { data: managed, error } = useData(ORGANIZATIONS, getMyOrganizations);
   const isWaiting = !managed && !error;
+  const [dialog, onAsk] = useState<Dialog>();
+  const close = () => onAsk(undefined);
 
   return (
     <AccountContext.Provider
-      value={{ schedules, google, managed: managed ?? NONE, isWaiting, hasEmail }}
+      value={{ schedules, google, managed: managed ?? NONE, isWaiting, hasEmail, onAsk }}
     >
       {children}
       {schedules.dialog}
       {google.modals}
+      {dialog === "email" && <EmailSettings onClose={close} />}
+      {dialog === "feedback" && <FeedbackModal onClose={close} />}
+      {dialog === "delete" && <DeleteAccount hasGoogle={google.isConnected} onClose={close} />}
     </AccountContext.Provider>
   );
 }
@@ -55,6 +64,9 @@ export function AccountProvider({ children }: { children: ReactNode }) {
 const nothing = () => undefined;
 
 export const useSubscribe = () => useContext(AccountContext)?.schedules.subscribe ?? nothing;
+
+/** All of it, for who is signed in. */
+export const useAccount = () => useContext(AccountContext);
 
 /** The courses and clubs that the person helps to run. */
 export function useManaged() {

@@ -2,11 +2,12 @@ import { useMemo } from "react";
 import { useCalendar } from "~/context/CalendarContext";
 import { toFindableClub } from "../clubs/search";
 import { type CourseName, getCourseNames } from "../utils/api/organizations";
+import { fetchPast } from "../utils/api/calendar";
 import { fetchSearchIndex } from "../utils/api/search";
 import { campusNow } from "../utils/clock";
 import { titleKey, toFindableEvent, toSession } from "../utils/event";
 import { type Findable, toFindable } from "../utils/search";
-import { overAt, startOf } from "../utils/session";
+import { overAt, type Session, startOf } from "../utils/session";
 import type { ClubListing } from "../utils/types";
 import { LIST, useData } from "./useData";
 
@@ -58,4 +59,15 @@ export function useFindableEvents(isNeeded = true) {
     return [...all.values()];
   }, [data, known]);
   return { events, failed: !!error, retry };
+}
+
+/** What the person went to, of what repeats the last date. Those that come again are among the events to come. */
+export function usePastEvents(isNeeded: boolean, coming: Findable<Session>[] | undefined) {
+  const { data } = useData(isNeeded ? "me/past" : "", fetchPast, LIST);
+  return useMemo(() => {
+    const again = new Set(coming?.map(({ item }) => titleKey(item)));
+    return (data ?? [])
+      .filter((session) => !again.has(titleKey(session)))
+      .map((session) => toFindableEvent(session));
+  }, [data, coming]);
 }

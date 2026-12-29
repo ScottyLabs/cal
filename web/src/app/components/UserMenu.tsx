@@ -1,40 +1,36 @@
 "use client";
 
-import { type ReactNode, useState } from "react";
+import type { ReactNode } from "react";
 import { Menu } from "@headlessui/react";
-import { useTheme } from "next-themes";
 import { useAuth } from "~/context/AuthContext";
 import { useUpdates } from "~/context/UpdatesContext";
+import { useNextTheme } from "../hooks/useNextTheme";
 import { shortName } from "../utils/api/organizations";
 import { FIND_PATH, managePath } from "../utils/open";
 import type { Org } from "../utils/types";
-import DeleteAccount from "./DeleteAccount";
-import EmailSettings from "./EmailSettings";
-import FeedbackModal from "./FeedbackModal";
 import HostMark from "./host/HostMark";
 import Icon from "./ui/Icon";
 import { MenuGroup, MenuItem, MenuItems } from "./ui/Menu";
 import type { useConnectGoogle } from "./useConnectGoogle";
 import type { useSchedules } from "./useSchedules";
 
-const THEMES: Record<string, string> = { system: "System", light: "Light", dark: "Dark" };
-
-/** Each press is the next one, and the menu stays. After that of the system comes the one that looks different. */
+/** Each press is the next one, and the menu stays. */
 function ThemeItem() {
-  const { theme = "system", systemTheme, setTheme } = useTheme();
-  const order = systemTheme === "dark" ? ["system", "light", "dark"] : ["system", "dark", "light"];
+  const { theme, next } = useNextTheme();
   return (
     <MenuItem
-      note={THEMES[theme]}
+      note={theme}
       onClick={(e) => {
         e.preventDefault();
-        setTheme(order[(order.indexOf(theme) + 1) % order.length]!);
+        next();
       }}
     >
       Theme
     </MenuItem>
   );
 }
+
+export type Dialog = "email" | "feedback" | "delete";
 
 type Props = {
   schedules: Pick<
@@ -46,6 +42,8 @@ type Props = {
   managed: Org[];
   /** Whether CMU Cal sends emails, so that there is something to choose. */
   hasEmail: boolean;
+  /** Opens what is asked there. */
+  onAsk: (dialog: Dialog) => void;
   /** The `MenuButton`. */
   children: ReactNode;
   /** Where the menu opens, see MenuItems. */
@@ -54,10 +52,8 @@ type Props = {
 
 /** Everything about the person that is not on a page: the same on a phone and a computer. */
 export default function UserMenu(props: Props) {
-  const { schedules, google, managed, hasEmail, children, to } = props;
+  const { schedules, google, managed, hasEmail, onAsk, children, to } = props;
   const { user, dbUser, signOut } = useAuth();
-  const [dialog, setDialog] = useState<"email" | "feedback" | "delete">();
-  const close = () => setDialog(undefined);
   const { semesters, currentId, choose, subscribe } = schedules;
   const { waiting } = useUpdates();
   const isAdmin = !!dbUser?.is_site_admin;
@@ -114,9 +110,9 @@ export default function UserMenu(props: Props) {
             </MenuGroup>
           )}
           <MenuGroup>
-            {hasEmail && <MenuItem onClick={() => setDialog("email")}>Email</MenuItem>}
+            {hasEmail && <MenuItem onClick={() => onAsk("email")}>Email</MenuItem>}
             <ThemeItem />
-            <MenuItem onClick={() => setDialog("feedback")}>Send feedback</MenuItem>
+            <MenuItem onClick={() => onAsk("feedback")}>Send feedback</MenuItem>
           </MenuGroup>
           <MenuGroup>
             <MenuItem
@@ -125,15 +121,12 @@ export default function UserMenu(props: Props) {
             >
               Sign out
             </MenuItem>
-            <MenuItem onClick={() => setDialog("delete")}>
+            <MenuItem onClick={() => onAsk("delete")}>
               <span className="text-muted">Delete account</span>
             </MenuItem>
           </MenuGroup>
         </div>
       </MenuItems>
-      {dialog === "email" && <EmailSettings onClose={close} />}
-      {dialog === "feedback" && <FeedbackModal onClose={close} />}
-      {dialog === "delete" && <DeleteAccount hasGoogle={google.isConnected} onClose={close} />}
     </Menu>
   );
 }

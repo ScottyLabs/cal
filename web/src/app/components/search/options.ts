@@ -5,10 +5,12 @@ import type { SearchIndex } from "../../utils/api/search";
 import { type CourseName, shortName } from "../../utils/api/organizations";
 import type { AcademicDate } from "../../utils/academicDates";
 import { formatDay, formatStart } from "../../utils/calendarUtils";
+import { dateIn } from "../../utils/dateIn";
 import { addDays, dayKey, fromKey } from "../../utils/days";
-import { FIND_PATH, type Open, openOf, pathOf, planPath } from "../../utils/open";
-import { type Findable, inCourse, searchAll, toFindable } from "../../utils/search";
+import { type Open, openOf, pathOf, planPath } from "../../utils/open";
+import { type Findable, inCourse, findAll, toFindable } from "../../utils/search";
 import { endOf, hasHours, type Session, startOf } from "../../utils/session";
+import type { IconName } from "../ui/Icon";
 import { weekday } from "../calendar/DayNumber";
 
 /** One line of the search. */
@@ -22,12 +24,15 @@ export type Option = {
       /** Whose number or logo it starts with. */
       host: { id: number; name: string; logo?: string | null };
     }
-  /** An event that has no time yet, or a day of the calendar. */
-  | { path: string; day?: string }
+  /** An event that has no time yet, a day of the calendar, or a page of the app. */
+  | { path: string; day?: string; icon?: IconName }
+  /** What the menu does. */
+  | { act: () => void; icon: IconName }
 );
 
 /** The page of its own. */
-export const pageOf = (option: Option) => ("to" in option ? pathOf(option.to)! : option.path);
+export const pageOf = (option: Exclude<Option, { act: () => void }>) =>
+  "to" in option ? pathOf(option.to)! : option.path;
 
 const planOption = ({ token, title }: OpenPlan): Option => ({
   path: planPath(token),
@@ -74,6 +79,15 @@ const eventOption = (session: Session): Option => ({
   note: whenOf(session),
 });
 
+const withYear = (date: Date, text: string) =>
+  date.getFullYear() === campusNow().getFullYear() ? text : `${text}, ${date.getFullYear()}`;
+
+/** One that is over: on which day it was. */
+const pastOption = (session: Session): Option => ({
+  ...eventOption(session),
+  note: withYear(startOf(session), monthDay(startOf(session))),
+});
+
 const dateOption = ({ day, name }: AcademicDate): Option => ({
   path: `/?day=${day}`,
   day,
@@ -91,13 +105,15 @@ export const ownOptions = (courses: Course[], clubs: Club[], plans: OpenPlan[]):
 type Sources = {
   courses: Findable<CourseName>[];
   events: Findable<Session>[];
+  /** What the person went to. */
+  past: Findable<Session>[];
   hosts: SearchIndex["hosts"];
   dates: AcademicDate[];
   plans: OpenPlan[];
 };
 
 /** Ready to be searched, once for all that is typed. */
-export function toLists({ courses, events, hosts, dates, plans }: Sources) {
+export function toLists({ courses, events, past, hosts, dates, plans }: Sources) {
   const today = dayKey(campusNow());
   const seen = new Set<string>();
   // Of a break the first day that is left.
@@ -113,27 +129,49 @@ export function toLists({ courses, events, hosts, dates, plans }: Sources) {
     toCome.map((date) => toFindable(date, date.name)),
     events,
     hosts.map((host) => toFindable(host, host.name, [host.tags.join(" "), host.words])),
+    past,
   ] as const;
 }
 
-const FIND: Option = { path: FIND_PATH, title: "Find a time", note: "With others" };
-/** What else it is called. */
-const FIND_NAMES = ["find a time", "when2meet", "doodle", "availability", "schedule a meeting"];
-
-/** The way to one, for who types the start of its name. */
-export const findOption = (term: string): Option[] =>
-  term.length > 3 && FIND_NAMES.some((name) => name.startsWith(term.toLowerCase())) ? [FIND] : [];
+/** Of its best, those that are called so, and those that only say it somewhere. */
+function split<T>(found: { item: T; isNamed: boolean }[], toOption: (item: T) => Option) {
+  const best = found.slice(0, MOST);
+  const of = (isNamed: boolean) =>
+    best.filter((one) => one.isNamed === isNamed).map(({ item }) => toOption(item));
+  return { named: of(true), beside: of(false) };
+}
 
 const MOST = 6;
 
-/** The best of each kind. */
-export function findOptions(lists: ReturnType<typeof toLists>, term: string): Option[] {
-  const [courses, plans, dates, events, hosts] = searchAll([...lists], inCourse(term).term);
+/** The best of each kind. A number is a course. With words people look for an event or a club, and a course only has them in its title. */
+export function findOptions(lists: ReturnType<typeof toLists>, typed: string): Option[] {
+  const { term } = inCourse(typed);
+  const [ofCourses, ofPlans, ofDates, ofEvents, ofHosts, ofPast] = findAll([...lists], term);
+  const courses = split(ofCourses, ({ id, name }) => courseOption(id, name)).named;
+  const plans = ofPlans.slice(0, MOST).map(({ item }) => item);
+  const dates = split(ofDates, dateOption).named;
+  const events = split(ofEvents, eventOption);
+  const clubs = split(ofHosts, ({ id, name, logo }) => clubOption(id, name, logo));
+  const past = split(ofPast, pastOption).named;
+  const isNumber = /\d/.test(term);
   return [
-    ...courses.slice(0, MOST).map(({ id, name }) => courseOption(id, name)),
-    ...plans.slice(0, MOST),
-    ...dates.slice(0, MOST).map(dateOption),
-    ...events.slice(0, MOST).map(eventOption),
-    ...hosts.slice(0, MOST).map(({ id, name, logo }) => clubOption(id, name, logo)),
+    ...(isNumber ? courses : []),
+    ...plans,
+    ...dates,
+    ...events.named,
+    ...clubs.named,
+    ...(isNumber ? [] : courses),
+    ...events.beside,
+    ...clubs.beside,
+    ...past,
   ];
+}
+
+/** A day that is typed: "oct 14", "saturday", "tonight". */
+export function dayOption(term: string): Option[] {
+  const now = campusNow();
+  const date = dateIn(term, now);
+  if (!date) return [];
+  const day = dayKey(date);
+  return [{ path: `/?day=${day}`, day, title: withYear(date, formatDay(date)), note: "Your day" }];
 }
