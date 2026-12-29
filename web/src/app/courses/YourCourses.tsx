@@ -16,7 +16,7 @@ import CourseWeek from "./CourseWeek";
 import { choiceOf } from "../utils/sections";
 import { weekOfFollowed } from "./week";
 
-const GRID = "grid grid-cols-4 gap-y-6 max-lg:grid-cols-2 max-md:-mr-3.5";
+const GRID = "grid grid-cols-4 gap-y-6 -mr-3.5 max-lg:grid-cols-2";
 
 /** "Office hours today at 5 PM" */
 function helpText(session: Session, now: Date) {

@@ -1062,10 +1062,20 @@ describe("the page of an event", () => {
 describe("taking an event down", () => {
   const dialog = async (name: string) => within(await screen.findByRole("dialog", { name }));
   const isMine = (event: Partial<EventType>, repeats: EventPage["repeats"]) => {
-    isAbout({ can_edit: true, going: 0, repeats, you: { ...page.you!, hosting: true } });
+    const you = { ...page.you!, hosting: true };
+    // Its number of guests leaves out who holds it.
+    isAbout({ can_edit: true, going: event.tells?.date ?? 0, tells: event.tells, repeats, you });
     vi.mocked(deleteEvent).mockResolvedValue(undefined);
     vi.mocked(fetchEvent).mockResolvedValue({ id: 5, title: "GBM", ...event } as EventType);
   };
+
+  it("is called canceling once anyone but me goes", async () => {
+    has({ ...games, going: true, repeats: null });
+    isMine({ tells: { date: 1, later: 1 } }, null);
+    await openPage();
+    await more("Cancel event");
+    expect(await dialog("Cancel GBM?")).toBeDefined();
+  });
 
   it("deletes one that nobody goes to, once I say so", async () => {
     has({ ...games, repeats: null });
@@ -1331,7 +1341,7 @@ describe("at the door", () => {
       const you = { ...page.you!, hosting: true };
       isListed({ you, date: date(7), next_dates: [date(7)] });
       await look();
-      expect(screen.getByText("Check-in opens on Sunday, February 7, 11 AM")).toBeInTheDocument();
+      expect(screen.getByText("Check-in opens Sunday, February 7 at 11 AM")).toBeInTheDocument();
 
       vi.mocked(fetchEventPage).mockResolvedValue(canceledOf());
       await look();
@@ -1357,7 +1367,7 @@ describe("at the door", () => {
       vi.mocked(fetchDoor).mockResolvedValue({ key: null, here: 0, signed_up: 42, names: [] });
       openDoor();
       expect(
-        await screen.findByText("Check-in opens on Saturday, February 6, 11 AM"),
+        await screen.findByText("Check-in opens Saturday, February 6 at 11 AM"),
       ).toBeInTheDocument();
       cleanup();
       forgetAll();

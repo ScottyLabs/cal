@@ -75,7 +75,7 @@ function Heading({
           <h1 className="host-title host-title-number">{number}</h1>
           <div className="host-subtitle">{name}</div>
         </div>
-        <div className="host-follow max-md:w-full">{follow}</div>
+        <div className="host-follow">{follow}</div>
       </header>
     );
   }

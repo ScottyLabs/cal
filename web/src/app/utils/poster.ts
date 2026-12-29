@@ -54,13 +54,20 @@ export function posterStyle(event: PosterEvent) {
   return { kind, paper, text, shape };
 }
 
-/** How many lines a title takes, with about so many letters in each. Capitals are wider. */
+/** Letters that are as wide as they are high, such as Chinese ones. */
+const WIDE = /[\u1100-\u115F\u2E80-\uA4CF\uAC00-\uD7A3\uF900-\uFAFF\uFF00-\uFF60]/g;
+
+const countOf = (word: string, letters: RegExp) => word.match(letters)?.length ?? 0;
+
+/** How many lines a title takes, with about so many letters in each. Capitals are wider, and a line can end after any of the wide ones. */
 function linesOf(title: string, letters: number) {
   let [lines, used] = [1, 0];
   for (const word of title.trim().split(/\s+/)) {
-    const length = word.length + 0.3 * word.replaceAll(/[^A-Z]/g, "").length;
+    const wide = countOf(word, WIDE);
+    const length = word.length + 0.3 * countOf(word, /[A-Z]/g) + wide;
     if (used > 0 && used + 1 + length > letters) [lines, used] = [lines + 1, length];
     else used += length + Number(used > 0);
+    if (wide > 0) [lines, used] = [lines + Math.floor(used / letters), used % letters];
   }
   return lines;
 }

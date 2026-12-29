@@ -15,8 +15,8 @@ export const isDoorOpen = (session: Session, now: Date) =>
 export function whenOpen(session: Session, now: Date) {
   const opens = new Date(startOf(session).getTime() - AROUND);
   if (now >= opens) return "Check-in is closed";
-  const day = dayKey(opens) === dayKey(now) ? "" : `${formatLongDay(opens)}, `;
-  return `Check-in opens ${day ? `on ${day}` : "at "}${formatStart(opens)}`;
+  const day = dayKey(opens) === dayKey(now) ? "" : `${formatLongDay(opens)} `;
+  return `Check-in opens ${day}at ${formatStart(opens)}`;
 }
 
 /** Whoever was let in from the waitlist is here, and one of all. */

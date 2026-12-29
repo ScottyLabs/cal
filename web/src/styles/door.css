@@ -50,6 +50,7 @@
   font-size: min(2.7vw, 5vh);
   line-height: 1.1;
   font-stretch: 88%;
+  text-wrap: balance;
   @apply mt-[2vh] font-bold tracking-tight;
 }
 

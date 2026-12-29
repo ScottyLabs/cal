@@ -5,6 +5,8 @@ import { ART } from "./posterArt";
 const HEIGHT = 630;
 const SIZES = { s: 132, l: 98, xl: 74, xxl: 60 };
 const BESIDE_PICTURE = { s: 98, l: 78, xl: 64, xxl: 54 };
+/** The digits of a date, which is beside the title too. */
+const [DIGITS, SMALL_DIGITS] = [470, 420];
 
 type Props = {
   event: PosterEvent;
@@ -19,6 +21,7 @@ type Props = {
 export default function PosterImage({ event, host, picture, isCanceled = false }: Props) {
   const { kind, paper, text, shape } = posterStyle(event);
   const { title, start, end, allDay } = event;
+  const size = sizeOf(title);
   const poster = (
     <div
       style={{
@@ -45,9 +48,9 @@ export default function PosterImage({ event, host, picture, isCanceled = false }
             position: "absolute",
             right: -20,
             bottom: -30,
-            fontSize: 560,
+            fontSize: size === "s" ? DIGITS : SMALL_DIGITS,
             lineHeight: 1,
-            letterSpacing: -30,
+            letterSpacing: "-0.054em",
             color: shape,
           }}
         >
@@ -68,10 +71,10 @@ export default function PosterImage({ event, host, picture, isCanceled = false }
           position: "absolute",
           left: 60,
           top: 46,
-          width: picture ? 580 : 800,
+          width: picture ? 580 : 740,
           display: "block",
           lineClamp: 4,
-          fontSize: (picture ? BESIDE_PICTURE : SIZES)[sizeOf(title)],
+          fontSize: (picture ? BESIDE_PICTURE : SIZES)[size],
           lineHeight: 0.98,
           letterSpacing: "-0.028em",
           textDecoration: isCanceled ? "line-through" : "none",

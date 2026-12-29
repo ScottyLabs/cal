@@ -9,6 +9,12 @@ export function groupBy<T>(items: T[], key: (item: T) => string): T[][] {
   return [...groups.values()];
 }
 
+/** Where a long word can break between two lines. Browsers do not know it of words with a capital, which most of a title are. */
+export const hyphenated = (title: string) =>
+  title.replaceAll(/\p{Lu}\p{Ll}{9,}/gu, (word) =>
+    word.replaceAll(/(?<=..[aeiouy])(?=[^aeiouy][aeiouy].)/g, "\u00AD"),
+  );
+
 /** Always the same number for a text, and another one for each. */
 export function hash(text: string) {
   let value = 2166136261;

@@ -73,7 +73,7 @@ function ClockArt({ event, height, text, shape }: ArtProps) {
   );
 }
 
-/** The date, as large as it goes. */
+/** The date, as large as it goes above the logo in the corner. */
 function DateArt({ event, height, shape }: ArtProps) {
   const date = String(event.start.getDate());
   const isWide = date.length > 1;
@@ -81,7 +81,7 @@ function DateArt({ event, height, shape }: ArtProps) {
   return (
     <text
       x={W + 14}
-      y={height * 0.835}
+      y={height * 0.8}
       textAnchor="end"
       fontWeight={800}
       fontSize={(isWide ? 330 : 400) * share}
@@ -94,8 +94,8 @@ function DateArt({ event, height, shape }: ArtProps) {
   );
 }
 
-/** Wider than a poster, for a phone, where it goes on beside it. */
-const SEA = 2 * W;
+/** Wider than a poster, because its paper can go on beside it. */
+const SEA = { x: -2 * W, width: 10 * W };
 
 /** The sky over the water at that hour: the sun on its way, or the moon. */
 function SkyArt({ event, height, text, shape, paper }: ArtProps) {
@@ -111,18 +111,18 @@ function SkyArt({ event, height, text, shape, paper }: ArtProps) {
     <>
       <circle cx={x} cy={y} r={radius} fill={shape} />
       {isNight && <circle cx={x - 32} cy={y - 14} r={radius - 4} fill={paper} />}
-      <rect y={water} width={SEA} height={height - water} fill={paper} />
+      <rect {...SEA} y={water} height={height - water} fill={paper} />
       {Array.from({ length: 8 }, (_, i) => (
         <rect
           key={i}
+          {...SEA}
           y={water + i * i * 2.3 + i * 4}
-          width={SEA}
           height={1.5 + i * 0.35}
           fill={text}
           opacity={0.9 - i * 0.09}
         />
       ))}
-      <rect y={height * 0.835} width={SEA} height={height * 0.165} fill={paper} />
+      <rect {...SEA} y={height * 0.835} height={height * 0.165} fill={paper} />
     </>
   );
 }

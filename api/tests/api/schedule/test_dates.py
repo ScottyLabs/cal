@@ -155,7 +155,11 @@ def test_it_says_how_many_people_would_hear_of_it(api, series, go, sign_up):
     sign_up(event_id, A, BOB, day=DATES[4])
 
     def tells(day):
-        return api("GET", f"/events/{event_id}?day={day}", BOB).json["tells"]
+        told = api("GET", f"/events/{event_id}?day={day}", BOB).json["tells"]
+        page = f"/events/{event_id}/page?day={day}"
+        assert api("GET", page, BOB).json["tells"] == told
+        assert api("GET", page, A).json["tells"] is None
+        return told
 
     # Who waits too, each person once, and not the host who asks.
     assert tells(DATES[0]) == {"date": 0, "later": 3}

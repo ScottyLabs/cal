@@ -72,7 +72,8 @@ export default function DayPanel() {
         {/* "February 5" under "Friday" */}
         <p className="mb-3.5 mt-[3px] text-muted">{longDay.replace(`${name}, `, "")}</p>
         <MissingSections />
-        <Day day={day} {...week} />
+        {/* The calendar says that itself. */}
+        {!(isCalendar && week.failed) && <Day day={day} {...week} />}
       </PanelBody>
     </section>
   );

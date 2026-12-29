@@ -73,11 +73,13 @@ export default function Poster({
       className={`poster ${tall ? "poster-tall" : isCanceled ? "opacity-40" : ""} ${className}`}
       style={{ background: paper, color: text }}
     >
-      <svg viewBox={`0 0 ${W} ${height}`} preserveAspectRatio="xMidYMid slice">
+      {/* All of it, whatever the shape of the page. */}
+      <svg viewBox={`0 0 ${W} ${height}`} preserveAspectRatio="xMaxYMax meet">
         <Art event={event} height={height} text={text} shape={shape} paper={paper} />
       </svg>
       {withTitle && (
         <span
+          dir="auto"
           className={`poster-title poster-${sizeOf(title)} ${isCanceled ? "line-through" : ""}`}
         >
           {title || "New event"}

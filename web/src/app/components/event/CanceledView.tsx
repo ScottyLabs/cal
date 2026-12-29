@@ -59,6 +59,8 @@ export default function CanceledView({ canceled, host, size, back }: Props) {
       mark={org && <PosterMark {...org} />}
       tall={size === "page"}
       isCanceled
+      // The way back lies there, and does not fade with it.
+      above={back && <span className="block h-12 md:hidden" />}
     />
   );
   const details = (
@@ -103,8 +105,8 @@ export default function CanceledView({ canceled, host, size, back }: Props) {
     );
   }
   return (
-    <article className="h-full md:grid md:grid-cols-[minmax(0,46%)_minmax(0,1fr)]">
-      <div className="flex h-14 items-center px-[18px] empty:hidden md:hidden">{back}</div>
+    <article className="relative h-full md:grid md:grid-cols-[minmax(0,46%)_minmax(0,1fr)]">
+      <div className="absolute left-[18px] top-1.5 z-[1] md:hidden">{back}</div>
       {poster}
       <div className="relative no-scrollbar px-11 pb-[50px] max-md:px-[18px] max-md:pb-10 md:overflow-y-auto">
         <div className="mb-[30px] flex h-[60px] items-center max-md:mb-0 max-md:h-5">

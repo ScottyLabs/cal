@@ -84,6 +84,23 @@ it.each([
   vi.useRealTimers();
 });
 
+it.each([
+  ["stays in the semester of its address", 1, "Fall 2026"],
+  ["is in this one when that semester is gone", 9, "Spring 2027"],
+])("%s after a reload", async (_, id, name) => {
+  window.history.replaceState(null, "", `/?day=2026-09-14&semester=${id}`);
+  const answer = get.getMockImplementation()!;
+  get.mockImplementation((path, options) =>
+    answer(path, (options?.params as { schedule_id?: number })?.schedule_id === 9 ? {} : options),
+  );
+  renderMenu();
+  expect(await trigger(name)).toBeInTheDocument();
+  expect(inView()).toHaveTextContent("2026-09-14");
+  fireEvent.click(screen.getByRole("button", { name: "Today" }));
+  expect(await trigger("Spring 2027")).toBeInTheDocument();
+  window.history.replaceState(null, "", "/");
+});
+
 it("has nothing to choose in the first semester", async () => {
   semesters = [{ id: 2, name: "Spring 2027" }];
   renderMenu();

@@ -464,6 +464,8 @@ export interface EventPage {
     here?: string | null;
   } | null;
   can_edit: boolean;
+  /** How many hear of it when this date is canceled, or all from it on. Null for who can't edit it. */
+  tells?: { date: number; later: number } | null;
   /** They run only the second host. */
   is_cohost: boolean;
 }

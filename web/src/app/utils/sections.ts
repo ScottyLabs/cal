@@ -75,6 +75,10 @@ export function leftOut({ name, terms }: Course) {
   return term ? `the ${number} ${missingKind(term)}` : number;
 }
 
+/** "L2" for "Lec 2" and "A,B" for "A, B", where there is no room for more. */
+export const shortSection = (names: string) =>
+  names.replaceAll(/\bLec ?/g, "L").replaceAll(", ", ",");
+
 /** "Choose your lecture", said wherever a course has its sections. */
 export const askFor = (term: Pick<CourseTerm, "needs" | "chosen">) =>
   `Choose your ${missingKind(term)}`;

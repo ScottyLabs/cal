@@ -113,7 +113,7 @@ export default function Answer({ token, plan, onDone, reload }: Props) {
       <p className="mb-3 text-muted md:hidden">
         {filledIn}
         {hasClasses
-          ? "Tap one that you can skip, and other times you can't make. Hold and drag to mark more."
+          ? "Tap a class you can miss, and any other times you can't make. Hold and drag to mark more."
           : "Tap times you can't make, or hold and drag."}
       </p>
       <div className="plan-days">
@@ -125,7 +125,7 @@ export default function Answer({ token, plan, onDone, reload }: Props) {
         <p className="mt-2 text-muted max-md:hidden">
           {filledIn}
           {hasClasses
-            ? "Click one that you can skip, and drag over other times you can't make."
+            ? "Click a class you can miss, and drag over any other times you can't make."
             : "Drag over times you can't make."}
         </p>
         <p className="mt-2 flex flex-wrap gap-x-4 gap-y-3 empty:hidden">

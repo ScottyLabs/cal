@@ -184,6 +184,7 @@ export default function EventView({ id, day, linkKey, size }: Props) {
   if (!event) {
     return (
       <div className={inset}>
+        {isPage && isSignedIn && <Back className="-ml-3 mb-4" />}
         {error === "missing" ? (
           <p className="pr-8 text-muted">Event not found</p>
         ) : (

@@ -9,8 +9,9 @@ import { formatHour } from "../../utils/dateService";
 const HOUR = "[--hour:36px] md:[--hour:46px]";
 const LOW = "[--hour:24px]";
 const WEEK = 7;
-/** With more days than this on a phone, on the narrowest ones, or than a week elsewhere, a day has its name below its number. */
+/** With more days than this on a large phone, on another one, or than a week elsewhere, a day has its name below its number. */
 const [ROOMY, NARROW] = [5, 4];
+const LARGE_PHONE = 430;
 
 /** Where hours of a day are drawn. */
 export function boxOf(when: PlanWhen, from: number, to: number) {
@@ -54,7 +55,7 @@ type Props = {
 export default function Hours({ when, label, ref, onKeyDown, isLow, children }: Props) {
   const days = daysOf(when);
   const isPhone = useIsMobile();
-  const isNarrow = useIsMobile(360);
+  const isNarrow = useIsMobile(LARGE_PHONE);
   const isRoomy = days.length <= (isNarrow ? NARROW : isPhone ? ROOMY : WEEK);
   const { day_start: start, day_end: end } = when;
   const step = end - start > 8 * 60 ? 120 : 60;

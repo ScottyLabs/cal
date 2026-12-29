@@ -107,7 +107,7 @@ const apply = (sessions: Session[], steps: Step[]) =>
 function reasonOf(error: unknown) {
   const said = error instanceof ApiError && error.status === 409 ? error.answer?.error : undefined;
   if (said?.includes("moved")) return "This date was moved or canceled";
-  if (said?.includes("over")) return "This event is over";
+  if (said?.includes("over")) return "This event has ended";
   if (said?.includes("closed")) return "Sign-ups for this event are closed";
   if (said?.includes("one date")) return "You can only sign up for one date at a time";
   if (said?.includes("questions")) return "The questions changed. Sign up again.";

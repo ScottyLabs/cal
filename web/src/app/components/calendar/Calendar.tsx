@@ -4,7 +4,7 @@ import { type CSSProperties, type ReactNode, useEffect, useMemo, useState } from
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useCalendar, useSessions } from "~/context/CalendarContext";
-import { useSchedule } from "~/context/ScheduleContext";
+import { SEMESTER, useSchedule } from "~/context/ScheduleContext";
 import { useUpdates } from "~/context/UpdatesContext";
 import "~/styles/calendar.css";
 import { useHasPanel, useIsMobile } from "../../hooks/useIsMobile";
@@ -66,17 +66,19 @@ function useDirection(day: string) {
   return last.direction;
 }
 
-/** So that a reload and a bookmark come back to it. */
-function useDayInAddress(day: string) {
+/** So that a reload and a bookmark come back to it, in the same semester. */
+function useDayInAddress(day: string, semester: number | null) {
   const params = useSearchParams();
   useEffect(() => {
     if (!day) return;
     const url = new URL(window.location.href);
     if (day === dayKey(campusNow())) url.searchParams.delete("day");
     else url.searchParams.set("day", day);
+    if (semester === null) url.searchParams.delete(SEMESTER);
+    else url.searchParams.set(SEMESTER, String(semester));
     if (url.href !== window.location.href)
       window.history.replaceState(window.history.state, "", url);
-  }, [day, params]);
+  }, [day, semester, params]);
 }
 
 /** In the address, so that Back goes from a month to the week it came from, and from a day to its month. */
@@ -112,7 +114,7 @@ export default function Calendar() {
   const isFilling = useIsFilling();
 
   const day = useMemo(() => fromKey(inView || dayKey(campusNow())), [inView]);
-  useDayInAddress(inView);
+  useDayInAddress(inView, chosenId);
   // One day comes with its week, so that moving within the week loads nothing.
   const first = view === "month" ? monthStart(day) : startOfWeek(day);
   const days = daysFrom(first, view === "month" ? 42 : 7);
@@ -168,14 +170,9 @@ export default function Calendar() {
 
   if (!inView) return null;
 
+  const error = failed && <LoadError onRetry={retry}>Couldn't load your calendar.</LoadError>;
   let body: ReactNode;
-  if (failed) {
-    body = (
-      <div className="px-[22px] max-md:px-[18px]">
-        <LoadError onRetry={retry}>Couldn't load your calendar.</LoadError>
-      </div>
-    );
-  } else if (view === "month") {
+  if (view === "month") {
     body = <MonthGrid days={days} month={day.getMonth()} sessions={shown} onDay={openDay} />;
   } else if (isList) {
     body = (
@@ -191,7 +188,8 @@ export default function Calendar() {
               <DatesOfDay day={inView} />
             </>
           )}
-          {loading || !updates ? <RowsLoading /> : <DayList day={day} sessions={sessions} />}
+          {error ||
+            (loading || !updates ? <RowsLoading /> : <DayList day={day} sessions={sessions} />)}
         </div>
       </div>
     );
@@ -203,6 +201,7 @@ export default function Calendar() {
         shown={isWaitingForDates ? [] : shown}
         all={sessions}
         isLoading={loading || isWaitingForDates}
+        failed={failed}
         onDay={showDay}
       />
     );
@@ -266,12 +265,18 @@ export default function Calendar() {
       {isList && nothing}
       <div className="relative min-h-0 flex-1 touch-pan-y" {...swipe}>
         {body}
-        {!isList && nothing && (
+        {!isList && (error || nothing) && (
           // Between the numbers of the days in a month.
           <div
             className={`pointer-events-none absolute inset-x-0 z-10 ${view === "month" ? "top-[43%]" : "top-1/3"} [&>*]:pointer-events-auto`}
           >
-            {nothing}
+            {error ? (
+              <div className="mx-auto w-fit rounded-control bg-surface px-3 text-center">
+                {error}
+              </div>
+            ) : (
+              nothing
+            )}
           </div>
         )}
       </div>

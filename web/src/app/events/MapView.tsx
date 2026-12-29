@@ -11,7 +11,7 @@ import CampusMap, { INK } from "@components/place/CampusMap";
 import { CAMPUS, isNight } from "@components/place/drawing";
 import Button from "@components/ui/Button";
 import CampusTime from "@components/ui/CampusTime";
-import { LoadError } from "@components/ui/States";
+import { LoadError, Skeleton } from "@components/ui/States";
 import { useNewDay, useNow } from "../hooks/useNow";
 import { useOpen } from "../hooks/useOpen";
 import { formatLongDay, formatStart } from "../utils/calendarUtils";
@@ -130,6 +130,9 @@ export default function MapView({ term, matching, filter, isBeside, aside, nothi
   const bars = useMemo(() => barsOf(placed, first), [placed, first]);
   const allDay = useMemo(() => allDayOn(events, day), [events, day]);
 
+  // The time to begin with is that of the next event, so until those are there it would only jump.
+  const isWaiting = !chosen && loading;
+
   const minutes = within(wanted, first);
   const at = timeOn(fromKey(day), minutes);
   const time = formatStart(at);
@@ -200,8 +203,14 @@ export default function MapView({ term, matching, filter, isBeside, aside, nothi
       >
         <p className="pointer-events-none absolute z-[1] left-[22px] top-[18px] max-md:left-[18px] max-md:top-3.5">
           <span className="num block text-[clamp(60px,6.1vw,88px)] leading-[0.8] tracking-tighter compressed">
-            {clock!.includes(":") ? clock : `${clock}:00`}
-            <span className="ml-1.5 text-28 tracking-tight"> {half}</span>
+            {isWaiting ? (
+              <Skeleton className="h-[0.8em] w-[2em]" />
+            ) : (
+              <>
+                {clock!.includes(":") ? clock : `${clock}:00`}
+                <span className="ml-1.5 text-28 tracking-tight"> {half}</span>
+              </>
+            )}
           </span>
           <span className="mt-3 block text-15 text-muted max-md:mt-2">
             {formatLongDay(fromKey(day))}
@@ -263,6 +272,7 @@ export default function MapView({ term, matching, filter, isBeside, aside, nothi
           first={first}
           bars={bars}
           count={counted(isNow.length)}
+          isWaiting={isWaiting}
           onMove={move}
         />
       </div>

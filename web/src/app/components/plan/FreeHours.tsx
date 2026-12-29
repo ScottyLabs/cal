@@ -21,8 +21,9 @@ import Hours, { boxOf, moveFocus } from "./Hours";
 const ROOMY = 5;
 /** The navy of the campus map. */
 const NAVY = 5;
-/** Shorter blocks, in minutes, are too low for their hours, or for a large number. */
-const [WITH_HOURS, LARGE] = [60, 45];
+/** Shorter blocks, in minutes, are too low for their hours, for a large number, or for any. */
+const [WITH_HOURS, LARGE, LOWEST] = [60, 45, 30];
+const SMALL = "text-15 max-md:text-13";
 
 type Props = {
   when: PlanWhen;
@@ -81,6 +82,7 @@ export default function FreeHours({ when, people, chosen, onChoose, onPoint }: P
               {blocks.get(day)!.map((block) => {
                 const { from, to, free } = block;
                 const isAll = free.length === all;
+                const isLarge = to - from >= LARGE;
                 return (
                   <button
                     key={from}
@@ -89,7 +91,7 @@ export default function FreeHours({ when, people, chosen, onChoose, onPoint }: P
                     data-to={to}
                     tabIndex={keyOf(block) === current ? 0 : -1}
                     aria-label={said(block)}
-                    className={`absolute inset-x-0 flex flex-col items-start overflow-hidden border-b border-surface forced-colors:border px-2 text-left transition-[background-color] duration-300 focus-visible:z-[2] focus-visible:rounded max-md:px-1.5 ${to - from >= LARGE ? "pt-[5px]" : "pt-[3px]"}`}
+                    className={`absolute inset-x-0 flex flex-col items-start overflow-hidden border-b border-surface forced-colors:border px-2 text-left transition-[background-color] duration-300 focus-visible:z-[2] focus-visible:rounded max-md:px-1.5 ${isLarge ? "pt-[5px]" : "pt-[3px] max-md:pt-0.5"}`}
                     style={{ ...boxOf(when, from, to), ...look(free.length) }}
                     onFocus={() => setAt(keyOf(block))}
                     onClick={(e) => choose(e, block)}
@@ -98,11 +100,12 @@ export default function FreeHours({ when, people, chosen, onChoose, onPoint }: P
                   >
                     {/* Of the short ones only the best, or there would be a number everywhere. */}
                     {all > 1 &&
-                      free.length >= (to - from >= LARGE ? all / 2 : Math.max(2, most)) &&
+                      to - from >= LOWEST &&
+                      free.length >= (isLarge ? all / 2 : Math.max(2, most)) &&
                       !covered(from) && (
                         <>
                           <span
-                            className={`num whitespace-nowrap leading-none ${isAll && to - from >= LARGE ? "text-20 max-md:text-15" : `text-15 ${isAllPossible && !isAll ? "opacity-70" : ""}`}`}
+                            className={`num whitespace-nowrap leading-none ${isAll && isLarge ? "text-20 max-md:text-15" : isLarge ? "text-15" : SMALL} ${isAllPossible && !isAll ? "opacity-70" : ""}`}
                           >
                             {count(free.length)}
                           </span>
@@ -155,11 +158,11 @@ function Chosen({ when, time, people, look, count, hours }: ChosenProps) {
   return (
     <div
       aria-hidden
-      className={`pointer-events-none absolute inset-x-0 z-[1] overflow-hidden rounded px-2 forced-colors:border-4 ${isLarge ? "pt-[5px]" : "pt-[3px]"} shadow-[0_0_0_2.5px_rgb(var(--surface)),0_0_0_5px_rgb(var(--ink))] max-md:px-1.5`}
+      className={`pointer-events-none absolute inset-x-0 z-[1] overflow-hidden rounded px-2 forced-colors:border-4 ${isLarge ? "pt-[5px]" : "pt-[3px] max-md:pt-0.5"} shadow-[0_0_0_2.5px_rgb(var(--surface)),0_0_0_5px_rgb(var(--ink))] max-md:px-1.5`}
       style={{ ...boxOf(when, time.from, time.to), ...look(free) }}
     >
       <p
-        className={`num whitespace-nowrap leading-none ${isLarge ? "text-20 max-md:text-15" : "text-15"}`}
+        className={`num whitespace-nowrap leading-none ${isLarge ? "text-20 max-md:text-15" : SMALL}`}
       >
         {count(free)}
       </p>

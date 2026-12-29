@@ -488,6 +488,7 @@ def test_anyone_can_read_a_page_and_it_says_only_this(hosted, page, world):
         "first_time": None,
         "you": None,
         "can_edit": False,
+        "tells": None,
         "is_cohost": False,
         "messages": [],
     }

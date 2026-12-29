@@ -6,7 +6,7 @@ import { useToast } from "~/context/ToastContext";
 import { apiPost } from "../utils/api/api";
 import FormModal from "./FormModal";
 import Field, { inputClass } from "./ui/Field";
-import { textLink } from "./ui/links";
+import { quietLink } from "./ui/links";
 
 const MAX_LENGTH = 2000;
 
@@ -57,7 +57,7 @@ export default function FeedbackModal({ title = "Send feedback", about, onClose 
           (about.hosts
             ? `This goes to ${about.hosts} without your name, and to the CMU Cal team with your name. `
             : "This goes to the CMU Cal team with your name. ")}
-        <a href="/privacy" target="_blank" className={textLink}>
+        <a href="/privacy" target="_blank" className={quietLink}>
           Privacy and your data
         </a>
       </p>

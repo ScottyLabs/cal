@@ -46,8 +46,7 @@ export default function EventMenu({ event, size, isCopyMain, withEdit }: Props) 
   const canPrint = !!page?.is_listed && (canEdit || !isHelp);
   const print = `/events/${linkIdOf({ id: session.event_id, key: session.key })}/print?day=${session.day}`;
   // One that nobody goes to, or that is over, is only deleted. Others can go to the later dates of one that repeats.
-  const others = (page?.going ?? 1) - Number(session.going) + (page?.waiting ?? 0);
-  const isCanceling = !isOver(session) && (others > 0 || !!session.repeats);
+  const isCanceling = !isOver(session) && (!!page?.tells?.date || !!session.repeats);
 
   const showOnCalendar = () => {
     // On a phone it would cover the calendar, which then shows its day.
@@ -134,8 +133,8 @@ export default function EventMenu({ event, size, isCopyMain, withEdit }: Props) 
           <p>
             {page?.cohost?.kind === "person"
               ? "You"
-              : `The event will leave the page of ${page?.cohost?.name}, and its people`}{" "}
-            won't be able to edit it. {page?.host.name} will be told.
+              : `The event will be removed from the ${page?.cohost?.name} page, and its admins`}{" "}
+            won't be able to edit it. {page?.host.name} will be notified.
           </p>
         </FormModal>
       )}
