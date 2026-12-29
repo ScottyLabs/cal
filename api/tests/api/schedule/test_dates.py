@@ -672,6 +672,26 @@ def test_a_link_to_a_canceled_date_of_the_next_series(series, change, cancel, go
     assert answer["canceled"] == "Chess"
 
 
+def test_a_link_to_a_series_of_which_nothing_is_left(series, change, cancel, go, api):
+    event_id = series()
+    later = change(event_id, DATES[3], False, title="Chess")
+    go(ALICE, event_id)
+    cancel(event_id, DATES[0], False)
+
+    def found(id_, day=None):
+        query = f"?day={day}" if day else ""
+        answer = api("GET", f"/events/{id_}/page{query}").json
+        return answer["canceled"], answer["day"]
+
+    # Whichever part of it the link is of.
+    for id_ in (event_id, later):
+        assert found(id_, DATES[1]) == ("Board games", DATES[1].isoformat())
+        assert found(id_, DATES[4]) == ("Chess", DATES[4].isoformat())
+        near = DATES[4] + timedelta(days=1)
+        assert found(id_, near) == ("Chess", DATES[4].isoformat())
+        assert found(id_) == ("Board games", DATES[0].isoformat())
+
+
 def test_a_date_without_an_end_in_sight_is_not_the_last(db, hosted, cancel):
     event_id = hosted(repeats={"frequency": "YEARLY"})
     cancel(event_id, SOON, True)

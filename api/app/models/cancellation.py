@@ -1,6 +1,6 @@
 """What is left of a date that is canceled while people still want to go."""
 
-from collections.abc import Iterable
+from collections.abc import Collection, Iterable
 from datetime import date, datetime, timezone
 from typing import Any
 
@@ -34,6 +34,7 @@ def cancel(
         Cancellation(
             user_id=user_id,
             event_id=event.id,
+            follows_id=event.follows_id or event.id,
             org_id=event.org_id,
             host=host_names(event),
             title=shown.title,
@@ -148,9 +149,13 @@ def canceled_sessions(
 
 
 def find_canceled(
-    db: Session, event_ids: Iterable[int], day: date | None, key: str | None
+    db: Session,
+    event_ids: Collection[int],
+    day: date | None,
+    key: str | None,
+    is_gone: bool = False,
 ) -> dict[str, Any] | None:
-    """What to say to someone with an old link, with what its poster is drawn from: about this day, or without one about the first. One that was not listed needs its `key`, but not from those who wanted to go or held it. Only they get the message too."""
+    """What to say to someone with an old link to an event or another part of its series, with what its poster is drawn from: about this day, or without one about the first. When all of it `is_gone`, about the nearest day. One that was not listed needs its `key`, but not from those who wanted to go or held it. Only they get the message too."""
     user = current_user()
     user_id = user and user.id
     runs = exists().where(
@@ -159,10 +164,16 @@ def find_canceled(
         Admin.role.in_(ORG_ROLES),
     )
     is_theirs = or_(Cancellation.user_id == user_id, runs)
+    is_one = Cancellation.event_id.in_(event_ids)
+    is_of_series = or_(
+        is_one,
+        Cancellation.follows_id.in_(event_ids),
+        Cancellation.follows_id.in_(select(Cancellation.follows_id).where(is_one)),
+    )
     found_rows = db.execute(
         select(Cancellation, is_theirs, Organization)
         .outerjoin(Organization, Organization.id == Cancellation.org_id)
-        .where(Cancellation.event_id.in_(event_ids))
+        .where(is_of_series)
         .distinct(Cancellation.start_datetime)
         .order_by(Cancellation.start_datetime, is_theirs.desc())
     )
@@ -173,7 +184,9 @@ def find_canceled(
     }
     rows = list(told)
     days = {day_of(row.start_datetime, row.event_timezone): row for row in rows}
-    found = day if day else min(days, default=None)
+    found = day or min(days, default=None)
+    if day and is_gone:
+        found = min(days, key=lambda one: abs(one - day), default=None)
     if not found or not (row := days.get(found)):
         return None
     theirs, org = told[row]

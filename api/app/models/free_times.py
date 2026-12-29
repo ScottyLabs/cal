@@ -109,9 +109,7 @@ def busy_dates(
 ) -> list[EventOccurrence]:
     """The dates in between of all that these people go to, if it keeps them busy."""
     ids = set().union(*(going.event_ids for going in everyone.values()))
-    dates = dates_of(
-        db, Event.id.in_(ids), Event.is_switched_on, first=first, last=last
-    )
+    dates = dates_of(db, Event.id.in_(ids), first=first, last=last)
     # A sale that runs for weeks keeps nobody busy.
     return [
         date_

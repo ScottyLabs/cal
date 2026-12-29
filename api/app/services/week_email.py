@@ -156,7 +156,6 @@ def _new_dates(
             held_by(host_ids),
             Event.created_at > now - WEEK,
             Event.is_listed,
-            Event.is_switched_on,
             EventOccurrence.start_datetime > now,
         )
         .options(

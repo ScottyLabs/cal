@@ -6,7 +6,6 @@ import pytest
 
 from app.models.models import (
     Admin,
-    CalendarSource,
     Category,
     Event,
     GoingDate,
@@ -693,20 +692,6 @@ def test_office_hours_name_the_course(
     # Its classes are not among its events.
     summary = api("GET", f"/organizations/{course.id}/summary").json
     assert [series["title"] for series in summary["upcoming"]] == ["Office hours"]
-
-
-def test_an_event_of_a_calendar_that_was_switched_off_has_no_page(
-    api, db, world, hosted
-):
-    event_id = hosted(org_id=world["org1"])
-    db.get(Event, event_id).calendar_source_id = world["cs1"]
-    db.commit()
-    assert api("GET", f"/events/{event_id}/page").status_code == 200
-
-    db.get(CalendarSource, world["cs1"]).active = False
-    db.commit()
-
-    assert api("GET", f"/events/{event_id}/page").status_code == 404
 
 
 # --- Posters ---

@@ -82,7 +82,6 @@ def _to_dict(source: CalendarSource, events: int) -> dict:
     return {
         "id": source.id,
         "url": source.url,
-        "active": source.active,
         "category_id": source.category_id,
         "event_count": events,
         "last_sync_status": source.last_sync_status,
@@ -130,7 +129,7 @@ def preview_calendar(org_id: int):
 
 @calendars_bp.post("/organizations/<int:org_id>/calendars")
 def link_calendar(org_id: int):
-    """Starts copying its events, see get_calendar for how that goes. One that is linked already is copied again, and shown again if it was switched off."""
+    """Starts copying its events, see get_calendar for how that goes. One that is linked already is copied again."""
     db = g.db
     url, category_id = _new_link(db, org_id)
     org = find_org(db, org_id)
@@ -145,7 +144,6 @@ def link_calendar(org_id: int):
             created_by_user_id=me().id,
         )
         db.add(source)
-    source.active = True
     source.last_sync_status = "pending"
     if checked := _checked_page(url):
         source.page = checked

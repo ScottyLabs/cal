@@ -534,7 +534,6 @@ export type CreateEventResponse = { event_id: number; key: string | null };
 export interface CalendarSourceType {
   id: number;
   url: string;
-  active: boolean;
   category_id: number;
   event_count: number;
   last_sync_status: string | null;

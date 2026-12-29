@@ -31,7 +31,6 @@ from app.models.going import (
 from app.models.hosts import hosts_of
 from app.models.limits import count_message
 from app.models.models import (
-    CalendarSource,
     Event,
     EventHost,
     EventOccurrence,
@@ -237,7 +236,7 @@ def key_arg() -> str | None:
 
 
 def find_shown(db, event_id: int) -> Event | None:
-    """An event with what its page needs, if there is one. One from a calendar that was switched off is not shown, and neither is one that is not listed without the `key` in the address, see can_open."""
+    """An event with what its page needs, if there is one. One that is not listed is not shown without the `key` in the address, see can_open."""
     event = db.get(
         Event,
         event_id,
@@ -245,10 +244,9 @@ def find_shown(db, event_id: int) -> Event | None:
             joinedload(Event.org).options(with_managed()),
             joinedload(Event.second).joinedload(EventHost.org).options(with_managed()),
             joinedload(Event.recurrence_rules),
-            joinedload(Event.calendar_source).load_only(CalendarSource.active),
         ],
     )
-    if event and not (event.is_switched_on and can_open(db, event, key_arg())):
+    if event and not can_open(db, event, key_arg()):
         abort(404, "Event not found")
     return event
 
@@ -265,7 +263,7 @@ def get_event_page(event_id: int):
     if not event and not canceled and (next_id := find_next(db, event_id)):
         event = find_shown(db, next_id)
     if not event:
-        canceled = canceled or find_canceled(db, [event_id], None, key_arg())
+        canceled = canceled or find_canceled(db, [event_id], day, key_arg(), True)
         return jsonify(canceled) if canceled else abort(404, "Event not found")
     if event.is_class:
         return jsonify({"class_of": event.org.name.split(" ")[0]})
@@ -273,7 +271,7 @@ def get_event_page(event_id: int):
     shown = find_date(event, day)
     if not shown or (not day and shown.over_at < datetime.now(timezone.utc)):
         series = family(db, event)
-        ids = [each.id for each in series]
+        ids = {each.id for each in series} | {event.follows_id or event.id}
         if day and (canceled := find_canceled(db, ids, day, event.key)):
             return jsonify(canceled)
         if later := find_later(series, day):

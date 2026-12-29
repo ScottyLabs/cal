@@ -83,7 +83,7 @@ def all_dates(db: Session, event: Event) -> list[EventOccurrence]:
     is_one = in_series_of(event)
     if not stands_alone(event):
         is_one = or_(is_one, Event.id.in_(same_title(event)))
-    dates = dates_of(db, is_one, Event.is_switched_on)
+    dates = dates_of(db, is_one)
     own = [date_ for date_ in dates if date_.event_id == event.id]
     set_committed_value(event, "event_occurrences", own)
     return dates

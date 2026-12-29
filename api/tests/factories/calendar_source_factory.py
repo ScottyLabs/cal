@@ -19,7 +19,6 @@ def calendar_source_factory(db, org_factory, category_factory):
             ),
             org_id=kwargs.pop("org_id", org.id),
             category_id=kwargs.pop("category_id", category.id),
-            active=kwargs.pop("active", True),
             fetch_interval_seconds=kwargs.pop("fetch_interval_seconds", 3600),
             created_by_user_id=kwargs.pop("created_by_user_id", None),
             last_sync_status=kwargs.pop("last_sync_status", None),

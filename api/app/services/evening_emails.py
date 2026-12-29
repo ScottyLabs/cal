@@ -56,7 +56,6 @@ def tell_about_tomorrow(db: Session, now: datetime | None = None) -> None:
             .where(
                 *soon,
                 Event.event_timezone == zone,
-                Event.is_switched_on,
             )
             .order_by(EventOccurrence.start_datetime, EventOccurrence.id)
         )

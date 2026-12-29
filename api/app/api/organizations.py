@@ -119,7 +119,6 @@ def get_summary(org_id: int):
         db,
         held_by([org_id]),
         listed_for(current_user()),
-        Event.is_switched_on,
         ~Event.is_class,
         first=now - RECENT,
     )
@@ -165,7 +164,6 @@ def _of_others(db, course: Organization, now: datetime) -> list[dict]:
         Event.title.regexp_match(rf"\y{number.replace('-', '-?')}\y"),
         ~held_by([course.id]),
         listed_for(),
-        Event.is_switched_on,
         ~Event.is_class,
         first=now,
     )

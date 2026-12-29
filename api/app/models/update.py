@@ -11,7 +11,6 @@ from app.models.event_page import host_to_dict
 from app.models.going import day_of
 from app.models.models import (
     Admin,
-    CalendarSource,
     Cancellation,
     Claim,
     Event,
@@ -61,7 +60,7 @@ def _is_true(news: News, role: str | None) -> bool:
         return claim is not None
     if update.kind == "claim":
         return claim is not None and claim.status == "pending" and role == "admin"
-    if not shown or not shown.event.is_switched_on:
+    if not shown:
         return False
     if update.kind == "host":
         second = shown.event.second
@@ -141,7 +140,6 @@ def load_news(db: Session, *which) -> list[News]:
             joinedload(EventOccurrence.event).options(
                 joinedload(Event.org),
                 joinedload(Event.second).joinedload(EventHost.org),
-                joinedload(Event.calendar_source).load_only(CalendarSource.active),
             )
         )
         .where(*which)

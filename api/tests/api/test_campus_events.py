@@ -81,16 +81,9 @@ def test_the_answer_is_the_same_when_signed_in(campus, add, bearer):
     assert campus(headers=bearer(**ALICE)) == campus()
 
 
-def test_no_classes_past_events_or_switched_off_calendars(
-    db, campus, add, club, org_factory, category_factory, calendar_source_factory
-):
+def test_no_classes_and_past_events(campus, add, org_factory):
     add("Lecture", 1, org=org_factory(name="15-122 Imperative", type="COURSE"))
     add("Yesterday", -1)
-    source = calendar_source_factory(
-        org=club, category=category_factory(org_id=club.id)
-    )
-    source.active = False
-    add("Switched off", 1, calendar_source_id=source.id)
     add("Folding night", 2)
 
     assert titles(campus()) == ["Folding night"]

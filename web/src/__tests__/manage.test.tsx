@@ -53,7 +53,6 @@ const AMY = { ...person(4, "amy1", "manager", null), name: "Amy Lin" };
 const link = (more: Partial<CalendarSourceType> = {}): CalendarSourceType => ({
   id: 9,
   url: FEED,
-  active: true,
   category_id: 5,
   event_count: 3,
   last_sync_status: "ok",
@@ -156,16 +155,11 @@ describe("calendars", () => {
   it("say when they were read, or why they could not be", async () => {
     const failed = { last_sync_status: "error", last_error: "This calendar is private." };
     await open({
-      links: [
-        link(),
-        link({ id: 10, url: "https://a.edu/a.ics", ...failed }),
-        link({ id: 11, url: "https://a.edu/b.ics", active: false }),
-      ],
+      links: [link(), link({ id: 10, url: "https://a.edu/a.ics", ...failed })],
     });
     expect(rows("Calendars")).toEqual([
       "origami@andrew.cmu.edu3 events, synced 20 min ago",
       "a.edu/a.icsThis calendar is private. Last synced 20 min ago.",
-      "a.edu/b.icsTurned off",
     ]);
   });
 

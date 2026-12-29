@@ -409,9 +409,7 @@ def going_occurrences(
     db: Session, going: Going, since: datetime | None = None
 ) -> list[EventOccurrence]:
     """The dates they go to, or only those that end after `since`."""
-    dates = dates_of(
-        db, Event.id.in_(going.event_ids), Event.is_switched_on, first=since
-    )
+    dates = dates_of(db, Event.id.in_(going.event_ids), first=since)
     return [
         date_
         for date_ in dates
