@@ -60,7 +60,7 @@ export default function Poster({
     return onPaper(
       <span
         aria-hidden
-        className={`poster ${tall ? "poster-tall mx-auto" : isCanceled ? "opacity-40" : ""} ${className}`}
+        className={`poster ${tall ? "poster-tall max-wide:!aspect-auto max-wide:!w-full" : isCanceled ? "opacity-40" : ""} ${className}`}
         style={{ background: paperOf(picture) }}
       >
         <img src={pictureUrl(picture)} alt="" className="poster-picture" />
