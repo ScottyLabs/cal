@@ -189,6 +189,7 @@ def fetch_events_for_calendars(credentials, calendar_ids, first, last):
                         "location": event.get("location", ""),
                         # Google calls it "Show as: Free".
                         "busy": event.get("transparency") != "transparent",
+                        "repeats": "recurringEventId" in event,
                         "calendarId": cal_id,
                     }
                 )

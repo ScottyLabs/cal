@@ -198,6 +198,23 @@ def is_on_pattern(rule: RecurrenceRule, start: datetime) -> bool:
     return next(iter(pattern)).date() == start.date()
 
 
+def _in_month(day: str, start: datetime) -> str:
+    """ "2TH" for the second Thursday. Few months have a fifth one, so that is the last."""
+    number = (start.day - 1) // 7 + 1
+    return f"{number if number < 5 else -1}{day}"
+
+
+def with_days(repeats: dict, start: datetime) -> dict:
+    """The pattern of a plan as if it began at `start`: every week on that weekday, or every month on the second Thursday."""
+    day = list(WEEKDAY_MAP)[start.weekday()]
+    days = {
+        "WEEKLY": {"by_day": [day]},
+        "MONTHLY": {"by_day": [_in_month(day, start)]},
+        "YEARLY": {"by_month": start.month, "by_month_day": start.day},
+    }
+    return {**repeats, **days.get(repeats["frequency"], {})}
+
+
 def _shift_day(code: str, new_start: datetime, days: int) -> str:
     """Move a by_day entry ("MO", "2TU", "-1FR") along with the start date."""
     weekdays = list(WEEKDAY_MAP)
@@ -207,9 +224,7 @@ def _shift_day(code: str, new_start: datetime, days: int) -> str:
     if code.startswith("-"):
         month_days = monthrange(new_start.year, new_start.month)[1]
         return f"-{(month_days - new_start.day) // 7 + 1}{day}"
-    number = (new_start.day - 1) // 7 + 1
-    # Few months have a fifth one, so that is the last.
-    return f"{number if number < 5 else -1}{day}"
+    return _in_month(day, new_start)
 
 
 def move_recurrence(db, rule: RecurrenceRule, before: dict, event) -> None:

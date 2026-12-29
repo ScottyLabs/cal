@@ -2,12 +2,13 @@
 
 # ruff: noqa: F401, F811
 
-from datetime import timedelta
+from datetime import date, timedelta
 
 import pytest
 
 from app.api import plans
 from app.models.models import (
+    AcademicDate,
     Event,
     EventOccurrence,
     Plan,
@@ -17,10 +18,11 @@ from app.models.models import (
     Update,
     UserSavedEvent,
 )
+from app.models.recurrence_rule import with_days
 from app.models.schedule import this_semester
 
 from ..conftest import ALICE, BOB
-from .test_hosting import TODAY, WEEK, api, at, host, hosted, student
+from .test_hosting import TODAY, WEEK, api, at, go, host, hosted, student
 
 DAY = TODAY + timedelta(days=1)
 A, B = student(1), student(2)
@@ -273,6 +275,95 @@ def test_becomes_an_event_of_everyone_who_answered(db, api, plan, answer):
     assert answer(A) == 409
 
 
+def weekly(times=8, interval=1, first=0):
+    """What someone hosts or asks for: `first` weeks after the first day."""
+    return first, {"frequency": "WEEKLY", "interval": interval, "count": times}
+
+
+@pytest.mark.parametrize(
+    ("asked", "theirs", "is_busy"),
+    [
+        # One concert does not take all Thursdays.
+        (weekly(), [(0, None), (3, None)], False),
+        # Neither a break nor the weeks before classes free them.
+        (weekly(), [weekly(first=2)], True),
+        (weekly(), [weekly(2, first=6)], True),
+        (weekly(4), [weekly(first=4)], False),
+        (weekly(interval=2), [weekly(interval=2)], True),
+        (weekly(interval=2), [weekly(interval=2, first=1)], False),
+        ((0, {"frequency": "MONTHLY", "count": 4}), [weekly(20)], True),
+        # It is over before there is a second date.
+        (weekly(1), [(0, None)], True),
+    ],
+)
+def test_who_is_free_every_time(api, host, make, asked, theirs, is_busy):
+    for first, repeats in theirs:
+        start, title = at(DAY + first * WEEK, 10), f"Concert {first}"
+        made = host(ALICE, start=start, repeats=repeats, title=title)
+        assert made.status_code == 201
+    plan = f"/plans/{make(repeats=asked[1]).get_json()['token']}"
+    api("PUT", f"{plan}/answer", ALICE, busy={})
+    seen = api("GET", plan, ALICE).get_json()
+    busy = {DAY.isoformat(): [[600, 660]]} if is_busy else {}
+    assert seen["people"][1]["busy"] == busy
+    assert len(seen["you"]["taken"].get(DAY.isoformat(), [])) == is_busy
+
+
+def test_a_class_of_a_mini_that_is_still_to_come_is_in_the_way(
+    db, api, lecture, make, recurrence_rule_factory
+):
+    first = DAY + 3 * WEEK
+    lecture.start_datetime, lecture.end_datetime = at(first, 10), at(first, 10, 50)
+    recurrence_rule_factory(
+        event_id=lecture.id,
+        by_day=[first.strftime("%a")[:2].upper()],
+        until=at(first + 3 * WEEK, 23),
+    )
+    db.commit()
+    for repeats, busy in ((weekly()[1], [[600, 660]]), (None, None)):
+        plan = f"/plans/{make(repeats=repeats).get_json()['token']}"
+        api("PUT", f"{plan}/answer", ALICE, busy={})
+        people = api("GET", plan, BOB).get_json()["people"]
+        assert people[1]["busy"].get(DAY.isoformat()) == busy
+
+
+def test_single_dates_of_what_repeats_are_no_habit(api, hosted, go, make):
+    event_id = hosted(user=A, start=at(DAY, 10), repeats=weekly()[1])
+    for week in (1, 2):
+        go(ALICE, event_id, DAY + week * WEEK)
+    plan = f"/plans/{make(repeats=weekly()[1]).get_json()['token']}"
+    api("PUT", f"{plan}/answer", ALICE, busy={})
+    assert api("GET", plan, BOB).get_json()["people"][1]["busy"] == {}
+
+
+def test_becomes_an_event_that_repeats_from_the_chosen_day(db, api, make):
+    db.add(AcademicDate(day=DAY + 2 * WEEK, name="Break", note="No Classes"))
+    db.commit()
+    until = at(DAY + 4 * WEEK, 23, 59).isoformat()
+    repeats = {"frequency": "WEEKLY", "until": until, "skips_days_off": True}
+    plan = f"/plans/{make(repeats=repeats).get_json()['token']}"
+    assert api("GET", plan).get_json()["repeats"] == {
+        **repeats,
+        "interval": 1,
+        "count": None,
+    }
+    api("PUT", f"{plan}/answer", A, busy={})
+    chosen = api("POST", f"{plan}/event", BOB, start=at(DAY, 12).isoformat())
+    event = db.get(Event, chosen.get_json()["event_id"])
+    assert [date_.start_datetime for date_ in event.event_occurrences] == [
+        at(DAY + week * WEEK, 12) for week in (0, 1, 3, 4)
+    ]
+    days = {"start": DAY + 3 * WEEK, "end": DAY + 4 * WEEK}
+    found = api("GET", "/calendar?start={start}&end={end}".format(**days), A)
+    assert [(s["going"], s["every"]) for s in found.get_json()] == [(True, True)]
+
+
+@pytest.mark.parametrize(("day", "code"), [(14, "2TH"), (29, "-1FR"), (28, "4TH")])
+def test_every_month_is_on_the_weekday_of_the_first_date(day, code):
+    start = at(date(2027, 1, day))
+    assert with_days({"frequency": "MONTHLY"}, start)["by_day"] == [code]
+
+
 @pytest.mark.parametrize(
     "wrong",
     [
@@ -282,6 +373,9 @@ def test_becomes_an_event_of_everyone_who_answered(db, api, plan, answer):
         {"minutes": 7},
         {"title": ""},
         {"event_timezone": "Mars"},
+        {"repeats": {"frequency": "WEEKLY"}},
+        {"repeats": {"frequency": "SOMETIMES", "count": 2}},
+        {"repeats": {"frequency": "WEEKLY", "until": TODAY.isoformat()}},
     ],
 )
 def test_needs_days_and_hours_that_make_sense(make, wrong):
