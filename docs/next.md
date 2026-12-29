@@ -214,7 +214,7 @@ Any event can be printed: its poster on a full page, with a QR code that leads t
 
 ![Everyone's free time, and the best times](images/next-find-time.png) ![In the form, and what someone sees who gets the link](images/next-find-time-steps.png)
 
-**What people get.** When2meet that already knows your classes. Someone hosts an event, and in place of a time chooses "Find a time": how long, between which days and hours. They get a link. Whoever opens it finds their classes filled in, drags over other times that don't work, and is done. The page shows when everyone is free, as ink: the more people, the deeper. The host chooses a time, and it is an event like any other, on the calendar of everyone who answered.
+**What people get.** When2meet that already knows your classes. Someone hosts an event, and in place of a time chooses "Find a time": how long, between which days and hours, and whether it repeats. They get a link. Whoever opens it finds their classes filled in, drags over other times that don't work, and is done. The page shows when everyone is free, as ink: the more people, the deeper. The host chooses a time, and it is an event like any other, on the calendar of everyone who answered.
 
 **Where it lives.** It is not a feature of its own but an event that has no time yet. "Pick a time" and "Find a time" are the two ways to fill in When. It is also in the menu under "Your week" and in the search, for who has a dinner in mind and no event.
 
@@ -225,6 +225,9 @@ Any event can be printed: its poster on a full page, with a QR code that leads t
 - `plans`: a random token, title, place, description, length, days, hours, who made it, and the event once there is one. It becomes an event that is only for people with the link, with everyone who answered going.
 - `plan_answers`: who, and only what they dragged, or tapped to say that they would skip a class. Classes and events are read from their schedule each time, so an answer stays right when a class changes. The engine is `free_times.py`, which hosts use already.
 - From their own Google Calendar only the times count, not what is in them, and only if the person says so. The browser knows those events and the API does not, so they are saved as times that don't work.
+- It can repeat like any event, without a day, because that comes with the time: `plans.repeats` has the pattern, and choosing a time fills in the weekday, or "the second Thursday" of a month. The days that are asked about are those that can be the first date. Everyone who answered then goes every time.
+- When it repeats, someone is busy with what is at the same time on at least two of its dates, and only if they go to that every time. So one concert does not take all Thursdays, a class that starts in March does, and neither a break nor the week before classes makes everyone free. What they marked counts for the day they marked. From their Google Calendar only events that repeat are taken.
+- What an event has besides (co-host, own poster, kind, sign-ups) can be added once there is a time.
 - People with the link see names and when each is free, never what is in the way. They are told that before they answer.
 - Blocks next to each other with as many people free are one block. The best times are those with everyone, then with the fewest missing, soonest first, never in the middle of the night.
 - Someone without an account signs in and is asked right away. "Add your courses" opens beside the hours, on a phone over them, and then their classes are filled in. Setup waits until they come to their calendar. Without classes they drag everything themselves, and the page says so beside their name.
