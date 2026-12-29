@@ -104,9 +104,12 @@ it("asks the API for nothing of a person who is not signed in, and following sig
   expect(signIn).toHaveBeenCalled();
 });
 
-it("says on any page why signing in failed", async () => {
-  await open("/events?login_error=expired&n=1");
-  expect(screen.getByRole("alert")).toHaveTextContent("Sign-in timed out. Try again.");
+it.each([
+  ["expired", "Sign-in timed out. Try again."],
+  ["signed_out", "You were signed out. Sign in to continue."],
+])("says on any page why someone is not signed in: %s", async (reason, text) => {
+  await open(`/events?login_error=${reason}&n=1`);
+  expect(screen.getByRole("alert")).toHaveTextContent(text);
   expect(returnTo(screen.getByRole("link", { name: "Sign in" }))).toBe("/events?n=1");
 });
 
