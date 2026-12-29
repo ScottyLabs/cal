@@ -989,6 +989,19 @@ describe("the page of an event", () => {
     expect(saveGoing).not.toHaveBeenCalled();
   });
 
+  it("can be put into another calendar by whoever has not connected Google", async () => {
+    const google = "https://calendar.google.com/calendar/render";
+    isAbout({ google_url: google });
+    await openPage();
+    expect(screen.queryByRole("link", { name: "Add to Google Calendar" })).not.toBeInTheDocument();
+    click("More options");
+    expect(await screen.findByRole("menuitem", { name: "Add to Google Calendar" })).toHaveAttribute(
+      "href",
+      google,
+    );
+    expect(screen.getByRole("menuitem", { name: "Add to another calendar" })).toBeInTheDocument();
+  });
+
   it("copies a link to this date, and on a phone opens the share sheet", async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     const share = vi.fn().mockResolvedValue(undefined);

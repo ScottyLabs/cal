@@ -221,7 +221,7 @@ export default function Answer({ event: { session, page }, door, isHere, childre
           Someone else got the last spot, so you're on the waitlist.
         </p>
       )}
-      {page?.google_url && !door && (
+      {!isSignedIn && page?.google_url && !door && (
         <a
           href={page.google_url}
           target="_blank"

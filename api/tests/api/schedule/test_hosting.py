@@ -520,8 +520,8 @@ def test_anyone_can_keep_a_date_but_not_the_link_of_its_meeting(
         path = f"/api/events/{event_id}/calendar.ics"
         return client.get(path, query_string=query)
 
-    assert page(event_id, user=ALICE)["google_url"] is None
-    assert "zoom" not in page(event_id)["google_url"]
+    for user in (None, ALICE):
+        assert "zoom" not in page(event_id, user=user)["google_url"]
     text = file().get_data(as_text=True)
     assert "SUMMARY:Board games" in text and "zoom" not in text
 
