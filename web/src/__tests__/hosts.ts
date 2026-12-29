@@ -125,7 +125,7 @@ export const session = (event_id: number, start: string, rest: Partial<Session>)
   day: start.slice(0, 10),
   title: "15122 A",
   start: `${start}:00-05:00`,
-  end: `${start.slice(0, 11)}${Number(start.slice(11, 13)) + 1}:00:00-05:00`,
+  end: `${start.slice(0, 11)}${String(Number(start.slice(11, 13)) + 1).padStart(2, "0")}:00:00-05:00`,
   all_day: false,
   timezone: "America/New_York",
   location: "Pittsburgh, Pennsylvania",

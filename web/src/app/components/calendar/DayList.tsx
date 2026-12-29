@@ -132,7 +132,13 @@ export default function DayList({ day, sessions, isOwn = false }: Props) {
         {isToday && isSomething && !isOwn && (
           <li className="!my-2 flex items-center gap-2 text-12 font-semibold leading-[14px] text-now after:h-[1.5px] after:flex-1 after:bg-now">
             {next && next.minutes <= SOON
-              ? `${fullName([next.session])} in ${formatLength(next.minutes)}`
+              ? [
+                  `${fullName([next.session])} in ${formatLength(next.minutes)}`,
+                  // Too long a one has a line of its own.
+                  next.walk && !next.walk.isTooFar && `${next.walk.minutes} min walk`,
+                ]
+                  .filter(Boolean)
+                  .join(", ")
               : "Now"}
           </li>
         )}

@@ -9,6 +9,7 @@ import FocusPage from "../app/focus/page";
 import { api } from "../app/utils/api/api";
 import { fetchSessions } from "../app/utils/api/calendar";
 import { checkGoogleAuthStatus } from "../app/utils/api/googleCalendar";
+import { fetchWalks } from "../app/utils/api/places";
 import { moonPath, moonPhase, sunOver } from "../app/utils/sky";
 import { getSchedule } from "../app/utils/api/schedules";
 import { session, WITH_CLASSES } from "./hosts";
@@ -139,6 +140,17 @@ describe("the screen", () => {
     await show("09:52", [before, lecture]);
     expect(screen.getByText("21-241 until 10 AM")).toBeInTheDocument();
     expect(screen.queryByText("8 min")).not.toBeInTheDocument();
+  });
+
+  it("says it earlier or later by the walk, where that is known", async () => {
+    vi.mocked(fetchWalks).mockResolvedValue({ DH: { GHC: 960 } });
+    const before = session(8, `${DAY}T08:00`, { going: true, location: "DH 2210" });
+    // 12 minutes on foot, and 3 to spare.
+    await show("09:44", [{ ...before, host: "21-241 Matrices" }, lecture]);
+    expect(screen.queryByText("16 min")).not.toBeInTheDocument();
+    cleanup();
+    forgetAll();
+    await show("09:45", [{ ...before, host: "21-241 Matrices" }, lecture], "15 min");
   });
 
   it("does not call a day free that it could not load", async () => {

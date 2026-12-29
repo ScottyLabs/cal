@@ -78,10 +78,11 @@ export function agendaOf(sessions: Session[], day: Date, { now, followed, walks 
     allDay: allDayOn(sessions, day).filter(isHere),
     underWay: entries.filter(isUnderWay),
     coming: entries.filter((entry) => !isUnderWay(entry)),
-    /** What the person goes to next today, and in how many minutes. */
+    /** What the person goes to next today, and in how many minutes, and the walk there where it is known. */
     next: next && {
       session: next,
       minutes: Math.ceil((startOf(next).getTime() - now.getTime()) / 60_000),
+      walk: walkTo(next, sessions, walks),
     },
   };
 }
