@@ -11,9 +11,8 @@
   @apply flex flex-wrap items-end gap-4 pb-[22px] pt-1;
 }
 
-/* At the right edge wherever it is not as wide as the page. */
 .host-follow {
-  @apply md:ml-auto md:w-[150px] md:flex-shrink-0;
+  @apply w-full;
 }
 
 .host-title {
@@ -85,8 +84,13 @@
     @apply px-10;
   }
 
+  /* As high with the number of followers as without it. */
   .host-header {
-    @apply flex-nowrap gap-6 pb-[34px] pt-3.5;
+    @apply min-h-[166px] flex-nowrap gap-6 pb-[34px] pt-3.5;
+  }
+
+  .host-follow {
+    @apply ml-auto w-[150px] flex-shrink-0;
   }
 
   /* So that the longest of its words fits beside the logo and the button. */

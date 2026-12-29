@@ -84,7 +84,7 @@ function Club({ org, size }: { org: OrgSummary; size: Size }) {
               </p>
             )}
           </div>
-          {follow && <div className="host-follow max-md:w-full">{follow}</div>}
+          {follow && <div className="host-follow">{follow}</div>}
         </header>
         <ClubPage org={org} status={status} />
       </>
@@ -130,13 +130,17 @@ function Loading({ size }: { size: Size }) {
   return size === "page" ? (
     <div aria-busy>
       <div className="host-header">
-        <Skeleton className="h-28 w-28" />
+        <Skeleton className="h-28 w-28 !rounded-logo" />
         <Skeleton className="h-16 w-72 max-w-full" />
       </div>
-      <div className="host-posters">
-        {[0, 1, 2, 3].map((poster) => (
-          <Skeleton key={poster} className="aspect-[4/5]" />
-        ))}
+      <div className="host-columns">
+        <Part title="Upcoming events">
+          <div className="host-posters">
+            {[0, 1, 2, 3].map((poster) => (
+              <Skeleton key={poster} className="aspect-[4/5]" />
+            ))}
+          </div>
+        </Part>
       </div>
     </div>
   ) : (
