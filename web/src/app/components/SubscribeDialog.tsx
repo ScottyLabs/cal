@@ -80,7 +80,7 @@ export default function SubscribeDialog({ scheduleId: id, onConnectGoogle, onClo
                   onConnectGoogle();
                 }}
               >
-                Google Calendar, Andrew account
+                Google Calendar (Andrew account)
               </Button>
             </li>
             {feed
