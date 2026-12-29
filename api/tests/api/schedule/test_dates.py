@@ -851,17 +851,13 @@ def test_a_date_that_an_import_leaves_out_is_canceled(listed, go, crossed_out, p
     assert [who for who, _ in told(post(later=True))] == ["0"]
 
 
-def test_sign_ups_close_as_long_before_when_a_source_moves_an_event(
-    listed, edit, page, db
-):
+def test_sign_ups_close_as_long_before_when_a_source_moves_an_event(listed, edit, page):
     [event_id] = listed({1: at(SOON)})
     closes = at(SOON - timedelta(days=1), 12).isoformat()
     edit(event_id, guest_list=True, signup_closes=closes)
     listed({1: at(DATES[1], 20)})
     found = datetime.fromisoformat(page(event_id)["signup_closes"])
     assert found == at(DATES[1] - timedelta(days=1), 14)
-    # The version before this one still reads the time itself.
-    assert db.get(Event, event_id, populate_existing=True).signup_closes == found
 
 
 def test_dates_without_a_pattern_make_no_new_ones(listed, page, change, cancel, starts):

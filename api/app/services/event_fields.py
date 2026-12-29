@@ -46,7 +46,9 @@ def checked(data: dict, before: dict | None = None) -> dict[str, Any]:
     fields = {key: value for key, value in data.items() if key in FIELDS}
     for name, value in fields.items():
         if value is None:
-            if not Event.__table__.columns[name].nullable:
+            # The deadline is stored as signup_minutes.
+            column = Event.__table__.columns.get(name)
+            if column is not None and not column.nullable:
                 abort(400, f"{name} cannot be null")
         elif name in MAX_LENGTHS:
             if not isinstance(value, str):
