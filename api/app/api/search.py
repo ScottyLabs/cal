@@ -58,7 +58,6 @@ def search():
         .filter(
             EventOccurrence.over_at > datetime.now(timezone.utc),
             ~Event.is_class,
-            Event.is_switched_on,
             listed_for(),
         )
         .distinct(Event.org_id, EventOccurrence.title)

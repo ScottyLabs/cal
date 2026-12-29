@@ -57,7 +57,7 @@ export default function Calendars({ host, links, canEdit, onChange }: ManageProp
       )}
       <Rows>
         {links.map((link) => {
-          const hasFailed = link.active && link.last_sync_status === "error";
+          const hasFailed = link.last_sync_status === "error";
           return (
             <li key={link.id} className="flex items-center gap-2 py-2">
               <div className="min-w-0 flex-1">
@@ -73,9 +73,7 @@ export default function Calendars({ host, links, canEdit, onChange }: ManageProp
                     <Icon name="more" />
                   </MenuButton>
                   <MenuItems>
-                    <MenuItem onClick={() => void sync(link)}>
-                      {link.active ? "Sync now" : "Turn on"}
-                    </MenuItem>
+                    <MenuItem onClick={() => void sync(link)}>Sync now</MenuItem>
                     <MenuItem danger onClick={() => setRemoving(link)}>
                       Remove
                     </MenuItem>

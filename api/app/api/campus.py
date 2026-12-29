@@ -20,7 +20,6 @@ from app.models.models import (
     AcademicDate,
     Admin,
     AgentRun,
-    CalendarSource,
     Course,
     Event,
     EventHost,
@@ -57,11 +56,7 @@ NEXT_EVENTS = 80
 RECENT_HELP = timedelta(weeks=5)
 
 # What the_same_for_all() asks for. Nobody writes to these tables by going to something.
-EVENTS = (
-    written(Event, EventOccurrence, EventHost, RecurrenceRule, Organization),
-    # Not a number for all of its table, because every reading of a calendar is written there.
-    select(func.count()).where(~CalendarSource.active).scalar_subquery(),
-)
+EVENTS = (written(Event, EventOccurrence, EventHost, RecurrenceRule, Organization),)
 # Only the scraper writes classes, once a day. A site admin can delete a course.
 CLASSES = (
     select(func.max(AgentRun.finished_at))
@@ -136,7 +131,6 @@ def campus_week():
         with_second(dates)
         .filter(
             one_is("CLUB", "GROUP"),
-            Event.is_switched_on,
             listed_for(),
             EventOccurrence.over_at > now,
             EventOccurrence.start_datetime >= midnight,
@@ -206,7 +200,6 @@ def next_events():
         .filter(
             one_is("CLUB", "GROUP", "COURSE", "DEPARTMENT"),
             ~Event.is_class,
-            Event.is_switched_on,
             listed_for(),
             ~EventOccurrence.is_all_day,
             EventOccurrence.over_at > now,
@@ -299,7 +292,6 @@ def clubs():
         .join(Organization, Organization.id == HELD.c.org_id)
         .filter(
             Organization.type == "CLUB",
-            Event.is_switched_on,
             listed_for(),
             # On now counts, but not something that has been going on for weeks.
             EventOccurrence.start_datetime >= today,
@@ -482,7 +474,6 @@ def _find_help(db, course: Course) -> list[dict]:
                     ),
                 ),
             ),
-            Event.is_switched_on,
             listed_for(),
             EventOccurrence.is_all_day.is_(False),
             EventOccurrence.start_datetime >= now - RECENT_HELP,

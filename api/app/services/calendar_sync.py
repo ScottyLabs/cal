@@ -107,7 +107,6 @@ def claim_due_calendar() -> int | None:
         source = (
             db.query(CalendarSource)
             .filter(
-                CalendarSource.active,
                 or_(
                     CalendarSource.next_due_at.is_(None),
                     CalendarSource.next_due_at <= datetime.now(timezone.utc),

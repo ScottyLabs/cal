@@ -25,7 +25,6 @@ from sqlalchemy import (
     UniqueConstraint,
     and_,
     case,
-    exists,
     func,
     literal_column,
     or_,
@@ -425,9 +424,6 @@ class CalendarSource(Base):
     category_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
     org_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
     url: Mapped[str] = mapped_column(Text, nullable=False)
-    active: Mapped[bool] = mapped_column(
-        Boolean, server_default=text("true"), nullable=False
-    )
     fetch_interval_seconds: Mapped[int] = mapped_column(
         BigInteger, server_default=text("'21600'::bigint")
     )
@@ -696,18 +692,6 @@ class Event(Timed, Base):
     def is_class(self) -> bool:
         """Or a final exam. Both come from the university, and nobody changes them here."""
         return self.kind != "event"
-
-    @hybrid_property
-    def is_switched_on(self) -> bool:
-        """Not from a linked calendar that was switched off."""
-        return self.calendar_source is None or self.calendar_source.active
-
-    @is_switched_on.inplace.expression
-    @classmethod
-    def _is_switched_on(cls) -> ColumnElement[bool]:
-        return ~exists().where(
-            CalendarSource.id == cls.calendar_source_id, ~CalendarSource.active
-        )
 
     def closes_for(self, start: datetime.datetime) -> datetime.datetime | None:
         """When the sign-ups for the date that starts then close."""

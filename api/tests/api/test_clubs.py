@@ -5,7 +5,7 @@ from datetime import datetime, time, timedelta
 import pytest
 from sqlalchemy import event
 
-from app.models.models import CalendarSource, Event, Organization
+from app.models.models import Organization
 from app.utils.date import DEFAULT_TZ
 
 DAY = timedelta(days=1)
@@ -147,22 +147,6 @@ def test_the_number_of_queries_does_not_grow_with_the_clubs(
 
     assert len(directory()) == 5
     assert len([query for query in queries if query.startswith("SELECT")]) == 4
-
-
-def test_events_of_a_switched_off_calendar_are_left_out(
-    directory, summary, club, hold, db, calendar_source_factory, category_factory
-):
-    chess = club()
-    source = calendar_source_factory(
-        org_id=chess.id, category_id=category_factory(org_id=chess.id).id
-    )
-    db.get(CalendarSource, source.id).active = False
-    match = hold(chess, "Match", 1)
-    db.get(Event, match.id).calendar_source_id = source.id
-    db.commit()
-
-    assert directory()[0]["next"] is None
-    assert summary(chess)["upcoming"] == []
 
 
 def test_a_page_has_what_the_club_is_and_how_to_join(summary, club, db):

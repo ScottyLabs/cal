@@ -97,7 +97,7 @@ def _snapshot(db):
         "orgs": db.query(Organization).count(),
         "categories": db.query(Category).count(),
         "events": sorted((e.id, e.title) for e in db.query(Event).all()),
-        "sources": sorted((c.id, c.active) for c in db.query(CalendarSource).all()),
+        "sources": sorted(c.id for c in db.query(CalendarSource).all()),
         "admins": sorted(
             (a.user_id, a.org_id, a.role, a.category_id) for a in db.query(Admin).all()
         ),

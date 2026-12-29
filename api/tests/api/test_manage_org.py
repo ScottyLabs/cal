@@ -8,6 +8,7 @@ from app.models.models import Admin, CalendarSource, Event
 from app.services.calendar_sync import (
     claim_due_calendar,
     import_calendar,
+    next_sync,
     sync_due_calendars,
 )
 from app.services.public_page import Page
@@ -137,11 +138,11 @@ def test_an_event_deleted_from_a_calendar_goes_away_at_the_next_sync(
 
 
 def test_calendars_sync_by_themselves_when_due(world, db, sync):
-    ours, off = (
+    ours, later = (
         db.get(CalendarSource, world["cs1"]),
         db.get(CalendarSource, world["cs2"]),
     )
-    off.active = False
+    later.next_due_at = next_sync(later)
     db.commit()
 
     sync(200, ICS.format(events=VEVENT.format(uid="gbm")), sync_due_calendars)
@@ -149,7 +150,7 @@ def test_calendars_sync_by_themselves_when_due(world, db, sync):
     db.expire_all()
     assert ours.last_sync_status == "ok"
     assert [e.ical_uid for e in ours.events] == ["gbm"]
-    assert off.last_sync_status is None
+    assert later.last_sync_status is None
     # Its next turn is hours away, so nothing is due now.
     assert claim_due_calendar() is None
 

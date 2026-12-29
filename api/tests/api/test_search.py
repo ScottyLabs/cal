@@ -50,20 +50,8 @@ def test_events_are_there_once_with_their_next_date_soonest_first(
     assert titles() == ["Marathon", "Dance social", "Lindy hop"]
 
 
-def test_classes_removed_calendars_and_what_needs_a_link_are_left_out(
-    titles, add_event, calendar_source_factory, category_factory, org_factory
-):
-    org = org_factory(name="Tutors")
-    category = category_factory(org_id=org.id)
-    removed = calendar_source_factory(org=org, category=category, active=False)
+def test_classes_and_what_needs_a_link_are_left_out(titles, add_event):
     add_event("15122 Lec 1", NOW + DAY, kind="class")
-    add_event(
-        "Old review",
-        NOW + DAY,
-        org=org,
-        category=category,
-        calendar_source_id=removed.id,
-    )
     add_event("Secret", NOW + DAY, is_listed=False)
     add_event("Review", NOW + DAY)
     assert titles() == ["Review"]

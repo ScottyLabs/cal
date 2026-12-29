@@ -164,7 +164,6 @@ def open_dates(db: Session, first: datetime, last: datetime) -> list[OpenDate]:
     )
     found = db.scalars(
         dates.where(
-            Event.is_switched_on,
             listed_for(),
             ~Event.is_class,
             one_is("CLUB", "GROUP", "COURSE"),

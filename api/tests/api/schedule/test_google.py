@@ -462,21 +462,6 @@ def test_google_has_the_schedule_of_this_semester(
     assert {e["summary"] for e in google.events} == {"15-122 A"}
 
 
-def test_a_calendar_that_is_switched_off_leaves_google(
-    schedule, event_factory, occurrence_factory, calendar_source_factory, go, sync, db
-):
-    schedule()
-    source = calendar_source_factory()
-    event = event_factory(title="Talk", start_datetime=START)
-    event.calendar_source_id = source.id
-    occurrence_factory(event.id, START)
-    go(event)
-    assert sync() == (1, 0, 0)
-
-    source.active = False
-    assert sync() == (0, 0, 1)
-
-
 def test_a_batch_that_google_does_in_part_is_finished(
     schedule, meeting, go, sync, google
 ):

@@ -22,7 +22,6 @@ function ago(at: Date, now: Date) {
 export function linkStatus(link: CalendarSourceType, now = new Date()): string {
   const { event_count: count, last_fetched_at: fetched } = link;
   if (isSyncing(link)) return "Syncing...";
-  if (!link.active) return "Turned off";
   const synced = fetched && `synced ${ago(new Date(fetched), now)}`;
   if (link.last_sync_status === "error") {
     const reason = link.last_error ?? "The last sync failed.";

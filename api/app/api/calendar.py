@@ -76,7 +76,6 @@ def get_campus_calendar():
         g.db,
         one_is("CLUB", "GROUP"),
         listed_for(),
-        Event.is_switched_on,
         first=first,
         last=last,
     )
@@ -120,7 +119,6 @@ def get_calendar():
             Event.id.in_(known),
         ),
         listed_for(user, known),
-        Event.is_switched_on,
         first=first,
         last=last,
     )
