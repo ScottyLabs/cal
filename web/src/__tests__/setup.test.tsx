@@ -154,6 +154,7 @@ beforeEach(() => {
             id: org_id,
             name,
           })),
+          "/search": { hosts: [], events: [] },
           "/clubs": directory,
         }[path] ?? [],
     }),

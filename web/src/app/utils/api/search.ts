@@ -1,11 +1,15 @@
 import type { ListedEvent } from "../event";
 import { apiGet } from "./api";
 
-export type SearchResults = {
-  courses: { id: number; number: string; name: string }[];
-  clubs: { id: number; name: string; logo: string | null }[];
-  events: ListedEvent[];
+/** The words of their descriptions, each once. */
+type WithWords = { words: string };
+
+/** What there is to search in, besides the names of courses. */
+export type SearchIndex = {
+  /** Clubs, and groups such as "Athletics". */
+  hosts: (WithWords & { id: number; name: string; logo: string | null; tags: string[] })[];
+  /** The next date of each, soonest first. */
+  events: (WithWords & ListedEvent)[];
 };
 
-export const search = (term: string, signal: AbortSignal) =>
-  apiGet<SearchResults>("/search", { params: { term }, signal });
+export const fetchSearchIndex = () => apiGet<SearchIndex>("/search");

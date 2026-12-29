@@ -19,7 +19,6 @@ def test_an_address_that_is_not_there(client, world, bearer):
     "method, path, body",
     [
         ("GET", f"/organizations/{2**63}/summary", None),
-        ("GET", "/search?term=a%00b", None),
         ("GET", "/pictures/1/%00", None),
         ("PUT", "/calendar/going", {"changes": [{"event_id": 2**63}]}),
         ("PUT", "/calendar/going", {"changes": [{}] * 101}),

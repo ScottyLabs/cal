@@ -1,9 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import Place from "../app/components/Place";
-import { matches } from "../app/utils/event";
 import { placeOf, placeText, whereOf, whereText } from "../app/utils/places";
-import type { Session } from "../app/utils/session";
 
 const MAPS = "https://cmumaps.com/";
 
@@ -156,15 +154,6 @@ describe("Place", () => {
     // What the source says wins.
     expect(whereText({ ...session, location: "DH 1212" })).toBe("DH 1212");
   });
-});
-
-it("finds an event by the short and the long name of its building", () => {
-  const session = { title: "Chess", host: "Chess Club", location: "Doherty Hall 1211" } as Session;
-  expect(matches(session, "dh 1211")).toBe(true);
-  expect(matches(session, "doherty")).toBe(true);
-  const hidden = { ...session, location: "See TartanConnect", place_in_text: "Highmark Center" };
-  expect(matches(hidden, "tartanconnect")).toBe(false);
-  expect(matches(hidden, "highmark")).toBe(true);
 });
 
 it("looks for the room of a class on its campus", () => {

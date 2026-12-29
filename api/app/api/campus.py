@@ -428,12 +428,28 @@ def courses():
 @public
 @the_same_for_all(600, *CLASSES, MANAGED)
 def course_names():
-    """Every course there ever was, for finding one by its number or title."""
-    rows = g.db.query(
-        Organization.id, Organization.name, Organization.id.in_(managed_org_ids())
-    ).filter(Organization.type == "COURSE")
+    """Every course there ever was, for finding one by its number or title. `sections` says which is the largest of those called "122"."""
+    sections = (
+        select(Event.org_id, func.count().label("number"))
+        .where(Event.kind == "class")
+        .group_by(Event.org_id)
+        .subquery()
+    )
+    rows = (
+        g.db.query(
+            Organization.id,
+            Organization.name,
+            Organization.id.in_(managed_org_ids()),
+            func.coalesce(sections.c.number, 0),
+        )
+        .outerjoin(sections, sections.c.org_id == Organization.id)
+        .filter(Organization.type == "COURSE")
+    )
     answer = jsonify(
-        [{"id": id, "name": name, "managed": managed} for id, name, managed in rows]
+        [
+            {"id": id, "name": name, "managed": managed, "sections": number}
+            for id, name, managed, number in rows
+        ]
     )
     return answer, None
 

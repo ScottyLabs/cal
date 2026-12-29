@@ -35,8 +35,10 @@ export const addOrgToSchedule = (scheduleId: number, orgId: number) =>
 export const removeOrgFromSchedule = (scheduleId: number, orgId: number) =>
   apiDelete(`/schedules/${scheduleId}/organizations/${orgId}`);
 
-export const getCourseNames = () =>
-  apiGet<{ id: number; name: string; managed: boolean }[]>("/courses/names");
+/** `sections`: how many it has, because a large one is more likely the one that is meant. */
+export type CourseName = { id: number; name: string; managed: boolean; sections: number };
+
+export const getCourseNames = () => apiGet<CourseName[]>("/courses/names");
 
 export const getPeople = (orgId: number) => apiGet<AdminInOrg[]>(`/organizations/${orgId}/people`);
 

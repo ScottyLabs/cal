@@ -12,39 +12,31 @@ import {
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAuth } from "~/context/AuthContext";
+import { useCalendar } from "~/context/CalendarContext";
 import { useSchedule } from "~/context/ScheduleContext";
 import { useOpen } from "../../hooks/useOpen";
 import { useData } from "../../data/useData";
-import { search } from "../../utils/api/search";
+import { useCourseNames, useFindableEvents, useSearchIndex } from "../../data/useSearchable";
+import { fromKey } from "../../utils/days";
 import { fetchPlans } from "../../utils/api/plans";
 import { leave } from "../../utils/leaving";
 import HostMark, { CourseNumber } from "../host/HostMark";
 import OpenLink from "../OpenLink";
 import Icon from "../ui/Icon";
 import { LoadError } from "../ui/States";
-import {
-  closeOptions,
-  findOption,
-  foundOptions,
-  type Option,
-  ownOptions,
-  pageOf,
-  withPlans,
-} from "./options";
+import { findOption, findOptions, type Option, ownOptions, pageOf, toLists } from "./options";
 
 export const LABEL = "Search courses, clubs and events";
+
+const NOTHING: Option[] = [];
 
 /** The search box and what it finds. Until something is typed, the person's own courses and clubs, and what they still have to find a time for. */
 export default function SearchPanel({ onClose }: { onClose: () => void }) {
   const { isSignedIn } = useAuth();
   const { courses, clubs } = useSchedule();
   const [term, setTerm] = useState("");
-  const [attempt, setAttempt] = useState(0);
-  // The last answer, and the term it is for. It stays up while the next one loads.
-  const [found, setFound] = useState<{ term: string; options: Option[] } | null>(null);
-  const [failedTerm, setFailedTerm] = useState<string | null>(null);
   const [active, setActive] = useState(0);
-  // Enter was pressed before the answer came, with or without the command key.
+  // Enter was pressed before there was something to search in, with or without the command key.
   const pending = useRef<{ wide: boolean } | null>(null);
   const list = useRef<HTMLDivElement>(null);
   const router = useRouter();
@@ -52,64 +44,38 @@ export default function SearchPanel({ onClose }: { onClose: () => void }) {
   const id = useId();
 
   const query = term.trim();
+  const { academicDates: dates, goTo } = useCalendar();
   const { data: plans } = useData(isSignedIn ? "me/plans" : "", fetchPlans);
+  const courseNames = useCourseNames();
+  const index = useSearchIndex();
+  const { events } = useFindableEvents();
   const own = useMemo(() => ownOptions(courses, clubs, plans ?? []), [courses, clubs, plans]);
-  const options = useMemo(
+  const lists = useMemo(() => {
+    if (!courseNames.data || !events || !index.data) return undefined;
+    const { hosts } = index.data;
+    return toLists({ courses: courseNames.data, events, hosts, dates, plans: plans ?? [] });
+  }, [courseNames.data, events, index.data, dates, plans]);
+  const found = useMemo(
     () =>
-      found
-        ? [
-            ...(isSignedIn ? findOption(found.term) : []),
-            ...withPlans(found.options, plans ?? [], found.term),
-          ]
-        : own,
-    [found, plans, own, isSignedIn],
+      query && lists && [...(isSignedIn ? findOption(query) : []), ...findOptions(lists, query)],
+    [query, lists, isSignedIn],
   );
-  const isAnswered = query === (found?.term ?? "");
-  const failed = query !== "" && failedTerm === query;
+  const options = found || (query ? NOTHING : own);
+  const failed = query !== "" && !lists && !!(courseNames.error || index.error);
   const optionId = (index: number) => `${id}-${index}`;
 
   const choose = (option: Option, wide: boolean) => {
     onClose();
+    if ("day" in option && option.day) goTo(fromKey(option.day));
     if ("to" in option && !wide) show(option.to);
     else leave(() => router.push(pageOf(option)));
   };
 
   useEffect(() => {
-    setFailedTerm(null);
-    if (!query) {
-      setFound(null);
-      setActive(0);
-      return;
-    }
-    const controller = new AbortController();
-    const load = async () => {
-      try {
-        const results = await search(query, controller.signal);
-        let options = foundOptions(results);
-        if (options.length === 0) options = await closeOptions(query);
-        if (controller.signal.aborted) return;
-        setFound({ term: query, options });
-        setActive(0);
-      } catch (err) {
-        if (controller.signal.aborted) return;
-        console.error("Failed to search:", err);
-        setFailedTerm(query);
-      }
-    };
-    const timer = setTimeout(() => void load(), 120);
-    return () => {
-      clearTimeout(timer);
-      controller.abort();
-    };
-  }, [query, attempt]);
-
-  useEffect(() => {
-    if (pending.current && found?.term === query && options[0]) {
-      choose(options[0], pending.current.wide);
-    }
+    if (pending.current && lists && options[0]) choose(options[0], pending.current.wide);
     pending.current = null;
-    // oxlint-disable-next-line react-hooks/exhaustive-deps -- only when results arrive
-  }, [found]);
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- only when there is something to search in
+  }, [lists]);
 
   const move = (index: number) => {
     setActive(index);
@@ -122,7 +88,7 @@ export default function SearchPanel({ onClose }: { onClose: () => void }) {
       e.preventDefault();
       const wide = e.metaKey || e.ctrlKey;
       const option = options[active];
-      if (!isAnswered) pending.current = { wide };
+      if (query && !lists) pending.current = { wide };
       else if (option) choose(option, wide);
     } else if (options.length > 0 && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
       e.preventDefault();
@@ -150,20 +116,23 @@ export default function SearchPanel({ onClose }: { onClose: () => void }) {
         onChange={(e) => {
           pending.current = null;
           setTerm(e.target.value);
+          setActive(0);
         }}
         onKeyDown={onKeyDown}
         className="block h-14 w-full border-b border-line bg-transparent px-5 text-17 text-ink placeholder:text-faint focus-visible:ring-0 focus-visible:ring-offset-0 max-md:text-16"
       />
       {failed ? (
         <div className="px-5 py-2">
-          <LoadError onRetry={() => setAttempt(attempt + 1)}>Couldn't load results.</LoadError>
+          <LoadError onRetry={courseNames.error ? courseNames.retry : index.retry}>
+            Couldn't load results.
+          </LoadError>
         </div>
       ) : (
         <div
           ref={list}
           id={`${id}-list`}
           role="listbox"
-          aria-label={found ? "Results" : "Your courses and clubs"}
+          aria-label={query ? "Results" : "Your courses and clubs"}
           className="relative max-h-[min(560px,76vh)] overflow-y-auto p-1.5 empty:hidden"
         >
           {options.map((option, index) => {
@@ -184,7 +153,15 @@ export default function SearchPanel({ onClose }: { onClose: () => void }) {
             const end = <span className="ml-auto flex-shrink-0 text-muted">{note}</span>;
             if (!("to" in option)) {
               return (
-                <Link key={option.path} href={option.path} {...line}>
+                <Link
+                  key={option.path}
+                  href={option.path}
+                  {...line}
+                  onClick={(e) => {
+                    if (option.day && !e.metaKey && !e.ctrlKey) goTo(fromKey(option.day));
+                    line.onClick(e);
+                  }}
+                >
                   <Icon name="clock" className="mx-1 text-faint" />
                   <span className="min-w-0 truncate font-medium">{title}</span>
                   {end}

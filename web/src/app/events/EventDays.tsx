@@ -17,6 +17,8 @@ const NOTHING = new Set<string>();
 
 type Props = {
   term: string;
+  /** What it has found, or null while that is on its way. */
+  matching?: Set<string> | null;
   filter: Filter;
   /** Leaves the filter. */
   onAll: () => void;
@@ -34,6 +36,7 @@ type Props = {
 /** The events of 28 days, then the next part once it is needed: when the person gets there, or to search it. */
 export default function EventDays({
   term,
+  matching,
   filter,
   onAll,
   index = 0,
@@ -49,8 +52,15 @@ export default function EventDays({
   const end = dayKey(addDays(today, (index + 1) * DAYS));
   const { sessions, loading, failed, retry } = useSessions(start, end, { isPublic: true });
   const { days, goingOn, seen } = useMemo(
-    () => toDays(sessions, { from: fromKey(start), term, filter, followed, shown }),
-    [sessions, start, term, filter, followed, shown],
+    () =>
+      toDays(sessions, {
+        from: fromKey(start),
+        matching: matching ?? undefined,
+        filter,
+        followed,
+        shown,
+      }),
+    [sessions, start, matching, filter, followed, shown],
   );
 
   if (failed) {
@@ -60,7 +70,7 @@ export default function EventDays({
       </ListSection>
     );
   }
-  if (loading) return <LoadingDays />;
+  if (loading || matching === null) return <LoadingDays />;
 
   const wanted = term.trim();
   const hasEvents = found || days.length + goingOn.length > 0;
@@ -72,6 +82,7 @@ export default function EventDays({
         <EventDays
           index={index + 1}
           term={term}
+          matching={matching}
           filter={filter}
           onAll={onAll}
           shown={seen}

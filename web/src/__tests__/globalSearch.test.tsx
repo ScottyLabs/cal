@@ -3,10 +3,11 @@ import { useRouter } from "next/navigation";
 import { beforeEach, expect, it, vi } from "vitest";
 
 import GlobalSearch from "../app/components/search/GlobalSearch";
+import { fetchAcademicDates } from "../app/utils/api/academicDates";
 import { api } from "../app/utils/api/api";
 import type { OpenPlan } from "../app/utils/api/plans";
 import * as schedules from "../app/utils/api/schedules";
-import type { SearchResults } from "../app/utils/api/search";
+import type { SearchIndex } from "../app/utils/api/search";
 import Providers from "../app/components/frame/Providers";
 
 // The formats of dates are made when their module loads.
@@ -18,20 +19,27 @@ const time = {
   is_all_day: false,
   event_timezone: "America/New_York",
 };
-const chess = {
-  courses: [{ id: 5, number: "98-100", name: "Chess" }],
-  clubs: [{ id: 7, name: "Chess Club", logo: "/chess.png" }],
-  events: [{ id: 11, title: "Chess open", org: "Tepper", org_id: "8", ...time }],
-} as unknown as SearchResults;
-const nothing: SearchResults = { courses: [], clubs: [], events: [] };
+const names = [
+  { id: 5, name: "98-100 Chess", managed: false, sections: 1 },
+  { id: 6, name: "98-101 Go", managed: false, sections: 1 },
+];
+const index = {
+  hosts: [
+    { id: 7, name: "Chess Club", logo: "/chess.png", tags: [], words: "" },
+    { id: 9, name: "Robotics Club", logo: null, tags: [], words: "" },
+  ],
+  events: [
+    { id: 11, title: "Chess open", org: "Tepper", org_id: "8", location: "", words: "", ...time },
+  ],
+} as unknown as SearchIndex;
 
-// Answers wait here until a test gives them, by term.
-let answers: Record<string, (result: SearchResults | Error) => void>;
+/** What the API says of all there is to search in. */
+let answer: () => Promise<{ data: unknown }>;
 let plans: OpenPlan[];
 let push: ReturnType<typeof useRouter>["push"];
 
 beforeEach(() => {
-  answers = {};
+  answer = () => Promise.resolve({ data: index });
   plans = [];
   vi.spyOn(console, "error").mockImplementation(() => undefined);
   vi.spyOn(schedules, "getSchedule").mockResolvedValue({
@@ -39,14 +47,10 @@ beforeEach(() => {
     courses: [{ org_id: 1, name: "15-122 Imperative Computation", terms: [] }],
     clubs: [{ org_id: 2, name: "Origami Club", logo: null }],
   });
-  vi.spyOn(api, "get").mockImplementation((path, config) => {
+  vi.spyOn(api, "get").mockImplementation((path) => {
     if (path === "/plans") return Promise.resolve({ data: plans });
-    if (path !== "/search") return Promise.resolve({ data: [] });
-    return new Promise((resolve, reject) => {
-      const { term } = config!.params as { term: string };
-      answers[term] = (result) =>
-        result instanceof Error ? reject(result) : resolve({ data: result });
-    });
+    if (path === "/courses/names") return Promise.resolve({ data: names });
+    return path === "/search" ? answer() : Promise.resolve({ data: [] });
   });
 });
 
@@ -70,15 +74,12 @@ async function openSearch(address = "/") {
 }
 
 const type = (box: HTMLElement, value: string) => fireEvent.change(box, { target: { value } });
-const asked = (term: string) => waitFor(() => expect(answers[term]).toBeDefined());
 const selected = () => screen.getByRole("option", { selected: true });
 const inPanel = () => new URLSearchParams(window.location.search).get("open");
 
 async function searchChess(address?: string) {
   const box = await openSearch(address);
   type(box, "chess");
-  await asked("chess");
-  answers.chess!(chess);
   await screen.findByText("Chess Club");
   return box;
 }
@@ -95,14 +96,13 @@ it("opens with / or Cmd+K, but leaves a slash typed in a field alone", async () 
   expect(await screen.findByRole("combobox")).toBeInTheDocument();
 });
 
-it("has the person's own courses and clubs before they type, without asking the API", async () => {
+it("has the person's own courses and clubs before they type", async () => {
   const box = await openSearch();
   await screen.findByRole("option", { name: /Origami Club/ });
   expect(screen.getAllByRole("option").map((option) => option.textContent)).toEqual([
     "15-122\u2002Imperative ComputationCourse",
     "OOrigami ClubClub",
   ]);
-  expect(answers).toEqual({});
 
   fireEvent.keyDown(box, { key: "Enter" });
   expect(inPanel()).toBe("15-122");
@@ -125,13 +125,10 @@ it("leads back to what still has no time, also by its name", async () => {
   expect(selected()).toHaveAttribute("href", "/events/find/abc");
 
   type(box, "98-100");
-  await asked("98-100");
-  answers["98-100"]!({ ...chess, events: [] });
-  await screen.findByText("Chess Club");
+  await screen.findByText("Course");
   expect(screen.getAllByRole("option").map((option) => option.getAttribute("href"))).toEqual([
     "/courses/98-100",
     "/events/find/abc",
-    "/clubs/7",
   ]);
   fireEvent.keyDown(box, { key: "ArrowDown" });
   fireEvent.keyDown(box, { key: "Enter" });
@@ -177,55 +174,39 @@ it("goes to the full page where there is no panel", async () => {
   expect(push).toHaveBeenCalledWith("/courses/98-100");
 });
 
-it("ignores an answer to an older term, and keeps the last results until the next", async () => {
-  const box = await openSearch();
-  type(box, "chess");
-  await asked("chess");
-  answers.chess!(chess);
-  await screen.findByText("Chess Club");
-
-  type(box, "ro");
-  await asked("ro");
-  expect(screen.getByText("Chess Club")).toBeInTheDocument();
-  type(box, "robot");
-  await asked("robot");
-  answers.robot!({
-    ...nothing,
-    clubs: [{ id: 9, name: "Robotics Club", logo: null }],
-  });
-  await screen.findByText("Robotics Club");
-  answers.ro!({ ...nothing, clubs: [{ id: 10, name: "Rowing", logo: null }] });
-  await new Promise((resolve) => setTimeout(resolve));
-
-  expect(screen.getByText("Robotics Club")).toBeInTheDocument();
-  expect(screen.queryByText("Rowing")).not.toBeInTheDocument();
-});
-
-it("opens the first result of the typed term when Enter comes before the answer", async () => {
+it("opens the first result when Enter comes before there is something to search in", async () => {
+  let arrive = () => {};
+  answer = () => new Promise((resolve) => (arrive = () => resolve({ data: index })));
   const box = await openSearch();
   type(box, "chess");
   fireEvent.keyDown(box, { key: "Enter" });
   expect(inPanel()).toBeNull();
-  await asked("chess");
-  answers.chess!(chess);
-
+  await waitFor(() => expect(api.get).toHaveBeenCalledWith("/search", undefined));
+  arrive();
   await waitFor(() => expect(inPanel()).toBe("98-100"));
 });
 
-it("says when nothing matches, and when the search failed", async () => {
+it("leads to the next day of what the university says", async () => {
+  const on = (day: string) => ({ day, name: "Drop deadline", note: null });
+  const days = ["2020-03-02", "2027-03-01", "2027-10-01"];
+  vi.mocked(fetchAcademicDates).mockResolvedValue(days.map(on));
   const box = await openSearch();
-  type(box, "zzz");
-  await asked("zzz");
-  answers.zzz!(nothing);
-  expect(await screen.findByText("No results")).toBeInTheDocument();
+  await screen.findByRole("option", { name: /Origami Club/ });
+  type(box, "drop dead");
+  expect((await screen.findAllByRole("option")).map((option) => option.textContent)).toEqual([
+    "Drop deadlineMar 1",
+  ]);
+  expect(selected()).toHaveAttribute("href", "/?day=2027-03-01");
+});
 
+it("says when nothing matches, and when the search failed", async () => {
+  answer = () => Promise.reject(new Error("500"));
+  const box = await openSearch();
   type(box, "chess");
-  await asked("chess");
-  answers.chess!(new Error("500"));
   const retry = await screen.findByRole("button", { name: "Try again" });
-  delete answers.chess;
+  answer = () => Promise.resolve({ data: index });
   fireEvent.click(retry);
-  await asked("chess");
-  answers.chess!(chess);
   expect(await screen.findByText("Chess Club")).toBeInTheDocument();
+  type(box, "zzz");
+  expect(await screen.findByText("No results")).toBeInTheDocument();
 });
