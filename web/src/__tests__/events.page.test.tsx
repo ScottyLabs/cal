@@ -232,7 +232,11 @@ it("says under a poster where it is, and of how many go or how often it is only 
   });
   open();
   await screen.findByRole("link", { name: /34 going/ });
-  expect(list()[0]!.slice(1).map((text) => text.split("KGB")[1])).toEqual([
+  expect(
+    list()[0]!
+      .slice(1)
+      .map((text) => text.split("KGB")[1]),
+  ).toEqual([
     "DH 1212",
     "DH 1212, every week",
     "DH 1212, 34 going",

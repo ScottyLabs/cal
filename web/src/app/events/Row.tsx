@@ -6,7 +6,15 @@ import Line from "@components/ui/Line";
 import Row from "@components/ui/Row";
 import { formatBlockHours } from "../utils/calendarUtils";
 import { openOf } from "../utils/open";
-import { belongsTo, endOf, hasHours, hostNames, nameOf, type Session, startOf } from "../utils/session";
+import {
+  belongsTo,
+  endOf,
+  hasHours,
+  hostNames,
+  nameOf,
+  type Session,
+  startOf,
+} from "../utils/session";
 import type { Help, Listed } from "./days";
 
 export const ROWS =

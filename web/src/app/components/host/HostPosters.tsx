@@ -71,9 +71,7 @@ function Span({ org, upcoming, isNext, isLarge }: SpanProps) {
     const rhythm = rhythmOf(series);
     const about = (
       <p className="line-clamp-2 text-faint">
-        {[rhythm && capital(rhythm), whereText(session)]
-          .filter(Boolean)
-          .join(", ")}
+        {[rhythm && capital(rhythm), whereText(session)].filter(Boolean).join(", ")}
       </p>
     );
     // The calendar leaves out tutoring for a course the person does not follow.

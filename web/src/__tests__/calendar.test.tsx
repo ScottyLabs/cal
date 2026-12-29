@@ -539,7 +539,10 @@ it("is a list of one day under its week on phones", async () => {
 
   press("Fri, Feb 5");
   expect(week().getByRole("heading")).toHaveTextContent("Friday Feb 5");
-  expect(lines(week().getByRole("list"))).toEqual(["Free 8 AM - 11 PM", "KPizzaKGB, until 1 PMCUCGo"]);
+  expect(lines(week().getByRole("list"))).toEqual([
+    "Free 8 AM - 11 PM",
+    "KPizzaKGB, until 1 PMCUCGo",
+  ]);
   press("Next week");
   expect(week().getByRole("button", { name: "Fri, Feb 12" })).toHaveAttribute(
     "aria-current",
