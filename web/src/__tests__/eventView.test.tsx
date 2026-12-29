@@ -1062,10 +1062,20 @@ describe("the page of an event", () => {
 describe("taking an event down", () => {
   const dialog = async (name: string) => within(await screen.findByRole("dialog", { name }));
   const isMine = (event: Partial<EventType>, repeats: EventPage["repeats"]) => {
-    isAbout({ can_edit: true, going: 0, repeats, you: { ...page.you!, hosting: true } });
+    const you = { ...page.you!, hosting: true };
+    // Its number of guests leaves out who holds it.
+    isAbout({ can_edit: true, going: event.tells?.date ?? 0, tells: event.tells, repeats, you });
     vi.mocked(deleteEvent).mockResolvedValue(undefined);
     vi.mocked(fetchEvent).mockResolvedValue({ id: 5, title: "GBM", ...event } as EventType);
   };
+
+  it("is called canceling once anyone but me goes", async () => {
+    has({ ...games, going: true, repeats: null });
+    isMine({ tells: { date: 1, later: 1 } }, null);
+    await openPage();
+    await more("Cancel event");
+    expect(await dialog("Cancel GBM?")).toBeDefined();
+  });
 
   it("deletes one that nobody goes to, once I say so", async () => {
     has({ ...games, repeats: null });
