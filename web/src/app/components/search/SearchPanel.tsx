@@ -65,11 +65,13 @@ export default function SearchPanel({ onClose }: { onClose: () => void }) {
     return toLists({ courses: courseNames.data, events, past, hosts, dates, plans: plans ?? [] });
   }, [courseNames.data, events, past, index.data, dates, plans]);
   const ofApp = useAppOptions(query);
+  const days = dayOptions(query, isSignedIn);
+  const isKnown = ofApp.length + days.length > 0;
   const results = useMemo(
-    () => query && lists && [...dayOptions(query, isSignedIn), ...findOptions(lists, query)],
-    [query, lists, isSignedIn],
+    () => query && lists && findOptions(lists, query, isKnown),
+    [query, lists, isKnown],
   );
-  const found = results && [...ofApp, ...results];
+  const found = results && [...ofApp, ...days, ...results];
   const options = found || (query ? NOTHING : own);
   const failed = query !== "" && !lists && !!(courseNames.error || index.error);
   const optionId = (index: number) => `${id}-${index}`;

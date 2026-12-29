@@ -143,12 +143,14 @@ function split<T>(found: { item: T; isNamed: boolean }[], toOption: (item: T) =>
 
 const MOST = 6;
 
-/** The best of each kind. A number is a course. With words people look for an event or a club, and a course only has them in its title. */
-export function findOptions(lists: ReturnType<typeof toLists>, typed: string): Option[] {
+/** The best of each kind. A number is a course. With words people look for an event or a club, and a course only has them in its title. `isKnown`: what was typed is a day or something of the app, and no typo of anything else. */
+export function findOptions(
+  lists: ReturnType<typeof toLists>,
+  typed: string,
+  isKnown: boolean,
+): Option[] {
   const { term } = inCourse(typed);
-  // "Tonight" is not a typo of "to Lighting".
-  const isDate = !!dateIn(typed, campusNow());
-  const found = findAll([...lists], term, isDate);
+  const found = findAll([...lists], term, isKnown);
   const [ofCourses, ofPlans, ofDates, ofEvents, ofHosts, ofPast] = found;
   const courses = split(ofCourses, ({ id, name }) => courseOption(id, name)).named;
   const plans = ofPlans.slice(0, MOST).map(({ item }) => item);

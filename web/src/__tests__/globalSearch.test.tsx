@@ -25,6 +25,7 @@ const time = {
 const names = [
   { id: 5, name: "98-100 Chess", managed: false, sections: 1 },
   { id: 6, name: "98-101 Go", managed: false, sections: 1 },
+  { id: 12, name: "18-095 Getting Started in Electronics", managed: false, sections: 1 },
 ];
 const index = {
   hosts: [
@@ -261,6 +262,7 @@ it("has what I went to after what is to come, with its day", async () => {
 it.each([
   ["google calendar", "Connect Google Calendar"],
   ["dark mode", "Theme"],
+  ["settings", "Connect Google Calendar"],
   ["export", "Add to another calendar"],
   ["add drop", "Your courses"],
 ])("knows the app: %s", async (typed, title) => {
@@ -268,6 +270,8 @@ it.each([
   await screen.findByRole("option", { name: /Origami Club/ });
   type(box, typed);
   await waitFor(() => expect(selected()).toHaveTextContent(title));
+  // "Getting Started" only looks like "settings".
+  expect(screen.queryByText(/Getting Started/)).not.toBeInTheDocument();
 });
 
 it("opens the dialog of what it found", async () => {
