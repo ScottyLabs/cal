@@ -1,10 +1,9 @@
-import { useState } from "react";
 import Button from "@components/ui/Button";
 import Part from "@components/ui/Part";
 import { Rows } from "@components/ui/Row";
 import { LoadError } from "@components/ui/States";
-import { useCalendar } from "~/context/CalendarContext";
 import { useToast } from "~/context/ToastContext";
+import { propose } from "../data/store";
 import { useData } from "../data/useData";
 import { finishFeedback, getFeedback } from "../utils/api/feedback";
 import { formatDay } from "../utils/calendarUtils";
@@ -23,32 +22,33 @@ function About({ page }: { page: string }) {
   );
 }
 
+const FEEDBACK = "feedback";
+
 /** What people sent, for site admins. Takes no space when there is nothing. */
 export default function FeedbackList() {
-  const { data, error, retry } = useData("feedback", getFeedback);
-  const [done, setDone] = useState<number[]>([]);
+  const { data = [], error, retry } = useData(FEEDBACK, getFeedback);
   const toast = useToast();
-  const { refresh } = useCalendar();
-  const shown = data?.filter(({ id }) => !done.includes(id)) ?? [];
 
   const finish = async (id: number) => {
-    setDone((prev) => [...prev, id]);
     try {
-      await finishFeedback(id);
-      refresh();
+      await propose<typeof data>(
+        FEEDBACK,
+        (list) => list.filter((one) => one.id !== id),
+        () => finishFeedback(id),
+        ["requests/"],
+      );
     } catch (err) {
       console.error("Failed to finish the feedback:", err);
-      setDone((prev) => prev.filter((other) => other !== id));
       toast({ message: "Couldn't save your change. Try again." });
     }
   };
 
-  if (shown.length === 0 && !error) return null;
+  if (data.length === 0 && !error) return null;
   return (
     <Part title="Feedback">
       {error && <LoadError onRetry={retry}>Couldn't load feedback.</LoadError>}
       <Rows>
-        {shown.map(({ id, message, page, sent, name, email }) => (
+        {data.map(({ id, message, page, sent, name, email }) => (
           <li key={id} className="flex items-start gap-4 py-3">
             <div className="min-w-0 flex-1 break-words">
               <p className="whitespace-pre-line">{message}</p>

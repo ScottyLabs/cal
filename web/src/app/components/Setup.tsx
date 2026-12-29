@@ -95,9 +95,7 @@ function CourseRow({ course, isOpen, onToggle }: CourseRowProps) {
         <p className="mt-1 text-muted">{choiceOf(course)}</p>
       )}
       <div id={id} className={isOpen ? "pb-2 pt-3" : ""}>
-        {isOpen && (
-          <Sections orgId={course.org_id} terms={course.terms} size="panel" isAskedAbove />
-        )}
+        {isOpen && <Sections course={course} size="panel" isAskedAbove />}
       </div>
     </li>
   );

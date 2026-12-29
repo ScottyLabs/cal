@@ -50,7 +50,7 @@ async function show(terms: CourseTerm[], size: "panel" | "page" = "panel") {
   schedule = { schedule_id: 7, courses: [course, algebra], clubs: [] };
   render(
     <Providers>
-      <Sections orgId={3} terms={terms} size={size} />
+      <Sections course={course} size={size} />
       <Day />
     </Providers>,
   );

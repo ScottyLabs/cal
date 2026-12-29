@@ -1,4 +1,4 @@
-import { api, apiGet, apiPost, patiently } from "./api";
+import { api, apiGet, apiPost, LONG, patiently } from "./api";
 import { type Change, onSameDay, type Session } from "../session";
 import type { Answers } from "../types";
 
@@ -41,4 +41,4 @@ export const saveAnswers = ({ event_id, day }: Session, answers: Answers) =>
 
 /** Makes the CMUCal calendar in Google equal to what the person goes to this semester. `is_synced` is false while an earlier sync is still running, which then goes around once more. */
 export const syncGoogle = () =>
-  patiently(() => apiPost<{ is_synced: boolean }>("/google/sync", {}));
+  patiently(() => apiPost<{ is_synced: boolean }>("/google/sync", {}, LONG));

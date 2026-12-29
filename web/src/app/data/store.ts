@@ -20,6 +20,9 @@ export type Source = {
 };
 
 type Entry = {
+  /** What the API said. */
+  said?: unknown;
+  /** The same with the changes that are being saved, which is what people see. */
   data?: unknown;
   /** Why there is no data. */
   problem?: Problem;
@@ -35,11 +38,19 @@ type Entry = {
   users: Set<() => void>;
 };
 
+/** A change that the API does not have yet. Doing it twice gives the same as once, because an answer can have it already. */
+type Proposal = { prefix: string; how: (data: unknown) => unknown };
+
 const TICK = 1000;
 
 const entries = new Map<string, Entry>();
 const watchers = new Set<() => void>();
 const wanted = new Set<string>();
+let proposals: Proposal[] = [];
+/** By prefix: when the last save of its proposals is over. */
+const saves = new Map<string, Promise<unknown>>();
+/** What is not true any more since a proposal was saved. */
+const unasked = new Set<string>();
 let versions = 0;
 let users = 0;
 let stopClocks: (() => void) | undefined;
@@ -59,6 +70,23 @@ function entryOf(key: string) {
 function tell(entry: Entry) {
   entry.version = ++versions;
   for (const notify of [...entry.users, ...watchers]) notify();
+}
+
+/** Works out what people see, after another answer or proposal. */
+function draw(key: string, entry: Entry) {
+  if (entry.said === undefined) return;
+  entry.data = proposals
+    .filter(({ prefix }) => key.startsWith(prefix))
+    .reduce<unknown>((data, { how }) => how(data), entry.said);
+}
+
+const under = (prefix: string) => [...entries].filter(([key]) => key.startsWith(prefix));
+
+function drawUnder(prefix: string) {
+  for (const [key, entry] of under(prefix)) {
+    draw(key, entry);
+    tell(entry);
+  }
 }
 
 const isDue = ({ isOld, at, source }: Entry) => isOld || Date.now() - at > (source?.fresh ?? 0);
@@ -88,9 +116,12 @@ async function askTogether({ load, isPlain }: Source, keys: string[]) {
       entry.isOld = !answers;
       entry.at = Date.now();
       entry.failingSince = answers ? undefined : (entry.failingSince ?? entry.at);
-      if (answers && !(isPlain && isSame(entry.data, answers[i]))) entry.data = answers[i];
+      if (answers && !(isPlain && isSame(entry.said, answers[i]))) {
+        entry.said = answers[i];
+        draw(keys[i]!, entry);
+      }
       // Without a connection, what is there stays.
-      entry.problem = entry.data === undefined ? problem : undefined;
+      entry.problem = entry.said === undefined ? problem : undefined;
       tell(entry);
     });
   })();
@@ -120,7 +151,8 @@ async function ask(keys: string[]) {
 const inUse = (which: (entry: Entry) => boolean) =>
   [...entries].filter(([, entry]) => entry.users.size > 0 && which(entry)).map(([key]) => key);
 
-function renew(prefixes: string[]) {
+/** Gives those of them that are on the screen. */
+function outdate(prefixes: string[]) {
   const keys: string[] = [];
   for (const [key, entry] of entries) {
     if (!prefixes.some((prefix) => key.startsWith(prefix))) continue;
@@ -129,8 +161,10 @@ function renew(prefixes: string[]) {
     entry.request = undefined;
     if (entry.users.size > 0) keys.push(key);
   }
-  return ask(keys);
+  return keys;
 }
+
+const renew = (prefixes: string[]) => ask(outdate(prefixes));
 
 function startClocks() {
   const isSeen = () => document.visibilityState === "visible";
@@ -202,25 +236,51 @@ export function retry(keys: string[]) {
   return ask(keys);
 }
 
-/** Changes what is there before the API has, which is told next, and then `changed`. */
-export function change<T>(prefix: string, how: (data: T) => T) {
-  for (const [key, entry] of entries) {
-    if (!key.startsWith(prefix)) continue;
-    entry.isOld = true;
-    entry.request = undefined;
-    if (entry.data === undefined) continue;
-    entry.data = how(entry.data as T);
-    tell(entry);
+/**
+ * Shows a change at once, on top of every answer that comes until it is saved. One that cannot be saved is gone without a trace, and this fails like `save`.
+ * Those of one prefix are saved one after the other. After the last of all, what begins with a prefix, or with `also`, is asked for again.
+ */
+export async function propose<T>(
+  prefix: string,
+  how: (data: T) => T,
+  save: () => Promise<unknown>,
+  also: string[] = [],
+) {
+  const proposal = { prefix, how: how as Proposal["how"] };
+  proposals.push(proposal);
+  drawUnder(prefix);
+  const saving = (saves.get(prefix) ?? Promise.resolve()).then(save);
+  saves.set(
+    prefix,
+    saving.catch(() => undefined),
+  );
+  try {
+    await saving;
+    for (const [, entry] of under(prefix)) {
+      if (entry.said !== undefined) entry.said = proposal.how(entry.said);
+    }
+  } finally {
+    proposals = proposals.filter((other) => other !== proposal);
+    // Answers that are on their way can be from before.
+    outdate([prefix, ...also]);
+    drawUnder(prefix);
+    for (const each of [prefix, ...also]) unasked.add(each);
+    if (proposals.length === 0) {
+      void changed(...unasked);
+      unasked.clear();
+    }
   }
 }
 
 /** Shows what is at keys that begin with `from` also at those with `to`, until those have an answer of their own. With `isBetter` in place of an old one. */
 export function copy(from: string, to: string, isBetter: boolean) {
   for (const key of keysUnder(from)) {
-    const { data } = entryOf(key);
-    const entry = entryOf(to + key.slice(from.length));
-    if (data === undefined || (entry.data !== undefined && !isBetter)) continue;
-    entry.data = data;
+    const { said } = entryOf(key);
+    const toKey = to + key.slice(from.length);
+    const entry = entryOf(toKey);
+    if (said === undefined || (entry.said !== undefined && !isBetter)) continue;
+    entry.said = said;
+    draw(toKey, entry);
     entry.isOld = true;
     tell(entry);
   }
@@ -256,9 +316,18 @@ export const isWaiting = () =>
 
 /** For another person. */
 export function forgetAll() {
+  proposals = [];
+  saves.clear();
+  unasked.clear();
   for (const [key, entry] of entries) {
     if (entry.users.size === 0) entries.delete(key);
-    Object.assign(entry, { data: undefined, problem: undefined, request: undefined, isOld: true });
+    Object.assign(entry, {
+      said: undefined,
+      data: undefined,
+      problem: undefined,
+      request: undefined,
+      isOld: true,
+    });
     tell(entry);
   }
 }

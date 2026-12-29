@@ -11,7 +11,7 @@ import { fetchSessions, saveGoing } from "../app/utils/api/calendar";
 import { getSchedule } from "../app/utils/api/schedules";
 import { dayKey } from "../app/utils/days";
 import type { Session } from "../app/utils/session";
-import { useOpenHost } from "../context/CalendarContext";
+import { useCalendar, useOpenHost } from "../context/CalendarContext";
 import { useGcalEvents } from "../context/GCalEventsContext";
 import Providers from "../app/components/frame/Providers";
 
@@ -398,14 +398,31 @@ it("begins on the day in its address", async () => {
 
 it("keeps what is there without a connection, and loads it again once there is one", async () => {
   vi.spyOn(console, "error").mockImplementation(() => undefined);
-  show();
-  const go = await panel().findByRole("button", { name: /^Go to Board Games/ });
+  // Of a series that the person goes to, but not on Thursday.
+  const [tuesday, thursday] = [session(6, at(18)), session(6, at(18, 4))];
+  answer({ ...tuesday, going: true, every: true }, { ...thursday, every: true });
+  function Every() {
+    const { go } = useCalendar();
+    return (
+      <button onClick={() => void go({ session: tuesday, going: true, every: true })}>Every</button>
+    );
+  }
+  window.innerWidth = 1440;
+  render(
+    <Providers>
+      <Page />
+      <Every />
+    </Providers>,
+  );
+  await block(/^Board Games, Tue.*going$/);
   vi.mocked(fetchSessions).mockRejectedValue(new Error("offline"));
   vi.mocked(saveGoing).mockRejectedValue(new Error("offline"));
-  fireEvent.click(go);
+  fireEvent.click(screen.getByRole("button", { name: "Every" }));
+  expect(await block(/^Board Games, Thu.*going$/)).toBeInTheDocument();
   expect(await screen.findByText("Couldn't save your change")).toBeInTheDocument();
-  // It is not shown as gone to, because it is not saved.
-  expect(await panel().findByRole("button", { name: /^Go to Board Games/ })).toBeInTheDocument();
+  // Each date is as it was, because nothing is saved.
+  expect(await block(/^Board Games, Thu, Feb 4, 6 - 7 PM$/)).toBeInTheDocument();
+  expect(await block(/^Board Games, Tue.*going$/)).toBeInTheDocument();
   expect(week().queryByText("Couldn't load your calendar.")).not.toBeInTheDocument();
 
   const calls = vi.mocked(fetchSessions).mock.calls.length;

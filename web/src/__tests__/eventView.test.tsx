@@ -1211,12 +1211,15 @@ describe("at the door", () => {
       expect(screen.queryByRole("button", { name: "Copy link" })).not.toBeInTheDocument();
       expect(screen.getByText("of 2 here").parentElement).toHaveTextContent("1of 2 here");
       click("Check in Guest 1");
-      expect(button("Guest 1, checked in at 12:30 PM")).toBeInTheDocument();
+      // Tapped twice, which does not check them out.
+      click("Guest 1, checked in at 12:30 PM");
       click("Guest 2, checked in at 12 PM");
-      expect(vi.mocked(saveHere).mock.calls).toEqual([
-        [5, "2027-02-06", 1, true],
-        [5, "2027-02-06", 2, false],
-      ]);
+      await waitFor(() =>
+        expect(vi.mocked(saveHere).mock.calls).toEqual([
+          [5, "2027-02-06", 1, true],
+          [5, "2027-02-06", 2, false],
+        ]),
+      );
     });
 
     it("finds one of many", async () => {

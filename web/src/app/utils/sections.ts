@@ -43,6 +43,24 @@ export const hasChoice = (terms: CourseTerm[]) =>
   terms.length > 1 ||
   terms.some(({ sections }) => byCampus(sections).flatMap(({ choosable }) => choosable).length > 1);
 
+/** A semester once this section is chosen, which takes the place of the one of its kind. Null when the course is not taken then. As in schedule_sections.py of the API. */
+export function withSection(term: CourseTerm, name: string | null): CourseTerm {
+  const picked = term.sections.find((section) => section.name === name);
+  if (!picked) return { ...term, chosen: [], needs: null, missing: [] };
+  const others = term.sections.filter(
+    ({ location, is_lecture }) => location === picked.location && is_lecture !== picked.is_lecture,
+  );
+  // What there is only one of needs no choice.
+  const other = others.length === 1 ? others[0] : others.find((o) => term.chosen.includes(o.name));
+  const kind = picked.is_lecture ? "section" : "lecture";
+  return {
+    ...term,
+    chosen: term.sections.filter((one) => one === picked || one === other).map(({ name }) => name),
+    needs: others.length > 0 && !other ? kind : null,
+    missing: [],
+  };
+}
+
 export const isUndecided = ({ terms }: Course) => terms.some(({ needs }) => needs);
 
 /** What is left to choose: "lecture", or "section" while that is all of them. */

@@ -8,6 +8,7 @@ import { changed } from "../../data/store";
 import { useData } from "../../data/useData";
 import { getMyOrganizations } from "../../utils/api/organizations";
 import { getMyEmails } from "../../utils/api/users";
+import { EMAILS } from "../EmailSettings";
 import type { Org } from "../../utils/types";
 import { buttonClass } from "../ui/Button";
 import Icon from "../ui/Icon";
@@ -30,8 +31,6 @@ const ORGANIZATIONS = "me/organizations";
 /** After what they can manage changed. */
 export const reloadManaged = () => void changed(ORGANIZATIONS);
 
-const isEmailOn = async () => (await getMyEmails()).is_on;
-
 /** Null for someone who is not signed in. */
 const AccountContext = createContext<AccountContextType | null>(null);
 
@@ -39,7 +38,7 @@ const AccountContext = createContext<AccountContextType | null>(null);
 export function AccountProvider({ children }: { children: ReactNode }) {
   const google = useConnectGoogle();
   const schedules = useSchedules(google.open);
-  const { data: hasEmail = false } = useData("me/hasEmail", isEmailOn);
+  const hasEmail = !!useData(EMAILS, getMyEmails).data?.is_on;
   const { data: managed, error } = useData(ORGANIZATIONS, getMyOrganizations);
   const isWaiting = !managed && !error;
 

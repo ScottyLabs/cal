@@ -24,7 +24,7 @@ import { campusNow, CLOCK } from "../../utils/clock";
 import { addDays, dayKey, fromKey, startOfWeek } from "../../utils/days";
 import { haveLectures, sectionName, semesterName, timeTba, weekWith } from "../../utils/sections";
 import { isHeldBy, startOf } from "../../utils/session";
-import type { CourseTerm, FinalExam, HelpHours } from "../../utils/types";
+import type { FinalExam, HelpHours, OpenCourse } from "../../utils/types";
 import Button from "../ui/Button";
 import { quietLink } from "../ui/links";
 import Part from "../ui/Part";
@@ -35,11 +35,8 @@ import KindFact, { type Instead } from "./KindFact";
 import SectionMap from "./SectionMap";
 import SlotOptions from "./SlotOptions";
 
-type Term = Pick<CourseTerm, "semester" | "sections">;
-
 type Props = {
-  orgId: number;
-  terms: Term[];
+  course: OpenCourse;
   size: Size;
   exams?: FinalExam[];
   /** Office hours and tutoring of a normal week, where the course is all there is to see. */
@@ -49,8 +46,9 @@ type Props = {
 };
 
 /** Every section of a course, as weeks to choose in: one for each semester, and for another campus when asked. */
-export default function Sections({ orgId, terms, size, exams, help, isAskedAbove }: Props) {
-  const { chosenIn } = useChooseSection(orgId);
+export default function Sections({ course, size, exams, help, isAskedAbove }: Props) {
+  const { terms } = course;
+  const { chosenIn } = useChooseSection(course);
   // The same ones as long as the course is the same, because an open slot is one of them.
   const byTerm = useMemo(
     () => terms.map(({ semester, sections }) => ({ semester, weeks: weeksOf(sections) })),
@@ -74,7 +72,7 @@ export default function Sections({ orgId, terms, size, exams, help, isAskedAbove
         return (
           <Week
             key={`${semester} ${week.campus}`}
-            orgId={orgId}
+            course={course}
             semester={semester}
             week={week}
             size={size}
@@ -105,7 +103,7 @@ export default function Sections({ orgId, terms, size, exams, help, isAskedAbove
 }
 
 type WeekProps = {
-  orgId: number;
+  course: OpenCourse;
   semester: string;
   week: CourseWeek;
   size: Size;
@@ -119,11 +117,12 @@ type WeekProps = {
 };
 
 function Week(props: WeekProps) {
-  const { orgId, semester, week, size, name, exams, help, canLeave, isAskedAbove } = props;
+  const { course, semester, week, size, name, exams, help, canLeave, isAskedAbove } = props;
   const { isSignedIn } = useAuth();
   const { courses } = useSchedule();
   const { day, known, point, academicDates } = useCalendar();
-  const { choose, chosenIn } = useChooseSection(orgId);
+  const { choose, chosenIn } = useChooseSection(course);
+  const orgId = course.org_id;
   const show = useShowClasses();
   const [asked, setAsked] = useState<Slot>();
   const opener = useRef<HTMLElement | null>(null);
@@ -131,12 +130,12 @@ function Week(props: WeekProps) {
 
   const chosen = chosenIn(semester);
   const saved = courses
-    .find((course) => course.org_id === orgId)
+    .find(({ org_id }) => org_id === orgId)
     ?.terms.find((term) => term.semester === semester);
   const all = week.kinds.flatMap(({ sections }) => sections);
   // Pointing at a section draws all of this again.
   const overlaps = useMemo(() => {
-    const others = courses.filter((course) => course.org_id !== orgId);
+    const others = courses.filter(({ org_id }) => org_id !== orgId);
     const sections = week.kinds.flatMap((kind) => kind.sections);
     return new Map(sections.map((section) => [section.name, overlapsOf(section, others)]));
   }, [week, courses, orgId]);
@@ -231,7 +230,7 @@ function Week(props: WeekProps) {
   };
 
   const pick = (name: string) => {
-    choose(semester, name);
+    void choose(semester, name);
     if (isSignedIn) show(all.filter((section) => section.name === name));
   };
 
@@ -328,7 +327,7 @@ function Week(props: WeekProps) {
           size="sm"
           className="mt-3 aria-pressed:bg-fill-strong"
           aria-pressed={chosen.length === 0 && !saved.needs}
-          onClick={() => choose(semester, null)}
+          onClick={() => void choose(semester, null)}
         >
           Hide {semesterName(semester)} classes
         </Button>

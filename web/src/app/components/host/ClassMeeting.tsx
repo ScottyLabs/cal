@@ -22,6 +22,7 @@ import {
   startOf,
   titleOf,
 } from "../../utils/session";
+import type { OpenCourse } from "../../utils/types";
 import { DateMark } from "../calendar/DayNumber";
 import SessionRow from "../calendar/SessionRow";
 import { useSectionName } from "../calendar/useSectionName";
@@ -53,17 +54,17 @@ const nearest = (sessions: Session[], to: Session) =>
 
 /** One class on one day, with a way to go to another section for that week. */
 export default function ClassMeeting({
-  orgId,
+  course,
   event,
   day,
 }: {
-  orgId: number;
+  course: OpenCourse;
   event: number;
   day: string;
 }) {
   const { go } = useCalendar();
-  const { choose, chosenIn } = useChooseSection(orgId);
-  const color = useHostColor()(orgId);
+  const { choose, chosenIn } = useChooseSection(course);
+  const color = useHostColor()(course.org_id);
   const week = startOfWeek(fromKey(day));
   const { sessions, loading } = useSessions(dayKey(week), dayKey(addDays(week, 7)));
   const [isAll, setIsAll] = useState(false);
@@ -166,7 +167,7 @@ export default function ClassMeeting({
           size="lg"
           className="w-full"
           onClick={() => {
-            if (!hasChosen) return choose(semester, section);
+            if (!hasChosen) return void choose(semester, section);
             switchTo(session, isSwap ? own : undefined);
           }}
         >

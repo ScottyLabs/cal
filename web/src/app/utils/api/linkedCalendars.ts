@@ -1,4 +1,4 @@
-import { apiDelete, apiGet, apiPost } from "./api";
+import { apiDelete, apiGet, apiPost, LONG } from "./api";
 import type { CalendarImport, CalendarPreview, CalendarSourceType } from "../types";
 
 /** Without a category, its events go into the first one of the host. */
@@ -9,7 +9,7 @@ export const getCalendars = (orgId: number) =>
 
 /** What linking it would copy, without copying it. */
 export const previewCalendar = (orgId: number, calendar: NewCalendar) =>
-  apiPost<CalendarPreview>(`/organizations/${orgId}/calendars/preview`, calendar);
+  apiPost<CalendarPreview>(`/organizations/${orgId}/calendars/preview`, calendar, LONG);
 
 /** Starts copying its events, see `getImport`. One that is linked already is read again. */
 export const linkCalendar = (orgId: number, calendar: NewCalendar) =>

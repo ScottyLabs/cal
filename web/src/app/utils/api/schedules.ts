@@ -1,4 +1,4 @@
-import { API_BASE_URL, api, apiDelete, apiGet, apiPost } from "./api";
+import { API_BASE_URL, api, apiDelete, apiGet, apiPost, LONG } from "./api";
 import { CoursesClubsResponse } from "../types";
 
 /** The schedule with this id, or that of this semester when it is left out or gone. */
@@ -25,6 +25,7 @@ export const chooseSection = (
 export const scanSchedule = async (id: number, file: Blob) =>
   (
     await api.post<{ added: string[]; missing: string[] }>(`/schedules/${id}/scan`, file, {
+      ...LONG,
       headers: { "Content-Type": file.type },
     })
   ).data;

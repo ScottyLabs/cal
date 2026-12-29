@@ -11,7 +11,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { change, changed, copy, outdated, type Source } from "~/app/data/store";
+import { changed, copy, outdated, propose, type Source } from "~/app/data/store";
 import { useAcademicDates } from "~/app/data/useAcademicDates";
 import { useKeys, useUnder } from "~/app/data/useData";
 import { joined, weeksFor, weeksOf, type Whose, within } from "~/app/data/weeks";
@@ -23,7 +23,6 @@ import { dayKey, fromKey } from "~/app/utils/days";
 import {
   type Change,
   isSignUp,
-  saidYes,
   keyOf,
   type Session,
   withChange,
@@ -141,9 +140,6 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
   const [day, setDay] = useState("");
   const [{ id: host, isCourse: hostIsCourse }, setHost] = useState<OpenHost>(NO_HOST);
   const [pointed, setPointed] = useState<string[]>([]);
-  const saving = useRef(Promise.resolve());
-  const lastSave = useRef(0);
-  const hasNewSection = useRef(false);
   /** Another number after every change, for Google. */
   const [changes, setChanges] = useState(0);
   const { data: dates, error: noDates } = useAcademicDates(isSignedIn);
@@ -216,41 +212,27 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
       ({ session, going, guest_list }) => going && isSignUp(session) && !guest_list,
     );
     if (signUp) return show(openOf(signUp.session));
-    change<Session[]>(CALENDAR, (sessions) => apply(sessions, steps));
-    const mine = ++lastSave.current;
-    const save = saving.current.then(() => saveGoing(currentScheduleId, steps.map(toChange)));
-    saving.current = save.then(
-      () => undefined,
-      () => undefined,
-    );
+    const isNewSection = steps.some(({ session, every }) => every && session.kind === "class");
     try {
-      await save;
+      await propose<Session[]>(
+        CALENDAR,
+        (sessions) => apply(sessions, steps),
+        () => saveGoing(currentScheduleId, steps.map(toChange)),
+        [...ANSWERS, ...(isNewSection ? [SCHEDULE] : [])],
+      );
     } catch (error) {
       console.error("Failed to save what the person goes to", error);
-      const undo = steps.map(({ session }) => ({
-        session,
-        going: saidYes(session),
-        isFull: session.waiting,
-        every: session.every,
-      }));
-      change<Session[]>(CALENDAR, (sessions) => apply(sessions, undo));
       const reason = reasonOf(error);
-      if (reason) {
-        toast({ message: reason });
-        return refresh();
-      }
-      toast({
-        message: "Couldn't save your change",
-        action: { label: "Try again", onClick: () => void go(...steps) },
-      });
+      toast(
+        reason
+          ? { message: reason }
+          : {
+              message: "Couldn't save your change",
+              action: { label: "Try again", onClick: () => void go(...steps) },
+            },
+      );
     }
-    hasNewSection.current ||= steps.some(({ session, every }) => every && session.kind === "class");
-    // An answer from before a later change would take that back on the screen.
-    if (mine !== lastSave.current) return;
     sync();
-    void changed(CALENDAR, ...ANSWERS);
-    if (hasNewSection.current) await changed(SCHEDULE);
-    hasNewSection.current = false;
   };
 
   const goTo = useCallback((date: Date) => setDay(dayKey(date)), []);
