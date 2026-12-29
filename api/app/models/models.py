@@ -956,6 +956,7 @@ class RecurrenceExdate(Base):
             name="recurrence_exdates_rrule_id_fkey",
         ),
         # PrimaryKeyConstraint('id', name='recurrence_exdates_pkey')
+        Index("recurrence_exdates_rrule_id_idx", "rrule_id"),
     )
 
     id: Mapped[int] = mapped_column(
@@ -991,6 +992,7 @@ class RecurrenceRdate(Base):
             name="recurrence_rdates_rrule_id_fkey",
         ),
         # PrimaryKeyConstraint('id', name='recurrence_rdates_pkey')
+        Index("recurrence_rdates_rrule_id_idx", "rrule_id"),
     )
 
     id: Mapped[int] = mapped_column(
@@ -1026,6 +1028,7 @@ class EventOverride(Base):
             name="event_overrides_rrule_id_fkey",
         ),
         # PrimaryKeyConstraint('id', name='event_overrides_pkey')
+        Index("event_overrides_rrule_id_idx", "rrule_id"),
     )
 
     id: Mapped[int] = mapped_column(
@@ -1072,6 +1075,7 @@ class UserSavedEvent(Base):
             name="user_saved_events_user_id_fkey",
         ),
         PrimaryKeyConstraint("user_id", "event_id", name="user_saved_events_pkey"),
+        Index("user_saved_events_event_id_idx", "event_id"),
     )
 
     user_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)

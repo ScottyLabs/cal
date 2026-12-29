@@ -9,7 +9,6 @@ from zoneinfo import ZoneInfo
 from flask import Blueprint, abort, g, jsonify, request
 from sqlalchemy import func, select
 
-from app.api.events import add_event, checked, where
 from app.api.request import body
 from app.models.limits import count_action
 from app.models.models import (
@@ -32,6 +31,8 @@ from app.models.plan import (
     merged,
     open_plans,
 )
+from app.services.event_fields import checked
+from app.services.hosting import add_event, where
 from app.services.updates import tell_time
 from app.utils.auth import current_user, me, public
 from app.utils.date import parse_day, parse_time
