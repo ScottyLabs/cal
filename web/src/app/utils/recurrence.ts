@@ -154,7 +154,7 @@ export function describeRepeat(repeat: Repeat, startDate: string): string {
   return `${pattern} until ${day(untilOf(repeat, startDate)).format("MMM D")}`;
 }
 
-/** Moving the first date to a day that is not in the pattern moves the pattern, as the API does. */
+/** Moving the first date to a day that is not in the pattern moves the pattern. */
 export function moveDays(repeat: Repeat, from: string, to: string): Repeat {
   if (!from || !to) return repeat;
   const { days } = repeat.custom;
@@ -222,6 +222,20 @@ export function datesOf(repeat: Repeat, startDate: string): string[] {
 
 const daysOf = (rule: RecurrenceRule) =>
   JSON.stringify([rule.frequency, rule.interval, rule.by_day, rule.by_month, rule.by_month_day]);
+
+/** What the API makes of a series when only its first date moves: as many dates as before, so its last day can move too. */
+export function follow(repeat: Repeat, from: string, to: string): Repeat {
+  const next = moveDays(repeat, from, to);
+  const patternOn = (one: Repeat, day: string) => daysOf(toRule(one, day, "UTC"));
+  // While a year is typed, it is the year 2 first.
+  if (!repeat.until || repeat.ends === "after" || !from || !(to >= "2000")) return next;
+  if (patternOn(repeat, from) === patternOn(next, to)) return next;
+  const count = datesOf(repeat, from).length;
+  const dates = datesOf({ ...next, goesOn: true }, to);
+  const [last = "", after] = [dates[count - 1], dates[count]];
+  const until = last > repeat.until ? last : repeat.until;
+  return { ...next, until: after && until >= after ? iso(day(after).subtract(1, "day")) : until };
+}
 
 /** Null for a rule the form has no controls for, such as "the first and third Thursday" from an imported calendar. */
 export function fromRule(rule: RecurrenceRule, startDate: string, timeZone: string): Repeat | null {

@@ -1,5 +1,5 @@
 import { useSchedule } from "~/context/ScheduleContext";
-import { hasPage, plainText } from "../../utils/event";
+import { hasPage, plainText, siteOf } from "../../utils/event";
 import type { EventPage } from "../../utils/types";
 import { whereOf } from "../../utils/places";
 import PlaceMap, { isOnMap } from "../place/PlaceMap";
@@ -17,7 +17,7 @@ type Props = { event: EventData; size: "panel" | "page" };
 
 /** Where it comes from, when nobody added it here. */
 function Source({ page }: { page: EventPage }) {
-  if (!hasPage(page) && !page.is_linked) return null;
+  if (!hasPage(page) && !page.is_linked && !page.also_at) return null;
   return (
     <p className="mt-[26px] flex flex-wrap gap-x-4 gap-y-2 max-md:gap-y-4">
       {hasPage(page) && (
@@ -26,6 +26,11 @@ function Source({ page }: { page: EventPage }) {
         </a>
       )}
       {page.is_linked && <span className="text-faint">From a linked calendar</span>}
+      {page.also_at && (
+        <a href={page.also_at} target="_blank" rel="noopener noreferrer" className={quietLink}>
+          Also on {siteOf(page.also_at)}
+        </a>
+      )}
     </p>
   );
 }

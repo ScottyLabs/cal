@@ -7,6 +7,7 @@ from email.utils import parsedate_to_datetime
 
 import pytest
 
+from app.models.dates import WEEKDAYS
 from app.models.models import (
     AcademicDate,
     Event,
@@ -20,7 +21,17 @@ from app.utils.date import DEFAULT_TZ
 
 from ..conftest import ALICE, BOB, CAROL, SITE_ADMIN
 from .test_emails import folder, post, read, text_of, told
-from .test_hosting import TODAY, WEEK, api, at, edit, go, host, hosted, page
+from .test_hosting import (
+    TODAY,
+    WEEK,
+    api,
+    at,
+    edit,
+    go,
+    host,
+    hosted,
+    page,
+)
 from .test_signups import SOON, A, B, C, D, line, sessions, sign_up, times
 
 # The six dates of a weekly event.
@@ -66,6 +77,7 @@ def starts(page):
         return [
             f"{datetime.fromisoformat(d['start']).astimezone(DEFAULT_TZ):%m-%d %H:%M}"
             for d in page(event_id, day)["next_dates"]
+            if d["event_id"] == event_id
         ]
 
     return get
@@ -339,6 +351,19 @@ def test_a_link_from_before_leads_to_the_series_that_goes_on(series, change, pag
     # It moved, and the link has the day before.
     assert found(DATES[4]) == (third, third, to.isoformat())
     assert found() == (event_id, event_id, SOON.isoformat())
+    change(event_id, DATES[1], True, **times(at(DATES[1] - timedelta(days=2))))
+    moved = (DATES[1] - timedelta(days=2)).isoformat()
+    assert found(DATES[1]) == (event_id, event_id, moved)
+
+
+def test_nobody_goes_to_a_date_that_is_not_there(series, change, go, api):
+    """Someone has a page open while the host changes it."""
+    event_id = series()
+    change(event_id, DATES[2], False, title="Chess")
+    for day in (DATES[0] + timedelta(days=1), DATES[3]):
+        assert go(ALICE, event_id, day).status_code == 409
+        assert go(ALICE, event_id, day, going=False).status_code == 204
+    assert go(ALICE, event_id, DATES[1]).status_code == 204
 
 
 def test_a_link_leads_on_when_its_series_is_gone(api, series, change, page):
@@ -419,6 +444,100 @@ def test_later_dates_on_another_day_of_the_week(series, change, go, starts, sess
     assert set(sessions(later, ALICE)) == set(isos(*days))
     going = [day for day, (yes, _) in sessions(later, CAROL).items() if yes]
     assert going == isos(days[1])
+
+
+def test_a_date_that_was_moved_to_another_weekday_stays_there(
+    series, change, go, starts, crossed_out, edit
+):
+    event_id = series()
+    go(ALICE, event_id)
+    moved = DATES[2] + timedelta(days=2)
+    change(event_id, DATES[2], True, **times(at(moved)))
+    later = change(event_id, moved, False, **times(at(moved, 20)))
+    assert starts(later) == shown(*(at(day, 20) for day in (moved, *DATES[3:])))
+    assert crossed_out(ALICE) == []
+    # A pattern that leaves out its own first date would cancel that.
+    rule = {"frequency": "WEEKLY", "by_day": [WEEKDAYS[SOON.weekday()]]}
+    dates = {"from": moved.isoformat(), "only": False}
+    assert edit(later, dates=dates, repeats=rule).status_code == 400
+
+
+def test_all_later_dates_are_also_those_of_a_later_series(
+    api, series, change, go, cancel, starts, crossed_out
+):
+    event_id = series()
+    middle = change(event_id, DATES[2], False, location="Wean Hall")
+    last = change(middle, DATES[4], False, **times(at(DATES[4], 20)))
+    go(ALICE, event_id)
+    go(CAROL, last)
+
+    path = f"/events/{event_id}?day={DATES[1]}"
+    assert api("GET", path, BOB).json["tells"] == {"date": 1, "later": 2}
+    changed = change(event_id, DATES[1], False, **times(at(DATES[1], 12)))
+    parts = (changed, middle, last)
+    assert [starts(id_) for id_ in parts] == [
+        shown(*(at(day, 12) for day in days))
+        for days in (DATES[1:2], DATES[2:4], DATES[4:])
+    ]
+    # What the host did not touch stays as it was made there.
+    places = {
+        api("GET", f"/events/{id_}/page").json["date"]["location"] for id_ in parts
+    }
+    assert places == {"Tepper 1300", "Wean Hall"}
+
+    # Another pattern ends where the next series goes on.
+    rule = {"frequency": "WEEKLY", "interval": 2, "count": 9}
+    change(middle, DATES[2], False, repeats=rule)
+    assert starts(middle) == shown(at(DATES[2], 12))
+    assert len(starts(last)) == 2
+
+    cancel(event_id, DATES[0], False)
+    for id_ in (event_id, *parts):
+        assert "id" not in api("GET", f"/events/{id_}/page").json
+    assert crossed_out(CAROL) == isos(*DATES[4:])
+
+
+def test_a_series_that_changed_is_still_one(
+    series, change, go, page, api, world, sessions
+):
+    event_id = series(org_id=world["org1"])
+    later = change(event_id, DATES[3], False, title="Chess")
+    for id_, day in ((event_id, DATES[1]), (later, DATES[4])):
+        found = [(d["event_id"], d["day"]) for d in page(id_, day)["next_dates"]]
+        parts = [event_id] * 3 + [later] * 3
+        assert found == list(zip(parts, isos(*DATES), strict=True))
+    [poster] = api("GET", f"/organizations/{world['org1']}/summary").json["upcoming"]
+    assert (poster["event_id"], poster["more_dates"]) == (event_id, 5)
+    # Every time is also from then on, and no longer going too.
+    for going in (True, False):
+        go(ALICE, event_id, going=going)
+        for id_ in (event_id, later):
+            assert {yes for yes, _ in sessions(id_, ALICE).values()} == {going}
+
+
+def test_a_series_that_no_longer_repeats_has_no_later_one(series, change, starts, api):
+    event_id = series()
+    later = change(event_id, DATES[3], False, title="Chess")
+    change(event_id, DATES[0], False, repeats=None)
+    assert starts(event_id) == shown(at(DATES[0]))
+    assert api("GET", f"/events/{later}/page").status_code == 404
+
+
+@pytest.mark.parametrize(
+    "days_after, by_days, last",
+    # As in recurrence.test.ts of the web app, for Thursdays.
+    [(1, 1, 1), (0, 1, 1), (6, -1, 5), (6, 2, 6)],
+)
+def test_the_last_day_of_a_series_that_moves(
+    hosted, edit, api, days_after, by_days, last
+):
+    """There are as many dates as before, and the last day only moves for that."""
+    until = at(DATES[3] + timedelta(days=days_after), 23, 59)
+    event_id = hosted(repeats={"frequency": "WEEKLY", "until": until.isoformat()})
+    edit(event_id, **times(at(SOON + timedelta(days=by_days))))
+    rule = api("GET", f"/events/{event_id}", BOB).json["recurrence_rule"]
+    ends = datetime.fromisoformat(rule["until"]).astimezone(DEFAULT_TZ).date()
+    assert ends == DATES[3] + timedelta(days=last)
 
 
 def test_who_can_come_is_changed_for_every_date(series, change, page):
@@ -706,6 +825,19 @@ def test_a_date_that_an_import_leaves_out_is_canceled(listed, go, crossed_out, p
     assert crossed_out(A) == isos(DATES[2])
     assert crossed_out(B) == []
     assert [who for who, _ in told(post(later=True))] == ["0"]
+
+
+def test_sign_ups_close_as_long_before_when_a_source_moves_an_event(
+    listed, edit, page, db
+):
+    [event_id] = listed({1: at(SOON)})
+    closes = at(SOON - timedelta(days=1), 12).isoformat()
+    edit(event_id, guest_list=True, signup_closes=closes)
+    listed({1: at(DATES[1], 20)})
+    found = datetime.fromisoformat(page(event_id)["signup_closes"])
+    assert found == at(DATES[1] - timedelta(days=1), 14)
+    # The version before this one still reads the time itself.
+    assert db.get(Event, event_id, populate_existing=True).signup_closes == found
 
 
 def test_dates_without_a_pattern_make_no_new_ones(listed, page, change, cancel, starts):

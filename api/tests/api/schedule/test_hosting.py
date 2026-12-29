@@ -192,6 +192,14 @@ def test_a_person_cannot_import_a_calendar(api, hosted, db, path):
     [
         {"title": "x" * 201},
         {"title": ["x"]},
+        {"title": "  "},
+        {"title": "Half of an emoji: \ud83d"},
+        {"end_datetime": "2099-01-01T00:00:00Z"},
+        {"repeats": {"frequency": "WEEKLY", "until": "0001-01-01"}},
+        {
+            "end_datetime": at(TODAY + 2 * WEEK).isoformat(),
+            "repeats": {"frequency": "WEEKLY", "count": 2},
+        },
         {"description": "x" * 5001},
         {"location": None},
         {"guest_list": "yes"},
@@ -457,6 +465,7 @@ def test_anyone_can_read_a_page_and_it_says_only_this(hosted, page, world):
         "cohost": None,
         "managed_by": ["Org One"],
         "asked": None,
+        "also_at": None,
         "source_url": None,
         "has_meeting": False,
         "meeting_url": None,
@@ -534,7 +543,7 @@ def test_a_weekly_page_is_about_the_next_date_or_the_chosen_one(api, hosted, pag
     def status(day):
         return api("GET", f"/events/{event_id}/page?day={day}").status_code
 
-    assert status(FIRST + timedelta(days=1)) == 404
+    assert status(FIRST - WEEK) == 404
     assert status("tomorrow") == 400
 
 

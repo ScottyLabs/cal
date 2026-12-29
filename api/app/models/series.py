@@ -22,11 +22,16 @@ def group_series(
 ) -> tuple[list[dict], list[dict]]:
     """What is still to come, each with its next date and soonest first, and what is over, each with its last date and latest first. `rows`: dates in order, `repeats`: from how_events_repeat."""
     series = defaultdict(list)
+    # Of what goes on with another name since a change.
+    names: dict[int, tuple[int, str]] = {}
     for row in rows:
+        event = row.event
+        title = event.org_id, row.title.strip().casefold()
+        first = event.follows_id or event.id
+        if row.title == event.title:
+            title = names.setdefault(first, title)
         # People sign up for one event with a guest list, not for others with its title.
-        title = row.event.org_id, row.title.strip().casefold()
-        key = row.event_id if row.event.guest_list else title
-        series[key].append(row)
+        series[first if event.guest_list else title].append(row)
 
     upcoming, past = [], []
     for dates in series.values():

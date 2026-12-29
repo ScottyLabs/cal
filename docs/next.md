@@ -94,7 +94,7 @@ In this order. 3 and 4 come before email because they decide what there is to sa
 
 **How**
 
-- New on `events`: `spots`, `signup_closes`, `signup_url`, `is_listed`. `guest_list` stays the fact that it asks for a sign-up.
+- New on `events`: `spots`, `signup_minutes`, `signup_url`, `is_listed`. The deadline is kept as so long before the start, so it moves along with the event. `guest_list` stays the fact that it asks for a sign-up.
 - The waitlist is not stored. Everyone is in line by when they signed up, and the first `spots` are in. Someone leaves, or the host adds spots, and the next one is in. This needs the time of each answer (`answered_at` for one date, `saved_at` for a whole event), kept when an event moves.
 - Two people for the last spot: lock the event while saving.
 - An event with spots is signed up for one date at a time.
@@ -125,7 +125,7 @@ In this order. 3 and 4 come before email because they decide what there is to sa
 
 **How**
 
-- One date: `event_overrides` and `recurrence_exdates`, which imports already use. Later dates: end the series the day before and start another one with the same people going.
+- One date: `event_overrides` and `recurrence_exdates`, which imports already use. Later dates: end the series the day before and start another one with the same people going. All later dates are also those of the series that go on after that: what a host changes goes for them too, and what the host left alone stays as it is there. A new pattern ends where the next series begins.
 - `cancellations` gets a `message`. It has a row for each date and person.
 - `events.follows_id` says which series goes on with which, so that a link from before still leads to its date.
 - An import that moves or cancels more than 5 events that people go to tells nobody, because it has probably read something wrong.

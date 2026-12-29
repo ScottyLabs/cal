@@ -12,7 +12,7 @@ import { overAt, onSameDay, type Session } from "../../utils/session";
 import type { EventPage, OrgSummary } from "../../utils/types";
 import { useScan } from "./useScan";
 
-/** An event that moved to another day is shown there. */
+/** One that is not on that day, and did not move from there, is shown on its next date. */
 const loadPage = async (event: { id: number; key?: string }, day?: string) => {
   try {
     const page = await fetchEventPage(event, day);

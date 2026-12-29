@@ -13,8 +13,7 @@ import {
 import { campusNow, zoneCity } from "../../utils/clock";
 import { zoneName } from "../../utils/dateService";
 import { addDays, dayKey, fromKey, startOfWeek } from "../../utils/days";
-import { type Draft, isTimed, timesOf } from "../../utils/draft";
-import { moveDays } from "../../utils/recurrence";
+import { type Draft, isTimed, moveTo, timesOf } from "../../utils/draft";
 import { planPath } from "../../utils/open";
 import { newWhen } from "../../utils/plan";
 import { overAt, hasHours, startOf } from "../../utils/session";
@@ -174,6 +173,8 @@ function TimeFields({ when, error, onMove, onChange, isLonger, onLonger }: TimeP
 
 type Props = {
   draft: Draft;
+  /** As it is saved. */
+  first: Draft;
   eventId?: number;
   /** One date of an event that repeats is edited. */
   isOneDate: boolean;
@@ -183,7 +184,15 @@ type Props = {
 };
 
 /** When it is, and how that fits others. A new event can ask people when they are free instead. */
-export default function DraftWhen({ draft, eventId, isOneDate, error, line, onChange }: Props) {
+export default function DraftWhen({
+  draft,
+  first,
+  eventId,
+  isOneDate,
+  error,
+  line,
+  onChange,
+}: Props) {
   const id = useId();
   const { block, freeTimes } = useDraft();
   const { when, find, timeZone, repeat } = draft;
@@ -240,12 +249,7 @@ export default function DraftWhen({ draft, eventId, isOneDate, error, line, onCh
           <TimeFields
             when={when}
             error={describedBy(id, error)}
-            onMove={(next) =>
-              onChange({
-                when: next,
-                repeat: repeat && moveDays(repeat, when.startDate, next.startDate),
-              })
-            }
+            onMove={(next) => onChange(moveTo(draft, first, next))}
             onChange={(next) => onChange({ when: next })}
             isLonger={isLonger || when.endDateChosen}
             onLonger={() => setIsLonger(true)}

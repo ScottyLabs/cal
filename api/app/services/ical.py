@@ -11,13 +11,14 @@ from zoneinfo import ZoneInfo
 from dateutil.rrule import rrulestr
 from icalendar import Calendar
 from icalendar import Event as Component
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.errors.ical import ICalFetchError
 from app.models.dates import WEEKDAYS
 from app.models.enums import FrequencyType
 from app.models.event_occurrence import HORIZON
-from app.models.models import CalendarSource, Event
+from app.models.models import CalendarSource, Event, EventOccurrence
 from app.services.public_page import (
     Page,
     TooLarge,
@@ -365,6 +366,22 @@ def term_of(uid: str | None) -> str | None:
 def _is_over_by_now(row: Event) -> bool:
     ends = [rule.until for rule in row.recurrence_rules if rule.until]
     return bool(ends) and max(ends) < datetime.now(timezone.utc)
+
+
+def lacks_most(db: Session, source: CalendarSource, feed: Feed) -> bool:
+    """Whether less than half of what it had to come is still in it."""
+    coming = set(
+        db.scalars(
+            select(Event.ical_uid)
+            .join(Event.event_occurrences)
+            .where(
+                Event.calendar_source_id == source.id,
+                EventOccurrence.start_datetime > datetime.now(timezone.utc),
+            )
+        )
+    )
+    left = coming & {entry.uid for entry in feed.entries} | feed.unreadable & coming
+    return 2 * len(left) < len(coming)
 
 
 def save(db: Session, source: CalendarSource, feed: Feed) -> None:

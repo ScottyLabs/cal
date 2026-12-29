@@ -1,6 +1,7 @@
 import datetime
 import secrets
 from typing import List, Optional
+from zoneinfo import ZoneInfo
 
 from sqlalchemy import (
     ARRAY,
@@ -639,7 +640,9 @@ class Event(Timed, Base):
     guest_list: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
     # On each date. Who signs up after them waits for someone to leave.
     spots: Mapped[Optional[int]] = mapped_column(Integer)
-    # For the first date. Each later one closes as long before it starts.
+    # How many minutes before each date starts, on the clock of the event. None for no deadline, below zero for one after the start.
+    signup_minutes: Mapped[Optional[int]] = mapped_column(Integer)
+    # The deadline of the first date, only for the version before this one. Drop it with the next release.
     signup_closes: Mapped[Optional[datetime.datetime]] = mapped_column(DateTime(True))
     # Where to sign up, if not here.
     signup_url: Mapped[Optional[str]] = mapped_column(Text)
@@ -706,6 +709,13 @@ class Event(Timed, Base):
             CalendarSource.id == cls.calendar_source_id, ~CalendarSource.active
         )
 
+    def closes_for(self, start: datetime.datetime) -> datetime.datetime | None:
+        """When the sign-ups for the date that starts then close."""
+        if self.signup_minutes is None:
+            return None
+        there = start.astimezone(ZoneInfo(self.event_timezone))
+        return there - datetime.timedelta(minutes=self.signup_minutes)
+
     def as_dict(self):
         """For who can edit it. Without the room, which the public event page must not show, and the kind, which is the same for all that can be changed."""
         columns = {
@@ -713,7 +723,8 @@ class Event(Timed, Base):
             for c in self.__table__.columns
             if c.name not in ("room", "kind", "link_key")
         }
-        return {**columns, "key": self.key}
+        closes = self.closes_for(self.start_datetime)
+        return {**columns, "signup_closes": closes, "key": self.key}
 
 
 class EventHost(Base):
@@ -945,6 +956,7 @@ class RecurrenceExdate(Base):
             name="recurrence_exdates_rrule_id_fkey",
         ),
         # PrimaryKeyConstraint('id', name='recurrence_exdates_pkey')
+        Index("recurrence_exdates_rrule_id_idx", "rrule_id"),
     )
 
     id: Mapped[int] = mapped_column(
@@ -980,6 +992,7 @@ class RecurrenceRdate(Base):
             name="recurrence_rdates_rrule_id_fkey",
         ),
         # PrimaryKeyConstraint('id', name='recurrence_rdates_pkey')
+        Index("recurrence_rdates_rrule_id_idx", "rrule_id"),
     )
 
     id: Mapped[int] = mapped_column(
@@ -1015,6 +1028,7 @@ class EventOverride(Base):
             name="event_overrides_rrule_id_fkey",
         ),
         # PrimaryKeyConstraint('id', name='event_overrides_pkey')
+        Index("event_overrides_rrule_id_idx", "rrule_id"),
     )
 
     id: Mapped[int] = mapped_column(
@@ -1061,6 +1075,7 @@ class UserSavedEvent(Base):
             name="user_saved_events_user_id_fkey",
         ),
         PrimaryKeyConstraint("user_id", "event_id", name="user_saved_events_pkey"),
+        Index("user_saved_events_event_id_idx", "event_id"),
     )
 
     user_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)

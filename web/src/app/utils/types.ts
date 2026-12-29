@@ -409,6 +409,8 @@ export interface EventPage {
   /** Those of its hosts that are run by their own people. */
   managed_by: string[];
   source_url: string | null;
+  /** Its page on another site that lists it too. */
+  also_at: string | null;
   /** Whether it has the link of an online meeting, which is only there for those who go. */
   has_meeting: boolean;
   meeting_url: string | null;

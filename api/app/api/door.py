@@ -36,9 +36,9 @@ NOT_OPEN = "Check-in is not open"
 def get_door(event_id: int):
     """What the screen at the door shows for the date on `day` (YYYY-MM-DD), which asks every few seconds. `key`: for the link in the code, another one every few seconds, and null while check-in is not open. `here` of `signed_up`: whoever a host let in from the waitlist is in both. `names`: who just came, the latest first, and never in full, because anyone can read the screen."""
     db = g.db
-    shown, in_line = find_guests(db, event_id, day_arg("day"))
+    shown, in_line, left = find_guests(db, event_id, day_arg("day"))
     here = load_here(db, shown)
-    came = {id_ for id_ in in_line if id_ in here}
+    came = {id_ for id_ in in_line + left if id_ in here}
     now = datetime.now(timezone.utc)
     just = [id_ for id_ in came if now - here[id_] < GREETED_FOR]
     just = sorted(just, key=lambda id_: here[id_], reverse=True)[:MOST_GREETED]
@@ -88,8 +88,8 @@ def scan(event_id: int):
 
 
 def _find_guest(db, event_id: int, user_id: int) -> EventOccurrence:
-    shown, in_line = find_guests(db, event_id, day_arg("day"))
-    if user_id not in in_line:
+    shown, in_line, left = find_guests(db, event_id, day_arg("day"))
+    if user_id not in in_line + left:
         abort(404, "They did not sign up")
     if not is_open(shown):
         abort(409, NOT_OPEN)

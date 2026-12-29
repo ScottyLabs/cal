@@ -16,6 +16,7 @@ from email.message import EmailMessage
 from email.policy import SMTP
 from email.utils import format_datetime, formataddr, parseaddr
 from pathlib import Path
+from typing import TypeVar
 
 from itsdangerous import BadSignature, URLSafeSerializer
 from sqlalchemy import and_, select
@@ -30,6 +31,7 @@ from app.models.models import Email, User
 from app.services.db import get_session
 
 log = logging.getLogger(__name__)
+Item = TypeVar("Item")
 
 SETTINGS = (
     "EMAIL_FROM",
@@ -114,6 +116,20 @@ def to_send(
         "facts": facts or {},
         "next_try": datetime.now(timezone.utc),
     }
+
+
+def written(
+    db: Session, items: Iterable[Item], write: Callable[[Item], Iterable[dict]]
+) -> Generator[tuple[Item, dict]]:
+    """Each item with the emails that `write` makes of it. One that fails does not keep the others from theirs."""
+    for item in items:
+        try:
+            with db.begin_nested():
+                emails = list(write(item))
+        except Exception:
+            log.exception("An email could not be written")
+        else:
+            yield from ((item, email) for email in emails)
 
 
 def queue(db: Session, emails: Iterable[dict]) -> None:

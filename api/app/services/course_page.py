@@ -12,7 +12,7 @@ from urllib.parse import parse_qs, unquote, urlsplit
 
 from bs4 import BeautifulSoup
 
-from app.errors.ical import ICalFetchError
+from app.errors.ical import Doubtful, ICalFetchError
 from app.services import ai, ical
 from app.services.ical import Entry, Feed
 from app.services.save_events import WEEKDAYS, Repeats, in_order
@@ -83,16 +83,6 @@ class OtherSemester(ICalFetchError):
         )
 
 
-class Doubtful(ICalFetchError):
-    """The AI found much less than the last time. `page` is what to pass as `known` for the next reading, which decides."""
-
-    def __init__(self, page: dict):
-        self.page = page
-        super().__init__(
-            "Most of the office hours on this page are gone. We'll check again in a few hours."
-        )
-
-
 def read(
     html: str, known: dict | None = None, is_checked: bool = True
 ) -> tuple[Feed, dict]:
@@ -126,7 +116,8 @@ def read(
             )
         is_less = term == last_term and 2 * len(entries) < len(last)
         if is_less and before.get("doubted") != version:
-            raise Doubtful({**before, "doubted": version})
+            page = {**before, "doubted": version}
+            raise Doubtful("office hours on this page", page)
     lines = tuple(_line(entry) for entry in entries)
     for number in dict.fromkeys(_list(answer.get("calendars"))):
         if isinstance(number, int) and 0 < number <= len(calendars):

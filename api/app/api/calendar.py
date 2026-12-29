@@ -1,15 +1,16 @@
 import re
+from collections import defaultdict
 from datetime import date, datetime, time, timezone
 
 from flask import Blueprint, abort, g, jsonify, request
-from sqlalchemy import and_, or_, select
-from sqlalchemy.orm import joinedload
+from sqlalchemy import and_, func, or_, select
+from sqlalchemy.orm import aliased, joinedload
 
 from app.api.request import body, day_arg, for_a_while, short_list
 from app.models.cancellation import canceled_sessions
 from app.models.check_in import arrive, is_open, scanned_key
 from app.models.dates import dates_of
-from app.models.event_page import find_date, signup_end
+from app.models.event_page import find_date
 from app.models.going import (
     Going,
     day_of,
@@ -227,13 +228,12 @@ def _check_open(event: Event, day: date | None) -> None:
     """Whether people can still sign up for this day, or without one for the next."""
     if event.spots and event.recurrence_rules and not day:
         abort(409, "Sign up for one date of this event at a time")
-    if not event.signup_closes:
-        return
+    now = datetime.now(timezone.utc)
     shown = find_date(event, day)
-    if not shown:
-        abort(404, "The event is not on that day")
-    closes = signup_end(event, shown.start_datetime)
-    if closes and closes <= datetime.now(timezone.utc):
+    if not shown or shown.over_at < now:
+        abort(409, "This event is over")
+    closes = event.closes_for(shown.start_datetime)
+    if closes and closes <= now:
         abort(409, "Sign-ups for this event are closed")
 
 
@@ -245,6 +245,33 @@ def _answers_of(db, event: Event, day: date | None, value) -> Answers | None:
     if value is None and before is not None:
         return before
     return checked_answers(event, {} if value is None else value, before or {})
+
+
+def _with_later(db, changes: list[dict]) -> list[dict]:
+    """Every time is also in the series that go on with one since a change."""
+    whole = [change["event_id"] for change in changes if not change.get("day")]
+    if not whole:
+        return changes
+    later = aliased(Event)
+    goes_on = and_(
+        later.follows_id == func.coalesce(Event.follows_id, Event.id),
+        later.start_datetime > Event.start_datetime,
+    )
+    parts = defaultdict(list)
+    for event_id, part_id in db.execute(
+        select(Event.id, later.id)
+        .join(later, goes_on)
+        .where(Event.id.in_(whole), Event.kind == "event")
+    ):
+        parts[event_id].append(part_id)
+    return [
+        {**change, "event_id": event_id}
+        for change in changes
+        for event_id in (
+            change["event_id"],
+            *(() if change.get("day") else parts[change["event_id"]]),
+        )
+    ]
 
 
 def _at_door(event: Event, day: date | None, key) -> EventOccurrence | None:
@@ -283,6 +310,8 @@ def put_going():
         schedule = current_schedule(db, me())
     elif not (schedule := find_schedule(db, me(), schedule_id)):
         abort(404, "Schedule not found")
+    asked = {change["event_id"] for change in changes}
+    changes = _with_later(db, changes)
     ids = {change["event_id"] for change in changes}
     # Two people can want the last spot, so they come one after the other. Always in the same order, or each could wait for the other.
     db.execute(
@@ -311,6 +340,10 @@ def put_going():
         if not event or not can_open(db, event, change.get("key")):
             abort(404, "Event not found")
         day, answers, at_door = parse_day(change.get("day")), None, None
+        if day and change["going"] and event.recurrence_rules and not event.is_class:
+            # The page can be from before a host changed it.
+            if not find_date(event, day):
+                abort(409, "This date was moved or canceled")
         if event.guest_list and change["going"] and not runs_event(db, event):
             if change.get("guest_list") is not True:
                 abort(409, "This event has a guest list")
@@ -330,7 +363,7 @@ def put_going():
             save_said(db, event, day, me().id, answers)
         if not change["going"]:
             forget(db, event, day, me().id)
-        elif not (at_door and arrive(db, at_door, me().id)):
+        elif not (at_door and arrive(db, at_door, me().id)) and event.id in asked:
             confirm(db, event, day, me())
     tell_line(db, lines, load_lines(db, limited), me())
     db.commit()

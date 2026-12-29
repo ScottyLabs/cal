@@ -7,7 +7,8 @@ import { useAuth } from "~/context/AuthContext";
 import { useIsMobile } from "../../hooks/useIsMobile";
 import { useOpen } from "../../hooks/useOpen";
 import { formatLongDay } from "../../utils/calendarUtils";
-import { fromKey } from "../../utils/days";
+import { onCampus } from "../../utils/clock";
+import { dayKey, fromKey } from "../../utils/days";
 import { pathOf } from "../../utils/open";
 import { helpName } from "../calendar/names";
 import { shortName } from "../../utils/api/organizations";
@@ -192,11 +193,17 @@ export default function EventView({ id, day, linkKey, size }: Props) {
     );
   }
 
-  const isMoved = day !== undefined && event.session.day !== day;
-  const notes = (isMoved || error) && (
+  const { session, page } = event;
+  // Beside its time it says when it was moved. Of a series nobody knows whether another day is meant.
+  const from = page?.date.moved_from;
+  const isSaid = !!from && dayKey(onCampus(from)) === day;
+  const isAnotherDay = day !== undefined && session.day !== day && !isSaid;
+  const notes = (isAnotherDay || error) && (
     <div className="mb-4 pr-8">
-      {isMoved && (
-        <p className="text-muted">This event was moved from {formatLongDay(fromKey(day))}.</p>
+      {isAnotherDay && (
+        <p className="text-muted">
+          {`This event ${session.repeats ? "isn't on" : "was moved from"} ${formatLongDay(fromKey(day))}.`}
+        </p>
       )}
       {error && <LoadError onRetry={retry}>Couldn't load some details.</LoadError>}
     </div>

@@ -30,3 +30,15 @@ def test_a_request_that_only_reads_has_no_transaction(engine):
         starts_to_write(session)
         assert session.scalar(now) == session.scalar(now)
         session.rollback()
+
+
+def test_every_table_is_closed_to_the_public_address(engine):
+    """Supabase opens each table without row level security to everyone. The API owns them, so it is not stopped."""
+    with engine.connect() as connection:
+        found = connection.scalars(
+            text(
+                "SELECT relname FROM pg_class WHERE relkind = 'r' AND NOT relrowsecurity"
+                " AND relnamespace = 'public'::regnamespace"
+            )
+        )
+        assert found.all() == []

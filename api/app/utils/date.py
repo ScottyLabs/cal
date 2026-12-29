@@ -28,6 +28,18 @@ def parse_day(value) -> date | None:
         return None
 
 
+# Beyond these, some timezones have no date for it.
+YEARS = range(2000, 2100)
+
+
+def parse_time(value: str) -> datetime:
+    """The time that someone sent. An AttributeError, TypeError or ValueError for anything else."""
+    time = ensure_aware_datetime(value)
+    if time.year not in YEARS:
+        raise ValueError(f"The year {time.year}")
+    return time
+
+
 def _ensure_aware(dt):
     if dt is None:
         return None

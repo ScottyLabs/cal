@@ -314,8 +314,7 @@ def test_an_import_leaves_sign_ups_alone(db, hosted, sign_up, line, world):
     event = db.get(Event, event_id)
     event.source_url, event.user_edited = source, None
     db.commit()
-    closes = at(SOON, 12)
-    chosen = {"guest_list": True, "spots": 1, "signup_closes": closes}
+    chosen = {"guest_list": True, "spots": 1, "signup_minutes": 6 * 60}
     for name, value in chosen.items():
         setattr(event, name, value)
     db.commit()
@@ -393,7 +392,7 @@ def test_each_date_closes_as_long_before(hosted, sign_up, go, page):
     # Every date has the next one in it.
     assert go(A, event_id, guest_list=True).status_code == 409
     no_date = this + timedelta(days=1)
-    assert go(A, event_id, no_date, guest_list=True).status_code == 404
+    assert go(A, event_id, no_date, guest_list=True).status_code == 409
     sign_up(event_id, A, day=this + WEEK)
 
 

@@ -659,6 +659,26 @@ describe("an event that is there", () => {
     expect(updated()).toEqual({ title: "Hackathon", poster: expect.any(Number) as number });
   });
 
+  it("sends how it repeats only when that was changed", async () => {
+    // One date that was moved from a Tuesday to a Thursday.
+    await edit({ recurrence_rule: { ...weekly, by_day: ["TU"] } });
+    openLine("When");
+    type("Start time", "19:00");
+    click("Save");
+    // Not until when, because the dates after that can be another series.
+    expect(await screen.findByText("Every Tuesday, 7 PM")).toBeInTheDocument();
+    await saveFor(/^This and all later dates/);
+    await waitFor(() => expect(updateEvent).toHaveBeenCalled());
+    expect(updated()).not.toHaveProperty("repeats");
+    cleanup();
+    vi.mocked(updateEvent).mockClear();
+    await edit({ recurrence_rule: onThursdays });
+    openLine("Repeats");
+    type("Repeats", "biweekly");
+    await saveLater();
+    expect(updated().repeats).toEqual({ ...weekly, interval: 2 });
+  });
+
   it("moves the days that it is on", async () => {
     await edit({ recurrence_rule: onThursdays });
     openLine("When");
@@ -667,7 +687,8 @@ describe("an event that is there", () => {
       screen.getByRole("button", { name: "Repeats: Every Friday until Apr 30" }),
     ).toBeInTheDocument();
     await saveLater();
-    expect(updated().repeats).toEqual({ ...weekly, by_day: ["FR"] });
+    // The API moves the pattern along.
+    expect(updated()).not.toHaveProperty("repeats");
   });
 
   it("keeps a meeting without an end going when its time changes", async () => {
@@ -676,7 +697,7 @@ describe("an event that is there", () => {
     openLine("When");
     type("Start time", "19:00");
     await saveLater();
-    expect(updated().repeats).toEqual({ ...weekly, until: null });
+    expect(updated()).not.toHaveProperty("repeats");
   });
 
   it("says what a change does to an event from elsewhere", async () => {

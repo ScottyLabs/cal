@@ -1,13 +1,14 @@
 """What the page of an event says to anyone who opens it."""
 
 from datetime import date, datetime, timezone
-from zoneinfo import ZoneInfo
 
+from sqlalchemy import or_
 from sqlalchemy.orm import Session
 from sqlalchemy.orm.attributes import set_committed_value
 
 from app.models.check_in import is_open, load_here
 from app.models.dates import dates_of
+from app.models.goes_on import in_series_of
 from app.models.going import (
     count_newcomers,
     day_of,
@@ -27,7 +28,7 @@ from app.models.models import (
 )
 from app.models.picture import picture_path, poster_of
 from app.models.questions import load_said
-from app.models.recurrence_rule import get_rrule_from_db_rule, how_it_repeats
+from app.models.recurrence_rule import how_it_repeats
 
 # Fewer people than this could be picked out.
 MIN_COUNT = 3
@@ -76,26 +77,12 @@ def find_date(event: Event, day: date | None) -> EventOccurrence | None:
     return next((o for o in dates if o.over_at > now), dates[-1] if dates else None)
 
 
-def signup_end(event: Event, start: datetime) -> datetime | None:
-    """When the sign-ups for the date that starts then close, on the clock of the event."""
-    if not event.signup_closes:
-        return None
-    tz = ZoneInfo(event.event_timezone)
-    first = event.start_datetime
-    if event.recurrence_rules:
-        # It can start on a day that is not one of its dates.
-        first = next(iter(get_rrule_from_db_rule(event.recurrence_rules[0], tz)), first)
-    before = first.astimezone(tz) - event.signup_closes.astimezone(tz)
-    return start.astimezone(tz) - before
-
-
 def all_dates(db: Session, event: Event) -> list[EventOccurrence]:
-    """Those of the event and, for a meeting that is posted date by date, of the others. The event then has its own."""
-    dates = dates_of(
-        db,
-        Event.id.in_([event.id] if stands_alone(event) else same_title(event)),
-        Event.is_switched_on,
-    )
+    """Those of the event, of the series before and after it that it is a part of, and of the others for a meeting that is posted date by date. The event then has its own."""
+    is_one = in_series_of(event)
+    if not stands_alone(event):
+        is_one = or_(is_one, Event.id.in_(same_title(event)))
+    dates = dates_of(db, is_one, Event.is_switched_on)
     own = [date_ for date_ in dates if date_.event_id == event.id]
     set_committed_value(event, "event_occurrences", own)
     return dates
@@ -145,7 +132,7 @@ def event_page(
     newcomers = count_newcomers(
         db, set(people), [host.id for host in hosts], shown.start_datetime
     )
-    closes = signup_end(event, shown.start_datetime)
+    closes = event.closes_for(shown.start_datetime)
 
     def count(number: int) -> int | None:
         return number if runs or number >= MIN_COUNT else None
@@ -181,6 +168,7 @@ def event_page(
         "host": host_to_dict(hosts[0]),
         "cohost": host_to_dict(hosts[1]) if len(hosts) > 1 else None,
         "source_url": public_source(event),
+        "also_at": event.also_at,
         "has_meeting": event.meeting_url is not None,
         "meeting_url": event.meeting_url if is_told else None,
         "is_linked": event.calendar_source_id is not None,

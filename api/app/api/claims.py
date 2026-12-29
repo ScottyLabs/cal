@@ -72,7 +72,7 @@ def create_claim():
         claim.name, claim.kind = name, "club"
     else:
         org_id = data["org_id"]
-        if not isinstance(org_id, int):
+        if type(org_id) is not int:
             return _bad("org_id must be an integer")
         org = db.get(Organization, org_id)
         if not org:

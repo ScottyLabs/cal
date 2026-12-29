@@ -63,6 +63,7 @@ const page: EventPage = {
   managed_by: [],
   asked: null,
   source_url: null,
+  also_at: null,
   has_meeting: false,
   meeting_url: null,
   is_linked: false,
@@ -281,15 +282,13 @@ describe("an event", () => {
     expect(screen.queryByRole("button", { name: "Go" })).not.toBeInTheDocument();
   });
 
-  it("says that it moved, or that it is gone", async () => {
+  it("says when it is not on that day", async () => {
     vi.mocked(fetchEventPage).mockImplementation((_, day) =>
       day ? Promise.reject(new ApiError(404)) : Promise.resolve(page),
     );
     has();
     await openPanel("event-5.2027-02-03");
-    expect(
-      screen.getByText("This event was moved from Wednesday, February 3."),
-    ).toBeInTheDocument();
+    expect(screen.getByText("This event isn't on Wednesday, February 3.")).toBeInTheDocument();
     expect(screen.getByText("Saturday, February 6")).toBeInTheDocument();
   });
 

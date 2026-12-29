@@ -1,5 +1,6 @@
 """What every route needs from a request."""
 
+import re
 import time
 from contextlib import contextmanager
 from datetime import date, datetime, timedelta, timezone
@@ -43,7 +44,8 @@ def _can_be_saved(data) -> bool:
             left += value.values()
         elif isinstance(value, list):
             left += value
-        elif isinstance(value, str) and "\0" in value:
+        # Half of an emoji is left when a text is cut in the middle of it.
+        elif isinstance(value, str) and re.search(r"[\0\ud800-\udfff]", value):
             return False
         elif isinstance(value, int) and abs(value) > BIGGEST:
             return False
@@ -55,14 +57,16 @@ def body() -> dict:
     if not isinstance(data, dict):
         abort(400, "Body must be a JSON object")
     if not _can_be_saved(data):
-        abort(400, "A number is too large, or a text has a zero byte")
+        abort(
+            400, "A number is too large, or a text has a character that cannot be saved"
+        )
     return data
 
 
 def short_list(data: dict, name: str, of: type, longest: int) -> list:
     """The list with this name in a body."""
     items = data.get(name)
-    if not isinstance(items, list) or not all(isinstance(item, of) for item in items):
+    if not isinstance(items, list) or not all(type(item) is of for item in items):
         abort(400, f"{name} must be a list")
     if len(items) > longest:
         abort(400, f"{name} can have at most {longest} entries")

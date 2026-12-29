@@ -1,298 +1,65 @@
 """One event: its page, and what the people who run its host do with it."""
 
 import re
-from datetime import date, datetime, timedelta, timezone
+from datetime import datetime, timezone
 from typing import Any
 
 from flask import Blueprint, abort, g, jsonify, request
-from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import joinedload
 
-from app.api.request import body, day_arg, jpeg_body, message_of, short_list
+from app.api.request import body, day_arg, jpeg_body, message_of
 from app.emails.words import google_url
-from app.models.cancellation import find_canceled, remember_canceled
+from app.models.cancellation import find_canceled
 from app.models.claim import with_managed
-from app.models.days_off import keep_days_off, skip_days_off, skips_days_off
-from app.models.enums import FrequencyType
+from app.models.days_off import skips_days_off
 from app.models.event_dates import (
-    OF_ONE_DATE,
     as_of,
-    as_usual,
-    change_date,
-    closes_for_first,
-    end_before,
     find_later,
-    skip_date,
-    split,
-    usual_start,
 )
-from app.models.event_occurrence import Changes, build_occurrences, move_to_clock
 from app.models.event_page import (
     all_dates,
     event_page,
     find_date,
     second_to_dict,
 )
-from app.models.goes_on import ONLY_HERE, family, find_next, whole_series
+from app.models.goes_on import family, find_next
 from app.models.going import (
-    anyone_goes,
     day_key,
-    day_of,
     go_as_host,
     load_answers,
 )
 from app.models.hosts import hosts_of
-from app.models.limits import count_action, count_message
+from app.models.limits import count_message
 from app.models.models import (
     CalendarSource,
-    Category,
     Event,
     EventHost,
     EventOccurrence,
     EventPicture,
     Organization,
-    RecurrenceRule,
 )
-from app.models.organization import default_category_id, own_host
-from app.models.picture import POSTERS, new_secret, picture_path, poster_of
-from app.models.questions import checked_questions, forget_said
+from app.models.picture import new_secret, picture_path, poster_of
 from app.models.recurrence_rule import (
-    move_recurrence,
     recurrence_rule_to_dict,
-    save_recurrence_rule,
 )
 from app.services.calendar_file import calendar_file
-from app.services.import_blocks import block_import
-from app.services.save_events import keep_going
-from app.services.updates import quote_of, tell_canceled, tell_changes, tell_spots
+from app.services.event_fields import REQUIRED, check_repeats, checked
+from app.services.hosting import Dates, add_event, cancel_event, change_event, where
 from app.utils.auth import (
     can_answer_for,
-    can_edit_category,
     can_edit_event,
     can_open,
     current_user,
-    is_org_member,
     is_site_admin,
     me,
     public,
     runs_event,
 )
 from app.utils.date import (
-    TIMEZONES,
-    ensure_aware_datetime,
-    infer_semester_from_datetime,
     parse_day,
 )
 
 events_bp = Blueprint("events", __name__)
-
-# What a person writes. The form sends others back unchanged, and those are skipped.
-FIELDS = ONLY_HERE | {
-    "title",
-    "description",
-    "start_datetime",
-    "end_datetime",
-    "is_all_day",
-    "event_timezone",
-    "location",
-    "category_id",
-    "topics",
-}
-# A change to these can be for some dates. The others say who can come to all of them, and what the poster is.
-OF_DATES = OF_ONE_DATE | {"is_all_day", "event_timezone"}
-REQUIRED = ("title", "start_datetime", "end_datetime", "event_timezone", "location")
-MAX_LENGTHS = {"title": 200, "location": 200, "description": 5000, "signup_url": 500}
-PATTERN = ("count", "until", "by_day", "by_month_day", "by_month")
-MAX_TIMES = 200
-MAX_SPOTS = 2000
-MAX_TOPICS = 40
-MAX_AGE = timedelta(days=5 * 365)
-# Beyond these, some timezones have no date for it.
-YEARS = range(2000, 2100)
-
-
-# ---- What someone wrote
-
-
-def checked(data: dict) -> dict[str, Any]:
-    """The FIELDS in it, ready for the database."""
-    fields = {key: value for key, value in data.items() if key in FIELDS}
-    for name, value in fields.items():
-        if value is None:
-            if not Event.__table__.columns[name].nullable:
-                abort(400, f"{name} cannot be null")
-        elif name in MAX_LENGTHS:
-            if not isinstance(value, str):
-                abort(400, f"{name} must be text")
-            if len(value) > MAX_LENGTHS[name]:
-                abort(400, f"{name} can have at most {MAX_LENGTHS[name]} characters")
-            if name == "signup_url" and not re.fullmatch(r"https?://[^\s<>\"]+", value):
-                abort(400, "signup_url must be a link")
-        elif name in ("is_all_day", "guest_list", "is_listed"):
-            if not isinstance(value, bool):
-                abort(400, f"{name} must be true or false")
-        elif name == "poster":
-            if type(value) is not int or not 0 <= value < POSTERS:
-                abort(400, f"poster must be a number below {POSTERS}")
-        elif name == "spots":
-            if type(value) is not int or not 1 <= value <= MAX_SPOTS:
-                abort(400, f"spots must be a number from 1 to {MAX_SPOTS}")
-        elif name == "topics":
-            fields[name] = short_list(data, name, str, MAX_TOPICS)
-            if any(len(topic) > 60 for topic in value):
-                abort(400, "A topic can have at most 60 characters")
-        elif name == "questions":
-            fields[name] = checked_questions(value)
-        else:
-            try:
-                if name in ("start_datetime", "end_datetime", "signup_closes"):
-                    fields[name] = ensure_aware_datetime(value)
-                    if fields[name].year not in YEARS:
-                        raise ValueError
-                elif name == "event_timezone":
-                    if value not in TIMEZONES:
-                        raise ValueError
-                else:
-                    fields[name] = int(value)
-            except (AttributeError, KeyError, TypeError, ValueError):
-                abort(400, f"Invalid {name}")
-    if fields.get("title") == "":
-        abort(400, "An event needs a title")
-    return fields
-
-
-def _check_signup(event: Event) -> None:
-    if not event.guest_list and (event.spots or event.signup_closes or event.questions):
-        abort(400, "spots, signup_closes and questions need a guest_list")
-    if event.guest_list and event.signup_url:
-        abort(400, "People sign up here or at signup_url, not both")
-    closes = event.signup_closes
-    if closes and abs(event.start_datetime - closes) > timedelta(days=366):
-        abort(400, "signup_closes must be within a year of the event")
-
-
-def _is_pattern(repeats: dict) -> bool:
-    """Whether it has days that exist. The search for a February 30 only ends in the year 9999."""
-    frequency, by_day = repeats["frequency"], repeats.get("by_day")
-    month: Any = repeats.get("by_month")
-    day: Any = repeats.get("by_month_day")
-    if by_day is not None:
-        if day or month or not isinstance(by_day, list) or not by_day:
-            return False
-        days = {"WEEKLY": r"%s", "MONTHLY": r"(-1|[1-4])%s"}.get(frequency)
-        return days is not None and all(
-            re.fullmatch(days % "(MO|TU|WE|TH|FR|SA|SU)", str(code)) for code in by_day
-        )
-    if month is None and day is None:
-        return True
-    if frequency == "MONTHLY":
-        return month is None and type(day) is int and 1 <= day <= 31
-    if frequency != "YEARLY":
-        return False
-    try:
-        # A leap year, for February 29.
-        date(2024, month, day)
-    except (TypeError, ValueError):
-        return False
-    return True
-
-
-def _check_repeats(repeats, start: datetime) -> None:
-    if not isinstance(repeats, dict) or (
-        repeats.get("frequency") not in FrequencyType.__members__
-    ):
-        abort(400, "Invalid recurrence frequency")
-    interval, until = repeats.get("interval"), repeats.get("until")
-    if not (interval is None or type(interval) is int and 1 <= interval <= 366):
-        abort(400, "interval must be a number from 1 to 366")
-    if not _is_pattern(repeats):
-        abort(400, "An event cannot repeat in that way")
-    try:
-        ensure_aware_datetime(until or "2000-01-01")
-    except (AttributeError, TypeError, ValueError):
-        abort(400, "Invalid until")
-    if not isinstance(repeats.get("skips_days_off", False), bool):
-        abort(400, "skips_days_off must be true or false")
-    count = repeats.get("count")
-    if count is not None and not (type(count) is int and 1 <= count <= MAX_TIMES):
-        abort(400, f"An event can repeat 1 to {MAX_TIMES} times")
-    _check_first_date(start)
-
-
-def _check_first_date(start: datetime) -> None:
-    # Each date of an event that repeats is stored.
-    if start < datetime.now(timezone.utc) - MAX_AGE:
-        abort(400, "An event that repeats cannot start more than 5 years ago")
-
-
-def _check_category(db, org_id: int, category_id: int) -> None:
-    """It has to be one of the host, and one that the person may edit."""
-    category = db.get(Category, category_id)
-    if not category or category.org_id != org_id:
-        abort(400, "Category does not belong to that org")
-    if not can_edit_category(db, org_id, category_id):
-        abort(403)
-
-
-def where(db, data: dict) -> tuple[int, int]:
-    """The host and category of a new event. Without a host the person holds it under their own name, without a category see default_category_id."""
-    org_id, category_id = data.get("org_id"), data.get("category_id")
-    if org_id is None and category_id is None:
-        org_id = own_host(db, me()).id
-    try:
-        org_id = int(org_id or "")
-        category_id = category_id if category_id is None else int(category_id)
-    except (TypeError, ValueError):
-        abort(400, "org_id and category_id must be integers")
-    if category_id is None:
-        if not is_org_member(db, org_id):
-            abort(403)
-        org = db.get(Organization, org_id)
-        if not org:
-            abort(404, "Organization not found")
-        title = str(data.get("title") or "")
-        category_id = default_category_id(db, org, me(), title)
-    _check_category(db, org_id, category_id)
-    return org_id, category_id
-
-
-def _save_repeats(db, event: Event, rule: RecurrenceRule, repeats: dict) -> None:
-    save_recurrence_rule(
-        db,
-        rule,
-        frequency=repeats["frequency"],
-        interval=repeats.get("interval") or 1,
-        start_datetime=event.start_datetime,
-        **{name: repeats.get(name) for name in PATTERN},
-    )
-    if repeats.get("skips_days_off"):
-        skip_days_off(db, event)
-
-
-def _flush(db) -> None:
-    try:
-        db.flush()
-    except IntegrityError as error:
-        if "events_unique_soc" not in str(error.orig):
-            raise
-        db.rollback()
-        abort(409, "This event already exists")
-
-
-def _build_dates(
-    db,
-    event: Event,
-    message: str | None = None,
-    known: dict[datetime, datetime] | None = None,
-) -> Changes:
-    _flush(db)
-    changes = build_occurrences(db, [event.id], message, known)
-    if not db.query(EventOccurrence.id).filter_by(event_id=event.id).first():
-        abort(400, "The event would have no dates")
-    return changes
-
-
-# ---- The routes
 
 
 @events_bp.post("/events")
@@ -307,12 +74,9 @@ def create_event():
         abort(400, f"Missing required fields: {', '.join(missing)}")
     fields: dict[str, Any] = {"is_all_day": False, **checked(data)}
     fields["category_id"] = category_id
-    start = fields["start_datetime"]
-    if fields["end_datetime"] < start:
-        abort(400, "end_datetime is before start_datetime")
     repeats = data.get("repeats")
     if repeats is not None:
-        _check_repeats(repeats, start)
+        check_repeats(repeats, fields["start_datetime"])
 
     event = add_event(db, host, fields, repeats)
     # Not a site admin who adds it for them.
@@ -322,28 +86,7 @@ def create_event():
     return jsonify({"event_id": event.id, "key": event.key}), 201
 
 
-def add_event(
-    db, host: Organization, fields: dict[str, Any], repeats: dict | None = None
-) -> Event:
-    """A new event with its dates. `fields`: from checked(), with the category."""
-    if host.type == "PERSON":
-        count_action(db, "event")
-    event = Event(
-        **fields,
-        org_id=host.id,
-        semester=infer_semester_from_datetime(fields["start_datetime"]),
-        user_edited=[me().id],
-    )
-    _check_signup(event)
-    db.add(event)
-    _flush(db)
-    if repeats:
-        _save_repeats(db, event, RecurrenceRule(event_id=event.id), repeats)
-    _build_dates(db, event)
-    return event
-
-
-def _dates_arg(db, event: Event, data: dict) -> tuple[EventOccurrence, bool] | None:
+def _dates_arg(db, event: Event, data: dict) -> Dates | None:
     """What `dates` in the body means: {"from": "2027-01-22", "only": true} for that date, or without `only` for it and all later ones. Nothing for the whole event, which an event with one date always is."""
     dates = data.get("dates")
     if dates is None:
@@ -396,13 +139,14 @@ def get_event(event_id: int):
 def _count_told(db, event: Event, shown: EventOccurrence) -> dict[str, int]:
     """Everyone who goes or waits, but the person who asks, for this date and for all from it on."""
     now = datetime.now(timezone.utc)
-    in_line = load_answers(db, [event.id], with_hosts=True)
+    series = family(db, event)
+    in_line = load_answers(db, [each.id for each in series], with_hosts=True)
     later: set[int] = set()
     on_date: set[int] = set()
-    for date_ in event.event_occurrences:
+    for date_ in (date_ for each in series for date_ in each.event_occurrences):
         if date_.over_at < now or date_.start_datetime < shown.start_datetime:
             continue
-        people = set(in_line(event.id, day_key(date_)))
+        people = set(in_line(date_.event_id, day_key(date_)))
         later |= people
         if date_.id == shown.id:
             on_date = people
@@ -427,126 +171,9 @@ def update_event(event_id: int):
     event = find_edited(db, event_id, lock=True)
     if message:
         count_message(db, event, "Save without a message.")
-    known, spots = None, event.spots
-
-    if dates := _dates_arg(db, event, data):
-        shown, only = dates
-        fields = _changed(data, as_of(event, shown))
-        # Someone who moves the end meant this start.
-        if fields.keys() & {"start_datetime", "end_datetime"}:
-            fields = {
-                "start_datetime": shown.start_datetime,
-                "end_datetime": shown.end_datetime,
-                **fields,
-            }
-        if only:
-            known = _change_one(event, shown, fields, data)
-        elif "repeats" in data or fields.keys() & OF_DATES:
-            start = usual_start(event, shown)
-            # Both of them are no longer as they were imported.
-            _mark_edited(event)
-            event = split(db, event, shown)
-            as_usual(event, start, set(fields))
-            _change_all(db, event, fields, data)
-        else:
-            if closes := fields.get("signup_closes"):
-                fields["signup_closes"] = closes_for_first(event, shown, closes)
-            _change_all(db, event, fields, data)
-    else:
-        fields = _changed(data, event.as_dict())
-        _change_all(db, event, fields, data)
-
-    # An import leaves alone what a person has edited.
-    is_own = event.source_url is None and event.calendar_source_id is None
-    if is_own or fields.keys() - ONLY_HERE or "repeats" in data:
-        _mark_edited(event)
-    event.last_updated_at = datetime.now(timezone.utc)
-    changes = _build_dates(db, event, message, known)
-    tell_changes(db, [event.id], changes, me(), message)
-    if event.spots != spots:
-        tell_spots(db, event, spots, me())
+    event = change_event(db, event, _dates_arg(db, event, data), data, message)
     db.commit()
     return jsonify(event.as_dict())
-
-
-def _mark_edited(event: Event) -> None:
-    event.user_edited = sorted({*(event.user_edited or []), me().id})
-
-
-def _changed(data: dict, before: dict) -> dict[str, Any]:
-    # An empty description is the same as none.
-    before = {**before, "description": before["description"] or ""}
-    return {
-        name: value
-        for name, value in checked(data).items()
-        if (value or "" if name == "description" else value) != before[name]
-    }
-
-
-def _change_one(
-    event: Event, shown: EventOccurrence, fields: dict[str, Any], data: dict
-) -> dict[datetime, datetime]:
-    """Gives where the date is now."""
-    if "repeats" in data or fields.keys() - OF_ONE_DATE:
-        abort(400, "Only the name, time, location and description can differ by date")
-    start = fields.get("start_datetime", shown.start_datetime)
-    if fields.get("end_datetime", shown.end_datetime) < start:
-        abort(400, "end_datetime is before start_datetime")
-    zone = event.event_timezone
-    if any(
-        date_.id != shown.id
-        and day_of(date_.start_datetime, zone) == day_of(start, zone)
-        for date_ in event.event_occurrences
-    ):
-        abort(409, "The event is already on that day")
-    change_date(event, shown, fields)
-    return {shown.start_datetime: start}
-
-
-def _change_all(db, event: Event, fields: dict[str, Any], data: dict) -> None:
-    before = event.as_dict()
-    skips = bool(event.recurrence_rules) and skips_days_off(event)
-    if "category_id" in fields:
-        _check_category(db, event.org_id, fields["category_id"])
-    if fields.get("guest_list") and anyone_goes(db, event):
-        abort(409, "People already go, and were not told of a guest list")
-    if not event.recurrence_rules and (
-        "title" in fields
-        or fields.get("guest_list")
-        or fields.get("is_listed") is False
-        or data.get("repeats")
-    ):
-        keep_going(db, event)
-    if "event_timezone" in fields:
-        move_to_clock(db, event, fields["event_timezone"])
-    for name, value in fields.items():
-        setattr(event, name, value)
-    if "is_listed" in fields:
-        # Whoever hides it means all of its dates, and one link is for all of them.
-        for other in whole_series(db, event):
-            other.is_listed, other.link_key = event.is_listed, event.link_key
-    if event.end_datetime < event.start_datetime:
-        abort(400, "end_datetime is before start_datetime")
-    _check_signup(event)
-    if "questions" in fields:
-        forget_said(db, event, before["questions"])
-
-    rule = event.recurrence_rules[0] if event.recurrence_rules else None
-    repeats = data.get("repeats")
-    # On other days or at another time, others of its dates are on days without classes.
-    if rule and repeats and skips:
-        keep_days_off(db, event)
-    if rule and "repeats" in data and repeats is None:
-        # The database deletes the exceptions of the rule with it.
-        db.query(RecurrenceRule).filter_by(event_id=event.id).delete()
-    elif rule:
-        if "start_datetime" in fields:
-            _check_first_date(event.start_datetime)
-        move_recurrence(db, rule, before, event)
-    if repeats is not None:
-        _check_repeats(repeats, event.start_datetime)
-        repeats = {"skips_days_off": skips, **repeats}
-        _save_repeats(db, event, rule or RecurrenceRule(event_id=event.id), repeats)
 
 
 @events_bp.delete("/events/<int:event_id>")
@@ -558,23 +185,7 @@ def delete_event(event_id: int):
     event = find_edited(db, event_id, lock=True)
     if message:
         count_message(db, event, "Cancel without a message.")
-    if dates := _dates_arg(db, event, data):
-        shown, only = dates
-        if (skip_date if only else end_before)(db, event, shown):
-            _mark_edited(event)
-            event.last_updated_at = datetime.now(timezone.utc)
-            _flush(db)
-            changes = build_occurrences(db, [event_id], message)
-            tell_changes(db, [event_id], changes, me(), message)
-            db.commit()
-            return "", 204
-    canceled = remember_canceled(db, [event_id], message)
-    quote = quote_of(db, event, me(), message)
-    others = any(row.user_id != me().id for row in canceled)
-    block_import(db, event, was_canceled=others)
-    # The database deletes everything about it.
-    db.query(Event).filter_by(id=event_id).delete()
-    tell_canceled(db, canceled, me(), quote)
+    cancel_event(db, event, _dates_arg(db, event, data), message)
     db.commit()
     return "", 204
 
@@ -664,7 +275,7 @@ def get_event_page(event_id: int):
         ids = [each.id for each in series]
         if day and (canceled := find_canceled(db, ids, day, event.key)):
             return jsonify(canceled)
-        if later := find_later(series[1:], day):
+        if later := find_later(series, day):
             event, shown = later
             dates = all_dates(db, event)
     if not shown:

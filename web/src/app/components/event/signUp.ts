@@ -34,7 +34,7 @@ export function deadlineOf(page: EventPage) {
 
 /** Whether someone can start to go every time: not when each date has its spots, nor when the next one is closed already. */
 export function canGoEvery(page: EventPage) {
-  const next = page.next_dates[0];
+  const next = page.next_dates.find(({ event_id: id }) => id === page.id);
   const closes = next && closesOf(page, next);
   return page.spots === null && !(closes && closes <= campusNow());
 }

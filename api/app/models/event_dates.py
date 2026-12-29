@@ -1,15 +1,14 @@
 """Changing or canceling some of the dates of an event that repeats: one of them, or one and all later ones."""
 
 from collections.abc import Collection
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime, timezone
 from itertools import takewhile
-from typing import Any
+from typing import Any, NamedTuple
 from zoneinfo import ZoneInfo
 
 from sqlalchemy.orm import Session
 
 from app.models.event_occurrence import dates_in_rule
-from app.models.event_page import signup_end
 from app.models.goes_on import copy_of, go_on_as
 from app.models.going import day_of
 from app.models.models import (
@@ -20,11 +19,17 @@ from app.models.models import (
     RecurrenceRdate,
     RecurrenceRule,
 )
-from app.models.recurrence_rule import get_rrule_from_db_rule, recurrence_rule_to_dict
+from app.models.recurrence_rule import (
+    end_of,
+    get_rrule_from_db_rule,
+    is_on_pattern,
+    recurrence_rule_to_dict,
+)
 from app.utils.date import infer_semester_from_datetime
 
 # What can be different on one date.
-OF_ONE_DATE = {"title", "description", "start_datetime", "end_datetime", "location"}
+TEXTS = {"title", "description", "location"}
+OF_ONE_DATE = TEXTS | {"start_datetime", "end_datetime"}
 
 
 def usual_start(event: Event, shown: EventOccurrence) -> datetime:
@@ -59,48 +64,99 @@ def as_of(event: Event, shown: EventOccurrence) -> dict[str, Any]:
     return {
         **event.as_dict(),
         **{name: getattr(shown, name) for name in OF_ONE_DATE},
-        "signup_closes": signup_end(event, shown.start_datetime),
+        "signup_closes": event.closes_for(shown.start_datetime),
         "recurrence_rule": pattern,
     }
 
 
-def closes_for_first(
-    event: Event, shown: EventOccurrence, closes: datetime
+def take_change(db: Session, event: Event, usual: datetime) -> dict[str, str]:
+    """Makes the date that would start then like the others again. Gives the texts that it had for itself."""
+    texts, rule = {}, event.recurrence_rules[0]
+    for change in rule.event_overrides:
+        if change.recurrence_date == usual:
+            for name in TEXTS:
+                if (text := getattr(change, f"new_{name}")) is not None:
+                    texts[name] = text
+            db.delete(change)
+    db.flush()
+    db.expire(rule, ["event_overrides"])
+    return texts
+
+
+def set_change(
+    db: Session,
+    event: Event,
+    usual: datetime,
+    texts: dict[str, str],
+    start: datetime,
+    end: datetime,
+) -> None:
+    """Makes the date that would start then different from the others, if it is. Call take_change() before."""
+    own: dict[str, Any] = {
+        f"new_{name}": text
+        for name, text in texts.items()
+        if text != (getattr(event, name) or "")
+    }
+    if start != usual:
+        own["new_start"] = start
+    if end - start != event.end_datetime - event.start_datetime:
+        own["new_end"] = end
+    if own:
+        rule = event.recurrence_rules[0]
+        db.add(EventOverride(rrule_id=rule.id, recurrence_date=usual, **own))
+
+
+def change_date(
+    db: Session, event: Event, shown: EventOccurrence, fields: dict[str, Any]
 ) -> datetime:
-    """When sign-ups close for the first date, if they close then for this one."""
-    zone = ZoneInfo(event.event_timezone)
-    before = shown.start_datetime.astimezone(zone) - closes.astimezone(zone)
-    first = next(iter(get_rrule_from_db_rule(event.recurrence_rules[0], zone)))
-    return first - before
-
-
-def change_date(event: Event, shown: EventOccurrence, fields: dict[str, Any]) -> None:
-    """Makes this date different from the others. `fields`: some of OF_ONE_DATE. What is as usual again is no exception any more."""
-    rule = event.recurrence_rules[0]
+    """Makes this date different from the others. `fields`: some of OF_ONE_DATE. Gives when it starts now."""
     usual = usual_start(event, shown)
-    change = next((o for o in rule.event_overrides if o.recurrence_date == usual), None)
-    if not change:
-        change = EventOverride(recurrence_date=usual)
-        rule.event_overrides.append(change)
-    for name in ("title", "description", "location"):
-        if name in fields:
-            is_usual = fields[name] == (getattr(event, name) or "")
-            setattr(change, f"new_{name}", None if is_usual else fields[name])
+    texts = take_change(db, event, usual)
+    texts |= {name: fields[name] or "" for name in TEXTS & fields.keys()}
     start = fields.get("start_datetime", shown.start_datetime)
     end = fields.get("end_datetime", shown.end_datetime)
-    change.new_start = None if start == usual else start
-    length = event.end_datetime - event.start_datetime
-    change.new_end = None if end - start == length else end
+    set_change(db, event, usual, texts, start, end)
+    return start
 
 
-def as_usual(event: Event, start: datetime, names: set[str]) -> None:
-    """Drops what was different about these on the date that would start then."""
-    for change in event.recurrence_rules[0].event_overrides:
-        if change.recurrence_date == start:
-            for name in names & {"title", "description", "location"}:
-                setattr(change, f"new_{name}", None)
-            if names & {"start_datetime", "end_datetime"}:
-                change.new_start = change.new_end = None
+class Shift(NamedTuple):
+    """How a host moved one date: its times before and after, on the clock that the event had then."""
+
+    was: datetime
+    was_end: datetime
+    start: datetime
+    end: datetime
+
+    @classmethod
+    def between(
+        cls, event: Event, shown: EventOccurrence, fields: dict[str, Any]
+    ) -> "Shift":
+        """Call it before the event changes."""
+        zone = ZoneInfo(event.event_timezone)
+        new_zone = ZoneInfo(fields.get("event_timezone", zone.key))
+        was = shown.start_datetime, shown.end_datetime
+        now = (
+            fields.get(name, at)
+            for name, at in zip(("start_datetime", "end_datetime"), was, strict=True)
+        )
+        return cls(
+            *(at.astimezone(zone) for at in was),
+            *(at.astimezone(new_zone) for at in now),
+        )
+
+    def of(self, event: Event, usual: datetime) -> dict[str, datetime]:
+        """The times of another event, of which a date starts then, once it moved in the same way. What the host left alone stays its own. Its day only changes with one that was on its pattern: a date that was moved to a Thursday says nothing of the Tuesdays."""
+        there = usual.astimezone(self.was.tzinfo)
+        day, hour = there.date(), there.time()
+        if is_on_pattern(event.recurrence_rules[0], self.was):
+            day += self.start.date() - self.was.date()
+        if self.start.time() != self.was.time():
+            hour = self.start.time()
+        length = event.end_datetime - event.start_datetime
+        if self.end - self.start != self.was_end - self.was:
+            length = self.end - self.start
+        start = datetime.combine(day, hour, self.start.tzinfo)
+        return {"start_datetime": start, "end_datetime": start + length}
 
 
 def _is_only_date(event: Event) -> bool:
@@ -136,6 +192,15 @@ def _earlier(event: Event, shown: EventOccurrence) -> dict[datetime, datetime]:
     }
 
 
+def stop_before(event: Event, start: datetime) -> None:
+    """Ends the pattern on its last day before `start`, if it goes on until then."""
+    rule = event.recurrence_rules[0]
+    dates = iter(get_rrule_from_db_rule(rule, ZoneInfo(event.event_timezone)))
+    *_, last = takewhile(lambda date_: date_ < start, dates)
+    if not rule.until or rule.until >= start:
+        rule.until, rule.count = end_of(last), None
+
+
 def _cut(
     db: Session,
     event: Event,
@@ -164,10 +229,7 @@ def _cut(
     if min(earlier) > start:
         rule.frequency = rule.count = rule.until = None
     elif rule.frequency:
-        midnight = start.astimezone(ZoneInfo(event.event_timezone)).replace(
-            hour=0, minute=0, second=0, microsecond=0
-        )
-        rule.until, rule.count = midnight - timedelta(seconds=1), None
+        stop_before(event, start)
 
 
 def end_before(db: Session, event: Event, shown: EventOccurrence) -> bool:
@@ -188,7 +250,6 @@ def split(db: Session, event: Event, shown: EventOccurrence) -> Event:
         "end_datetime": start + (event.end_datetime - event.start_datetime),
     }
     if not earlier:
-        event.signup_closes = signup_end(event, start)
         for name, value in from_here.items():
             setattr(event, name, value)
         rule.start_datetime = start
@@ -219,16 +280,26 @@ def split(db: Session, event: Event, shown: EventOccurrence) -> Event:
 def find_later(
     events: list[Event], day: date | None
 ) -> tuple[Event, EventOccurrence] | None:
-    """The date of these series on this day, or the one that moved from there. Without a day the next one."""
+    """The date of these series on this day, or the one that moved from there. Without a day the next one. A date that was left out did not move."""
+    if day and any(
+        day_of(left.exdate, event.event_timezone) == day
+        for event in events
+        for rule in event.recurrence_rules
+        for left in rule.recurrence_exdates
+    ):
+        return None
     dates = [(event, shown) for event in events for shown in event.event_occurrences]
     dates.sort(key=lambda pair: pair[1].start_datetime)
     if day is None:
         now = datetime.now(timezone.utc)
         return next((pair for pair in dates if pair[1].over_at > now), None)
 
-    def away(pair: tuple[Event, EventOccurrence]) -> int:
-        event, shown = pair
-        return abs((day_of(shown.start_datetime, event.event_timezone) - day).days)
+    def away(event: Event, start: datetime) -> int:
+        return abs((day_of(start, event.event_timezone) - day).days)
 
-    nearest = min(dates, key=away, default=None)
-    return nearest if nearest and away(nearest) < 7 else None
+    far = [
+        min(away(event, at) for at in (shown.start_datetime, shown.moved_from) if at)
+        for event, shown in dates
+    ]
+    nearest = min(far, default=7)
+    return dates[far.index(nearest)] if nearest < 7 else None

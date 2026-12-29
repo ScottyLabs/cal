@@ -5,6 +5,7 @@ from typing import Any
 
 from sqlalchemy import (
     BigInteger,
+    ColumnElement,
     and_,
     delete,
     exists,
@@ -19,7 +20,6 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
-from app.models.event_page import signup_end
 from app.models.going import day_of
 from app.models.models import (
     Cancellation,
@@ -38,7 +38,7 @@ from app.models.models import (
 ONLY_HERE = {
     "guest_list",
     "spots",
-    "signup_closes",
+    "signup_minutes",
     "signup_url",
     "questions",
     "is_listed",
@@ -69,7 +69,6 @@ def go_on_as(
     later.link_key = event.link_key
     for name in ONLY_HERE | {"picture"}:
         setattr(later, name, getattr(event, name))
-    later.signup_closes = signup_end(event, later.start_datetime)
     if picture := db.get(EventPicture, event.id):
         db.add(copy_of(picture, event_id=later.id))
     if event.second:
@@ -153,11 +152,14 @@ def family(db: Session, event: Event) -> list[Event]:
     return [event, *db.scalars(later.order_by(Event.start_datetime))]
 
 
-def whole_series(db: Session, event: Event) -> list[Event]:
-    """Also those that it goes on with."""
+def in_series_of(event: Event) -> ColumnElement[bool]:
+    """Whether another is a part of the same series, before it or after."""
     first = event.follows_id or event.id
-    parts = select(Event).where(or_(Event.id == first, Event.follows_id == first))
-    return list(db.scalars(parts))
+    return or_(Event.id == first, Event.follows_id == first)
+
+
+def whole_series(db: Session, event: Event) -> list[Event]:
+    return list(db.scalars(select(Event).where(in_series_of(event))))
 
 
 def split_here(db: Session, event: Event) -> list[Event]:

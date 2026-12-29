@@ -25,7 +25,7 @@ To host an event with another club, a course or a person, select the host when y
 
 Events you publish here are also added to your own calendar. The other people who run your club see them outlined on theirs, and can select **Go** if they'll be there.
 
-Post each event in one place only. If it's on TartanConnect and in a linked calendar, it can show up twice.
+You can have the same event here and on TartanConnect. If both start at the same time and have similar names, it's shown once: the one you made here, or else the one from your linked calendar. Its page says "Also on TartanConnect", and anyone who was going still is. If yours asks people to sign up, those who were already going still have to.
 
 ## For courses
 
@@ -44,4 +44,4 @@ When someone reports a problem with one of your events, you'll see what they wro
 - **Your description is missing or wrong:** select **Manage**, then **Edit** beside **About**. After that, TartanConnect no longer updates it. The same goes for a logo you upload.
 - **An event is wrong:** if it comes from TartanConnect or a linked calendar, fix it there. You can also select **Edit** here, but then it stops updating from its source, and it stays here if you delete it there. An event with sign-ups on CMU Cal keeps updating, and stays too. **Updates** tells you when that happens, so you can cancel it here if it's off. If the source marks an event as canceled, or its title starts with "CANCELED:", it's always canceled here too.
 - **An event came back after you deleted it:** it is still on TartanConnect or in the linked calendar. Delete it there too.
-- **A calendar isn't syncing:** check the reason under **Calendars** in **Manage**. The usual reason is that the calendar is private.
+- **A calendar isn't syncing:** check the reason under **Calendars** in **Manage**. The usual reason is that the calendar is private. If most of its events disappear at once, we wait for the next sync before we remove them here. Select **Sync now** to do it right away.
