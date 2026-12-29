@@ -13,7 +13,7 @@ from app.models.claim import host_standing
 from app.models.dates import dates_of
 from app.models.event_page import host_to_dict
 from app.models.free_times import free_times
-from app.models.going import how_events_repeat, load_answers
+from app.models.going import crowds, how_events_repeat, load_answers
 from app.models.hosts import held_by, other_host
 from app.models.models import (
     Admin,
@@ -131,6 +131,10 @@ def get_summary(org_id: int):
         series["cohost"] = other_host(events[series["event_id"]], org_id)
     if admin:
         _count_going(db, events, admin, upcoming)
+    said = crowds(db, Event.id.in_({series["event_id"] for series in upcoming}))
+    for series in upcoming:
+        day = date.fromisoformat(series["day"])
+        series["crowd"] = said.get((series["event_id"], day))
     is_course = org.type == "COURSE"
     return jsonify(
         {

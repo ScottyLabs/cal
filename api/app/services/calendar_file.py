@@ -21,8 +21,10 @@ def for_other_calendars(
     """The title, place and description where nothing else says whose it is, or that it is a class. `shown` has them: the event, or one date of it. Only for those who may open its page, because the address can have a key."""
     place = event.room or shown.location
     if not event.is_class:
+        link, text = event.signup_link, shown.description or ""
         lines = [
-            shown.description,
+            text,
+            f"Sign up: {link}" if link and link not in text else None,
             event.meeting_url if with_meeting else None,
             f"Hosted by {host_names(event)}\n{_page(event, shown)}",
         ]

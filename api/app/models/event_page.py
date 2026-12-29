@@ -208,7 +208,7 @@ def event_page(
         "taken": len(people) if event.spots else None,
         "waiting": len(in_line) - len(people),
         "signup_closes": closes and closes.isoformat(),
-        "signup_url": event.signup_url,
+        "signup_url": event.signup_link,
         "questions": event.questions or [],
         "is_listed": event.is_listed,
         "poster": poster_of(shown.title, event.title, event.poster),

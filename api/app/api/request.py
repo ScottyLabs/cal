@@ -194,7 +194,7 @@ def written(*models) -> ScalarSelect:
 
 
 def the_same_for_all(seconds: int, *state: ScalarSelect):
-    """For a view without parameters that never looks at who asks. The server keeps its answer for as long as the `state` in the database is the same, so that has to say it when anything in the answer changes. The view also gives the time when its answer is over by itself, or None. A change is seen by everyone after this many seconds, for which browsers keep it too."""
+    """For a view without parameters that never looks at who asks. The server keeps its answer for as long as the `state` in the database is the same, so that has to say it when anything in the answer changes. Without one it is only made again when it is over. The view also gives the time when its answer is over by itself, or None. A change is seen by everyone after this many seconds, for which browsers keep it too."""
 
     def decorate(view):
         def make() -> tuple[bytes, float]:
@@ -207,7 +207,7 @@ def the_same_for_all(seconds: int, *state: ScalarSelect):
             now, kept = time.monotonic(), _kept.get(view.__name__)
             if RENEWS in request.environ:
                 # Before the answer, so that what is written meanwhile is found the next time.
-                found = tuple(g.db.execute(select(*state)).one())
+                found = tuple(g.db.execute(select(*state)).one()) if state else ()
                 if not kept or kept.state != found or kept.until <= now:
                     data, until = make()
                     kept = Kept(data, found, until, now)

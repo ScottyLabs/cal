@@ -12,6 +12,7 @@ from icalendar import Calendar
 from sqlalchemy import text
 from sqlalchemy.orm import sessionmaker
 
+from app.models import going
 from app.models.event_occurrence import build_occurrences, extend_occurrences
 from app.models.free_times import load_everyone
 from app.models.going import schedule_going
@@ -357,6 +358,80 @@ def test_sign_ups_do_not_stop_an_import(db, hosted, edit, world):
     assert (event.spots, event.user_edited) == (3, None)
 
 
+def test_lists_say_where_people_sign_up(db, api, hosted, edit, page):
+    """What a host sets counts more than what its source says, also that there is nothing to do."""
+    event_id = hosted()
+    event = db.get(Event, event_id)
+    event.source_signup_url = "https://source.test/1"
+    db.commit()
+
+    def said():
+        days = f"start={SOON}&end={SOON + WEEK}"
+        [session] = api("GET", f"/calendar?{days}", A).json
+        assert session.get("signup_url") == page(event_id)["signup_url"]
+        return session.get("signup_url")
+
+    assert said() == "https://source.test/1"
+    edit(event_id, signup_url="https://here.test/1")
+    assert said() == "https://here.test/1"
+    edit(event_id, signup_url="https://source.test/1")
+    edit(event_id, signup_url=None)
+    assert said() is None
+    edit(event_id, guest_list=True)
+    assert said() is None
+
+
+# --- How many, in lists ---
+
+
+@pytest.fixture
+def crowds(api, monkeypatch):
+    monkeypatch.setattr(going, "CROWD", 3)
+    monkeypatch.setattr(going, "FEW_SPOTS", 1)
+    return lambda: api("GET", "/events/crowds").json
+
+
+def test_lists_say_how_many_go_only_from_many_on(crowds, hosted, go):
+    event_id = hosted(weekly=True, start=at(SOON))
+    first, second, third = (f"{event_id}/{SOON + n * WEEK}" for n in range(3))
+    # Its host is no guest.
+    go(BOB, event_id)
+    for user in (A, B):
+        go(user, event_id)
+    go(C, event_id, SOON)
+    assert crowds() == {first: {"going": 3}}
+    go(D, event_id)
+    assert crowds()[first] == {"going": 4}
+    assert crowds()[second] == {"going": 3}
+    go(A, event_id, SOON + WEEK, going=False)
+    assert second not in crowds()
+    assert crowds()[third] == {"going": 3}
+
+
+def test_lists_say_how_many_spots_are_left_only_when_few_are(
+    crowds, hosted, sign_up, edit, api, world
+):
+    event_id = hosted(guest_list=True, spots=3, org_id=world["org1"])
+    key = f"{event_id}/{SOON}"
+
+    def said():
+        club = api("GET", f"/organizations/{world['org1']}/summary").json
+        [series] = club["upcoming"]
+        assert series["crowd"] == crowds().get(key)
+        return series["crowd"]
+
+    sign_up(event_id, A)
+    assert said() is None
+    sign_up(event_id, B)
+    assert said() == {"left": 1}
+    sign_up(event_id, C, D)
+    assert said() == {"left": 0}
+    edit(event_id, spots=20)
+    assert said() is None
+    edit(event_id, is_listed=False)
+    assert crowds() == {}
+
+
 # --- Until when ---
 
 
@@ -636,6 +711,7 @@ def test_an_unlisted_event_is_on_no_list(app, client, api, bearer, db, unlisted)
         "calendar_bp.get_campus_calendar",
         "campus.campus_week",
         "campus.next_events",
+        "campus.event_crowds",
         "campus.clubs",
         "campus.course",
         "feeds.get_feed",

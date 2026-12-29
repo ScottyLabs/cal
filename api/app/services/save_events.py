@@ -63,6 +63,7 @@ from app.services.import_blocks import (
     words_of,
 )
 from app.services.place_in_text import UNKNOWN, place_in_text
+from app.services.signup_in_text import signup_in_text
 from app.services.updates import tell_called_off, tell_changes, tell_gone
 
 log = logging.getLogger(__name__)
@@ -130,6 +131,8 @@ class Listing:
         text = self.fields["title"], self.fields.get("description")
         is_known = not UNKNOWN.fullmatch(self.fields["location"])
         self.fields["place_in_text"] = None if is_known else place_in_text(*text)
+        # Unless its source has it apart from the text.
+        self.fields.setdefault("source_signup_url", signup_in_text(text[1]))
         self.event = Event(**self.fields)
 
     def dates(self, now: datetime) -> list[dict]:

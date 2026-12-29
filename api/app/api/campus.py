@@ -14,7 +14,7 @@ from sqlalchemy.orm import contains_eager, defer, joinedload
 from app.api.request import the_same_for_all, written
 from app.models.claim import host_standing, managed_org_ids
 from app.models.days_off import is_off
-from app.models.going import how_events_repeat
+from app.models.going import crowds, how_events_repeat
 from app.models.hosts import HELD, SECOND, held_by, one_is, second_of, with_second
 from app.models.models import (
     AcademicDate,
@@ -54,6 +54,8 @@ EVENING = 17
 NEXT_EVENTS = 80
 # Enough to see that hours are weekly in the last week of a semester.
 RECENT_HELP = timedelta(weeks=5)
+
+CROWDS_FOR = timedelta(minutes=5)
 
 # What the_same_for_all() asks for. Nobody writes to these tables by going to something.
 EVENTS = (written(Event, EventOccurrence, EventHost, RecurrenceRule, Organization),)
@@ -226,6 +228,17 @@ def next_events():
         ]
     )
     return answer, _over(o.over_at for o in occurrences)
+
+
+@campus_bp.get("/events/crowds")
+@public
+@the_same_for_all(300)
+def event_crowds():
+    """What lists say about who goes to the events to come, as {"41737/2027-01-18": {"going": 34}}, see crowds(). Apart from the events and a few minutes old, or every "Go" would make all lists again."""
+    now = datetime.now(timezone.utc)
+    found = crowds(g.db, listed_for())
+    answer = {f"{id_}/{day}": crowd for (id_, day), crowd in found.items()}
+    return jsonify(answer), now + CROWDS_FOR
 
 
 @campus_bp.get("/academic-dates")
