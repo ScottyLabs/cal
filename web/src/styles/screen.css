@@ -112,14 +112,15 @@
 
 .screen-list b {
   font-size: calc(1.75 * var(--share));
-  line-height: 1.12;
+  line-height: 1.06;
   font-stretch: 88%;
-  @apply block truncate font-bold tracking-snug;
+  @apply line-clamp-2 font-bold tracking-snug;
 }
 
 .screen-list strong {
   font-size: calc(1.2 * var(--share));
-  @apply block truncate font-semibold;
+  line-height: 1.2;
+  @apply line-clamp-2 font-semibold;
 }
 
 .screen-list span {

@@ -58,6 +58,19 @@ describe("the look", () => {
     expect(loose).toEqual([]);
   });
 
+  it("uses the name of an @property only in its own file, because it is one for all pages", () => {
+    const taken = files.flatMap(({ path, text }) =>
+      [...text.matchAll(/@property (--[\w-]+)/g)].flatMap(([, name]) =>
+        files
+          .filter(
+            (other) => other.path !== path && new RegExp(`${name}(?![\\w-])`).test(other.text),
+          )
+          .map((other) => `${name} of ${path} is in ${other.path}`),
+      ),
+    );
+    expect(taken).toEqual([]);
+  });
+
   it("has no gradients, glass or glows", () => {
     // Hatching and the lines of the hours repeat, and nothing in them fades.
     expect(uses(/(?<!repeating-)(linear|radial|conic)-gradient|backdrop-|blur-/g)).toEqual([]);
