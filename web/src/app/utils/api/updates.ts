@@ -31,6 +31,8 @@ export type Change = { quote?: string } & (
   | { kind: "host"; asked: string | null }
   /** Someone asks to manage a course or club of theirs. */
   | { kind: "claim"; claim_id: number; by: string; andrew_id: string }
+  /** For site admins: what people sent, of which so many say that an event is unsafe. */
+  | { kind: "feedback"; unsafe: number; other: number }
   /** What became of their own request. */
   | { kind: "decided"; approved: boolean }
 );
@@ -51,8 +53,8 @@ export type Update = {
   changes: Change[];
 };
 
-/** `at` is the time of the answer, on the clock of the API. */
-export type Updates = { at: string; updates: Update[] };
+/** `at` is the time of the answer, on the clock of the API. `waiting`: how much site admins have not dealt with, requests too. */
+export type Updates = { at: string; updates: Update[]; waiting?: number };
 
 /** What changed, through the day that they saw it. */
 export const fetchUpdates = () => apiGet<Updates>("/me/updates", NOT_LONG);

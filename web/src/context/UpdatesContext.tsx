@@ -9,6 +9,8 @@ type UpdatesContextType = {
   /** Not there until they are loaded, or could not be. The day waits for that, so that nothing moves once it is drawn. */
   updates?: Updates["updates"];
   see: (ids: number[]) => void;
+  /** Only for site admins. */
+  waiting?: number;
 };
 
 const NONE: Updates["updates"] = [];
@@ -41,7 +43,9 @@ export function UpdatesProvider({ children }: { children: ReactNode }) {
   );
 
   return (
-    <UpdatesContext.Provider value={{ updates: loaded?.updates ?? (error && NONE), see }}>
+    <UpdatesContext.Provider
+      value={{ updates: loaded?.updates ?? (error && NONE), see, waiting: loaded?.waiting }}
+    >
       {children}
     </UpdatesContext.Provider>
   );

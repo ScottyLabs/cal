@@ -323,6 +323,60 @@ def test_a_report_reaches_the_hosts_without_who_sent_it(api, hosted, look, db):
     assert look(A)["updates"] == []
 
 
+def test_only_site_admins_hear_that_an_event_is_unsafe(api, hosted, look, db):
+    event_id = hosted(is_listed=True)
+    page = f"event {event_id}, Origami, 2027-01-14"
+    before = look(BOB)["updates"], db.query(Email).count()
+
+    def report(message, **kind):
+        about = {"event_id": event_id, "page": page, "message": message}
+        return api("POST", "/feedback", A, **about, **kind).status_code
+
+    assert report("They threatened me", is_unsafe="yes") == 400
+    assert report("They threatened me", is_unsafe=True) == 204
+    assert (look(BOB)["updates"], db.query(Email).count()) == before
+    assert "waiting" not in look(BOB)
+    for path in ("page", "guests", ""):
+        assert "threatened" not in api("GET", f"/events/{event_id}/{path}", BOB).text
+    assert api("GET", "/feedback", BOB).status_code == 403
+
+    # A tab from before there was a choice.
+    assert report("Wrong room") == 204
+    assert [row["changes"][0]["kind"] for row in look(BOB)["updates"]] == ["problem"]
+
+    found = api("GET", "/feedback", SITE_ADMIN).json
+    assert [(one["message"], one["is_unsafe"]) for one in found] == [
+        ("They threatened me", True),
+        ("Wrong room", False),
+    ]
+    seen = look(SITE_ADMIN)
+    assert seen["waiting"] == 2
+    assert seen["updates"][-1]["changes"] == [
+        {"kind": "feedback", "unsafe": 1, "other": 1}
+    ]
+    for one in found:
+        api("POST", f"/feedback/{one['id']}/done", SITE_ADMIN)
+    assert (look(SITE_ADMIN)["waiting"], look(SITE_ADMIN)["updates"]) == (0, [])
+
+
+def test_what_waits_for_site_admins_is_what_their_page_lists(
+    api, hosted, look, org_factory, db
+):
+    clubs = [org_factory(name=name, type="CLUB") for name in ("Origami", "Go")]
+    db.commit()
+    api("POST", "/claims", A, org_id=clubs[0].id, note="I run it")
+    event_id = hosted(is_listed=True)
+    assert (
+        api("PUT", f"/events/{event_id}/host", BOB, org_id=clubs[1].id).status_code
+        < 300
+    )
+    lists = [
+        api("GET", path, SITE_ADMIN).json for path in ("/claims", "/me/host-requests")
+    ]
+    assert [len(one) for one in lists] == [1, 1]
+    assert look(SITE_ADMIN)["waiting"] == 2
+
+
 def test_nobody_reports_an_event_that_they_cannot_open(api, hosted, look):
     event_id = hosted(is_listed=False)
     report = {"message": "Hello", "page": "/", "event_id": event_id}

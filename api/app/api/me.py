@@ -129,14 +129,14 @@ def get_my_categories():
 
 @me_bp.get("/feedback")
 def get_feedback():
-    """What people sent that nobody has dealt with, newest first. For site admins."""
+    """What people sent that nobody has dealt with, first what is unsafe, each newest first. For site admins."""
     if not is_site_admin():
         abort(403)
     rows = (
         g.db.query(Feedback, User)
         .join(User, User.id == Feedback.user_id)
         .filter(Feedback.done_at.is_(None))
-        .order_by(Feedback.id.desc())
+        .order_by(Feedback.is_unsafe.desc(), Feedback.id.desc())
     )
     return jsonify(
         [
@@ -144,6 +144,7 @@ def get_feedback():
                 "id": feedback.id,
                 "message": feedback.message,
                 "page": feedback.page,
+                "is_unsafe": feedback.is_unsafe,
                 "sent": feedback.created_at.isoformat(),
                 "name": name_of(user),
                 "email": user.email,
@@ -168,7 +169,7 @@ def finish_feedback(feedback_id: int):
 
 @me_bp.post("/feedback")
 def send_feedback():
-    """{"message", "page"}. With an `event_id`, `day` and `key` the people who run that event hear of it too, but not from whom."""
+    """{"message", "page"}. With an `event_id`, `day` and `key` the people who run that event hear of it too, but not from whom. With `is_unsafe` they hear nothing, because it can be about them."""
     db = g.db
     data = body()
     message, page = data.get("message"), data.get("page")
@@ -182,18 +183,22 @@ def send_feedback():
         abort(400, "page is too long")
     if not PAGE.fullmatch(page):
         abort(400, "page must be a path here")
+    if not isinstance(is_unsafe := data.get("is_unsafe", False), bool):
+        abort(400, "is_unsafe must be true or false")
     sent = db.query(Feedback).filter(
         Feedback.user_id == me().id,
         Feedback.created_at > datetime.now(timezone.utc) - timedelta(days=1),
     )
     if sent.count() >= FEEDBACK_A_DAY:
         abort(429, "You've sent a lot today. Try again tomorrow.")
-    db.add(Feedback(user_id=me().id, message=message.strip(), page=page))
+    message = message.strip()
+    db.add(Feedback(user_id=me().id, message=message, page=page, is_unsafe=is_unsafe))
     if (event_id := data.get("event_id")) is not None:
         event = db.get(Event, event_id) if type(event_id) is int else None
         if not event or not can_open(db, event, data.get("key")):
             abort(404, "Event not found")
-        shown = find_date(event, parse_day(data.get("day")))
-        tell_problem(db, event, shown, me(), message.strip())
+        if not is_unsafe:
+            shown = find_date(event, parse_day(data.get("day")))
+            tell_problem(db, event, shown, me(), message)
     db.commit()
     return "", 204

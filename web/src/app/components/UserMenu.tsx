@@ -4,6 +4,7 @@ import { type ReactNode, useState } from "react";
 import { Menu } from "@headlessui/react";
 import { useTheme } from "next-themes";
 import { useAuth } from "~/context/AuthContext";
+import { useUpdates } from "~/context/UpdatesContext";
 import { shortName } from "../utils/api/organizations";
 import { FIND_PATH, managePath } from "../utils/open";
 import type { Org } from "../utils/types";
@@ -58,6 +59,7 @@ export default function UserMenu(props: Props) {
   const [dialog, setDialog] = useState<"email" | "feedback" | "delete">();
   const close = () => setDialog(undefined);
   const { semesters, currentId, choose, subscribe } = schedules;
+  const { waiting } = useUpdates();
   const isAdmin = !!dbUser?.is_site_admin;
 
   if (!user) return null;
@@ -104,7 +106,11 @@ export default function UserMenu(props: Props) {
                   )}
                 </MenuItem>
               ))}
-              {isAdmin && <MenuItem href="/manager">Requests and feedback</MenuItem>}
+              {isAdmin && (
+                <MenuItem href="/manager" note={waiting || undefined}>
+                  Requests and feedback
+                </MenuItem>
+              )}
             </MenuGroup>
           )}
           <MenuGroup>

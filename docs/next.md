@@ -254,7 +254,7 @@ Any event can be printed: its poster on a full page, with a QR code that leads t
 **How**
 
 - `updates` has one row for each person and change, written in the same transaction, whether email is on or not. It only has what they knew before, such as the old time. What is true now is read when it is shown (`api/app/models/update.py`), so a change that was taken back, a request that anyone answered and an event that is over are gone by themselves.
-- A report about an event is one for everyone who runs it, with its text and without who sent it. Site admins have the list of all reports, with names.
+- A report of wrong details is an update for everyone who runs the event, with its text and without who sent it. One that says it is inappropriate or unsafe never is, because it can be about them. Site admins have the list of all reports, with names, and one update that says how many wait.
 - When a club is deleted or a linked calendar is removed, everyone who goes to its events gets one update for all of them. With more than 5 events, nobody is told when a calendar is removed or a site admin deletes the club, because something else often takes its place. Nobody is told either when the next import brings the club back.
 - When a source no longer has an event that was edited or takes sign-ups here, the event stays, and those who run it get one update, in the app only.
 - Who hears of what is decided in `services/updates.py`. A row that nobody saw or got as an email still changes with its event. After that, the next change is another row.

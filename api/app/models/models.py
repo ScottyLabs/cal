@@ -1246,6 +1246,8 @@ class Feedback(Base):
     created_at: Mapped[datetime.datetime] = mapped_column(
         DateTime(True), server_default=text("now()")
     )
+    # It says that an event is inappropriate or unsafe, so its hosts never hear of it.
+    is_unsafe: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
     # A site admin has dealt with it.
     done_at: Mapped[Optional[datetime.datetime]] = mapped_column(DateTime(True))
 

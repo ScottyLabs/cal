@@ -65,8 +65,9 @@ export default function PrivacyPage() {
           are added to the people who manage the club or course.
         </p>
         <p>
-          If you report a problem with an event, its hosts see your report without your name. The
-          CMU Cal team sees reports and feedback with your name.
+          If you report wrong details of an event, its hosts see your report without your name. If
+          you report something as inappropriate or unsafe, only the CMU Cal team sees it. The team
+          sees all reports and feedback with your name.
         </p>
         <p>
           If you respond to a "Find a time" link, people with that link can see your name, whether

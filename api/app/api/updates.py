@@ -7,7 +7,14 @@ from sqlalchemy import or_, update
 
 from app.api.request import body, short_list
 from app.models.models import Update
-from app.models.update import ASKS, load_news, load_open_claims, news_to_dicts
+from app.models.update import (
+    ASKS,
+    count_waiting,
+    feedback_to_dict,
+    load_news,
+    load_open_claims,
+    news_to_dicts,
+)
 from app.utils.auth import is_site_admin, me
 from app.utils.date import DEFAULT_TZ, today
 
@@ -36,7 +43,7 @@ def is_news(seen_at: datetime | None, start: datetime | None, now: date) -> bool
 
 @updates_bp.get("/me/updates")
 def get_updates():
-    """The changes of what the caller goes to, runs or asked for, soonest first, one for each date of an event. `at` is the time of this answer."""
+    """The changes of what the caller goes to, runs or asked for, soonest first, one for each date of an event. `at` is the time of this answer. Site admins also hear of feedback, and how much is `waiting` for them in all."""
     now, day = datetime.now(timezone.utc), today()
     yesterday = datetime.combine(day - timedelta(days=1), time(), DEFAULT_TZ)
     found = load_news(
@@ -50,9 +57,13 @@ def get_updates():
         for one in found
         if is_news(one.update.seen_at, one.date and one.date.start_datetime, day)
     ]
-    if is_site_admin():
-        news += load_open_claims(g.db, me())
-    return jsonify({"at": now.isoformat(), "updates": news_to_dicts(news)})
+    if not is_site_admin():
+        return jsonify({"at": now.isoformat(), "updates": news_to_dicts(news)})
+    updates = news_to_dicts(news + load_open_claims(g.db, me()))
+    waiting = count_waiting(g.db, me())
+    if waiting.unsafe or waiting.other:
+        updates.append(feedback_to_dict(waiting))
+    return jsonify({"at": now.isoformat(), "updates": updates, "waiting": sum(waiting)})
 
 
 @updates_bp.post("/me/updates/seen")

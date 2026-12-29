@@ -4,16 +4,16 @@ import re
 from datetime import datetime, timezone
 
 from flask import Blueprint, abort, g, jsonify
-from sqlalchemy import and_, exists, or_, select
+from sqlalchemy import select
 
 from app.api.events import find_edited
 from app.api.organizations import find_org
 from app.api.request import body
 from app.models.goes_on import family
 from app.models.going import day_of, go_as_host
+from app.models.hosts import is_asked
 from app.models.limits import count_action
 from app.models.models import (
-    Admin,
     Event,
     EventHost,
     EventOccurrence,
@@ -151,22 +151,11 @@ def leave(event_id: int):
 def get_host_requests():
     """The events that the caller can agree to host, soonest first. Site admins answer for clubs and courses that nobody runs yet."""
     db = g.db
-    runs = exists().where(
-        Admin.org_id == EventHost.org_id,
-        Admin.user_id == me().id,
-        Admin.category_id.is_(None),
-    )
-    mine = or_(runs, EventHost.andrew_id == (me().andrew_id or ""))
-    nobody = and_(
-        EventHost.org_id.isnot(None),
-        ~exists().where(Admin.org_id == EventHost.org_id),
-    )
     dates = db.scalars(
         select(EventOccurrence)
         .join(EventHost, EventHost.event_id == EventOccurrence.event_id)
         .where(
-            ~EventHost.agreed,
-            or_(mine, nobody) if is_site_admin() else mine,
+            is_asked(me(), is_site_admin()),
             EventOccurrence.over_at > datetime.now(timezone.utc),
         )
         .distinct(EventOccurrence.event_id)

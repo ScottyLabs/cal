@@ -35,7 +35,7 @@ export default function FeedbackList() {
         FEEDBACK,
         (list) => list.filter((one) => one.id !== id),
         () => finishFeedback(id),
-        ["requests/"],
+        ["requests/", "updates"],
       );
     } catch (err) {
       console.error("Failed to finish the feedback:", err);
@@ -48,9 +48,14 @@ export default function FeedbackList() {
     <Part title="Feedback">
       {error && <LoadError onRetry={retry}>Couldn't load feedback.</LoadError>}
       <Rows>
-        {data.map(({ id, message, page, sent, name, email }) => (
+        {data.map(({ id, message, page, is_unsafe: isUnsafe, sent, name, email }) => (
           <li key={id} className="flex items-start gap-4 py-3">
             <div className="min-w-0 flex-1 break-words">
+              {isUnsafe && (
+                <p>
+                  <b className="font-semibold">Inappropriate or unsafe.</b> The hosts weren't told.
+                </p>
+              )}
               <p className="whitespace-pre-line">{message}</p>
               <p className="text-muted">
                 {name}, <a href={`mailto:${email}`}>{email}</a>
