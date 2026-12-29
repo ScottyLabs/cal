@@ -77,6 +77,9 @@ function dayOf(session: Session, today: string) {
 
 const titleKey = ({ host_id, title }: Session) => `${host_id}/${title}`;
 
+/** Whether the person could go: they are free then, and not far away. */
+export const fits = ({ session, overlap }: Listed) => !overlap && !session.is_far;
+
 /** What the search and the filter leave of everything on campus, and of the office hours of the person's courses. */
 export function listed(sessions: Session[], { term, filter, followed }: Wanted): Listed[] {
   const { whose, what } = filter;
@@ -95,7 +98,7 @@ export function listed(sessions: Session[], { term, filter, followed }: Wanted):
   return sessions
     .filter(isListed)
     .map((session): Listed => ({ session, overlap: overlapOf(session, going) }))
-    .filter(({ overlap }) => whose !== "fits" || !overlap);
+    .filter((event) => whose !== "fits" || fits(event));
 }
 
 /** What is still to come, by the day it starts. What began on an earlier day and goes on is said once, apart from the days. */

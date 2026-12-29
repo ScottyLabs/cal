@@ -10,7 +10,7 @@ from app.models.models import (
 )
 
 from ..conftest import ALICE, BOB
-from .conftest import NOW
+from .conftest import DOHA, NOW, PITTSBURGH
 
 DAY = NOW.date().isoformat()
 NEXT_WEEK = (NOW + timedelta(weeks=1)).date().isoformat()
@@ -321,3 +321,17 @@ def test_unfollowing_a_course_forgets_a_class_moved_for_one_week(
     assert client.delete(path, headers=bearer(**ALICE)).status_code == 204
 
     assert calendar(schedule_id) == []
+
+
+@pytest.mark.parametrize(
+    ("campus", "place", "is_far"),
+    [(DOHA, "DH 1212", True), (DOHA, "Zoom", False), (PITTSBURGH, "DH 1212", False)],
+)
+def test_events_are_far_from_who_has_all_classes_elsewhere(
+    db, add_course, schedule, calendar, meeting, campus, place, is_far
+):
+    db.query(Event).filter_by(id=meeting).one().event_occurrences[0].location = place
+    db.commit()
+    mine = schedule(add_course(("W", campus)))
+    first = next(s for s in calendar(mine) if s["event_id"] == meeting)
+    assert first.get("is_far", False) is is_far

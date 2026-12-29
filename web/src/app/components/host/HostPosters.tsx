@@ -42,7 +42,7 @@ function fitText(session: Session, sessions: Session[], knowsWhenFree: boolean):
   if (!hasHours(session)) return null;
   const overlap = overlapOf(session, sessions);
   if (overlap) return <span className="text-now">Overlaps {titleOf(overlap)}</span>;
-  return knowsWhenFree ? "You're free" : null;
+  return knowsWhenFree && !session.is_far ? "You're free" : null;
 }
 
 type SpanProps = {

@@ -255,6 +255,20 @@ it("narrows to the person's clubs, and to what fits their week", async () => {
   await waitFor(() => expect(titles()).toEqual(["Build", "Party"]));
 });
 
+it("says that events are in Pittsburgh to someone with all classes elsewhere", async () => {
+  campus = [
+    session("Party", at("2027-02-03", "20:00"), 1, { is_far: true }),
+    session("Webinar", at("2027-02-03", "18:00"), 1, { location: "Zoom" }),
+  ];
+  open();
+  expect(await screen.findByText("These events are in Pittsburgh.")).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Fits your schedule" }));
+  await waitFor(() =>
+    expect(screen.queryByRole("link", { name: /Party/ })).not.toBeInTheDocument(),
+  );
+  expect(screen.getByRole("link", { name: /Webinar/ })).toBeInTheDocument();
+});
+
 it("narrows to a kind of event, and finds its topics", async () => {
   campus = [
     session("Pizza talk", at("2027-02-02", "18:00"), 1, {

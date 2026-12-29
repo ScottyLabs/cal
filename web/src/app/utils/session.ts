@@ -62,6 +62,8 @@ export type Session = {
   is_evening?: boolean;
   /** "Pittsburgh, Pennsylvania". The location of a class is its room, if that is known. */
   campus?: string;
+  /** It is in Pittsburgh, and all classes of the person are on another campus. */
+  is_far?: boolean;
   /** The course a help session is for. */
   course_id?: number;
   /** One of the person's courses, whose number is in the title of what someone else holds. */

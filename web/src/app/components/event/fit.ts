@@ -20,7 +20,7 @@ export function fitOf(session: Session, sessions: Session[], knowsWhenFree: bool
   const overlap = overlapOf(session, sessions);
   if (overlap) return { text: `Overlaps ${titleOf(overlap)}`, overlap };
   // The button says it.
-  if (session.going || !knowsWhenFree) return undefined;
+  if (session.going || session.is_far || !knowsWhenFree) return undefined;
 
   const [start, end] = [startOf(session), overAt(session)];
   const others = sessions

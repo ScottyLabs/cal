@@ -29,6 +29,7 @@ from app.models.models import (
     User,
 )
 from app.models.schedule import find_schedule
+from app.models.schedule_sections import is_away
 from app.utils.auth import listed_for
 from app.utils.date import DEFAULT_TZ
 
@@ -337,8 +338,7 @@ def suggest(
 ) -> list[Suggestion]:
     """The best of `dates`, from open_dates, the best first: at most one of each host, and never two at the same time. `seen`: (org id, title) of what they were told of lately."""
     campuses = {date.event.location for date in person.dates if date.event.is_class}
-    if campuses and not any(place.startswith("Pittsburgh") for place in campuses):
-        # Everything that we know of is far from where they are.
+    if is_away(campuses):
         return []
     ties = _Ties(db, person)
     seen = set(seen)

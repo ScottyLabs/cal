@@ -100,6 +100,11 @@ export default function EventDays({
 
   return (
     <>
+      {index === 0 && sessions.some((session) => session.is_far) && (
+        <p className="px-[22px] py-3.5 text-muted max-md:px-[18px]">
+          These events are in Pittsburgh.
+        </p>
+      )}
       {isToday && <DaySection day={days[0]!} off={daysOff.get(days[0]!.key)} onReach={onReach} />}
       {goingOn.length > 0 && <GoingOn events={goingOn} />}
       {days.slice(isToday ? 1 : 0).map((day) => (

@@ -60,7 +60,7 @@ export function fitting(sessions: Session[], day: Date, free: Free, followed: Se
   const to = timeOn(day, free.end).getTime();
   const enough = SHORTEST * 60_000;
   const found = sessions.filter((session) => {
-    if (session.going || !hasHours(session)) return false;
+    if (session.going || session.is_far || !hasHours(session)) return false;
     const [start, end] = [startOf(session).getTime(), overAt(session).getTime()];
     const isLong = Math.min(end, to) - Math.max(start, from) >= enough;
     if (session.kind === "event") {

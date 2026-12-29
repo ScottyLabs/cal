@@ -290,6 +290,24 @@ def event_ids(choices: dict[str, Choice], exams: list[Event]) -> set[int]:
     }
 
 
+def is_away(campuses: set[str]) -> bool:
+    """Whether someone with classes on these campuses is far from nearly every event that we know of."""
+    return bool(campuses) and not any(
+        campus.startswith("Pittsburgh") for campus in campuses
+    )
+
+
+def campuses_of(terms_by_org: dict[int, list]) -> set[str]:
+    """Where the chosen sections are, from schedule_sections."""
+    return {
+        section["location"]
+        for terms in terms_by_org.values()
+        for term in terms
+        for section in term["sections"]
+        if section["name"] in term["chosen"]
+    }
+
+
 def pick_section(sections: list[Section], picked: list[str], name: str) -> list[str]:
     """`picked` with this section in place of the one of its kind."""
     section = next(section for section in sections if section.name == name)
