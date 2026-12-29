@@ -153,6 +153,23 @@ def test_the_page_of_a_course_has_its_exams(db, client, bearer, add_course, add_
     assert signed_in.get_json()["exams"] == [{**expected, "room": ROOM}]
 
 
+def test_a_course_says_that_no_exam_of_the_semester_is_known_yet(
+    db, client, add_course, add_exam
+):
+    org, other = add_course("A"), add_course("B", name="15-150 Functions")
+    db.add(Course(course_number="15122", course_name="Principles", org_id=org.id))
+    db.commit()
+
+    def unknown():
+        return client.get("/api/courses/15122").get_json()["exams_unknown"]
+
+    add_exam(other, semester="Fall_26")
+    assert unknown() == ["Spring_27"]
+    # Then a course that is not among them has none.
+    add_exam(other)
+    assert unknown() == []
+
+
 def test_a_semester_goes_on_until_the_exam(
     db, client, add_course, add_exam, schedule, load
 ):

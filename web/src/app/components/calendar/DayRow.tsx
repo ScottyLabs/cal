@@ -20,7 +20,7 @@ type Props = {
 export default function DayRow({ sessions, time, overlap }: Props) {
   const sectionName = useSectionName();
   const session = sessions[0]!;
-  const { kind, going, host_id, host, logo } = session;
+  const { kind, going, every, host_id, host, logo } = session;
   const isCourse = kind === "class" || kind === "help";
   const number = courseNumber(session);
 
@@ -64,7 +64,7 @@ export default function DayRow({ sessions, time, overlap }: Props) {
       to={sessions.length > 1 ? { kind: "course", number } : openOf(session)}
       overlap={overlap}
       isOnDay
-      canGo={sessions.length === 1 && (kind === "help" || kind === "event")}
+      canGo={sessions.length === 1 && kind !== "own" && (kind !== "class" || every)}
     >
       <WhereAndWho
         session={session}

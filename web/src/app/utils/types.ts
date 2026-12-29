@@ -277,6 +277,8 @@ export interface CourseSummary extends HostStanding {
   terms: Pick<CourseTerm, "semester" | "sections">[];
   /** Soonest first. */
   exams: FinalExam[];
+  /** The semesters whose final exams are not known yet. */
+  exams_unknown: string[];
   help: HelpHours[];
 }
 
@@ -329,6 +331,8 @@ export interface GCalEvent {
   busy: boolean;
   /** It is one date of several. */
   repeats?: boolean;
+  /** Where it is in Google Calendar. */
+  link?: string;
   calendarId: string;
 }
 

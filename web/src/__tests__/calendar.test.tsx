@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 import Calendar from "../app/components/calendar/Calendar";
+import OwnEvent from "../app/components/event/OwnEvent";
 import DayPanel from "../app/components/calendar/DayPanel";
 import FreePanel from "../app/components/calendar/FreePanel";
 import { useOpen } from "../app/hooks/useOpen";
@@ -93,7 +94,11 @@ function Page({ host }: { host?: number }) {
       <main>
         <Calendar />
       </main>
-      <aside>{open?.kind === "free" ? <FreePanel {...open} /> : !open && <DayPanel />}</aside>
+      <aside>
+        {open?.kind === "free" && <FreePanel {...open} />}
+        {open?.kind === "own" && <OwnEvent />}
+        {!open && <DayPanel />}
+      </aside>
     </>
   );
 }
@@ -190,7 +195,7 @@ it("lists today in order of time, with what is next, free time, and all of campu
   expect(lines(await panel().findByRole("list"))).toEqual([
     "15-122 B in 1 hr",
     "Free 10 - 11 AM",
-    "15-122Recitation B",
+    "15-122Recitation BGoing",
     "KCapture the FlagCUCKGBOverlaps 15-122 BGo",
     "Free 12 - 11 PM",
     "15-122Office hoursCUC",
@@ -209,6 +214,16 @@ it("says in red when two things are too far apart, right above the second", asyn
   expect(far.nextElementSibling).toHaveTextContent("Chess");
 });
 
+it("says how long the walk to the next thing is", async () => {
+  vi.mocked(fetchWalks).mockResolvedValue({ DH: { TEP: 400 } });
+  answer(
+    session(20, at(9), { going: true, title: "Origami", location: "DH 1212" }),
+    session(21, at(10.5), { going: true, title: "Chess", location: "TEP 1403" }),
+  );
+  show();
+  expect(await panel().findByText("Chess in 30 min, 5 min walk")).toBeInTheDocument();
+});
+
 it("goes to something from the list, which fills it in and splits the free time", async () => {
   show();
   const go = await panel().findByRole("button", { name: /^Go to Board Games/ });
@@ -219,6 +234,24 @@ it("goes to something from the list, which fills it in and splits the free time"
   expect(await panel().findByRole("link", { name: "Free 12 - 6 PM" })).toBeInTheDocument();
   expect(panel().getByRole("button", { name: /^Going to Board Games/ })).toHaveFocus();
   expect(saveGoing).toHaveBeenLastCalledWith(1, [{ event_id: 6, day: "2027-02-02", going: true }]);
+});
+
+it("keeps a class that I skip once, with two ways back", async () => {
+  answer(section(1, "B", at(11), true), section(2, "C", at(11)));
+  show();
+  await block(/^15-122 Recitation B, .*, going$/);
+  fireEvent.click(await panel().findByRole("button", { name: /^Going to 15-122 B/ }));
+  answer({ ...section(1, "B", at(11)), every: true }, section(2, "C", at(11)));
+  expect(await block(/^15-122 Recitation B, Tue, Feb 2, 11 AM - 12 PM$/)).toHaveClass("is-open");
+  expect(await panel().findByRole("button", { name: /^Go to 15-122 B/ })).toBeInTheDocument();
+
+  expect(screen.getByText("Skipped Tue, Feb 2")).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+  await waitFor(() =>
+    expect(saveGoing).toHaveBeenLastCalledWith(1, [
+      { event_id: 1, day: "2027-02-02", going: true },
+    ]),
+  );
 });
 
 it("shows what is canceled, and leaves its time free", async () => {
@@ -335,6 +368,7 @@ it("has the days of an event without hours above them, and its own Google events
       all_day: true,
       end: at(0, 5).toISOString(),
     }),
+    section(1, "B", at(15), true),
   );
   const own = (id: string, hour: number, busy: boolean) => ({
     id,
@@ -342,6 +376,7 @@ it("has the days of an event without hours above them, and its own Google events
     start: at(hour).toISOString(),
     end: at(hour + 1).toISOString(),
     busy,
+    link: `https://calendar.google.com/${id}`,
     calendarId: "me",
   });
   vi.mocked(checkGoogleAuthStatus).mockResolvedValue({ authorized: true, expired: false });
@@ -358,6 +393,11 @@ it("has the days of an event without hours above them, and its own Google events
   expect(await block(/^Free 4 - 11 PM/)).toBeInTheDocument();
   fireEvent.click(dentist);
   expect(window.location.search).toMatch(/^\?open=own-\d+$/);
+  expect(panel().getByRole("link", { name: "Google Calendar" })).toHaveAttribute(
+    "href",
+    "https://calendar.google.com/Dentist",
+  );
+  expect(panel().getByText("Overlaps 15-122 B")).toBeInTheDocument();
 });
 
 it("goes from an empty week to the first day of classes", async () => {
@@ -389,6 +429,17 @@ it("goes from an empty week to the first day of classes", async () => {
   // On its Sunday there is no 2 AM, but on the other days.
   press("Next week");
   expect(week().getByText("2 AM")).toBeInTheDocument();
+});
+
+it("says nothing about an empty week in which the university has something", async () => {
+  const finals = { day: "2027-02-04", name: "Final exams", note: null };
+  vi.mocked(fetchAcademicDates).mockResolvedValue([finals]);
+  answer();
+  show();
+  expect(await week().findByRole("button", { name: /^Final exams/ })).toBeInTheDocument();
+  await waitFor(() => expect(week().queryByText(/^No events/)).not.toBeInTheDocument());
+  press("Next week");
+  expect(await week().findByText(/^No events this week/)).toBeInTheDocument();
 });
 
 it("does not say that nothing is on when it is only not mine", async () => {

@@ -90,7 +90,11 @@ afterEach(() => {
 
 it("has one button for each time, reached once, that says when it is and what it overlaps", async () => {
   await show([term([...lectures, ...recitations])]);
-  expect(screen.getAllByRole("button").map((block) => block.getAttribute("aria-label"))).toEqual([
+  expect(
+    screen
+      .getAllByRole("button", { name: /[AP]M/ })
+      .map((block) => block.getAttribute("aria-label")),
+  ).toEqual([
     "Lecture 1, Tue Thu 9:30 - 10:50 AM, Tue 7 - 8:20 PM",
     "Lecture 2, Tue Thu 11 AM - 12:20 PM, Tue 7 - 8:20 PM",
     "Sections A, J, Fri 9 - 9:50 AM",
@@ -213,14 +217,30 @@ it("can leave a course in one of several semesters", async () => {
     term(recitations, { chosen: ["A"] }),
     term(recitations, { semester: "Fall_27", needs: "section" }),
   ]);
-  const [spring, fall] = await screen.findAllByRole("button", { name: /^Hide .* classes$/ });
-  expect(spring).toHaveAccessibleName("Hide Spring 2027 classes");
+  const [spring, fall] = await screen.findAllByRole("button", { name: /^Not taking it/ });
+  expect(spring).toHaveAccessibleName("Not taking it in Spring 2027");
   expect(fall).toHaveAttribute("aria-pressed", "false");
   put.mockResolvedValue({ data: {} });
   fireEvent.click(spring!);
   await waitFor(() =>
     expect(put).toHaveBeenCalledWith(expect.anything(), { semester: "Spring_27", section: null }),
   );
+});
+
+it("asks no more for the section of someone who does not take it, and can undo that", async () => {
+  await show([term([...lectures, ...recitations], { chosen: ["Lec 2"], needs: "section" })]);
+  const asks = () => screen.queryAllByText("Choose your recitation").length;
+  expect(asks()).toBeGreaterThan(0);
+  put.mockResolvedValue({ data: {} });
+  schedule = {
+    ...schedule,
+    courses: [{ ...schedule.courses[0]!, terms: [term([...lectures, ...recitations])] }, algebra],
+  };
+  fireEvent.click(button("Not taking it"));
+  await waitFor(() => expect(asks()).toBe(0));
+  expect(button("Not taking it")).toHaveAttribute("aria-pressed", "true");
+  fireEvent.click(button("Undo"));
+  await waitFor(() => expect(put.mock.lastCall![1]).toMatchObject({ section: "Lec 2" }));
 });
 
 it("moves the calendar to a mini that starts later, and only then", async () => {

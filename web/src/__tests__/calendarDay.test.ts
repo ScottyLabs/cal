@@ -77,6 +77,11 @@ describe("the blocks of a day", () => {
     ]);
   });
 
+  test("open my own section among several, also when I skip it", () => {
+    const { blocks } = layout([section("A", 10), section("B", 10, { every: true })]);
+    expect(blocks.map((b) => b.sessions.map((s) => s.section))).toEqual([["B", "A"]]);
+  });
+
   test("take the room that is free beside them", () => {
     const { blocks } = layout([session(9, 10), session(12, 13), session(12, 14)]);
     expect(blocks.map((b) => b.width)).toEqual([1, 0.5, 0.5]);
@@ -278,6 +283,15 @@ describe("the list of a day", () => {
       "free 16-23",
     ]);
     expect(today.next).toEqual({ session: mine, minutes: 48 });
+  });
+
+  test("leaves out what is on another campus, but not what is theirs", () => {
+    const far = { is_far: true };
+    const theirs = [session(9, 10, { ...far, ...going }), session(11, 12, { ...far, host_id: 1 })];
+    const { coming } = summary(MONDAY, [session(8, 9, { ...far, host_id: 77 }), ...theirs]);
+    expect(coming.filter((entry) => typeof entry === "number")).toEqual(
+      theirs.map(({ event_id }) => event_id),
+    );
   });
 
   test("another day has all of it and no next", () => {

@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import {
+  isSkipped,
   isVisible,
   nameOf,
   onSameDay,
@@ -128,6 +129,15 @@ describe("the calendar shows", () => {
 
   test("what I wait for, wherever it is from", () => {
     expect(isVisible({ ...stranger, waiting: true }, view)).toBe(true);
+  });
+
+  test("what I skip once, but not what I left for another section that week", () => {
+    const skipped = { ...mine, going: false };
+    const extra = { ...other, going: true };
+    expect(isSkipped(mine, all)).toBe(false);
+    expect(isSkipped(skipped, [skipped, other])).toBe(true);
+    expect(isSkipped(skipped, [skipped, extra])).toBe(false);
+    expect(isSkipped(skipped, [skipped, section("C", 12, 11, { going: true })])).toBe(true);
   });
 
   test("no sections on another campus than their own", () => {

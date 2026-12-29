@@ -3,6 +3,7 @@ import dayjs from "dayjs";
 import timezone from "dayjs/plugin/timezone";
 import utc from "dayjs/plugin/utc";
 import { campusNow, CLOCK, instantAt, onCampus } from "./clock";
+import { dayKey, startOfWeek } from "./days";
 import { groupBy } from "./helpers";
 import type { Answers } from "./types";
 
@@ -72,6 +73,8 @@ export type Session = {
   course_id?: number;
   /** One of the person's courses, whose number is in the title of what someone else holds. */
   about_course?: number | null;
+  /** Of their own Google Calendar: the event there. */
+  link?: string;
 };
 
 const DAY = 24 * 3600_000;
@@ -183,6 +186,17 @@ export const isClosed = (session: Session) =>
 
 /** Whether the person goes, or waits for a spot. */
 export const saidYes = ({ going, waiting }: Session) => going || !!waiting;
+
+const weekOf = (session: Session) => dayKey(startOfWeek(startOf(session)));
+
+/** They go every time but this one, and not to another section in its place. */
+export const isSkipped = (session: Session, sessions: Session[]) =>
+  session.every &&
+  !saidYes(session) &&
+  !sessions.some(
+    (other) =>
+      other.going && !other.every && sameThing(session, other) && weekOf(other) === weekOf(session),
+  );
 
 /** What it is called where there is little room: "15-122" or "Game night". That it is an exam always has room. */
 export function nameOf(session: Session) {

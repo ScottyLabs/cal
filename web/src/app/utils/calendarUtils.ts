@@ -17,6 +17,7 @@ export function ownSession(event: GCalEvent): Session {
     all_day: !!event.allDay,
     timezone: deviceZone(),
     location: event.location ?? "",
+    link: event.link,
     host_id: 0,
     host: "",
     kind: "own",

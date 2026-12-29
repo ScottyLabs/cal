@@ -117,7 +117,10 @@ export function useConnectGoogle() {
       title: "Google Calendar",
       body: (
         <>
-          <p>Your classes and events sync to the CMU Cal calendar in your Google account.</p>
+          <p>
+            Your classes and events sync to the CMU Cal calendar in your Google account. To get
+            reminders, turn on notifications for that calendar in Google Calendar.
+          </p>
           <h3 className="mb-1 mt-5 font-semibold">Show these calendars in CMU Cal</h3>
           {calendars.map((calendar) => (
             <label

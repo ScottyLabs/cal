@@ -10,9 +10,10 @@ import {
   type KeyboardEvent,
 } from "react";
 import { useSchedule } from "~/context/ScheduleContext";
-import { type CourseName, shortName } from "../utils/api/organizations";
+import { useChoose } from "../hooks/useChooseSection";
+import { type CourseName, getCourse, shortName } from "../utils/api/organizations";
 import { useCourseNames } from "../data/useSearchable";
-import { search } from "../utils/search";
+import { inCourse, search } from "../utils/search";
 import { CourseNumber } from "./host/HostMark";
 import { buttonClass } from "./ui/Button";
 import { SearchInput } from "./ui/Field";
@@ -23,6 +24,7 @@ const SHOWN = 8;
 /** Finds courses and follows them. Keeps the focus, so that several can be added in a row. */
 export default function CourseSearch({ autoFocus = false }: { autoFocus?: boolean }) {
   const { followed, follow } = useSchedule();
+  const choose = useChoose();
   const [isUsed, setIsUsed] = useState(false);
   const { data: courses, error, retry } = useCourseNames(isUsed);
   const [query, setQuery] = useState("");
@@ -34,12 +36,23 @@ export default function CourseSearch({ autoFocus = false }: { autoFocus?: boolea
   const input = useRef<HTMLInputElement>(null);
   const listId = useId();
 
-  const results = useMemo(() => search(courses ?? [], shown).slice(0, SHOWN), [courses, shown]);
+  const { term, sections } = useMemo(() => inCourse(shown), [shown]);
+  const results = useMemo(() => search(courses ?? [], term).slice(0, SHOWN), [courses, term]);
   const isSearching = query.trim() !== "";
 
   useEffect(() => {
     if (results.length > 0) box.current?.scrollIntoView({ block: "nearest" });
   }, [results]);
+
+  /** Those that it does not have are left to choose, as without them. */
+  const addWith = async ({ id, name }: CourseName) => {
+    const { terms } = await getCourse(shortName(name)).catch(() => ({ terms: [] }));
+    const term = terms.find((one) => one.sections.some((has) => sections.includes(has.name)));
+    if (!term) return follow(id);
+    for (const { name: section } of term.sections.filter((has) => sections.includes(has.name))) {
+      await choose({ org_id: id, name, terms }, term.semester, section);
+    }
+  };
 
   const add = async (course: CourseName) => {
     const { id } = course;
@@ -47,7 +60,7 @@ export default function CourseSearch({ autoFocus = false }: { autoFocus?: boolea
     // Selected, so that typing starts the next search right away.
     input.current?.select();
     setAdding((prev) => [...prev, id]);
-    await follow(id);
+    await (sections.length > 0 ? addWith(course) : follow(id));
     setAdding((prev) => prev.filter((other) => other !== id));
     setQuery((now) => (now === query ? "" : now));
     setAdded(course);
@@ -120,7 +133,7 @@ export default function CourseSearch({ autoFocus = false }: { autoFocus?: boolea
                   adding.includes(option.id) ? "opacity-50" : ""
                 }`}
               >
-                Add
+                {["Add", sections.join(", ")].join(" ").trim()}
               </span>
             )}
           </li>

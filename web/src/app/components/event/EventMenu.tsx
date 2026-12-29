@@ -3,13 +3,14 @@ import { useRouter } from "next/navigation";
 import { Menu, MenuButton } from "@headlessui/react";
 import { useAuth } from "~/context/AuthContext";
 import { useCalendar } from "~/context/CalendarContext";
+import { useGoogle } from "~/context/GoogleContext";
 import { useDraft } from "~/context/DraftContext";
 import { useIsMobile } from "../../hooks/useIsMobile";
 import { eventFile, removeHost } from "../../utils/api/events";
 import { linkIdOf, openOf, pathOf, toParam } from "../../utils/open";
 import { shortName } from "../../utils/api/organizations";
-import { isOver, startOf, titleOf } from "../../utils/session";
-import FeedbackModal from "../FeedbackModal";
+import { isOver, startOf } from "../../utils/session";
+import FeedbackModal, { pageOfDate } from "../FeedbackModal";
 import FormModal from "../FormModal";
 import { buttonClass } from "../ui/Button";
 import Icon from "../ui/Icon";
@@ -34,6 +35,7 @@ type Props = {
 export default function EventMenu({ event, size, isCopyMain, withEdit }: Props) {
   const { session, page, isHosting, isOwn } = event;
   const { isSignedIn } = useAuth();
+  const { isConnected } = useGoogle();
   const { go, goTo, refresh } = useCalendar();
   const { edit, copy } = useDraft();
   const { label, share } = useShare(session);
@@ -57,6 +59,7 @@ export default function EventMenu({ event, size, isCopyMain, withEdit }: Props) 
   // Those who run a club choose which of its events are in their own week.
   const canChoose = isHosting && !!page && !isOwn && !isOver(session);
   const { going, every, repeats } = session;
+  const canKeep = !!page && !isConnected && !isOver(session);
   const canReport = isSignedIn && !!page && !isHosting;
   if (isPage && !isSignedIn && isCopyMain && !canPrint) return null;
   return (
@@ -81,9 +84,13 @@ export default function EventMenu({ event, size, isCopyMain, withEdit }: Props) 
             </MenuItem>
           )}
           {!isCopyMain && <MenuItem onClick={share}>{label}</MenuItem>}
-          {page?.google_url && !isOver(session) && (
-            <MenuItem href={eventFile(session)}>Add to another calendar</MenuItem>
+          {/* Who is signed out has a button for Google, and with a connection it is there already. */}
+          {canKeep && isSignedIn && page.google_url && (
+            <MenuItem href={page.google_url} isNewTab>
+              Add to Google Calendar
+            </MenuItem>
           )}
+          {canKeep && <MenuItem href={eventFile(session)}>Add to another calendar</MenuItem>}
           {canPrint && (
             <MenuItem href={print} isNewTab>
               Print poster
@@ -109,11 +116,10 @@ export default function EventMenu({ event, size, isCopyMain, withEdit }: Props) 
       </Menu>
       {dialog === "report" && (
         <FeedbackModal
-          title="Report a problem"
           about={{
-            ...session,
-            title: titleOf(session),
-            hosts: page?.managed_by.map(peopleOf).join(" and "),
+            what: "event",
+            page: pageOfDate(session),
+            event: { ...session, hosts: page?.managed_by.map(peopleOf).join(" and ") },
           }}
           onClose={() => setDialog(undefined)}
         />

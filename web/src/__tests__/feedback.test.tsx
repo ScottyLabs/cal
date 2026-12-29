@@ -77,10 +77,11 @@ it.each([
   },
 ])("sends a report where it says: $goes", async ({ kind, is_unsafe, goes }) => {
   const post = vi.spyOn(api, "post").mockReset().mockResolvedValue({ data: {} });
-  const about = { event_id: 5, day: "2027-01-14", title: "Game night", hosts: "KGB" };
+  const event = { event_id: 5, day: "2027-01-14", hosts: "KGB" };
+  const about = { what: "event", page: "event 5, Game night, 2027-01-14", event };
   render(
     <Providers>
-      <FeedbackModal title="Report a problem" about={about} onClose={() => undefined} />
+      <FeedbackModal about={about} onClose={() => undefined} />
     </Providers>,
   );
   fireEvent.change(screen.getByRole("textbox"), { target: { value: "Look at this" } });

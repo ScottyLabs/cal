@@ -5,6 +5,7 @@ import { forgetAll } from "../app/data/store";
 import CourseView from "../app/components/host/CourseView";
 import { useOpen } from "../app/hooks/useOpen";
 import { api, ApiError } from "../app/utils/api/api";
+import { fetchAcademicDates } from "../app/utils/api/academicDates";
 import { getSchedule } from "../app/utils/api/schedules";
 import type { Change, Session } from "../app/utils/session";
 import type { Course, CourseSummary, FinalExam, Series } from "../app/utils/types";
@@ -273,6 +274,38 @@ it("goes to another section for one week, to a third one, and back, and shows wh
   expect(new Set(changes.flat().map(({ day }) => day))).toEqual(new Set(["2027-02-04"]));
 });
 
+it("can drop the course from one of its classes", async () => {
+  sessions = [lecture(12, "2027-02-02T11:00", "Lec 2", true)];
+  show({ event: 12, day: "2027-02-02" });
+  expect(await screen.findByRole("button", { name: "Going" })).toBeInTheDocument();
+  vi.spyOn(api, "delete").mockResolvedValue({ data: {} });
+  followed = [];
+  fireEvent.click(screen.getByRole("button", { name: "Following 15-122" }));
+  expect(await screen.findByText("Unfollowed 15-122")).toBeInTheDocument();
+});
+
+it.each([
+  [{ event: 12, day: "2027-02-04" }, "class", "event 12, 15-122 Lec 2, 2027-02-04"],
+  [{}, "course", "/courses/15-122"],
+])("sends a report that says what it is about: %o", async (opened, what, about) => {
+  sessions = [lecture(12, "2027-02-04T11:00", "Lec 2", true)];
+  window.history.replaceState(null, "", "/?open=15-122.12.2027-02-04");
+  const post = vi.spyOn(api, "post").mockReset().mockResolvedValue({ data: {} });
+  show(opened);
+  fireEvent.click(await screen.findByRole("button", { name: "Report a problem" }));
+  fireEvent.change(screen.getByRole("textbox", { name: `What's wrong with this ${what}?` }), {
+    target: { value: "Wrong room" },
+  });
+  expect(screen.getByText(/^This goes to the CMU Cal team with your name/)).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Send" }));
+  await waitFor(() => expect(post).toHaveBeenCalled());
+  expect(post.mock.lastCall!.slice(0, 2)).toEqual([
+    "/feedback",
+    { message: "Wrong room", page: about },
+  ]);
+  window.history.replaceState(null, "", "/");
+});
+
 it("says what a class overlaps, and offers it as the section where there is none", async () => {
   followed = [{ ...course, terms: [term(sections, { needs: "lecture" })] }];
   sessions = [
@@ -416,6 +449,18 @@ it("has the final exam of the person", async () => {
   show({ size: "page" });
   await screen.findByRole("button", { name: "Following 15-122" });
   expect(examFact()).toHaveTextContent(/^Final examMon, May 3, 1 - 4 PMTEP 1403$/);
+});
+
+it("says when finals are until the exam is scheduled", async () => {
+  vi.mocked(fetchAcademicDates).mockResolvedValue(
+    ["2027-05-06", "2027-05-10"].map((day) => ({ day, name: "Final exams", note: null })),
+  );
+  page = { ...summary, exams_unknown: ["Spring_27"] };
+  show();
+  await title();
+  await waitFor(() =>
+    expect(examFact()).toHaveTextContent("Final examMay 6 - 10, not scheduled yet"),
+  );
 });
 
 it("has the final exams of all sections until one is chosen", async () => {

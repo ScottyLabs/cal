@@ -10,12 +10,16 @@ import { useAuth } from "~/context/AuthContext";
 import { useSessions } from "~/context/CalendarContext";
 import { useWhenFree } from "../hooks/useWhenFree";
 import { useNow } from "../hooks/useNow";
+import { useWalks } from "../hooks/useWalks";
 import { addDays, dayKey, fromKey } from "../utils/days";
+import { keyOf } from "../utils/session";
 import { askForCourses } from "../utils/setup";
+import { walkTo } from "../utils/walk";
 import "~/styles/focus.css";
 
-/** In minutes, before something starts. */
+/** In minutes, before something starts: when the walk is not known, and beside the walk. */
 const TIME_TO_GO = 10;
+const TO_SPARE = 3;
 
 /** The middle of its building, in percent of the width. */
 function standsAt({ key }: Stop) {
@@ -55,9 +59,12 @@ export default function FocusPage() {
   );
   const first = useMemo(() => stopsOn(sessions, tomorrow)[0], [sessions, tomorrow]);
   const isBusy = stops.some(({ start, end }) => start <= now && end > now);
-  const leaving = (isSignedIn ? stops : []).find(({ start }) => {
+  const walks = useWalks(isSignedIn);
+  const leaving = (isSignedIn ? stops : []).find(({ key, start }) => {
     const minutes = (start.getTime() - now.getTime()) / 60_000;
-    return minutes > 0 && minutes <= TIME_TO_GO;
+    const session = sessions.find((one) => keyOf(one) === key);
+    const walk = session && walkTo(session, sessions, walks);
+    return minutes > 0 && minutes <= (walk ? walk.minutes + TO_SPARE : TIME_TO_GO);
   });
 
   // Nobody is there to press "Try again".

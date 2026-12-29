@@ -289,8 +289,7 @@ def get_event_page(event_id: int):
             "managed_by": [host.name for host in hosts_of(event) if host.is_managed],
             "asked": _asked_host(db, event, can_edit),
             "tells": _count_told(db, event, shown) if can_edit else None,
-            # The others have it in their week here.
-            "google_url": None if user else google_url(shown),
+            "google_url": google_url(shown),
             # They run only the second host, and can stop to hold it.
             "is_cohost": runs
             and not runs_category(db, event.org_id, event.category_id),

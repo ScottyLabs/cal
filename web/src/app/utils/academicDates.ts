@@ -1,6 +1,6 @@
 import { addDays, dayKey, fromKey } from "./days";
 import { rangeOf } from "./plan";
-import type { Course } from "./types";
+import type { ClassSection, Course } from "./types";
 
 /** What the university says about a day. A break has one for each of its days. */
 export type AcademicDate = {
@@ -30,6 +30,23 @@ export function datesFor(courses: Course[], dates: AcademicDate[]) {
     const mini = MINI.exec(name)?.[1];
     return !mini || minis.has(mini);
   });
+}
+
+/** They are in the two weeks after the last class. */
+const FINALS_WITHIN = 14;
+
+/** "May 3 - 10": when the university has the final exams of these sections. */
+export function finalsOf(sections: Pick<ClassSection, "last_day">[], dates: AcademicDate[]) {
+  const last = sections
+    .map(({ last_day }) => last_day)
+    .sort()
+    .at(-1);
+  if (!last) return undefined;
+  const until = dayKey(addDays(fromKey(last), FINALS_WITHIN));
+  const days = dates.filter(
+    ({ day, name }) => /final exams$/i.test(name) && day >= last && day <= until,
+  );
+  return days[0] && rangeOf({ first_day: days[0].day, last_day: days.at(-1)!.day });
 }
 
 /** A date, or several in a row with one name. */

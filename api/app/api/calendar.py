@@ -1,6 +1,6 @@
 import re
 from collections import defaultdict
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 
 from flask import Blueprint, abort, g, jsonify, request
 from sqlalchemy import and_, func, or_, select
@@ -47,6 +47,8 @@ from app.utils.text import course_in
 calendar_bp = Blueprint("calendar_bp", __name__)
 
 MAX_CHANGES = 100
+# As long as someone studies.
+PAST = timedelta(days=5 * 365)
 
 _ONLINE = re.compile(r"(virtual|online|remote|zoom)\b", re.IGNORECASE)
 
@@ -112,6 +114,33 @@ def get_calendar():
     return jsonify(
         _sessions(db, dates, courses, going, is_away(campuses_of(terms)))
         + canceled_sessions(db, user.id, first, last)
+    )
+
+
+@calendar_bp.get("/calendar/past")
+def get_past():
+    """The events the student went to in the last years, the latest first, and of those with one name the last. Classes and office hours are not among them."""
+    db = g.db
+    now = datetime.now(timezone.utc)
+    going = load_going(db, me().id, set())
+    dates = dates_of(
+        db,
+        Event.id.in_(going.event_ids),
+        Event.kind == "event",
+        first=now - PAST,
+        last=now,
+    )
+    last = {
+        (date_.org_id, date_.title): date_
+        for date_ in dates
+        if date_.over_at <= now
+        and going.on(
+            date_.event_id, day_of(date_.start_datetime, date_.event.event_timezone)
+        )
+    }
+    found = sorted(last.values(), key=lambda date_: date_.start_datetime, reverse=True)
+    return jsonify(
+        [s for s in _sessions(db, found, going=going) if s["kind"] == "event"]
     )
 
 

@@ -17,7 +17,12 @@ import { useCalendar } from "~/context/CalendarContext";
 import { useSchedule } from "~/context/ScheduleContext";
 import { useOpen } from "../../hooks/useOpen";
 import { useData } from "../../data/useData";
-import { useCourseNames, useFindableEvents, useSearchIndex } from "../../data/useSearchable";
+import {
+  useCourseNames,
+  useFindableEvents,
+  usePastEvents,
+  useSearchIndex,
+} from "../../data/useSearchable";
 import { fromKey } from "../../utils/days";
 import { fetchPlans } from "../../utils/api/plans";
 import { leave } from "../../utils/leaving";
@@ -25,7 +30,8 @@ import HostMark, { CourseNumber } from "../host/HostMark";
 import OpenLink from "../OpenLink";
 import Icon from "../ui/Icon";
 import { LoadError } from "../ui/States";
-import { findOption, findOptions, type Option, ownOptions, pageOf, toLists } from "./options";
+import { dayOptions, findOptions, type Option, ownOptions, pageOf, toLists } from "./options";
+import { useAppOptions } from "./useAppOptions";
 
 export const LABEL = "Search courses, clubs and events";
 
@@ -51,23 +57,28 @@ export default function SearchPanel({ onClose }: { onClose: () => void }) {
   const courseNames = useCourseNames();
   const index = useSearchIndex();
   const { events } = useFindableEvents();
+  const past = usePastEvents(isSignedIn, events);
   const own = useMemo(() => ownOptions(courses, clubs, plans ?? []), [courses, clubs, plans]);
   const lists = useMemo(() => {
     if (!courseNames.data || !events || !index.data) return undefined;
     const { hosts } = index.data;
-    return toLists({ courses: courseNames.data, events, hosts, dates, plans: plans ?? [] });
-  }, [courseNames.data, events, index.data, dates, plans]);
-  const found = useMemo(
-    () =>
-      query && lists && [...(isSignedIn ? findOption(query) : []), ...findOptions(lists, query)],
-    [query, lists, isSignedIn],
+    return toLists({ courses: courseNames.data, events, past, hosts, dates, plans: plans ?? [] });
+  }, [courseNames.data, events, past, index.data, dates, plans]);
+  const ofApp = useAppOptions(query);
+  const days = dayOptions(query, isSignedIn);
+  const isKnown = ofApp.length + days.length > 0;
+  const results = useMemo(
+    () => query && lists && findOptions(lists, query, isKnown),
+    [query, lists, isKnown],
   );
+  const found = results && [...ofApp, ...days, ...results];
   const options = found || (query ? NOTHING : own);
   const failed = query !== "" && !lists && !!(courseNames.error || index.error);
   const optionId = (index: number) => `${id}-${index}`;
 
   const choose = (option: Option, wide: boolean) => {
     onClose();
+    if ("act" in option) return option.act();
     if ("day" in option && option.day) goTo(fromKey(option.day));
     if ("to" in option && !wide) show(option.to);
     else leave(() => router.push(pageOf(option)));
@@ -152,6 +163,27 @@ export default function SearchPanel({ onClose }: { onClose: () => void }) {
             };
             const end = <span className="ml-auto flex-shrink-0 text-muted">{note}</span>;
             if (!("to" in option)) {
+              const { icon = "clock" } = option;
+              const row = (
+                <>
+                  <Icon name={icon} className="mx-1 text-faint" />
+                  <span className="min-w-0 truncate font-medium">{title}</span>
+                  {end}
+                </>
+              );
+              if ("act" in option) {
+                return (
+                  <button
+                    key={title}
+                    type="button"
+                    {...line}
+                    className={`${line.className} w-full text-left`}
+                    onClick={() => choose(option, false)}
+                  >
+                    {row}
+                  </button>
+                );
+              }
               return (
                 <Link
                   key={`${option.path}/${title}`}
@@ -162,9 +194,7 @@ export default function SearchPanel({ onClose }: { onClose: () => void }) {
                     line.onClick(e);
                   }}
                 >
-                  <Icon name="clock" className="mx-1 text-faint" />
-                  <span className="min-w-0 truncate font-medium">{title}</span>
-                  {end}
+                  {row}
                 </Link>
               );
             }

@@ -1,5 +1,13 @@
 import { dayKey, minutesOn } from "../../utils/days";
-import { overAt, isFollowed, overlapOf, saidYes, type Session, startOf } from "../../utils/session";
+import {
+  isFollowed,
+  isSkipped,
+  overAt,
+  overlapOf,
+  saidYes,
+  type Session,
+  startOf,
+} from "../../utils/session";
 import { type Walk, type Walks, walkTo } from "../../utils/walk";
 import { type Free, freeOn } from "./free";
 import { allDayOn, during, foldHelp, isOpenHelp, type Item } from "./placement";
@@ -24,7 +32,10 @@ export function agendaOf(sessions: Session[], day: Date, { now, followed, walks 
   const passed = minutesOn(day, now);
   const isHere = (session: Session) =>
     saidYes(session) ||
-    ["event", "own"].includes(session.kind) ||
+    session.kind === "own" ||
+    // On another campus than their classes it is only on Events.
+    (session.kind === "event" && (!session.is_far || isFollowed(session, followed))) ||
+    isSkipped(session, sessions) ||
     (session.kind === "help" && isFollowed(session, followed));
   const there = during(sessions, day)
     .filter((session) => isHere(session) && (!isToday || overAt(session) > now))
@@ -67,10 +78,11 @@ export function agendaOf(sessions: Session[], day: Date, { now, followed, walks 
     allDay: allDayOn(sessions, day).filter(isHere),
     underWay: entries.filter(isUnderWay),
     coming: entries.filter((entry) => !isUnderWay(entry)),
-    /** What the person goes to next today, and in how many minutes. */
+    /** What the person goes to next today, and in how many minutes, and the walk there where it is known. */
     next: next && {
       session: next,
       minutes: Math.ceil((startOf(next).getTime() - now.getTime()) / 60_000),
+      walk: walkTo(next, sessions, walks),
     },
   };
 }
