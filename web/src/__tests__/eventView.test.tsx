@@ -210,8 +210,11 @@ describe("an event", () => {
     );
   });
 
-  it("says what it overlaps", async () => {
-    has(games, lecture);
+  it.each([
+    ["it is on", lecture.start, lecture.end],
+    ["it began the evening before", at(5, 20), at(6, 15)],
+  ])("says what it overlaps when %s", async (_, start, end) => {
+    has(games, { ...lecture, start, end });
     await openPanel();
     expect(await screen.findByText("Overlaps 15-122 Lec 1")).toBeInTheDocument();
   });
@@ -227,7 +230,9 @@ describe("an event", () => {
     [at(6, 16), at(6, 17), "You're free until 15-122 Lec 1 at 4 PM"],
     [at(6, 11), at(6, 12), "You're free. 15-122 Lec 1 ends at 12 PM."],
   ])("says what comes right before or after", async (start, end, text) => {
-    has(games, { ...lecture, start, end });
+    // Those of Google come after all others, also when they are earlier.
+    const later = { ...lecture, event_id: 2, start: at(6, 17), end: at(6, 18), section: "Lec 9" };
+    has(games, later, { ...lecture, start, end });
     await openPanel();
     expect(await screen.findByText(text)).toBeInTheDocument();
   });
@@ -1211,12 +1216,15 @@ describe("at the door", () => {
       expect(screen.queryByRole("button", { name: "Copy link" })).not.toBeInTheDocument();
       expect(screen.getByText("of 2 here").parentElement).toHaveTextContent("1of 2 here");
       click("Check in Guest 1");
-      expect(button("Guest 1, checked in at 12:30 PM")).toBeInTheDocument();
+      // Tapped twice, which does not check them out.
+      click("Guest 1, checked in at 12:30 PM");
       click("Guest 2, checked in at 12 PM");
-      expect(vi.mocked(saveHere).mock.calls).toEqual([
-        [5, "2027-02-06", 1, true],
-        [5, "2027-02-06", 2, false],
-      ]);
+      await waitFor(() =>
+        expect(vi.mocked(saveHere).mock.calls).toEqual([
+          [5, "2027-02-06", 1, true],
+          [5, "2027-02-06", 2, false],
+        ]),
+      );
     });
 
     it("finds one of many", async () => {

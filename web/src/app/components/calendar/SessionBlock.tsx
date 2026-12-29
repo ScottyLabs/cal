@@ -13,6 +13,7 @@ import { ClubLogo } from "../host/HostMark";
 import OpenLink from "../OpenLink";
 import { courseNumber, fullName, helpName, hoursOf, sectionsOf, shortHelp } from "./names";
 import { useSectionName } from "./useSectionName";
+import { useIsPointed } from "../../hooks/usePointed";
 
 type Props = {
   /** Sections at the same time are one, and so are office hours that overlap. */
@@ -30,7 +31,8 @@ function answerOf({ kind, canceled, going, waiting }: Session) {
 /** What a session is on the calendar, however it is drawn: its color, its state, and what it opens. */
 function useDrawn(sessions: Session[], name = fullName(sessions), day?: Date) {
   const { open } = useOpen();
-  const { selected, pointed, host } = useCalendar();
+  const { selected, host } = useCalendar();
+  const isPointed = useIsPointed(sessions);
   const colorOf = useHostColor();
   const session = sessions[0]!;
   const keys = sessions.map(keyOf);
@@ -56,7 +58,7 @@ function useDrawn(sessions: Session[], name = fullName(sessions), day?: Date) {
       to: isSeveralHelp
         ? ({ kind: "course", number: courseNumber(session) } as const)
         : openOf(session),
-      "data-pointed": keys.some((key) => pointed.includes(key)) ? "" : undefined,
+      "data-pointed": isPointed ? "" : undefined,
       "aria-current": isSelected ? ("true" as const) : undefined,
       "aria-label": [name, formatDay(day ?? start), hours, answer].filter(Boolean).join(", "),
       title: [name, hours].filter(Boolean).join(", "),

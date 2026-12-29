@@ -41,11 +41,12 @@ function Club({ org, size }: { org: OrgSummary; size: Size }) {
   const next = org.upcoming[0];
   useOpenHost(org_id, false);
 
-  // Phones have no calendar beside this.
+  // Only on opening: afterwards the calendar stays where the person puts it. Phones have none beside this.
   const isBeside = !isPage && !isMobile;
   useEffect(() => {
     if (next && isBeside) goTo(nextDay(next));
-  }, [next, isBeside, goTo]);
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- only on opening
+  }, [isBeside]);
 
   const follow = !(isPerson && yours) && <FollowButton orgId={org_id} name={name} primary />;
   const status = !isPerson && (

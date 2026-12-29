@@ -68,7 +68,7 @@ function hostOf(draft: Draft, event?: EventType): Host | undefined {
 const LINES = {
   when: ["when"],
   where: ["location"],
-  who: ["spots", "closes", "link"],
+  who: ["spots", "closes", "questions", "link"],
   repeats: ["repeat"],
   about: ["description"],
 } satisfies Record<string, (keyof ReturnType<typeof check>)[]>;
@@ -148,6 +148,21 @@ function DraftForm({ draft, first, event }: FormProps) {
     });
   };
 
+  const isGone = useRef(false);
+  useEffect(() => {
+    isGone.current = false;
+    return () => {
+      isGone.current = true;
+    };
+  }, []);
+  /** Goes to what was made of it, unless the person left meanwhile. */
+  const finish = (path: string) => {
+    if (isGone.current) return;
+    done();
+    // Back would lead to a form with nothing in it.
+    router.replace(path);
+  };
+
   const save = async (message: string, dates?: Dates) => {
     setIsAsking(false);
     setStatus("saving");
@@ -155,9 +170,7 @@ function DraftForm({ draft, first, event }: FormProps) {
       if (draft.find) {
         const { token } = await createPlan(toPlan(draft));
         void changed("me/plans");
-        done();
-        router.replace(planPath(token));
-        return;
+        return finish(planPath(token));
       }
       const saved = event
         ? await update(event, message, dates)
@@ -181,10 +194,8 @@ function DraftForm({ draft, first, event }: FormProps) {
           toast({ message: `${what} ${tooOften(error) ?? "Edit the event to try again."}` });
         });
       }
-      done();
       refresh();
-      // Back would lead to a form with nothing in it.
-      router.replace(
+      finish(
         pathOf({
           kind: "event",
           id,
@@ -241,7 +252,15 @@ function DraftForm({ draft, first, event }: FormProps) {
   return (
     <div className="h-full" style={{ paddingBottom: keyboard }}>
       <PanelBody footer={footer}>
-        <form id={formId} ref={form} noValidate className="pt-[3px]" onSubmit={submit}>
+        <form
+          id={formId}
+          ref={form}
+          noValidate
+          // What is typed now would not be saved.
+          inert={status === "saving"}
+          className="pt-[3px]"
+          onSubmit={submit}
+        >
           <DraftPoster
             draft={draft}
             poster={poster}

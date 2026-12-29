@@ -603,11 +603,14 @@ describe("a new event", () => {
 describe("leaving", () => {
   const opened = () => new URLSearchParams(window.location.search).get("open");
 
-  it("closes at once when nothing was written", async () => {
+  it("closes at once when nothing is written any more, and keeps none of it", async () => {
     await open("Host");
+    type("Event name", "Surprise party");
+    type("Event name", "");
     click("Close");
     await waitFor(() => expect(opened()).toBeNull());
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    await waitFor(() => expect(sessionStorage).toHaveLength(0));
   });
 
   it.each([
@@ -901,8 +904,17 @@ describe("who can come", () => {
       "true",
     );
     click("Several answers");
-    // One without a text is not saved.
+    // An empty one is not saved, but one with choices needs a text.
     click("Add a question");
+    const choices = screen.getAllByLabelText("Add a choice");
+    fireEvent.change(choices[1]!, { target: { value: "S" } });
+    fireEvent.blur(choices[1]!);
+    click("Publish");
+    expect(field("Question 2")).toHaveAccessibleDescription(
+      "Enter a question, or remove its choices.",
+    );
+    expect(createEvent).not.toHaveBeenCalled();
+    click("Remove S");
     expect(who()).toHaveTextContent(/^Sign-up required, 1 question$/);
     click("Publish");
     await waitFor(() => expect(createEvent).toHaveBeenCalled());

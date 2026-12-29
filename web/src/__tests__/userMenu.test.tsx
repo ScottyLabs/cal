@@ -88,7 +88,7 @@ it("keeps the message after a failure, then says that it is sent and closes", as
   post.mockResolvedValueOnce({ data: {} });
   fireEvent.click(send);
   expect(await screen.findByText("Feedback sent")).toBeInTheDocument();
-  expect(post).toHaveBeenLastCalledWith("/feedback", { message: "Room is wrong", page: "/" });
+  expect(post.mock.lastCall![1]).toEqual({ message: "Room is wrong", page: "/" });
   await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
 });
 
@@ -110,7 +110,10 @@ describe("which emails I get", () => {
   });
 
   it("is saved at once", async () => {
-    patch.mockResolvedValue({ data: { ...mine, reminders: true } });
+    patch.mockImplementation(() => {
+      get.mockResolvedValue({ data: { ...mine, reminders: true } });
+      return Promise.resolve({ data: {} });
+    });
     openMenu(true);
     fireEvent.click(await screen.findByRole("menuitem", { name: "Email" }));
     expect(await reminders()).toHaveAttribute("aria-checked", "false");

@@ -8,7 +8,7 @@ import Leave from "@components/focus/Leave";
 import { campusOn, type Stop, stopsOn, tonightOf } from "@components/focus/stops";
 import { useAuth } from "~/context/AuthContext";
 import { useSessions } from "~/context/CalendarContext";
-import { useKnowsWhenFree } from "../hooks/useKnowsWhenFree";
+import { useWhenFree } from "../hooks/useWhenFree";
 import { useNow } from "../hooks/useNow";
 import { addDays, dayKey, fromKey } from "../utils/days";
 import { askForCourses } from "../utils/setup";
@@ -39,7 +39,7 @@ export default function FocusPage() {
   const now = useNow();
   const router = useRouter();
   const shape = useShape();
-  const knowsWhenFree = useKnowsWhenFree();
+  const whenFree = useWhenFree();
 
   const today = dayKey(now);
   const tomorrow = dayKey(addDays(fromKey(today), 1));
@@ -72,7 +72,9 @@ export default function FocusPage() {
   // Without an answer the day only looks free.
   else if (sessions.length === 0 && (loading || failed))
     title = failed ? "Couldn't load your day" : "";
-  else if (!knowsWhenFree) {
+  else if (whenFree === "loading") title = "";
+  else if (whenFree === "failed") ask = "Couldn't load your Google events";
+  else if (whenFree === "nothing") {
     ask = (
       <button
         type="button"

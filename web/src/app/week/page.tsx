@@ -13,7 +13,7 @@ import { useAuth } from "~/context/AuthContext";
 import { useCalendar, useSessions } from "~/context/CalendarContext";
 import { useToast } from "~/context/ToastContext";
 import { useHostColor } from "../hooks/useHostColor";
-import { useKnowsWhenFree } from "../hooks/useKnowsWhenFree";
+import { useWhenFree } from "../hooks/useWhenFree";
 import { useRemembered } from "../hooks/useRemembered";
 import { formatLongDay } from "../utils/calendarUtils";
 import { campusNow } from "../utils/clock";
@@ -69,7 +69,7 @@ export default function WeekPage() {
   const { user } = useAuth();
   const toast = useToast();
   const router = useRouter();
-  const knowsWhenFree = useKnowsWhenFree();
+  const whenFree = useWhenFree();
   const canvas = useRef<HTMLCanvasElement>(null);
   const [paper, setPaper] = useRemembered("week.paper", 0);
   const [detail, setDetail] = useRemembered<Detail>("week.detail", "all");
@@ -129,7 +129,7 @@ export default function WeekPage() {
     nothing = (
       <Empty
         action={
-          !knowsWhenFree && (
+          whenFree === "nothing" && (
             <Button
               onClick={() => {
                 askForCourses("/");

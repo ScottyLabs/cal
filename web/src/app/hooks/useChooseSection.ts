@@ -1,56 +1,64 @@
-import { useRef, useState } from "react";
 import { useAuth } from "~/context/AuthContext";
-import { useSchedule } from "~/context/ScheduleContext";
+import { FROM_SCHEDULE, inSchedule, SCHEDULE, useSchedule } from "~/context/ScheduleContext";
 import { useToast } from "~/context/ToastContext";
+import { propose } from "../data/store";
 import { chooseSection } from "../utils/api/schedules";
-import { isLecture } from "../utils/sections";
+import { withSection } from "../utils/sections";
+import type { Course, OpenCourse } from "../utils/types";
 
-type Pick = { semester: string; section: string | null };
+/** Nothing is taken in the other semesters of a course that is added by choosing a section. */
+const added = ({ org_id, name, terms }: OpenCourse): Course => ({
+  org_id,
+  name,
+  terms: terms.map((term) => ({ ...term, chosen: [], needs: null, missing: [] })),
+  isNew: true,
+});
 
 /** Chooses the sections of a course, each for its whole semester. A section of null means the course is not taken then. */
-export function useChooseSection(orgId: number) {
-  const { courses, currentScheduleId, loading, failed, reloadSchedule } = useSchedule();
+export function useChooseSection(course: OpenCourse) {
+  const { courses, currentScheduleId, loading, failed } = useSchedule();
   const { isSignedIn, signIn } = useAuth();
   const toast = useToast();
-  const [unsaved, setUnsaved] = useState<Pick[]>([]);
-  // One after the other: a lecture and a recitation are often chosen within a second.
-  const saving = useRef(Promise.resolve());
+  const { org_id: id } = course;
 
-  const choose = (semester: string, section: string | null) => {
+  const choose = async (semester: string, section: string | null) => {
     if (!isSignedIn) return signIn();
     if (loading || failed || !currentScheduleId) return;
-    const pick = { semester, section };
-    setUnsaved((prev) => [...prev, pick]);
-    saving.current = saving.current.then(async () => {
-      try {
-        await chooseSection(currentScheduleId, orgId, semester, section);
-        await reloadSchedule();
-      } catch (error) {
-        console.error("Failed to save the section", error);
-        toast({
-          message: "Couldn't save your section",
-          action: { label: "Try again", onClick: () => choose(semester, section) },
-        });
-      }
-      setUnsaved((prev) => prev.filter((other) => other !== pick));
-    });
+    const pick = (one: Course) =>
+      one.org_id === id
+        ? {
+            ...one,
+            terms: one.terms.map((term) =>
+              term.semester === semester ? withSection(term, section) : term,
+            ),
+          }
+        : one;
+    try {
+      await propose(
+        SCHEDULE,
+        inSchedule(currentScheduleId, (now) => {
+          const isThere = now.courses.some(({ org_id }) => org_id === id);
+          return {
+            ...now,
+            courses: (isThere ? now.courses : [...now.courses, added(course)]).map(pick),
+          };
+        }),
+        () => chooseSection(currentScheduleId, id, semester, section),
+        FROM_SCHEDULE,
+      );
+    } catch (error) {
+      console.error("Failed to save the section", error);
+      toast({
+        message: "Couldn't save your section",
+        action: { label: "Try again", onClick: () => void choose(semester, section) },
+      });
+    }
   };
 
-  /** The sections chosen in a semester, with what is still being saved. */
-  const chosenIn = (semester: string) => {
-    const saved = courses
-      .find((course) => course.org_id === orgId)
-      ?.terms.find((term) => term.semester === semester)?.chosen;
-    return unsaved
-      .filter((pick) => pick.semester === semester)
-      .reduce<string[]>(
-        (chosen, { section }) =>
-          section === null
-            ? []
-            : [...chosen.filter((name) => isLecture(name) !== isLecture(section)), section],
-        saved ?? [],
-      );
-  };
+  /** The sections chosen in a semester. */
+  const chosenIn = (semester: string) =>
+    courses.find(({ org_id }) => org_id === id)?.terms.find((term) => term.semester === semester)
+      ?.chosen ?? [];
 
   return { choose, chosenIn };
 }

@@ -10,10 +10,9 @@ import {
   useRef,
   useState,
 } from "react";
-import Modal from "~/app/components/Modal";
-import Button from "~/app/components/ui/Button";
 import { useFreeTimes } from "~/app/hooks/useFreeTimes";
 import { useOpen } from "~/app/hooks/useOpen";
+import { useUnsavedGuard } from "~/app/hooks/useUnsavedGuard";
 import type { EventType } from "~/app/types/EventType";
 import { fetchEvent } from "~/app/utils/api/events";
 import { getMyCategories } from "~/app/utils/api/users";
@@ -30,7 +29,7 @@ import {
 } from "~/app/utils/draft";
 import { newWhen } from "~/app/utils/plan";
 import { inTab } from "~/app/utils/kept";
-import { askBefore, leave } from "~/app/utils/leaving";
+import { leave } from "~/app/utils/leaving";
 import { fromParam } from "~/app/utils/open";
 import type { PosterEvent } from "~/app/utils/poster";
 import type { CategoryOrg } from "~/app/utils/types";
@@ -83,6 +82,8 @@ function readKept(key: string): Writing | undefined {
   return { ...kept, draft: whole(kept.draft), first: whole(kept.first) };
 }
 
+const isChanged = ({ draft, first, event }: Writing) => hasChanges(draft, first, !event);
+
 let last = 0;
 const asNew = (draft: Draft): Writing => ({ draft, first: draft, number: ++last });
 /** Something with friends, more than of a club. */
@@ -93,13 +94,12 @@ export function DraftProvider({ children }: { children: ReactNode }) {
   const { open, show } = useOpen();
   const toast = useToast();
   const [writing, setWriting] = useState<Writing>();
-  const [asking, setAsking] = useState<{ go: () => void }>();
   const isOpen = open?.kind === "draft";
   const isFinding = isOpen && !!open.find;
   const { user, dbUser } = useAuth();
   const kept = `event:${user?.sub ?? ""}`;
   const isAdmin = !!dbUser?.is_site_admin;
-  const isUnsaved = !!writing && hasChanges(writing.draft, writing.first, !writing.event);
+  const isUnsaved = !!writing && isChanged(writing);
   const unsaved = useRef(false);
   unsaved.current = isUnsaved;
 
@@ -189,66 +189,34 @@ export function DraftProvider({ children }: { children: ReactNode }) {
   const done = useCallback(() => {
     unsaved.current = false;
     setWriting(undefined);
-    inTab.remove(kept);
-  }, [kept]);
+  }, []);
 
-  // The session can end while someone writes. After signing in again, and after a reload, it is still there.
+  // The session can end while someone writes. After signing in again, and after a reload, it is still there, until it is closed.
+  const wasWriting = useRef(false);
   useEffect(() => {
-    if (isUnsaved) inTab.set(kept, JSON.stringify(writing));
-  }, [kept, isUnsaved, writing]);
+    if (writing) inTab.set(kept, JSON.stringify(writing));
+    else if (wasWriting.current) inTab.remove(kept);
+    wasWriting.current = !!writing;
+  }, [kept, writing]);
 
   // Opened by its address, there is nothing yet. After it was left, there is nothing any more.
   useEffect(() => {
     const begin = () => (isFinding ? newPlan() : asNew(newDraft()));
     if (isOpen) {
       setWriting((prev) => {
-        if (isFinding && prev && !prev.draft.find && !unsaved.current) return begin();
-        return prev ?? readKept(kept) ?? begin();
+        const there = prev ?? readKept(kept);
+        if (!there || (isFinding && !there.draft.find && !isChanged(there))) return begin();
+        return there;
       });
     } else if (!unsaved.current) setWriting(undefined);
   }, [isOpen, isFinding, kept]);
 
-  useEffect(() => {
-    if (!isUnsaved) return;
-    const ask = (go: () => void) => setAsking({ go });
-    const stopAsking = askBefore(ask);
-
-    // Links to other pages do not go through `leave`.
-    const onClick = (e: MouseEvent) => {
-      const link = (e.target as Element).closest<HTMLAnchorElement>("a[href]");
-      const isElsewhere =
-        !link || link.target || link.origin !== window.location.origin || e.metaKey || e.ctrlKey;
-      if (isElsewhere || e.shiftKey || e.button !== 0) return;
-      e.preventDefault();
-      e.stopPropagation();
-      ask(() => link.click());
-    };
-    // The browser has gone back already, so return before asking.
-    const onBack = () => {
-      if (fromParam(new URLSearchParams(window.location.search).get("open"))?.kind === "draft")
-        return;
-      window.history.forward();
-      ask(() => window.history.back());
-    };
-    const onUnload = (e: BeforeUnloadEvent) => e.preventDefault();
-    document.addEventListener("click", onClick, true);
-    window.addEventListener("popstate", onBack);
-    window.addEventListener("beforeunload", onUnload);
-    return () => {
-      stopAsking();
-      document.removeEventListener("click", onClick, true);
-      window.removeEventListener("popstate", onBack);
-      window.removeEventListener("beforeunload", onUnload);
-    };
-  }, [isUnsaved]);
-
-  const discard = () => {
-    const { go } = asking!;
-    setAsking(undefined);
-    done();
-    // Once nothing listens any more.
-    setTimeout(go);
-  };
+  const guard = useUnsavedGuard(isUnsaved, {
+    title: writing?.event ? "Discard changes?" : "Discard event?",
+    isHere: () =>
+      fromParam(new URLSearchParams(window.location.search).get("open"))?.kind === "draft",
+    onDiscard: done,
+  });
 
   const block = useMemo(
     () => (isOpen && writing && isTimed(writing.draft) ? blockOf(writing.draft) : undefined),
@@ -274,23 +242,7 @@ export function DraftProvider({ children }: { children: ReactNode }) {
   return (
     <DraftContext.Provider value={value}>
       {children}
-      <Modal
-        show={!!asking}
-        onClose={() => setAsking(undefined)}
-        title={writing?.event ? "Discard changes?" : "Discard event?"}
-        footer={
-          <>
-            <Button autoFocus onClick={() => setAsking(undefined)}>
-              Keep editing
-            </Button>
-            <Button variant="danger" onClick={discard}>
-              Discard
-            </Button>
-          </>
-        }
-      >
-        <p className="text-muted">Your changes won't be saved.</p>
-      </Modal>
+      {guard}
     </DraftContext.Provider>
   );
 }

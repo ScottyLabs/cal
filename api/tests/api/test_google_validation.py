@@ -1,4 +1,4 @@
-"""Bad requests to the Google routes are 4xx and never reach Google."""
+"""What the web app asks of the events in Google."""
 
 import pytest
 
@@ -27,3 +27,31 @@ def test_bulk_without_calendar_ids_is_400(client, connected, google, bearer):
     assert resp.status_code == 400
     assert resp.get_json() == {"error": "calendarIds must be a list"}
     assert google.requests == []
+
+
+def test_what_takes_no_time_is_told_apart(client, connected, google, bearer):
+    def event(id_: str, **more) -> dict:
+        return {
+            "id": id_,
+            "start": {"dateTime": "2027-01-25T15:00:00Z"},
+            "end": {"dateTime": "2027-01-25T16:00:00Z"},
+            **more,
+        }
+
+    said = {"email": "alice@andrew.cmu.edu", "self": True}
+    events = [
+        event("lunch", attendees=[{**said, "responseStatus": "accepted"}]),
+        event("declined", attendees=[{**said, "responseStatus": "declined"}]),
+        event("free", transparency="transparent"),
+    ]
+    google.calendars["calendar"] = {each["id"]: each for each in events}
+    resp = client.post(
+        BULK, json={"calendarIds": ["calendar", "gone"]}, headers=bearer(**ALICE)
+    )
+
+    found = resp.get_json()
+    assert [(each["id"], each["busy"]) for each in found["events"]] == [
+        ("lunch", True),
+        ("free", False),
+    ]
+    assert found["failed"] == ["gone"]

@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { countAnswers, fileName, toCsv } from "../app/components/event/guests";
+import { countAnswers, fileName, toCsv, toLines } from "../app/components/event/guests";
 import type { Session } from "../app/utils/session";
 import type { Guest } from "../app/utils/types";
 
@@ -22,6 +22,9 @@ test("a name cannot run as a formula or break out of its cell", () => {
     `"'=HYPERLINK(""https://x.test"")","eve@andrew.cmu.edu"`,
     '"O\'Neil, Sam","sam@andrew.cmu.edu"',
   ]);
+  expect(toLines(guests)).toBe(
+    `'=HYPERLINK("https://x.test")\teve@andrew.cmu.edu\nO'Neil, Sam\tsam@andrew.cmu.edu`,
+  );
 });
 
 test("who waits and who came are in columns of their own, once there is someone", () => {

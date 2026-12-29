@@ -24,7 +24,7 @@ export function agendaOf(sessions: Session[], day: Date, { now, followed, walks 
   const passed = minutesOn(day, now);
   const isHere = (session: Session) =>
     saidYes(session) ||
-    session.kind === "event" ||
+    ["event", "own"].includes(session.kind) ||
     (session.kind === "help" && isFollowed(session, followed));
   const there = during(sessions, day).filter(
     (session) => isHere(session) && (!isToday || endOf(session) > now),
@@ -45,7 +45,7 @@ export function agendaOf(sessions: Session[], day: Date, { now, followed, walks 
         sessions: [session],
         start: Math.max(0, minutesOn(day, startOf(session))),
         end: minutesOn(day, endOf(session)),
-        overlap: overlapOf(session, sessions),
+        overlap: session.kind === "own" ? undefined : overlapOf(session, sessions),
         far: farOf(session),
       })),
     ...foldHelp(there.filter(isOpenHelp), day).map((item): Entry => ({ kind: "session", ...item })),

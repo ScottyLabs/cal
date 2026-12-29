@@ -1,4 +1,4 @@
-import { api, apiGet, apiPost, apiPatch, apiDelete, putJpeg } from "./api";
+import { api, apiGet, apiPost, apiPatch, apiDelete, LONG, putJpeg } from "./api";
 import type { CanceledPage, ChangeOfDates } from "../types";
 import {
   EventPayloadType,
@@ -70,7 +70,8 @@ export const createEvent = (payload: EventPayloadType) =>
 
 /** What the flyer of an event says. The picture is not kept. */
 export const scanFlyer = async (jpeg: Blob) =>
-  (await api.post<Flyer>("/flyers", jpeg, { headers: { "Content-Type": "image/jpeg" } })).data;
+  (await api.post<Flyer>("/flyers", jpeg, { ...LONG, headers: { "Content-Type": "image/jpeg" } }))
+    .data;
 
 /** Only what is in it changes. From one date on, that makes another event, which is the one in the answer. */
 export const updateEvent = (eventId: number, changes: Partial<EventPayloadType> & ChangeOfDates) =>

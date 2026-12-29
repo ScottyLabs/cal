@@ -1,3 +1,5 @@
+import { withoutAccents } from "./helpers";
+
 export type OrgOption = {
   id: number;
   name: string;
@@ -11,7 +13,7 @@ const RESULTS = 8;
 
 // "15-122", "15 122" and "15122" are the same course.
 const toKey = (text: string) =>
-  text
+  withoutAccents(text)
     .toLowerCase()
     .replaceAll(/\b(\d\d)[- ](?=\d)/g, "$1")
     .replaceAll(/[^a-z0-9 ]/g, "");

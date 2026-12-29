@@ -1,6 +1,5 @@
-import { useCalendar } from "~/context/CalendarContext";
 import { useSchedule } from "~/context/ScheduleContext";
-import { useKnowsWhenFree } from "../../hooks/useKnowsWhenFree";
+import { useWhenFree } from "../../hooks/useWhenFree";
 import { campusNow } from "../../utils/clock";
 import type { EventPage } from "../../utils/types";
 import { hasPage } from "../../utils/event";
@@ -14,6 +13,7 @@ import Coming from "./Coming";
 import { fitOf } from "./fit";
 import { quietLink } from "../ui/links";
 import { movedFrom, timesOf } from "./times";
+import { point } from "../../hooks/usePointed";
 
 /** "Moved from 5 PM", and what the host said about that. */
 function Moved({ text, message }: { text: string; message?: string | null }) {
@@ -49,20 +49,19 @@ type Props = {
 /** When and where, how many go, and what else the person has then. */
 export default function Facts(props: Props) {
   const { session, sessions, isWeekLoading, page, isHosting, isPage } = props;
-  const { point } = useCalendar();
   const [day, hours] = timesOf(session);
   const withTime = !isPage || !!session.picture;
   const moved = movedFrom(session);
   const isWeekly = session.repeats === "weekly";
   const isOver = endOf(session) < campusNow();
   const place = whereOf(session);
-  const knowsWhenFree = useKnowsWhenFree();
+  const whenFree = useWhenFree();
   const { loading: isStarting } = useSchedule();
-  const fit = isOver || !sessions ? undefined : fitOf(session, sessions, knowsWhenFree);
+  const fit = isOver || !sessions ? undefined : fitOf(session, sessions, whenFree === "known");
   // Its line is there from the beginning, so that the buttons below do not move.
   const isFitLoading =
-    isWeekLoading &&
-    (isStarting || knowsWhenFree) &&
+    !fit &&
+    (whenFree === "loading" || (isWeekLoading && (isStarting || whenFree === "known"))) &&
     !isOver &&
     !saidYes(session) &&
     hasHours(session);

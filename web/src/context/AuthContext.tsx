@@ -2,12 +2,20 @@
 
 // Signed-in state for client components. The server layout reads the encrypted session cookie and passes the profile in, so signed-in state is known on the first render. `dbUser` is the API's own users row (GET /me), which the
 // API creates or links on the first authenticated call.
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 
 import { forgetAll } from "~/app/data/store";
 import { apiGet } from "~/app/utils/api/api";
 import { leaveGoogle } from "~/app/utils/api/googleCalendar";
-import { clearAccessToken, onSignedOut, setHasSession } from "~/app/utils/api/token";
+import { clearAccessToken, onSignedOut, setPerson } from "~/app/utils/api/token";
 
 export interface AuthProfile {
   sub: string;
@@ -44,6 +52,12 @@ export function signInUrl(returnTo = "/"): string {
   return `/api/auth/login?returnTo=${encodeURIComponent(returnTo)}`;
 }
 
+/** Whoever uses this browser next has no business in their Google Calendar. */
+const forgetGoogle = () =>
+  leaveGoogle().catch((error: unknown) =>
+    console.error("Failed to forget the access to Google", error),
+  );
+
 export function AuthProvider({
   initialUser,
   children,
@@ -54,21 +68,33 @@ export function AuthProvider({
   const [user, setUser] = useState<AuthProfile | null>(initialUser);
   const [dbUser, setDbUser] = useState<DbUser | null>(null);
 
+  /** They hear of it when the person signs out here. */
+  const otherTabs = useRef<BroadcastChannel>(undefined);
+
   // Before any child effect can call the API.
-  setHasSession(user !== null);
+  setPerson(user?.sub ?? null);
 
   useEffect(() => {
-    onSignedOut(() => {
-      // The Keycloak session ended; re-render the server layout signed out.
+    // The Keycloak session ended, or is that of someone else; render the server layout again.
+    const leave = () => {
       setUser(null);
       setDbUser(null);
       forgetAll();
-      // Whoever uses this browser next has no business in their Google Calendar.
-      void leaveGoogle()
-        .catch((error: unknown) => console.error("Failed to forget the access to Google", error))
-        // Once the page has let go of what it would ask about.
-        .finally(() => window.location.reload());
+    };
+    // Once the page has let go of what it would ask about.
+    const reload = () => setTimeout(() => window.location.reload());
+    onSignedOut((isOther) => {
+      leave();
+      if (isOther) reload();
+      else void forgetGoogle().then(reload);
     });
+    const tabs = new BroadcastChannel("signedOut");
+    tabs.addEventListener("message", () => {
+      leave();
+      reload();
+    });
+    otherTabs.current = tabs;
+    return () => tabs.close();
   }, []);
 
   useEffect(() => {
@@ -90,12 +116,11 @@ export function AuthProvider({
   }, []);
 
   const signOut = useCallback(async () => {
-    // Whoever uses this browser next has no business in their Google Calendar.
-    await leaveGoogle().catch((error: unknown) =>
-      console.error("Failed to forget the access to Google", error),
-    );
+    await forgetGoogle();
     try {
       await fetch("/api/auth/logout", { method: "POST", credentials: "same-origin" });
+      // oxlint-disable-next-line unicorn/require-post-message-target-origin -- a channel has none
+      otherTabs.current?.postMessage("");
     } finally {
       clearAccessToken();
       window.location.assign("/");

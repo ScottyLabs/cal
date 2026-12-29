@@ -8,15 +8,20 @@ import { memory } from "../app/hooks/useRemembered";
 import { fetchAcademicDates } from "../app/utils/api/academicDates";
 import { fetchWalks } from "../app/utils/api/places";
 import { fetchSessions, saveGoing } from "../app/utils/api/calendar";
+import {
+  checkGoogleAuthStatus,
+  fetchGoogleEvents,
+  listGoogleCalendars,
+} from "../app/utils/api/googleCalendar";
 import { getSchedule } from "../app/utils/api/schedules";
 import { dayKey } from "../app/utils/days";
 import type { Session } from "../app/utils/session";
-import { useOpenHost } from "../context/CalendarContext";
-import { useGcalEvents } from "../context/GCalEventsContext";
+import { useCalendar, useOpenHost } from "../context/CalendarContext";
 import Providers from "../app/components/frame/Providers";
 
 vi.mock("../app/utils/api/calendar");
 vi.mock("../app/utils/api/schedules");
+vi.mock("../app/utils/api/googleCalendar");
 
 const PITTSBURGH = "Pittsburgh, Pennsylvania";
 const COURSE = "15-122 Principles of Imperative Computation";
@@ -141,6 +146,7 @@ beforeEach(() => {
   });
   answer(...SESSIONS);
   vi.mocked(fetchAcademicDates).mockResolvedValue([]);
+  vi.mocked(checkGoogleAuthStatus).mockResolvedValue({ authorized: false, expired: false });
   // Fetched once for all tests.
   vi.mocked(fetchWalks).mockResolvedValue({ DH: { TEP: 900 } });
   vi.mocked(saveGoing).mockResolvedValue({} as never);
@@ -302,22 +308,28 @@ it("has the days of an event without hours above them, and its own Google events
       end: at(0, 5).toISOString(),
     }),
   );
-  function Google() {
-    const { setGcalEvents } = useGcalEvents();
-    const dentist = session(-1, at(15), { kind: "own", host_id: 0, title: "Dentist", going: true });
-    return <button onClick={() => setGcalEvents([dentist])}>Google</button>;
-  }
-  window.innerWidth = 1440;
-  render(
-    <Providers>
-      <Page />
-      <Google />
-    </Providers>,
-  );
+  const own = (id: string, hour: number, busy: boolean) => ({
+    id,
+    title: id,
+    start: at(hour).toISOString(),
+    end: at(hour + 1).toISOString(),
+    busy,
+    calendarId: "me",
+  });
+  vi.mocked(checkGoogleAuthStatus).mockResolvedValue({ authorized: true, expired: false });
+  vi.mocked(listGoogleCalendars).mockResolvedValue([{ id: "me", primary: true } as never]);
+  vi.mocked(fetchGoogleEvents).mockResolvedValue({
+    events: [own("Dentist", 15, true), own("Maybe a run", 18, false)],
+    failed: [],
+  });
+  show();
   expect(await week().findAllByRole("link", { name: /^Carnival/ })).toHaveLength(2);
-  fireEvent.click(screen.getByRole("button", { name: "Google" }));
-  fireEvent.click(await block(/^Dentist, Tue, Feb 2, 3 - 4 PM$/));
-  expect(window.location.search).toBe("?open=own-1");
+  const dentist = await block(/^Dentist, Tue, Feb 2, 3 - 4 PM$/);
+  // Only what they are busy with takes their time.
+  expect(await block(/^Maybe a run/)).toHaveClass("is-open");
+  expect(await block(/^Free 4 - 11 PM/)).toBeInTheDocument();
+  fireEvent.click(dentist);
+  expect(window.location.search).toMatch(/^\?open=own-\d+$/);
 });
 
 it("goes from an empty week to the first day of classes", async () => {
@@ -346,6 +358,9 @@ it("goes from an empty week to the first day of classes", async () => {
   press("Classes start Mon, Mar 8");
   expect(week().getByRole("heading")).toHaveTextContent("March 2027");
   expect(week().getByRole("button", { name: "Mon, Mar 8" })).toBeInTheDocument();
+  // On its Sunday there is no 2 AM, but on the other days.
+  press("Next week");
+  expect(week().getByText("2 AM")).toBeInTheDocument();
 });
 
 it("does not say that nothing is on when it is only not mine", async () => {
@@ -398,14 +413,31 @@ it("begins on the day in its address", async () => {
 
 it("keeps what is there without a connection, and loads it again once there is one", async () => {
   vi.spyOn(console, "error").mockImplementation(() => undefined);
-  show();
-  const go = await panel().findByRole("button", { name: /^Go to Board Games/ });
+  // Of a series that the person goes to, but not on Thursday.
+  const [tuesday, thursday] = [session(6, at(18)), session(6, at(18, 4))];
+  answer({ ...tuesday, going: true, every: true }, { ...thursday, every: true });
+  function Every() {
+    const { go } = useCalendar();
+    return (
+      <button onClick={() => void go({ session: tuesday, going: true, every: true })}>Every</button>
+    );
+  }
+  window.innerWidth = 1440;
+  render(
+    <Providers>
+      <Page />
+      <Every />
+    </Providers>,
+  );
+  await block(/^Board Games, Tue.*going$/);
   vi.mocked(fetchSessions).mockRejectedValue(new Error("offline"));
   vi.mocked(saveGoing).mockRejectedValue(new Error("offline"));
-  fireEvent.click(go);
+  fireEvent.click(screen.getByRole("button", { name: "Every" }));
+  expect(await block(/^Board Games, Thu.*going$/)).toBeInTheDocument();
   expect(await screen.findByText("Couldn't save your change")).toBeInTheDocument();
-  // It is not shown as gone to, because it is not saved.
-  expect(await panel().findByRole("button", { name: /^Go to Board Games/ })).toBeInTheDocument();
+  // Each date is as it was, because nothing is saved.
+  expect(await block(/^Board Games, Thu, Feb 4, 6 - 7 PM$/)).toBeInTheDocument();
+  expect(await block(/^Board Games, Tue.*going$/)).toBeInTheDocument();
   expect(week().queryByText("Couldn't load your calendar.")).not.toBeInTheDocument();
 
   const calls = vi.mocked(fetchSessions).mock.calls.length;

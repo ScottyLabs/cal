@@ -6,10 +6,9 @@ import { useCalendar } from "~/context/CalendarContext";
 import { useDraft } from "~/context/DraftContext";
 import { useIsMobile } from "../../hooks/useIsMobile";
 import { campusNow } from "../../utils/clock";
-import { fromKey } from "../../utils/days";
 import { linkIdOf, openOf, pathOf, toParam } from "../../utils/open";
 import { shortName } from "../../utils/api/organizations";
-import { endOf, titleOf } from "../../utils/session";
+import { endOf, startOf, titleOf } from "../../utils/session";
 import FeedbackModal from "../FeedbackModal";
 import { buttonClass } from "../ui/Button";
 import Icon from "../ui/Icon";
@@ -51,7 +50,7 @@ export default function EventMenu({ event, size, isCopyMain, withEdit }: Props) 
 
   const showOnCalendar = () => {
     // On a phone it would cover the calendar, which then shows its day.
-    if (isMobile) goTo(fromKey(session.day));
+    if (isMobile) goTo(startOf(session));
     router.push(isMobile ? "/" : `/?open=${toParam(openOf(session))}`);
   };
 

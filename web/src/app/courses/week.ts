@@ -1,7 +1,7 @@
 import dayjs from "dayjs";
 import timezone from "dayjs/plugin/timezone";
 import utc from "dayjs/plugin/utc";
-import { askFor } from "../utils/sections";
+import { DAY_CODES } from "../utils/days";
 import type { ClassSection, Course, ListedCourse } from "../utils/types";
 
 dayjs.extend(utc);
@@ -11,7 +11,6 @@ dayjs.extend(timezone);
 export type Meeting = { days: number[]; start: number; end: number; chosen: boolean };
 
 const HOME = "Pittsburgh, Pennsylvania";
-const DAY_CODES = ["SU", "MO", "TU", "WE", "TH", "FR", "SA"];
 
 /** A week has one clock, so it is that of one campus: Pittsburgh when the course is there. */
 const mainCampus = (campuses: string[]) => (campuses.includes(HOME) ? HOME : campuses[0]);
@@ -50,22 +49,6 @@ export function weekOfFollowed(course: Course): Meeting[] {
         chosen: chosen.includes(section.name),
       })),
     );
-}
-
-/** "Lecture 2, Recitation B", or what is left to choose. */
-export function sectionsText(course: Course) {
-  const term = termOf(course);
-  if (!term) return "Not offered this semester";
-  if (term.needs) return askFor(term);
-  if (term.chosen.length === 0) return "Classes hidden";
-  const hasLectures = term.sections.some(({ is_lecture }) => is_lecture);
-  return term.chosen
-    .map((name) =>
-      /^Lec\b/.test(name)
-        ? name.replace("Lec", "Lecture")
-        : `${hasLectures ? "Recitation" : "Section"} ${name}`,
-    )
-    .join(", ");
 }
 
 const count = (n: number, word: string) => (n > 0 ? [`${n} ${word}${n > 1 ? "s" : ""}`] : []);

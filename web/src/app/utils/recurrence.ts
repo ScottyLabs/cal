@@ -1,6 +1,7 @@
 import dayjs, { type Dayjs } from "dayjs";
 import utc from "dayjs/plugin/utc";
 import timezone from "dayjs/plugin/timezone";
+import { DAY_CODES, DAYS } from "./days";
 
 dayjs.extend(utc);
 dayjs.extend(timezone);
@@ -44,8 +45,6 @@ export type Repeat = {
   skipsDaysOff?: boolean;
 };
 
-export const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
-const CODES = ["SU", "MO", "TU", "WE", "TH", "FR", "SA"];
 const NUMBERS = ["first", "second", "third", "fourth"];
 const UNITS = { DAILY: "day", WEEKLY: "week", MONTHLY: "month", YEARLY: "year" };
 
@@ -170,9 +169,9 @@ export function toRule(repeat: Repeat, startDate: string, timeZone: string): Rec
   const first = day(startDate);
   const counted = repeat.choice === "custom" && repeat.ends === "after";
   let byDay: string[] | null = null;
-  if (frequency === "WEEKLY") byDay = inOrder(days).map((i) => CODES[i]!);
+  if (frequency === "WEEKLY") byDay = inOrder(days).map((i) => DAY_CODES[i]!);
   if (frequency === "MONTHLY" && monthDay !== "date") {
-    byDay = [`${weekOfMonth(startDate, monthDay)}${CODES[first.day()]}`];
+    byDay = [`${weekOfMonth(startDate, monthDay)}${DAY_CODES[first.day()]}`];
   }
   return {
     frequency,
@@ -240,7 +239,8 @@ export function fromRule(rule: RecurrenceRule, startDate: string, timeZone: stri
   const custom = {
     frequency: rule.frequency,
     interval: rule.interval,
-    days: weekly && byDay.length > 0 ? byDay.map((code) => CODES.indexOf(code)) : base.custom.days,
+    days:
+      weekly && byDay.length > 0 ? byDay.map((code) => DAY_CODES.indexOf(code)) : base.custom.days,
   };
   const candidates: Repeat[] = [
     ...(rule.count ? [] : (["weekly", "biweekly", "monthly"] as const)).map((choice) => ({
@@ -260,7 +260,9 @@ export function fromRule(rule: RecurrenceRule, startDate: string, timeZone: stri
   const wanted = daysOf({
     ...rule,
     by_day:
-      byDay.length > 0 ? [...byDay].sort((a, b) => CODES.indexOf(a) - CODES.indexOf(b)) : null,
+      byDay.length > 0
+        ? [...byDay].sort((a, b) => DAY_CODES.indexOf(a) - DAY_CODES.indexOf(b))
+        : null,
   });
   return (
     candidates.find((candidate) => {

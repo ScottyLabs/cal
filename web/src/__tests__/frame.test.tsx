@@ -65,9 +65,10 @@ it.each([390, 1280])("has one menu with everything, %i wide", async (width) => {
   );
 });
 
-it("keeps the dialog of Google Calendar open when the window becomes a phone", async () => {
+it("keeps the page and an open dialog when the window becomes a phone, or a phone is turned", async () => {
   vi.stubGlobal("innerWidth", 1280);
-  await show("Page");
+  await show(<input aria-label="Page" />);
+  const page = screen.getByLabelText("Page");
   fireEvent.click(trigger());
   fireEvent.click(await screen.findByRole("menuitem", { name: /Google Calendar$/ }));
   await screen.findByRole("dialog", { name: /Google Calendar/ });
@@ -75,6 +76,7 @@ it("keeps the dialog of Google Calendar open when the window becomes a phone", a
   vi.stubGlobal("innerWidth", 390);
   act(() => void window.dispatchEvent(new Event("resize")));
   expect(screen.getByRole("dialog", { name: /Google Calendar/ })).toBeInTheDocument();
+  expect(page).toBeInTheDocument();
 });
 
 it("has the clubs that the person manages first, also one they do not follow", async () => {

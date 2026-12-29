@@ -1,20 +1,12 @@
 import type { EventType } from "../types/EventType";
 import type { createEvent, updateEvent } from "./api/events";
 import { CLOCK, onCampus } from "./clock";
-import { fromKey } from "./days";
+import { DAYS, fromKey } from "./days";
 import { linkOf } from "./links";
 import type { createPlan } from "./api/plans";
 import { type PosterEvent, posterNumber } from "./poster";
 import { type PlanWhen, whenProblem } from "./plan";
-import {
-  DAYS,
-  fromRule,
-  lastPossibleDay,
-  noRepeat,
-  type Repeat,
-  toRule,
-  untilOf,
-} from "./recurrence";
+import { fromRule, lastPossibleDay, noRepeat, type Repeat, toRule, untilOf } from "./recurrence";
 import type { CategoryOrg, Question } from "./types";
 import {
   beforeStart,
@@ -277,6 +269,9 @@ export const filledQuestions = ({ questions }: Draft) =>
     .filter(({ text }) => text.trim())
     .map((question) => ({ ...question, text: question.text.trim() }));
 
+/** A new one is left out while nothing is in it. */
+const isWithoutText = ({ text, choices }: Question) => !text.trim() && !!choices;
+
 function closesError(closes: Draft["closes"]) {
   if (closes === null) return;
   if (closes === "") return "Enter a date and time for the deadline.";
@@ -307,6 +302,10 @@ export function check(draft: Draft, first: Draft, isNew: boolean) {
         ? `Enter a number from 1 to ${MOST_SPOTS}.`
         : undefined,
     closes: isHere ? closesError(draft.closes) : undefined,
+    questions:
+      isHere && draft.questions.some(isWithoutText)
+        ? "Enter a question, or remove its choices."
+        : undefined,
     link: isElsewhere && !link ? "Enter a link to sign up." : tooLong(link ?? "", LONGEST.link),
   };
 }

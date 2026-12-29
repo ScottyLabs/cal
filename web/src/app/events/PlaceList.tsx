@@ -6,7 +6,7 @@ import DayRow from "@components/calendar/DayRow";
 import SessionRow from "@components/calendar/SessionRow";
 import Button from "@components/ui/Button";
 import Part from "@components/ui/Part";
-import { useKnowsWhenFree } from "../hooks/useKnowsWhenFree";
+import { useKnowsWhenFree } from "../hooks/useWhenFree";
 import { BUILDINGS } from "../utils/buildings";
 import { formatStart, unbroken } from "../utils/calendarUtils";
 import { hostStyle } from "../utils/orgColors";

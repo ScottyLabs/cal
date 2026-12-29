@@ -1,6 +1,7 @@
 import type { EventType } from "../types/EventType";
 import { placeText } from "./places";
 import { hostNames, onSameDay, type Session } from "./session";
+import { wordsOf } from "./helpers";
 
 const isFromCatalog = (event: Pick<EventType, "source_url">) =>
   !!event.source_url?.includes("/SOCServlet/");
@@ -71,14 +72,6 @@ export function plainText(description: string) {
   const html = description.replaceAll(/<br\s*\/?>|<\/(p|div|li)>/gi, "\n");
   return new DOMParser().parseFromString(html, "text/html").body.textContent?.trim() ?? "";
 }
-
-const wordsOf = (text: string) =>
-  text
-    .normalize("NFD")
-    .replaceAll(/[\p{M}'\u2019]/gu, "")
-    .toLowerCase()
-    .split(/[^\p{L}\p{N}]+/u)
-    .filter(Boolean);
 
 /** Whether every word of `term` starts a word of the title, host, topics or place. Case, accents and apostrophes do not matter. */
 export function matches(session: Session, term: string) {

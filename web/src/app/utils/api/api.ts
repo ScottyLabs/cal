@@ -13,6 +13,8 @@ export const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL;
 // Reusable axios instance
 export const api = axios.create({
   baseURL: API_BASE_URL,
+  // After so long, the person hears that it did not work.
+  timeout: 15_000,
   withCredentials: true,
   headers: { "Content-Type": "application/json" },
 });
@@ -114,23 +116,23 @@ api.interceptors.response.use(undefined, (error: unknown) => {
   throw new ApiError(error.response?.status, error.response?.data, { cause: error });
 });
 
-/** After so long, the person hears that it did not work. */
-const PATIENCE = 15_000;
+/** For a picture on its way over the network of a phone, and for what the API itself has to wait: for Google, for other sites, or for an answer about a picture. */
+export const LONG = { timeout: 120_000 };
 /** For what the page can do without, but waits for so that nothing moves later. */
 export const NOT_LONG = { timeout: 5000 };
 
 export const apiGet = async <T>(path: string, config?: AxiosRequestConfig) =>
-  (await api.get<T>(path, { timeout: PATIENCE, ...config })).data;
+  (await api.get<T>(path, config)).data;
 
-export const apiPost = async <T>(path: string, body: unknown) =>
-  (await api.post<T>(path, body)).data;
+export const apiPost = async <T>(path: string, body: unknown, config?: AxiosRequestConfig) =>
+  (await api.post<T>(path, body, config)).data;
 
 export const apiPatch = async <T>(path: string, body: unknown) =>
   (await api.patch<T>(path, body)).data;
 
 export const putJpeg = async (path: string, jpeg: Blob, params?: Record<string, string>) =>
-  api.put(path, jpeg, { params, headers: { "Content-Type": "image/jpeg" } });
+  api.put(path, jpeg, { ...LONG, params, headers: { "Content-Type": "image/jpeg" } });
 
-export async function apiDelete(path: string, body?: unknown) {
-  await api.delete(path, { data: body });
+export async function apiDelete(path: string, body?: unknown, config?: AxiosRequestConfig) {
+  await api.delete(path, { ...config, data: body });
 }

@@ -1,3 +1,4 @@
+import { hash, wordsOf } from "../utils/helpers";
 import { findOrgs, toOption } from "../utils/orgSearch";
 import type { ClubListing } from "../utils/types";
 
@@ -65,15 +66,6 @@ export function similarTo(id: number, clubs: ClubListing[]) {
     .map(({ club }) => club);
 }
 
-/** Always the same number for a text, and another one for each. */
-function hash(text: string) {
-  let value = 2166136261;
-  for (const letter of text) value = Math.imul(value ^ letter.codePointAt(0)!, 16777619);
-  // Texts that only differ at their end are far apart too.
-  value = Math.imul(value ^ (value >>> 15), 2246822507);
-  return (value ^ (value >>> 13)) >>> 0;
-}
-
 /** Some clubs to begin with: those with something coming first, in turn of each kind. Everyone has others, and the same ones every time. */
 export function suggestClubs(clubs: ClubListing[], person: string, count: number) {
   const order = (what: string | number) => hash(`${person}/${what}`);
@@ -99,15 +91,6 @@ export function suggestClubs(clubs: ClubListing[], person: string, count: number
   }
   return found;
 }
-
-// Case, accents and punctuation do not matter: "mens" finds "Men's".
-const wordsOf = (text: string) =>
-  text
-    .normalize("NFD")
-    .replaceAll(/[\p{M}'\u2019]/gu, "")
-    .toLowerCase()
-    .split(/[^\p{L}\p{N}]+/u)
-    .filter(Boolean);
 
 // With a space before every word, to find the start of one.
 const toKey = (words: string[]) => words.map((word) => ` ${word}`).join("");

@@ -1,14 +1,15 @@
 import { deviceZone, instantAt } from "./clock";
 import { addDays, dayKey } from "./days";
+import { hash } from "./helpers";
 import type { Session } from "./session";
 import type { GCalEvent } from "./types";
 
 /** An event of the person's own Google Calendar. Google gives all-day events a date without a time. */
-export function ownSession(event: GCalEvent, index: number): Session {
+export function ownSession(event: GCalEvent): Session {
   const iso = (value: string) => (event.allDay ? instantAt(value) : value);
   return {
-    // Below zero, so that it never meets the id of one of ours.
-    event_id: -1 - index,
+    // Below zero, so that it never meets the id of one of ours, and always the same.
+    event_id: -1 - hash(event.id),
     day: event.start.slice(0, 10),
     title: event.title || "Untitled event",
     start: iso(event.start),
@@ -20,8 +21,9 @@ export function ownSession(event: GCalEvent, index: number): Session {
     host: "",
     kind: "own",
     repeats: null,
-    going: true,
-    every: true,
+    // What is only there to know about does not take their time.
+    going: event.busy,
+    every: event.busy,
   };
 }
 

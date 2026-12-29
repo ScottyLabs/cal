@@ -89,6 +89,7 @@ function Heading({
 
 function Course({ course, event, day, size }: Omit<Props, "number"> & { course: CourseSummary }) {
   const { org_id, number, name, terms, last_offered, exams, help } = course;
+  const open = { org_id, name: `${number} ${name}`, terms };
   const { followed } = useSchedule();
   const canManage = useCanManage(course);
   const { day: dayInView } = useCalendar();
@@ -107,13 +108,13 @@ function Course({ course, event, day, size }: Omit<Props, "number"> & { course: 
   useEffect(() => {
     if (isReady) show(terms.flatMap(({ sections }) => sections));
     // oxlint-disable-next-line react-hooks/exhaustive-deps -- only on opening
-  }, [isReady, terms]);
+  }, [isReady]);
 
   const follow = <FollowButton orgId={org_id} name={number} primary />;
   return (
     <>
       <Heading size={size} number={number} name={name} follow={follow} />
-      {hasMeeting && <ClassMeeting orgId={org_id} event={event} day={day} />}
+      {hasMeeting && <ClassMeeting course={open} event={event} day={day} />}
       {!isPage && (
         <>
           {!(hasMeeting && followed.has(org_id)) && <div className="mt-2">{follow}</div>}
@@ -122,7 +123,7 @@ function Course({ course, event, day, size }: Omit<Props, "number"> & { course: 
       )}
       <div className={isPage ? "" : "mt-[26px]"}>
         {terms.length > 0 ? (
-          <Sections orgId={org_id} terms={terms} size={size} exams={exams} help={help} />
+          <Sections course={open} size={size} exams={exams} help={help} />
         ) : (
           <>
             <p className="mb-4 text-muted">
@@ -154,11 +155,7 @@ function Course({ course, event, day, size }: Omit<Props, "number"> & { course: 
               </div>
             )}
             <div className="mt-[26px]">
-              <HostStatus
-                host={{ ...course, name: `${number} ${name}` }}
-                kind="course"
-                isPage={isPage}
-              />
+              <HostStatus host={{ ...course, name: open.name }} kind="course" isPage={isPage} />
             </div>
           </>
         )}

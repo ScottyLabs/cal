@@ -82,7 +82,14 @@ export interface Course {
   name: string;
   /** Each semester that has not ended, soonest first. */
   terms: CourseTerm[];
+  /** It is only being added, by choosing a section of it. */
+  isNew?: true;
 }
+
+/** A course to choose sections of, also one that is not in the schedule. */
+export type OpenCourse = Pick<Course, "org_id" | "name"> & {
+  terms: Pick<CourseTerm, "semester" | "sections">[];
+};
 
 export interface Club {
   org_id: number;
@@ -295,14 +302,14 @@ export interface CalendarFields {
 }
 
 export interface GCalEvent {
-  id?: string;
+  id: string;
   title?: string;
   start: string;
   end: string;
   location?: string;
-  description?: string;
-  source_url?: string;
   allDay?: boolean;
+  /** Off for one that Google shows as free. */
+  busy: boolean;
   calendarId: string;
 }
 

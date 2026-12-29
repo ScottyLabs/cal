@@ -111,11 +111,17 @@ vi.mock("~/app/utils/api/academicDates", () => ({
   fetchAcademicDates: vi.fn(() => Promise.resolve([])),
 }));
 
-// UserProvider loads the schedule in every test; tests about schedules replace this.
+// ScheduleProvider loads the schedule in every test; tests about schedules replace this.
 vi.mock("~/app/utils/api/schedules", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   getSchedule: () =>
     Promise.resolve({ schedule_id: 1, name: "Spring 2027", courses: [], clubs: [] }),
+}));
+
+// Nobody has a Google Calendar, except in the tests about that.
+vi.mock("~/app/utils/api/googleCalendar", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  checkGoogleAuthStatus: vi.fn(() => Promise.resolve({ authorized: false, expired: false })),
 }));
 
 // The day waits for them; the tests about updates replace this.

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useCalendar, useSessions } from "~/context/CalendarContext";
 import { useChooseSection } from "../../hooks/useChooseSection";
 import { useHostColor } from "../../hooks/useHostColor";
-import { useKnowsWhenFree } from "../../hooks/useKnowsWhenFree";
+import { useWhenFree } from "../../hooks/useWhenFree";
 import { useOpen } from "../../hooks/useOpen";
 import { formatBlockHours, formatDay, formatStart } from "../../utils/calendarUtils";
 import { campusNow } from "../../utils/clock";
@@ -22,6 +22,7 @@ import {
   startOf,
   titleOf,
 } from "../../utils/session";
+import type { OpenCourse } from "../../utils/types";
 import { DateMark } from "../calendar/DayNumber";
 import SessionRow from "../calendar/SessionRow";
 import { useSectionName } from "../calendar/useSectionName";
@@ -53,23 +54,23 @@ const nearest = (sessions: Session[], to: Session) =>
 
 /** One class on one day, with a way to go to another section for that week. */
 export default function ClassMeeting({
-  orgId,
+  course,
   event,
   day,
 }: {
-  orgId: number;
+  course: OpenCourse;
   event: number;
   day: string;
 }) {
   const { go } = useCalendar();
-  const { choose, chosenIn } = useChooseSection(orgId);
-  const color = useHostColor()(orgId);
+  const { choose, chosenIn } = useChooseSection(course);
+  const color = useHostColor()(course.org_id);
   const week = startOfWeek(fromKey(day));
   const { sessions, loading } = useSessions(dayKey(week), dayKey(addDays(week, 7)));
   const [isAll, setIsAll] = useState(false);
   const sectionName = useSectionName();
   const { replace } = useOpen();
-  const knowsWhenFree = useKnowsWhenFree();
+  const whenFree = useWhenFree();
   const answer = useRef<HTMLButtonElement>(null);
   const hasSwitched = useRef(false);
   const session = sessions.find((other) => other.event_id === event && other.day === day);
@@ -130,13 +131,11 @@ export default function ClassMeeting({
           {formatDay(startOf(session))}, {formatBlockHours(startOf(session), endOf(session))}
         </Fact>
         <Fact icon="pin" title={<Place place={place} isDrawn={isOnMap(place)} />} />
-        {!going && !isOver && (overlap || knowsWhenFree) && (
+        {!going && !isOver && (overlap || ["known", "loading"].includes(whenFree)) && (
           <Fact>
-            {overlap ? (
-              <span className="text-now">Overlaps {titleOf(overlap)}</span>
-            ) : (
-              "You're free"
-            )}
+            {overlap && <span className="text-now">Overlaps {titleOf(overlap)}</span>}
+            {!overlap && whenFree === "known" && "You're free"}
+            {!overlap && whenFree === "loading" && <Skeleton className="my-0.5 h-3.5 w-20" />}
           </Fact>
         )}
       </div>
@@ -166,7 +165,7 @@ export default function ClassMeeting({
           size="lg"
           className="w-full"
           onClick={() => {
-            if (!hasChosen) return choose(semester, section);
+            if (!hasChosen) return void choose(semester, section);
             switchTo(session, isSwap ? own : undefined);
           }}
         >

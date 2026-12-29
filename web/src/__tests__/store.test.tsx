@@ -1,6 +1,6 @@
 import { act, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { changed, get } from "../app/data/store";
+import { changed, get, propose } from "../app/data/store";
 import { LIVE, useData } from "../app/data/useData";
 import { inRuns } from "../app/data/weeks";
 
@@ -63,6 +63,31 @@ it("never shows an answer from before a change", async () => {
   answer("before");
   await settle();
   expect(screen.getByText("after")).toBeInTheDocument();
+});
+
+it("shows changes over every answer until they are saved, and takes back only the one that fails", async () => {
+  let server = "first";
+  load.mockImplementation(() => Promise.resolve(server));
+  render(<Show />);
+  await settle();
+  const add = (word: string, save: () => Promise<unknown>) =>
+    propose<string>("host/", (text) => (text.includes(word) ? text : `${text} ${word}`), save);
+  let fail: (reason: Error) => void = () => undefined;
+  let refused: Promise<unknown> | undefined;
+  await act(async () => {
+    void add("saved", () => Promise.resolve((server = "first saved")));
+    refused = add("refused", () => new Promise((_, reject) => (fail = reject))).catch(() => "no");
+  });
+  expect(screen.getByText("first saved refused")).toBeInTheDocument();
+  // An answer from the API meanwhile knows nothing of the second.
+  server = "news saved";
+  await act(async () => void (await changed("host/")));
+  expect(screen.getByText("news saved refused")).toBeInTheDocument();
+  await act(async () => {
+    fail(new Error("offline"));
+    await refused;
+  });
+  expect(screen.getByText("news saved")).toBeInTheDocument();
 });
 
 it("keeps what is there when it cannot be asked for, and says so", async () => {

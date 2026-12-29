@@ -7,7 +7,7 @@ import {
   meetingsOf,
   type Slot,
 } from "../../utils/courseWeek";
-import { useKnowsWhenFree } from "../../hooks/useKnowsWhenFree";
+import { useKnowsWhenFree } from "../../hooks/useWhenFree";
 import { formatMinutes } from "../../utils/dateService";
 import LabeledFact from "./LabeledFact";
 import type { Size } from "./HostWeek";

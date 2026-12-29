@@ -3,7 +3,7 @@
 import type { ReactNode } from "react";
 import { CalendarProvider } from "~/context/CalendarContext";
 import { DraftProvider } from "~/context/DraftContext";
-import { GcalEventsProvider } from "~/context/GCalEventsContext";
+import { GoogleProvider } from "~/context/GoogleContext";
 import { ScheduleProvider } from "~/context/ScheduleContext";
 import { ToastProvider } from "~/context/ToastContext";
 import { UpdatesProvider } from "~/context/UpdatesContext";
@@ -12,7 +12,7 @@ import { UpdatesProvider } from "~/context/UpdatesContext";
 export default function Providers({ children }: { children: ReactNode }) {
   return (
     <ToastProvider>
-      <GcalEventsProvider>
+      <GoogleProvider>
         <ScheduleProvider>
           <CalendarProvider>
             <UpdatesProvider>
@@ -20,7 +20,7 @@ export default function Providers({ children }: { children: ReactNode }) {
             </UpdatesProvider>
           </CalendarProvider>
         </ScheduleProvider>
-      </GcalEventsProvider>
+      </GoogleProvider>
     </ToastProvider>
   );
 }

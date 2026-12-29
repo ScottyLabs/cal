@@ -133,8 +133,16 @@ def list_user_calendars(credentials):
 PATIENCE = 20
 
 
+def _is_declined(event: dict) -> bool:
+    """Whether the person said that they are not coming."""
+    return any(
+        guest.get("self") and guest.get("responseStatus") == "declined"
+        for guest in event.get("attendees", [])
+    )
+
+
 def fetch_events_for_calendars(credentials, calendar_ids):
-    """Their events, and how many calendars could not be read in time."""
+    """Their events, and the ids of the calendars that could not be read in time."""
     stop_at = monotonic() + PATIENCE
     service = build_calendar_service(credentials)
     # Google takes "Z" or an offset, not both.
@@ -142,7 +150,7 @@ def fetch_events_for_calendars(credentials, calendar_ids):
     time_min = (now - timedelta(days=90)).isoformat()
     # A semester from its first day on.
     time_max = (now + timedelta(days=180)).isoformat()
-    all_events, failed = [], 0
+    all_events, failed = [], []
 
     for cal_id in calendar_ids:
         try:
@@ -169,22 +177,27 @@ def fetch_events_for_calendars(credentials, calendar_ids):
                     break
 
             for event in events:
+                if _is_declined(event):
+                    continue
                 start = event.get("start", {})
                 end = event.get("end", {})
                 is_all_day = "date" in start
                 all_events.append(
                     {
+                        "id": event["id"],
                         "title": event.get("summary", "(No title)"),
                         "start": start.get("dateTime") or start.get("date"),
                         "end": end.get("dateTime") or end.get("date"),
                         "allDay": is_all_day,
                         "location": event.get("location", ""),
+                        # Google calls it "Show as: Free".
+                        "busy": event.get("transparency") != "transparent",
                         "calendarId": cal_id,
                     }
                 )
         except Exception:
             log.exception("Error fetching a Google calendar")
-            failed += 1
+            failed.append(cal_id)
     return all_events, failed
 
 

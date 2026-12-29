@@ -37,6 +37,7 @@ import {
   within,
 } from "./onCampus";
 import PlaceList from "./PlaceList";
+import { usePointed } from "../hooks/usePointed";
 
 /** In pixels: how large the code of a building is, and of one that is lit at most. */
 const CODE = [11, 27] as const;
@@ -90,7 +91,8 @@ type Props = {
 /** Campus at any time: what is on lights up its building. */
 export default function MapView({ term, filter, isBeside, aside, nothing }: Props) {
   const { followed } = useSchedule();
-  const { pointed, selected } = useCalendar();
+  const { selected } = useCalendar();
+  const pointed = usePointed();
   const { open, close } = useOpen();
   const { resolvedTheme } = useTheme();
   const router = useRouter();
@@ -128,7 +130,6 @@ export default function MapView({ term, filter, isBeside, aside, nothing }: Prop
   const allDay = useMemo(() => allDayOn(events, day), [events, day]);
 
   const minutes = within(wanted, first);
-  const moment = { day, minutes };
   const at = timeOn(fromKey(day), minutes);
   const time = formatStart(at);
   const isDark = isNight(at);
@@ -257,7 +258,7 @@ export default function MapView({ term, filter, isBeside, aside, nothing }: Prop
         className={`flex-shrink-0 px-[22px] pb-3 max-md:px-[18px] max-md:pb-1.5 ${isBeside ? `pt-1 ${paper}` : "sticky bottom-0 z-[5] order-last border-t border-line bg-surface pt-2"}`}
       >
         <DayBars
-          moment={moment}
+          minutes={minutes}
           first={first}
           bars={bars}
           count={counted(isNow.length)}

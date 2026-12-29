@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useAuth } from "~/context/AuthContext";
-import { useGcalEvents } from "~/context/GCalEventsContext";
+import { useGoogle } from "~/context/GoogleContext";
 import { useSchedule } from "~/context/ScheduleContext";
 import { ApiError } from "../../utils/api/api";
 import { deleteAnswer, type Plan, saveAnswer } from "../../utils/api/plans";
@@ -12,6 +12,9 @@ import { clockOf } from "../../utils/when";
 import { quietLink } from "../ui/links";
 import Button from "../ui/Button";
 import MarkHours from "./MarkHours";
+import { useUnsavedGuard } from "../../hooks/useUnsavedGuard";
+import { inTab } from "../../utils/kept";
+import { planPath } from "../../utils/open";
 
 const HALF = 30;
 const MIDNIGHT = 24 * 60;
@@ -19,19 +22,21 @@ const MIDNIGHT = 24 * 60;
 /** The half hours of these events in the days and hours that are asked about. */
 function timesOf(sessions: Session[], plan: Plan) {
   const minutes = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
-  return sessions.filter(hasHours).flatMap(({ start, end }) => {
-    const [from, to] = [clockOf(start, plan.timezone), clockOf(end, plan.timezone)];
-    return daysOf(plan).flatMap((day): { day: string; span: Span }[] => {
-      if (day < from.date || day > to.date) return [];
-      const first = day === from.date ? minutes(from.time) : 0;
-      const last = day === to.date ? minutes(to.time) : MIDNIGHT;
-      const span: Span = [
-        Math.max(plan.day_start, Math.floor(first / HALF) * HALF),
-        Math.min(plan.day_end, Math.ceil(last / HALF) * HALF),
-      ];
-      return span[0] < span[1] ? [{ day, span }] : [];
+  return sessions
+    .filter((one) => one.going && hasHours(one))
+    .flatMap(({ start, end }) => {
+      const [from, to] = [clockOf(start, plan.timezone), clockOf(end, plan.timezone)];
+      return daysOf(plan).flatMap((day): { day: string; span: Span }[] => {
+        if (day < from.date || day > to.date) return [];
+        const first = day === from.date ? minutes(from.time) : 0;
+        const last = day === to.date ? minutes(to.time) : MIDNIGHT;
+        const span: Span = [
+          Math.max(plan.day_start, Math.floor(first / HALF) * HALF),
+          Math.min(plan.day_end, Math.ceil(last / HALF) * HALF),
+        ];
+        return span[0] < span[1] ? [{ day, span }] : [];
+      });
     });
-  });
 }
 
 type Props = {
@@ -44,13 +49,27 @@ type Props = {
 
 /** Someone says when they are free: their classes are filled in, and they mark what else is in the way. */
 export default function Answer({ token, plan, onDone, reload }: Props) {
-  const { dbUser } = useAuth();
-  const { gcalEvents } = useGcalEvents();
+  const { user, dbUser } = useAuth();
+  const { gcalEvents } = useGoogle();
   const { courses } = useSchedule();
   const { step, go: setUp } = useSetup();
   const isSettingUp = !!step;
   const { marked, taken, has_classes: hasClasses } = plan.you;
-  const [marks, setMarks] = useState<Busy>(marked ?? {});
+  // A session can end before they are saved, or the page is loaded again.
+  const slot = `${planPath(token)}:${user?.sub ?? ""}`;
+  const [marks, setMarks] = useState<Busy>(
+    () => (JSON.parse(inTab.get(slot) ?? "null") as Busy | null) ?? marked ?? {},
+  );
+  const isUnsaved = JSON.stringify(marks) !== JSON.stringify(marked ?? {});
+  useEffect(() => {
+    if (isUnsaved) inTab.set(slot, JSON.stringify(marks));
+    else inTab.remove(slot);
+  }, [slot, isUnsaved, marks]);
+  const guard = useUnsavedGuard(isUnsaved, {
+    title: "Discard changes?",
+    isHere: () => window.location.pathname === planPath(token),
+    onDiscard: () => setMarks(marked ?? {}),
+  });
   const [status, setStatus] = useState<"open" | "saving" | { problem: string }>("open");
   const hasAnswered = marked !== null;
   const others = plan.people.filter((person) => !person.is_you).length;
@@ -65,6 +84,7 @@ export default function Answer({ token, plan, onDone, reload }: Props) {
     setStatus("saving");
     try {
       await save();
+      inTab.remove(slot);
       await reload();
       onDone();
     } catch (error) {
@@ -130,7 +150,14 @@ export default function Answer({ token, plan, onDone, reload }: Props) {
             {hasAnswered ? "Save" : "Share availability"}
           </Button>
           {hasAnswered && (
-            <Button variant="outline" size="lg" onClick={onDone}>
+            <Button
+              variant="outline"
+              size="lg"
+              onClick={() => {
+                inTab.remove(slot);
+                onDone();
+              }}
+            >
               Cancel
             </Button>
           )}
@@ -149,7 +176,12 @@ export default function Answer({ token, plan, onDone, reload }: Props) {
           <button
             type="button"
             className={`${quietLink} mt-4`}
-            onClick={() => void send(() => deleteAnswer(token, dbUser.id))}
+            onClick={() =>
+              void send(async () => {
+                await deleteAnswer(token, dbUser.id);
+                setMarks({});
+              })
+            }
           >
             Remove my response
           </button>
@@ -160,6 +192,7 @@ export default function Answer({ token, plan, onDone, reload }: Props) {
           </button>
         )}
       </aside>
+      {guard}
     </>
   );
 }

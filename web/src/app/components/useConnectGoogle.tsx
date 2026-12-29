@@ -1,28 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useState, type ReactNode } from "react";
-import { useGcalEvents } from "~/context/GCalEventsContext";
-import { useAuth } from "~/context/AuthContext";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useGoogle } from "~/context/GoogleContext";
 import { useToast } from "~/context/ToastContext";
 import { API_BASE_URL } from "../utils/api/api";
-import {
-  checkGoogleAuthStatus,
-  fetchGoogleEvents,
-  listGoogleCalendars,
-  unauthorizeGoogle,
-} from "../utils/api/googleCalendar";
-import { ownSession } from "../utils/calendarUtils";
-import { inBrowser } from "../utils/kept";
-import type { CalendarFields } from "../utils/types";
 import GoogleAccess from "./GoogleAccess";
 import Modal from "./Modal";
 import Button from "./ui/Button";
 import { LoadError, Skeleton } from "./ui/States";
-
-type Connection = "loading" | "none" | "expired" | "connected" | "failed";
-
-/** Which calendars each person of this browser shows. */
-const SHOWN_CALENDARS = "googleCalendars";
 
 /** Leaves for Google's consent screen, which returns to this page. */
 export function connectGoogle() {
@@ -30,111 +15,53 @@ export function connectGoogle() {
   window.location.assign(`${API_BASE_URL}/google/authorize?redirect=${encodeURIComponent(back)}`);
 }
 
-/** The person's own calendars first, the primary one on top. */
-const rank = ({ primary, accessRole }: CalendarFields) =>
-  primary ? 0 : accessRole === "owner" ? 1 : 2;
-
+/** The dialog about the connection, and what there is to say about it on its own. */
 export function useConnectGoogle() {
-  const { setGcalEvents, setIsGoogleConnected } = useGcalEvents();
+  const google = useGoogle();
+  const { connection, isConnected, hasFailed, calendars, shownIds, toggle } = google;
   const toast = useToast();
-  const shownKey = `${SHOWN_CALENDARS}:${useAuth().user?.sub ?? ""}`;
-  const [connection, setConnection] = useState<Connection>("loading");
-  const [calendars, setCalendars] = useState<CalendarFields[]>([]);
-  const [shownIds, setShownIds] = useState<string[]>([]);
   const [isOpen, setIsOpen] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [isDisconnecting, setIsDisconnecting] = useState(false);
 
-  const load = useCallback(async () => {
-    setConnection("loading");
-    try {
-      const { authorized, expired } = await checkGoogleAuthStatus();
-      setIsGoogleConnected(authorized);
-      if (!authorized) {
-        const why = expired ? "expired" : "none";
-        setConnection(why);
-        return why;
-      }
-      const others = (await listGoogleCalendars()).sort((a, b) => rank(a) - rank(b));
-      const saved = JSON.parse(inBrowser.get(shownKey) ?? "null") as string[] | null;
-      const known = saved?.filter((id) => others.some((other) => other.id === id));
-      setCalendars(others);
-      // None of those chosen before are there in another Google account.
-      const isOther = !known || (known.length === 0 && saved!.length > 0);
-      setShownIds(isOther ? others.filter(({ primary }) => primary).map(({ id }) => id) : known);
-      setConnection("connected");
-      return "connected";
-    } catch (error) {
-      console.error("Failed to load Google Calendar", error);
-      setConnection("failed");
-      return "failed";
-    }
-  }, [setIsGoogleConnected, shownKey]);
-
+  const isBack = useRef(false);
   useEffect(() => {
     const url = new URL(window.location.href);
-    const isBack = url.searchParams.has("justConnected");
-    if (isBack) {
-      url.searchParams.delete("justConnected");
-      window.history.replaceState({}, "", url);
-      setIsOpen(true);
-    }
-    void load().then((result) => {
-      if (isBack && result === "none") setNotice("Google Calendar wasn't connected.");
-      if (!isBack && result === "expired") {
-        toast({
-          message: "Google Calendar stopped syncing",
-          action: { label: "Reconnect", onClick: connectGoogle },
-        });
-      }
-    });
-  }, [load, toast]);
+    if (!url.searchParams.has("justConnected")) return;
+    url.searchParams.delete("justConnected");
+    window.history.replaceState({}, "", url);
+    isBack.current = true;
+    setIsOpen(true);
+  }, []);
 
+  const hasExpired = connection === "expired";
   useEffect(() => {
-    if (connection !== "connected") return;
-    let current = true;
-    const show = () => {
-      if (shownIds.length === 0) return setGcalEvents([]);
-      fetchGoogleEvents(shownIds)
-        .then(({ events, failed }) => {
-          if (!current) return;
-          setGcalEvents(events.map(ownSession));
-          if (failed > 0) {
-            toast({
-              message: "Couldn't load some of your Google events",
-              action: { label: "Try again", onClick: show },
-            });
-          }
-        })
-        .catch(() => {
-          if (!current) return;
-          toast({
-            message: "Couldn't load your Google events",
-            action: { label: "Try again", onClick: show },
-          });
-        });
-    };
-    show();
-    return () => {
-      current = false;
-    };
-  }, [connection, shownIds, setGcalEvents, toast]);
-
-  const toggle = (id: string) => {
-    const next = shownIds.includes(id) ? shownIds.filter((x) => x !== id) : [...shownIds, id];
-    inBrowser.set(shownKey, JSON.stringify(next));
-    setShownIds(next);
-  };
+    if (isBack.current && connection === "none") setNotice("Google Calendar wasn't connected.");
+    if (connection !== "loading") isBack.current = false;
+  }, [connection]);
+  useEffect(() => {
+    if (!hasExpired || isBack.current) return;
+    toast({
+      message: "Google Calendar stopped syncing",
+      action: { label: "Reconnect", onClick: connectGoogle },
+    });
+  }, [hasExpired, toast]);
+  const isMissing = isConnected && hasFailed;
+  const retry = useRef(google.retry);
+  retry.current = google.retry;
+  useEffect(() => {
+    if (!isMissing) return;
+    toast({
+      message: "Couldn't load your Google events",
+      action: { label: "Try again", onClick: () => retry.current() },
+    });
+  }, [isMissing, toast]);
 
   const disconnect = async () => {
     setIsDisconnecting(true);
     setNotice(null);
     try {
-      await unauthorizeGoogle();
-      inBrowser.remove(shownKey);
-      setIsGoogleConnected(false);
-      setGcalEvents([]);
-      setConnection("none");
+      await google.disconnect();
       setNotice("Disconnected. You can delete the CMU Cal calendar in Google Calendar.");
     } catch {
       setNotice("Couldn't disconnect. Try again.");
@@ -148,7 +75,7 @@ export function useConnectGoogle() {
     setNotice(null);
   };
 
-  const views: Record<Connection, { title: string; body: ReactNode; footer?: ReactNode }> = {
+  const views: Record<typeof connection, { title: string; body: ReactNode; footer?: ReactNode }> = {
     loading: {
       title: "Google Calendar",
       body: (
@@ -217,7 +144,7 @@ export function useConnectGoogle() {
     },
     failed: {
       title: "Google Calendar",
-      body: <LoadError onRetry={() => void load()}>Couldn't reach Google Calendar.</LoadError>,
+      body: <LoadError onRetry={google.retry}>Couldn't reach Google Calendar.</LoadError>,
     },
   };
   const { title, body, footer } = views[connection];
@@ -233,7 +160,7 @@ export function useConnectGoogle() {
         {body}
       </Modal>
     ),
-    isConnected: connection === "connected",
+    isConnected,
     label:
       connection === "none"
         ? "Connect Google Calendar"

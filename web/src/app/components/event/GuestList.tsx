@@ -1,7 +1,7 @@
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
 import { useToast } from "~/context/ToastContext";
-import { change, changed } from "../../data/store";
-import { STEADY, useData } from "../../data/useData";
+import { propose } from "../../data/store";
+import { AT_TIMES, useData } from "../../data/useData";
 import { useNow } from "../../hooks/useNow";
 import { fetchGuests, saveHere } from "../../utils/api/events";
 import type { EventPage, Guest, GuestList as Guests } from "../../utils/types";
@@ -59,7 +59,7 @@ function Marks({ taken, spots, waiting }: { taken: number; spots: number; waitin
 /** From so many guests on there is a search. */
 const MANY = 20;
 /** While others can check people in too. */
-const ARRIVING = { ...STEADY, every: 8000 };
+const ARRIVING = { ...AT_TIMES, every: 8000 };
 
 /** Who signed up for this date, for the people who hold it. */
 export default function GuestList({
@@ -77,9 +77,10 @@ export default function GuestList({
   const key = `guests/${id}/${day}`;
   const now = useNow();
   const isOpen = isDoorOpen(session, now);
-  const often = isOpen ? ARRIVING : STEADY;
+  const often = isOpen ? ARRIVING : AT_TIMES;
   const { data, error, retry } = useData(key, () => fetchGuests(id, day), often);
   const [term, setTerm] = useState("");
+  const saving = useRef(new Set<number>());
   if (error) {
     return (
       <>
@@ -130,18 +131,25 @@ export default function GuestList({
     list.filter(({ name, email }) => `${name} ${email}`.toLowerCase().includes(wanted));
   const [shownComing, shownInLine] = [find(coming), find(inLine)];
   const check = async (guest: Guest) => {
+    // A second tap on someone who is just being checked in would check them out.
+    if (saving.current.has(guest.id)) return;
+    saving.current.add(guest.id);
     const at = guest.here ? null : new Date().toISOString();
-    change<Guests>(key, (list) => ({
-      ...list,
-      guests: list.guests.map((one) => (one.id === guest.id ? { ...one, here: at } : one)),
-    }));
     try {
-      await saveHere(id, day, guest.id, !!at);
+      await propose<Guests>(
+        key,
+        (list) => ({
+          ...list,
+          guests: list.guests.map((one) => (one.id === guest.id ? { ...one, here: at } : one)),
+        }),
+        () => saveHere(id, day, guest.id, !!at),
+        ["door/"],
+      );
     } catch (error) {
       console.error("Failed to check in a guest", error);
       toast({ message: `Couldn't save your change for ${guest.name}. Try again.` });
     }
-    void changed("guests/", "door/");
+    saving.current.delete(guest.id);
   };
   const names = {
     questions,

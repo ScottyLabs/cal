@@ -3,9 +3,12 @@ import { useRouter } from "next/navigation";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { forgetAll } from "../app/data/store";
 import { campusOn, stopsOn, tonightOf } from "../app/components/focus/stops";
+import Frame from "../app/components/frame/Frame";
 import Providers from "../app/components/frame/Providers";
 import FocusPage from "../app/focus/page";
+import { api } from "../app/utils/api/api";
 import { fetchSessions } from "../app/utils/api/calendar";
+import { checkGoogleAuthStatus } from "../app/utils/api/googleCalendar";
 import { moonPath, moonPhase, sunOver } from "../app/utils/sky";
 import { getSchedule } from "../app/utils/api/schedules";
 import { session, WITH_CLASSES } from "./hosts";
@@ -89,9 +92,13 @@ describe("the screen", () => {
   const show = async (time: string, sessions = [lecture, games], text = "15-122") => {
     vi.useFakeTimers({ now: at(time), toFake: ["Date"] });
     vi.mocked(fetchSessions).mockResolvedValue(sessions);
+    // As by its address, where nothing else of the app is.
+    window.history.replaceState(null, "", "/focus");
     render(
       <Providers>
-        <FocusPage />
+        <Frame>
+          <FocusPage />
+        </Frame>
       </Providers>,
     );
     return screen.findByText(text);
@@ -103,8 +110,12 @@ describe("the screen", () => {
   afterEach(() => void vi.useRealTimers());
 
   it("says until when the person is free", async () => {
-    await show("11:20");
-    expect(screen.getByText("Free until 7 PM")).toBeInTheDocument();
+    vi.mocked(checkGoogleAuthStatus).mockResolvedValueOnce({ authorized: true, expired: false });
+    vi.spyOn(api, "get").mockResolvedValueOnce({ data: [{ id: "me", primary: true }] });
+    const [start, end] = [at("15:00").toISOString(), at("16:00").toISOString()];
+    const dentist = { id: "1", title: "Dentist", start, end, busy: true, calendarId: "me" };
+    vi.spyOn(api, "post").mockResolvedValueOnce({ data: { events: [dentist], failed: [] } });
+    await show("11:20", undefined, "Free until 3 PM");
   });
 
   it("asks for courses before it calls anyone free", async () => {

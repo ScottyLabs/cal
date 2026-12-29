@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { BRIEF, useData } from "../data/useData";
+import { propose } from "../data/store";
+import { useData } from "../data/useData";
 import { getMyEmails, type MyEmails, updateMyEmails } from "../utils/api/users";
 import Modal from "./Modal";
 import { LoadError, Skeleton } from "./ui/States";
@@ -21,27 +22,28 @@ const KINDS = {
     about: "How many people are coming, the evening before",
   },
 };
+export const EMAILS = "me/emails";
 const NAMES = ["week", "reminders", "counts"] as const;
 
 /** Which emails the person gets. A change is saved at once. */
 export function useMyEmails() {
-  const { data, error, retry } = useData("me/emails", getMyEmails, BRIEF);
-  const [changed, setChanged] = useState<Partial<MyEmails>>({});
+  const { data, error, retry } = useData(EMAILS, getMyEmails);
   const [hasFailed, setHasFailed] = useState(false);
 
   const change = async (next: Partial<MyEmails>) => {
-    const before = changed;
-    setChanged({ ...before, ...next });
     setHasFailed(false);
     try {
-      await updateMyEmails(next);
+      await propose<MyEmails>(
+        EMAILS,
+        (emails) => ({ ...emails, ...next }),
+        () => updateMyEmails(next),
+      );
     } catch (reason) {
       console.error("Failed to save the emails", reason);
-      setChanged(before);
       setHasFailed(true);
     }
   };
-  return { emails: data && { ...data, ...changed }, error, retry, change, hasFailed };
+  return { emails: data, error, retry, change, hasFailed };
 }
 
 type SwitchesProps = { names?: readonly (typeof NAMES)[number][] } & Pick<

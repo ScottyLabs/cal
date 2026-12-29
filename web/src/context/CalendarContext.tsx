@@ -11,7 +11,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { change, changed, copy, outdated, type Source } from "~/app/data/store";
+import { changed, copy, outdated, propose, type Source } from "~/app/data/store";
 import { useAcademicDates } from "~/app/data/useAcademicDates";
 import { useKeys, useUnder } from "~/app/data/useData";
 import { joined, weeksFor, weeksOf, type Whose, within } from "~/app/data/weeks";
@@ -23,7 +23,6 @@ import { dayKey, fromKey } from "~/app/utils/days";
 import {
   type Change,
   isSignUp,
-  saidYes,
   keyOf,
   type Session,
   withChange,
@@ -34,7 +33,7 @@ import type { Answers } from "~/app/utils/types";
 import { useNewDay } from "~/app/hooks/useNow";
 import { useOpen } from "~/app/hooks/useOpen";
 import { useAuth } from "./AuthContext";
-import { useGcalEvents } from "./GCalEventsContext";
+import { useGoogle } from "./GoogleContext";
 import { SCHEDULE, useSchedule } from "./ScheduleContext";
 import { useToast } from "./ToastContext";
 
@@ -74,14 +73,10 @@ type CalendarContextType = {
   host?: number;
   /** Says which course or club is open, once its page knows. */
   setHost: (host: OpenHost) => void;
-  /** The keys of what is pointed at in a list. */
-  pointed: string[];
   /** Breaks, deadlines and finals that matter to the person. */
   academicDates: AcademicDate[];
   /** They are on their way, and with them the height of what is above a day. */
   isWaitingForDates: boolean;
-  /** Highlights these on the calendar, or nothing. */
-  point: (...sessions: Session[]) => void;
 };
 
 const CalendarContext = createContext<CalendarContextType | null>(null);
@@ -134,16 +129,12 @@ const ANSWERS = ["updates", "event/", "guests/", "host/", "plan/"];
 export function CalendarProvider({ children }: { children: ReactNode }) {
   const schedule = useSchedule();
   const { courses, clubs, followed, currentScheduleId, chosenId, loading } = schedule;
-  const { isGoogleConnected, gcalEvents } = useGcalEvents();
+  const { isConnected, gcalEvents } = useGoogle();
   const { isSignedIn, signIn } = useAuth();
   const toast = useToast();
   const { open, show } = useOpen();
   const [day, setDay] = useState("");
   const [{ id: host, isCourse: hostIsCourse }, setHost] = useState<OpenHost>(NO_HOST);
-  const [pointed, setPointed] = useState<string[]>([]);
-  const saving = useRef(Promise.resolve());
-  const lastSave = useRef(0);
-  const hasNewSection = useRef(false);
   /** Another number after every change, for Google. */
   const [changes, setChanges] = useState(0);
   const { data: dates, error: noDates } = useAcademicDates(isSignedIn);
@@ -192,7 +183,7 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
   });
 
   useEffect(() => {
-    if (!isGoogleConnected || !hasSchedule) return;
+    if (!isConnected || !hasSchedule) return;
     let isCurrent = true;
     const syncNow = async () => {
       try {
@@ -208,53 +199,41 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
       isCurrent = false;
       clearTimeout(timer);
     };
-  }, [isGoogleConnected, hasSchedule, currentScheduleId, courses, clubs, changes, toast]);
+  }, [isConnected, hasSchedule, currentScheduleId, courses, clubs, changes, toast]);
 
-  const go = async (...steps: Step[]) => {
-    if (!isSignedIn) return signIn();
-    const signUp = steps.find(
-      ({ session, going, guest_list }) => going && isSignUp(session) && !guest_list,
-    );
-    if (signUp) return show(openOf(signUp.session));
-    change<Session[]>(CALENDAR, (sessions) => apply(sessions, steps));
-    const mine = ++lastSave.current;
-    const save = saving.current.then(() => saveGoing(currentScheduleId, steps.map(toChange)));
-    saving.current = save.then(
-      () => undefined,
-      () => undefined,
-    );
-    try {
-      await save;
-    } catch (error) {
-      console.error("Failed to save what the person goes to", error);
-      const undo = steps.map(({ session }) => ({
-        session,
-        going: saidYes(session),
-        isFull: session.waiting,
-        every: session.every,
-      }));
-      change<Session[]>(CALENDAR, (sessions) => apply(sessions, undo));
-      const reason = reasonOf(error);
-      if (reason) {
-        toast({ message: reason });
-        return refresh();
+  const go = useCallback(
+    async function go(...steps: Step[]) {
+      if (!isSignedIn) return signIn();
+      const signUp = steps.find(
+        ({ session, going, guest_list }) => going && isSignUp(session) && !guest_list,
+      );
+      if (signUp) return show(openOf(signUp.session));
+      const isNewSection = steps.some(({ session, every }) => every && session.kind === "class");
+      try {
+        await propose<Session[]>(
+          CALENDAR,
+          (sessions) => apply(sessions, steps),
+          () => saveGoing(currentScheduleId, steps.map(toChange)),
+          [...ANSWERS, ...(isNewSection ? [SCHEDULE] : [])],
+        );
+      } catch (error) {
+        console.error("Failed to save what the person goes to", error);
+        const reason = reasonOf(error);
+        toast(
+          reason
+            ? { message: reason }
+            : {
+                message: "Couldn't save your change",
+                action: { label: "Try again", onClick: () => void go(...steps) },
+              },
+        );
       }
-      toast({
-        message: "Couldn't save your change",
-        action: { label: "Try again", onClick: () => void go(...steps) },
-      });
-    }
-    hasNewSection.current ||= steps.some(({ session, every }) => every && session.kind === "class");
-    // An answer from before a later change would take that back on the screen.
-    if (mine !== lastSave.current) return;
-    sync();
-    void changed(CALENDAR, ...ANSWERS);
-    if (hasNewSection.current) await changed(SCHEDULE);
-    hasNewSection.current = false;
-  };
+      sync();
+    },
+    [isSignedIn, signIn, show, toast, currentScheduleId, sync],
+  );
 
   const goTo = useCallback((date: Date) => setDay(dayKey(date)), []);
-  const point = useCallback((...sessions: Session[]) => setPointed(sessions.map(keyOf)), []);
 
   const wanted = open && ("event" in open ? open.event : "id" in open ? open.id : undefined);
   const wantedDay = open && "day" in open ? open.day : undefined;
@@ -275,27 +254,23 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
     return () => window.removeEventListener("online", sync);
   }, [sync]);
 
-  return (
-    <CalendarContext.Provider
-      value={{
-        weeks,
-        known,
-        go,
-        refresh,
-        day,
-        goTo,
-        selected,
-        host,
-        setHost,
-        pointed,
-        academicDates,
-        isWaitingForDates,
-        point,
-      }}
-    >
-      {children}
-    </CalendarContext.Provider>
+  const value = useMemo(
+    () => ({
+      weeks,
+      known,
+      go,
+      refresh,
+      day,
+      goTo,
+      selected,
+      host,
+      setHost,
+      academicDates,
+      isWaitingForDates,
+    }),
+    [weeks, known, go, refresh, day, goTo, selected, host, academicDates, isWaitingForDates],
   );
+  return <CalendarContext.Provider value={value}>{children}</CalendarContext.Provider>;
 }
 
 export function useCalendar() {
@@ -310,7 +285,7 @@ const NONE: Session[] = [];
 export function useWeeks(sundays: string[], { isPublic = false } = {}) {
   const { isSignedIn } = useAuth();
   const { weeks } = useCalendar();
-  const { gcalEvents } = useGcalEvents();
+  const { gcalEvents } = useGoogle();
   const { failed: hasNoSchedule, reloadSchedule } = useSchedule();
   const isLoaded = isSignedIn || isPublic;
   const keys = isLoaded ? sundays.map((sunday) => weeks.prefix + sunday) : [];

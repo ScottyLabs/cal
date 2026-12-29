@@ -9,8 +9,8 @@ import {
   type ReactNode,
 } from "react";
 import { useAuth } from "~/context/AuthContext";
-import { changed } from "~/app/data/store";
-import { STEADY, useData } from "~/app/data/useData";
+import { changed, propose } from "~/app/data/store";
+import { useData } from "~/app/data/useData";
 import { useToast } from "~/context/ToastContext";
 import type { Club, Course, CoursesClubsResponse } from "~/app/utils/types";
 import { chooseSection, getSchedule } from "~/app/utils/api/schedules";
@@ -46,22 +46,26 @@ const ScheduleContext = createContext<ScheduleContextType | null>(null);
 
 /** Where the schedules are in the store. */
 export const SCHEDULE = "schedule/";
+/** What follows from it: what is on, and when they are free. */
+export const FROM_SCHEDULE = ["calendar/", "plan/"];
 const NO_ORGS: Orgs = { courses: [], clubs: [] };
+
+type Change = (orgs: Orgs) => Orgs;
+
+/** Changes the courses and clubs of one schedule. The store can have those of other semesters. */
+export const inSchedule = (id: number, change: Change) => (schedule: CoursesClubsResponse) =>
+  schedule.schedule_id === id ? { ...schedule, ...change(schedule) } : schedule;
 
 export const ScheduleProvider = ({ children }: { children: ReactNode }) => {
   const { isSignedIn, signIn } = useAuth();
   const toast = useToast();
   const [chosenId, setChosenId] = useState<number | null>(null);
-  // "schedule/org" of what was removed here, which the answer can still hold.
-  const [removed, setRemoved] = useState<string[]>([]);
   const {
     data: schedule,
     error,
     retry,
-  } = useData(
-    isSignedIn ? `${SCHEDULE}${chosenId ?? ""}` : "",
-    () => getSchedule(chosenId ?? undefined),
-    STEADY,
+  } = useData(isSignedIn ? `${SCHEDULE}${chosenId ?? ""}` : "", () =>
+    getSchedule(chosenId ?? undefined),
   );
   const failed = !!error;
   useEffect(() => {
@@ -74,19 +78,14 @@ export const ScheduleProvider = ({ children }: { children: ReactNode }) => {
 
   const loading = isSignedIn && !schedule && !failed;
   const currentScheduleId = schedule ? (schedule.schedule_id ?? null) : chosenId;
-  const { courses, clubs } = useMemo(() => {
-    if (!schedule) return NO_ORGS;
-    const kept = (org: Course | Club) => !removed.includes(`${schedule.schedule_id}/${org.org_id}`);
-    return { courses: schedule.courses.filter(kept), clubs: schedule.clubs.filter(kept) };
-  }, [schedule, removed]);
+  const { courses, clubs } = schedule ?? NO_ORGS;
 
   const setCurrentScheduleId = useCallback((id: number) => {
     setChosenId(id);
   }, []);
 
   const reloadSchedule = useCallback(async () => {
-    // What is on, and when they are free, follows from it.
-    void changed("calendar/", "plan/");
+    void changed(...FROM_SCHEDULE);
     if (await changed(SCHEDULE)) return;
     toast({
       message: "Couldn't load your schedule",
@@ -95,7 +94,7 @@ export const ScheduleProvider = ({ children }: { children: ReactNode }) => {
   }, [toast]);
 
   const followed = useMemo(
-    () => new Set([...courses, ...clubs].map((org) => org.org_id)),
+    () => new Set([...courses.filter(({ isNew }) => !isNew), ...clubs].map(({ org_id }) => org_id)),
     [courses, clubs],
   );
 
@@ -122,48 +121,47 @@ export const ScheduleProvider = ({ children }: { children: ReactNode }) => {
       return;
     }
     await reloadSchedule();
-    setRemoved((prev) => prev.filter((key) => key !== `${schedule.schedule_id}/${orgId}`));
   };
 
   const unfollow = async (orgId: number) => {
     const org = [...courses, ...clubs].find((candidate) => candidate.org_id === orgId);
     if (!schedule?.schedule_id || !org) return;
     const scheduleId = schedule.schedule_id;
-    const key = `${scheduleId}/${orgId}`;
     const name = shortName(org.name);
     const terms = courses.find((course) => course.org_id === orgId)?.terms ?? [];
-    const takeOut = () => setRemoved((prev) => [...prev, key]);
-    const putBack = () => setRemoved((prev) => prev.filter((other) => other !== key));
+    const isIt = ({ org_id }: Course | Club) => org_id === orgId;
+    const without = <T extends Course | Club>(orgs: T[]) => orgs.filter((other) => !isIt(other));
+    const withIt = <T extends Course | Club>(orgs: T[], before: T[]) => {
+      const at = before.findIndex(isIt);
+      return at < 0 || orgs.some(isIt) ? orgs : orgs.toSpliced(at, 0, before[at]!);
+    };
 
-    takeOut();
-    const removal = removeOrgFromSchedule(scheduleId, orgId).catch(() => {
-      putBack();
-      toast({ message: `Couldn't unfollow ${name}. Try again.` });
-    });
     const undo = async () => {
-      putBack();
-      await removal;
-      try {
+      const takeBack = inSchedule(scheduleId, (now) => ({
+        courses: withIt(now.courses, courses),
+        clubs: withIt(now.clubs, clubs),
+      }));
+      const save = async () => {
         await addOrgToSchedule(scheduleId, orgId);
         for (const { semester, chosen, needs } of terms) {
           // Nothing chosen and nothing to choose is a semester it is not taken in.
           const sections = chosen.length === 0 && !needs ? [null] : chosen;
           for (const section of sections) await chooseSection(scheduleId, orgId, semester, section);
         }
-      } catch {
-        takeOut();
-        toast({ message: `Couldn't undo. Follow ${name} again.` });
-        return;
-      }
-      // Adding another org meanwhile may have loaded the schedule without this one.
-      await reloadSchedule();
+      };
+      await propose(SCHEDULE, takeBack, save, FROM_SCHEDULE).catch(() =>
+        toast({ message: `Couldn't undo. Follow ${name} again.` }),
+      );
     };
     toast({ message: `Unfollowed ${name}`, action: { label: "Undo", onClick: () => void undo() } });
-    await removal;
-    // The calendar can have been loaded while the course or club was still in the schedule.
-    await reloadSchedule();
-    // It can come back by itself, when a section of it is chosen.
-    putBack();
+    const takeOut = inSchedule(scheduleId, (now) => ({
+      courses: without(now.courses),
+      clubs: without(now.clubs),
+    }));
+    const save = () => removeOrgFromSchedule(scheduleId, orgId);
+    await propose(SCHEDULE, takeOut, save, FROM_SCHEDULE).catch(() =>
+      toast({ message: `Couldn't unfollow ${name}. Try again.` }),
+    );
   };
 
   return (

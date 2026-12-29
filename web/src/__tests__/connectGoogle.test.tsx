@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 
 import { useConnectGoogle } from "../app/components/useConnectGoogle";
@@ -9,7 +9,8 @@ import {
   unauthorizeGoogle,
 } from "../app/utils/api/googleCalendar";
 import type { CalendarFields } from "../app/utils/types";
-import { useGcalEvents } from "../context/GCalEventsContext";
+import { useWhenFree } from "../app/hooks/useWhenFree";
+import { useGoogle } from "../context/GoogleContext";
 import { ToastProvider } from "../context/ToastContext";
 import Providers from "../app/components/frame/Providers";
 
@@ -24,11 +25,12 @@ const calendar = (id: string, extra = {}) => ({ id, summary: id, ...extra }) as 
 
 function Entry() {
   const { modals, label, open } = useConnectGoogle();
-  const { gcalEvents } = useGcalEvents();
+  const { gcalEvents } = useGoogle();
   return (
     <>
       <button onClick={open}>{label}</button>
       <p data-testid="events">{gcalEvents.map((event) => event.title).join()}</p>
+      <p data-testid="free">{useWhenFree()}</p>
       {modals}
     </>
   );
@@ -57,15 +59,22 @@ beforeEach(() => {
   vi.mocked(fetchGoogleEvents).mockImplementation((ids) =>
     Promise.resolve({
       events: ids.map((id) => ({
+        id,
+        busy: true,
         title: `from ${id}`,
         start: "2027-01-20",
         end: "2027-01-21",
         calendarId: id,
       })),
-      failed: 0,
+      failed: [],
     }),
   );
-  vi.mocked(unauthorizeGoogle).mockReset().mockResolvedValue(undefined);
+  vi.mocked(unauthorizeGoogle)
+    .mockReset()
+    .mockImplementation(() => {
+      vi.mocked(checkGoogleAuthStatus).mockResolvedValue({ authorized: false, expired: false });
+      return Promise.resolve();
+    });
 });
 
 it("shows the primary calendar until others are chosen, and remembers the choice", async () => {
@@ -94,10 +103,29 @@ it("shows the primary one when those chosen before are of another account", asyn
   );
 });
 
-it("says so when a calendar is missing", async () => {
-  vi.mocked(fetchGoogleEvents).mockResolvedValue({ events: [], failed: 1 });
+it("knows when they are free only with the events of every calendar, and says so once", async () => {
+  vi.mocked(fetchGoogleEvents).mockResolvedValueOnce({
+    events: [],
+    failed: ["me@andrew.cmu.edu"],
+  });
   show();
-  expect(await screen.findByText("Couldn't load some of your Google events")).toBeInTheDocument();
+  expect(screen.getByTestId("free")).toHaveTextContent("loading");
+  expect(await screen.findByText("Couldn't load your Google events")).toBeInTheDocument();
+  expect(screen.getByTestId("free")).toHaveTextContent("failed");
+  fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+  await waitFor(() => expect(screen.getByTestId("free")).toHaveTextContent("known"));
+  expect(screen.queryByText("Couldn't load your Google events")).not.toBeInTheDocument();
+});
+
+it("follows what changes in Google, for someone who comes back to the page", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  show();
+  await waitFor(() => expect(screen.getByTestId("events")).not.toBeEmptyDOMElement());
+  vi.mocked(fetchGoogleEvents).mockResolvedValue({ events: [], failed: [] });
+  vi.setSystemTime(Date.now() + 5 * 60_000);
+  act(() => void document.dispatchEvent(new Event("visibilitychange")));
+  await waitFor(() => expect(screen.getByTestId("events")).toBeEmptyDOMElement());
+  vi.useRealTimers();
 });
 
 it("opens the choice of calendars on the way back from Google, once", async () => {
@@ -128,8 +156,9 @@ it("offers another try when Google cannot be reached", async () => {
   vi.mocked(listGoogleCalendars).mockRejectedValueOnce(new Error("500"));
   show();
   await openDialog("Google Calendar");
-  expect(screen.getByRole("alert")).toHaveTextContent("Couldn't reach Google Calendar.");
-  fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+  const alert = screen.getByRole("alert");
+  expect(alert).toHaveTextContent("Couldn't reach Google Calendar.");
+  fireEvent.click(within(alert).getByRole("button", { name: "Try again" }));
   expect(await screen.findByRole("checkbox", { name: "Holidays" })).toBeInTheDocument();
 });
 
