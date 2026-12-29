@@ -16,8 +16,9 @@ import GuestNames, { Said } from "./GuestNames";
 import MessageGuests from "./MessageGuests";
 import type { EventData } from "./useEvent";
 
+/** With the mark at the beginning that Excel needs to read accents right. */
 function download(name: string, text: string) {
-  const url = URL.createObjectURL(new Blob([text], { type: "text/csv" }));
+  const url = URL.createObjectURL(new Blob(["\uFEFF", text], { type: "text/csv" }));
   const link = document.createElement("a");
   link.href = url;
   link.download = name;
@@ -159,7 +160,7 @@ export default function GuestList({
 
   const copy = async () => {
     try {
-      await navigator.clipboard.writeText(toLines(guests));
+      await navigator.clipboard.writeText(toLines(guests, questions));
       toast({ message: "Guest list copied" });
     } catch (error) {
       console.error("Failed to copy the guest list", error);

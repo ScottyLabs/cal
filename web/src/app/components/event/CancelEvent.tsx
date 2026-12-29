@@ -14,7 +14,7 @@ import Modal from "../Modal";
 import { LoadError, Skeleton } from "../ui/States";
 import HostMessage from "./HostMessage";
 import WhichDates from "./WhichDates";
-import { startOf } from "../../utils/session";
+import { isOver, startOf } from "../../utils/session";
 
 type Props = {
   session: Session;
@@ -32,6 +32,7 @@ export default function CancelEvent({ session, size, onClose }: Props) {
       <Ask
         event={{ ...data, day: data.recurrence_rule ? day : undefined }}
         shown={startOf(session)}
+        isOver={isOver(session)}
         size={size}
         onClose={onClose}
       />
@@ -53,10 +54,11 @@ type AskProps = Omit<Props, "session"> & {
   event: EventType;
   /** When the one is that the person looks at. */
   shown: Date;
+  isOver: boolean;
 };
 
-function Ask({ event, shown, size, onClose }: AskProps) {
-  const { title, day, tells = { date: 0, later: 0 } } = event;
+function Ask({ event, shown, isOver, size, onClose }: AskProps) {
+  const { title, day, guest_list: hasList, tells = { date: 0, later: 0 } } = event;
   const [only, setOnly] = useState(!!day);
   const [message, setMessage] = useState("");
   const { refresh, goTo } = useCalendar();
@@ -64,7 +66,9 @@ function Ask({ event, shown, size, onClose }: AskProps) {
   const router = useRouter();
   const toast = useToast();
   const count = only ? tells.date : tells.later;
-  const verb = count > 0 ? "Cancel" : "Delete";
+  // As in the menu, where one that repeats is canceled also when nobody goes.
+  const isCanceling = count > 0 || (!!day && !isOver);
+  const verb = isCanceling ? "Cancel" : "Delete";
 
   return (
     <FormModal
@@ -80,7 +84,7 @@ function Ask({ event, shown, size, onClose }: AskProps) {
           ...(count > 0 && message.trim() && { message: message.trim() }),
         });
         refresh();
-        toast({ message: `${title} was ${count > 0 ? "canceled" : "deleted"}` });
+        toast({ message: `${title} was ${isCanceling ? "canceled" : "deleted"}` });
         if (size === "panel") return close();
         // Beside the calendar it is there already.
         goTo(shown);
@@ -96,7 +100,9 @@ function Ask({ event, shown, size, onClose }: AskProps) {
           <HostMessage value={message} onChange={setMessage} />
         </>
       ) : (
-        <p className="text-muted">This can't be undone.</p>
+        <p className="text-muted">
+          {hasList && isOver && "The list of who came will be deleted too. "}This can't be undone.
+        </p>
       )}
     </FormModal>
   );

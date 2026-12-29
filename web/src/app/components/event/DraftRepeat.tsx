@@ -1,6 +1,6 @@
 import { useCalendar } from "~/context/CalendarContext";
 import { daysOffIn } from "../../utils/academicDates";
-import type { Draft } from "../../utils/draft";
+import { type Draft, repeatProblem } from "../../utils/draft";
 import { choose, datesOf, describeRepeat } from "../../utils/recurrence";
 import RepeatFields from "../RepeatFields";
 import Fact from "../ui/Fact";
@@ -73,7 +73,7 @@ export default function DraftRepeat({ draft, first, error, line, onChange }: Pro
       <RepeatFields
         repeat={repeat}
         startDate={when.startDate}
-        error={error}
+        problem={error ? repeatProblem(repeat, when.startDate) : undefined}
         onChange={(next) => onChange({ repeat: next })}
       />
     </DraftLine>

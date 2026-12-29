@@ -864,7 +864,7 @@ describe("a guest list", () => {
     await list();
     click("Copy list");
     expect(writeText).toHaveBeenCalledWith(
-      "Guest 1\tguest1@andrew.cmu.edu\tSigned up\nGuest 2\tguest2@andrew.cmu.edu\tOn the waitlist",
+      "Name\tEmail\tStatus\nGuest 1\tguest1@andrew.cmu.edu\tSigned up\nGuest 2\tguest2@andrew.cmu.edu\tOn the waitlist",
     );
     vi.unstubAllGlobals();
   });
@@ -1068,7 +1068,8 @@ describe("taking an event down", () => {
     await openPanel();
     await more("Cancel event");
     // Nobody goes to this one.
-    const shown = await dialog("Delete GBM?");
+    const shown = await dialog("Cancel GBM?");
+    expect(shown.queryByRole("textbox")).not.toBeInTheDocument();
     expect(fetchEvent).toHaveBeenCalledWith(5, "2027-02-06");
     expect(shown.getByRole("radio", { name: "Only Saturday, February 6" })).toBeChecked();
 

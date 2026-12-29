@@ -177,7 +177,9 @@ export function draftAgain(event: EventType, mine: CategoryOrg[], isAdmin = fals
 /** Whether leaving would lose something: what was written of a new event, any change to an old one. */
 export function hasChanges(draft: Draft, first: Draft, isNew: boolean) {
   if (!isNew) return JSON.stringify(draft) !== JSON.stringify(first);
-  return [draft.title, draft.location, draft.description, draft.picture].some((text) =>
+  const { title, location, description, picture, spots, signUpLink, questions } = draft;
+  const asked = questions.flatMap(({ text, choices }) => [text, ...(choices ?? [])]);
+  return [title, location, description, picture, spots, signUpLink, ...asked].some((text) =>
     text?.trim(),
   );
 }
@@ -234,25 +236,36 @@ const tooLong = (text: string, longest: number) =>
     ? `Too long: ${text.trim().length} / ${longest} characters`
     : undefined;
 
-function repeatError(repeat: Repeat, startDate: string): string | undefined {
+/** What is wrong with how it repeats, and in which field. */
+export function repeatProblem(
+  repeat: Repeat,
+  startDate: string,
+): { text: string; field: "choice" | "interval" | "end" } | undefined {
+  const at = (field: "choice" | "interval" | "end", text: string) => ({ field, text });
   if (repeat.choice === "none") return;
-  if (startDate > lastPossibleDay()) return "Repeating events must start in the next 6 months.";
+  if (startDate > lastPossibleDay()) {
+    return at("choice", "Repeating events must start in the next 6 months.");
+  }
   if (repeat.choice === "custom") {
     const { interval, frequency, days } = repeat.custom;
     const firstDay = new Date(startDate).getUTCDay();
-    if (!Number.isInteger(interval) || interval < 1) return "Enter how often it repeats.";
+    if (!Number.isInteger(interval) || interval < 1) {
+      return at("interval", "Enter how often it repeats.");
+    }
     if (frequency === "WEEKLY" && !days.includes(firstDay)) {
-      return `This event starts on a ${DAYS[firstDay]}. Select ${DAYS[firstDay]}, or change the date.`;
+      const name = DAYS[firstDay];
+      return at("choice", `This event starts on a ${name}. Select ${name}, or change the date.`);
     }
     if (repeat.ends === "after") {
-      return repeat.count >= 1 && repeat.count <= 200 ? undefined : "Enter a number from 1 to 200.";
+      const isCount = repeat.count >= 1 && repeat.count <= 200;
+      return isCount ? undefined : at("end", "Enter a number from 1 to 200.");
     }
   }
   if (repeat.goesOn) return;
   const until = untilOf(repeat, startDate);
-  if (!until) return "Enter an end date.";
-  if (until > lastPossibleDay()) return "The end date must be in the next 6 months.";
-  if (until < startDate) return "The end date must be after the start date.";
+  if (!until) return at("end", "Enter an end date.");
+  if (until > lastPossibleDay()) return at("end", "The end date must be in the next 6 months.");
+  if (until < startDate) return at("end", "The end date must be after the start date.");
 }
 
 function whenError(draft: Draft) {
@@ -306,7 +319,7 @@ export function check(draft: Draft, first: Draft, isNew: boolean) {
     // A series that was fine until now is only checked again when it changes.
     repeat:
       when.startDate && repeat && !draft.find && (isNew || moved || repeat !== first.repeat)
-        ? repeatError(repeat, when.startDate)
+        ? repeatProblem(repeat, when.startDate)?.text
         : undefined,
     location: tooLong(location, LONGEST.location),
     description: tooLong(description, LONGEST.description),

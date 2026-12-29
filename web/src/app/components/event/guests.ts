@@ -35,20 +35,25 @@ export function countAnswers({ choices }: Question, answers: (Said | null)[]) {
     .join(", ");
 }
 
+function tableOf(guests: Guests, questions: Question[]) {
+  const status = hasWaitlist(guests) ? ["Status"] : [];
+  const checkedIn = hasCheckIns(guests) ? ["Checked in"] : [];
+  const head = ["Name", "Email", ...status, ...questions.map(({ text }) => text), ...checkedIn];
+  return [head, ...rowsOf(guests)];
+}
+
 /** One guest a line, in the columns a spreadsheet makes of it. */
-export const toLines = (guests: Guests) =>
-  rowsOf(guests)
+export const toLines = (guests: Guests, questions: Question[]) =>
+  tableOf(guests, questions)
     .map((row) => row.map(plain).join("\t"))
     .join("\n");
 
 const cell = (text: string) => `"${plain(text).replaceAll('"', '""')}"`;
 
-export function toCsv(guests: Guests, questions: Question[]) {
-  const status = hasWaitlist(guests) ? ["Status"] : [];
-  const checkedIn = hasCheckIns(guests) ? ["Checked in"] : [];
-  const head = ["Name", "Email", ...status, ...questions.map(({ text }) => text), ...checkedIn];
-  return [head, ...rowsOf(guests)].map((row) => row.map(cell).join(",")).join("\r\n");
-}
+export const toCsv = (guests: Guests, questions: Question[]) =>
+  tableOf(guests, questions)
+    .map((row) => row.map(cell).join(","))
+    .join("\r\n");
 
 /** "Game night 2027-02-06.csv" */
 export const fileName = ({ title, day }: Session) =>

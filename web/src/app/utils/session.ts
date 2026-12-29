@@ -102,6 +102,7 @@ export const hasEnd = ({ start, end }: Times) => Date.parse(end) > Date.parse(st
 export const overAt = (session: Times) => onCampus(over(session));
 const over = (session: Times) =>
   hasEnd(session) ? Date.parse(session.end) : Date.parse(session.start) + AN_HOUR;
+export const isOver = (session: Times) => overAt(session) < campusNow();
 
 /** All-day events and sales that run for weeks are not somewhere to be at a time. */
 export const hasHours = (session: Pick<Session, "start" | "end" | "all_day">) =>

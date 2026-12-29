@@ -23,6 +23,8 @@ type Props = {
   /** As it is saved. */
   first: Draft;
   isNew: boolean;
+  /** How many go to it from this date on. */
+  going?: number;
   errors: Errors;
   line: LineState;
   onChange: (change: Partial<Draft>) => void;
@@ -154,9 +156,19 @@ function LastDay({ draft, error, typed, onType, onChange }: LastDayProps) {
 }
 
 /** Who can come, how they sign up, and who can find it. */
-export default function DraftWho({ draft, first, isNew, errors, line, onChange }: Props) {
+export default function DraftWho({
+  draft,
+  first,
+  isNew,
+  going = 0,
+  errors,
+  line,
+  onChange,
+}: Props) {
   const id = useId();
   const [typed, setTyped] = useState<Clock>({ date: "", time: "" });
+  // They were not told that the hosts would see their names.
+  const isTooLate = first.signUp !== "here" && going > 0;
   const { signUp, spots, questions, signUpLink, isListed } = draft;
   const asked = filledQuestions(draft);
   const isAnyGone = first.questions.some(({ id }) => asked.every((question) => question.id !== id));
@@ -171,12 +183,14 @@ export default function DraftWho({ draft, first, isNew, errors, line, onChange }
             variant="chip"
             size="sm"
             aria-pressed={signUp === way}
+            disabled={way === "here" && isTooLate}
             onClick={() => onChange({ signUp: way })}
           >
             {WAYS[way]}
           </Button>
         ))}
       </div>
+      {isTooLate && <p className="mt-2.5">You can't add sign-ups once people are going.</p>}
       {first.signUp === "here" && signUp !== "here" && (
         <p className="mt-2.5">
           You'll no longer see who signed up. You can't turn sign-ups back on while people are

@@ -1,11 +1,10 @@
 import { useState } from "react";
 import { useSchedule } from "~/context/ScheduleContext";
 import { useWhenFree } from "../../hooks/useWhenFree";
-import { campusNow } from "../../utils/clock";
 import type { EventPage } from "../../utils/types";
 import { hasPage } from "../../utils/event";
 import { whereOf } from "../../utils/places";
-import { hasHours, keyOf, overAt, saidYes, type Session } from "../../utils/session";
+import { hasHours, isOver, keyOf, saidYes, type Session } from "../../utils/session";
 import Place from "../Place";
 import { isOnMap } from "../place/PlaceMap";
 import Fact from "../ui/Fact";
@@ -31,7 +30,7 @@ function News({ session, page }: Pick<Props, "session" | "page">) {
           <Folded text={`"${text}"`} />
         </div>
       ))}
-      {overAt(session) < campusNow() && (
+      {isOver(session) && (
         <span className="block">
           {session.repeats ? "This date has passed" : "This event has ended"}
           {you?.here && ". You were there."}
@@ -68,13 +67,13 @@ export default function Facts(props: Props) {
   const [day, hours] = timesOf(session);
   const withTime = !isPage || !!session.picture;
   const isWeekly = session.repeats === "weekly";
-  const isOver = overAt(session) < campusNow();
-  const hasNews = isOver || !!movedFrom(session) || !!page?.messages.length;
+  const isPast = isOver(session);
+  const hasNews = isPast || !!movedFrom(session) || !!page?.messages.length;
   const place = whereOf(session);
   const whenFree = useWhenFree();
   const { loading: isStarting } = useSchedule();
   const fitWith = (one: Session) =>
-    isOver || !sessions ? undefined : fitOf(one, sessions, whenFree === "known");
+    isPast || !sessions ? undefined : fitOf(one, sessions, whenFree === "known");
   const fit = fitWith(session);
   // Pressing "Go" does not move the button: the line keeps its place, and whoever went before gets none.
   const [opened, setOpened] = useState({ key: keyOf(session), going: session.going });
@@ -86,7 +85,7 @@ export default function Facts(props: Props) {
   const isFitLoading =
     !fit &&
     (whenFree === "loading" || (isWeekLoading && (isStarting || whenFree === "known"))) &&
-    !isOver &&
+    !isPast &&
     !saidYes(session) &&
     hasHours(session);
 

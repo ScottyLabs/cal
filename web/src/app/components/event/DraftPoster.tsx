@@ -23,7 +23,7 @@ type Props = {
 
 /** The poster as it will be, to change for the host's own or another one of ours. What their own says fills in a new event. */
 export default function DraftPoster({ draft, poster, isNew, mark, children }: Props) {
-  const { change } = useDraft();
+  const { change, writing } = useDraft();
   // It can change while the poster is read.
   const latest = useRef(draft);
   latest.current = draft;
@@ -57,6 +57,11 @@ export default function DraftPoster({ draft, poster, isNew, mark, children }: Pr
   });
   // Its own poster can come once it is an event.
   const canUpload = !draft.find;
+  // One that was chosen now is a data URL. An old one can have its old date on it.
+  const isOld =
+    !!draft.picture &&
+    !draft.picture.startsWith("data:") &&
+    (isNew || JSON.stringify(draft.when) !== JSON.stringify(writing?.first.when));
   const hasPicture = !!draft.picture && canUpload;
 
   return (
@@ -98,7 +103,10 @@ export default function DraftPoster({ draft, poster, isNew, mark, children }: Pr
         {field}
       </div>
       <div className="min-w-0">{children}</div>
-      <div className="col-span-2 [&>p:not(:empty)]:mt-2.5">{status}</div>
+      <div className="col-span-2 [&>p:not(:empty)]:mt-2.5">
+        {status}
+        {isOld && <p className="text-muted">Check the date on your poster.</p>}
+      </div>
     </div>
   );
 }
