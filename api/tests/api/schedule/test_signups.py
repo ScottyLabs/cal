@@ -12,6 +12,7 @@ from icalendar import Calendar
 from sqlalchemy import text
 from sqlalchemy.orm import sessionmaker
 
+from app.models.event_occurrence import build_occurrences, extend_occurrences
 from app.models.free_times import load_everyone
 from app.models.going import schedule_going
 from app.models.models import (
@@ -428,8 +429,25 @@ class TestTwoAtOnce:
                 session.query(model).filter(model.id.not_in(ids)).delete()
             session.commit()
 
+    @pytest.fixture
+    def begin(self, engine):
+        """Starts something that has to wait for what the test has locked, and gives it once it does."""
+        waits = text(
+            "SELECT count(*) FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND datname = current_database()"
+        )
+        with ThreadPoolExecutor(1) as pool, engine.connect() as other:
+
+            def start(work, *rest):
+                answer = pool.submit(work, *rest)
+                while not other.scalar(waits):
+                    assert not answer.done(), answer.result()
+                    other.rollback()
+                return answer
+
+            yield start
+
     def test_who_is_told_that_they_are_in_stays_in(
-        self, auth_app, engine, bearer, hosted, go, line, db
+        self, auth_app, begin, bearer, hosted, go, line, db
     ):
         event_id = hosted(guest_list=True, spots=1)
         for user in (A, B):
@@ -444,21 +462,48 @@ class TestTwoAtOnce:
 
         # B is saving, and A asks before B is done. A share of the lock is what an event without spots gets, and is not enough to keep A waiting.
         db.get(Event, event_id, with_for_update={"read": True})
-        with ThreadPoolExecutor(1) as pool:
-            answer = pool.submit(ask)
-            waits = text(
-                "SELECT count(*) FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND datname = current_database()"
-            )
-            with engine.connect() as other:
-                while not other.scalar(waits):
-                    assert not answer.done()
-                    other.rollback()
-            now = datetime.now(timezone.utc)
-            db.add(UserSavedEvent(user_id=b, event_id=event_id, saved_at=now))
-            db.commit()
-            assert answer.result().status_code == 204
+        answer = begin(ask)
+        now = datetime.now(timezone.utc)
+        db.add(UserSavedEvent(user_id=b, event_id=event_id, saved_at=now))
+        db.commit()
+        assert answer.result(5).status_code == 204
 
         assert line(event_id) == ([1], [0])
+
+    @pytest.mark.parametrize("job", ["import", "later dates"])
+    def test_what_a_host_saves_while_a_job_writes_stays(
+        self, db, session_factory, world, hosted, begin, page, job
+    ):
+        event_id = hosted(org_id=world["org1"], repeats={"frequency": "WEEKLY"})
+        event = db.get(Event, event_id)
+        event.source_url, event.user_edited = "https://club.test/1", None
+        [rule] = event.recurrence_rules
+        rule.until, rule.last_generated_at = None, at(TODAY - 2 * WEEK)
+        db.commit()
+
+        names = ("org_id", "category_id", "event_timezone", "is_all_day", "semester")
+        names += ("location", "source_url", "start_datetime", "end_datetime")
+        fields = {name: getattr(event, name) for name in names}
+
+        def write():
+            with session_factory() as other:
+                if job == "import":
+                    listing = Listing({**fields, "title": "Theirs"})
+                    source = Event.source_url == event.source_url
+                    sync(other, None, [listing], source, [lambda e: e.source_url])
+                else:
+                    extend_occurrences(other)
+                other.commit()
+
+        db.get(Event, event_id, with_for_update=True, populate_existing=True)
+        written = begin(write)
+        event.title, event.user_edited = "Ours", [world["bob"]]
+        build_occurrences(db, [event_id])
+        db.commit()
+        written.result(5)
+        body = page(event_id)
+        assert body["title"] == "Ours"
+        assert len(body["next_dates"]) > 20
 
     def test_a_calendar_can_be_read_twice(
         self, db, world, session_factory, monkeypatch
