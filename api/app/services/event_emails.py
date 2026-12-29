@@ -258,6 +258,8 @@ def _letter(db: Session, news: News, buildings: list[Place]) -> Letter:
         return _claim(claim, org, asker)
     if claim:
         return _decided(claim, org)
+    if org and kind == "added":
+        return _added(org, facts)
     if not shown:
         raise ValueError(f"Update {update.id} is about nothing")
     if kind == "host":
@@ -433,6 +435,22 @@ def _claim(claim: Claim, host: Organization, asker: User) -> Letter:
         title=title,
         quote=(claim.note, f"{name_of(asker)}, {asker.email}"),
         buttons=[Link("Review request", manage_url(host))],
+        why=f"You're receiving this because you manage {host.name}.",
+    )
+
+
+def _added(host: Organization, facts: dict) -> Letter:
+    title = f"{facts['by']} added you to {host.name}"
+    text = "You can now add events and see who signed up."
+    if facts["role"] == "admin":
+        title = f"{facts['by']} made you an admin of {host.name}"
+        text = "You can now add events, link a calendar, and add other people."
+    return Letter(
+        subject=title,
+        preview=text,
+        title=title,
+        text=text,
+        buttons=[Link("View page", host_url(host))],
         why=f"You're receiving this because you manage {host.name}.",
     )
 

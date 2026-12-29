@@ -33,6 +33,8 @@ export type Change = { quote?: string } & (
   | { kind: "claim"; claim_id: number; by: string; andrew_id: string }
   /** For site admins: what people sent, of which so many say that an event is unsafe. */
   | { kind: "feedback"; unsafe: number; other: number }
+  /** `by` lets them run a course or club. */
+  | { kind: "added"; by: string; role: "admin" | "manager" }
   /** What became of their own request. */
   | { kind: "decided"; approved: boolean }
 );

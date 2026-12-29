@@ -111,6 +111,16 @@ describe("who may do what", () => {
     expect(rows("People")).toEqual(["Amy Lin amy1Admin", "meCan host"]);
   });
 
+  it("has the link for someone who has not signed in yet", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal("navigator", { ...navigator, clipboard: { writeText } });
+    await open({ people: [ME, { ...AMY, has_account: false }] });
+    expect(rows("People")[1]).toBe("Amy Lin amy1 Hasn't signed in yetCopy linkCan host");
+    fireEvent.click(button("Copy link"));
+    expect(writeText).toHaveBeenCalledWith(expect.stringMatching(/\/clubs\/4$/));
+    vi.unstubAllGlobals();
+  });
+
   it("does not offer to delete what an import would make again", async () => {
     await open({ host: clubOf({ source: "TartanConnect" }) });
     expect(there()).toEqual(["Add people", "Edit description"]);

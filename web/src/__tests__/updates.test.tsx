@@ -137,6 +137,14 @@ it("says what changed", async () => {
   expect(link).toHaveAttribute("href", "/events/5?day=2027-02-05");
 });
 
+it("tells a new officer who added them, and leads to what they can do", async () => {
+  answer({ ...asked, ids: [3], changes: [{ kind: "added", by: "Dee Osei", role: "manager" }] });
+  show();
+  const link = within((await rows())[0]!).getByRole("link");
+  expect(link).toHaveTextContent("KGBDee Osei added you. You can now host for this club");
+  expect(link).toHaveAttribute("href", "/clubs/4?open=manage-4");
+});
+
 it("has seen what was on the screen for a moment, and nothing under something else", async () => {
   answer(moved, { ...moved, ids: [3], date: { ...moved.date!, event_id: 6 } }, asked);
   const inView = vi.fn<() => Element | null>(() => null);

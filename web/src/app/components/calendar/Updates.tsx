@@ -128,6 +128,14 @@ function Said({ change, update: { host, date } }: { change: Change; update: Upda
           {change.by} ({change.andrew_id}) asked to manage this {what}
         </span>
       );
+    case "added":
+      return (
+        <span className="block">
+          {change.role === "admin"
+            ? `${change.by} made you an admin of this ${what}`
+            : `${change.by} added you. You can now host for this ${what}`}
+        </span>
+      );
     case "decided":
       return (
         <span className="block">
@@ -191,7 +199,10 @@ function leadsTo({ date, host, changes }: Update) {
   if (changes.some(({ kind }) => kind === "feedback")) return "/manager";
   if (!host) return undefined;
   const isTheirs = changes.some(
-    (change) => change.kind === "claim" || (change.kind === "decided" && change.approved),
+    (change) =>
+      change.kind === "claim" ||
+      change.kind === "added" ||
+      (change.kind === "decided" && change.approved),
   );
   return isTheirs ? managePath(host) : openHost(host);
 }

@@ -3,7 +3,9 @@ import { Menu, MenuButton } from "@headlessui/react";
 import { useAuth } from "~/context/AuthContext";
 import { useToast } from "~/context/ToastContext";
 import { addPeople, removePerson, updatePerson } from "../../utils/api/organizations";
+import { openHost, pathOf } from "../../utils/open";
 import type { AdminInOrg } from "../../utils/types";
+import { useShareLink } from "../event/useShare";
 import { quietLink } from "../ui/links";
 import FormModal from "../FormModal";
 import Part from "../ui/Part";
@@ -30,6 +32,11 @@ export default function People({ host, people, canManage, onChange, onLeft }: Pr
   const [removing, setRemoving] = useState<AdminInOrg>();
   const { dbUser } = useAuth();
   const toast = useToast();
+  // Nobody else tells them that they can sign in now.
+  const { label, share } = useShareLink(
+    host.name,
+    pathOf(openHost({ id: host.org_id, name: host.name }))!,
+  );
   const isMe = ({ user_id }: AdminInOrg) => user_id === dbUser?.id;
   const isLast = (person: AdminInOrg) => runsAll(person) && people.filter(runsAll).length === 1;
 
@@ -69,6 +76,11 @@ export default function People({ host, people, canManage, onChange, onLeft }: Pr
                 {!person.has_account && " Hasn't signed in yet"}
               </span>
             </span>
+            {!person.has_account && (
+              <button type="button" className={`${quietLink} flex-shrink-0`} onClick={share}>
+                {label}
+              </button>
+            )}
             {canManage || isMe(person) ? (
               <Menu>
                 <MenuButton

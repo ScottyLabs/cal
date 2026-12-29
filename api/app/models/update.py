@@ -63,6 +63,8 @@ def _is_true(news: News, role: str | None) -> bool:
         return news.canceled is not None
     if update.kind == "decided":
         return claim is not None
+    if update.kind == "added":
+        return role == update.facts["role"]
     if update.kind == "claim":
         return claim is not None and claim.status == "pending" and role == "admin"
     if not shown:
@@ -223,7 +225,7 @@ def _change_to_dict(news: News) -> dict[str, Any]:
     update, org, claim = news.update, news.org, news.claim
     said = (
         *("was", "was_place", "later", "more", "events"),
-        *("by", "held", "site", "answer"),
+        *("by", "held", "site", "answer", "role"),
     )
     change = {
         "kind": update.kind,
@@ -272,11 +274,13 @@ def news_to_dicts(news: list[News]) -> list[dict[str, Any]]:
     groups: dict[tuple, list[News]] = {}
     for item in news:
         date, claim = item.date, item.claim
-        about = (date.start_datetime, date.event_id) if date else (claim and claim.id,)
+        about = (1, claim.id if claim else 0, item.org.id if item.org else 0)
+        if date:
+            about = (0, date.start_datetime, date.event_id)
         groups.setdefault(about, []).append(item)
 
     found = []
-    for about in sorted(groups, key=lambda key: (len(key) == 1, key)):
+    for about in sorted(groups):
         items = groups[about]
         date, host, claim = items[-1].date, items[-1].host, items[-1].claim
         # Of each kind only the last, but all that a host wrote. Whoever got a spot and lost it again is on the waitlist.
