@@ -450,6 +450,8 @@ describe("a sign-up", () => {
   });
 
   it.each([
+    [7, 0, "40 spots", "Sign up"],
+    [8, 0, "8 of 40 spots taken", "Sign up"],
     [23, 0, "23 of 40 spots taken", "Sign up"],
     [40, 0, "Full", "Join waitlist"],
     [40, 6, "Full, 6 on the waitlist", "Join waitlist"],
@@ -875,6 +877,16 @@ describe("a guest list", () => {
       .getAllByRole("listitem")
       .map((item) => [...item.querySelectorAll("p")].map((line) => line.textContent));
     expect(said).toEqual([["Food? None", "Note? Late"], ["Food? Vegan"], ["Food? None"]]);
+  });
+
+  it("shows the host what guests are asked", async () => {
+    isHosted(3, 0, {
+      questions: [{ id: "n", text: "Allergies?", choices: null, required: false }],
+    });
+    await openPanel();
+    fireEvent.click(await screen.findByRole("button", { name: "1 question" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "What guests are asked" }));
+    expect(dialog.getByLabelText("Allergies? (optional)")).toBeInTheDocument();
   });
 
   it("has the emails of those who have a spot, as an email takes them", async () => {

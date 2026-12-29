@@ -1,9 +1,11 @@
+import { useState } from "react";
 import { formatDay, formatMonthDay, formatStart } from "../../utils/calendarUtils";
 import { siteOf } from "../../utils/links";
 import { isOver, saidYes, type Session } from "../../utils/session";
 import type { EventPage } from "../../utils/types";
 import Fact from "../ui/Fact";
 import { nameLink } from "../ui/links";
+import Questions from "./Questions";
 import { deadlineOf, spotsOf } from "./signUp";
 
 /** How many go on this date. The page may be older than the answer of the person. */
@@ -12,13 +14,18 @@ function countOf(page: EventPage, session: Session) {
   return page.going + Number(session.going) - Number(page.you.going);
 }
 
+/** From so many on, it says that people come. */
+const MANY = 10;
+
 function Count({ page, session }: { page: EventPage; session: Session }) {
   const spots = spotsOf(page, session);
   if (spots) {
     const { taken, waiting, isFull } = spots;
+    const isEarly = taken < MANY && taken < spots.spots / 5;
     return (
       <b className="block font-semibold text-ink">
-        {!isFull && `${taken} of ${spots.spots} spots taken`}
+        {/* "0 of 200 spots taken" speaks against going. */}
+        {!isFull && (isEarly ? `${spots.spots} spots` : `${taken} of ${spots.spots} spots taken`)}
         {isFull && (waiting > 0 ? `Full, ${waiting} on the waitlist` : "Full")}
       </b>
     );
@@ -44,9 +51,28 @@ export default function Coming({ page, session }: { page: EventPage; session: Se
   const isUnlisted = page.can_edit && !page.is_listed;
   const isAsked =
     !isOver(session) && (hasList || !saidYes(session)) && deadline && !deadline.isPast;
+  const [isPreview, setIsPreview] = useState(false);
+  const questions = (hasList && page.questions) || [];
   if (!isCounted && !isAsked && !isUnlisted && !hasList && !link) return null;
   return (
-    <Fact icon="people" title={hasList && "Sign-up required"}>
+    <Fact
+      icon="people"
+      title={
+        hasList && (
+          <>
+            Sign-up required
+            {questions.length > 0 && (
+              <>
+                ,{" "}
+                <button type="button" className={nameLink} onClick={() => setIsPreview(true)}>
+                  {questions.length} question{questions.length > 1 && "s"}
+                </button>
+              </>
+            )}
+          </>
+        )
+      }
+    >
       {link && (
         <a
           href={link}
@@ -68,6 +94,17 @@ export default function Coming({ page, session }: { page: EventPage; session: Se
         <span className="block">Sign-ups closed {formatMonthDay(deadline.closes)}</span>
       )}
       {isUnlisted && <span className="block">Only people with the link can see this</span>}
+      {isPreview && (
+        <Questions
+          title="What guests are asked"
+          submit="Done"
+          questions={questions}
+          first={{}}
+          isEditing={false}
+          onClose={() => setIsPreview(false)}
+          onSubmit={async () => undefined}
+        />
+      )}
     </Fact>
   );
 }
