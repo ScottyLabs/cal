@@ -170,9 +170,7 @@ export default function Calendar() {
 
   if (!inView) return null;
 
-  const error = failed && (
-    <LoadError onRetry={retry}>Couldn't load your calendar.</LoadError>
-  );
+  const error = failed && <LoadError onRetry={retry}>Couldn't load your calendar.</LoadError>;
   let body: ReactNode;
   if (view === "month") {
     body = <MonthGrid days={days} month={day.getMonth()} sessions={shown} onDay={openDay} />;

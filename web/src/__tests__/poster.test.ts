@@ -44,8 +44,14 @@ const LOGO_TOP = 500 - (5 + 1 + 15) * 4;
 it.each(["GBM", "Budgeting & Financial Literacy Workshop"])(
   "keeps the date of %s clear of the logo",
   (title) => {
-    const drawn = ART.date({ event: { ...event, title }, height: 500, text: "", shape: "", paper: "" });
-    expect(drawn.props.y).toBeLessThan(LOGO_TOP - 10);
+    const drawn = ART.date({
+      event: { ...event, title },
+      height: 500,
+      text: "",
+      shape: "",
+      paper: "",
+    });
+    expect((drawn.props as { y: number }).y).toBeLessThan(LOGO_TOP - 10);
   },
 );
 
