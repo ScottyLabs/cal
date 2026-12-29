@@ -5,6 +5,7 @@ import math
 import re
 from datetime import date, datetime, time, timedelta, timezone
 from itertools import islice, takewhile
+from time import thread_time
 from typing import Any, NamedTuple
 from zoneinfo import ZoneInfo
 
@@ -44,6 +45,11 @@ RECENT = timedelta(days=365)
 MAX_AGE = timedelta(days=5 * 365)
 SECRET_LINK_MESSAGE = "This is a secret link that gives access to a private calendar. Make the calendar public and use its public link."
 MAX_COUNT = 1000
+# A calendar can be from anyone, and one that takes long to read keeps everyone waiting. 2,000 events take half a second.
+MAX_EVENTS = 5000
+MAX_TEXT = 10_000
+MAX_SECONDS = 10
+TOO_LARGE_MESSAGE = "This calendar is too large to import."
 # As many days as the oldest event can have.
 MAX_DATES = 40 * 366
 # The parts of a rule that Repeats has, and all that are read.
@@ -99,7 +105,7 @@ def fetch(url: str) -> Page:
             "The calendar's website took too long to respond. Try again in a few minutes."
         ) from None
     except TooLarge:
-        raise ICalFetchError("This calendar is too large to import.") from None
+        raise ICalFetchError(TOO_LARGE_MESSAGE) from None
     except Unreachable:
         raise ICalFetchError("Couldn't reach this link. Check it for typos.") from None
     if page.status in (401, 403, 404):
@@ -117,6 +123,10 @@ def fetch(url: str) -> Page:
 
 
 def read(text: str) -> Feed:
+    if text.count("BEGIN:VEVENT") > MAX_EVENTS:
+        raise ICalFetchError(TOO_LARGE_MESSAGE)
+    # Of this thread alone, so that a busy server refuses nothing.
+    began = thread_time()
     try:
         calendar = Calendar.from_ical(text)
     except (ValueError, IndexError, KeyError):
@@ -129,6 +139,8 @@ def read(text: str) -> Feed:
 
     feed = Feed(_text(calendar, "X-WR-CALNAME"), [], set(), set())
     for uid, components in by_uid.items():
+        if thread_time() - began > MAX_SECONDS:
+            raise ICalFetchError(TOO_LARGE_MESSAGE)
         try:
             entry = _read_event(uid, components, zone)
         except (AttributeError, KeyError, TypeError, ValueError) as error:
@@ -145,7 +157,7 @@ def read(text: str) -> Feed:
 
 
 def _text(component, key: str) -> str:
-    return str(component.get(key) or "").strip()
+    return str(component.get(key) or "")[:MAX_TEXT].strip()
 
 
 def _value(component, key: str) -> Any:
@@ -275,6 +287,13 @@ def _read_repeats(
         week_start == "SU" and ("SU" not in days or len(days) == 1)
     )
     now = datetime.now(timezone.utc)
+    dates = rrulestr(
+        re.sub(r";?UNTIL=[^;]*", "", rule.to_ical().decode()),
+        dtstart=start.astimezone(zone),
+    )
+    if next(iter(dates), None) is None:
+        # Like every February 30. Looking for one takes seconds, so nobody does it again.
+        return repeats._replace(frequency=None, extra=extra | {start})
     if (
         rule.keys() <= SIMPLE_RULE
         and all(len(rule.get(key, [])) < 2 for key in ("BYMONTH", "BYMONTHDAY"))
@@ -293,10 +312,6 @@ def _read_repeats(
         )
 
     # Something else, like the last weekday of a month: its dates one by one. The calendar is read again long before they run out.
-    dates = rrulestr(
-        re.sub(r";?UNTIL=[^;]*", "", rule.to_ical().decode()),
-        dtstart=start.astimezone(zone),
-    )
     last = min(until or now + HORIZON, now + HORIZON)
     coming = {
         day
