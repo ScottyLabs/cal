@@ -97,7 +97,7 @@ export default function Actions({ event, size }: { event: EventData; size: "pane
   const isOver = overAt(session) < now;
   const asked = page?.asked;
   const isInvited = !!asked?.can_answer;
-  const isForSharing = isHosting || (isOver && !scan.door && !scan.isHere);
+  const isForSharing = isHosting || (isOver && !scan.door);
   const isAtDoor = isHosting && !!page?.guest_list && isDoorOpen(session, now);
   const canEdit = isHosting || !!page?.can_edit;
   // "Go every week" takes its room. Only site admins see both.

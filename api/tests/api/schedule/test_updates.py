@@ -104,7 +104,11 @@ def test_all_that_changed_about_a_date_is_one_row(
     api("POST", f"/events/{event_id}/guests/message", BOB, **message)
     # From there on it is another series, and what they were told goes with it.
     dates = {"from": other.isoformat(), "only": False}
-    edit(event_id, dates=dates, location="Wean 5")
+    rest = edit(event_id, dates=dates, location="Wean 5").json["id"]
+    path = f"/events/{rest}/page?day={other}"
+    sent = [api("GET", path, who).json["messages"] for who in (B, BOB, C)]
+    assert [len(messages) for messages in sent] == [1, 1, 0]
+    assert sent[0][0]["text"] == "Bring a mug"
     later()
     assert kinds(B) == [["in"], ["in", "message", "moved"]]
     assert kinds(C) == [["moved"]]

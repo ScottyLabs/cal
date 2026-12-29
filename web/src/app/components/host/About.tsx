@@ -1,43 +1,13 @@
 "use client";
 
-import { type ReactNode, useCallback, useState } from "react";
+import type { ReactNode } from "react";
 import { namesOf } from "../../clubs/search";
 import type { CourseSummary, OrgSummary } from "../../utils/types";
 import OpenLink from "../OpenLink";
 import { buttonClass } from "../ui/Button";
+import Folded from "../ui/Folded";
 import { quietLink, textLink } from "../ui/links";
 import type { Size } from "./HostWeek";
-
-/** Text that is folded after some lines. */
-function Folded({ text }: { text: string }) {
-  const [isLong, setIsLong] = useState(false);
-  const [isOpen, setIsOpen] = useState(false);
-  const measure = useCallback((element: HTMLElement | null) => {
-    if (element) setIsLong(element.scrollHeight > element.clientHeight);
-  }, []);
-
-  return (
-    <>
-      <p
-        ref={measure}
-        className={`whitespace-pre-line break-words [text-wrap:pretty] ${isOpen ? "" : "line-clamp-[10]"}`}
-      >
-        {/* Folded, an empty line would be one less to read. */}
-        {isOpen ? text : text.replaceAll(/\n\s*\n/gu, "\n")}
-      </p>
-      {isLong && (
-        <button
-          type="button"
-          aria-expanded={isOpen}
-          className={`${quietLink} mt-1 text-14 leading-5`}
-          onClick={() => setIsOpen(!isOpen)}
-        >
-          {isOpen ? "Show less" : "Show more"}
-        </button>
-      )}
-    </>
-  );
-}
 
 type Props = {
   org: OrgSummary;

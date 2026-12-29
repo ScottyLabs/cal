@@ -86,6 +86,7 @@ const page: EventPage = {
   you: { going: false, every: false, waiting: null, hosting: false },
   can_edit: false,
   is_cohost: false,
+  messages: [],
 };
 
 const games: Session = {
@@ -1124,6 +1125,14 @@ describe("at the door", () => {
     await act(() => changed("event/"));
     expect(screen.queryByText("You're checked in")).not.toBeInTheDocument();
     expect(scanDoor).toHaveBeenCalledTimes(1);
+  });
+
+  it("says that they were there once it is over", async () => {
+    isListed({ you: { ...page.you!, going: true, here: at(6, 12) } });
+    vi.setSystemTime(new Date(2027, 1, 7, 12));
+    await openPage("2027-02-06");
+    expect(await screen.findByText("This event has ended. You were there.")).toBeInTheDocument();
+    expect(screen.queryByText("You're checked in")).not.toBeInTheDocument();
   });
 
   it("forgets the key also after someone signed up there", async () => {
