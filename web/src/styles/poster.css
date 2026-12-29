@@ -1,5 +1,5 @@
 /* How wide the paper is that a poster lies on. */
-@property --paper {
+@property --paper-width {
   syntax: "<length>";
   inherits: true;
   initial-value: 0px;
@@ -21,7 +21,7 @@
 }
 
 .poster-tall {
-  --paper: 100cqw;
+  --paper-width: 100cqw;
   @apply rounded-none max-wide:h-[--height] max-wide:w-auto max-wide:overflow-visible wide:aspect-auto wide:h-full;
 }
 
@@ -97,7 +97,7 @@
 /* In a band it is in line with what is below, to both edges of the paper, which is wider than the poster. */
 @media (max-width: 1099px) {
   .poster-tall :is(.poster-title, .poster-mark) {
-    right: calc(var(--edge) - max(0px, var(--paper) - 0.8 * var(--height)));
+    right: calc(var(--edge) - max(0px, var(--paper-width) - 0.8 * var(--height)));
   }
 
   .poster-tall :is(.poster-title, .poster-date) {
