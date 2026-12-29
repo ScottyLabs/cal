@@ -32,20 +32,9 @@ def _find(db, schedule_id: int) -> Schedule:
     return schedule
 
 
-@schedules_bp.get("/schedules")
-def get_schedules():
-    """One for each semester, newest first"""
-    return jsonify(
-        [
-            {"id": s.id, "name": term_name(s.semester or "")}
-            for s in list_schedules(g.db, me())
-        ]
-    )
-
-
 @schedules_bp.get("/schedule")
 def get_schedule():
-    """The one with `schedule_id`, or else that of this semester. `setup`: what to ask the person, "first" or "term", until they finish or skip it."""
+    """The one with `schedule_id`, or else that of this semester. `setup`: what to ask the person, "first" or "term", until they finish or skip it. `semesters`: all that the person has, newest first."""
     db = g.db
     schedule_id = request.args.get("schedule_id", type=int)
     schedule = find_schedule(db, me(), schedule_id) if schedule_id else None
@@ -65,6 +54,10 @@ def get_schedule():
             "clubs": clubs,
             "schedule_id": schedule.id,
             "name": term_name(schedule.semester or ""),
+            "semesters": [
+                {"id": one.id, "name": term_name(one.semester or "")}
+                for one in list_schedules(db, me())
+            ],
             "setup": schedule.setup,
         }
     )

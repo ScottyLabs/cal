@@ -12,6 +12,7 @@ from app.models.event_page import find_date
 from app.models.models import Admin, Category, Event, Feedback, Organization, User
 from app.models.user import name_of
 from app.services.account import delete_account
+from app.services.email import is_on
 from app.services.google_service import (
     begin_sync,
     end_sync,
@@ -36,6 +37,7 @@ PAGE = re.compile(r"/(?![/\\\s]).*|event \d+, .+, \d{4}-\d\d-\d\d", re.DOTALL)
 
 @me_bp.get("/me")
 def get_me():
+    """`has_email`: whether any email is sent at all."""
     user = me()
     return jsonify(
         {
@@ -45,6 +47,7 @@ def get_me():
             "lname": user.lname,
             "calendar_id": user.calendar_id,
             "is_site_admin": is_site_admin(),
+            "has_email": is_on(),
         }
     )
 

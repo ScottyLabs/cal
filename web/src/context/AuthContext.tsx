@@ -32,6 +32,8 @@ export interface DbUser {
   lname: string | null;
   calendar_id: string | null;
   is_site_admin: boolean;
+  /** Whether any email is sent at all. */
+  has_email: boolean;
 }
 
 interface AuthContextValue {

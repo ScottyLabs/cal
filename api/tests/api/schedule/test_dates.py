@@ -961,7 +961,7 @@ def test_without_email_nobody_is_promised_one(monkeypatch, api, hosted):
 
     def says():
         guests = api("GET", f"/events/{event_id}/guests", BOB).json
-        return guests["has_email"], api("GET", "/me/emails", BOB).json["is_on"]
+        return guests["has_email"], api("GET", "/me", BOB).json["has_email"]
 
     assert says() == (True, True)
     monkeypatch.delenv("EMAIL_DIR")

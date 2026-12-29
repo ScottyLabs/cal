@@ -3,8 +3,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useCalendar } from "~/context/CalendarContext";
 import { useSchedule } from "~/context/ScheduleContext";
-import { useData } from "../data/useData";
-import { listSchedules } from "../utils/api/schedules";
 import { campusNow } from "../utils/clock";
 import { dayKey, fromKey } from "../utils/days";
 import { firstDayOf, startOfTerm } from "../utils/sections";
@@ -12,11 +10,9 @@ import SubscribeDialog from "./SubscribeDialog";
 
 /** The semesters of the person, and their schedule in another calendar app. */
 export function useSchedules(onConnectGoogle: () => void) {
-  const { currentScheduleId, chosenId, term, courses, loading, setChosenId } = useSchedule();
+  const schedule = useSchedule();
+  const { currentScheduleId, chosenId, term, semesters, courses, loading, setChosenId } = schedule;
   const { day, goTo } = useCalendar();
-  // That of a new semester is made when it is first asked for.
-  const key = currentScheduleId ? "me/schedules" : "";
-  const { data: semesters = [] } = useData(key, listSchedules);
   const [isSubscribing, setIsSubscribing] = useState(false);
   // Other apps get the newest, and by themselves the next one.
   const newest = semesters[0]?.id ?? currentScheduleId;

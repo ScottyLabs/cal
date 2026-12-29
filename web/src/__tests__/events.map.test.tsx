@@ -13,7 +13,6 @@ import type { Session } from "../app/utils/session";
 
 vi.mock("../app/utils/api/schedules", () => ({
   getSchedule: vi.fn(),
-  listSchedules: () => Promise.resolve([]),
 }));
 
 const HOUR = 3600_000;

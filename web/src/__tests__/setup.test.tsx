@@ -13,7 +13,6 @@ import Providers from "../app/components/frame/Providers";
 vi.mock("../app/utils/api/schedules", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   getSchedule: vi.fn(),
-  listSchedules: () => Promise.resolve([{ id: 5, name: "Spring 2027" }]),
 }));
 
 vi.mock("../app/utils/toJpeg");

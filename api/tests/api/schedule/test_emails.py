@@ -644,7 +644,7 @@ def test_the_host_hears_how_many_come(api, hosted, sign_up, evening, db, world):
 
 def test_which_emails_someone_gets(api, monkeypatch):
     assert api("GET", "/me/emails").status_code == 401
-    start = {"reminders": False, "counts": True, "is_on": True}
+    start = {"reminders": False, "counts": True}
     assert api("GET", "/me/emails", A).json == start
     changed = api("PATCH", "/me/emails", A, reminders=True).json
     assert changed == api("GET", "/me/emails", A).json == {**start, "reminders": True}
@@ -673,7 +673,6 @@ def test_unsubscribing_takes_a_click_and_no_sign_in(api, client, hosted, go, eve
     assert api("GET", "/me/emails", A).json == {
         "reminders": False,
         "counts": True,
-        "is_on": True,
     }
     assert client.post(path[:-3] + "abc").status_code == 404
 

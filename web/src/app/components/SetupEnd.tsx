@@ -126,8 +126,9 @@ function Events() {
 
 /** Asked once. Later it is in the account menu. */
 function WeeklyEmail() {
+  const { dbUser } = useAuth();
   const mine = useMyEmails();
-  if (!mine.emails?.is_on || mine.emails.week === undefined) return null;
+  if (!dbUser?.has_email || mine.emails?.week === undefined) return null;
   return (
     <div className="mt-[26px] border-y border-line [section+&]:mt-0 [section+&]:border-t-0">
       <EmailSwitches names={["week"]} {...mine} />

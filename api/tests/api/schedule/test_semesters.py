@@ -27,15 +27,14 @@ def open_app(client, bearer, alice):
     return get
 
 
-def test_a_new_person_gets_one(open_app, semester, client, bearer):
+def test_a_new_person_gets_one(open_app, semester):
     semester("Spring_27")
     first = open_app()
     assert (first["courses"], first["clubs"]) == ([], [])
     # A second tab gets the same one.
     again = open_app()
     assert again["schedule_id"] == first["schedule_id"]
-    listed = client.get("/api/schedules", headers=bearer(**ALICE)).get_json()
-    assert listed == [{"id": first["schedule_id"], "name": "Spring 2027"}]
+    assert first["semesters"] == [{"id": first["schedule_id"], "name": "Spring 2027"}]
 
 
 def test_clubs_go_on_and_old_courses_do_not(

@@ -5,7 +5,7 @@ from flask import Blueprint, Response, abort, g, jsonify, request
 from app.api.request import body
 from app.emails.letter import TEMPLATES
 from app.models.models import User
-from app.services.email import SWITCHES, is_on, kinds, read_unsubscribe
+from app.services.email import SWITCHES, kinds, read_unsubscribe
 from app.utils.auth import me, public
 
 emails_bp = Blueprint("emails", __name__)
@@ -20,17 +20,16 @@ ABOUT = {
 
 
 def _wanted(user: User) -> dict[str, bool]:
-    wanted = {
+    return {
         name: getattr(user, SWITCHES[kind].key)
         for name, kind in NAMES.items()
         if kind in kinds()
     }
-    return {**wanted, "is_on": is_on()}
 
 
 @emails_bp.get("/me/emails")
 def get_my_emails():
-    """The kinds that can be turned off: {"reminders", "week", "counts"}, without "week" while that is not sent. The others are about something the person asked for. `is_on`: whether any email is sent at all."""
+    """The kinds that can be turned off: {"reminders", "week", "counts"}, without "week" while that is not sent. The others are about something the person asked for."""
     return jsonify(_wanted(me()))
 
 
