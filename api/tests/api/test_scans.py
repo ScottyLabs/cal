@@ -17,6 +17,7 @@ SAYS = {
     "weekly": False,
     "location": "Doherty Hall 1212",
     "description": "Free food",
+    "kinds": ["food"],
 }
 
 
@@ -64,10 +65,16 @@ def test_what_a_flyer_says(gateway, scan):
 
 
 def test_long_text_and_a_wrong_day(gateway, scan):
-    gateway.says = {"title": "x" * 900, "date": "next Friday", "weekly": "yes"}
+    gateway.says = {
+        "title": "x" * 900,
+        "date": "next Friday",
+        "weekly": "yes",
+        "kinds": "all",
+    }
     flyer = scan().get_json()
     assert len(flyer["title"]) == 200
     assert (flyer["date"], flyer["weekly"], flyer["location"]) == ("", False, "")
+    assert flyer["kinds"] == []
 
 
 def test_a_picture_of_something_else(gateway, scan):

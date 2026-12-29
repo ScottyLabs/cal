@@ -8,7 +8,7 @@ from flask import Blueprint, abort, g, jsonify, request
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import joinedload
 
-from app.api.request import body, day_arg, jpeg_body, message_of
+from app.api.request import body, day_arg, jpeg_body, message_of, short_list
 from app.models.cancellation import find_canceled, remember_canceled
 from app.models.claim import with_managed
 from app.models.days_off import keep_days_off, skip_days_off, skips_days_off
@@ -94,6 +94,7 @@ FIELDS = ONLY_HERE | {
     "event_timezone",
     "location",
     "category_id",
+    "topics",
 }
 # A change to these can be for some dates. The others say who can come to all of them, and what the poster is.
 OF_DATES = OF_ONE_DATE | {"is_all_day", "event_timezone"}
@@ -102,6 +103,7 @@ MAX_LENGTHS = {"title": 200, "location": 200, "description": 5000, "signup_url":
 PATTERN = ("count", "until", "by_day", "by_month_day", "by_month")
 MAX_TIMES = 200
 MAX_SPOTS = 2000
+MAX_TOPICS = 40
 MAX_AGE = timedelta(days=5 * 365)
 # Beyond these, some timezones have no date for it.
 YEARS = range(2000, 2100)
@@ -133,6 +135,10 @@ def checked(data: dict) -> dict[str, Any]:
         elif name == "spots":
             if type(value) is not int or not 1 <= value <= MAX_SPOTS:
                 abort(400, f"spots must be a number from 1 to {MAX_SPOTS}")
+        elif name == "topics":
+            fields[name] = short_list(data, name, str, MAX_TOPICS)
+            if any(len(topic) > 60 for topic in value):
+                abort(400, "A topic can have at most 60 characters")
         elif name == "questions":
             fields[name] = checked_questions(value)
         else:

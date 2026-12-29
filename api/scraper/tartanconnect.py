@@ -48,6 +48,21 @@ TOPICS = {
 }
 
 
+# Clubs tick these for anything: a satire magazine is "Sports and Recreation", an investment contest a "Performance". They count for a club that has such a tag itself.
+_ARTISTIC = {
+    "Performance/Artistic",
+    "Music-focused",
+    "Dance-focused",
+    "Maker Activities",
+    "Media/Publications",
+}
+_NEEDS_TAG = {
+    "Sports and Recreation": {"Club Sports/Recreation", "Martial Arts"},
+    "Art": _ARTISTIC,
+    "Performance": _ARTISTIC,
+}
+
+
 class Post(NamedTuple):
     """An event as TartanConnect lists it."""
 
@@ -177,14 +192,20 @@ def audience_of(tags: list[str]) -> str | None:
     return "Open to everyone." if NON_MEMBERS in tags else None
 
 
-def topics_of(tags: list[str]) -> list[str]:
+def topics_of(tags: list[str], of_club: list[str] | None = None) -> list[str]:
+    """What it is about. `of_club`: the tags of its host. An office has none."""
     topics = [
         TOPICS.get(tag, re.sub(r"\s*[/&]\s*", " and ", tag))
         for tag in tags
         if tag not in (NON_MEMBERS, MEMBERS_ONLY)
         and not tag.startswith(tuple(STUDENTS))
     ]
-    return [topic for topic in topics if topic]
+    own = set(of_club or ())
+    return [
+        topic
+        for topic in topics
+        if topic and not (own and own.isdisjoint(_NEEDS_TAG.get(topic, own)))
+    ]
 
 
 def save(db: Session, run: AgentRun, found: tuple[list[dict], Feed]) -> None:
@@ -219,7 +240,7 @@ def save(db: Session, run: AgentRun, found: tuple[list[dict], Feed]) -> None:
     sync(
         db,
         run,
-        build(filed, org_ids, categories),
+        build(filed, org_ids, categories, tags_of(db, org_ids)),
         Event.source_url.startswith(TARTANCONNECT),
         # The link has the id of the event, and each date of a series has its own. A listing without a row takes that of an identical one, because clubs post events twice and then take one down.
         (
@@ -265,8 +286,16 @@ def ensure_hosts(db: Session, names: set[str], groups: list[dict]) -> dict[str, 
     return org_ids
 
 
+def tags_of(db: Session, org_ids: dict[str, int]) -> dict[int, list[str] | None]:
+    rows = db.query(Organization.id, Organization.tags)
+    return dict(rows.filter(Organization.id.in_(org_ids.values())).tuples())
+
+
 def build(
-    posts: list[Post], org_ids: dict[str, int], categories: dict[int, int]
+    posts: list[Post],
+    org_ids: dict[str, int],
+    categories: dict[int, int],
+    tags: dict[int, list[str] | None],
 ) -> list[Listing]:
     """An event for each post. Of the same event posted twice, the first post is taken that is not canceled."""
     listings = {}
@@ -285,7 +314,7 @@ def build(
                 "category_id": categories[org_id],
                 "description": post.description,
                 "audience": audience_of(post.tags),
-                "topics": topics_of(post.tags),
+                "topics": topics_of(post.tags, tags[org_id]),
                 "source_url": post.url,
             },
             is_canceled=post.is_canceled,

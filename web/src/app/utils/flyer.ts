@@ -1,4 +1,5 @@
 import type { Draft } from "./draft";
+import { type Kind, withKind } from "./kinds";
 import { choose, moveDays } from "./recurrence";
 import { moveEndTime, moveStart, setAllDay } from "./when";
 
@@ -11,6 +12,7 @@ export interface Flyer {
   weekly: boolean;
   location: string;
   description: string;
+  kinds: Kind[];
 }
 
 /** The draft with what the flyer says. The rest stays as it was. */
@@ -29,6 +31,7 @@ export function fillIn(draft: Draft, flyer: Flyer): Partial<Draft> {
     ...(flyer.title && { title: flyer.title }),
     ...(flyer.location && { location: flyer.location }),
     ...(flyer.description && { description: flyer.description }),
+    topics: flyer.kinds.reduce((topics, kind) => withKind(topics, kind, true), draft.topics),
   };
 }
 

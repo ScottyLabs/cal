@@ -47,6 +47,8 @@ HOSTS = {
     "Physics Department": "https://www.cmu.edu/physics",
     "Dietrich College of Humanities and Social Sciences": "https://www.cmu.edu/dietrich",
 }
+# What an event is there, as our filters call it.
+KINDS = {"Arts & Performance": "Arts", "Athletics & Recreation": "Sports"}
 TOPICS = {
     "Athletics": "Sports",
     "School of Art": "Art",
@@ -72,6 +74,7 @@ class Post(NamedTuple):
     description: str | None
     url: str
     is_canceled: bool = False
+    topics: tuple[str, ...] = ()
 
 
 class Feed(NamedTuple):
@@ -142,14 +145,17 @@ def _post(event: dict) -> Post:
     # Left out of the feed when the event has none.
     if register := event.get("custom_event_registration_url"):
         description = f"{description}\n\nRegister: {register}".strip()
+    host = _host(event)
+    kinds = [KINDS.get(html_text(kind)) for kind in event["event_types"] or ()]
     return Post(
-        host=_host(event),
+        host=host,
         title=_HOME_GAME.sub(r"\1 vs. \2", html_text(event["title"])),
         start=datetime.fromisoformat(event["date_iso"]),
         end=datetime.fromisoformat(event["date2_iso"] or event["date_iso"]),
         location=tidy_place(location.replace("\n", " ")),
         description=clean(description),
         url=event["url"],
+        topics=(TOPICS[host],) if host in TOPICS else tuple(filter(None, kinds)),
         is_canceled=bool(event["is_canceled"])
         or is_called_off(html_text(event["title"])),
     )
@@ -247,7 +253,7 @@ def build(
                 "event_timezone": DEFAULT_TZ.key,
                 "category_id": categories[org_id],
                 "description": post.description,
-                "topics": [TOPICS[post.host]] if post.host in TOPICS else [],
+                "topics": list(post.topics),
                 "source_url": post.url,
             },
             is_canceled=post.is_canceled,

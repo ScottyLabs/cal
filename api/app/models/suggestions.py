@@ -65,7 +65,7 @@ INTERESTS = {
     "Dance": {"Dance", "Dance-focused"},
     "Music": {"Music", "Music-focused", "57"},
     "Theater": {"Performance", "Performance/Artistic", "54"},
-    "Art": {"Art", "Maker Activities", "60"},
+    "Art": {"Art", "Arts", "Maker Activities", "60"},
     "Sports": {
         "Sports",
         "Sports and Recreation",
@@ -75,7 +75,7 @@ INTERESTS = {
     "Technology": {"Technology", "Engineering", "Hackathon"},
     "Sustainability": {"Sustainability"},
     "Community service": {"Community Engagement", "Civic Engagement", "Philanthropy"},
-    "Careers": {"Career Recruiting", "Networking", "Professional"},
+    "Careers": {"Career", "Career Recruiting", "Networking", "Professional"},
 }
 # Only for people who follow the host: nobody wants to be told of these because of something else.
 PRIVATE_MATTERS = {

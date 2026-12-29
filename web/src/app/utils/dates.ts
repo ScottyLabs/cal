@@ -18,11 +18,11 @@ export function changesOf(draft: Draft, first: Draft) {
   const patternOf = ({ repeat }: Draft) =>
     repeat && isOnAnotherDay ? { ...repeat, custom: { ...repeat.custom, days: [] } } : repeat;
   const repeats = !isSame(patternOf(draft), patternOf(first));
-  // The same for every date: who can come, the poster and the hosts.
+  // The same for every date: who can come, its kind, the poster and the hosts.
   const settings = (one: Draft) => {
     const { signUp, spots, closes, signUpLink, isListed, poster, picture, category, cohost } = one;
     const who = [signUp, spots, closes, filledQuestions(one), signUpLink, isListed];
-    return [...who, poster, picture, category?.id, cohost];
+    return [...who, one.topics, poster, picture, category?.id, cohost];
   };
   const isAnotherKind = when.allDay !== first.when.allDay || draft.timeZone !== first.timeZone;
   return {

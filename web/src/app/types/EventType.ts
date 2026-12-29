@@ -16,6 +16,7 @@ export type EventType = {
   category_id: string;
   source_url?: string;
   description?: string;
+  topics?: string[] | null;
   guest_list?: boolean;
   spots?: number | null;
   signup_closes?: string | null;
