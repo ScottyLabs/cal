@@ -166,7 +166,7 @@ def _follow_people(
         # Those who go to one week of another section still have their own.
         if not event.is_class:
             for date_ in pairs.gone:
-                if date_.end_datetime > now:
+                if date_.over_at > now:
                     on_day = {
                         answer.user_id: answer.going
                         for answer in answers[event.id]

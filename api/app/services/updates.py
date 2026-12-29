@@ -414,7 +414,7 @@ def tell_problem(
         event_id=event.id,
         # Of a date that is over it is still said, beside the next one.
         start_datetime=shown.start_datetime
-        if shown and shown.end_datetime > datetime.now(timezone.utc)
+        if shown and shown.over_at > datetime.now(timezone.utc)
         else None,
         facts={"quote": [text], "by_id": by.id},
     )

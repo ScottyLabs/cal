@@ -1,6 +1,6 @@
 import { addDays, dayKey, fromKey } from "../../utils/days";
 import { placeOf, placeText } from "../../utils/places";
-import { belongsTo, endOf, hasHours, nameOf, type Session, startOf } from "../../utils/session";
+import { belongsTo, overAt, hasHours, nameOf, type Session, startOf } from "../../utils/session";
 
 /** Something to be at. */
 export type Stop = {
@@ -18,7 +18,7 @@ const toStop = (session: Session): Stop => ({
   name: nameOf(session),
   place: placeText(session.location),
   start: startOf(session),
-  end: endOf(session),
+  end: overAt(session),
   host: belongsTo(session),
 });
 
@@ -62,6 +62,6 @@ export function tonightOf(sessions: Session[], now: Date) {
   morning.setHours(6);
   return sessions
     .filter(({ kind, canceled }) => kind === "event" && !canceled)
-    .filter((session) => hasHours(session) && endOf(session) > now && startOf(session) < morning)
+    .filter((session) => hasHours(session) && overAt(session) > now && startOf(session) < morning)
     .map(({ event_id }) => String(event_id));
 }

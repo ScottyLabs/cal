@@ -97,7 +97,7 @@ def _write(
     in_week = [
         shown
         for shown in person.dates
-        if shown.end_datetime > now and shown.start_datetime < now + timedelta(days=9)
+        if shown.over_at > now and shown.start_datetime < now + timedelta(days=9)
     ]
     week = draw_week(monday, in_week, inks(host.id for host in hosts))
     if not week:

@@ -58,10 +58,16 @@ export type Session = {
   /** Of a class: "Lec 1" or "A". */
   section?: string;
   semester?: string;
+  /** Of a lecture, and probably only for its exams. */
+  is_evening?: boolean;
   /** "Pittsburgh, Pennsylvania". The location of a class is its room, if that is known. */
   campus?: string;
+  /** It is in Pittsburgh, and all classes of the person are on another campus. */
+  is_far?: boolean;
   /** The course a help session is for. */
   course_id?: number;
+  /** One of the person's courses, whose number is in the title of what someone else holds. */
+  about_course?: number | null;
 };
 
 const DAY = 24 * 3600_000;
@@ -86,6 +92,17 @@ export const keyOf = (session: Session) => `${session.event_id}/${session.start}
 export const startOf = (session: Pick<Session, "start">) => onCampus(session.start);
 export const endOf = (session: Pick<Session, "end">) => onCampus(session.end);
 
+const AN_HOUR = 3600_000;
+type Times = Pick<Session, "start" | "end">;
+
+/** Without a known end, that is the start. */
+export const hasEnd = ({ start, end }: Times) => Date.parse(end) > Date.parse(start);
+
+/** To ask whether it is over, or what is on at the same time. Without a known end it is on for an hour, as in the API. To show, there is only `endOf`. */
+export const overAt = (session: Times) => onCampus(over(session));
+const over = (session: Times) =>
+  hasEnd(session) ? Date.parse(session.end) : Date.parse(session.start) + AN_HOUR;
+
 /** All-day events and sales that run for weeks are not somewhere to be at a time. */
 export const hasHours = (session: Pick<Session, "start" | "end" | "all_day">) =>
   !session.all_day && Date.parse(session.end) - Date.parse(session.start) < DAY;
@@ -95,6 +112,8 @@ export const isLecture = (session: Session) => !!session.section?.startsWith("Le
 /** What the API has as the section of a final exam. Nobody chooses it: it comes with a section. */
 export const EXAM = "Final exam";
 export const isExam = ({ section }: Session) => section === EXAM;
+/** A class that nobody can take in place of another one. */
+export const isAlone = (session: Session) => isExam(session) || !!session.is_evening;
 
 /** The course or club it belongs to for a student, which gives it its color. */
 export const belongsTo = (session: Session) => session.course_id ?? session.host_id;
@@ -127,16 +146,13 @@ export function sameThing(a: Session, b: Session) {
   if (a.kind === "help") return a.course_id === b.course_id;
   if (a.host_id !== b.host_id) return false;
   // That of another section is not another time for this one.
-  if (isExam(a) || isExam(b)) return a.event_id === b.event_id;
+  if (isAlone(a) || isAlone(b)) return a.event_id === b.event_id;
   if (a.kind === "event") return a.title === b.title;
   return a.semester === b.semester && a.campus === b.campus && isLecture(a) === isLecture(b);
 }
 
 const overlap = (a: Session, b: Session) =>
-  hasHours(a) &&
-  hasHours(b) &&
-  Date.parse(a.start) < Date.parse(b.end) &&
-  Date.parse(b.start) < Date.parse(a.end);
+  hasHours(a) && hasHours(b) && Date.parse(a.start) < over(b) && Date.parse(b.start) < over(a);
 
 /** Something else the person goes to at that time. Help is open for hours, to come and go. */
 export const overlapOf = (session: Session, sessions: Session[]) =>
@@ -177,7 +193,7 @@ export function otherTimes(session: Session, sessions: Session[], now = campusNo
       !other.going &&
       keyOf(other) !== keyOf(session) &&
       sameThing(session, other) &&
-      endOf(other) > now,
+      overAt(other) > now,
   );
   return groupBy(ownFirst(others), ({ start, end }) => `${start}/${end}`)
     .map((group) => ({ sessions: group, overlap: overlapOf(group[0]!, sessions) }))
@@ -240,7 +256,7 @@ export function withChange(
         ? { ...session, going, waiting }
         : session;
     }
-    if (target.kind === "class" && !isExam(target) && sameThing(target, session)) {
+    if (target.kind === "class" && !isAlone(target) && sameThing(target, session)) {
       const chosen = session.section === target.section;
       return { ...session, going: chosen, every: chosen };
     }

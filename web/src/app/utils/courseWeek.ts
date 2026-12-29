@@ -82,8 +82,8 @@ export const weeksOf = (sections: ClassSection[]): CourseWeek[] =>
   });
 
 /** "Tue Thu" and "9:30 - 10:50 AM" for each meeting of a section, on the clock of its campus. */
-export const meetingsOf = (section: ClassSection) =>
-  section.meetings.map((meeting) => {
+export const meetingsOf = (section: ClassSection, meetings = section.meetings) =>
+  meetings.map((meeting) => {
     const { start, end } = timeOf(meeting, section);
     return { days: daysText(meeting.days), hours: formatMinutes(start, end), room: meeting.room };
   });

@@ -5,6 +5,7 @@ Much of it is for staff, visitors and applicants, or is a holiday or an exhibiti
 
 import logging
 import re
+from collections import Counter
 from datetime import date, datetime
 from typing import NamedTuple
 
@@ -47,6 +48,8 @@ HOSTS = {
     "Physics Department": "https://www.cmu.edu/physics",
     "Dietrich College of Humanities and Social Sciences": "https://www.cmu.edu/dietrich",
 }
+# What an event is there, as our filters call it.
+KINDS = {"Arts & Performance": "Arts", "Athletics & Recreation": "Sports"}
 TOPICS = {
     "Athletics": "Sports",
     "School of Art": "Art",
@@ -72,6 +75,7 @@ class Post(NamedTuple):
     description: str | None
     url: str
     is_canceled: bool = False
+    topics: tuple[str, ...] = ()
 
 
 class Feed(NamedTuple):
@@ -99,6 +103,17 @@ def parse(pages: list[dict]) -> Feed:
     posts = [post for post in found if post]
     if not posts:
         raise RuntimeError("There are no events of the hosts in the feed")
+    others = Counter(
+        host
+        for event in events
+        if event.get("group_title") and not event["is_all_day"]
+        if (host := _host(event)) not in {*HOSTS, SASC} and _is_for_students(event)
+    )
+    # One with much for students may belong in HOSTS.
+    log.info(
+        "Hosts we leave out, with their events for students: %s",
+        ", ".join(f"{host} ({count})" for host, count in others.most_common()),
+    )
     return Feed(
         posts,
         {str(event.get("url")) for event in odd},
@@ -126,6 +141,10 @@ def _is_wanted(event: dict) -> bool:
         return False
     if host not in WITH_UNLISTED and UNLISTED in (event["event_types"] or ()):
         return False
+    return _is_for_students(event)
+
+
+def _is_for_students(event: dict) -> bool:
     audience = event.get("event_types_audience")
     return (
         not STUDENTS.isdisjoint(audience)
@@ -142,14 +161,17 @@ def _post(event: dict) -> Post:
     # Left out of the feed when the event has none.
     if register := event.get("custom_event_registration_url"):
         description = f"{description}\n\nRegister: {register}".strip()
+    host = _host(event)
+    kinds = [KINDS.get(html_text(kind)) for kind in event["event_types"] or ()]
     return Post(
-        host=_host(event),
+        host=host,
         title=_HOME_GAME.sub(r"\1 vs. \2", html_text(event["title"])),
         start=datetime.fromisoformat(event["date_iso"]),
         end=datetime.fromisoformat(event["date2_iso"] or event["date_iso"]),
         location=tidy_place(location.replace("\n", " ")),
         description=clean(description),
         url=event["url"],
+        topics=(TOPICS[host],) if host in TOPICS else tuple(filter(None, kinds)),
         is_canceled=bool(event["is_canceled"])
         or is_called_off(html_text(event["title"])),
     )
@@ -247,7 +269,7 @@ def build(
                 "event_timezone": DEFAULT_TZ.key,
                 "category_id": categories[org_id],
                 "description": post.description,
-                "topics": [TOPICS[post.host]] if post.host in TOPICS else [],
+                "topics": list(post.topics),
                 "source_url": post.url,
             },
             is_canceled=post.is_canceled,

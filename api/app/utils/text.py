@@ -80,3 +80,24 @@ def without_meeting(place: str) -> str:
         if not _ONLY_ONLINE.fullmatch(part) and not re.search(_MEETING, part, re.I)
     ]
     return ", ".join(rooms) or "Online"
+
+
+_FOOD = r"(?:food|snacks|breakfast|lunch|dinner|pizza|donuts|bagels|cookies|coffee|boba|refreshments|ice cream)"
+_FREE_FOOD = re.compile(
+    rf"(?<![-\w])(?<!no )free {_FOOD}\b|\b{_FOOD} (?:will be|is|are) (?:provided|served|free)\b",
+    re.IGNORECASE,
+)
+
+
+def has_free_food(*texts: str | None) -> bool:
+    """Only when they say so in these words. No other kind of event can be told from words so surely."""
+    return any(_FREE_FOOD.search(text) for text in texts if text)
+
+
+_COURSE = re.compile(r"\b(\d\d)-?(\d{3})\b")
+
+
+def course_in(title: str) -> str | None:
+    """The course that an event is for: "15-122" of "15122 study group". With several, it is for the first, so that nobody is on the page of every course."""
+    found = _COURSE.search(title)
+    return found and "-".join(found.groups())

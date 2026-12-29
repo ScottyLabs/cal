@@ -266,7 +266,7 @@ def sync(
     }
     # Classes and exams are as the university has them.
     blocks = None
-    if listed and listed[0].kind not in ("class", "exam"):
+    if listed and listed[0].kind not in ("class", "evening", "exam"):
         name = run.agent_version if run else calendar_name(listed[0].calendar_source_id)
         sites = (*rank.better, rank.site, *rank.worse) if rank else ()
         blocks = ImportBlocks(db, name, sites)

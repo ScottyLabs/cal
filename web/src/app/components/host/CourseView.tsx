@@ -97,6 +97,11 @@ function Course({ course, event, day, size }: Omit<Props, "number"> & { course: 
     getOrgSummary(String(org_id)),
   );
   const events = (host?.upcoming ?? []).filter((event) => isCourseEvent(event, help));
+  const held = [
+    { title: "Upcoming events", upcoming: events, canHost: canManage },
+    // Apart, because anyone can write its number in a title.
+    { title: "From students and clubs", upcoming: host?.others ?? [], canHost: false },
+  ];
   const isMobile = useIsMobile();
   const show = useShowClasses();
   const isPage = size === "page";
@@ -138,15 +143,19 @@ function Course({ course, event, day, size }: Omit<Props, "number"> & { course: 
       <ComingHelp courseId={org_id} number={number} help={help} isPage={isPage}>
         {(host || hostError) && (
           <>
-            {host && (
-              <div className={`mt-[26px] empty:hidden ${isPage ? "host-columns" : ""}`}>
-                {isPage ? (
-                  <HostPosters org={host} upcoming={events} canHost={canManage} />
-                ) : (
-                  <ComingUp org={host} upcoming={events} />
-                )}
-              </div>
-            )}
+            {host &&
+              held.map(({ canHost, ...some }) => (
+                <div
+                  key={some.title}
+                  className={`mt-[26px] empty:hidden ${isPage ? "host-columns" : ""}`}
+                >
+                  {isPage ? (
+                    <HostPosters org={host} {...some} canHost={canHost} />
+                  ) : (
+                    <ComingUp org={host} {...some} />
+                  )}
+                </div>
+              ))}
             {(course.about || course.website) && (
               <div className={`mt-[26px] ${isPage ? "max-w-[620px]" : ""}`}>
                 <Part title="About">

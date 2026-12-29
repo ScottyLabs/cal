@@ -224,7 +224,7 @@ def find_later(
     dates.sort(key=lambda pair: pair[1].start_datetime)
     if day is None:
         now = datetime.now(timezone.utc)
-        return next((pair for pair in dates if pair[1].end_datetime > now), None)
+        return next((pair for pair in dates if pair[1].over_at > now), None)
 
     def away(pair: tuple[Event, EventOccurrence]) -> int:
         event, shown = pair

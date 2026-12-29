@@ -152,7 +152,7 @@ def free_times(db: Session, org_id: int, sunday: date, minutes: int) -> dict | N
     last = datetime.combine(sunday + timedelta(days=DAYS), time(), DEFAULT_TZ)
     by_event = defaultdict(list)
     for date_ in busy_dates(db, everyone, first, last):
-        start, end = date_.start_datetime, date_.end_datetime
+        start, end = date_.start_datetime, date_.over_at
         day = day_of(start, date_.event.event_timezone)
         by_event[date_.event_id].append((day, _busy_slots(start, end, first)))
 

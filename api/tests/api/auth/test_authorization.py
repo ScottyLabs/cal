@@ -22,6 +22,7 @@ PUBLIC = {
     "/api/courses/<number>",
     "/api/courses/names",
     "/api/emails/unsubscribe/<token>",
+    "/api/events/<int:event_id>/calendar.ics",
     "/api/events/<int:event_id>/door",
     "/api/events/<int:event_id>/page",
     "/api/events/campus",

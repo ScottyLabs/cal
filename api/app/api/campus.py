@@ -1,6 +1,7 @@
 """What anyone can look through: courses, clubs and what is on."""
 
 import re
+from collections import Counter
 from collections.abc import Iterable
 from datetime import datetime, time, timedelta, timezone
 from itertools import groupby
@@ -29,6 +30,7 @@ from app.models.models import (
 )
 from app.models.picture import picture_path, poster_of
 from app.models.schedule_sections import (
+    ALL_KINDS,
     DAYS,
     class_events,
     current_semester,
@@ -48,6 +50,7 @@ WEEKS_AHEAD = 6
 # This many events make a week worth showing.
 FULL_WEEK = 10
 EVENTS_PER_DAY = 6
+EVENING = 17
 # More than a screen has room for, since it picks from them.
 NEXT_EVENTS = 80
 # Enough to see that hours are weekly in the last week of a semester.
@@ -83,6 +86,18 @@ def _over(ends: Iterable[datetime]) -> datetime:
     return min([midnight, *ends])
 
 
+def _mix(day: list) -> list:
+    """The EVENTS_PER_DAY that say most of what a day has, in order of time: one of each host before a second one, clubs before others, and evenings before talks at noon."""
+    held = Counter()
+    ranked = []
+    for o in day:
+        is_early = o.start_datetime.astimezone(DEFAULT_TZ).hour < EVENING
+        ranked.append(((held[o.org_id], o.org_type != "CLUB", is_early), o))
+        held[o.org_id] += 1
+    best = sorted(ranked, key=lambda pair: pair[0])[:EVENTS_PER_DAY]
+    return sorted((o for _, o in best), key=lambda o: (o.start_datetime, o.id))
+
+
 @campus_bp.get("/events/campus")
 @public
 @the_same_for_all(600, *EVENTS)
@@ -101,6 +116,7 @@ def campus_week():
             EventOccurrence.title,
             EventOccurrence.start_datetime,
             EventOccurrence.end_datetime,
+            EventOccurrence.over_at.label("over_at"),
             EventOccurrence.is_all_day,
             EventOccurrence.location,
             Event.event_timezone,
@@ -122,7 +138,7 @@ def campus_week():
             one_is("CLUB", "GROUP"),
             Event.is_switched_on,
             listed_for(),
-            EventOccurrence.end_datetime > now,
+            EventOccurrence.over_at > now,
             EventOccurrence.start_datetime >= midnight,
             EventOccurrence.start_datetime < midnight + timedelta(weeks=WEEKS_AHEAD),
         )
@@ -132,10 +148,9 @@ def campus_week():
 
     days = [[] for _ in range(7 * WEEKS_AHEAD)]
     for o in occurrences:
-        day = days[(o.start_datetime.astimezone(DEFAULT_TZ).date() - today).days]
-        if len(day) < EVENTS_PER_DAY:
-            day.append(o)
-    weeks = [sum(days[i : i + 7], []) for i in range(0, len(days), 7)]
+        days[(o.start_datetime.astimezone(DEFAULT_TZ).date() - today).days].append(o)
+    mixed = [_mix(day) for day in days]
+    weeks = [sum(mixed[i : i + 7], []) for i in range(0, len(days), 7)]
     shown = next((w for w in weeks if len(w) >= FULL_WEEK), max(weeks, key=len))
 
     answer = jsonify(
@@ -162,7 +177,7 @@ def campus_week():
             ],
         }
     )
-    return answer, _over(o.end_datetime for o in shown)
+    return answer, _over(o.over_at for o in shown)
 
 
 @campus_bp.get("/events/next")
@@ -177,6 +192,7 @@ def next_events():
             EventOccurrence.title,
             EventOccurrence.start_datetime,
             EventOccurrence.end_datetime,
+            EventOccurrence.over_at.label("over_at"),
             EventOccurrence.location,
             Organization.name.label("org"),
             Organization.type.label("org_type"),
@@ -193,7 +209,7 @@ def next_events():
             Event.is_switched_on,
             listed_for(),
             ~EventOccurrence.is_all_day,
-            EventOccurrence.end_datetime > now,
+            EventOccurrence.over_at > now,
             # What has been on for days is not worth walking to now.
             EventOccurrence.start_datetime > now - timedelta(hours=12),
             EventOccurrence.start_datetime < now + timedelta(days=7),
@@ -216,7 +232,7 @@ def next_events():
             for o in occurrences
         ]
     )
-    return answer, _over(o.end_datetime for o in occurrences)
+    return answer, _over(o.over_at for o in occurrences)
 
 
 @campus_bp.get("/academic-dates")
@@ -287,7 +303,7 @@ def clubs():
             listed_for(),
             # On now counts, but not something that has been going on for weeks.
             EventOccurrence.start_datetime >= today,
-            EventOccurrence.end_datetime >= now,
+            EventOccurrence.over_at >= now,
         )
         .options(
             # The descriptions are most of what these tables have.
@@ -336,7 +352,7 @@ def clubs():
         for club in _club_directory().get_json()
     ]
     answer = jsonify(sorted(found, key=order))
-    return answer, _over(date.end_datetime for _, date in rows)
+    return answer, _over(date.over_at for _, date in rows)
 
 
 def _week_of(meeting) -> tuple[str, int, int]:
@@ -369,6 +385,7 @@ def courses():
             Course.course_number,
             Course.course_name,
             Event.title,
+            Event.kind,
             Event.semester,
             Event.location,
             Event.event_timezone,
@@ -492,7 +509,7 @@ def course(number: str):
     if not course:
         abort(404, "Course not found")
 
-    found = split_exams(class_events(db, [course.org_id], ("class", "exam")))
+    found = split_exams(class_events(db, [course.org_id], ALL_KINDS))
     events, exams = (by_org[course.org_id] for by_org in found)
     terms = group_sections(events, course.untimed)
     current = {

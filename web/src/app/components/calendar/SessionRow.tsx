@@ -6,7 +6,7 @@ import { useHostColor } from "../../hooks/useHostColor";
 import { campusNow } from "../../utils/clock";
 import { type Open, openOf } from "../../utils/open";
 import { whereText } from "../../utils/places";
-import { belongsTo, endOf, hostNames, keyOf, type Session, titleOf } from "../../utils/session";
+import { belongsTo, overAt, hostNames, keyOf, type Session, titleOf } from "../../utils/session";
 import { lastDayOf, movedFrom } from "../event/times";
 import GoButton from "../GoButton";
 import Row from "../ui/Row";
@@ -65,7 +65,7 @@ export default function SessionRow(props: Props) {
       end={
         canGo &&
         !canceled &&
-        endOf(session) > campusNow() && (
+        overAt(session) > campusNow() && (
           <span
             className={going && isOnDay ? "sr-only has-[:focus-visible]:not-sr-only" : "contents"}
           >

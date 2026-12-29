@@ -31,15 +31,16 @@ export function sessionOf(series: Series, org: OrgSummary, sessions: Session[] =
     ({ event_id, start }) =>
       event_id === series.event_id && Date.parse(start) === Date.parse(series.start_datetime),
   );
+  const { id = org.org_id, name = org.name, logo = org.logo } = series.host ?? {};
   return (
     known ?? {
       ...toSession({
         ...series,
         id: series.event_id,
-        org_id: String(org.org_id),
-        org: org.name,
-        org_type: org.type ?? undefined,
-        logo: org.logo,
+        org_id: String(id),
+        org: name,
+        org_type: series.host ? undefined : (org.type ?? undefined),
+        logo,
       }),
       day: series.day,
       key: series.key,

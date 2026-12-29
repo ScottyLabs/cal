@@ -36,6 +36,8 @@ export type Draft = {
   repeat: Repeat | null;
   location: string;
   description: string;
+  /** What kind of event it is, see utils/kinds.ts. */
+  topics: string[];
   signUp: "none" | "here" | "elsewhere";
   /** As it is typed. Empty for no limit. */
   spots: string;
@@ -73,6 +75,7 @@ export function newDraft(times?: Times, category?: CategoryOrg): Draft {
     repeat: noRepeat(when.startDate),
     location: "",
     description: "",
+    topics: [],
     signUp: "none",
     spots: "",
     closes: null,
@@ -98,6 +101,7 @@ export function draftOf(event: EventType): Draft {
       : noRepeat(when.startDate),
     location: event.location,
     description: event.description ?? "",
+    topics: event.topics ?? [],
     signUp: event.guest_list ? "here" : event.signup_url ? "elsewhere" : "none",
     spots: String(event.spots ?? ""),
     closes: event.signup_closes
@@ -317,6 +321,7 @@ const fieldsOf = (draft: Draft) => ({
   event_timezone: draft.timeZone,
   location: draft.location.trim(),
   description: draft.description.trim(),
+  topics: draft.topics,
   poster: draft.poster,
 });
 

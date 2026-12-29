@@ -73,9 +73,7 @@ def find_date(event: Event, day: date | None) -> EventOccurrence | None:
             None,
         )
     now = datetime.now(timezone.utc)
-    return next(
-        (o for o in dates if o.end_datetime > now), dates[-1] if dates else None
-    )
+    return next((o for o in dates if o.over_at > now), dates[-1] if dates else None)
 
 
 def signup_end(event: Event, start: datetime) -> datetime | None:
@@ -190,9 +188,7 @@ def event_page(
         "timezone": event.event_timezone,
         "repeats": repeats,
         "date": _date_to_dict(shown, is_told),
-        "next_dates": [
-            _date_to_dict(o, is_told) for o in dates if o.end_datetime > now
-        ],
+        "next_dates": [_date_to_dict(o, is_told) for o in dates if o.over_at > now],
         "guest_list": event.guest_list,
         "spots": event.spots,
         # Said even when it is one person, because people need to know what is left.

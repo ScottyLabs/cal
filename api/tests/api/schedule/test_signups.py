@@ -584,7 +584,7 @@ def test_an_unlisted_event_is_on_no_list(app, client, api, bearer, db, unlisted)
                 if response.status_code == 200:
                     asked.add(rule.endpoint)
                 # Site admins can edit every event.
-                is_own = rule.endpoint in ("events.get_event_page", "events.get_event")
+                is_own = rule.endpoint.startswith("events.get_event")
                 if not (is_own and user is SITE_ADMIN):
                     assert SECRET not in response.text, rule.rule
     assert {

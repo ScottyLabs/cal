@@ -25,7 +25,7 @@ from urllib3.util import Retry
 
 from app.env import load_env
 from app.models.models import Event
-from app.models.schedule_sections import section_of
+from app.models.schedule_sections import MEETINGS, section_of
 from app.services.save_events import WEEKDAYS
 from scraper.classes import parse_time
 
@@ -281,7 +281,7 @@ def import_course(
 
 
 def of_semester(semester: str):
-    return Event.semester == semester, Event.kind == "class"
+    return Event.semester == semester, Event.kind.in_(MEETINGS)
 
 
 def course_numbers(db: Session, semester: str) -> list[str]:

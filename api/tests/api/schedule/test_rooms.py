@@ -49,8 +49,9 @@ def test_nobody_gets_a_room_without_signing_in(app, client, db, course, bearer):
         if response.status_code == 200:
             public.append(rule.endpoint)
         else:
-            # These are for who has the link, and this is not one.
+            # These are for who has the link, or not for classes.
             by_link = rule.endpoint in (
+                "events.get_event_file",
                 "feeds.get_feed",
                 "pictures.get_picture",
                 "pictures.get_logo",

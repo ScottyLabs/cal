@@ -31,6 +31,8 @@ from app.models.picture import picture_path, poster_of
 from app.models.questions import Answers, checked_answers, load_said, save_said
 from app.models.schedule import current_schedule, find_schedule
 from app.models.schedule_sections import (
+    campuses_of,
+    is_away,
     schedule_sections,
     section_of,
 )
@@ -39,6 +41,7 @@ from app.services.event_emails import confirm
 from app.services.updates import forget, load_lines, tell_line
 from app.utils.auth import can_open, holds, listed_for, me, public, runs_event
 from app.utils.date import DEFAULT_TZ, parse_day
+from app.utils.text import course_in
 
 calendar_bp = Blueprint("calendar_bp", __name__)
 
@@ -46,10 +49,10 @@ calendar_bp = Blueprint("calendar_bp", __name__)
 MAX_DAYS = 44
 MAX_CHANGES = 100
 
+_ONLINE = re.compile(r"(virtual|online|remote|zoom)\b", re.IGNORECASE)
+
 # More than are shown, because some can overlap with the person's own Google Calendar.
 MOST_SUGGESTED = 6
-
-COURSE_NUMBER = re.compile(r"\b(\d\d)-?(\d{3})\b")
 
 
 def _range() -> tuple[datetime, datetime]:
@@ -94,7 +97,7 @@ def get_calendar():
         schedule = current_schedule(db, user)
     elif not (schedule := find_schedule(db, user, schedule_id)):
         abort(404, "Schedule not found")
-    sections = schedule_sections(db, schedule)[0]
+    sections, terms = schedule_sections(db, schedule)
     going = load_going(db, user.id, sections)
     courses = {
         link.org.name.split(" ")[0]: link.org_id
@@ -121,7 +124,7 @@ def get_calendar():
         last=last,
     )
     return jsonify(
-        _sessions(db, dates, courses, going)
+        _sessions(db, dates, courses, going, is_away(campuses_of(terms)))
         + canceled_sessions(db, user.id, first, last)
     )
 
@@ -142,13 +145,22 @@ def get_suggested():
     )
 
 
+def _is_in_pittsburgh(date_: EventOccurrence) -> bool:
+    event = date_.event
+    online = event.meeting_url or any(
+        _ONLINE.match(place) for place in (date_.location, event.place_in_text or "")
+    )
+    return event.event_timezone == DEFAULT_TZ.key and not online
+
+
 def _sessions(
     db,
     dates: list[EventOccurrence],
     courses: dict[str, int] | None = None,
     going: Going | None = None,
+    away: bool = False,
 ) -> list[dict]:
-    """As the web app has them. `courses` has the ids by number."""
+    """As the web app has them. `courses` has the ids by number, and `away` is from is_away()."""
     courses, going = courses or {}, going or Going(set(), set(), {})
     repeats = how_events_repeat(db, dates)
 
@@ -187,12 +199,14 @@ def _sessions(
             session["campus"] = date_.location
             session["section"] = section_of(date_.title)
             session["semester"] = event.semester
+            if event.kind == "evening":
+                session["is_evening"] = True
         elif host.type == "COURSE":
             session["kind"] = "help"
             session["course_id"] = host.id
-        elif host.type == "DEPARTMENT" and (named := COURSE_NUMBER.search(date_.title)):
+        elif host.type == "DEPARTMENT" and (number := course_in(date_.title)):
             # Tutoring comes from an academic center, for one course.
-            course_id = courses.get("-".join(named.groups()))
+            course_id = courses.get(number)
             if not (course_id or session["going"] or session["waiting"]):
                 continue
             session["kind"] = "help"
@@ -201,7 +215,10 @@ def _sessions(
             session["logo"] = host.logo_url
             session["topics"] = event.topics or []
             session["place_in_text"] = event.place_in_text
+            if away and _is_in_pittsburgh(date_):
+                session["is_far"] = True
             session["is_personal"] = host.type == "PERSON"
+            session["about_course"] = courses.get(course_in(date_.title) or "")
         sessions.append(session)
     return sessions
 

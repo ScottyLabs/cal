@@ -143,6 +143,8 @@ export interface Series {
   usual_days: { day: Weekday; time: string | null }[];
   /** The other host, if two hold it together. */
   cohost?: SecondHost | null;
+  /** Of what others hold for a course. */
+  host?: EventHost;
   /** Who comes to the next date, for the people who host it. */
   people?: { going: number; waiting: number; spots: number | null; is_listed: boolean };
 }
@@ -177,6 +179,8 @@ export interface OrgSummary extends HostStanding {
   upcoming: Series[];
   /** Only filled when nothing is upcoming, or for its own people. */
   past: Series[];
+  /** What clubs and students hold for a course, which its staff has no say in. */
+  others?: Series[];
   /** For its own people. */
   followers: number | null;
 }
@@ -199,6 +203,8 @@ export interface ClassSection {
   last_day: string;
   /** Empty when its time is not known yet. */
   meetings: SectionMeeting[];
+  /** When a lecture is also listed, but probably only meets for its exams. It is in nobody's week by itself. */
+  evenings?: (SectionMeeting & { next: { event_id: number; day: string } | null })[];
 }
 
 export interface CourseTerm {
@@ -434,6 +440,8 @@ export interface EventPage {
   /** How many go, and how many of them to this host for the first time. Null when it is too few to say, except for who can edit. */
   going: number | null;
   first_time: number | null;
+  /** Puts this date in Google Calendar, for someone who is not signed in. */
+  google_url?: string | null;
   /** Null when not signed in. */
   you: {
     going: boolean;

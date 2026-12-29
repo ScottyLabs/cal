@@ -933,8 +933,13 @@ describe("the page of an event", () => {
 
   it("can be read signed out, and going leads to signing in", async () => {
     Object.assign(useAuth(), { isSignedIn: false });
-    isAbout({ you: null });
+    const google = "https://calendar.google.com/calendar/render";
+    isAbout({ you: null, google_url: google });
     await openPage();
+    expect(screen.getByRole("link", { name: "Add to Google Calendar" })).toHaveAttribute(
+      "href",
+      google,
+    );
     expect(screen.queryByRole("link", { name: "Events" })).not.toBeInTheDocument();
     expect(screen.queryByText(/You are free/)).not.toBeInTheDocument();
     click("Sign in to attend");

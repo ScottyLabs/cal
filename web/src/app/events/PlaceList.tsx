@@ -12,7 +12,7 @@ import { formatStart, unbroken } from "../utils/calendarUtils";
 import { hostStyle } from "../utils/orgColors";
 import { whereText } from "../utils/places";
 import { endOf, keyOf, startOf, titleOf } from "../utils/session";
-import { eventsOf, type Filter, type Listed } from "./days";
+import { eventsOf, type Filter, fits, type Listed } from "./days";
 import { counted, type Group, type Placed } from "./onCampus";
 import SignInLine from "./SignInLine";
 
@@ -66,9 +66,11 @@ export default function PlaceList(props: Props) {
   const knowsWhenFree = useKnowsWhenFree();
   usePointing();
   const events = groups.flatMap((group) => group.events);
-  const fitting = events.filter(({ overlap }) => !overlap).length;
+  const fitting = events.filter(fits).length;
+  const isFar = events.some(({ session }) => session.is_far);
   // One that overlaps says so itself, and with that filter all of them fit.
-  const saysFit = isSignedIn && knowsWhenFree && filter.whose !== "fits" && events.length > 1;
+  const saysFit =
+    isSignedIn && knowsWhenFree && filter.whose !== "fits" && events.length > 1 && !isFar;
   const place = only ? ` in ${only}` : "";
   const none = `No ${eventsOf(filter)}${place}${term && ` match "${term}"`}`;
 

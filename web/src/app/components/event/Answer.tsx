@@ -197,9 +197,20 @@ export default function Answer({ event: { session, page }, door, isHere, childre
           Someone else got the last spot, so you're on the waitlist.
         </p>
       )}
+      {page?.google_url && !door && (
+        <a
+          href={page.google_url}
+          target="_blank"
+          rel="noopener noreferrer"
+          className={`${buttonClass({ variant: "outline", size: "lg" })} mt-2 w-full`}
+        >
+          Add to Google Calendar
+        </a>
+      )}
       {isSignUp && !isIn && (
         <p className="mt-2 text-faint">
-          The hosts will see your{" "}
+          {/* The calendar of someone else knows nothing of spots. */}
+          {!isSignedIn && "You need to sign up to attend. "}The hosts will see your{" "}
           {questions.length > 0 ? "name, email and answers" : "name and email"}. Other students only
           see how many people are going.
         </p>

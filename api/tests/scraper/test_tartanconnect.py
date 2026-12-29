@@ -103,7 +103,7 @@ def test_locations(listed, place):
 
 def test_an_event_posted_twice_is_one(feed):
     org_ids = {post.group: 1 for post in feed.posts}
-    listings = build(feed.posts, org_ids, {1: 100})
+    listings = build(feed.posts, org_ids, {1: 100}, {1: None})
     links = [listing.fields["source_url"] for listing in listings]
 
     assert len(links) == len(feed.posts) - 1
@@ -140,6 +140,23 @@ def test_an_event_posted_twice_is_one(feed):
 )
 def test_who_can_come_and_the_topics(tags, audience, topics):
     assert (audience_of(tags), topics_of(tags)) == (audience, topics)
+
+
+@pytest.mark.parametrize(
+    ("tag", "of_club", "counts"),
+    [
+        ("Sports & Recreation", ["Social", "Booth"], False),
+        ("Sports & Recreation", ["Social", "Martial Arts"], True),
+        ("Performance", ["Professional"], False),
+        ("Performance", ["Dance-focused"], True),
+        # An office, a club without tags, and what is not ticked for anything.
+        ("Art", None, True),
+        ("Art", [], True),
+        ("Fitness", ["General Interest"], True),
+    ],
+)
+def test_a_club_has_to_be_what_it_ticks(tag, of_club, counts):
+    assert bool(topics_of([tag], of_club)) is counts
 
 
 @pytest.mark.parametrize("without", ["DTEND", "CATEGORIES", "SUMMARY"])

@@ -1,6 +1,7 @@
 """One host, a club, course or person: its page and what it says."""
 
 import re
+from collections import Counter
 from datetime import date, datetime, timedelta, timezone
 
 from flask import Blueprint, abort, g, jsonify, request
@@ -10,6 +11,7 @@ from app.api.request import body, day_arg
 from app.models.cancellation import remember_canceled
 from app.models.claim import host_standing
 from app.models.dates import dates_of
+from app.models.event_page import host_to_dict
 from app.models.free_times import free_times
 from app.models.going import how_events_repeat, load_answers
 from app.models.hosts import held_by, other_host
@@ -33,6 +35,7 @@ from app.utils.auth import (
     org_admin_record,
     public,
 )
+from app.utils.text import course_in
 from scraper.tartanconnect_groups import BASE_URL as TARTANCONNECT_URL
 
 MAX_DESCRIPTION = 2000
@@ -41,6 +44,7 @@ orgs_bp = Blueprint("organizations", __name__)
 
 # How far back an org's events still say something about it.
 RECENT = timedelta(days=180)
+MOST_OF_ANOTHER = 3
 
 
 def find_org(db, org_id: int) -> Organization:
@@ -128,6 +132,7 @@ def get_summary(org_id: int):
         series["cohost"] = other_host(events[series["event_id"]], org_id)
     if admin:
         _count_going(db, events, admin, upcoming)
+    is_course = org.type == "COURSE"
     return jsonify(
         {
             "org_id": org.id,
@@ -144,9 +149,38 @@ def get_summary(org_id: int):
             ),
             "upcoming": upcoming,
             "past": past if admin or not upcoming else [],
+            **({"others": _of_others(db, org, now)} if is_course else {}),
             "followers": _count_followers(db, org_id) if admin else None,
         }
     )
+
+
+def _of_others(db, course: Organization, now: datetime) -> list[dict]:
+    """What clubs hold for a course, and for people who are signed in also students: it has the number of the course in its title, like tutoring. Anyone can write that, so each says who holds it, and one host can only have a few."""
+    number = course.name.split(" ")[0]
+    types = ["CLUB", "GROUP", *(["PERSON"] if current_user() else [])]
+    dates = dates_of(
+        db,
+        Organization.type.in_(types),
+        Event.title.regexp_match(rf"\y{number.replace('-', '-?')}\y"),
+        ~held_by([course.id]),
+        listed_for(),
+        Event.is_switched_on,
+        ~Event.is_class,
+        first=now,
+    )
+    dates = [date_ for date_ in dates if course_in(date_.event.title) == number]
+    upcoming, _ = group_series(dates, how_events_repeat(db, dates), now)
+    events = {date_.event_id: date_.event for date_ in dates}
+    held: Counter[int] = Counter()
+    found = []
+    for series in upcoming:
+        host = events[series["event_id"]].org
+        held[host.id] += 1
+        if held[host.id] <= MOST_OF_ANOTHER:
+            cohost = other_host(events[series["event_id"]], host.id)
+            found.append({**series, "host": host_to_dict(host), "cohost": cohost})
+    return found
 
 
 def _count_going(

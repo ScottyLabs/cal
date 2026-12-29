@@ -86,7 +86,7 @@ def load_news(db: Session, *which) -> list[News]:
     coming, reader = aliased(EventOccurrence), aliased(User)
     next_start = (
         select(func.min(coming.start_datetime))
-        .where(coming.event_id == Update.event_id, coming.end_datetime > now)
+        .where(coming.event_id == Update.event_id, coming.over_at > now)
         .correlate(Update)
         .scalar_subquery()
     )
@@ -109,7 +109,7 @@ def load_news(db: Session, *which) -> list[News]:
                 EventOccurrence.event_id == Update.event_id,
                 EventOccurrence.start_datetime
                 == func.coalesce(Update.start_datetime, next_start),
-                EventOccurrence.end_datetime > now,
+                EventOccurrence.over_at > now,
                 Update.kind != "canceled",
             ),
         )
@@ -119,7 +119,7 @@ def load_news(db: Session, *which) -> list[News]:
                 Cancellation.event_id == Update.event_id,
                 Cancellation.start_datetime == Update.start_datetime,
                 Cancellation.user_id == Update.user_id,
-                Cancellation.end_datetime > now,
+                Cancellation.over_at > now,
                 Update.kind == "canceled",
             ),
         )

@@ -7,7 +7,7 @@ import { formatLongDay } from "../../utils/calendarUtils";
 import { campusNow } from "../../utils/clock";
 import { dayKey, fromKey } from "../../utils/days";
 import { doorPath, openHost, pathOf } from "../../utils/open";
-import { endOf } from "../../utils/session";
+import { overAt } from "../../utils/session";
 import type { EventPage } from "../../utils/types";
 import Button, { buttonClass } from "../ui/Button";
 import { quietLink } from "../ui/links";
@@ -94,7 +94,7 @@ export default function Actions({ event, size }: { event: EventData; size: "pane
   const { label, share } = useShare(session);
   const now = useNow();
   const [isSeen, setIsSeen] = useState(false);
-  const isOver = endOf(session) < now;
+  const isOver = overAt(session) < now;
   const asked = page?.asked;
   const isInvited = !!asked?.can_answer;
   const isForSharing = isHosting || (isOver && !scan.door && !scan.isHere);

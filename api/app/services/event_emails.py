@@ -98,7 +98,7 @@ def confirm(db: Session, event: Event, day: date | None, user: User) -> None:
         dates = sorted(coming, key=lambda each: each.start_datetime)
     else:
         found = find_date(event, day)
-        dates = [found] if found and found.end_datetime >= now else []
+        dates = [found] if found and found.over_at >= now else []
     if not dates:
         return
     shown = dates[0]

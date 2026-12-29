@@ -17,7 +17,7 @@ import { type Draft, isTimed, timesOf } from "../../utils/draft";
 import { moveDays } from "../../utils/recurrence";
 import { planPath } from "../../utils/open";
 import { newWhen } from "../../utils/plan";
-import { endOf, hasHours, startOf } from "../../utils/session";
+import { overAt, hasHours, startOf } from "../../utils/session";
 import { moveEndDate, moveEndTime, moveStart, setAllDay, type When } from "../../utils/when";
 import WhenFields from "../plan/WhenFields";
 import { Rows } from "../ui/Row";
@@ -57,7 +57,7 @@ function Others({ draft, eventId }: { draft: Draft; eventId?: number }) {
       session.event_id !== eventId &&
       hasHours(session) &&
       startOf(session) < end &&
-      endOf(session) > start,
+      overAt(session) > start,
   );
   return (
     <p>

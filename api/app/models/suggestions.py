@@ -29,13 +29,12 @@ from app.models.models import (
     User,
 )
 from app.models.schedule import find_schedule
+from app.models.schedule_sections import is_away
 from app.utils.auth import listed_for
 from app.utils.date import DEFAULT_TZ
 
 MOST = 3
 TWO_WEEKS = timedelta(days=14)
-# What says no end is on for at least so long.
-SHORTEST = timedelta(hours=1)
 LONGEST = timedelta(hours=8)
 # Longer titles do not fit on a poster.
 LONGEST_TITLE = 70
@@ -65,7 +64,7 @@ INTERESTS = {
     "Dance": {"Dance", "Dance-focused"},
     "Music": {"Music", "Music-focused", "57"},
     "Theater": {"Performance", "Performance/Artistic", "54"},
-    "Art": {"Art", "Maker Activities", "60"},
+    "Art": {"Art", "Arts", "Maker Activities", "60"},
     "Sports": {
         "Sports",
         "Sports and Recreation",
@@ -75,7 +74,7 @@ INTERESTS = {
     "Technology": {"Technology", "Engineering", "Hackathon"},
     "Sustainability": {"Sustainability"},
     "Community service": {"Community Engagement", "Civic Engagement", "Philanthropy"},
-    "Careers": {"Career Recruiting", "Networking", "Professional"},
+    "Careers": {"Career", "Career Recruiting", "Networking", "Professional"},
 }
 # Only for people who follow the host: nobody wants to be told of these because of something else.
 PRIVATE_MATTERS = {
@@ -209,14 +208,8 @@ def _host_ids(event: Event) -> set[int]:
     return {host.id for host in hosts_of(event)}
 
 
-def _hours(date: EventOccurrence) -> tuple[datetime, datetime]:
-    start = date.start_datetime
-    return start, max(date.end_datetime, start + SHORTEST)
-
-
 def _overlap(one: EventOccurrence, other: EventOccurrence) -> bool:
-    (start, end), (from_, to) = _hours(one), _hours(other)
-    return start < to and from_ < end
+    return one.start_datetime < other.over_at and other.start_datetime < one.over_at
 
 
 class _Ties:
@@ -255,12 +248,12 @@ class _Ties:
         self.been = {
             host.id
             for date, host in chosen
-            if date.end_datetime < now
-            and date.end_datetime > since.get(date.event_id, date.start_datetime)
+            if date.over_at < now
+            and date.over_at > since.get(date.event_id, date.start_datetime)
         }
 
         # They have something from these already.
-        self.coming = {host.id for date, host in chosen if date.end_datetime >= now}
+        self.coming = {host.id for date, host in chosen if date.over_at >= now}
 
         # {interest: what it is known from}
         self.likes: dict[str, str] = {}
@@ -345,8 +338,7 @@ def suggest(
 ) -> list[Suggestion]:
     """The best of `dates`, from open_dates, the best first: at most one of each host, and never two at the same time. `seen`: (org id, title) of what they were told of lately."""
     campuses = {date.event.location for date in person.dates if date.event.is_class}
-    if campuses and not any(place.startswith("Pittsburgh") for place in campuses):
-        # Everything that we know of is far from where they are.
+    if is_away(campuses):
         return []
     ties = _Ties(db, person)
     seen = set(seen)

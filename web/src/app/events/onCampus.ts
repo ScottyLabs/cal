@@ -2,7 +2,7 @@ import { MAP } from "../utils/campusMap";
 import { addDays, dayKey, fromKey, minutesOn } from "../utils/days";
 import { groupBy } from "../utils/helpers";
 import { apartFrom, whereOf } from "../utils/places";
-import { endOf, hasHours, startOf } from "../utils/session";
+import { endOf, overAt, hasHours, startOf } from "../utils/session";
 import type { Listed } from "./days";
 
 /** How far the time moves at once, in minutes. */
@@ -11,8 +11,6 @@ export const STEP = 10;
 export const BAR = 15;
 export const MIDNIGHT = 24 * 60;
 const MORNING = 8 * 60;
-/** For an event that does not say when it ends. */
-const UNKNOWN_END = 30;
 
 /** A day, YYYY-MM-DD, and a time on it in minutes after midnight. */
 export type Moment = { day: string; minutes: number };
@@ -38,8 +36,8 @@ export function placedOn(events: Listed[], day: string): Placed[] {
     .filter(({ session }) => hasHours(session))
     .map((event) => {
       const start = minutesOn(midnight, startOf(event.session));
-      const end = minutesOn(midnight, endOf(event.session));
-      return { ...event, start, end: end > start ? end : start + UNKNOWN_END };
+      const end = minutesOn(midnight, overAt(event.session));
+      return { ...event, start, end };
     })
     .filter(({ start, end }) => start < MIDNIGHT && end > 0)
     .map((event) => ({ ...event, building: buildingOf(event) }))
@@ -64,10 +62,10 @@ export function openingAt(events: Listed[], now: Date): Moment {
   const today = fromKey(dayKey(now));
   const minutes = Math.floor(minutesOn(today, now) / STEP) * STEP;
   const times = events
-    .filter(({ session }) => hasHours(session) && endOf(session) > now)
+    .filter(({ session }) => hasHours(session) && overAt(session) > now)
     .map(({ session }) => ({
       from: Math.max(minutes, Math.ceil(minutesOn(today, startOf(session)) / STEP) * STEP),
-      end: minutesOn(today, endOf(session)),
+      end: minutesOn(today, overAt(session)),
     }))
     .filter(({ from, end }) => end > from)
     .map(({ from }) => from);

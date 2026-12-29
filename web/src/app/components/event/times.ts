@@ -7,7 +7,7 @@ import {
 } from "../../utils/calendarUtils";
 import { campusNow, clockName, onCampus } from "../../utils/clock";
 import type { PosterEvent } from "../../utils/poster";
-import { endOf, hasHours, type Session, startOf } from "../../utils/session";
+import { endOf, overAt, hasHours, type Session, startOf } from "../../utils/session";
 
 /** ["Saturday, February 6", "1 - 3 PM"], with the name of our clock for someone who is on another one, or an event that is. */
 export function timesOf(
@@ -51,7 +51,7 @@ export function lastDayOf(session: Session) {
 
 /** "Moved from 5 PM" */
 export function movedFrom(session: Session) {
-  if (!session.moved_from || endOf(session) < campusNow()) return undefined;
+  if (!session.moved_from || overAt(session) < campusNow()) return undefined;
   const before = onCampus(session.moved_from);
   return `Moved from ${momentOf(before, startOf(session), hasHours(session))}`;
 }

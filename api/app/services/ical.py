@@ -27,7 +27,13 @@ from app.services.public_page import (
 )
 from app.services.save_events import Change, Listing, Repeats, in_order, sync
 from app.utils.date import DEFAULT_TZ, TIMEZONES, infer_semester_from_datetime
-from app.utils.text import clean, is_called_off, meeting_link, without_meeting
+from app.utils.text import (
+    clean,
+    has_free_food,
+    is_called_off,
+    meeting_link,
+    without_meeting,
+)
 
 log = logging.getLogger(__name__)
 
@@ -376,6 +382,9 @@ def save(db: Session, source: CalendarSource, feed: Feed) -> None:
                     "calendar_source_id": source.id,
                     "ical_uid": entry.uid,
                     "source_url": source.url,
+                    "topics": ["Free Food"]
+                    if has_free_food(entry.fields["title"], entry.fields["description"])
+                    else [],
                     "semester": infer_semester_from_datetime(
                         entry.fields["start_datetime"]
                     ),

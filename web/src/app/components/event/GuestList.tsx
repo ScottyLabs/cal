@@ -5,7 +5,7 @@ import { AT_TIMES, useData } from "../../data/useData";
 import { useNow } from "../../hooks/useNow";
 import { fetchGuests, saveHere } from "../../utils/api/events";
 import type { EventPage, Guest, GuestList as Guests } from "../../utils/types";
-import { endOf } from "../../utils/session";
+import { overAt } from "../../utils/session";
 import { SearchInput } from "../ui/Field";
 import { quietLink } from "../ui/links";
 import { Empty, LoadError, Skeleton } from "../ui/States";
@@ -103,7 +103,7 @@ export default function GuestList({
     ),
   );
   const { here, of } = cameOf(guests);
-  const isOver = endOf(session) < now;
+  const isOver = overAt(session) < now;
   // First who signed up, then who is here, and in the end who came.
   const isAfter = isOver && here > 0;
   const isArriving = isOpen && !isOver && of > 0;

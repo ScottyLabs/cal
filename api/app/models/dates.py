@@ -75,7 +75,7 @@ def dates_of(
     during: ColumnExpressionArgument[bool] = true()
     in_term: list[ColumnExpressionArgument[bool]] = [Event.is_class]
     if first:
-        during = EventOccurrence.end_datetime > first
+        during = EventOccurrence.over_at > first
         in_term.append(
             or_(RecurrenceRule.until.is_(None), RecurrenceRule.until > first)
         )

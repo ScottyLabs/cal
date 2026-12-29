@@ -341,10 +341,10 @@ function DraftForm({ draft, first, event }: FormProps) {
               </>
             )}
             <DraftAbout
-              value={draft.description}
+              draft={draft}
               error={shown.description}
               line={lineOf("about")}
-              onChange={(description) => change({ description })}
+              onChange={change}
             />
           </div>
         </form>

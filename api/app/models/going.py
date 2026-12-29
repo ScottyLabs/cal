@@ -396,7 +396,7 @@ def count_newcomers(
         .join(Event, Event.id == EVERY_TIME.c.event_id)
         .join(EventOccurrence, EventOccurrence.event_id == Event.id)
         # Someone who starts to go every week was not there in the weeks before.
-        .where(earlier, EventOccurrence.end_datetime > EVERY_TIME.c.since, ~skipped)
+        .where(earlier, EventOccurrence.over_at > EVERY_TIME.c.since, ~skipped)
     )
     return len(user_ids - set(db.scalars(union(once, every_time))))
 
@@ -442,9 +442,7 @@ def go_every_time(db: Session, schedule: Schedule, event: Event, going: bool) ->
     ids = (
         [event.id]
         if stands_alone(event)
-        else same_title(event).where(
-            or_(Event.id == event.id, Event.end_datetime > now)
-        )
+        else same_title(event).where(or_(Event.id == event.id, Event.over_at > now))
     )
     dates = delete(GoingDate).where(
         GoingDate.user_id == user_id, GoingDate.event_id.in_(ids)
@@ -518,6 +516,12 @@ def forget_class_dates(db: Session, user_id: int, org_id: int) -> None:
     db.execute(
         delete(GoingDate).where(
             GoingDate.user_id == user_id, GoingDate.event_id.in_(in_course)
+        )
+    )
+    # An evening of a lecture that they went to every week.
+    db.execute(
+        delete(UserSavedEvent).where(
+            UserSavedEvent.user_id == user_id, UserSavedEvent.event_id.in_(in_course)
         )
     )
 

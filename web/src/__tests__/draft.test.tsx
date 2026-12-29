@@ -162,6 +162,7 @@ const flyer = {
   weekly: false,
   location: "DH 1212",
   description: "Free food",
+  kinds: ["food" as const],
 };
 const scan = () =>
   act(async () => {
@@ -214,6 +215,7 @@ describe("a new event", () => {
     expect(created()).toEqual({
       title: "Dumpling night",
       description: "",
+      topics: [],
       location: "Morewood kitchen",
       start_datetime: "2027-01-14T23:00:00.000Z",
       end_datetime: "2027-01-15T00:30:00.000Z",
@@ -265,6 +267,14 @@ describe("a new event", () => {
     expect(
       screen.getByRole("button", { name: "Repeats: Every Friday until Apr 30" }),
     ).toBeInTheDocument();
+    // Also what kind of event it is, which the host can change.
+    click(flyer.description);
+    expect(screen.getByRole("button", { name: "Free food", pressed: true })).toBeInTheDocument();
+    click("Free food");
+    click("Arts");
+    click("Publish");
+    await waitFor(() => expect(createEvent).toHaveBeenCalled());
+    expect(created()).toMatchObject({ topics: ["Arts"] });
   });
 
   it("keeps what the poster does not say, and names it", async () => {
