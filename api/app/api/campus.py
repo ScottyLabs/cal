@@ -1,6 +1,7 @@
 """What anyone can look through: courses, clubs and what is on."""
 
 import re
+from collections import Counter
 from collections.abc import Iterable
 from datetime import datetime, time, timedelta, timezone
 from itertools import groupby
@@ -49,6 +50,7 @@ WEEKS_AHEAD = 6
 # This many events make a week worth showing.
 FULL_WEEK = 10
 EVENTS_PER_DAY = 6
+EVENING = 17
 # More than a screen has room for, since it picks from them.
 NEXT_EVENTS = 80
 # Enough to see that hours are weekly in the last week of a semester.
@@ -82,6 +84,18 @@ def _over(ends: Iterable[datetime]) -> datetime:
         datetime.now(DEFAULT_TZ).date() + timedelta(days=1), time(), DEFAULT_TZ
     )
     return min([midnight, *ends])
+
+
+def _mix(day: list) -> list:
+    """The EVENTS_PER_DAY that say most of what a day has, in order of time: one of each host before a second one, clubs before others, and evenings before talks at noon."""
+    held = Counter()
+    ranked = []
+    for o in day:
+        is_early = o.start_datetime.astimezone(DEFAULT_TZ).hour < EVENING
+        ranked.append(((held[o.org_id], o.org_type != "CLUB", is_early), o))
+        held[o.org_id] += 1
+    best = sorted(ranked, key=lambda pair: pair[0])[:EVENTS_PER_DAY]
+    return sorted((o for _, o in best), key=lambda o: (o.start_datetime, o.id))
 
 
 @campus_bp.get("/events/campus")
@@ -134,10 +148,9 @@ def campus_week():
 
     days = [[] for _ in range(7 * WEEKS_AHEAD)]
     for o in occurrences:
-        day = days[(o.start_datetime.astimezone(DEFAULT_TZ).date() - today).days]
-        if len(day) < EVENTS_PER_DAY:
-            day.append(o)
-    weeks = [sum(days[i : i + 7], []) for i in range(0, len(days), 7)]
+        days[(o.start_datetime.astimezone(DEFAULT_TZ).date() - today).days].append(o)
+    mixed = [_mix(day) for day in days]
+    weeks = [sum(mixed[i : i + 7], []) for i in range(0, len(days), 7)]
     shown = next((w for w in weeks if len(w) >= FULL_WEEK), max(weeks, key=len))
 
     answer = jsonify(

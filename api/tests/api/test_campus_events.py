@@ -155,6 +155,24 @@ def test_a_day_is_capped_and_late_evening_stays_on_its_campus_day(campus, add):
     assert "Late" in shown
 
 
+def test_a_full_day_shows_a_mix_of_who_holds_something(campus, add, org_factory):
+    physics, opera = (
+        org_factory(name=name, type="GROUP") for name in ("Physics", "Opera")
+    )
+    for n in range(EVENTS_PER_DAY):
+        add(f"Seminar {n}", 1, hour=8 + n, org=physics)
+    add("Hansel und Gretel", 1, hour=19, org=opera)
+    add("Folding", 1, hour=18)
+    add("More folding", 1, hour=20)
+
+    shown = titles(campus())
+
+    assert len(shown) == EVENTS_PER_DAY
+    assert {"Hansel und Gretel", "Folding", "More folding"} <= set(shown)
+    # In order of time.
+    assert shown[-3:] == ["Folding", "Hansel und Gretel", "More folding"]
+
+
 def test_a_screen_gets_what_is_on_now_and_next(client, db, add, org_factory):
     now = datetime.now(CAMPUS)
     course = org_factory(name="15-122 Principles", type="COURSE")
