@@ -150,10 +150,10 @@ it("opens at now, with what is on by building", async () => {
   expect(within(list()).getByRole("heading", { name: "5 events" })).toBeInTheDocument();
   expect(within(list()).getByText("5 fit your schedule")).toBeInTheDocument();
   expect(buildings()).toEqual([
-    ["CUC", "Swing danceWiegand Gym, until 9 PM", "Board gamesUntil 10 PM"],
-    ["TEP", "Venture nightSimmons Auditorium, until 8:30 PM"],
+    ["CUC", "Swing danceKGBWiegand Gym, until 9 PM", "Board gamesKGBUntil 10 PM"],
+    ["TEP", "Venture nightKGBSimmons Auditorium, until 8:30 PM"],
     ["GHC", "15-122 office hoursGHC 4215, until 9 PM"],
-    ["Other locations", "TriviaZoom, until 8 PM"],
+    ["Other locations", "TriviaKGBZoom, until 8 PM"],
   ]);
   expect(within(list()).getByRole("heading", { name: "Happening now" })).toBeInTheDocument();
   expect(within(list()).getByRole("link", { name: /Merch sale/ })).toHaveTextContent(
@@ -253,7 +253,7 @@ it("shows only the building that is tapped, until it is tapped again", async () 
   fireEvent.click(shape("DH"));
   expect(buildings()).toHaveLength(4);
   fireEvent.click(shape("TEP"));
-  expect(buildings()).toEqual([["TEP", "Venture nightSimmons Auditorium, until 8:30 PM"]]);
+  expect(buildings()).toEqual([["TEP", "Venture nightKGBSimmons Auditorium, until 8:30 PM"]]);
   expect(within(list()).getByText("1 event in TEP")).toBeInTheDocument();
   expect(shape("CUC")).toHaveClass("opacity-25");
   expect(shape("TEP")).not.toHaveClass("opacity-25");
@@ -303,7 +303,7 @@ it("has the search and the filters of the list", async () => {
   await loaded();
   fireEvent.click(screen.getByRole("button", { name: "Free food" }));
   await waitFor(() => expect(lit()).toEqual([]));
-  expect(buildings()).toEqual([["Other locations", "TriviaZoom, until 8 PM"]]);
+  expect(buildings()).toEqual([["Other locations", "TriviaKGBZoom, until 8 PM"]]);
   fireEvent.click(screen.getByRole("button", { name: "All" }));
   fireEvent.change(screen.getByRole("searchbox", { name: "Search events" }), {
     target: { value: "venture" },
@@ -355,7 +355,7 @@ it("opens an event in place of the list, and the map stays", async () => {
   fireEvent.click(await loaded());
   fireEvent.click(shape("TEP"));
   await screen.findByRole("region", { name: "On the map" });
-  expect(buildings()).toEqual([["TEP", "Venture nightSimmons Auditorium, until 8:30 PM"]]);
+  expect(buildings()).toEqual([["TEP", "Venture nightKGBSimmons Auditorium, until 8:30 PM"]]);
 });
 
 it("has the list under the map on a phone", async () => {

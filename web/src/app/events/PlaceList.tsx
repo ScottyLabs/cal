@@ -11,7 +11,7 @@ import { BUILDINGS } from "../utils/buildings";
 import { formatStart, unbroken } from "../utils/calendarUtils";
 import { hostStyle } from "../utils/orgColors";
 import { whereText } from "../utils/places";
-import { endOf, keyOf, startOf, titleOf } from "../utils/session";
+import { endOf, hostNames, keyOf, startOf, titleOf } from "../utils/session";
 import { eventsOf, type Filter, fits, type Listed } from "./days";
 import { counted, type Group, type Placed } from "./onCampus";
 import SignInLine from "./SignInLine";
@@ -35,6 +35,10 @@ const Rows = ({ events }: { events: Placed[] }) => (
         title={event.session.kind === "help" ? fullName([event.session]) : titleOf(event.session)}
         overlap={event.overlap}
       >
+        {/* That of a course has its number already. */}
+        {event.session.kind === "event" && (
+          <span className="block">{hostNames(event.session)}</span>
+        )}
         {aboutOf(event)}
       </SessionRow>
     ))}
