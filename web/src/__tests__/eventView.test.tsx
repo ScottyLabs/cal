@@ -85,6 +85,7 @@ const page: EventPage = {
   first_time: 9,
   you: { going: false, every: false, waiting: null, hosting: false },
   can_edit: false,
+  is_cohost: false,
 };
 
 const games: Session = {

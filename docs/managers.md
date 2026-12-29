@@ -33,7 +33,7 @@ Course staff get access the same way, from the page of the course. Then select *
 
 ## Add other people
 
-Under **People** in **Manage**, add others by their Andrew ID. Someone who **can host** can add and edit events, link calendars and see who signed up. An **admin** can also add people, edit the page and delete it. Courses and clubs from TartanConnect can't be deleted. Select a person's role to change it. Before you graduate, make the next president an admin.
+Under **People** in **Manage**, add others by their Andrew ID. Someone who **can host** can add and edit events, link calendars and see who signed up. An **admin** can also add people, edit the page and delete it. Courses and clubs from TartanConnect can't be deleted. Select a person's role to change it. Anyone can leave there too. Before you graduate, make the next president an admin.
 
 ## Fix something
 

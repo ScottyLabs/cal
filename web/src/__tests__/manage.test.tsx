@@ -43,6 +43,7 @@ const person = (user_id: number, andrew_id: string, role: string, category_id: n
   user_id,
   andrew_id,
   name: andrew_id,
+  has_account: true,
   role,
   category_id,
 });
@@ -197,9 +198,9 @@ describe("people", () => {
 
   it("need an Andrew ID", async () => {
     await open();
-    await add("acarnegi, joe@gmail.com");
+    await add("acarnegi, joe@gmail.com, Dee Osei");
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "joe@gmail.com is not an Andrew ID. Enter the part before @andrew.cmu.edu.",
+      "joe@gmail.com and Dee Osei are not Andrew IDs. Enter the part before @andrew.cmu.edu.",
     );
     expect(addPeople).not.toHaveBeenCalled();
   });
@@ -220,8 +221,8 @@ describe("people", () => {
 
   it("leave for good, and the panel closes", async () => {
     window.history.replaceState(null, "", "/clubs/4?open=manage-4");
-    await open({ people: [ME, { ...AMY, role: "admin" }] });
-    await choose("me: Admin", "Leave");
+    await open({ people: [person(1, "me", "manager", null), { ...AMY, role: "admin" }] });
+    await choose("me: Can host", "Leave");
     fireEvent.click(await screen.findByRole("button", { name: "Leave" }));
     await waitFor(() => expect(window.location.search).toBe(""));
     expect(removePerson).toHaveBeenCalledWith(4, 1);

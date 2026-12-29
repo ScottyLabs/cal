@@ -53,6 +53,7 @@ from app.utils.auth import (
     is_site_admin,
     me,
     public,
+    runs_category,
     runs_event,
 )
 from app.utils.date import (
@@ -291,6 +292,9 @@ def get_event_page(event_id: int):
             "asked": _asked_host(db, event, can_edit),
             # The others have it in their week here.
             "google_url": None if user else google_url(shown),
+            # They run only the second host, and can stop to hold it.
+            "is_cohost": runs
+            and not runs_category(db, event.org_id, event.category_id),
         }
     )
 

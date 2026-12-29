@@ -222,8 +222,9 @@ def test_a_request_stays_until_anyone_answers_it(
     api("POST", f"/claims/{asked.json['id']}", BOB, approve=True)
     api("DELETE", f"/events/{event_id}/host", BOB)
     assert kinds(BOB) == kinds(CAROL) == []
-    [row] = look(ALICE)["updates"]
-    assert row["changes"] == [{"kind": "decided", "approved": True}]
+    answered, decided = (row["changes"] for row in look(ALICE)["updates"])
+    assert (answered[0]["kind"], answered[0]["answer"]) == ("answered", "no")
+    assert decided == [{"kind": "decided", "approved": True}]
 
 
 def test_site_admins_answer_when_nobody_else_can(db, api, world, look, kinds):

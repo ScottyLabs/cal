@@ -14,6 +14,8 @@ export interface AdminInOrg {
   /** Their Andrew ID when CMU did not give us one. */
   name: string;
   andrew_id: string;
+  /** Off until they first sign in. */
+  has_account: boolean;
   role: string;
   /** The only part of its events that they can edit, or null for all. */
   category_id: number | null;
@@ -458,6 +460,8 @@ export interface EventPage {
     here?: string | null;
   } | null;
   can_edit: boolean;
+  /** They run only the second host. */
+  is_cohost: boolean;
 }
 
 /** A class section has no page of its own, only its course ("15-122"). */

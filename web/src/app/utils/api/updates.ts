@@ -25,6 +25,8 @@ export type Change = { quote?: string } & (
   | { kind: "problem" }
   /** `by` hosts it too now, and sees who signed up. */
   | { kind: "cohost"; by: string; has_questions?: boolean }
+  /** What became of their invite to co-host. */
+  | { kind: "answered"; by: string; answer: "yes" | "no" | "left" }
   /** To host it together. `asked` is one of their courses or clubs, or null for they themselves. */
   | { kind: "host"; asked: string | null }
   /** Someone asks to manage a course or club of theirs. */

@@ -6,11 +6,13 @@ import { useCalendar } from "~/context/CalendarContext";
 import { useDraft } from "~/context/DraftContext";
 import { useIsMobile } from "../../hooks/useIsMobile";
 import { campusNow } from "../../utils/clock";
+import { removeHost } from "../../utils/api/events";
 import { linkIdOf, openOf, pathOf, toParam } from "../../utils/open";
 import { shortName } from "../../utils/api/organizations";
 import { overAt, startOf, titleOf } from "../../utils/session";
 import { eventFile } from "../../utils/api/events";
 import FeedbackModal from "../FeedbackModal";
+import FormModal from "../FormModal";
 import { buttonClass } from "../ui/Button";
 import Icon from "../ui/Icon";
 import { MenuDivider, MenuItem, MenuItems } from "../ui/Menu";
@@ -34,12 +36,12 @@ type Props = {
 export default function EventMenu({ event, size, isCopyMain, withEdit }: Props) {
   const { session, page, isHosting, isOwn } = event;
   const { isSignedIn } = useAuth();
-  const { go, goTo } = useCalendar();
+  const { go, goTo, refresh } = useCalendar();
   const { edit, copy } = useDraft();
   const { label, share } = useShare(session);
   const isMobile = useIsMobile();
   const router = useRouter();
-  const [dialog, setDialog] = useState<"report" | "cancel">();
+  const [dialog, setDialog] = useState<"report" | "leave" | "cancel">();
   const isHelp = session.kind === "help";
   const isPage = size === "page";
   const canEdit = !!page?.can_edit;
@@ -99,6 +101,9 @@ export default function EventMenu({ event, size, isCopyMain, withEdit }: Props) 
           {canEdit && (
             <>
               <MenuDivider />
+              {page.is_cohost && (
+                <MenuItem onClick={() => setDialog("leave")}>Stop co-hosting</MenuItem>
+              )}
               <MenuItem danger onClick={() => setDialog("cancel")}>
                 {isCanceling ? "Cancel event" : "Delete event"}
               </MenuItem>
@@ -116,6 +121,26 @@ export default function EventMenu({ event, size, isCopyMain, withEdit }: Props) 
           }}
           onClose={() => setDialog(undefined)}
         />
+      )}
+      {dialog === "leave" && (
+        <FormModal
+          title={`Stop co-hosting ${session.title}?`}
+          submit="Stop co-hosting"
+          danger
+          onFail={() => "Couldn't save your change. Try again."}
+          onClose={() => setDialog(undefined)}
+          onSubmit={async () => {
+            await removeHost(session.event_id);
+            refresh();
+          }}
+        >
+          <p>
+            {page?.cohost?.kind === "person"
+              ? "You"
+              : `The event will leave the page of ${page?.cohost?.name}, and its people`}{" "}
+            won't be able to edit it. {page?.host.name} will be told.
+          </p>
+        </FormModal>
       )}
       {dialog === "cancel" && (
         <CancelEvent session={session} size={size} onClose={() => setDialog(undefined)} />
