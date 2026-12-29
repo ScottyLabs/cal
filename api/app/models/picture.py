@@ -1,5 +1,6 @@
 """The poster of an event and the logo of a club."""
 
+import hashlib
 import re
 import secrets
 
@@ -57,6 +58,22 @@ def picture_path(event_id: int, picture: str | None) -> str | None:
     return picture and f"{event_id}/{picture}"
 
 
-def is_uploaded(logo_url: str | None) -> bool:
-    """Not one from TartanConnect."""
-    return "/api/logos/" in (logo_url or "")
+_KINDS = {b"\xff\xd8\xff": "jpeg", b"\x89PNG\r\n": "png", b"GIF8": "gif"}
+
+
+def kind_of(picture: bytes) -> str | None:
+    """By its first bytes, whatever it is called. Nothing for what we do not show, like an SVG, which can have scripts."""
+    return next((k for start, k in _KINDS.items() if picture.startswith(start)), None)
+
+
+def copy_name(source: str) -> str:
+    """In the address of a copy of the logo that was there. It says which one it is a copy of, so that nobody asks for that again."""
+    return f"copy-{hashlib.sha256(source.encode()).hexdigest()[:16]}"
+
+
+def keeps_logo(logo_url: str | None, source: str) -> bool:
+    """Whether the logo at `source` is not for this org: its people uploaded one, or it has a copy of that already."""
+    ours = (logo_url or "").partition("/api/logos/")[2].partition("/")[2]
+    return bool(ours) and (
+        not ours.startswith("copy-") or ours.startswith(f"{copy_name(source)}.")
+    )

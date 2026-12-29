@@ -34,7 +34,7 @@ type LogoProps = {
 export function ClubLogo({ id, name, logo, size, isLarge = false }: LogoProps) {
   const color = useHostColor()(id);
   const [broken, setBroken] = useState<string[]>([]);
-  // Many come from TartanConnect, which can take a while.
+  // One that was not copied yet comes from TartanConnect, which can take a while.
   const [isLoaded, setIsLoaded] = useState(false);
   const box = "flex-shrink-0 overflow-hidden rounded-logo";
   const src = logo && logoSources(logo, isLarge).find((url) => !broken.includes(url));

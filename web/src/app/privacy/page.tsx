@@ -120,8 +120,9 @@ export default function PrivacyPage() {
           Cloudflare. Sentry gets a report when something breaks on our server, without your name.
         </p>
         <p>
-          Club logos load from TartanConnect. CampusGroups, the company that runs it, can see your
-          IP address, but not which page you're on.
+          Club logos come from TartanConnect, and we keep copies of them. Until a logo is copied,
+          your browser loads it from there. CampusGroups, the company that runs TartanConnect, can
+          then see your IP address, but not which page you're on.
         </p>
       </Part>
       <Part title="Delete your data">

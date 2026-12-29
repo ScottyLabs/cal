@@ -1,4 +1,4 @@
-"""The posters and logos that people uploaded."""
+"""The posters and logos that people uploaded, and the logos that scraper/logos.py copied."""
 
 from flask import Blueprint, Response, abort, g, jsonify
 from sqlalchemy import select
@@ -14,16 +14,17 @@ from app.models.models import (
     Logo,
     Organization,
 )
-from app.models.picture import new_secret
+from app.models.picture import kind_of, new_secret
 from app.utils.auth import can_manage_org, public
 
 pictures_bp = Blueprint("pictures", __name__)
 
 
-def _send(jpeg: bytes | None) -> Response:
-    if not jpeg:
+def _send(picture: bytes | None) -> Response:
+    if not picture:
         abort(404, "Picture not found")
-    return for_a_while(Response(jpeg, mimetype="image/jpeg"), 365 * 24 * 3600)
+    answer = Response(picture, mimetype=f"image/{kind_of(picture)}")
+    return for_a_while(answer, 365 * 24 * 3600)
 
 
 @pictures_bp.get("/pictures/<int:event_id>/<picture>")

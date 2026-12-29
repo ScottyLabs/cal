@@ -8,7 +8,7 @@ from bs4 import BeautifulSoup, Tag
 from sqlalchemy.orm import Session
 
 from app.models.models import Admin, Organization
-from app.models.picture import is_uploaded
+from app.models.picture import keeps_logo
 from app.utils.text import clean, fix_encoding
 from scraper.text import read_each
 
@@ -186,7 +186,7 @@ def save_groups(db: Session, groups: list[dict]) -> None:
             or (
                 value
                 and value != getattr(org, field)
-                and not (field == "logo_url" and is_uploaded(org.logo_url))
+                and not (field == "logo_url" and keeps_logo(org.logo_url, value))
                 and not (
                     org.id in managed
                     and field not in ("type", "logo_url")
