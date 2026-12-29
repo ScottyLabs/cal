@@ -68,11 +68,7 @@ export default function SubscribeDialog(props: Props) {
       onClose={onClose}
       title="Add to another calendar"
       footer={
-        !isWanted ? (
-          <Button variant="primary" onClick={() => setIsWanted(true)}>
-            Create link
-          </Button>
-        ) : (
+        isWanted ? (
           feed && (
             <>
               <Button onClick={() => void turnOff()}>Turn off link</Button>
@@ -81,6 +77,10 @@ export default function SubscribeDialog(props: Props) {
               </Button>
             </>
           )
+        ) : (
+          <Button variant="primary" onClick={() => setIsWanted(true)}>
+            Create link
+          </Button>
         )
       }
     >

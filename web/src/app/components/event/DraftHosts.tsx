@@ -125,12 +125,10 @@ export default function DraftHosts({ draft, event, host, onChange }: Props) {
   const categories = isMine ? mine : [value, ...mine];
   // An event goes in the first category of its host, unless another is chosen.
   const canChoose = !event || !!event.can_move;
-  const hosts = !canChoose
-    ? []
-    : groupBy(categories, ({ org_id }) => org_id)
-        .map(([first]) => first!)
-        .filter(({ org_id }) => Number(org_id) !== cohost?.id)
-        .sort((a, b) => a.organization_name.localeCompare(b.organization_name));
+  const hosts = groupBy(canChoose ? categories : [], ({ org_id }) => org_id)
+    .map(([first]) => first!)
+    .filter(({ org_id }) => Number(org_id) !== cohost?.id)
+    .sort((a, b) => a.organization_name.localeCompare(b.organization_name));
   const canAdd = !cohost && !draft.find;
   const name = host?.name ?? ((value !== null && event?.org) || "You");
   const shown = <HostName id={host?.id ?? PERSON} name={name} />;

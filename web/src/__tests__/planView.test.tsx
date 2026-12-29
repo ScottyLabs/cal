@@ -90,7 +90,7 @@ it("keeps the responses when its name is put right", async () => {
     is_yours: true,
     you: { ...plan.you, marked: {} },
   } as unknown as Plan);
-  vi.mocked(changePlan).mockResolvedValue({} as never);
+  vi.mocked(changePlan).mockResolvedValue(undefined);
   render(
     <Providers>
       <PlanView token="typo" />

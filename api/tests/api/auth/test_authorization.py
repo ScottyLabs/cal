@@ -178,16 +178,20 @@ def test_org_admin_can_manage_own_org(client, world, db, bearer):
     assert db.query(Admin).filter_by(user_id=world["alice"], org_id=world["org1"]).one()
 
 
-def test_patch_cannot_move_an_event_to_another_org(client, world, db, bearer):
-    resp = _call(
-        client,
-        world,
-        "PATCH",
-        "/api/events/{ev1}",
-        {"org_id": "{org2}", "title": "t"},
-        bearer(**BOB),
-    )
-    assert resp.status_code == 200
+@pytest.mark.parametrize(
+    ("user", "to"),
+    [
+        # Nobody gives it to a host that they do not run, with a category of their own either.
+        (BOB, {"org_id": "{org2}", "title": "t"}),
+        (BOB, {"org_id": "{org2}", "category_id": "{cat1}"}),
+        # A site admin edits every event and speaks for no host.
+        (SITE_ADMIN, {"org_id": None}),
+    ],
+)
+def test_patch_cannot_move_an_event_to_another_org(client, world, db, bearer, user, to):
+    path = "/api/events/{ev1}"
+    resp = _call(client, world, "PATCH", path, to, bearer(**user))
+    assert resp.status_code in (400, 403)
     db.expire_all()
     assert db.get(Event, world["ev1"]).org_id == world["org1"]
 

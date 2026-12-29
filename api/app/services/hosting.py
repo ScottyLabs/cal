@@ -174,6 +174,8 @@ def _move_host(db, event: Event, data: dict) -> list[Event]:
     """Gives all that has other dates now."""
     if data["org_id"] is not None and str(data["org_id"]) == str(event.org_id):
         return []
+    if not runs_category(db, event.org_id, event.category_id):
+        abort(403)
     host = {name: data.pop(name, None) for name in ("org_id", "category_id")}
     org_id, category_id = where(db, {**host, "title": event.title})
     if org_id == event.org_id:
