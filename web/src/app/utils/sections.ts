@@ -87,7 +87,7 @@ export const askFor = (term: Pick<CourseTerm, "needs" | "chosen">) =>
 export function choiceOf({ terms }: Course) {
   if (terms.length === 0) return "Not offered this semester";
   const term = terms.find(({ chosen, needs }) => needs || chosen.length > 0);
-  if (!term) return "Classes hidden";
+  if (!term) return "Not taking it";
   return term.needs
     ? askFor(term)
     : term.sections

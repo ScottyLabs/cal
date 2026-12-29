@@ -81,7 +81,7 @@ describe("the week of a course", () => {
     [course(["Lec 1", "B"]), "Lecture 1, Recitation B"],
     [course(["F"], { sections: [section("F")] }), "Section F"],
     [course(["Lec 1"], { needs: "section" }), "Choose your recitation"],
-    [course([]), "Classes hidden"],
+    [course([]), "Not taking it"],
     [{ ...course([]), terms: [] }, "Not offered this semester"],
   ])("says which sections the person is in: %#", (followed, text) => {
     expect(choiceOf(followed)).toBe(text);

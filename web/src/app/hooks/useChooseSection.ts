@@ -2,6 +2,7 @@ import { useAuth } from "~/context/AuthContext";
 import { FROM_SCHEDULE, inSchedule, SCHEDULE, useSchedule } from "~/context/ScheduleContext";
 import { useToast } from "~/context/ToastContext";
 import { propose } from "../data/store";
+import { shortName } from "../utils/api/organizations";
 import { chooseSection } from "../utils/api/schedules";
 import { withSection } from "../utils/sections";
 import type { Course, OpenCourse } from "../utils/types";
@@ -21,6 +22,11 @@ export function useChooseSection(course: OpenCourse) {
   const toast = useToast();
   const { org_id: id } = course;
 
+  /** The sections chosen in a semester. */
+  const chosenIn = (semester: string) =>
+    courses.find(({ org_id }) => org_id === id)?.terms.find((term) => term.semester === semester)
+      ?.chosen ?? [];
+
   const choose = async (semester: string, section: string | null) => {
     if (!isSignedIn) return signIn();
     if (loading || failed || !currentScheduleId) return;
@@ -33,6 +39,16 @@ export function useChooseSection(course: OpenCourse) {
             ),
           }
         : one;
+    const before = chosenIn(semester);
+    if (section === null && before.length > 0) {
+      const undo = async () => {
+        for (const one of before) await choose(semester, one);
+      };
+      toast({
+        message: `Removed ${shortName(course.name)} classes`,
+        action: { label: "Undo", onClick: () => void undo() },
+      });
+    }
     try {
       await propose(
         SCHEDULE,
@@ -54,11 +70,6 @@ export function useChooseSection(course: OpenCourse) {
       });
     }
   };
-
-  /** The sections chosen in a semester. */
-  const chosenIn = (semester: string) =>
-    courses.find(({ org_id }) => org_id === id)?.terms.find((term) => term.semester === semester)
-      ?.chosen ?? [];
 
   return { choose, chosenIn };
 }

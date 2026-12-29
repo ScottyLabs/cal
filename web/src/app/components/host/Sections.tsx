@@ -83,7 +83,7 @@ export default function Sections({ course, size, exams, help, isAskedAbove }: Pr
               (exam) => exam.semester === semester && exam.campus.startsWith(week.campus),
             )}
             help={index === 0 && week === main ? help : undefined}
-            canLeave={terms.length > 1 && week === main}
+            canLeave={week === main}
             isAskedAbove={isAskedAbove}
           />
         );
@@ -113,7 +113,7 @@ type WeekProps = {
   name?: string;
   exams?: FinalExam[];
   help?: HelpHours[];
-  /** With several semesters, a course can be taken in one and not in the other. */
+  /** Someone can follow a course that they do not take that semester, such as its staff. */
   canLeave: boolean;
   isAskedAbove?: boolean;
 };
@@ -184,7 +184,8 @@ function Week(props: WeekProps) {
   );
   const isUndecided = ({ sections, isChoice }: Kind) =>
     isChoice && !sections.some((section) => chosen.includes(section.name));
-  const isOpen = isSignedIn && week.kinds.some(isUndecided);
+  const isLeft = !!saved && chosen.length === 0 && !saved.needs;
+  const isOpen = isSignedIn && !isLeft && week.kinds.some(isUndecided);
   const [missing, ...more] = week.kinds.filter(isUndecided);
   const what = missing && more.length === 0 ? missing.name.toLowerCase() : "section";
   const ask = isAskedAbove ? undefined : `Choose your ${what}`;
@@ -306,7 +307,7 @@ function Week(props: WeekProps) {
             );
           })}
           {week.kinds
-            .filter((kind) => !(isAskedAbove && isUndecided(kind)))
+            .filter((kind) => !((isAskedAbove || isLeft) && isUndecided(kind)))
             .map((kind) => (
               <KindFact
                 key={kind.name}
@@ -333,10 +334,11 @@ function Week(props: WeekProps) {
           variant="outline"
           size="sm"
           className="mt-3 aria-pressed:bg-fill-strong"
-          aria-pressed={chosen.length === 0 && !saved.needs}
-          onClick={() => void choose(semester, null)}
+          aria-pressed={isLeft}
+          aria-label={name && `Not taking it in ${name}`}
+          onClick={() => void (isLeft || choose(semester, null))}
         >
-          Hide {semesterName(semester)} classes
+          Not taking it
         </Button>
       )}
     </Part>
