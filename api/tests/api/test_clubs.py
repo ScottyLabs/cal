@@ -192,6 +192,9 @@ def test_a_series_is_said_once_with_its_next_date(summary, club, hold):
         2,
     )
     assert play["day"] == SATURDAY.isoformat()
+    assert [date_["day"] for date_ in play["next_dates"]] == [
+        (SATURDAY + n * 7 * DAY).isoformat() for n in (1, 2)
+    ]
     assert play["usual_days"] == [{"day": "SA", "time": "13:00"}]
     # It can be the secret link of a calendar.
     assert "source_url" not in play

@@ -126,6 +126,51 @@
   }
 }
 
+/* One of the few events of a club. On a phone what does not fit beside the poster goes below it. */
+.host-next {
+  container: next / inline-size;
+}
+
+.host-next > div {
+  grid-template: "poster when" 1fr "poster go" "facts facts" "dates dates" / 150px minmax(0, 1fr);
+  @apply grid gap-x-4;
+}
+
+.host-next-day {
+  font-stretch: 88%;
+  text-wrap: balance;
+  @apply text-24 font-bold leading-[27px] tracking-tight;
+}
+
+.host-next-long {
+  @apply hidden;
+}
+
+@container next (min-width: 560px) {
+  .host-next > div {
+    grid-template: "poster when" 1fr "poster facts" "poster go" "poster dates" / 300px minmax(0, 1fr);
+    @apply gap-x-[30px] text-15 leading-[21px];
+  }
+
+  .host-next-day {
+    @apply text-28 leading-8;
+  }
+
+  .host-next-long {
+    @apply inline;
+  }
+
+  .host-next-short {
+    @apply hidden;
+  }
+}
+
+@container next (min-width: 780px) {
+  .host-next-day {
+    @apply text-40 leading-[42px] tracking-tighter;
+  }
+}
+
 /* The hours of some days next to each other, small as a map. --hours of them, each as high as --hour. */
 .week {
   --hour: 21px;

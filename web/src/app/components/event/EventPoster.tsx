@@ -11,10 +11,12 @@ type Props = {
   session: Session;
   /** The id of the course or club that they are all of, which only says who else holds it. */
   of?: number;
+  /** Its day and title are beside it, also when the host made the poster. */
+  isAlone?: boolean;
 };
 
 /** A poster that leads to the page of its event, on its date. */
-export default function EventPoster({ session, of }: Props) {
+export default function EventPoster({ session, of, isAlone }: Props) {
   const { title, host, host_id, logo, cohost } = session;
   const other = of === host_id ? cohost?.name : host;
   const under = of === undefined ? hostNames(session) : other && `with ${other}`;
@@ -33,7 +35,7 @@ export default function EventPoster({ session, of }: Props) {
         mark={<PosterMark id={host_id} name={host} logo={logo} />}
         className="transition-transform duration-200 group-hover:-translate-y-[3px]"
       />
-      {session.picture && <PosterText session={session} />}
+      {session.picture && !isAlone && <PosterText session={session} />}
       {under && <span className="mt-[7px] block truncate text-13 text-muted">{under}</span>}
     </Link>
   );

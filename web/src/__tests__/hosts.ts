@@ -110,6 +110,7 @@ export const series = (title: string, start: string, more: Partial<Series> = {})
   picture: null,
   repeats: null,
   more_dates: 0,
+  next_dates: [],
   usual_days: [],
   ...more,
 });

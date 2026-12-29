@@ -135,10 +135,12 @@ function Loading({ size }: { size: Size }) {
       </div>
       <div className="host-columns">
         <Part title="Upcoming events">
-          <div className="host-posters">
-            {[0, 1, 2, 3].map((poster) => (
-              <Skeleton key={poster} className="aspect-[4/5]" />
-            ))}
+          {/* Most have one or two, and with more the first of them is there. */}
+          <div className="host-next">
+            <div>
+              <Skeleton className="aspect-[4/5] [grid-area:poster]" />
+              <Skeleton className="h-16 max-w-[300px] self-end [grid-area:when]" />
+            </div>
           </div>
         </Part>
       </div>

@@ -15,7 +15,7 @@ import {
   type Session,
   startOf,
 } from "../../utils/session";
-import type { EventPage, OrgSummary, Series } from "../../utils/types";
+import type { DateLink, EventPage, OrgSummary, Series } from "../../utils/types";
 import { DateMark } from "../calendar/DayNumber";
 import SessionRow from "../calendar/SessionRow";
 import Part from "../ui/Part";
@@ -134,6 +134,22 @@ export function AlsoFrom({ title: shown, host, children }: AlsoProps) {
   );
 }
 
+/** Each opens the event on that date. */
+export const DateChips = ({ dates }: { dates: DateLink[] }) => (
+  <ul className="flex flex-wrap gap-2">
+    {dates.map(({ event_id: id, key, day, start }) => (
+      <li key={start}>
+        <OpenLink
+          to={{ kind: "event", id, day, key }}
+          className={buttonClass({ variant: "chip", size: "sm" })}
+        >
+          {formatDay(onCampus(start))}
+        </OpenLink>
+      </li>
+    ))}
+  </ul>
+);
+
 const FIRST = 4;
 
 /** When it is again. */
@@ -147,18 +163,7 @@ export function MoreDates({ page }: { page: EventPage }) {
   const shown = all ? dates : dates.slice(from, from + FIRST);
   return (
     <Part title="More dates">
-      <ul className="flex flex-wrap gap-2">
-        {shown.map(({ event_id: id, key, day, start }) => (
-          <li key={start}>
-            <OpenLink
-              to={{ kind: "event", id, day, key }}
-              className={buttonClass({ variant: "chip", size: "sm" })}
-            >
-              {formatDay(onCampus(start))}
-            </OpenLink>
-          </li>
-        ))}
-      </ul>
+      <DateChips dates={shown} />
       <More count={dates.length - shown.length} onClick={() => setAll(true)} />
     </Part>
   );

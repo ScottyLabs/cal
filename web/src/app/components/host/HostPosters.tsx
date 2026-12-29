@@ -15,10 +15,13 @@ import CampusTime from "../ui/CampusTime";
 import More from "../ui/More";
 import Part from "../ui/Part";
 import { Skeleton } from "../ui/States";
+import NextEvent from "./NextEvent";
 import { inSpans, nextDay, sessionOf, SPAN } from "./upcoming";
 
 /** Two rows on a laptop, with the empty one. */
 const SHOWN = 9;
+/** With no more than these, a club shows each large. A course has its week above them. */
+const FEW = 2;
 
 /** For the people who host it: "40 of 40 signed up, 6 on the waitlist" or "34 going". Nothing while nobody does. */
 function countOf({ people, guest_list }: Series) {
@@ -49,10 +52,11 @@ type SpanProps = {
   org: OrgSummary;
   upcoming: Series[];
   /** Its first is the next of all. */ isNext: boolean;
+  /** There are only a few. */ isLarge: boolean;
 };
 
 /** Those of the same weeks. Under each: whether it fits, how many go, how often and where. The next one has its "Go" there too. */
-function Span({ org, upcoming, isNext }: SpanProps) {
+function Span({ org, upcoming, isNext, isLarge }: SpanProps) {
   const { isSignedIn } = useAuth();
   const knowsWhenFree = useKnowsWhenFree();
   const start = nextDay(upcoming[0]!);
@@ -70,7 +74,7 @@ function Span({ org, upcoming, isNext }: SpanProps) {
       </p>
     );
     // The calendar leaves out tutoring for a course the person does not follow.
-    const hasGo = isFirst && (!isSignedIn || sessions.includes(session));
+    const hasGo = (isFirst || isLarge) && (!isSignedIn || sessions.includes(session));
     // "Going" is on the button then.
     const isSaid = isSignedIn && !failed && !(hasGo && session.going);
     const text = loading ? (
@@ -78,11 +82,26 @@ function Span({ org, upcoming, isNext }: SpanProps) {
     ) : (
       fitText(session, sessions, knowsWhenFree)
     );
+    const key = `${series.event_id}/${series.start_datetime}`;
+    if (isLarge) {
+      return (
+        <NextEvent
+          key={key}
+          series={series}
+          session={session}
+          of={org.org_id}
+          count={count}
+          fit={isSaid ? text : isSignedIn && !failed && <br />}
+          hasGo={hasGo}
+          isWaiting={isSignedIn && loading}
+        />
+      );
+    }
     const fit = isSaid && text && (
       <div className={isFirst ? "font-semibold text-ink" : ""}>{text}</div>
     );
     return (
-      <li key={`${series.event_id}/${series.start_datetime}`} className="min-w-0">
+      <li key={key} className="min-w-0">
         <EventPoster session={session} of={series.host ? undefined : org.org_id} />
         <div className="mt-2 break-words text-13 leading-[18px] text-muted">
           <div
@@ -124,12 +143,21 @@ export default function HostPosters({
   const [isAll, setIsAll] = useState(false);
   const { org_id, name, type } = org;
   if (upcoming.length === 0 && !canHost) return null;
+  const isLarge = type !== "COURSE" && upcoming.length > 0 && upcoming.length <= FEW;
+  const posters = inSpans(upcoming.slice(0, isAll ? undefined : SHOWN), SPAN).map((span, index) => (
+    <Span
+      key={span[0]!.event_id}
+      org={org}
+      upcoming={span}
+      isNext={index === 0}
+      isLarge={isLarge}
+    />
+  ));
   return (
     <Part title={title} note={upcoming.length > 0 && <CampusTime />}>
-      <ul className="host-posters">
-        {inSpans(upcoming.slice(0, isAll ? undefined : SHOWN), SPAN).map((span, index) => (
-          <Span key={span[0]!.event_id} org={org} upcoming={span} isNext={index === 0} />
-        ))}
+      {isLarge && <ul className="mb-8 grid gap-8 last:mb-0">{posters}</ul>}
+      <ul className="host-posters empty:hidden">
+        {!isLarge && posters}
         {canHost && (
           <li>
             <NewPoster

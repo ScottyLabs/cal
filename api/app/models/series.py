@@ -15,6 +15,8 @@ from app.models.schedule_sections import DAYS
 
 # Fewer dates than this are not a habit.
 MIN_DATES = 4
+# How many dates after the next one are said.
+NEXT = 4
 
 
 def group_series(
@@ -38,10 +40,10 @@ def group_series(
         coming = [row for row in dates if row.over_at >= now]
         if coming:
             upcoming.append(
-                _to_dict(coming[0], repeats, len(coming) - 1, usual_days(dates, now))
+                _to_dict(coming[0], repeats, coming[1:], usual_days(dates, now))
             )
         else:
-            past.append(_to_dict(dates[-1], repeats, 0, []))
+            past.append(_to_dict(dates[-1], repeats, [], []))
     upcoming.sort(key=lambda series: series["start_datetime"])
     past.sort(key=lambda series: series["start_datetime"], reverse=True)
     return upcoming, past
@@ -69,16 +71,20 @@ def usual_days(rows: list[EventOccurrence], now: datetime) -> list[dict]:
     return usual
 
 
+def _link(row: EventOccurrence) -> dict:
+    return {
+        "event_id": row.event_id,
+        "key": row.event.key,
+        "day": day_of(row.start_datetime, row.event.event_timezone).isoformat(),
+    }
+
+
 def _next_on(day: str, dates: list[EventOccurrence], now: datetime) -> dict:
     """The link of the next one on this weekday, which usual_days() says there is."""
     for row in dates:
         on = day_of(row.start_datetime, row.event.event_timezone)
         if row.over_at >= now and DAYS[on.isoweekday() % 7] == day:
-            return {
-                "event_id": row.event_id,
-                "key": row.event.key,
-                "day": on.isoformat(),
-            }
+            return _link(row)
     raise ValueError(f"No date on {day} is still to come")
 
 
@@ -112,13 +118,11 @@ def weekly_hours(rows: Iterable[EventOccurrence], now: datetime) -> list[dict]:
 def _to_dict(
     row: EventOccurrence,
     repeats: dict[int, str | None],
-    more_dates: int,
+    later: list[EventOccurrence],
     days: list[dict],
 ) -> dict:
     return {
-        "event_id": row.event_id,
-        "key": row.event.key,
-        "day": day_of(row.start_datetime, row.event.event_timezone).isoformat(),
+        **_link(row),
         "title": row.title,
         "start_datetime": row.start_datetime.isoformat(),
         "end_datetime": row.end_datetime.isoformat(),
@@ -129,6 +133,10 @@ def _to_dict(
         "picture": picture_path(row.event_id, row.event.picture),
         "repeats": repeats.get(row.event_id),
         "guest_list": row.event.guest_list,
-        "more_dates": more_dates,
+        "more_dates": len(later),
+        "next_dates": [
+            {**_link(each), "start": each.start_datetime.isoformat()}
+            for each in later[:NEXT]
+        ],
         "usual_days": days,
     }
