@@ -22,11 +22,13 @@ type Props = {
   bars: number[];
   /** "11 events" */
   count: string;
+  /** Not known yet, and only its room is there. */
+  isWaiting: boolean;
   onMove: (minutes: number) => void;
 };
 
 /** The day as bars, and a red line at the time. Dragging along them or the arrow keys move it. */
-export default function DayBars({ minutes, first, bars, count, onMove }: Props) {
+export default function DayBars({ minutes, first, bars, count, isWaiting, onMove }: Props) {
   const share = (time: number) => `${((time - first) / (MIDNIGHT - first)) * 100}%`;
   const most = Math.max(1, ...bars);
   const hours = (MIDNIGHT - first) / 60;
@@ -58,7 +60,7 @@ export default function DayBars({ minutes, first, bars, count, onMove }: Props) 
       aria-valuemax={MIDNIGHT - STEP}
       aria-valuenow={minutes}
       aria-valuetext={`${formatHour(minutes)}, ${count}`}
-      className="relative cursor-ew-resize touch-none select-none rounded pt-3"
+      className={`relative cursor-ew-resize touch-none select-none rounded pt-3 ${isWaiting ? "invisible" : ""}`}
       onPointerDown={(e) => {
         if (e.button !== 0) return;
         e.currentTarget.setPointerCapture(e.pointerId);
