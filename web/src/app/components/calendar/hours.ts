@@ -31,7 +31,8 @@ export function useHourHeight(
   scroller: RefObject<HTMLElement | null>,
   above: RefObject<HTMLElement | null>,
 ) {
-  const [hour, setHour] = useState(LOWEST);
+  // Known before anything is painted.
+  const [hour, setHour] = useState<number>();
   useLayoutEffect(() => {
     const element = scroller.current!;
     // Not less what is above them, because that comes later and would change every hour.
@@ -48,11 +49,12 @@ export function useHourHeight(
   // The same time stays at the top.
   const before = useRef<number>(undefined);
   useLayoutEffect(() => {
+    if (!hour) return;
     const element = scroller.current!;
     const covered = before.current ? above.current!.offsetHeight : 0;
     const top = before.current ? (element.scrollTop - covered) / before.current : FIRST;
     element.scrollTop = covered + top * hour;
     before.current = hour;
   }, [hour, scroller, above]);
-  return hour;
+  return hour ?? LOWEST;
 }
