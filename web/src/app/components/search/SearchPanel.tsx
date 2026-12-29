@@ -156,7 +156,7 @@ export default function SearchPanel({ onClose }: { onClose: () => void }) {
             if (!("to" in option)) {
               return (
                 <Link
-                  key={option.path}
+                  key={`${option.path}/${title}`}
                   href={option.path}
                   {...line}
                   onClick={(e) => {
