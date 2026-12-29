@@ -78,7 +78,7 @@ export default function Row(props: Props) {
             <span
               className={`block text-14 font-semibold leading-[17px] max-md:text-15 max-md:leading-[18px] ${fill ? "" : "text-ink"}`}
             >
-              {title}
+              <bdi>{title}</bdi>
             </span>
             <span
               className={`block ${fill ? "[color:color-mix(in_oklab,currentColor_85%,transparent)]" : ""}`}

@@ -145,7 +145,7 @@ export default function SessionBlock({ sessions, style, height }: Props & { heig
       )}
       <span className="session-text">
         <strong className={isCourse ? "num session-number" : "session-title"}>
-          {shortName ? <Name long={name} short={shortName} /> : name}
+            {shortName ? <Name long={name} short={shortName} /> : <bdi>{name}</bdi>}
         </strong>
         {height > 30 && note && <span className="session-note">{note}</span>}
         {room && <span className="session-note">{room}</span>}
@@ -178,7 +178,7 @@ export function SessionLine({ sessions, day }: Props & { day: Date }) {
             <span className="num">{courseNumber(session)}</span> {session.section}
           </>
         ) : (
-          session.title
+          <bdi>{session.title}</bdi>
         )}
       </strong>
       {hasHours(session) && <span className="session-time">{formatStart(start)}</span>}
