@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import { expect, it, vi } from "vitest";
 import Providers from "../app/components/frame/Providers";
 import PlanView from "../app/components/plan/PlanView";
-import { fetchPlan, type Plan, saveAnswer } from "../app/utils/api/plans";
+import { chooseTime, fetchPlan, type Plan, saveAnswer } from "../app/utils/api/plans";
 
 vi.mock("../app/utils/api/calendar", () => ({ fetchSessions: () => Promise.resolve([]) }));
 vi.mock("../app/utils/api/plans");
@@ -53,4 +53,32 @@ it("keeps the hours that someone marked until they are saved or given up", async
   fireEvent.click(await button("Share availability"));
   await waitFor(() => expect(saveAnswer).toHaveBeenCalledWith("abc", { busy: marked, skips: {} }));
   await waitFor(() => expect(sessionStorage).toHaveLength(0));
+});
+
+it("is chosen for every week, from which day until when", async () => {
+  const asked = { "2099-02-05": [540, 720] };
+  const person = (id: number) => ({ id, name: `P${id}`, busy: {}, asked, has_classes: true });
+  vi.mocked(fetchPlan).mockResolvedValue({
+    ...plan,
+    first_day: "2099-02-05",
+    last_day: "2099-02-05",
+    repeats: { frequency: "WEEKLY", interval: 1, count: null, until: "2099-05-01T03:59:59Z" },
+    is_yours: true,
+    you: { ...plan.you, marked: {} },
+    people: [person(1), person(2)],
+  } as unknown as Plan);
+  vi.mocked(chooseTime).mockResolvedValue({ event_id: 7, key: "k" });
+  render(
+    <Providers>
+      <PlanView token="weekly" />
+    </Providers>,
+  );
+  expect(
+    await screen.findByText("Find a time, 1 hour, every week until Apr 30, starting February 5"),
+  ).toBeVisible();
+  expect(await button("Thursdays, 9 - 10 AM")).toBeVisible();
+  fireEvent.click(await button("Choose Thursdays, 9 AM"));
+  expect(await screen.findByRole("dialog", { name: "Thursdays, 9 - 10 AM" })).toHaveTextContent(
+    "Every Thursday until Apr 30, starting Feb 5.",
+  );
 });

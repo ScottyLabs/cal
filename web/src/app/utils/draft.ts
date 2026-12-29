@@ -13,6 +13,7 @@ import {
   moveDays,
   noRepeat,
   type Repeat,
+  toOpenRule,
   toRule,
   untilOf,
 } from "./recurrence";
@@ -236,10 +237,11 @@ const tooLong = (text: string, longest: number) =>
     ? `Too long: ${text.trim().length} / ${longest} characters`
     : undefined;
 
-/** What is wrong with how it repeats, and in which field. */
+/** What is wrong with how it repeats, and in which field. `isOpen`: the day is still to be chosen, and this is the last one that it can be. */
 export function repeatProblem(
   repeat: Repeat,
   startDate: string,
+  isOpen = false,
 ): { text: string; field: "choice" | "interval" | "end" } | undefined {
   const at = (field: "choice" | "interval" | "end", text: string) => ({ field, text });
   if (repeat.choice === "none") return;
@@ -252,7 +254,7 @@ export function repeatProblem(
     if (!Number.isInteger(interval) || interval < 1) {
       return at("interval", "Enter how often it repeats.");
     }
-    if (frequency === "WEEKLY" && !days.includes(firstDay)) {
+    if (!isOpen && frequency === "WEEKLY" && !days.includes(firstDay)) {
       const name = DAYS[firstDay];
       return at("choice", `This event starts on a ${name}. Select ${name}, or change the date.`);
     }
@@ -265,7 +267,9 @@ export function repeatProblem(
   const until = untilOf(repeat, startDate);
   if (!until) return at("end", "Enter an end date.");
   if (until > lastPossibleDay()) return at("end", "The end date must be in the next 6 months.");
-  if (until < startDate) return at("end", "The end date must be after the start date.");
+  if (until < startDate) {
+    return at("end", `The end date must be after the ${isOpen ? "last day" : "start date"}.`);
+  }
 }
 
 function whenError(draft: Draft) {
@@ -308,18 +312,19 @@ function closesError(closes: Draft["closes"]) {
 /** What has to change before it can be saved, by field. */
 export function check(draft: Draft, first: Draft, isNew: boolean) {
   const { title, when, repeat, location, description, signUp, spots, signUpLink } = draft;
-  // Nobody signs up for what has no time yet, and it does not repeat.
+  // Nobody signs up for what has no time yet.
   const isElsewhere = signUp === "elsewhere" && !draft.find;
   const isHere = signUp === "here" && !draft.find;
   const link = isElsewhere ? linkOf(signUpLink) : undefined;
   const moved = when.startDate !== first.when.startDate;
+  const startDate = draft.find?.last_day ?? when.startDate;
   return {
     title: title.trim() ? tooLong(title, LONGEST.title) : "Enter an event name.",
     when: whenError(draft),
     // A series that was fine until now is only checked again when it changes.
     repeat:
-      when.startDate && repeat && !draft.find && (isNew || moved || repeat !== first.repeat)
-        ? repeatProblem(repeat, when.startDate)?.text
+      startDate && repeat && (isNew || moved || repeat !== first.repeat)
+        ? repeatProblem(repeat, startDate, !!draft.find)?.text
         : undefined,
     location: tooLong(location, LONGEST.location),
     description: tooLong(description, LONGEST.description),
@@ -380,8 +385,10 @@ export function toCreate(draft: Draft): Parameters<typeof createEvent>[0] {
 
 export function toPlan(draft: Draft): Parameters<typeof createPlan>[0] {
   const { title, location, description, event_timezone, poster } = fieldsOf(draft);
+  const { find, repeat, timeZone } = draft;
   return {
-    ...draft.find!,
+    ...find!,
+    repeats: repeat && toOpenRule(repeat, find!.last_day, timeZone),
     title,
     location,
     description,

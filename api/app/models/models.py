@@ -1402,6 +1402,8 @@ class Plan(Base):
     last_day: Mapped[datetime.date] = mapped_column(Date)
     day_start: Mapped[int] = mapped_column(SmallInteger)
     day_end: Mapped[int] = mapped_column(SmallInteger)
+    # How it repeats, without the days, because those come with the time: {"frequency": "WEEKLY", "interval": 1, "count": null, "until": "2027-05-01T03:59:59Z", "skips_days_off": true}.
+    repeats: Mapped[Optional[dict]] = mapped_column(JSONB(none_as_null=True))
     event_timezone: Mapped[str] = mapped_column(Text)
     created_at: Mapped[datetime.datetime] = mapped_column(
         DateTime(True), server_default=text("now()")

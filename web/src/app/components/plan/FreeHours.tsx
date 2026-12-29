@@ -1,12 +1,11 @@
 import { type CSSProperties, type MouseEvent, useState } from "react";
 import { useTheme } from "next-themes";
-import { formatDay } from "../../utils/calendarUtils";
 import { formatMinutes } from "../../utils/dateService";
-import { fromKey } from "../../utils/days";
 import { hostStyle, INKS } from "../../utils/orgColors";
 import {
   type Block,
   blocksOn,
+  dayName,
   daysOf,
   depthOf,
   freeAt,
@@ -58,7 +57,7 @@ export default function FreeHours({ when, people, chosen, onChoose, onPoint }: P
   };
   const count = (free: number) => (free === all ? `All ${all}` : free);
   const said = ({ free, ...time }: Block) =>
-    `${formatDay(fromKey(time.day))}, ${hours(time)}, ${free.length === all ? "everyone" : `${free.length} of ${all}`} free`;
+    `${dayName(time.day, when)}, ${hours(time)}, ${free.length === all ? "everyone" : `${free.length} of ${all}`} free`;
 
   const keyOf = ({ day, from }: Time) => `${day}/${from}`;
   const keys = new Set([...blocks.values()].flat().map(keyOf));

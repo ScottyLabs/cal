@@ -10,7 +10,7 @@ import { zoneCity } from "../../utils/clock";
 import { fromKey } from "../../utils/days";
 import { pathOf, planPath } from "../../utils/open";
 import { placeText } from "../../utils/places";
-import { lengthOf, rangeOf } from "../../utils/plan";
+import { howOf, rangeOf } from "../../utils/plan";
 import { clockOf } from "../../utils/when";
 import { buttonClass } from "../ui/Button";
 import { LoadError, Skeleton } from "../ui/States";
@@ -30,8 +30,8 @@ function Head({ about, isYours }: { about: PlanAbout; isYours: boolean }) {
   const { title, asks, host, location, description, timezone, first_day: day } = about;
   const isElsewhere = zoneName(fromKey(day), timezone) !== zoneName(fromKey(day));
   const what = [
-    lengthOf(about.minutes),
-    rangeOf(about),
+    howOf(about, timezone),
+    `${about.repeats ? "starting " : ""}${rangeOf(about)}`,
     ...(isElsewhere ? [`${zoneCity(timezone)} time`] : []),
   ].join(", ");
   const place = placeText(location);

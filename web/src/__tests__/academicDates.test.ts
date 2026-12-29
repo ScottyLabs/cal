@@ -47,11 +47,11 @@ it("names the breaks that a series runs into, but not the one it starts in", () 
   const carnival = off(["04-15", "04-16"], "Spring Carnival");
   const dates = [...holiday, ...DATES, ...spring, ...carnival];
 
-  expect(daysOffIn(["2027-01-18", "2027-01-25", "2027-03-08"], dates)).toBe(
+  expect(daysOffIn([["2027-01-18", "2027-01-25", "2027-03-08"]], dates)).toBe(
     "Spring Break, March 8 - 10",
   );
-  expect(daysOffIn(["2027-03-04", "2027-03-10", "2027-04-15"], dates)).toBe(
+  expect(daysOffIn([["2027-03-04", "2027-03-10", "2027-04-15"]], dates)).toBe(
     "Spring Break and Spring Carnival",
   );
-  expect(daysOffIn(["2027-02-01", "2027-02-10"], dates)).toBeUndefined();
+  expect(daysOffIn([["2027-02-01"], ["2027-02-01", "2027-02-10"]], dates)).toBeUndefined();
 });

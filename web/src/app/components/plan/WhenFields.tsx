@@ -1,32 +1,37 @@
 import { useId } from "react";
 import { lengthOf, moveFirst, type PlanWhen } from "../../utils/plan";
-import Button, { buttonClass } from "../ui/Button";
+import { buttonClass } from "../ui/Button";
 import WordInput from "../ui/WordInput";
 import { formatHour } from "../../utils/dateService";
 
-const LENGTHS = [30, 60, 90, 120];
+/** Every quarter of an hour, up to 8 hours. */
+const LENGTHS = Array.from({ length: 32 }, (_, i) => (i + 1) * 15);
 const HOURS = Array.from({ length: 25 }, (_, hour) => hour * 60);
 
 const CHIP = buttonClass({ variant: "chip", size: "sm" });
 
-type HourProps = {
+const hourOf = (at: number) => (at === 24 * 60 ? "Midnight" : formatHour(at));
+
+type ChoiceProps = {
   label: string;
+  /** In minutes. */
   value: number;
-  hours: number[];
-  onChange: (hour: number) => void;
+  values: number[];
+  nameOf?: (value: number) => string;
+  onChange: (value: number) => void;
 };
 
-function Hour({ label, value, hours, onChange }: HourProps) {
+function Choice({ label, value, values, nameOf = hourOf, onChange }: ChoiceProps) {
   return (
     <select
       aria-label={label}
-      className={`${CHIP} cursor-pointer appearance-none max-md:text-16`}
+      className={`${CHIP} cursor-pointer appearance-none [field-sizing:content] max-md:text-16`}
       value={value}
       onChange={(e) => onChange(Number(e.target.value))}
     >
-      {hours.map((hour) => (
-        <option key={hour} value={hour}>
-          {hour === 24 * 60 ? "Midnight" : formatHour(hour)}
+      {values.map((one) => (
+        <option key={one} value={one}>
+          {nameOf(one)}
         </option>
       ))}
     </select>
@@ -47,19 +52,15 @@ export default function WhenFields({ when, error, onChange }: Props) {
       aria-describedby={error && id}
       className="grid gap-2"
     >
-      <div role="group" aria-label="Length" className="flex flex-wrap gap-1.5">
-        {LENGTHS.map((length) => (
-          <Button
-            key={length}
-            variant="chip"
-            size="sm"
-            aria-pressed={minutes === length}
-            onClick={() => set({ minutes: length })}
-          >
-            {lengthOf(length)}
-          </Button>
-        ))}
-      </div>
+      <p className="flex">
+        <Choice
+          label="Length"
+          value={minutes}
+          values={LENGTHS}
+          nameOf={lengthOf}
+          onChange={(length) => set({ minutes: length })}
+        />
+      </p>
       <p className="flex items-center gap-2 text-muted">
         <WordInput
           type="date"
@@ -77,17 +78,17 @@ export default function WhenFields({ when, error, onChange }: Props) {
         />
       </p>
       <p className="flex items-center gap-2 text-muted">
-        <Hour
+        <Choice
           label="From"
           value={start}
-          hours={HOURS.slice(0, -1)}
+          values={HOURS.slice(0, -1)}
           onChange={(hour) => set({ day_start: hour })}
         />
         to
-        <Hour
+        <Choice
           label="Until"
           value={end}
-          hours={HOURS.slice(1)}
+          values={HOURS.slice(1)}
           onChange={(hour) => set({ day_end: hour })}
         />
       </p>

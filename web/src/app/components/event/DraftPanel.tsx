@@ -323,25 +323,23 @@ function DraftForm({ draft, first, event }: FormProps) {
             {draft.find ? (
               <Fact icon="people" title="Only people with the link" />
             ) : (
-              <>
-                <DraftWho
-                  draft={draft}
-                  first={first}
-                  isNew={isNew}
-                  going={event?.tells?.later}
-                  errors={shown}
-                  line={lineOf("who")}
-                  onChange={change}
-                />
-                <DraftRepeat
-                  draft={draft}
-                  first={first}
-                  error={shown.repeat}
-                  line={lineOf("repeats")}
-                  onChange={change}
-                />
-              </>
+              <DraftWho
+                draft={draft}
+                first={first}
+                isNew={isNew}
+                going={event?.tells?.later}
+                errors={shown}
+                line={lineOf("who")}
+                onChange={change}
+              />
             )}
+            <DraftRepeat
+              draft={draft}
+              first={first}
+              error={shown.repeat}
+              line={lineOf("repeats")}
+              onChange={change}
+            />
             <DraftAbout
               draft={draft}
               error={shown.description}

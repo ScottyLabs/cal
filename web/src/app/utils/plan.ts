@@ -1,5 +1,14 @@
+import { formatDay, formatMonthDay } from "./calendarUtils";
 import { campusNow } from "./clock";
-import { addDays, dayKey, fromKey } from "./days";
+import { addDays, dayKey, DAYS, fromKey } from "./days";
+import {
+  datesOf,
+  describeRepeat,
+  fromOpenRule,
+  type OpenRule,
+  type Repeat,
+  startingOn,
+} from "./recurrence";
 
 /** In minutes from midnight, on the clock of the plan. */
 export type Span = [from: number, to: number];
@@ -9,9 +18,10 @@ export type Taken = { start: number; end: number; title: string };
 /** What someone goes to, by day. */
 export type MyDays = Record<string, Taken[]>;
 
-/** The days and hours that are asked about, and how long the event is. */
+/** The days and hours that are asked about, how long the event is and how it repeats. */
 export type PlanWhen = {
   minutes: number;
+  repeats?: OpenRule | null;
   first_day: string;
   last_day: string;
   day_start: number;
@@ -75,9 +85,36 @@ export const moveFirst = (when: PlanWhen, first: string): PlanWhen => ({
     : {}),
 });
 
-/** "1.5 hours" */
-export const lengthOf = (minutes: number) =>
-  minutes < HOUR ? `${minutes} min` : `${minutes / HOUR} hour${minutes === HOUR ? "" : "s"}`;
+/** "1 hour 30 min" */
+export function lengthOf(minutes: number) {
+  const [hours, rest] = [Math.floor(minutes / HOUR), minutes % HOUR];
+  return [hours && `${hours} hour${hours === 1 ? "" : "s"}`, rest && `${rest} min`]
+    .filter(Boolean)
+    .join(" ");
+}
+
+/** "1 hour, every week until Apr 30" */
+export function howOf({ minutes, repeats, last_day: last }: PlanWhen, timeZone: string) {
+  if (!repeats) return lengthOf(minutes);
+  const how = describeRepeat(fromOpenRule(repeats, last, timeZone), last, true);
+  return `${lengthOf(minutes)}, ${how[0]!.toLowerCase()}${how.slice(1)}`;
+}
+
+/** Each day that is asked about is then every one with its name. */
+export const isWeekly = ({ repeats }: PlanWhen) => repeats?.frequency === "WEEKLY";
+
+/** All dates of the event, for each day that can be its first one. */
+export const seriesFrom = (repeat: Repeat, when: PlanWhen) =>
+  daysOf(when).map((day) => datesOf(startingOn(repeat, day, when.last_day), day));
+
+const weekdayOf = (day: string) => DAYS[fromKey(day).getDay()]!;
+
+/** "Thu, Jan 14", or "Thursdays" when it is every one of them. In more than a week there are two. */
+export function dayName(day: string, when: PlanWhen) {
+  if (!isWeekly(when)) return formatDay(fromKey(day));
+  const isLong = daysOf(when).length > 7;
+  return `${weekdayOf(day)}s${isLong ? ` from ${formatMonthDay(fromKey(day))}` : ""}`;
+}
 
 /** "January 19 - 23" */
 export const rangeOf = ({
@@ -239,7 +276,12 @@ export function bestTimes(people: Person[], when: PlanWhen, now: Pick<Time, "day
     // Something of every day, if there are enough of them.
     return picked.slice(0, Math.ceil(SHOWN / days.length));
   });
-  return found.sort(order).slice(0, SHOWN);
+  // Every Thursday is the same from the next one on.
+  const isEveryWeek = isWeekly(when) && when.repeats!.interval === 1;
+  const isAnother = ({ day, from }: Best, i: number, all: Best[]) =>
+    !isEveryWeek ||
+    !all.slice(0, i).some((one) => one.from === from && weekdayOf(one.day) === weekdayOf(day));
+  return found.sort(order).filter(isAnother).slice(0, SHOWN);
 }
 
 /** Where the event is when someone points at `at` in a block: all in it, if it is long enough. */

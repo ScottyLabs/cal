@@ -2,13 +2,16 @@
 
 from collections import defaultdict
 from collections.abc import Iterable, Iterator
-from datetime import datetime, time, timedelta
+from datetime import date, datetime, time, timedelta, timezone
+from itertools import takewhile
 from zoneinfo import ZoneInfo
 
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from app.models.dates import DAY
+from app.models.days_off import days_off
+from app.models.event_occurrence import HORIZON
 from app.models.free_times import NEWEST, busy_dates, class_ids, load_everyone
 from app.models.going import day_of
 from app.models.hosts import HELD
@@ -17,12 +20,14 @@ from app.models.models import (
     Organization,
     Plan,
     PlanAnswer,
+    RecurrenceRule,
     Schedule,
     User,
 )
 from app.models.organization import own_host_name
+from app.models.recurrence_rule import get_rrule_from_db_rule, with_days
 from app.models.user import name_of
-from app.utils.date import DEFAULT_TZ
+from app.utils.date import DEFAULT_TZ, parse_time
 
 MINUTE = timedelta(minutes=1)
 # Busy times are told in quarters of an hour. The exact end of a class would say that it is one.
@@ -70,14 +75,30 @@ def without(span: list[int], gaps: list[list[int]]) -> Iterator[list[int]]:
         yield [start, end]
 
 
-def _on_days(
+def _dates_from(db: Session, plan: Plan, first: date) -> set[date]:
+    """The dates of the event if this is its first one."""
+    if not plan.repeats:
+        return {first}
+    start = datetime.combine(first, time(), ZoneInfo(plan.event_timezone))
+    repeats = with_days(plan.repeats, start)
+    off = days_off(db) if repeats.pop("skips_days_off") else set()
+    until = repeats.pop("until")
+    rule = RecurrenceRule(
+        **repeats, until=until and parse_time(until), start_datetime=start
+    )
+    last = datetime.now(timezone.utc) + HORIZON
+    dates = get_rrule_from_db_rule(rule, start.tzinfo)
+    return {at.date() for at in takewhile(lambda at: at <= last, dates)} - off | {first}
+
+
+def _in_hours(
     plan: Plan, start: datetime, end: datetime
-) -> Iterator[tuple[str, int, int]]:
-    """The part of it in each of the days and hours that the plan asks about."""
+) -> Iterator[tuple[date, int, int]]:
+    """The part of it in the hours that the plan asks about, on each day that it is on."""
     zone = ZoneInfo(plan.event_timezone)
     first, last = (at.astimezone(zone).replace(tzinfo=None) for at in (start, end))
-    for day in days_of(plan):
-        midnight = datetime.fromisoformat(day)
+    for day in sorted({first.date(), last.date()}):
+        midnight = datetime.combine(day, time())
         from_, to = (first - midnight) // MINUTE, -((midnight - last) // MINUTE)
         from_ = max(plan.day_start, from_ // QUARTER * QUARTER)
         to = min(plan.day_end, -(-to // QUARTER) * QUARTER)
@@ -88,7 +109,7 @@ def _on_days(
 def _taken(
     db: Session, plan: Plan, user_ids: list[int]
 ) -> tuple[dict[int, dict[str, list[dict]]], set[int]]:
-    """What each of them goes to, by day, and who has classes at all."""
+    """What each of them goes to, by day, and who has classes at all. When the event repeats, that is what is at the same time on at least two of its dates: one concert does not take all Thursdays, and a break does not free them."""
     theirs = Schedule.user_id.in_(user_ids)
     classes = class_ids(db, Schedule.id.in_(NEWEST.where(theirs)))
     everyone = load_everyone(db, {id_: classes.get(id_, set()) for id_ in user_ids})
@@ -101,25 +122,39 @@ def _taken(
     ):
         everyone[hosts[name]].series.add(event_id)
 
+    series = {
+        day: _dates_from(db, plan, date.fromisoformat(day)) for day in days_of(plan)
+    }
+    days_with = defaultdict(list)
+    for day, dates in series.items():
+        for at in dates:
+            days_with[at].append(day)
     zone = ZoneInfo(plan.event_timezone)
-    first = datetime.combine(plan.first_day, time(), zone)
-    last = datetime.combine(plan.last_day + DAY, time(), zone)
-    dates = busy_dates(db, everyone, first, last)
+    first = datetime.combine(min(days_with), time(), zone)
+    last = datetime.combine(max(days_with) + DAY, time(), zone)
+    by_event = defaultdict(list)
+    for date_ in busy_dates(db, everyone, first, last):
+        start_at, host = date_.start_datetime, date_.event.org
+        title = host.name.split(" ")[0] if host.type == "COURSE" else date_.title
+        its_day = day_of(start_at, date_.event.event_timezone)
+        for at, *hours in _in_hours(plan, start_at, date_.end_datetime):
+            for day in days_with[at]:
+                by_event[date_.event_id].append((its_day, at, (day, *hours, title)))
 
     taken: dict[int, dict[str, list[dict]]] = {}
     for user_id, going in everyone.items():
+        found = defaultdict(set)
+        for event_id in going.event_ids:
+            for its_day, at, what in by_event[event_id]:
+                is_once = len(series[what[0]]) == 1
+                if going.on(event_id, its_day) and (
+                    is_once or event_id in going.series
+                ):
+                    found[what].add(at)
         by_day = taken[user_id] = defaultdict(list)
-        event_ids = going.event_ids
-        for date_ in dates:
-            event, start_at = date_.event, date_.start_datetime
-            if event.id in event_ids and going.on(
-                event.id, day_of(start_at, event.event_timezone)
-            ):
-                host = event.org
-                is_course = host.type == "COURSE"
-                title = host.name.split(" ")[0] if is_course else date_.title
-                for day, start, end in _on_days(plan, start_at, date_.end_datetime):
-                    by_day[day].append({"start": start, "end": end, "title": title})
+        for (day, start, end, title), times in sorted(found.items()):
+            if len(times) >= min(2, len(series[day])):
+                by_day[day].append({"start": start, "end": end, "title": title})
     return taken, {user_id for user_id, ids in classes.items() if ids}
 
 
@@ -166,6 +201,7 @@ def about(db: Session, plan: Plan) -> dict:
         "asks": name_of(db.get_one(User, plan.user_id)),
         "host": host or None,
         "minutes": plan.minutes,
+        "repeats": plan.repeats,
         "first_day": plan.first_day.isoformat(),
         "last_day": plan.last_day.isoformat(),
         "day_start": plan.day_start,

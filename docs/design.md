@@ -159,6 +159,9 @@ Write what the person can see or do, in the words they already use. If a line so
 | Couldn't load results. | Search isn't working right now. |
 | Add co-host, invited you to co-host | Add another host, asks you to host this together |
 | 3 responses, Remove my response | 3 answers, Remove my answer |
+| Every week on the day you choose | Weekly, day to be determined |
+| Thursdays, 4 - 5 PM, for a time that is every week | Thu, Jan 14, 4 - 5 PM |
+| 1 hour 15 min | 1.25 hours |
 | Duplicate | Use again |
 | 12 people will be notified. | Tells 12 people, We'll tell them |
 | Nobody manages this club on CMU Cal yet | This club is unclaimed |

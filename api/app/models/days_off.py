@@ -17,9 +17,7 @@ def is_off(academic: AcademicDate) -> bool:
     return bool(_OFF.search(academic.note or ""))
 
 
-def _days_off(event: Event) -> set[date]:
-    db = object_session(event)
-    assert db
+def days_off(db: Session) -> set[date]:
     return {each.day for each in db.query(AcademicDate) if is_off(each)}
 
 
@@ -43,13 +41,15 @@ def _still_in(event: Event, off: set[date]) -> list[datetime]:
 
 
 def skips_days_off(event: Event) -> bool:
-    off = _days_off(event)
+    db = object_session(event)
+    assert db
+    off = days_off(db)
     return bool(_left_out(event, off)) and not _still_in(event, off)
 
 
 def keep_days_off(db: Session, event: Event) -> None:
     """Puts back what skip_days_off() left out."""
-    for left in _left_out(event, _days_off(event)):
+    for left in _left_out(event, days_off(db)):
         db.delete(left)
     db.flush()
     db.expire(event.recurrence_rules[0], ["recurrence_exdates"])
@@ -58,7 +58,7 @@ def keep_days_off(db: Session, event: Event) -> None:
 def skip_days_off(db: Session, event: Event) -> None:
     db.expire(event, ["recurrence_rules"])
     rule = event.recurrence_rules[0]
-    off = _still_in(event, _days_off(event))
+    off = _still_in(event, days_off(db))
     db.add_all(RecurrenceExdate(rrule_id=rule.id, exdate=usual) for usual in off)
     db.flush()
     db.expire(rule, ["recurrence_exdates"])

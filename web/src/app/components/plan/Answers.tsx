@@ -2,15 +2,16 @@ import { changed } from "../../data/store";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useCalendar } from "~/context/CalendarContext";
-import { formatDay } from "../../utils/calendarUtils";
 import { formatMinutes, formatHour } from "../../utils/dateService";
 import { fromKey } from "../../utils/days";
 import { changePlan, chooseTime, deleteAnswer, deletePlan, type Plan } from "../../utils/api/plans";
 import { pathOf, planPath } from "../../utils/open";
 import {
   bestTimes,
+  dayName,
   daysOf,
   freeAt,
+  isWeekly,
   hasAnswered,
   type Person,
   type PlanWhen,
@@ -114,15 +115,15 @@ export default function Answers({ token, plan, reload, onEdit }: Props) {
   const isLong = daysOf(plan).length > 7;
 
   const dayOf = (day: string) =>
-    isLong
-      ? formatDay(fromKey(day))
+    isLong || isWeekly(plan)
+      ? dayName(day, plan)
       : fromKey(day).toLocaleDateString("en-US", { weekday: "long" });
   const choose = async ({ day, from }: Time) => {
     const start = toInstant({ date: day, time: clock(from) }, timezone);
     const { event_id: id, key } = await chooseTime(token, start);
     refresh();
     goTo(fromKey(day));
-    router.replace(pathOf({ kind: "event", id, key })!);
+    router.replace(pathOf({ kind: "event", id, key, day: plan.repeats ? day : undefined })!);
   };
   const close = () => setDialog(undefined);
 
@@ -193,7 +194,7 @@ export default function Answers({ token, plan, reload, onEdit }: Props) {
                 className="flex-1"
                 onClick={() => setDialog({ choose: chosen })}
               >
-                Choose {formatDay(fromKey(chosen.day)).split(",")[0]}, {formatHour(chosen.from)}
+                Choose {dayName(chosen.day, plan).split(/,| from/)[0]}, {formatHour(chosen.from)}
               </Button>
             </div>
             {!best.some(isSame) && people.length > 1 && (

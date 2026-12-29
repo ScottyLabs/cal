@@ -1165,7 +1165,7 @@ it("can ask people when they are free, in place of a time", async () => {
   click("Create link");
   expect(screen.getByRole("alert")).toHaveTextContent("Choose 14 days at most.");
   type("Last day", "2027-01-23");
-  click("1.5 hours");
+  type("Length", "90");
   click("Create link");
 
   await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/events/find/abc"));
@@ -1175,12 +1175,48 @@ it("can ask people when they are free, in place of a time", async () => {
     location: "",
     event_timezone: "America/New_York",
     minutes: 90,
+    repeats: null,
     first_day: "2027-01-19",
     last_day: "2027-01-23",
     day_start: 9 * 60,
     day_end: 22 * 60,
   });
   expect(createEvent).not.toHaveBeenCalled();
+});
+
+it("repeats in the same way while its time is still to be found", async () => {
+  vi.mocked(createPlan).mockResolvedValue({ token: "abc" });
+  await open("Drag Thursday");
+  type("Event name", "Rehearsal");
+  click("Repeat weekly");
+  openLine("Repeats");
+  type("End date", "2027-04-16");
+  openLine("When");
+  click("Find a time with others");
+  type("First day", "2027-01-18");
+  type("Last day", "2027-01-22");
+
+  // The day comes with the time, so nothing asks for it.
+  click("Repeats: Every week until Apr 16");
+  expect(field("Repeats")).toHaveDisplayValue("Every week on the day you choose");
+  type("Repeats", "custom");
+  type("Interval", "2");
+  expect(screen.queryByRole("group", { name: "Days" })).toBeNull();
+  type("End date", "2027-01-20");
+  click("Create link");
+  expect(screen.getByRole("alert")).toHaveTextContent("The end date must be after the last day.");
+  type("End date", "2027-04-16");
+  openLine("When");
+  click("Pick a time instead");
+  expect(
+    screen.getByRole("button", { name: "Repeats: Every two weeks on Thursday until Apr 16" }),
+  ).toBeVisible();
+  click("Find a time with others");
+  click("Create link");
+  await waitFor(() => expect(createPlan).toHaveBeenCalled());
+  expect(vi.mocked(createPlan).mock.lastCall![0]).toMatchObject({
+    repeats: { frequency: "WEEKLY", interval: 2, count: null, until: "2027-04-17T03:59:59.000Z" },
+  });
 });
 
 describe("when followers are free", () => {

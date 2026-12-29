@@ -1,10 +1,9 @@
 import { type KeyboardEvent, useEffect, useRef, useState } from "react";
-import { formatDay } from "../../utils/calendarUtils";
 import { formatMinutes } from "../../utils/dateService";
-import { fromKey } from "../../utils/days";
 import {
   cellsOf,
   covers,
+  dayName,
   daysOf,
   isBusyIn,
   mark,
@@ -179,7 +178,7 @@ export default function MarkHours({ when, taken, marks, onChange }: Props) {
               ))}
             {taken[day]?.map(({ start, end, title }) => (
               <div
-                key={`${start}/${title}`}
+                key={`${start}/${end}/${title}`}
                 className="absolute inset-x-0 overflow-hidden rounded bg-surface"
                 style={boxOf(when, start, end)}
               >
@@ -213,7 +212,7 @@ export default function MarkHours({ when, taken, marks, onChange }: Props) {
                 tabIndex={key === current ? 0 : -1}
                 aria-pressed={isBusyIn(shown, taken, day, span)}
                 aria-label={[
-                  formatDay(fromKey(day)),
+                  dayName(day, when),
                   formatMinutes(from, to),
                   ...(mine ? [mine.title] : []),
                 ].join(", ")}

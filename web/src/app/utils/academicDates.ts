@@ -55,9 +55,9 @@ export const goesOn = ({ day, name }: AcademicDate, dates: AcademicDate[]) => {
   return dates.some((date) => date.day === before && date.name === name);
 };
 
-/** "Spring Break, March 8 - 12", or only the names of several: the days without classes that a series falls on after its first date. */
-export function daysOffIn(series: string[], dates: AcademicDate[]) {
-  const later = new Set(series.slice(1));
+/** "Spring Break, March 8 - 12", or only the names of several: the days without classes that one of these series falls on after its first date. */
+export function daysOffIn(series: string[][], dates: AcademicDate[]) {
+  const later = new Set(series.flatMap((days) => days.slice(1)));
   const breaks: { name: string; days: string[] }[] = [];
   for (const { day, name, is_off } of dates) {
     if (!is_off) continue;

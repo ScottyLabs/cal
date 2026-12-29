@@ -293,7 +293,9 @@ def _time(shown: EventOccurrence, facts: dict) -> Letter:
         subject=f"{shown.title}: {short_day(start)}, {clock(start)}",
         preview=_glance(shown),
         title=f"{facts['by']} chose a time",
-        text="It's now on your CMU Cal calendar.",
+        text="All its dates are now on your CMU Cal calendar."
+        if shown.event.recurrence_rules
+        else "It's now on your CMU Cal calendar.",
         why="You're receiving this because you shared when you're free.",
     )
 

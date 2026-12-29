@@ -3,7 +3,7 @@
 import hashlib
 import json
 import secrets
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime, time, timedelta, timezone
 from zoneinfo import ZoneInfo
 
 from flask import Blueprint, abort, g, jsonify, request
@@ -31,7 +31,8 @@ from app.models.plan import (
     merged,
     open_plans,
 )
-from app.services.event_fields import checked
+from app.models.recurrence_rule import with_days
+from app.services.event_fields import check_repeats, checked
 from app.services.hosting import add_event, where
 from app.services.updates import tell_time
 from app.utils.auth import current_user, me, public
@@ -81,8 +82,27 @@ def _minutes(data: dict, name: str) -> int:
     return int(value or 0)
 
 
+def _repeats(plan: Plan, repeats) -> dict | None:
+    """As with an event, without the days."""
+    if repeats is None:
+        return None
+    zone = ZoneInfo(plan.event_timezone)
+    last = datetime.combine(plan.last_day, time(), zone)
+    check_repeats(repeats, last)
+    count, until = repeats.get("count"), repeats.get("until")
+    if until and parse_time(until) < last:
+        abort(400, "It would end before last_day")
+    return {
+        "frequency": repeats["frequency"],
+        "interval": repeats.get("interval") or 1,
+        "count": count,
+        "until": until,
+        "skips_days_off": repeats.get("skips_days_off", False),
+    }
+
+
 def _set_when(plan: Plan, data: dict) -> None:
-    """The days and hours that are asked about, and how long the event is."""
+    """The days and hours that are asked about, how long the event is and how it repeats."""
     first, last = parse_day(data.get("first_day")), parse_day(data.get("last_day"))
     if not first or not last or not 0 <= (last - first).days < MAX_DAYS:
         abort(400, f"first_day and last_day must be dates, for {MAX_DAYS} days at most")
@@ -96,11 +116,12 @@ def _set_when(plan: Plan, data: dict) -> None:
         abort(400, "The event does not fit between day_start and day_end")
     plan.first_day, plan.last_day = first, last
     plan.minutes, plan.day_start, plan.day_end = minutes, start, end
+    plan.repeats = _repeats(plan, data.get("repeats"))
 
 
 @plans_bp.post("/plans")
 def create_plan():
-    """`title`, `location`, `description`, `poster`, `event_timezone`, and `org_id` for a host as with an event. With `minutes`, `first_day`, `last_day`, `day_start` and `day_end`. Whoever makes it has answered, with what is in their schedule."""
+    """`title`, `location`, `description`, `poster`, `event_timezone`, and `org_id` for a host as with an event. With `minutes`, `first_day`, `last_day`, `day_start` and `day_end`, and `repeats` as with an event, but without its days: those come with the time. Whoever makes it has answered, with what is in their schedule."""
     db = g.db
     data = body()
     names = ("title", "location", "description", "event_timezone")
@@ -151,7 +172,7 @@ def get_plan(token: str):
 
 @plans_bp.patch("/plans/<token>")
 def update_plan(token: str):
-    """Other days, hours or another length, all of them at once. Answers stay, for what they were about. Whoever changes it has answered."""
+    """Other days, hours, another length or way to repeat, all of them at once. Answers stay, for what they were about. Whoever changes it has answered."""
     db = g.db
     plan = _find_own(db, token)
     _set_when(plan, body())
@@ -228,7 +249,7 @@ def delete_answer(token: str, user_id: int):
 
 @plans_bp.post("/plans/<token>/event")
 def choose_time(token: str):
-    """Makes it an event at `start`, only for people with the link. Everyone who answered goes, and hears of it."""
+    """Makes it an event at `start`, only for people with the link. Everyone who answered goes, every time if it repeats, and hears of it."""
     db = g.db
     try:
         start = parse_time(str(body().get("start")))
@@ -261,7 +282,8 @@ def choose_time(token: str):
         "category_id": category_id,
     }
     org = db.get_one(Organization, org_id)
-    event = add_event(db, org, fields)
+    there = start.astimezone(ZoneInfo(plan.event_timezone))
+    event = add_event(db, org, fields, plan.repeats and with_days(plan.repeats, there))
     people = db.scalars(select(PlanAnswer.user_id).where(PlanAnswer.plan_id == plan.id))
     # Whoever chose the time is there too. Under their own name they are anyway.
     is_own = org.unique_name == own_host_name(me().id)

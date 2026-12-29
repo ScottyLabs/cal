@@ -320,6 +320,8 @@ export interface GCalEvent {
   allDay?: boolean;
   /** Off for one that Google shows as free. */
   busy: boolean;
+  /** It is one date of several. */
+  repeats?: boolean;
   calendarId: string;
 }
 
