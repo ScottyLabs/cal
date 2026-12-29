@@ -204,7 +204,7 @@ export default function EventView({ id, day, linkKey, size }: Props) {
   const notes = (isAnotherDay || error) && (
     <div className="mb-4 pr-8">
       {isAnotherDay && (
-        <p className="text-muted">{`This event ${session.repeats ? "isn't on" : "was moved from"} ${formatLongDay(fromKey(day))}.`}</p>
+        <p className="text-muted">{`This event isn't on ${formatLongDay(fromKey(day))}.`}</p>
       )}
       {error && <LoadError onRetry={retry}>Couldn't load some details.</LoadError>}
     </div>
