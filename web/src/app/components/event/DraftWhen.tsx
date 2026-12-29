@@ -16,7 +16,7 @@ import { addDays, dayKey, fromKey, startOfWeek } from "../../utils/days";
 import { type Draft, isTimed, moveTo, timesOf } from "../../utils/draft";
 import { planPath } from "../../utils/open";
 import { newWhen } from "../../utils/plan";
-import { overAt, hasHours, startOf } from "../../utils/session";
+import { overAt, hasHours, startOf, titleOf } from "../../utils/session";
 import { moveEndDate, moveEndTime, moveStart, setAllDay, type When } from "../../utils/when";
 import WhenFields from "../plan/WhenFields";
 import { Rows } from "../ui/Row";
@@ -44,26 +44,31 @@ function textOf(draft: Draft) {
   return `${day}, ${formatStart(start)} - ${formatLongDay(end)}, ${formatStart(end)}`;
 }
 
-/** What else is on campus then. */
+/** What the person goes to then themselves, and what else is on campus. */
 function Others({ draft, eventId }: { draft: Draft; eventId?: number }) {
   const week = startOfWeek(fromKey(draft.when.startDate));
   const { sessions, loading, failed } = useSessions(dayKey(week), dayKey(addDays(week, 7)));
   if (loading || failed || draft.when.allDay) return null;
   const { start, end } = timesOf(draft);
-  const same = sessions.filter(
+  const then = sessions.filter(
     (session) =>
-      session.kind === "event" &&
       session.event_id !== eventId &&
       hasHours(session) &&
       startOf(session) < end &&
       overAt(session) > start,
   );
+  const own = then.find(({ going, kind }) => going && kind !== "help");
+  const same = then.filter((session) => session.kind === "event" && session !== own);
   return (
-    <p>
-      {same.length === 0
-        ? "No other events on campus at this time"
-        : `Same time as ${same[0]!.title}${same.length > 1 ? ` and ${same.length - 1} more` : ""}`}
-    </p>
+    <>
+      {own && <p className="text-now">Overlaps {titleOf(own)}</p>}
+      {same.length > 0 && (
+        <p>
+          {`Same time as ${same[0]!.title}${same.length > 1 ? ` and ${same.length - 1} more` : ""}`}
+        </p>
+      )}
+      {!own && same.length === 0 && <p>No other events on campus at this time</p>}
+    </>
   );
 }
 

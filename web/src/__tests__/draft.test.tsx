@@ -587,9 +587,11 @@ describe("a new event", () => {
       going: false,
       every: false,
     };
-    vi.mocked(fetchSessions).mockResolvedValue([polo]);
+    const mine = { ...polo, event_id: 9, title: "Dance practice", going: true };
+    vi.mocked(fetchSessions).mockResolvedValue([polo, mine]);
     await open("Drag Thursday");
     expect(await screen.findByText("Same time as Water Polo")).toBeInTheDocument();
+    expect(screen.getByText("Overlaps Dance practice")).toHaveClass("text-now");
     await act(async () => click("Drag Friday"));
     expect(screen.getByText("No other events on campus at this time")).toBeInTheDocument();
   });
