@@ -5,9 +5,11 @@ import { useHostColor } from "../../hooks/useHostColor";
 import { formatBlockHours, formatDay, formatStart } from "../../utils/calendarUtils";
 import { campusNow } from "../../utils/clock";
 import { addDays } from "../../utils/days";
+import { hyphenated } from "../../utils/helpers";
 import { openOf } from "../../utils/open";
 import { hostStyle } from "../../utils/orgColors";
 import { placeText } from "../../utils/places";
+import { shortSection } from "../../utils/sections";
 import { belongsTo, hasHours, isHeldBy, keyOf, type Session } from "../../utils/session";
 import { ClubLogo } from "../host/HostMark";
 import OpenLink from "../OpenLink";
@@ -66,6 +68,14 @@ function useDrawn(sessions: Session[], name = fullName(sessions), day?: Date) {
   };
 }
 
+/** A name, and one for the narrowest blocks. */
+const Name = ({ long, short }: { long: string; short: string }) => (
+  <>
+    <span className="session-long">{long}</span>
+    <span className="session-short">{short}</span>
+  </>
+);
+
 /** Letters of "DH A302E". */
 const CODE = 8;
 
@@ -86,7 +96,8 @@ export default function SessionBlock({ sessions, style, height }: Props & { heig
   // Only what was outlined here before fills in, not what the person already went to.
   const [wasOpen] = useState(!going);
 
-  let name = session.title;
+  let name = hyphenated(session.title);
+  let shortName = "";
   let note = "";
   // Beside another block there is only room for "Lec 2".
   let shortNote = "";
@@ -105,7 +116,9 @@ export default function SessionBlock({ sessions, style, height }: Props & { heig
     if (height < 52) room = "";
   } else if (kind === "class") {
     name = sectionsOf(sessions).join(", ");
-    note = formatBlockHours(start, end);
+    shortName = shortSection(name);
+    // The hours at the side say which half of the day it is.
+    note = formatBlockHours(start, end).replaceAll(/ [AP]M/g, "");
   } else if (session.canceled) {
     note = "Canceled";
   } else if (session.waiting) {
@@ -131,10 +144,16 @@ export default function SessionBlock({ sessions, style, height }: Props & { heig
         </span>
       )}
       <span className="session-text">
-        <strong className={isCourse ? "num session-number" : "session-title"}>{name}</strong>
+        <strong className={isCourse ? "num session-number" : "session-title"}>
+          {shortName ? <Name long={name} short={shortName} /> : name}
+        </strong>
         {height > 30 && note && <span className="session-note">{note}</span>}
         {room && <span className="session-note">{room}</span>}
-        {height > 30 && shortNote && <span className="session-short-note">{shortNote}</span>}
+        {height > 30 && shortNote && (
+          <span className="session-short-note">
+            <Name long={shortNote} short={shortSection(shortNote)} />
+          </span>
+        )}
       </span>
     </OpenLink>
   );

@@ -16,7 +16,7 @@ import { formatMinutes } from "../../utils/dateService";
 import { addDays, dayKey } from "../../utils/days";
 import { inLanes, meet } from "../../utils/lanes";
 import { hostStyle } from "../../utils/orgColors";
-import { haveLectures, sectionName } from "../../utils/sections";
+import { haveLectures, sectionName, shortSection } from "../../utils/sections";
 import OpenLink from "../OpenLink";
 import HostWeek, { BusyTimes, hoursAround, placeAt, type Size } from "./HostWeek";
 
@@ -49,7 +49,7 @@ type Props = {
 /** "Lec 1" and "A, B, C", or where there is less room "L1" and "A,B,C". At most so many `most`, then "A,B +22". */
 function label(slot: Slot, isYours: IsYours, most: number, isShort: boolean) {
   const { sections } = slot;
-  const short = (name: string) => (isShort ? name.replace(/^Lec ?/, "L") : name);
+  const short = (name: string) => (isShort ? shortSection(name) : name);
   const yours = sections.find(({ name }) => isYours(name, slot));
   if (yours) return short(yours.name);
   const names = sections.map(({ name }) => short(name));
