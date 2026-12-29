@@ -52,7 +52,9 @@ export default function PrintPoster({ page, link }: Props) {
             <svg aria-hidden viewBox={`0 0 ${POSTER_WIDTH} ${HEIGHT}`} className="print-art">
               <Art event={event} height={HEIGHT * 0.94} text={text} shape={shape} paper={paper} />
             </svg>
-            <h1 className={`poster-title poster-${sizeOf(title)}`}>{title}</h1>
+            <h1 dir="auto" className={`poster-title poster-${sizeOf(title)}`}>
+              {title}
+            </h1>
           </>
         )}
         <div className={picture ? "print-facts is-apart" : "print-facts"}>

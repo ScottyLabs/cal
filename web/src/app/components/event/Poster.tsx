@@ -79,6 +79,7 @@ export default function Poster({
       </svg>
       {withTitle && (
         <span
+          dir="auto"
           className={`poster-title poster-${sizeOf(title)} ${isCanceled ? "line-through" : ""}`}
         >
           {title || "New event"}

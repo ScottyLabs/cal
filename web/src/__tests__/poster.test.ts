@@ -33,6 +33,9 @@ it.each([
     "The American Way of Welfare: What Should Government Do for Those Who Can't Provide for Themselves?",
     "xxl",
   ],
+  // 6 and 27 letters without a space.
+  ["\u6E2C\u8A66\u6E2C\u8A66\u6E2C\u8A66", "s"],
+  ["\u6E2C\u8A66\u6D3B".repeat(9), "xl"],
 ])("sets %s in size %s", (title, size) => expect(sizeOf(title)).toBe(size));
 
 /** Of the logo in the corner of a small poster, in the units of its drawing. See poster.css. */

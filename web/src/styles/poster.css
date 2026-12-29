@@ -6,8 +6,9 @@
 }
 
 .poster-tall {
-  /* On a phone what comes after it is in sight too. */
-  @apply rounded-none max-md:h-[42svh] max-md:w-auto max-md:overflow-visible md:aspect-auto md:h-full;
+  /* On a phone what comes after it is in sight too. In a low window, as when someone zooms in, it stays large enough to read. */
+  --height: max(42svh, 260px);
+  @apply rounded-none max-md:h-[--height] max-md:w-auto max-md:overflow-visible md:aspect-auto md:h-full;
 }
 
 /* What is cut off by the edge of the drawing goes on over the paper beside it. */
@@ -26,7 +27,8 @@
 
 .poster-title {
   inset: 5.5cqw 6cqw auto 6.5cqw;
-  font-size: 15.5cqw;
+  --size: 15.5cqw;
+  font-size: var(--size);
   line-height: 0.94;
   font-stretch: 84%;
   letter-spacing: -0.028em;
@@ -36,17 +38,17 @@
 }
 
 .poster-title.poster-l {
-  font-size: 11.5cqw;
+  --size: 11.5cqw;
   line-height: 0.98;
 }
 
 .poster-title.poster-xl {
-  font-size: 8.8cqw;
+  --size: 8.8cqw;
   line-height: 1.02;
 }
 
 .poster-title.poster-xxl {
-  font-size: 7cqw;
+  --size: 7cqw;
   line-height: 1.04;
 }
 
@@ -78,21 +80,25 @@
   --logo: 12cqw;
 }
 
-/* At the edge of the paper, which on a phone is wider than the poster. */
-.poster-tall .poster-mark {
-  @apply max-md:right-[calc(6cqw-max(0px,100vw-33.6svh))];
+/* To the edge of the paper, which on a phone is wider than the poster. */
+.poster-tall :is(.poster-title, .poster-mark) {
+  @apply max-md:right-[calc(6cqw-max(0px,100vw-0.8*var(--height)))];
+}
+
+.poster-tall .poster-title {
+  @apply max-md:[font-size:max(24px,var(--size))];
 }
 
 .poster-tall .poster-s {
-  font-size: 14cqw;
+  --size: 14cqw;
 }
 
 .poster-tall .poster-l {
-  font-size: 10.5cqw;
+  --size: 10.5cqw;
 }
 
 .poster-tall .poster-xl {
-  font-size: 8.5cqw;
+  --size: 8.5cqw;
 }
 
 .poster-tall .poster-date {
