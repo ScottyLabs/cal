@@ -123,9 +123,7 @@ export default function Answers({ token, plan, reload, onEdit }: Props) {
     const { event_id: id, key } = await chooseTime(token, start);
     refresh();
     goTo(fromKey(day));
-    router.replace(
-      pathOf({ kind: "event", id, key, day: plan.repeats ? day : undefined })!,
-    );
+    router.replace(pathOf({ kind: "event", id, key, day: plan.repeats ? day : undefined })!);
   };
   const close = () => setDialog(undefined);
 

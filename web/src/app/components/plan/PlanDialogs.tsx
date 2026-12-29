@@ -44,17 +44,17 @@ export function ChooseTime({ plan, time, ...props }: Props & { plan: Plan; time:
       onFail={(error) => tooOften(error) ?? "Couldn't create the event. Try again."}
       {...props}
     >
-      <p>
-        {all > 1
-          ? `${plan.title} will be added to the calendars of the ${all} people who responded.`
-          : `${plan.title} will be added to your calendar.`}
-      </p>
       {repeat && (
         <p>
           {`${describeRepeat(repeat, time.day)}, starting ${formatMonthDay(fromKey(time.day))}.`}
           {off && ` ${repeat.skipsDaysOff ? "Skips" : "Includes"} ${off}.`}
         </p>
       )}
+      <p>
+        {all > 1
+          ? `${plan.title} will be added to the calendars of the ${all} people who responded.`
+          : `${plan.title} will be added to your calendar.`}
+      </p>
       {missing.length > 0 && <p className="text-muted">{whoIsMissing(missing)}</p>}
     </FormModal>
   );

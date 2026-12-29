@@ -58,9 +58,7 @@ export default function Hours({ when, label, ref, onKeyDown, isLow, children }: 
   const isNarrow = useIsMobile(LARGE_PHONE);
   // A date would say that it is only on that day.
   const isEvery = isWeekly(when) && days.length <= WEEK;
-  const isRoomy =
-    isEvery ||
-    days.length <= (isNarrow ? NARROW : isPhone ? ROOMY : WEEK);
+  const isRoomy = isEvery || days.length <= (isNarrow ? NARROW : isPhone ? ROOMY : WEEK);
   const { day_start: start, day_end: end } = when;
   const step = end - start > 8 * 60 ? 120 : 60;
   const hours = Array.from({ length: (24 * 60) / step + 1 }, (_, i) => i * step).filter(

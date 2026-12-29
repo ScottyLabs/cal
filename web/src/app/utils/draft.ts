@@ -13,7 +13,6 @@ import {
   moveDays,
   noRepeat,
   type Repeat,
-  startingOn,
   toOpenRule,
   toRule,
   untilOf,

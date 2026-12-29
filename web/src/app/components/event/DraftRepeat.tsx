@@ -54,7 +54,11 @@ export default function DraftRepeat({ draft, first, error, line, onChange }: Pro
       notes={
         <>
           {!isOn && first.repeat?.choice !== "none" && <p>Later dates will be removed.</p>}
-          <DaysOff off={daysOffIn(series, academicDates)} repeat={repeat} onChange={(next) => onChange({ repeat: next })} />
+          <DaysOff
+            off={daysOffIn(series, academicDates)}
+            repeat={repeat}
+            onChange={(next) => onChange({ repeat: next })}
+          />
         </>
       }
     >
