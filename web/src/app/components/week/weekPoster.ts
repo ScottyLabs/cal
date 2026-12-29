@@ -248,8 +248,8 @@ function shorten(g: CanvasRenderingContext2D, words: string, width: number) {
 type Box = { x: number; top: number; width: number; height: number };
 type SetFont = (weight: number, size: number, stretch: CanvasFontStretch) => void;
 
-/** The smaller text of a block. */
-const NOTE = 17;
+/** The smaller text of a block, and how high its capitals are. */
+const [NOTE, CAPITAL] = [17, 12];
 
 /** The name does not get smaller than this for them. */
 const READABLE = 20;
@@ -319,8 +319,9 @@ function drawText(
   const under = top + 9 + lines.length * letters * 0.98 + NOTE;
   below.forEach((text, row) => g.fillText(text, x + 11, under + row * (NOTE + 4)));
   g.textAlign = "right";
-  // In a short block they share its height.
+  // In a short block two of them share its height, with as much above them as below.
   const step = Math.min(NOTE + 4, (height - 8) / 2);
-  beside.forEach((text, row) => g.fillText(text, x + width - 9, top + NOTE + 3 + row * step));
+  const first = Math.min(NOTE + 3, (height - (beside.length - 1) * step + CAPITAL) / 2);
+  beside.forEach((text, row) => g.fillText(text, x + width - 9, top + first + row * step));
   g.textAlign = "left";
 }
