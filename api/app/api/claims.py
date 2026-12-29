@@ -123,6 +123,7 @@ def get_claims():
                 "name": " ".join(filter(None, (user.fname, user.lname))) or None,
                 "email": user.email,
                 "note": claim.note,
+                "sent": claim.created_at.isoformat(),
             }
             for claim, user, org_name in g.db.execute(query)
         ]

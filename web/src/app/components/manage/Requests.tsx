@@ -2,9 +2,10 @@ import type { ReactNode } from "react";
 import { useData } from "../../data/useData";
 import { decideClaim, getClaims } from "../../utils/api/claims";
 import { acceptHosting, getHostRequests, removeHost } from "../../utils/api/events";
-import { formatDay } from "../../utils/calendarUtils";
+import { formatDay, formatMonthDay } from "../../utils/calendarUtils";
+import { onCampus } from "../../utils/clock";
 import { fromKey } from "../../utils/days";
-import type { Open } from "../../utils/open";
+import { type Open, openHost } from "../../utils/open";
 import Part from "../ui/Part";
 import Row, { Rows } from "../ui/Row";
 import { LoadError } from "../ui/States";
@@ -29,7 +30,7 @@ function requestsOf([claims, hosting]: Awaited<ReturnType<typeof load>>, hostId?
   return [
     ...claims
       .filter(({ org_id }) => isHere(org_id))
-      .map(({ id, org_id, host, name, email, note }): Request => {
+      .map(({ id, org_id, host, name, email, note, sent }): Request => {
         const who = name ?? email;
         return {
           key: `claim/${id}`,
@@ -41,7 +42,12 @@ function requestsOf([claims, hosting]: Awaited<ReturnType<typeof load>>, hostId?
               {org_id === null && <span className="font-normal text-muted"> (new club)</span>}
             </>
           ),
-          lines: [note, !hostId && name ? `${name}, ${email}` : email],
+          // Whoever decides looks at the club first, and from there at its source.
+          to: hostId || org_id === null ? undefined : openHost({ id: org_id, name: host }),
+          lines: [
+            `${note}, ${formatMonthDay(onCampus(sent))}`,
+            !hostId && name ? `${name}, ${email}` : email,
+          ],
           about: `${who} for ${host}`,
           yes: "Approve",
           answer: (isYes) => decideClaim(id, isYes),

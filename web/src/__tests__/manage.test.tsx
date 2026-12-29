@@ -250,7 +250,7 @@ describe("the old address", () => {
     { id: 3, name: "KGB", type: "CLUB" },
     { id: 7, name: "15-122 Principles", type: "COURSE" },
   ];
-  const claim = { id: 1, org_id: 7, host: "", name: null, email: "", note: "" };
+  const claim = { id: 1, org_id: 7, host: "", name: null, email: "", note: "", sent: NOW };
   it.each([
     ["the page they run", HOSTS, [], "/clubs/3?open=manage-3"],
     ["where someone waits", HOSTS, [claim], "/courses/15-122?open=manage-7"],

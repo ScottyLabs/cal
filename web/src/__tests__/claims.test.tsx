@@ -165,6 +165,7 @@ describe("requests", () => {
     name: "Ada Lee",
     email: "ada@andrew.cmu.edu",
     note: "president",
+    sent: "2026-12-14T17:00:00Z",
   };
   const added: Claim = { ...claim, id: 2, org_id: null, host: "Robotics Club", name: null };
   let hostId: number | undefined;
@@ -183,16 +184,17 @@ describe("requests", () => {
     open([claim, added]);
     const rows = await screen.findAllByRole("listitem");
     expect(rows.map((row) => row.textContent)).toEqual([
-      "Origami ClubpresidentAda Lee, ada@andrew.cmu.eduApproveDecline",
-      "Robotics Club (new club)presidentada@andrew.cmu.eduApproveDecline",
+      "Origami Clubpresident, Dec 14Ada Lee, ada@andrew.cmu.eduApproveDecline",
+      "Robotics Club (new club)president, Dec 14ada@andrew.cmu.eduApproveDecline",
     ]);
+    expect(screen.getByRole("link", { name: /^Origami Club/ })).toHaveAttribute("href", "/clubs/4");
   });
 
   it("are beside the page of a club only those for it", async () => {
     hostId = 4;
     open([claim, added]);
     const [row, ...others] = await screen.findAllByRole("listitem");
-    expect(row).toHaveTextContent(/^Ada Leepresidentada@andrew.cmu.edu/);
+    expect(row).toHaveTextContent(/^Ada Leepresident, Dec 14ada@andrew.cmu.edu/);
     expect(others).toEqual([]);
   });
 
