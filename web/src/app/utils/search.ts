@@ -39,6 +39,9 @@ const NUMERALS = [
   ["4", "iv"],
 ];
 
+/** "122" of "15122". */
+const endOf = (number?: string) => (/^\d{5}$/.test(number ?? "") ? number!.slice(2) : undefined);
+
 /** Whether a word of the term starts a word. A numeral has to be one, and "122" is what people call 15-122. */
 function testOf(word: string) {
   const same = NUMERALS.find((numeral) => numeral.includes(word));
@@ -47,9 +50,9 @@ function testOf(word: string) {
     return { inName: ({ names }: Findable<unknown>) => isIn(` ${names.join(" ")} `), isIn };
   }
   const isIn = (text: string) => text.includes(` ${word}`);
-  const isEnd = /^\d{3}$/.test(word) ? new RegExp(` \\d\\d${word}`) : undefined;
   return {
-    inName: ({ joined }: Findable<unknown>) => isIn(joined) || !!isEnd?.test(joined),
+    inName: ({ names, joined }: Findable<unknown>) =>
+      isIn(joined) || (word.length === 3 && names.some((name) => endOf(name) === word)),
     isIn,
   };
 }
@@ -60,7 +63,7 @@ const BESIDE = 3;
 /** How well it matches, from 0 for the best: the number, the start of the name, words of the name, then the other texts. */
 function rankOf<T>(found: Findable<T>, words: string[], tests: ReturnType<typeof testOf>[]) {
   const { number, names, joined, more } = found;
-  if (words.length === 1 && number?.slice(2) === words[0]) return 0;
+  if (words.length === 1 && number && endOf(number) === words[0]) return 0;
   const inName = tests.map(({ inName }) => inName(found));
   if (!inName.includes(false)) {
     const start = words.join("");
