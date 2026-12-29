@@ -265,7 +265,7 @@ export default function MapView({ term, matching, filter, isBeside, aside, nothi
       </div>
       <div
         // Below the map the list is on the same page, and the bars stay in reach under it.
-        className={`flex-shrink-0 px-[22px] pb-3 max-md:px-[18px] max-md:pb-1.5 ${isBeside ? `pt-1 ${paper}` : "sticky bottom-0 z-[5] order-last border-t border-line bg-surface pt-2"}`}
+        className={`flex-shrink-0 px-[22px] pb-3 max-md:px-[18px] max-md:pb-1.5 ${isBeside ? `pt-1 ${paper}` : "sticky bottom-0 z-[5] order-last border-t border-line bg-surface pt-2 [@media(max-height:400px)]:static"}`}
       >
         <DayBars
           minutes={minutes}
