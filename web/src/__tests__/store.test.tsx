@@ -1,6 +1,6 @@
 import { act, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { changed, get, propose } from "../app/data/store";
+import { changed, get, propose, retry } from "../app/data/store";
 import { LIVE, useData } from "../app/data/useData";
 import { inRuns } from "../app/data/weeks";
 
@@ -102,6 +102,17 @@ it("keeps what is there when it cannot be asked for, and says so", async () => {
   window.dispatchEvent(new Event("online"));
   await settle();
   expect(screen.getByText("second")).toBeInTheDocument();
+});
+
+it("tries everything again that failed, and nothing else", async () => {
+  load.mockRejectedValueOnce(new Error("503")).mockRejectedValueOnce(new Error("503"));
+  render(["retry/1", "retry/2", "retry/3"].map((id) => <Show key={id} id={id} />));
+  await settle();
+  expect(screen.getAllByText("failed")).toHaveLength(2);
+  act(retry);
+  await settle();
+  expect(screen.getAllByText("first")).toHaveLength(3);
+  expect(load).toHaveBeenCalledTimes(5);
 });
 
 it("tells other tabs what changed, and hears it from them", async () => {

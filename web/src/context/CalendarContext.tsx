@@ -288,7 +288,7 @@ export function useWeeks(sundays: string[], { isPublic = false } = {}) {
   const { isSignedIn } = useAuth();
   const { weeks } = useCalendar();
   const gcalEvents = useOwnEvents(sundays);
-  const { failed: hasNoSchedule, reloadSchedule } = useSchedule();
+  const { failed: hasNoSchedule } = useSchedule();
   const isLoaded = isSignedIn || isPublic;
   const keys = isLoaded ? sundays.map((sunday) => weeks.prefix + sunday) : [];
   const { data, problem, version, retry } = useKeys<Session[]>(keys, weeks.source);
@@ -304,7 +304,7 @@ export function useWeeks(sundays: string[], { isPublic = false } = {}) {
     sessions,
     loading: isLoaded && !isThere && !failed,
     failed,
-    retry: () => void (hasNoSchedule ? reloadSchedule() : retry()),
+    retry,
   };
 }
 

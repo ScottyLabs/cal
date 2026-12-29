@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import {
   hold,
   isWaiting,
@@ -37,12 +37,11 @@ export function useKeys<T>(keys: string[], source: Source) {
   const version = useSyncExternalStore(subscribe, () => versionOf(list), onServer);
   // oxlint-disable-next-line react-hooks/exhaustive-deps -- the version says when it is another
   const entries = useMemo(() => list.map((key) => read(key)), [list, version]);
-  const again = useCallback(() => void retry(list), [list]);
   return {
     data: entries.map((entry) => entry?.data as T | undefined),
     problem: entries.find((entry) => entry?.problem)?.problem,
     version,
-    retry: again,
+    retry,
   };
 }
 
@@ -91,6 +90,6 @@ export function useData<T>(
     // oxlint-disable-next-line react-hooks/exhaustive-deps -- see above
     [key, options.every],
   );
-  const { data, problem, retry: again } = useKeys<T>(key ? [key] : [], source);
-  return { data: data[0], error: problem, retry: again };
+  const { data, problem } = useKeys<T>(key ? [key] : [], source);
+  return { data: data[0], error: problem, retry };
 }
