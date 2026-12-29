@@ -45,7 +45,7 @@ function Review() {
     <>
       <Requests />
       <FeedbackList />
-      {isDone && <Empty>Nothing to review</Empty>}
+      {isDone && <Empty>No requests or feedback</Empty>}
     </>
   );
 }

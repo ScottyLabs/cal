@@ -18,7 +18,7 @@ export default function Place({ place, sourceUrl, isDrawn }: Props) {
       <span className="flex items-start gap-3">
         <span className="min-w-0 flex-1">
           {link ? (
-            <a href={link} target="_blank" rel="noopener noreferrer" className={nameLink}>
+            <a href={link} target="_blank" rel="noopener noreferrer" className={`${nameLink} tap`}>
               {text}
             </a>
           ) : (

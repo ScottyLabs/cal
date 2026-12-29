@@ -67,7 +67,7 @@ The titles of the front page, of a host, of Find a time and of a page that is no
 | red | `#ba102c` | `#f6626d` | see [States](#states) |
 | red on the color of a host | `#a60e28` | `#ffa4aa` | the same in a filled row |
 
-Courses and clubs take one of eight colors and keep it everywhere: `#0077ba` `#007f82` `#e0a100` `#00803d` `#4b5fa8` `#d42a39` `#719f94` `#941120`. In your week it is 22% color on the sheet (38% in dark) with dark text of the same hue. Selected, it is the full color with white text, or ink on `#e0a100` and `#719f94`.
+Courses and clubs take one of eight colors and keep it everywhere: `#0077ba` `#007f82` `#e0a100` `#00803d` `#4b5fa8` `#d42a39` `#719f94` `#941120`. Someone who follows a new one gets its own color, unless another in their week looks like it: blue and indigo, the three greens, and the two reds. Then it gets one that looks different, red last. Nobody loses a color that they know. In your week it is 22% color on the sheet (38% in dark) with dark text of the same hue. Selected, it is the full color with white text, or ink on `#e0a100` and `#719f94`.
 
 Text has a contrast of at least 4.5 to 1, also in the color of a course. Only what is over or out of focus fades below that. Color is never the only sign of anything.
 
@@ -111,7 +111,7 @@ An event that has no time yet has its days drawn as ink: the more people are fre
 
 - **Computer:** sidebar, main sheet, side panel. The sheets touch, with a thin line between them. Opening something fills the side panel, and the calendar stays in view.
 - **The sidebar** has the four places, then your courses and clubs, which scroll, then who you are. Those that you manage come first and say so. Nothing in it is a number that does not help to choose.
-- **Another semester** takes the calendar with it, to its first week. A phone says which one it is under the date, because only a computer has it in the sidebar. "Today" is always in the semester of today.
+- **Another semester** takes the calendar with it, to its first week. A phone says which one it is under the date, because only a computer has it in the sidebar. A reload stays in it. "Today" is always in the semester of today.
 - **One menu** has all that is about the person: under their name at the foot of the sidebar, and at the top right on a phone. Its groups are the semesters, your week, what you manage, settings, and leaving. What belongs to a page is on that page and not in the menu.
 - **What fills the screen is opened from what it enlarges**: Focus from the bar of the calendar, on a phone from today, the screen for a hallway from the map, and the one at the door from the row of its event.
 - **Beside all events is your own day**: only what you go to, and how many events fit between. It is the day at the top of the list, and follows as you scroll. Without classes or a Google Calendar it asks for them, because then nobody knows when you are free. Then nothing in the app says "You're free" (`useWhenFree`), and Focus asks too. It is not said either until the events of a connected Google Calendar are there, or when they cannot be had, which one message says. What is "Free" in Google is outlined in the week and takes no time, and what someone declined there is not shown. Signed out there is no such panel: the wall has the room, under one line about what signing in adds.
@@ -167,7 +167,7 @@ Write what the person can see or do, in the words they already use. If a line so
 - Sentence case. Contractions. No exclamation marks, no jokes in errors.
 - A button is a verb, or a verb and a noun: "Add event", "Send request". The dialog it opens has the same words.
 - What a line says has to be what happens: look at the code.
-- An error says what failed and what to do. Beside a "Try again" button it does not say that too. An empty list says what is empty, then how to fill it.
+- An error says what failed and what to do, once, and the way back stays. Beside a "Try again" button it does not say that too. An empty list says what is empty, then how to fill it.
 - One word for one thing: course, club, event, follow, go, sign up, host, co-host, schedule, location, poster. Choose a section. Delete an event, a category or a page, and remove a person or a linked calendar. Browse clubs. "Org", "category id" and other names from the code never show.
 - Never explain the design. "The shading shows when they're busy" is fine once, "this makes it easy to" is not.
 

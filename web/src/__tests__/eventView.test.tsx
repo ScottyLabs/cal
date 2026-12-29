@@ -1341,7 +1341,7 @@ describe("at the door", () => {
       const you = { ...page.you!, hosting: true };
       isListed({ you, date: date(7), next_dates: [date(7)] });
       await look();
-      expect(screen.getByText("Check-in opens on Sunday, February 7, 11 AM")).toBeInTheDocument();
+      expect(screen.getByText("Check-in opens Sunday, February 7 at 11 AM")).toBeInTheDocument();
 
       vi.mocked(fetchEventPage).mockResolvedValue(canceledOf());
       await look();
@@ -1367,7 +1367,7 @@ describe("at the door", () => {
       vi.mocked(fetchDoor).mockResolvedValue({ key: null, here: 0, signed_up: 42, names: [] });
       openDoor();
       expect(
-        await screen.findByText("Check-in opens on Saturday, February 6, 11 AM"),
+        await screen.findByText("Check-in opens Saturday, February 6 at 11 AM"),
       ).toBeInTheDocument();
       cleanup();
       forgetAll();
