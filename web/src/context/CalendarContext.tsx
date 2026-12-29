@@ -33,7 +33,7 @@ import type { Answers } from "~/app/utils/types";
 import { useNewDay } from "~/app/hooks/useNow";
 import { useOpen } from "~/app/hooks/useOpen";
 import { useAuth } from "./AuthContext";
-import { useGoogle } from "./GoogleContext";
+import { useGoogle, useOwnEvents } from "./GoogleContext";
 import { SCHEDULE, useSchedule } from "./ScheduleContext";
 import { useToast } from "./ToastContext";
 
@@ -287,7 +287,7 @@ const NONE: Session[] = [];
 export function useWeeks(sundays: string[], { isPublic = false } = {}) {
   const { isSignedIn } = useAuth();
   const { weeks } = useCalendar();
-  const { gcalEvents } = useGoogle();
+  const gcalEvents = useOwnEvents(sundays);
   const { failed: hasNoSchedule, reloadSchedule } = useSchedule();
   const isLoaded = isSignedIn || isPublic;
   const keys = isLoaded ? sundays.map((sunday) => weeks.prefix + sunday) : [];

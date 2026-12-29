@@ -35,6 +35,12 @@ export function inRuns(keys: string[]) {
   return runs;
 }
 
+/** The days from the first of these weeks to the last, with one more on both sides, for people who are not on Pittsburgh's clock. */
+export const daysOver = (weeks: Date[]) => ({
+  start: dayKey(addDays(weeks[0]!, -1)),
+  end: dayKey(addDays(weeks.at(-1)!, 8)),
+});
+
 /** A course that is open but not followed shows its sections too, so `courseId` adds it. */
 export type Whose = { isSignedIn: boolean; scheduleId: number | null; courseId?: number };
 
@@ -44,9 +50,7 @@ export const weeksFor = ({ isSignedIn, scheduleId, courseId }: Whose): Source =>
   runs: inRuns,
   load: async (keys) => {
     const weeks = keys.map((key) => fromKey(sundayOf(key)));
-    // A day more on both sides, for people who are not on Pittsburgh's clock.
-    const [from, to] = [addDays(weeks[0]!, -1), addDays(weeks.at(-1)!, 8)];
-    const days = { start: dayKey(from), end: dayKey(to) };
+    const days = daysOver(weeks);
     const sessions = isSignedIn
       ? await fetchSessions({ schedule_id: scheduleId, ...days, course_id: courseId })
       : await fetchCampusSessions(days);

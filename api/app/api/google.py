@@ -5,7 +5,7 @@ from collections import Counter
 
 from flask import Blueprint, abort, current_app, g, jsonify, redirect, request, session
 
-from app.api.request import body, one_at_a_time, short_list
+from app.api.request import body, one_at_a_time, short_list, weeks_arg
 from app.models.going import schedule_going
 from app.models.models import User
 from app.models.schedule import current_schedule
@@ -164,11 +164,13 @@ def list_calendars():
 
 @google_bp.post("/google/calendar/events/bulk")
 def bulk_events():
+    """The events of {"calendarIds"} from `start` up to `end`, as in get_calendar()."""
+    first, last = weeks_arg()
     calendar_ids = short_list(body(), "calendarIds", str, MAX_CALENDARS)
     creds = fetch_user_credentials()
     if not creds:
         abort(401, "Unauthorized")
     with one_at_a_time("calendars"):
-        events, failed = fetch_events_for_calendars(creds, calendar_ids)
+        events, failed = fetch_events_for_calendars(creds, calendar_ids, first, last)
     # `failed`: the calendars that could not be read, whose events are missing.
     return jsonify({"events": events, "failed": failed})

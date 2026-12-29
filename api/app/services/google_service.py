@@ -141,15 +141,10 @@ def _is_declined(event: dict) -> bool:
     )
 
 
-def fetch_events_for_calendars(credentials, calendar_ids):
+def fetch_events_for_calendars(credentials, calendar_ids, first, last):
     """Their events, and the ids of the calendars that could not be read in time."""
     stop_at = monotonic() + PATIENCE
     service = build_calendar_service(credentials)
-    # Google takes "Z" or an offset, not both.
-    now = datetime.now(timezone.utc)
-    time_min = (now - timedelta(days=90)).isoformat()
-    # A semester from its first day on.
-    time_max = (now + timedelta(days=180)).isoformat()
     all_events, failed = [], []
 
     for cal_id in calendar_ids:
@@ -163,8 +158,8 @@ def fetch_events_for_calendars(credentials, calendar_ids):
                     service.events()
                     .list(
                         calendarId=cal_id,
-                        timeMin=time_min,
-                        timeMax=time_max,
+                        timeMin=first.isoformat(),
+                        timeMax=last.isoformat(),
                         singleEvents=True,
                         orderBy="startTime",
                         pageToken=page_token,

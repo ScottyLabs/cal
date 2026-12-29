@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { useAuth } from "~/context/AuthContext";
-import { useGoogle } from "~/context/GoogleContext";
+import { useOwnEvents } from "~/context/GoogleContext";
 import { useSchedule } from "~/context/ScheduleContext";
+import { weeksOf } from "../../data/weeks";
 import { ApiError } from "../../utils/api/api";
 import { deleteAnswer, type Plan, saveAnswer } from "../../utils/api/plans";
 import { daysOf, isBusyIn, mark, type Marks, type Span } from "../../utils/plan";
@@ -13,6 +14,7 @@ import { quietLink } from "../ui/links";
 import Button from "../ui/Button";
 import MarkHours from "./MarkHours";
 import { useUnsavedGuard } from "../../hooks/useUnsavedGuard";
+import { addDays, dayKey, fromKey } from "../../utils/days";
 import { inTab } from "../../utils/kept";
 import { planPath } from "../../utils/open";
 
@@ -50,7 +52,9 @@ type Props = {
 /** Someone says when they are free: their classes are filled in, and they mark what else is in the way. */
 export default function Answer({ token, plan, onDone, reload }: Props) {
   const { user, dbUser } = useAuth();
-  const { gcalEvents } = useGoogle();
+  const gcalEvents = useOwnEvents(
+    weeksOf(plan.first_day, dayKey(addDays(fromKey(plan.last_day), 1))),
+  );
   const { courses } = useSchedule();
   const { step, go: setUp } = useSetup();
   const isSettingUp = !!step;
