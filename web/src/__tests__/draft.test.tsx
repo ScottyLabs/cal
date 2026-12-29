@@ -771,7 +771,9 @@ describe("one date of a series", () => {
       "This and all later datesThursdays at 8 PM",
     ]);
     expect(updateEvent).not.toHaveBeenCalled();
-    expect(screen.getByLabelText("40 people will be notified. Add a message:")).toBeInTheDocument();
+    expect(
+      screen.getByLabelText("40 people will see this in CMU Cal. Add a message:"),
+    ).toBeInTheDocument();
     say("The kitchen opens later. ");
     await saveFor(/^Only Thursday/);
     await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/events/1?day=2027-01-14"));
@@ -805,9 +807,13 @@ describe("one date of a series", () => {
     write("Location", "Rangos");
     click("Save");
     await choices();
-    expect(screen.getByLabelText("1 person will be notified. Add a message:")).toBeInTheDocument();
+    expect(
+      screen.getByLabelText("1 person will see this in CMU Cal. Add a message:"),
+    ).toBeInTheDocument();
     fireEvent.click(screen.getByRole("radio", { name: /^This and all later/ }));
-    expect(screen.getByLabelText("12 people will be notified. Add a message:")).toBeInTheDocument();
+    expect(
+      screen.getByLabelText("12 people will see this in CMU Cal. Add a message:"),
+    ).toBeInTheDocument();
   });
 
   it("does not ask for a message when nobody hears of the change", async () => {

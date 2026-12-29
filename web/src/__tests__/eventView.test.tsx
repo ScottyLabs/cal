@@ -875,6 +875,18 @@ describe("a guest list", () => {
     expect(said).toEqual([["Food? None", "Note? Late"], ["Food? Vegan"], ["Food? None"]]);
   });
 
+  it("has the emails of those who have a spot, as an email takes them", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal("navigator", { ...navigator, clipboard: { writeText } });
+    isHosted(2, 1);
+    await openPanel();
+    await list();
+    click("Copy emails");
+    expect(writeText).toHaveBeenCalledWith("guest1@andrew.cmu.edu, guest2@andrew.cmu.edu");
+    expect(await screen.findByText("Copied 2 emails")).toBeVisible();
+    vi.unstubAllGlobals();
+  });
+
   it("can be copied, and says who waits", async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     vi.stubGlobal("navigator", { ...navigator, clipboard: { writeText } });
@@ -1117,7 +1129,9 @@ describe("taking an event down", () => {
 
     fireEvent.click(shown.getByRole("radio", { name: "This and all later dates" }));
     const canceling = await dialog("Cancel GBM?");
-    expect(canceling.getByText(/^12 people will be notified/)).toBeVisible();
+    expect(
+      canceling.getByText("12 people will see it as canceled in CMU Cal. This can't be undone."),
+    ).toBeVisible();
     fireEvent.change(canceling.getByRole("textbox"), { target: { value: "No food" } });
     fireEvent.click(canceling.getByRole("button", { name: "Cancel event" }));
     await waitFor(() => expect(window.location.search).toBe(""));

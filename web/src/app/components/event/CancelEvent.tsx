@@ -7,7 +7,7 @@ import { BRIEF, useData } from "../../data/useData";
 import type { EventType } from "../../types/EventType";
 import { tooOften } from "../../utils/api/api";
 import { deleteEvent, fetchEvent } from "../../utils/api/events";
-import { people } from "../../utils/dates";
+import { NOBODY, willSee } from "../../utils/dates";
 import type { Session } from "../../utils/session";
 import FormModal from "../FormModal";
 import Modal from "../Modal";
@@ -58,7 +58,7 @@ type AskProps = Omit<Props, "session"> & {
 };
 
 function Ask({ event, shown, isOver, size, onClose }: AskProps) {
-  const { title, day, guest_list: hasList, tells = { date: 0, later: 0 } } = event;
+  const { title, day, guest_list: hasList, tells = NOBODY } = event;
   const [only, setOnly] = useState(!!day);
   const [message, setMessage] = useState("");
   const { refresh, goTo } = useCalendar();
@@ -95,7 +95,7 @@ function Ask({ event, shown, isOver, size, onClose }: AskProps) {
       {count > 0 ? (
         <>
           <p className="text-muted">
-            {`${people(count)} will be notified and see it as canceled on their calendar.`}
+            {`${willSee(count, tells, "it as canceled")}. This can't be undone.`}
           </p>
           <HostMessage value={message} onChange={setMessage} />
         </>

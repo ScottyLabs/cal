@@ -158,10 +158,10 @@ export default function GuestList({
     onCheck: isOpen ? (guest: Guest) => void check(guest) : undefined,
   };
 
-  const copy = async () => {
+  const copy = async (text: string, message: string) => {
     try {
-      await navigator.clipboard.writeText(toLines(guests, questions));
-      toast({ message: "Guest list copied" });
+      await navigator.clipboard.writeText(text);
+      toast({ message });
     } catch (error) {
       console.error("Failed to copy the guest list", error);
       toast({ message: "Couldn't copy the list. Download it instead." });
@@ -186,9 +186,27 @@ export default function GuestList({
         {guests.length > 0 && (
           <div className="mt-3.5 flex flex-wrap items-center gap-x-4">
             {!isOver && <MessageGuests session={session} guests={guests} hasEmail={hasEmail} />}
-            <button type="button" className={quietLink} onClick={() => void copy()}>
+            <button
+              type="button"
+              className={quietLink}
+              onClick={() => void copy(toLines(guests, questions), "Guest list copied")}
+            >
               Copy list
             </button>
+            {coming.length > 0 && (
+              <button
+                type="button"
+                className={quietLink}
+                onClick={() =>
+                  void copy(
+                    coming.map(({ email }) => email).join(", "),
+                    `Copied ${coming.length} email${coming.length === 1 ? "" : "s"}`,
+                  )
+                }
+              >
+                Copy emails
+              </button>
+            )}
             <button
               type="button"
               className={quietLink}

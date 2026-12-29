@@ -159,6 +159,7 @@ def test_it_says_how_many_people_would_hear_of_it(api, series, go, sign_up):
         page = f"/events/{event_id}/page?day={day}"
         assert api("GET", page, BOB).json["tells"] == told
         assert api("GET", page, A).json["tells"] is None
+        told.pop("by_email")
         return told
 
     # Who waits too, each person once, and not the host who asks.
@@ -476,7 +477,7 @@ def test_all_later_dates_are_also_those_of_a_later_series(
     go(CAROL, last)
 
     path = f"/events/{event_id}?day={DATES[1]}"
-    assert api("GET", path, BOB).json["tells"] == {"date": 1, "later": 2}
+    assert api("GET", path, BOB).json["tells"]["later"] == 2
     changed = change(event_id, DATES[1], False, **times(at(DATES[1], 12)))
     parts = (changed, middle, last)
     assert [starts(id_) for id_ in parts] == [

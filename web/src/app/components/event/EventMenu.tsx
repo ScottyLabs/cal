@@ -140,7 +140,7 @@ export default function EventMenu({ event, size, isCopyMain, withEdit }: Props) 
             {page?.cohost?.kind === "person"
               ? "You"
               : `The event will be removed from the ${page?.cohost?.name} page, and its admins`}{" "}
-            won't be able to edit it. {page?.host.name} will be notified.
+            won't be able to edit it. {page?.host.name} will see this in CMU Cal.
           </p>
         </FormModal>
       )}

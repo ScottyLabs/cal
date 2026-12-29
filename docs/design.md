@@ -169,7 +169,7 @@ Write what the person can see or do, in the words they already use. If a line so
 | Probably GHC 4401 | GHC 4401 (from the description) |
 | Fridays, 8 PM, from Jan 15 | Friday, 8 PM, for a club that meets every week from then on |
 | Duplicate | Use again |
-| 12 people will be notified. | Tells 12 people, We'll tell them |
+| 12 people will see this in CMU Cal. | 12 people will be notified, while there is no email. Tells 12 people |
 | Nobody manages this club on CMU Cal yet | This club is unclaimed |
 | You're receiving this because you host this event. | You get this because you host this event. |
 

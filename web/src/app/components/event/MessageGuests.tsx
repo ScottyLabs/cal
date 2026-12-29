@@ -3,7 +3,7 @@ import { useToast } from "~/context/ToastContext";
 import { changed } from "../../data/store";
 import { statusOf } from "../../utils/api/api";
 import { messageGuests } from "../../utils/api/events";
-import { people } from "../../utils/dates";
+import { people, willSee } from "../../utils/dates";
 import type { Session } from "../../utils/session";
 import type { Guest } from "../../utils/types";
 import FormModal from "../FormModal";
@@ -85,9 +85,7 @@ export default function MessageGuests({
             toast({ message: `Sent to ${people(sent)}` });
           }}
         >
-          <p className="text-muted">
-            {people(count)} will see this in CMU Cal{hasEmail && " or by email"}, with your name.
-          </p>
+          <p className="text-muted">{willSee(count, { by_email: hasEmail })}, with your name.</p>
           <Field
             label="Message"
             error={tooLong ? `Too long: ${message.trim().length} / ${LONGEST} characters` : null}

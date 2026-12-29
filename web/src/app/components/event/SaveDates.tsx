@@ -1,6 +1,13 @@
 import { useState } from "react";
 import type { EventType } from "../../types/EventType";
-import { changesOf, type Dates, describeChange, describeLater, people } from "../../utils/dates";
+import {
+  changesOf,
+  type Dates,
+  describeChange,
+  describeLater,
+  NOBODY,
+  willSee,
+} from "../../utils/dates";
 import type { Draft } from "../../utils/draft";
 import Modal from "../Modal";
 import Button from "../ui/Button";
@@ -24,7 +31,7 @@ export function hasToAsk(draft: Draft, first: Draft, event: EventType) {
 /** Which dates a change is for, and what the host says about it. */
 export default function SaveDates({ draft, first, event, onSave, onClose }: Props) {
   const { fitsOneDate, isNews } = changesOf(draft, first);
-  const { day, tells = { date: 0, later: 0 } } = event;
+  const { day, tells = NOBODY } = event;
   const [only, setOnly] = useState(!!day && fitsOneDate);
   const [message, setMessage] = useState("");
   const count = only ? tells.date : tells.later;
@@ -65,7 +72,7 @@ export default function SaveDates({ draft, first, event, onSave, onClose }: Prop
       {isTold && (
         <div className="mt-4">
           <HostMessage
-            label={`${people(count)} will be notified. Add a message:`}
+            label={`${willSee(count, tells)}. Add a message:`}
             value={message}
             onChange={setMessage}
           />

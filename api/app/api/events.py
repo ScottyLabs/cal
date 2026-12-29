@@ -42,6 +42,7 @@ from app.models.recurrence_rule import (
     recurrence_rule_to_dict,
 )
 from app.services.calendar_file import calendar_file
+from app.services.email import is_on
 from app.services.event_fields import REQUIRED, check_repeats, checked
 from app.services.hosting import Dates, add_event, cancel_event, change_event, where
 from app.utils.auth import (
@@ -107,7 +108,7 @@ def _dates_arg(db, event: Event, data: dict) -> Dates | None:
 
 @events_bp.get("/events/<int:event_id>")
 def get_event(event_id: int):
-    """The event as it is edited, for the people who can. With a `day` (YYYY-MM-DD) one that repeats is as on that date, and as if it was the first. `tells`: how many people hear of a change to this date, or to it and all later ones."""
+    """The event as it is edited, for the people who can. With a `day` (YYYY-MM-DD) one that repeats is as on that date, and as if it was the first. `tells`: how many people hear of a change to this date, or to it and all later ones, and whether by email too."""
     db = g.db
     event = find_edited(db, event_id)
     shown = find_date(event, day_arg("day"))
@@ -137,7 +138,7 @@ def get_event(event_id: int):
 
 
 def _count_told(db, event: Event, shown: EventOccurrence) -> dict[str, int]:
-    """Everyone who goes or waits, but the person who asks, for this date and for all from it on."""
+    """Everyone who goes or waits, but the person who asks, for this date and for all from it on, and whether they also get an email."""
     now = datetime.now(timezone.utc)
     series = family(db, event)
     in_line = load_answers(db, [each.id for each in series], with_hosts=True)
@@ -153,6 +154,7 @@ def _count_told(db, event: Event, shown: EventOccurrence) -> dict[str, int]:
     return {
         "date": len(on_date - {me().id}),
         "later": len(later - {me().id}),
+        "by_email": is_on(),
     }
 
 

@@ -120,6 +120,9 @@ export interface ClubListing {
 
 export type Weekday = "SU" | "MO" | "TU" | "WE" | "TH" | "FR" | "SA";
 
+/** How many people hear of a change to a date, or to it and all later ones, and whether they also get an email. */
+export type Tells = { date: number; later: number; by_email?: boolean };
+
 /** How many go, from ten on, or how many spots are left, when that is few. */
 export type Crowd = { going: number } | { left: number };
 
@@ -484,7 +487,7 @@ export interface EventPage {
   } | null;
   can_edit: boolean;
   /** How many hear of it when this date is canceled, or all from it on. Null for who can't edit it. */
-  tells?: { date: number; later: number } | null;
+  tells?: Tells | null;
   /** They run only the second host. */
   is_cohost: boolean;
 }
