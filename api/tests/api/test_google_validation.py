@@ -36,6 +36,7 @@ def test_what_takes_no_time_is_told_apart(client, connected, google, bearer):
             "id": id_,
             "start": {"dateTime": "2027-01-25T15:00:00Z"},
             "end": {"dateTime": "2027-01-25T16:00:00Z"},
+            "htmlLink": f"https://calendar.google.com/{id_}",
             **more,
         }
 
@@ -55,4 +56,5 @@ def test_what_takes_no_time_is_told_apart(client, connected, google, bearer):
         ("lunch", True),
         ("free", False),
     ]
+    assert found["events"][0]["link"] == "https://calendar.google.com/lunch"
     assert found["failed"] == ["gone"]

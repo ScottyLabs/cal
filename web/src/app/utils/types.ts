@@ -331,6 +331,8 @@ export interface GCalEvent {
   busy: boolean;
   /** It is one date of several. */
   repeats?: boolean;
+  /** Where it is in Google Calendar. */
+  link?: string;
   calendarId: string;
 }
 

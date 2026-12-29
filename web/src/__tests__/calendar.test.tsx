@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 import Calendar from "../app/components/calendar/Calendar";
+import OwnEvent from "../app/components/event/OwnEvent";
 import DayPanel from "../app/components/calendar/DayPanel";
 import FreePanel from "../app/components/calendar/FreePanel";
 import { useOpen } from "../app/hooks/useOpen";
@@ -93,7 +94,11 @@ function Page({ host }: { host?: number }) {
       <main>
         <Calendar />
       </main>
-      <aside>{open?.kind === "free" ? <FreePanel {...open} /> : !open && <DayPanel />}</aside>
+      <aside>
+        {open?.kind === "free" && <FreePanel {...open} />}
+        {open?.kind === "own" && <OwnEvent />}
+        {!open && <DayPanel />}
+      </aside>
     </>
   );
 }
@@ -207,6 +212,16 @@ it("says in red when two things are too far apart, right above the second", asyn
   const far = await panel().findByText("12 min walk to TEP, 6 min break");
   expect(far).toHaveClass("text-now");
   expect(far.nextElementSibling).toHaveTextContent("Chess");
+});
+
+it("says how long the walk to the next thing is", async () => {
+  vi.mocked(fetchWalks).mockResolvedValue({ DH: { TEP: 400 } });
+  answer(
+    session(20, at(9), { going: true, title: "Origami", location: "DH 1212" }),
+    session(21, at(10.5), { going: true, title: "Chess", location: "TEP 1403" }),
+  );
+  show();
+  expect(await panel().findByText("Chess in 30 min, 5 min walk")).toBeInTheDocument();
 });
 
 it("goes to something from the list, which fills it in and splits the free time", async () => {
@@ -351,6 +366,7 @@ it("has the days of an event without hours above them, and its own Google events
       all_day: true,
       end: at(0, 5).toISOString(),
     }),
+    section(1, "B", at(15), true),
   );
   const own = (id: string, hour: number, busy: boolean) => ({
     id,
@@ -358,6 +374,7 @@ it("has the days of an event without hours above them, and its own Google events
     start: at(hour).toISOString(),
     end: at(hour + 1).toISOString(),
     busy,
+    link: `https://calendar.google.com/${id}`,
     calendarId: "me",
   });
   vi.mocked(checkGoogleAuthStatus).mockResolvedValue({ authorized: true, expired: false });
@@ -374,6 +391,11 @@ it("has the days of an event without hours above them, and its own Google events
   expect(await block(/^Free 4 - 11 PM/)).toBeInTheDocument();
   fireEvent.click(dentist);
   expect(window.location.search).toMatch(/^\?open=own-\d+$/);
+  expect(panel().getByRole("link", { name: "Google Calendar" })).toHaveAttribute(
+    "href",
+    "https://calendar.google.com/Dentist",
+  );
+  expect(panel().getByText("Overlaps 15-122 B")).toBeInTheDocument();
 });
 
 it("goes from an empty week to the first day of classes", async () => {

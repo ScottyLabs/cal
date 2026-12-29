@@ -73,6 +73,8 @@ export type Session = {
   course_id?: number;
   /** One of the person's courses, whose number is in the title of what someone else holds. */
   about_course?: number | null;
+  /** Of their own Google Calendar: the event there. */
+  link?: string;
 };
 
 const DAY = 24 * 3600_000;
