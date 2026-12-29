@@ -1,4 +1,5 @@
 import { expect, it } from "vitest";
+import { ART } from "../app/components/event/posterArt";
 import { anotherPoster, paperOf, posterNumber, posterStyle, sizeOf } from "../app/utils/poster";
 
 const event = {
@@ -33,6 +34,17 @@ it.each([
     "xxl",
   ],
 ])("sets %s in size %s", (title, size) => expect(sizeOf(title)).toBe(size));
+
+/** Of the logo in the corner of a small poster, in the units of its drawing. See poster.css. */
+const LOGO_TOP = 500 - (5 + 1 + 15) * 4;
+
+it.each(["GBM", "Budgeting & Financial Literacy Workshop"])(
+  "keeps the date of %s clear of the logo",
+  (title) => {
+    const drawn = ART.date({ event: { ...event, title }, height: 500, text: "", shape: "", paper: "" });
+    expect(drawn.props.y).toBeLessThan(LOGO_TOP - 10);
+  },
+);
 
 it("puts a picture on the color of its own edge", () => {
   expect(paperOf("190213/1b3a2f-Xy12Ab_4")).toBe("#1b3a2f");
