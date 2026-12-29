@@ -1315,12 +1315,15 @@ class Cancellation(Timed, Base):
         ),
         Index("cancellations_user_id_idx", "user_id", "start_datetime"),
         Index("cancellations_event_id_idx", "event_id"),
+        Index("cancellations_follows_id_idx", "follows_id"),
     )
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
     user_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
     # There may be no such event any more, but links to it are around.
     event_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    # The first event of its series, as in Event.follows_id, so that a link to another part of it finds this one.
+    follows_id: Mapped[Optional[int]] = mapped_column(BigInteger)
     org_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
     host: Mapped[str] = mapped_column(Text, nullable=False)
     title: Mapped[str] = mapped_column(Text, nullable=False)

@@ -265,7 +265,7 @@ def get_event_page(event_id: int):
     if not event and not canceled and (next_id := find_next(db, event_id)):
         event = find_shown(db, next_id)
     if not event:
-        canceled = canceled or find_canceled(db, [event_id], None, key_arg())
+        canceled = canceled or find_canceled(db, [event_id], day, key_arg(), True)
         return jsonify(canceled) if canceled else abort(404, "Event not found")
     if event.is_class:
         return jsonify({"class_of": event.org.name.split(" ")[0]})
@@ -273,7 +273,7 @@ def get_event_page(event_id: int):
     shown = find_date(event, day)
     if not shown or (not day and shown.over_at < datetime.now(timezone.utc)):
         series = family(db, event)
-        ids = [each.id for each in series]
+        ids = {each.id for each in series} | {event.follows_id or event.id}
         if day and (canceled := find_canceled(db, ids, day, event.key)):
             return jsonify(canceled)
         if later := find_later(series, day):
