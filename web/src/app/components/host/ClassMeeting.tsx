@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useCalendar, useSessions } from "~/context/CalendarContext";
 import { useChooseSection } from "../../hooks/useChooseSection";
 import { useHostColor } from "../../hooks/useHostColor";
-import { useKnowsWhenFree } from "../../hooks/useKnowsWhenFree";
+import { useWhenFree } from "../../hooks/useWhenFree";
 import { useOpen } from "../../hooks/useOpen";
 import { formatBlockHours, formatDay, formatStart } from "../../utils/calendarUtils";
 import { campusNow } from "../../utils/clock";
@@ -70,7 +70,7 @@ export default function ClassMeeting({
   const [isAll, setIsAll] = useState(false);
   const sectionName = useSectionName();
   const { replace } = useOpen();
-  const knowsWhenFree = useKnowsWhenFree();
+  const whenFree = useWhenFree();
   const answer = useRef<HTMLButtonElement>(null);
   const hasSwitched = useRef(false);
   const session = sessions.find((other) => other.event_id === event && other.day === day);
@@ -131,13 +131,11 @@ export default function ClassMeeting({
           {formatDay(startOf(session))}, {formatBlockHours(startOf(session), endOf(session))}
         </Fact>
         <Fact icon="pin" title={<Place place={place} isDrawn={isOnMap(place)} />} />
-        {!going && !isOver && (overlap || knowsWhenFree) && (
+        {!going && !isOver && (overlap || ["known", "loading"].includes(whenFree)) && (
           <Fact>
-            {overlap ? (
-              <span className="text-now">Overlaps {titleOf(overlap)}</span>
-            ) : (
-              "You're free"
-            )}
+            {overlap && <span className="text-now">Overlaps {titleOf(overlap)}</span>}
+            {!overlap && whenFree === "known" && "You're free"}
+            {!overlap && whenFree === "loading" && <Skeleton className="my-0.5 h-3.5 w-20" />}
           </Fact>
         )}
       </div>

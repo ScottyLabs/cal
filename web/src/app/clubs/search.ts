@@ -1,3 +1,4 @@
+import { hash } from "../utils/helpers";
 import { findOrgs, toOption } from "../utils/orgSearch";
 import type { ClubListing } from "../utils/types";
 
@@ -63,15 +64,6 @@ export function similarTo(id: number, clubs: ClubListing[]) {
     .sort((a, b) => b.likeness - a.likeness)
     .slice(0, SIMILAR)
     .map(({ club }) => club);
-}
-
-/** Always the same number for a text, and another one for each. */
-function hash(text: string) {
-  let value = 2166136261;
-  for (const letter of text) value = Math.imul(value ^ letter.codePointAt(0)!, 16777619);
-  // Texts that only differ at their end are far apart too.
-  value = Math.imul(value ^ (value >>> 15), 2246822507);
-  return (value ^ (value >>> 13)) >>> 0;
 }
 
 /** Some clubs to begin with: those with something coming first, in turn of each kind. Everyone has others, and the same ones every time. */

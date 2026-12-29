@@ -107,7 +107,7 @@ function Events() {
     first ? first.day : "",
     last ? dayKey(addDays(fromKey(last.day), 1)) : "",
   );
-  const own = sessions.filter(({ kind }) => kind === "own").map((s) => ({ ...s, going: true }));
+  const own = sessions.filter(({ kind }) => kind === "own");
   const shown = found.filter((session) => !overlapOf(session, own)).slice(0, SHOWN);
   if (loading || shown.length === 0) return null;
   return (

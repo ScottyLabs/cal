@@ -1,0 +1,150 @@
+"use client";
+
+import { createContext, type ReactNode, useContext, useMemo, useState } from "react";
+import { propose, type Source } from "~/app/data/store";
+import { useData, useKeys } from "~/app/data/useData";
+import {
+  checkGoogleAuthStatus,
+  fetchGoogleEvents,
+  listGoogleCalendars,
+  unauthorizeGoogle,
+} from "~/app/utils/api/googleCalendar";
+import { ownSession } from "~/app/utils/calendarUtils";
+import { inBrowser } from "~/app/utils/kept";
+import { keyOf, type Session } from "~/app/utils/session";
+import type { AuthStatus, CalendarFields, GCalEvent } from "~/app/utils/types";
+import { useAuth } from "./AuthContext";
+
+type GoogleContextType = {
+  connection: "loading" | "none" | "expired" | "connected" | "failed";
+  isConnected: boolean;
+  /** The events of all calendars that are shown are there. */
+  isKnown: boolean;
+  /** Something could not be had, so there can be events that nobody sees here. */
+  hasFailed: boolean;
+  /** Of the person's own calendars, never of the CMUCal one. */
+  gcalEvents: Session[];
+  /** The person's own calendars first, the primary one on top. */
+  calendars: CalendarFields[];
+  /** Those whose events are shown. */
+  shownIds: string[];
+  toggle: (id: string) => void;
+  retry: () => void;
+  disconnect: () => Promise<void>;
+};
+
+const GoogleContext = createContext<GoogleContextType | null>(null);
+
+const GOOGLE = "google/";
+const STATUS = `${GOOGLE}status`;
+const EVENTS = `${GOOGLE}events/`;
+const MINUTE = 60_000;
+/** The person changes it in Google, and the answer takes a while. */
+const AS_GOOGLE = { fresh: 2 * MINUTE, every: 10 * MINUTE, isPlain: true };
+
+const EVENTS_OF: Source = {
+  ...AS_GOOGLE,
+  runs: (keys) => [keys],
+  load: async (keys) => {
+    const ids = keys.map((key) => key.slice(EVENTS.length));
+    const { events, failed } = await fetchGoogleEvents(ids);
+    return ids.map((id) =>
+      failed.includes(id) ? undefined : events.filter(({ calendarId }) => calendarId === id),
+    );
+  },
+};
+
+const rank = ({ primary, accessRole }: CalendarFields) =>
+  primary ? 0 : accessRole === "owner" ? 1 : 2;
+const loadCalendars = async () => (await listGoogleCalendars()).sort((a, b) => rank(a) - rank(b));
+
+/** Those that the person chose, or else the primary one. In another Google account there are none of those chosen before. */
+function shownOf(calendars: CalendarFields[], chosen: string[] | null) {
+  const known = chosen?.filter((id) => calendars.some((calendar) => calendar.id === id));
+  if (known && (known.length > 0 || chosen!.length === 0)) return known;
+  return calendars.filter(({ primary }) => primary).map(({ id }) => id);
+}
+
+/** The person's Google Calendar, on every page. */
+export function GoogleProvider({ children }: { children: ReactNode }) {
+  const { isSignedIn, user } = useAuth();
+  const slot = `googleCalendars:${user?.sub ?? ""}`;
+  const [chosen, setChosen] = useState(
+    () => JSON.parse(inBrowser.get(slot) ?? "null") as string[] | null,
+  );
+  const {
+    data: status,
+    error: noStatus,
+    retry: askStatus,
+  } = useData(isSignedIn ? STATUS : "", checkGoogleAuthStatus, AS_GOOGLE);
+  const isConnected = !!status?.authorized;
+  const {
+    data: calendars,
+    error: noCalendars,
+    retry: askCalendars,
+  } = useData(isConnected ? `${GOOGLE}calendars` : "", loadCalendars, AS_GOOGLE);
+  const shownIds = useMemo(
+    () => (isConnected && calendars ? shownOf(calendars, chosen) : []),
+    [isConnected, calendars, chosen],
+  );
+  const {
+    data,
+    problem,
+    version,
+    retry: askEvents,
+  } = useKeys<GCalEvent[]>(
+    shownIds.map((id) => EVENTS + id),
+    EVENTS_OF,
+  );
+  const gcalEvents = useMemo(() => {
+    const sessions = data.flatMap((events) => events ?? []).map(ownSession);
+    // The same meeting can be in two calendars.
+    return [...new Map(sessions.map((session) => [keyOf(session), session])).values()];
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- the version says when the data is another
+  }, [version]);
+
+  let connection: GoogleContextType["connection"] = "connected";
+  if (!isConnected) connection = status?.expired ? "expired" : "none";
+  if (isSignedIn && !status) connection = "loading";
+  if (noStatus || noCalendars) connection = "failed";
+
+  const choose = (ids: string[]) => {
+    inBrowser.set(slot, JSON.stringify(ids));
+    setChosen(ids);
+  };
+
+  return (
+    <GoogleContext.Provider
+      value={{
+        connection,
+        isConnected,
+        hasFailed: !!(noStatus || noCalendars || problem),
+        isKnown: isConnected && !!calendars && data.every((events) => events !== undefined),
+        gcalEvents,
+        calendars: calendars ?? [],
+        shownIds,
+        toggle: (id) =>
+          choose(shownIds.includes(id) ? shownIds.filter((x) => x !== id) : [...shownIds, id]),
+        retry: () => {
+          if (noStatus) askStatus();
+          if (noCalendars) askCalendars();
+          if (problem) askEvents();
+        },
+        disconnect: async () => {
+          const off = () => ({ authorized: false, expired: false });
+          await propose<AuthStatus>(STATUS, off, unauthorizeGoogle, [GOOGLE]);
+          inBrowser.remove(slot);
+          setChosen(null);
+        },
+      }}
+    >
+      {children}
+    </GoogleContext.Provider>
+  );
+}
+
+export function useGoogle() {
+  const context = useContext(GoogleContext);
+  if (!context) throw new Error("useGoogle must be used within a GoogleProvider");
+  return context;
+}

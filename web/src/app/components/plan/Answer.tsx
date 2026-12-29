@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useAuth } from "~/context/AuthContext";
-import { useGcalEvents } from "~/context/GCalEventsContext";
+import { useGoogle } from "~/context/GoogleContext";
 import { useSchedule } from "~/context/ScheduleContext";
 import { ApiError } from "../../utils/api/api";
 import { deleteAnswer, type Plan, saveAnswer } from "../../utils/api/plans";
@@ -19,19 +19,21 @@ const MIDNIGHT = 24 * 60;
 /** The half hours of these events in the days and hours that are asked about. */
 function timesOf(sessions: Session[], plan: Plan) {
   const minutes = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
-  return sessions.filter(hasHours).flatMap(({ start, end }) => {
-    const [from, to] = [clockOf(start, plan.timezone), clockOf(end, plan.timezone)];
-    return daysOf(plan).flatMap((day): { day: string; span: Span }[] => {
-      if (day < from.date || day > to.date) return [];
-      const first = day === from.date ? minutes(from.time) : 0;
-      const last = day === to.date ? minutes(to.time) : MIDNIGHT;
-      const span: Span = [
-        Math.max(plan.day_start, Math.floor(first / HALF) * HALF),
-        Math.min(plan.day_end, Math.ceil(last / HALF) * HALF),
-      ];
-      return span[0] < span[1] ? [{ day, span }] : [];
+  return sessions
+    .filter((one) => one.going && hasHours(one))
+    .flatMap(({ start, end }) => {
+      const [from, to] = [clockOf(start, plan.timezone), clockOf(end, plan.timezone)];
+      return daysOf(plan).flatMap((day): { day: string; span: Span }[] => {
+        if (day < from.date || day > to.date) return [];
+        const first = day === from.date ? minutes(from.time) : 0;
+        const last = day === to.date ? minutes(to.time) : MIDNIGHT;
+        const span: Span = [
+          Math.max(plan.day_start, Math.floor(first / HALF) * HALF),
+          Math.min(plan.day_end, Math.ceil(last / HALF) * HALF),
+        ];
+        return span[0] < span[1] ? [{ day, span }] : [];
+      });
     });
-  });
 }
 
 type Props = {
@@ -45,7 +47,7 @@ type Props = {
 /** Someone says when they are free: their classes are filled in, and they mark what else is in the way. */
 export default function Answer({ token, plan, onDone, reload }: Props) {
   const { dbUser } = useAuth();
-  const { gcalEvents } = useGcalEvents();
+  const { gcalEvents } = useGoogle();
   const { courses } = useSchedule();
   const { step, go: setUp } = useSetup();
   const isSettingUp = !!step;

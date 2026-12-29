@@ -8,15 +8,20 @@ import { memory } from "../app/hooks/useRemembered";
 import { fetchAcademicDates } from "../app/utils/api/academicDates";
 import { fetchWalks } from "../app/utils/api/places";
 import { fetchSessions, saveGoing } from "../app/utils/api/calendar";
+import {
+  checkGoogleAuthStatus,
+  fetchGoogleEvents,
+  listGoogleCalendars,
+} from "../app/utils/api/googleCalendar";
 import { getSchedule } from "../app/utils/api/schedules";
 import { dayKey } from "../app/utils/days";
 import type { Session } from "../app/utils/session";
 import { useCalendar, useOpenHost } from "../context/CalendarContext";
-import { useGcalEvents } from "../context/GCalEventsContext";
 import Providers from "../app/components/frame/Providers";
 
 vi.mock("../app/utils/api/calendar");
 vi.mock("../app/utils/api/schedules");
+vi.mock("../app/utils/api/googleCalendar");
 
 const PITTSBURGH = "Pittsburgh, Pennsylvania";
 const COURSE = "15-122 Principles of Imperative Computation";
@@ -141,6 +146,7 @@ beforeEach(() => {
   });
   answer(...SESSIONS);
   vi.mocked(fetchAcademicDates).mockResolvedValue([]);
+  vi.mocked(checkGoogleAuthStatus).mockResolvedValue({ authorized: false, expired: false });
   // Fetched once for all tests.
   vi.mocked(fetchWalks).mockResolvedValue({ DH: { TEP: 900 } });
   vi.mocked(saveGoing).mockResolvedValue({} as never);
@@ -302,22 +308,28 @@ it("has the days of an event without hours above them, and its own Google events
       end: at(0, 5).toISOString(),
     }),
   );
-  function Google() {
-    const { setGcalEvents } = useGcalEvents();
-    const dentist = session(-1, at(15), { kind: "own", host_id: 0, title: "Dentist", going: true });
-    return <button onClick={() => setGcalEvents([dentist])}>Google</button>;
-  }
-  window.innerWidth = 1440;
-  render(
-    <Providers>
-      <Page />
-      <Google />
-    </Providers>,
-  );
+  const own = (id: string, hour: number, busy: boolean) => ({
+    id,
+    title: id,
+    start: at(hour).toISOString(),
+    end: at(hour + 1).toISOString(),
+    busy,
+    calendarId: "me",
+  });
+  vi.mocked(checkGoogleAuthStatus).mockResolvedValue({ authorized: true, expired: false });
+  vi.mocked(listGoogleCalendars).mockResolvedValue([{ id: "me", primary: true } as never]);
+  vi.mocked(fetchGoogleEvents).mockResolvedValue({
+    events: [own("Dentist", 15, true), own("Maybe a run", 18, false)],
+    failed: [],
+  });
+  show();
   expect(await week().findAllByRole("link", { name: /^Carnival/ })).toHaveLength(2);
-  fireEvent.click(screen.getByRole("button", { name: "Google" }));
-  fireEvent.click(await block(/^Dentist, Tue, Feb 2, 3 - 4 PM$/));
-  expect(window.location.search).toBe("?open=own-1");
+  const dentist = await block(/^Dentist, Tue, Feb 2, 3 - 4 PM$/);
+  // Only what they are busy with takes their time.
+  expect(await block(/^Maybe a run/)).toHaveClass("is-open");
+  expect(await block(/^Free 4 - 11 PM/)).toBeInTheDocument();
+  fireEvent.click(dentist);
+  expect(window.location.search).toMatch(/^\?open=own-\d+$/);
 });
 
 it("goes from an empty week to the first day of classes", async () => {

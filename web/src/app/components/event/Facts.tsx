@@ -1,6 +1,6 @@
 import { useCalendar } from "~/context/CalendarContext";
 import { useSchedule } from "~/context/ScheduleContext";
-import { useKnowsWhenFree } from "../../hooks/useKnowsWhenFree";
+import { useWhenFree } from "../../hooks/useWhenFree";
 import { campusNow } from "../../utils/clock";
 import type { EventPage } from "../../utils/types";
 import { hasPage } from "../../utils/event";
@@ -56,13 +56,13 @@ export default function Facts(props: Props) {
   const isWeekly = session.repeats === "weekly";
   const isOver = endOf(session) < campusNow();
   const place = whereOf(session);
-  const knowsWhenFree = useKnowsWhenFree();
+  const whenFree = useWhenFree();
   const { loading: isStarting } = useSchedule();
-  const fit = isOver || !sessions ? undefined : fitOf(session, sessions, knowsWhenFree);
+  const fit = isOver || !sessions ? undefined : fitOf(session, sessions, whenFree === "known");
   // Its line is there from the beginning, so that the buttons below do not move.
   const isFitLoading =
-    isWeekLoading &&
-    (isStarting || knowsWhenFree) &&
+    !fit &&
+    (whenFree === "loading" || (isWeekLoading && (isStarting || whenFree === "known"))) &&
     !isOver &&
     !saidYes(session) &&
     hasHours(session);

@@ -302,14 +302,14 @@ export interface CalendarFields {
 }
 
 export interface GCalEvent {
-  id?: string;
+  id: string;
   title?: string;
   start: string;
   end: string;
   location?: string;
-  description?: string;
-  source_url?: string;
   allDay?: boolean;
+  /** Off for one that Google shows as free. */
+  busy: boolean;
   calendarId: string;
 }
 

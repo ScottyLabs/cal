@@ -35,7 +35,7 @@ function on(sessions: Session[], day: string) {
 /** What the person goes to on a day. Two things at the same time are one stop. */
 export function stopsOn(sessions: Session[], day: string): Stop[] {
   const stops: Stop[] = [];
-  const going = on(sessions, day).filter(({ session }) => session.going || session.kind === "own");
+  const going = on(sessions, day).filter(({ session }) => session.going);
   for (const { stop } of going) {
     const last = stops.at(-1);
     if (last && stop.start < last.end) {

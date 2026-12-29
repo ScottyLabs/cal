@@ -8,3 +8,12 @@ export function groupBy<T>(items: T[], key: (item: T) => string): T[][] {
   }
   return [...groups.values()];
 }
+
+/** Always the same number for a text, and another one for each. */
+export function hash(text: string) {
+  let value = 2166136261;
+  for (const letter of text) value = Math.imul(value ^ letter.codePointAt(0)!, 16777619);
+  // Texts that only differ at their end are far apart too.
+  value = Math.imul(value ^ (value >>> 15), 2246822507);
+  return (value ^ (value >>> 13)) >>> 0;
+}

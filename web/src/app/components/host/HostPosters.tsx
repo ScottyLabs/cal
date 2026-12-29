@@ -2,7 +2,7 @@ import { type ReactNode, useState } from "react";
 import { useAuth } from "~/context/AuthContext";
 import { useSessions } from "~/context/CalendarContext";
 import { useDraft } from "~/context/DraftContext";
-import { useKnowsWhenFree } from "../../hooks/useKnowsWhenFree";
+import { useKnowsWhenFree } from "../../hooks/useWhenFree";
 import { addDays, dayKey } from "../../utils/days";
 import { rhythmOf } from "../../utils/meetings";
 import { whereText } from "../../utils/places";

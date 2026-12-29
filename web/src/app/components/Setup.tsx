@@ -3,7 +3,7 @@
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { useAuth } from "~/context/AuthContext";
 import { useCalendar, useOpenHost } from "~/context/CalendarContext";
-import { useGcalEvents } from "~/context/GCalEventsContext";
+import { useGoogle } from "~/context/GoogleContext";
 import { useSchedule } from "~/context/ScheduleContext";
 import { suggestClubs } from "../clubs/search";
 import { useClubs } from "../hooks/useClubs";
@@ -172,7 +172,7 @@ function Questions({ step }: { step: Question }) {
   useBackInSetup(stay);
   const { courses, term } = useSchedule();
   const { day } = useCalendar();
-  const { isGoogleConnected } = useGcalEvents();
+  const { isConnected } = useGoogle();
   const show = useShowClasses();
   const heading = useRef<HTMLHeadingElement>(null);
   const seen = useRef(new Set<number>());
@@ -257,7 +257,7 @@ function Questions({ step }: { step: Question }) {
     term: addCourses,
     add: addCourses,
     clubs: <ClubsStep />,
-    google: isGoogleConnected ? (
+    google: isConnected ? (
       <p>Google Calendar is connected.</p>
     ) : (
       <>
@@ -288,14 +288,14 @@ function Questions({ step }: { step: Question }) {
       {step === "google" ? (
         <>
           <Button
-            variant={isGoogleConnected ? "primary" : "outline"}
+            variant={isConnected ? "primary" : "outline"}
             size="lg"
             className="flex-1"
             onClick={finish}
           >
-            {isGoogleConnected ? "Done" : "Not now"}
+            {isConnected ? "Done" : "Not now"}
           </Button>
-          {!isGoogleConnected && (
+          {!isConnected && (
             <Button variant="primary" size="lg" className="flex-1" onClick={connectGoogle}>
               Connect
             </Button>

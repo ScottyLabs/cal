@@ -33,7 +33,7 @@ import type { Answers } from "~/app/utils/types";
 import { useNewDay } from "~/app/hooks/useNow";
 import { useOpen } from "~/app/hooks/useOpen";
 import { useAuth } from "./AuthContext";
-import { useGcalEvents } from "./GCalEventsContext";
+import { useGoogle } from "./GoogleContext";
 import { SCHEDULE, useSchedule } from "./ScheduleContext";
 import { useToast } from "./ToastContext";
 
@@ -133,7 +133,7 @@ const ANSWERS = ["updates", "event/", "guests/", "host/", "plan/"];
 export function CalendarProvider({ children }: { children: ReactNode }) {
   const schedule = useSchedule();
   const { courses, clubs, followed, currentScheduleId, chosenId, loading } = schedule;
-  const { isGoogleConnected, gcalEvents } = useGcalEvents();
+  const { isConnected, gcalEvents } = useGoogle();
   const { isSignedIn, signIn } = useAuth();
   const toast = useToast();
   const { open, show } = useOpen();
@@ -188,7 +188,7 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
   });
 
   useEffect(() => {
-    if (!isGoogleConnected || !hasSchedule) return;
+    if (!isConnected || !hasSchedule) return;
     let isCurrent = true;
     const syncNow = async () => {
       try {
@@ -204,7 +204,7 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
       isCurrent = false;
       clearTimeout(timer);
     };
-  }, [isGoogleConnected, hasSchedule, currentScheduleId, courses, clubs, changes, toast]);
+  }, [isConnected, hasSchedule, currentScheduleId, courses, clubs, changes, toast]);
 
   const go = async (...steps: Step[]) => {
     if (!isSignedIn) return signIn();
@@ -292,7 +292,7 @@ const NONE: Session[] = [];
 export function useWeeks(sundays: string[], { isPublic = false } = {}) {
   const { isSignedIn } = useAuth();
   const { weeks } = useCalendar();
-  const { gcalEvents } = useGcalEvents();
+  const { gcalEvents } = useGoogle();
   const { failed: hasNoSchedule, reloadSchedule } = useSchedule();
   const isLoaded = isSignedIn || isPublic;
   const keys = isLoaded ? sundays.map((sunday) => weeks.prefix + sunday) : [];

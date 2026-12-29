@@ -12,7 +12,7 @@ import ListSection from "@components/list/ListSection";
 import { buttonClass } from "@components/ui/Button";
 import { Empty } from "@components/ui/States";
 import { useHasPanel, useIsMobile } from "../hooks/useIsMobile";
-import { useKnowsWhenFree } from "../hooks/useKnowsWhenFree";
+import { useWhenFree } from "../hooks/useWhenFree";
 import { useOpen } from "../hooks/useOpen";
 
 import { useRemembered } from "../hooks/useRemembered";
@@ -39,7 +39,7 @@ export default function EventsPage() {
   const [term, setTerm] = useRemembered("events.term", "");
   const [filter, setFilter] = useRemembered<Filter>("events.filter", ALL);
   const { courses, clubs, loading, failed } = useSchedule();
-  const knowsWhenFree = useKnowsWhenFree();
+  const whenFree = useWhenFree();
   const { isSignedIn } = useAuth();
   // Typing stays fast while the list follows.
   const shown = { term: useDeferredValue(term), filter: useDeferredValue(filter) };
@@ -56,7 +56,7 @@ export default function EventsPage() {
   const hasPanel = useHasPanel();
   const isNarrow = useIsMobile(ROOM);
   const isBeside = isMap ? !isNarrow : hasPanel;
-  const isAsked = whose === "fits" && !loading && !failed && !knowsWhenFree;
+  const isAsked = whose === "fits" && !loading && !failed && whenFree === "nothing";
   const hasDay = isSignedIn && !isAsked;
   // Without a day of theirs to show, the list gets the room. What is open takes its place, or lies over it.
   const hasAside = isBeside && (isMap || hasDay) && !(hasPanel && (open || step));

@@ -5,7 +5,7 @@ import { statusOf } from "../utils/api/api";
 export type Problem = "missing" | "failed";
 
 export type Source = {
-  /** The answers for these keys, in their order. */
+  /** The answers for these keys, in their order. Undefined for one that could not be had. */
   load: (keys: string[]) => Promise<unknown[]>;
   /** Which of these keys are asked for in one request. Each by itself when left out. */
   runs?: (keys: string[]) => string[][];
@@ -112,12 +112,14 @@ async function askTogether({ load, isPlain }: Source, keys: string[]) {
     mine.forEach((entry, i) => {
       // Something changed since it was asked, or it is not on the screen any more.
       if (entry.request !== request || entries.get(keys[i]!) !== entry) return;
+      const answer = answers?.[i];
+      if (answer === undefined) problem ??= "failed";
       entry.request = undefined;
-      entry.isOld = !answers;
+      entry.isOld = answer === undefined;
       entry.at = Date.now();
-      entry.failingSince = answers ? undefined : (entry.failingSince ?? entry.at);
-      if (answers && !(isPlain && isSame(entry.said, answers[i]))) {
-        entry.said = answers[i];
+      entry.failingSince = entry.isOld ? (entry.failingSince ?? entry.at) : undefined;
+      if (!entry.isOld && !(isPlain && isSame(entry.said, answer))) {
+        entry.said = answer;
         draw(keys[i]!, entry);
       }
       // Without a connection, what is there stays.

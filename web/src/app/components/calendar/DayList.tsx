@@ -2,7 +2,7 @@ import { Fragment, useEffect } from "react";
 import { useCalendar } from "~/context/CalendarContext";
 import { useSchedule } from "~/context/ScheduleContext";
 import "~/styles/calendar.css";
-import { useKnowsWhenFree } from "../../hooks/useKnowsWhenFree";
+import { useKnowsWhenFree } from "../../hooks/useWhenFree";
 import { useNow } from "../../hooks/useNow";
 import { useWalks } from "../../hooks/useWalks";
 import { CAMPUS_TIME } from "../../utils/clock";
