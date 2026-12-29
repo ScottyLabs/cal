@@ -190,7 +190,7 @@ export default function GuestList({
           <p className="mt-3 text-muted">Names are shown for a year after an event.</p>
         )}
         {guests.length > 0 && (
-          <div className="mt-3.5 flex flex-wrap items-center gap-x-4">
+          <div className="mt-3.5 flex flex-wrap items-center gap-x-4 gap-y-2">
             {now < addDays(overAt(session), WRITTEN_TO) && (
               <MessageGuests
                 session={session}

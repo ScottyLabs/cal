@@ -161,26 +161,30 @@ function EarlierDates({ dates }: { dates: EventPage["past_dates"] }) {
   if (dates.length === 0) return null;
   return (
     <>
-      <button
-        type="button"
-        aria-expanded={isOpen}
-        className={`${quietLink} mt-2.5 first:mt-0`}
-        onClick={() => setIsOpen(!isOpen)}
-      >
-        Earlier dates
-      </button>
+      <div className="mt-2.5 first:mt-0">
+        <button
+          type="button"
+          aria-expanded={isOpen}
+          className={quietLink}
+          onClick={() => setIsOpen(!isOpen)}
+        >
+          Earlier dates
+        </button>
+      </div>
       {isOpen && (
-        <Rows>
-          {dates.map(({ event_id: id, key, day, start, ...count }) => (
-            <Row
-              key={start}
-              isFlush
-              title={formatDay(onCampus(start))}
-              to={{ kind: "event", id, day, key }}
-              end={<Came {...count} />}
-            />
-          ))}
-        </Rows>
+        <div className="mt-2.5">
+          <Rows>
+            {dates.map(({ event_id: id, key, day, start, ...count }) => (
+              <Row
+                key={start}
+                isFlush
+                title={formatDay(onCampus(start))}
+                to={{ kind: "event", id, day, key }}
+                end={<Came {...count} />}
+              />
+            ))}
+          </Rows>
+        </div>
       )}
     </>
   );
