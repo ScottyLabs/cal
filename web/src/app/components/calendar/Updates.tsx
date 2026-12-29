@@ -138,6 +138,24 @@ function Said({ change, update: { host, date } }: { change: Change; update: Upda
       );
     case "message":
       return <span className="block">From {change.by}</span>;
+    case "feedback":
+      return (
+        <>
+          {change.unsafe > 0 && (
+            <span className="block">
+              <Strong>
+                {change.unsafe} report{change.unsafe > 1 && "s"} of something inappropriate or
+                unsafe
+              </Strong>
+            </span>
+          )}
+          {change.other > 0 && (
+            <span className="block">
+              {change.other} {change.unsafe > 0 && "more "}waiting
+            </span>
+          )}
+        </>
+      );
     case "problem":
       return <span className="block">Someone reported a problem</span>;
   }
@@ -170,6 +188,7 @@ function Answer({ change, update: { date, title } }: { change: Change; update: U
 /** The event on its date, or what the request is about. */
 function leadsTo({ date, host, changes }: Update) {
   if (date) return { kind: "event", id: date.event_id, day: date.day, key: date.key } as const;
+  if (changes.some(({ kind }) => kind === "feedback")) return "/manager";
   if (!host) return undefined;
   const isTheirs = changes.some(
     (change) => change.kind === "claim" || (change.kind === "decided" && change.approved),
@@ -256,6 +275,10 @@ function isOnScreen(row: Element) {
 const isAsked = ({ changes }: Update) =>
   changes.some(({ kind }) => kind === "host" || kind === "claim");
 
+const isUrgent = (update: Update) =>
+  isAsked(update) ||
+  update.changes.some((change) => change.kind === "feedback" && change.unsafe > 0);
+
 const NONE: Update[] = [];
 /** More would push the day out of sight. */
 const MOST = 3;
@@ -265,7 +288,7 @@ export default function Updates() {
   const { updates = NONE, see } = useUpdates();
   const [isAll, setIsAll] = useState(false);
   const shown = useMemo(() => {
-    const inOrder = [...updates.filter(isAsked), ...updates.filter((update) => !isAsked(update))];
+    const inOrder = [...updates.filter(isUrgent), ...updates.filter((update) => !isUrgent(update))];
     return isAll ? inOrder : inOrder.slice(0, MOST);
   }, [updates, isAll]);
   const list = useRef<HTMLUListElement>(null);

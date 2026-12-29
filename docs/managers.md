@@ -37,7 +37,7 @@ Under **People** in **Manage**, add others by their Andrew ID. Someone who **can
 
 ## Fix something
 
-When someone reports a problem with one of your events, you'll see what they wrote under **Updates**, without their name.
+When someone reports a problem with one of your events, you'll see what they wrote under **Updates**, without their name. A report that an event is inappropriate or unsafe goes only to the CMU Cal team.
 
 - **An event is canceled:** open it, select **...** and then **Cancel event**. For a weekly event, choose only that date, or that date and all later ones. Anyone going will be notified and see your message.
 - **One date is different:** open that date and select **Edit**. When you save, choose whether to change only that date or all later ones too.

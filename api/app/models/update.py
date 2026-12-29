@@ -3,12 +3,13 @@
 from datetime import datetime, timezone
 from typing import Any, NamedTuple
 
-from sqlalchemy import and_, func, or_, select
+from sqlalchemy import and_, exists, func, or_, select
 from sqlalchemy.orm import Session, aliased, joinedload
 
 from app.models.claim import managed_org_ids
 from app.models.event_page import host_to_dict
 from app.models.going import day_of
+from app.models.hosts import is_asked
 from app.models.models import (
     Admin,
     Cancellation,
@@ -16,6 +17,7 @@ from app.models.models import (
     Event,
     EventHost,
     EventOccurrence,
+    Feedback,
     Organization,
     Update,
     User,
@@ -164,6 +166,50 @@ def load_open_claims(db: Session, reader: User) -> list[News]:
     )
     asks = Update(kind="claim", facts={})
     return [News(asks, None, None, *row, reader) for row in rows]
+
+
+class Waiting(NamedTuple):
+    """How much of the list of site admins nobody has dealt with."""
+
+    requests: int
+    unsafe: int
+    other: int
+
+
+def count_waiting(db: Session, reader: User) -> Waiting:
+    def count(model, *which):
+        return select(func.count()).select_from(model).where(*which).scalar_subquery()
+
+    is_on = exists().where(
+        EventOccurrence.event_id == EventHost.event_id,
+        EventOccurrence.over_at > datetime.now(timezone.utc),
+    )
+    # A person answers on the page of the event.
+    invites = count(
+        EventHost, is_asked(reader, True), is_on, EventHost.org_id.isnot(None)
+    )
+    is_open = Feedback.done_at.is_(None)
+    return Waiting(
+        *db.execute(
+            select(
+                count(Claim, Claim.status == "pending") + invites,
+                count(Feedback, is_open, Feedback.is_unsafe),
+                count(Feedback, is_open, ~Feedback.is_unsafe),
+            )
+        ).one()
+    )
+
+
+def feedback_to_dict(waiting: Waiting) -> dict[str, Any]:
+    """One update for all of it, which leads to the list."""
+    counts = {"unsafe": waiting.unsafe, "other": waiting.other}
+    return {
+        "ids": [],
+        "title": "Feedback",
+        "host": None,
+        "date": None,
+        "changes": [{"kind": "feedback", **counts}],
+    }
 
 
 def _change_to_dict(news: News) -> dict[str, Any]:

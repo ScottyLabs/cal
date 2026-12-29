@@ -1,9 +1,9 @@
 """Who holds an event: the host it belongs to, and a second one that has agreed. Everything that shows or finds events by their host asks here. Who may change them is in utils/auth.py."""
 
-from sqlalchemy import and_, or_, select, union_all
+from sqlalchemy import and_, exists, or_, select, union_all
 from sqlalchemy.orm import aliased
 
-from app.models.models import Event, EventHost, Organization
+from app.models.models import Admin, Event, EventHost, Organization, User
 
 # In a query that went through with_second().
 Second = aliased(Organization, name="second")
@@ -62,6 +62,20 @@ def other_host(event: Event, org_id: int) -> dict | None:
         ),
         None,
     )
+
+
+def is_asked(user: User, is_site_admin: bool):
+    """Whether this person can agree that the second host of an event holds it, in a query with an EventHost."""
+    runs = exists().where(
+        Admin.org_id == EventHost.org_id,
+        Admin.user_id == user.id,
+        Admin.category_id.is_(None),
+    )
+    can_answer = [runs, EventHost.andrew_id == (user.andrew_id or "")]
+    if is_site_admin:
+        nobody = ~exists().where(Admin.org_id == EventHost.org_id)
+        can_answer.append(and_(EventHost.org_id.isnot(None), nobody))
+    return and_(~EventHost.agreed, or_(*can_answer))
 
 
 def host_names(event: Event) -> str:

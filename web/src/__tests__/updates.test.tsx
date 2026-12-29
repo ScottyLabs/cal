@@ -167,3 +167,26 @@ it("is answered right there", async () => {
   await waitFor(() => expect(screen.queryByText("Updates")).not.toBeInTheDocument());
   expect(post).toHaveBeenLastCalledWith("/claims/8", { approve: true });
 });
+
+it.each([
+  {
+    unsafe: 1,
+    other: 2,
+    says: /1 report of something inappropriate or unsafe\s*2 more waiting/,
+    at: 0,
+  },
+  { unsafe: 0, other: 2, says: /2 waiting/, at: 1 },
+])(
+  "leads site admins to $unsafe unsafe and $other other reports",
+  async ({ says, at, ...counts }) => {
+    const feedback = { ids: [], title: "Feedback", host: null, date: null };
+    answer(moved, { ...feedback, changes: [{ kind: "feedback", ...counts }] });
+    show();
+    const row = (await rows())[at]!;
+    expect(row).toHaveTextContent(says);
+    expect(within(row).getByRole("link", { name: /^Feedback/ })).toHaveAttribute(
+      "href",
+      "/manager",
+    );
+  },
+);
