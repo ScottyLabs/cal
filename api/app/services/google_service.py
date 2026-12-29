@@ -2,6 +2,7 @@
 import hashlib
 import json
 import logging
+import os
 from collections import defaultdict
 from dataclasses import dataclass
 from datetime import datetime, time, timedelta, timezone
@@ -42,13 +43,9 @@ from app.utils.date import ensure_aware_datetime
 
 log = logging.getLogger(__name__)
 
-SCOPES = [
-    "https://www.googleapis.com/auth/calendar.events",
-    "https://www.googleapis.com/auth/userinfo.email",
-    "https://www.googleapis.com/auth/calendar",
-    "openid",
-    "https://www.googleapis.com/auth/calendar.readonly",
-]
+SCOPES = ["https://www.googleapis.com/auth/calendar"]
+# Google can also name what someone allowed before. has_all_scopes() looks whether anything is missing.
+os.environ["OAUTHLIB_RELAX_TOKEN_SCOPE"] = "1"
 
 
 # Google's answers for something the user already deleted
@@ -85,6 +82,11 @@ def create_google_flow(config, code_verifier=None):
     )
     flow.redirect_uri = config["GOOGLE_REDIRECT_URI"]
     return flow
+
+
+def has_all_scopes(credentials) -> bool:
+    """Whether the person allowed all of it. Google lets them untick a part."""
+    return set(SCOPES) <= set(credentials.granted_scopes or SCOPES)
 
 
 def fetch_user_credentials():

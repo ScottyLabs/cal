@@ -17,6 +17,7 @@ from app.services.google_service import (
     fetch_events_for_calendars,
     fetch_user_credentials,
     google_connection_expired,
+    has_all_scopes,
     list_user_calendars,
     revoke_user_google_credentials,
     sync_google_calendar,
@@ -103,8 +104,9 @@ def oauth2callback():
     try:
         flow.fetch_token(code=code)
     except Exception:
-        # Includes a user who unticked some of the calendar permissions.
         log.exception("Google token exchange failed")
+        return redirect(redirect_url)
+    if not has_all_scopes(flow.credentials):
         return redirect(redirect_url)
     session["credentials"] = credentials_to_dict(flow.credentials)
     session.pop("google_expired", None)
