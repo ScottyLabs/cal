@@ -110,7 +110,7 @@ export default function EventsPage() {
         action={<HostEventButton />}
         filters={<EventFilters filter={filter} onChange={setFilter} />}
         view={isMap ? "events/map" : ["events", whose, what, shown.term.trim()].join("/")}
-        hasTimes
+        hasTimes={!isMap}
         isFull={isMap}
       >
         {isMap

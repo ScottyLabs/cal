@@ -4,8 +4,8 @@ const daysOf = (date: Date) => date.getTime() / 86_400_000 - 10_957.5;
 
 const PITTSBURGH = { latitude: 40.4433, longitude: -79.9436 };
 
-/** How high the sun is over Pittsburgh, in degrees. Below 0 it has set. */
-export function sunHeight(date: Date, { latitude, longitude } = PITTSBURGH) {
+/** Where the sun is over Pittsburgh, in degrees: how high, which is below 0 once it has set, and where along the horizon, from 0 in the north to 90 in the east. */
+export function sunOver(date: Date, { latitude, longitude } = PITTSBURGH) {
   const days = daysOf(date);
   const anomaly = (357.529 + 0.98560028 * days) * RAD;
   const along =
@@ -14,12 +14,11 @@ export function sunHeight(date: Date, { latitude, longitude } = PITTSBURGH) {
   const declination = Math.asin(Math.sin(tilt) * Math.sin(along));
   const ascension = Math.atan2(Math.cos(tilt) * Math.sin(along), Math.cos(along));
   const turned = (280.46062 + 360.98564737 * days + longitude) * RAD - ascension;
-  return (
-    Math.asin(
-      Math.sin(latitude * RAD) * Math.sin(declination) +
-        Math.cos(latitude * RAD) * Math.cos(declination) * Math.cos(turned),
-    ) / RAD
-  );
+  const [sin, cos] = [Math.sin(latitude * RAD), Math.cos(latitude * RAD)];
+  const north = Math.sin(declination) * cos - Math.cos(declination) * sin * Math.cos(turned);
+  const east = -Math.cos(declination) * Math.sin(turned);
+  const up = Math.sin(declination) * sin + Math.cos(declination) * cos * Math.cos(turned);
+  return { height: Math.asin(up) / RAD, side: (Math.atan2(east, north) / RAD + 360) % 360 };
 }
 
 const MONTH = 29.530588853;

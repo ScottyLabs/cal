@@ -1,7 +1,7 @@
 import type { CSSProperties, ReactNode } from "react";
 import { formatStart } from "../../utils/calendarUtils";
 import { instantOf } from "../../utils/clock";
-import { moonPath, moonPhase, sunHeight } from "../../utils/sky";
+import { moonPath, moonPhase, sunOver } from "../../utils/sky";
 import Building from "../skyline/Building";
 import type { Stop } from "./stops";
 
@@ -24,7 +24,7 @@ const DAYS: Inks[] = [
   ["#ef3a47", "#f3ead2", "#f3ead2", "#fdb515", "#043673"],
 ];
 
-const sunAt = (time: Date) => sunHeight(new Date(instantOf(time)));
+const sunAt = (time: Date) => sunOver(new Date(instantOf(time))).height;
 
 /** By how high the sun is, and whether it still rises. */
 function skyOf(now: Date): keyof typeof INKS | "day" {

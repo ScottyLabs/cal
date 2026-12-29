@@ -1,7 +1,13 @@
 import { useMemo } from "react";
+import dynamic from "next/dynamic";
+import { BUILDINGS } from "../../utils/buildings";
 import { MAP, MAP_BOX } from "../../utils/campusMap";
 import { textOn } from "../../utils/orgColors";
-import { boxOf, CAMPUS, codeSpot, largeSpot, viewAround } from "./drawing";
+import { boxOf, CAMPUS, codeSpot, largeSpot, shadowsAt, viewAround } from "./drawing";
+import "~/styles/campus.css";
+
+/** As large as the rest of the map, which is there first. */
+const Ground = dynamic(() => import("./Ground"), { ssr: false });
 
 /** For `lit`: the color of text, which is light in dark mode. */
 export const INK = "currentColor";
@@ -25,6 +31,8 @@ type Props = {
   codeSize?: [number, number];
   /** The lit building that matters right now. The others fade. */
   chosen?: string;
+  /** On our clock: draws the shadows of that time. */
+  at?: Date;
   className?: string;
 };
 
@@ -36,6 +44,7 @@ export default function CampusMap({
   withCodes,
   codeSize,
   chosen,
+  at,
   className = "",
 }: Props) {
   const isLarge = !!codeSize;
@@ -53,6 +62,8 @@ export default function CampusMap({
       fontSize,
       codes: withCodes
         ? Object.keys(MAP)
+            // Some are only a part of the drawing, without a name.
+            .filter((code) => code in BUILDINGS)
             .map((code) => ({
               code,
               ...(isLarge ? largeSpot(code, small, large) : codeSpot(code, fontSize)),
@@ -61,6 +72,8 @@ export default function CampusMap({
         : [],
     };
   }, [around, width, height, withCodes, isLarge, small, large]);
+  const time = at?.getTime();
+  const shadows = useMemo(() => (time ? shadowsAt(new Date(time)) : ""), [time]);
   const isFaded = (code: string) => !!chosen && code !== chosen && !!lit?.[code];
 
   const placed = codes.map(({ code, largest, ...spot }) => {
@@ -87,15 +100,18 @@ export default function CampusMap({
       aria-hidden
       viewBox={viewBox}
       preserveAspectRatio={around ? "xMidYMid slice" : undefined}
-      className={`text-ink ${className}`}
+      className={`campus text-ink ${around ? "campus-around" : "overflow-visible"} ${className}`}
       style={around ? { aspectRatio: `${width} / ${height}`, minHeight: height } : undefined}
     >
+      <Ground />
+      {shadows && <path d={shadows} fill="var(--shade)" className="pointer-events-none" />}
       {Object.entries(MAP).map(([code, shape]) => (
         <path
           key={code}
           d={shape}
           data-building={code}
-          className={`fill-fill-strong ${isFaded(code) ? "opacity-25" : ""}`}
+          fill="var(--walls)"
+          className={isFaded(code) ? "opacity-25" : undefined}
           style={lit?.[code] ? { fill: lit[code] } : undefined}
         />
       ))}

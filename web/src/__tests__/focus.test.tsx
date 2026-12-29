@@ -6,7 +6,7 @@ import { campusOn, stopsOn, tonightOf } from "../app/components/focus/stops";
 import Providers from "../app/components/frame/Providers";
 import FocusPage from "../app/focus/page";
 import { fetchSessions } from "../app/utils/api/calendar";
-import { moonPath, moonPhase, sunHeight } from "../app/utils/sky";
+import { moonPath, moonPhase, sunOver } from "../app/utils/sky";
 import { getSchedule } from "../app/utils/api/schedules";
 import { session, WITH_CLASSES } from "./hosts";
 
@@ -31,11 +31,15 @@ const games = session(2, `${DAY}T19:00`, {
 describe("the sky", () => {
   it("has the sun where it is over Pittsburgh", () => {
     // At noon on the clock of the sun, on the shortest and the longest day.
-    expect(sunHeight(new Date("2026-12-21T17:18:00Z"))).toBeCloseTo(26.1, 0);
-    expect(sunHeight(new Date("2027-06-21T17:22:00Z"))).toBeCloseTo(73, 0);
+    expect(sunOver(new Date("2026-12-21T17:18:00Z")).height).toBeCloseTo(26.1, 0);
+    const { height, side } = sunOver(new Date("2027-06-21T17:22:00Z"));
+    expect([Math.round(height), Math.round(side / 10) * 10]).toEqual([73, 180]);
+    // It rises in the southeast in January, and is in the southwest in the afternoon.
+    expect(sunOver(at("08:00")).side).toBeCloseTo(120, -1);
+    expect(sunOver(at("16:00")).side).toBeCloseTo(230, -1);
     // It sets at 5:15 PM that day.
-    expect(sunHeight(at("16:55"))).toBeGreaterThan(0);
-    expect(sunHeight(at("17:35"))).toBeLessThan(0);
+    expect(sunOver(at("16:55")).height).toBeGreaterThan(0);
+    expect(sunOver(at("17:35")).height).toBeLessThan(0);
   });
 
   it("has the moon as it is that night", () => {

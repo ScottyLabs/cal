@@ -8,8 +8,9 @@ import { Arrows } from "@components/calendar/CalendarBar";
 import { RowsLoading } from "@components/calendar/DayPanel";
 import { useSwipe } from "@components/calendar/useSwipe";
 import CampusMap, { INK } from "@components/place/CampusMap";
-import { CAMPUS } from "@components/place/drawing";
+import { CAMPUS, isNight } from "@components/place/drawing";
 import Button from "@components/ui/Button";
+import CampusTime from "@components/ui/CampusTime";
 import { LoadError } from "@components/ui/States";
 import { useNewDay, useNow } from "../hooks/useNow";
 import { useOpen } from "../hooks/useOpen";
@@ -40,7 +41,7 @@ import PlaceList from "./PlaceList";
 /** In pixels: how large the code of a building is, and of one that is lit at most. */
 const CODE = [11, 27] as const;
 const MAP =
-  "absolute inset-0 h-full w-full [&_path[style]]:cursor-pointer [&_path]:transition-[fill,opacity] [&_path]:duration-150 [&_text]:pointer-events-none";
+  "absolute inset-0 h-full w-full [&_path[style]]:cursor-pointer [&_path]:transition-[fill,stroke,opacity] [&_path]:duration-150 [&_text]:pointer-events-none";
 /** Browsers allow only so many changes of the address in a row. */
 const SETTLED = 300;
 
@@ -114,12 +115,13 @@ export default function MapView({ term, filter, isBeside, aside, nothing }: Prop
     [chosen, events, now],
   );
 
-  const { first, buildings, inks } = useMemo(() => {
+  const { first, buildings, inks, darkInks } = useMemo(() => {
     // The hours and the inks are those of the whole day, so a search or a filter does not change them.
     const all = placedOn(listed(sessions, { term: "", filter: ALL, followed }), day);
     const codes = ranked(all);
-    const colors = INKS[resolvedTheme === "dark" ? "dark" : "light"];
-    return { first: firstOf(all), buildings: codes, inks: inksOf(codes, colors) };
+    const darkInks = inksOf(codes, INKS.dark);
+    const inks = resolvedTheme === "dark" ? darkInks : inksOf(codes, INKS.light);
+    return { first: firstOf(all), buildings: codes, inks, darkInks };
   }, [sessions, followed, day, resolvedTheme]);
   const placed = useMemo(() => placedOn(events, day), [events, day]);
   const bars = useMemo(() => barsOf(placed, first), [placed, first]);
@@ -127,11 +129,16 @@ export default function MapView({ term, filter, isBeside, aside, nothing }: Prop
 
   const minutes = within(wanted, first);
   const moment = { day, minutes };
-  const time = formatStart(timeOn(fromKey(day), minutes));
+  const at = timeOn(fromKey(day), minutes);
+  const time = formatStart(at);
+  const isDark = isNight(at);
+  const paper = `transition-colors duration-300 ${isDark ? "campus-night" : ""}`;
   const isNow = placed.filter(isOn(minutes));
   const shown = only ? isNow.filter(({ building }) => building === only) : isNow;
   const lit = Object.fromEntries(
-    isNow.flatMap(({ building }) => (building ? [[building, inks.get(building) ?? INK]] : [])),
+    isNow.flatMap(({ building }) =>
+      building ? [[building, (isDark ? darkInks : inks).get(building) ?? INK]] : [],
+    ),
   );
   // What is open stands out as long as it is on.
   const keys = new Set([
@@ -186,10 +193,10 @@ export default function MapView({ term, filter, isBeside, aside, nothing }: Prop
   return (
     <>
       <div
-        className={`relative flex flex-shrink-0 touch-pan-y flex-col pt-[60px] max-md:pt-[66px] ${isBeside ? "min-h-[440px] flex-1" : ""}`}
+        className={`relative flex flex-shrink-0 touch-pan-y flex-col overflow-hidden pt-[60px] max-md:pt-[66px] ${paper} ${isBeside ? "min-h-[440px] flex-1" : ""}`}
         {...swipe}
       >
-        <p className="pointer-events-none absolute left-[22px] top-[18px] max-md:left-[18px] max-md:top-3.5">
+        <p className="pointer-events-none absolute z-[1] left-[22px] top-[18px] max-md:left-[18px] max-md:top-3.5">
           <span className="num block text-[clamp(60px,6.1vw,88px)] leading-[0.8] tracking-tighter compressed">
             {clock!.includes(":") ? clock : `${clock}:00`}
             <span className="ml-1.5 text-28 tracking-tight"> {half}</span>
@@ -197,8 +204,9 @@ export default function MapView({ term, filter, isBeside, aside, nothing }: Prop
           <span className="mt-3 block text-15 text-muted max-md:mt-2">
             {formatLongDay(fromKey(day))}
           </span>
+          <CampusTime className="mt-0.5 block" />
         </p>
-        <div className="absolute right-3 top-3.5 flex items-center max-md:right-2 max-md:top-2">
+        <div className="absolute right-3 top-3.5 z-[1] flex items-center max-md:right-2 max-md:top-2">
           {chosen && (
             <Button variant="quiet" size="sm" onClick={() => setChosen(undefined)}>
               Now
@@ -231,13 +239,22 @@ export default function MapView({ term, filter, isBeside, aside, nothing }: Prop
             withCodes
             codeSize={[CODE[0] * scale, CODE[1] * scale]}
             chosen={outstanding}
+            at={at}
             className={MAP}
           />
         </div>
+        <a
+          href="https://www.openstreetmap.org/copyright"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="absolute bottom-1 right-[22px] z-[1] text-11 text-faint hover:text-ink max-md:right-[18px]"
+        >
+          &copy; OpenStreetMap
+        </a>
       </div>
       <div
         // Below the map the list is on the same page, and the bars stay in reach under it.
-        className={`flex-shrink-0 px-[22px] pb-3 max-md:px-[18px] max-md:pb-1.5 ${isBeside ? "pt-1" : "sticky bottom-0 z-[5] order-last border-t border-line bg-surface pt-2"}`}
+        className={`flex-shrink-0 px-[22px] pb-3 max-md:px-[18px] max-md:pb-1.5 ${isBeside ? `pt-1 ${paper}` : "sticky bottom-0 z-[5] order-last border-t border-line bg-surface pt-2"}`}
       >
         <DayBars
           moment={moment}

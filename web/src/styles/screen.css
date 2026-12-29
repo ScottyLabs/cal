@@ -13,6 +13,7 @@
 }
 
 .screen-campus {
+  border-right: 1px solid var(--rule);
   @apply relative overflow-hidden;
 }
 
@@ -20,9 +21,26 @@
   @apply absolute inset-0 h-full w-full;
 }
 
-.screen-map path {
-  fill: #292b31;
+/* Before and after .dark, it is on black. */
+.screen .screen-map {
+  --lawn: #171c1a;
+  --field: #1a211d;
+  --path: #111215;
+  --road: #1d1e23;
+  --walls: #2d2f36;
+  --shade: #08090a;
+}
+
+.screen-map [data-building] {
   transition: fill 0.5s;
+}
+
+.screen-credit {
+  right: 1vw;
+  bottom: 0.7vw;
+  font-size: 0.75vw;
+  color: var(--second);
+  @apply absolute;
 }
 
 .screen-clock {
@@ -46,7 +64,7 @@
 }
 
 .screen-list {
-  padding: 2.4vw 3vw 2vw 1vw;
+  padding: 2.4vw 3vw 2vw 2vw;
   @apply flex min-h-0 flex-col;
 }
 
@@ -144,6 +162,13 @@
 
   .screen-campus {
     height: 100vw;
+    border: 0;
+    border-bottom: 1px solid var(--rule);
+  }
+
+  .screen-credit {
+    right: 5vw;
+    font-size: 2.4vw;
   }
 
   .screen-clock {
