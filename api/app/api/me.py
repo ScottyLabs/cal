@@ -10,6 +10,7 @@ from sqlalchemy import any_, literal, or_, select
 from app.api.request import body
 from app.models.event_page import find_date
 from app.models.models import Admin, Category, Event, Feedback, Organization, User
+from app.models.organization import own_host_name
 from app.models.user import name_of
 from app.services.account import delete_account
 from app.services.email import is_on
@@ -37,8 +38,10 @@ PAGE = re.compile(r"/(?![/\\\s]).*|event \d+, .+, \d{4}-\d\d-\d\d", re.DOTALL)
 
 @me_bp.get("/me")
 def get_me():
-    """`has_email`: whether any email is sent at all."""
+    """`has_email`: whether any email is sent at all. `host_id`: the host of what they hold under their own name, once there is something."""
     user = me()
+    own = select(Event.org_id).join(Organization, Organization.id == Event.org_id)
+    is_own = Organization.unique_name == own_host_name(user.id)
     return jsonify(
         {
             "id": user.id,
@@ -48,6 +51,7 @@ def get_me():
             "calendar_id": user.calendar_id,
             "is_site_admin": is_site_admin(),
             "has_email": is_on(),
+            "host_id": g.db.scalar(own.where(is_own).limit(1)),
         }
     )
 

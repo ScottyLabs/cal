@@ -35,6 +35,8 @@ export interface DbUser {
   is_site_admin: boolean;
   /** Whether any email is sent at all. */
   has_email: boolean;
+  /** Where their own events are, once they have hosted one. */
+  host_id?: number | null;
 }
 
 interface AuthContextValue {

@@ -863,3 +863,14 @@ def test_a_course_has_what_others_hold_for_it(db, client, hosted, api, bearer, w
     assert review in mine
     # One host has only a few of them.
     assert [kind for _, kind in mine].count("person") == 3
+
+
+def test_someone_who_hosted_finds_their_own_events(api, hosted, world):
+    def own():
+        return api("GET", "/me", BOB).json["host_id"]
+
+    hosted(org_id=world["org1"])
+    assert own() is None
+    event_id = hosted(title="Dinner")
+    page = api("GET", f"/organizations/{own()}/summary", BOB).json
+    assert [series["event_id"] for series in page["upcoming"]] == [event_id]

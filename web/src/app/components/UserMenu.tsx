@@ -6,7 +6,7 @@ import { useAuth } from "~/context/AuthContext";
 import { useUpdates } from "~/context/UpdatesContext";
 import { useNextTheme } from "../hooks/useNextTheme";
 import { shortName } from "../utils/api/organizations";
-import { FIND_PATH, managePath } from "../utils/open";
+import { FIND_PATH, managePath, pathOf } from "../utils/open";
 import type { Org } from "../utils/types";
 import HostMark from "./host/HostMark";
 import Icon from "./ui/Icon";
@@ -57,6 +57,7 @@ export default function UserMenu(props: Props) {
   const { semesters, currentId, choose, subscribe } = schedules;
   const { waiting } = useUpdates();
   const isAdmin = !!dbUser?.is_site_admin;
+  const ownHost = dbUser?.host_id;
 
   if (!user) return null;
   return (
@@ -92,8 +93,11 @@ export default function UserMenu(props: Props) {
             </MenuItem>
             <MenuItem onClick={subscribe}>Add to another calendar</MenuItem>
           </MenuGroup>
-          {(managed.length > 0 || isAdmin) && (
+          {(managed.length > 0 || isAdmin || ownHost) && (
             <MenuGroup title="You manage">
+              {ownHost && (
+                <MenuItem href={pathOf({ kind: "club", id: ownHost })!}>Your events</MenuItem>
+              )}
               {managed.map((host) => (
                 <MenuItem key={host.id} href={managePath(host)}>
                   <HostMark {...host} size={20} />
