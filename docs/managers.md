@@ -10,6 +10,8 @@ Your club is probably on [cmucal.com](https://cmucal.com) already, with its even
 
 **Manage** opens beside your page. There you can link calendars, add people, and change the description and logo. The page itself shows how many people are going to each event.
 
+Your page says "Managed by the club", but the people who ran it have graduated? Select **Are you an officer?** beside it and send the same request. They get it first, and if nobody answers in two weeks, we do.
+
 Can't find your club? Open **Clubs** and select **Add a club** beside the search.
 
 ## Add your events

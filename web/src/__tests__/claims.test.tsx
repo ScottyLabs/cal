@@ -71,7 +71,18 @@ describe("who runs a host", () => {
     expect(auth.signIn).toHaveBeenCalledWith("/?manage");
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     rerender(show({ managed: true }));
-    expect(container).toHaveTextContent(/^Managed by the club$/);
+    expect(container).toHaveTextContent(/^Managed by the clubAre you an officer\?$/);
+  });
+
+  it("lets a new president ask when those who run it are gone", async () => {
+    render(show({ managed: true }));
+    fireEvent.click(button("Are you an officer?"));
+    const dialog = await screen.findByRole("dialog", { name: "Request to manage Origami Club" });
+    expect(dialog).toHaveTextContent("If nobody answers in two weeks, the CMU Cal team will.");
+    type("Your role", "president");
+    fireEvent.click(button("Send request"));
+    await waitFor(() => expect(button("Request pending")).toBeInTheDocument());
+    expect(post).toHaveBeenCalledWith("/claims", { org_id: 4, note: "president" });
   });
 
   it("waits for approval, now and on the next visit", async () => {

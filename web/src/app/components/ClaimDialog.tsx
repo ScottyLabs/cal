@@ -12,7 +12,7 @@ import { textLink } from "./ui/links";
 
 type Props = {
   /** Who to run. Without it, the dialog adds a club. */
-  host?: { org_id: number; name: string; kind: HostKind };
+  host?: { org_id: number; name: string; kind: HostKind; managed?: boolean };
   /** What the club to add may be called. */
   suggestion?: string;
   /** Gets the name of the host. */
@@ -85,6 +85,8 @@ export default function ClaimDialog({ host, suggestion = "", onSent, onClose }: 
         )}
       </Field>
       <p className="text-muted">
+        {host?.managed &&
+          "The people who manage it now will get your request. If nobody answers in two weeks, the CMU Cal team will. "}
         {host
           ? "Once your request is approved, you can add events and other people."
           : "We'll review the club before listing it. Once approved, you can add events."}

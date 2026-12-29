@@ -1,6 +1,6 @@
 """What changed for people, as it is now. An Update only has what someone knew before, so what was taken back, answered or is over says nothing any more."""
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Any, NamedTuple
 
 from sqlalchemy import and_, exists, func, or_, select
@@ -27,6 +27,9 @@ from app.utils.auth import ORG_ROLES
 
 # These stay until someone answers.
 ASKS = ("host", "claim")
+
+# To answer a request, until site admins hear of it too.
+ADMINS_HAVE = timedelta(days=14)
 
 
 class News(NamedTuple):
@@ -152,7 +155,7 @@ def load_news(db: Session, *which) -> list[News]:
 
 
 def load_open_claims(db: Session, reader: User) -> list[News]:
-    """The requests that only a site admin can answer: to add a club, or to run a host without an admin of its own. We only know who is a site admin while they are here, so there are no Updates for them."""
+    """The requests that a site admin has to answer: to add a club, to run a host without an admin of its own, or one whose admins left it open for so long that they may be gone. We only know who is a site admin while they are here, so there are no Updates for them."""
     with_admin = managed_org_ids().where(Admin.role == "admin")
     rows = db.execute(
         select(Organization, Claim, User)
@@ -161,7 +164,11 @@ def load_open_claims(db: Session, reader: User) -> list[News]:
         .outerjoin(Organization, Organization.id == Claim.org_id)
         .where(
             Claim.status == "pending",
-            or_(Claim.org_id.is_(None), Claim.org_id.not_in(with_admin)),
+            or_(
+                Claim.org_id.is_(None),
+                Claim.org_id.not_in(with_admin),
+                Claim.created_at < datetime.now(timezone.utc) - ADMINS_HAVE,
+            ),
         )
     )
     asks = Update(kind="claim", facts={})

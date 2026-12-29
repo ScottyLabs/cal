@@ -8,7 +8,7 @@ import pytest
 from sqlalchemy import update
 
 from app.api.updates import is_news
-from app.models.models import Admin, Email, Event, Update, User
+from app.models.models import Admin, Claim, Email, Event, Update, User
 from app.services.email import send_due
 from app.services.event_emails import mail_updates
 from app.services.updates import HOLD
@@ -244,6 +244,16 @@ def test_site_admins_answer_when_nobody_else_can(db, api, world, look, kinds):
     api("POST", f"/claims/{asked[0]}", SITE_ADMIN, approve=True)
     assert kinds(SITE_ADMIN) == [["claim"]]
     assert look(CAROL)["updates"] == []
+
+
+def test_site_admins_hear_of_a_request_that_the_admins_leave_open(
+    db, api, world, look, kinds
+):
+    api("POST", "/claims", ALICE, org_id=world["org1"], note="president")
+    assert (kinds(BOB), kinds(SITE_ADMIN)) == ([["claim"]], [])
+    db.query(Claim).update({"created_at": Claim.created_at - timedelta(days=15)})
+    db.commit()
+    assert kinds(BOB) == kinds(SITE_ADMIN) == [["claim"]]
 
 
 @pytest.mark.parametrize("path", ["", "/calendars/{cs1}"])
