@@ -4,6 +4,7 @@ import re
 from datetime import datetime, timedelta, timezone
 
 from flask import Blueprint, abort, g, jsonify
+from sqlalchemy import exists, select
 
 from app.api.events import find_shown
 from app.api.guests import find_guests
@@ -19,7 +20,7 @@ from app.models.check_in import (
 )
 from app.models.event_page import find_date
 from app.models.going import day_of, who_goes
-from app.models.models import EventOccurrence, User
+from app.models.models import Admin, CheckIn, EventOccurrence, User
 from app.models.user import get_user_by_email, short_name_of
 from app.utils.auth import ANDREW_DOMAIN, current_user, me, public
 from app.utils.date import parse_day
@@ -98,6 +99,17 @@ def _find_guest(db, event_id: int, user_id: int) -> EventOccurrence:
     return shown
 
 
+def _is_from_a_typo(db, user: User, since: datetime) -> bool:
+    """Whether this check-in made them, and nobody signed in with that Andrew ID or gave it anything since."""
+    is_older = since - user.created_at > timedelta(minutes=1)
+    if user.oidc_sub or is_older:
+        return False
+    return not any(
+        db.scalar(select(exists().where(table.user_id == user.id)))
+        for table in (Admin, CheckIn)
+    )
+
+
 @door_bp.put("/events/<int:event_id>/guests/<int:user_id>/here")
 def put_here(event_id: int, user_id: int):
     """Checks in a guest by hand on `day`, also one on the waitlist."""
@@ -109,7 +121,7 @@ def put_here(event_id: int, user_id: int):
 
 @door_bp.post("/events/<int:event_id>/guests/here")
 def add_here(event_id: int):
-    """Checks in someone who did not sign up and has no phone that works, by their "andrew_id", on `day`. They are on the guest list then, and have no spot."""
+    """Checks in someone who did not sign up and has no phone that works, by their "andrew_id", on `day`. They are on the guest list then, and have no spot. The answer says who that is, because anyone can mistype: `has_account` is false for one that nobody signed in with, and delete_here() takes it back."""
     db = g.db
     andrew_id = body().get("andrew_id")
     if not isinstance(andrew_id, str) or not re.fullmatch(ANDREW_ID, andrew_id):
@@ -125,12 +137,20 @@ def add_here(event_id: int):
         db.flush()
     check_in(db, shown, user.id, by_id=me().id)
     db.commit()
-    return "", 204
+    # Short, because it is said on the screen at the door.
+    who = {"name": short_name_of(user), "has_account": user.oidc_sub is not None}
+    return jsonify({"id": user.id, **who}), 201
 
 
 @door_bp.delete("/events/<int:event_id>/guests/<int:user_id>/here")
 def delete_here(event_id: int, user_id: int):
+    """Someone who was only made by a typo at the door is gone with it."""
     db = g.db
-    take_back(db, _find_guest(db, event_id, user_id), user_id)
+    shown = _find_guest(db, event_id, user_id)
+    since = load_here(db, shown).get(user_id)
+    take_back(db, shown, user_id)
+    user = db.get_one(User, user_id)
+    if since and _is_from_a_typo(db, user, since):
+        db.delete(user)
     db.commit()
     return "", 204

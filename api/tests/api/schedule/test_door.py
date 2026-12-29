@@ -231,15 +231,44 @@ def test_a_host_lets_in_someone_without_a_phone_who_did_not_sign_up(
         path = f"/events/{event_id}/guests/here?day={day}"
         return api("POST", path, user, andrew_id=andrew_id).status_code
 
-    assert let_in("student2") == 204
+    assert let_in("student2") == 201
     # Also one who never signed in here.
-    assert let_in("student9") == let_in("student9") == 204
+    assert let_in("student9") == let_in("student9") == 201
     assert here(event_id) == [2, 9]
     counts = door(event_id).json
     assert (counts["here"], counts["signed_up"]) == (2, 3)
     assert page(event_id, TODAY)["taken"] == 1
     assert let_in("student3", user=A) == 403
     assert let_in("Dee Osei") == 400
+
+
+def test_a_typo_at_the_door_leaves_nobody_behind(event, sign_up, api, door, db, world):
+    event_id = event(org_id=world["org1"])
+    sign_up(event_id, A)
+    emails = {email for (email,) in db.query(User.email)}
+
+    def let_in(andrew_id):
+        path = f"/events/{event_id}/guests/here?day={TODAY}"
+        return api("POST", path, BOB, andrew_id=andrew_id).json
+
+    def undo(who):
+        path = f"/events/{event_id}/guests/{who['id']}/here?day={TODAY}"
+        assert api("DELETE", path, BOB).status_code == 204
+
+    nobody, officer, known = (let_in(id_) for id_ in ("jdoee", "newone", "student1"))
+    assert (nobody["name"], nobody["has_account"]) == ("jdoee", False)
+    assert known["has_account"]
+    people = f"/organizations/{world['org1']}/people"
+    api("POST", people, BOB, emails=["newone@andrew.cmu.edu"])
+    # One from long before the door is nobody's typo.
+    old = User(email="old@andrew.cmu.edu", created_at=START - WEEK)
+    db.add(old)
+    db.commit()
+    for who in (nobody, officer, known, let_in("old")):
+        undo(who)
+    assert door(event_id).json["here"] == 0
+    left = {email for (email,) in db.query(User.email)} - emails
+    assert left == {"newone@andrew.cmu.edu", "old@andrew.cmu.edu"}
 
 
 def test_nobody_is_there_on_another_day(event, sign_up, api, door):

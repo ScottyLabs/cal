@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useToast } from "~/context/ToastContext";
 import { changed } from "../../data/store";
 import { AT_TIMES, useData } from "../../data/useData";
 import { ApiError } from "../../utils/api/api";
@@ -15,6 +16,9 @@ const ROW =
 /** Guests can read this screen, so there are no names before so many letters, and never many. */
 const [LETTERS, SHOWN] = [2, 5];
 
+/** Anyone can read the screen. */
+const firstOf = (name: string) => name.split(" ")[0]!;
+
 type Props = { session: Session; onClose: () => void };
 
 /** At the door, for who cannot scan the code: a guest by name, or anyone by Andrew ID. It closes once they are checked in, and the screen greets them. */
@@ -24,6 +28,7 @@ export default function FindGuest({ session: { event_id: id, day }, onClose }: P
     () => fetchGuests(id, day),
     AT_TIMES,
   );
+  const toast = useToast();
   const [term, setTerm] = useState("");
   const [problem, setProblem] = useState<string>();
   const [isBusy, setIsBusy] = useState(false);
@@ -39,10 +44,22 @@ export default function FindGuest({ session: { event_id: id, day }, onClose }: P
     /^[a-z][a-z0-9]{2,7}$/.test(andrewId) &&
     !found.some(({ email }) => email.split("@")[0] === andrewId);
 
-  const save = async (checkIn: () => Promise<unknown>) => {
+  /** `checkIn` gives who that was. The wrong one is taken back with one tap. */
+  const save = async (checkIn: () => Promise<{ id: number; said: string }>) => {
     setIsBusy(true);
     try {
-      await checkIn();
+      const { id: guestId, said } = await checkIn();
+      const undo = async () => {
+        try {
+          await saveHere(id, day, guestId, false);
+          toast({ message: "Check-in undone" });
+        } catch (error) {
+          console.error("Failed to take back a check-in", error);
+          toast({ message: "Couldn't undo it. Tap the time beside their name on the guest list." });
+        }
+        void changed("door/", "guests/");
+      };
+      toast({ message: said, action: { label: "Undo", onClick: () => void undo() } });
       void changed("door/", "guests/");
       onClose();
     } catch (error) {
@@ -72,7 +89,12 @@ export default function FindGuest({ session: { event_id: id, day }, onClose }: P
             type="button"
             className={ROW}
             disabled={isBusy || !!here}
-            onClick={() => void save(() => saveHere(id, day, guestId, true))}
+            onClick={() =>
+              void save(async () => {
+                await saveHere(id, day, guestId, true);
+                return { id: guestId, said: `Checked in ${firstOf(name)}` };
+              })
+            }
           >
             <span className="min-w-0 flex-1 truncate font-semibold">{name}</span>
             <span className="flex-shrink-0 text-muted">
@@ -89,7 +111,15 @@ export default function FindGuest({ session: { event_id: id, day }, onClose }: P
             type="button"
             className={ROW}
             disabled={isBusy}
-            onClick={() => void save(() => letIn(id, day, andrewId))}
+            onClick={() =>
+              void save(async () => {
+                const who = await letIn(id, day, andrewId);
+                const hint = who.has_account
+                  ? ""
+                  : ". They're new to CMU Cal, so check the spelling.";
+                return { id: who.id, said: `Checked in ${who.name}${hint}` };
+              })
+            }
           >
             <span className="min-w-0 flex-1 truncate font-semibold">Check in {andrewId}</span>
             <span className="flex-shrink-0 text-muted">Didn't sign up</span>

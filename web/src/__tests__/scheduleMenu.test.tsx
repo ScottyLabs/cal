@@ -12,7 +12,7 @@ const get = vi.spyOn(api, "get");
 const post = vi.spyOn(api, "post");
 const del = vi.spyOn(api, "delete");
 
-let semesters: { id: number; name: string }[];
+let semesters: { id: number; name: string; is_shared?: boolean }[];
 /** The courses of a schedule, by its id. */
 let taken: Record<number, unknown[]>;
 
@@ -122,6 +122,13 @@ it("leads back from a semester that does not load", async () => {
   fireEvent.click(await screen.findByRole("button", { name: /^Account, Test User$/ }));
   fireEvent.click(await screen.findByRole("menuitem", { name: "Spring 2027" }));
   expect(await trigger("Spring 2027")).toBeInTheDocument();
+});
+
+it("says in the menu that there is a link for other calendars", async () => {
+  semesters[0]!.is_shared = true;
+  renderMenu();
+  fireEvent.click(await trigger("Spring 2027"));
+  expect(await screen.findByRole("menuitem", { name: "Add to another calendar On" })).toBeVisible();
 });
 
 it("puts the schedule in another calendar app, until the link is turned off", async () => {

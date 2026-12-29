@@ -1400,6 +1400,7 @@ describe("at the door", () => {
       isHosted([guest(1), guest(2, { name: "Dee Osei", email: "dosei@andrew.cmu.edu" })]);
       vi.mocked(fetchDoor).mockResolvedValue({ key: door, here: 0, signed_up: 2, names: [] });
       openDoor();
+      vi.mocked(letIn).mockResolvedValue({ id: 9, name: "jdoe", has_account: false });
       const look = async (term: string) => {
         fireEvent.click(await screen.findByRole("button", { name: "Find a guest" }));
         const dialog = within(await screen.findByRole("dialog"));
@@ -1420,6 +1421,9 @@ describe("at the door", () => {
       dialog = await look("jdoe");
       fireEvent.click(await dialog.findByRole("button", { name: /^Check in jdoe/ }));
       await waitFor(() => expect(letIn).toHaveBeenCalledWith(5, "2027-02-06", "jdoe"));
+      expect(await screen.findByText(/^Checked in jdoe\. .* check the spelling/)).toBeVisible();
+      click("Undo");
+      await waitFor(() => expect(saveHere).toHaveBeenLastCalledWith(5, "2027-02-06", 9, false));
     });
 
     it("follows its date when that moves, and says when it is canceled", async () => {
