@@ -13,6 +13,7 @@ import { DAYS } from "../utils/days";
 import type { repeatProblem } from "../utils/draft";
 import Button from "./ui/Button";
 import Field, { inputClass } from "./ui/Field";
+import { quietLink } from "./ui/links";
 
 const UNITS: Record<Frequency, string> = {
   DAILY: "day",
@@ -21,15 +22,42 @@ const UNITS: Record<Frequency, string> = {
   YEARLY: "year",
 };
 
+type DaysOffProps = {
+  /** What its dates fall on, from daysOffIn(). */
+  off?: string;
+  repeat: Repeat;
+  onChange: (repeat: Repeat) => void;
+};
+
+export function DaysOff({ off, repeat, onChange }: DaysOffProps) {
+  if (!off) return null;
+  return (
+    <p className="flex items-start gap-3">
+      <span className="min-w-0 flex-1">
+        {repeat.skipsDaysOff ? "Skips" : "Includes"} {off}
+      </span>
+      <button
+        type="button"
+        className={`${quietLink} flex-shrink-0`}
+        onClick={() => onChange({ ...repeat, skipsDaysOff: !repeat.skipsDaysOff })}
+      >
+        {repeat.skipsDaysOff ? "Include" : "Skip"}
+      </button>
+    </p>
+  );
+}
+
 type Props = {
   repeat: Repeat;
   /** The first date, which "every week" and "every month" follow. */
   startDate: string;
+  /** While the day is still to be chosen, the last one that it can be. */
+  last?: string;
   onChange: (repeat: Repeat) => void;
   problem?: ReturnType<typeof repeatProblem>;
 };
 
-export default function RepeatFields({ repeat, startDate, onChange, problem }: Props) {
+export default function RepeatFields({ repeat, startDate, last, onChange, problem }: Props) {
   const { choice, custom } = repeat;
   const setCustom = (change: Partial<Pattern>) =>
     onChange({ ...repeat, custom: { ...custom, ...change } });
@@ -43,9 +71,9 @@ export default function RepeatFields({ repeat, startDate, onChange, problem }: P
       {...isWrong("end")}
       type="date"
       className={inputClass}
-      min={startDate}
+      min={last ?? startDate}
       max={lastPossibleDay()}
-      value={repeat.goesOn ? "" : untilOf(repeat, startDate)}
+      value={repeat.goesOn ? "" : untilOf(repeat, last ?? startDate)}
       onChange={(e) => onChange({ ...repeat, until: e.target.value, goesOn: false })}
     />
   );
@@ -66,7 +94,7 @@ export default function RepeatFields({ repeat, startDate, onChange, problem }: P
             <option value="none">Does not repeat</option>
             {(["weekly", "biweekly", "monthly"] as const).map((preset) => (
               <option key={preset} value={preset}>
-                {presetName(preset, startDate)}
+                {presetName(preset, last ? undefined : startDate)}
               </option>
             ))}
             <option value="custom">Custom</option>
@@ -106,7 +134,7 @@ export default function RepeatFields({ repeat, startDate, onChange, problem }: P
                 </option>
               ))}
             </select>
-            {custom.frequency === "MONTHLY" && (
+            {custom.frequency === "MONTHLY" && !last && (
               <select
                 aria-label="Day of the month"
                 className={inputClass}
@@ -122,7 +150,7 @@ export default function RepeatFields({ repeat, startDate, onChange, problem }: P
             )}
           </div>
 
-          {custom.frequency === "WEEKLY" && (
+          {custom.frequency === "WEEKLY" && !last && (
             <div role="group" aria-label="Days" className="flex gap-1.5">
               {DAYS.map((name, i) => {
                 const on = custom.days.includes(i);

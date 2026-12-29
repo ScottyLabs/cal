@@ -20,7 +20,7 @@ export function ownSession(event: GCalEvent): Session {
     host_id: 0,
     host: "",
     kind: "own",
-    repeats: null,
+    repeats: event.repeats ? "other" : null,
     // What is only there to know about does not take their time.
     going: event.busy,
     every: event.busy,

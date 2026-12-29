@@ -1,6 +1,6 @@
 import { PlanPoster } from "@components/preview/LinkPosters";
 import { fromKey } from "../../../../utils/days";
-import { daysOf, lengthOf, rangeOf } from "../../../../utils/plan";
+import { daysOf, howOf, rangeOf } from "../../../../utils/plan";
 import { noPicture, pictureOf, PRIVATE } from "~/server/linkPicture";
 import { loadPlan } from "~/server/event";
 
@@ -13,7 +13,7 @@ export async function GET(_: Request, { params }: Context) {
   return pictureOf(
     <PlanPoster
       title={plan.title}
-      about={`${lengthOf(plan.minutes)}, ${rangeOf(plan)}`}
+      about={`${howOf(plan, plan.timezone)}${plan.repeats ? "" : `, ${rangeOf(plan)}`}`}
       days={daysOf(plan).map((day) => fromKey(day).getDate())}
     />,
     { cache: PRIVATE },

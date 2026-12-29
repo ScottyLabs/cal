@@ -1,6 +1,8 @@
 import { expect, it } from "vitest";
 import {
   bestTimes,
+  dayName,
+  howOf,
   blocksOn,
   type Busy,
   isBusyIn,
@@ -9,6 +11,7 @@ import {
   wholeOf,
   type Person,
   type PlanWhen,
+  type Span,
   timeIn,
   whoIsMissing,
 } from "../app/utils/plan";
@@ -92,6 +95,29 @@ it("takes nobody for free at a time that they did not answer about", () => {
     [13, 1],
   ]);
   expect(said(bestTimes(all, when, BEFORE))).toEqual(["19 9 "]);
+});
+
+it("is every week on the day that suits the most, and says so once", () => {
+  const repeats = { frequency: "WEEKLY", count: null, until: "2027-05-01T03:59:59Z" } as const;
+  const weekly = { ...when, repeats: { ...repeats, interval: 1 } };
+  const long = { ...weekly, last_day: "2027-01-27" };
+  const asked = Object.fromEntries(
+    [TUE, WED, "2027-01-26", "2027-01-27"].map((day): [string, Span] => [day, [0, 24 * 60]]),
+  );
+  const all = people({}, {}).map((person) => ({ ...person, asked }));
+  expect(said(bestTimes(all, long, BEFORE))).toEqual(["19 9 ", "20 9 "]);
+  // Every other Tuesday is another one a week later.
+  const other = { ...long, repeats: { ...repeats, interval: 2 } };
+  expect(said(bestTimes(all, other, BEFORE))).toHaveLength(4);
+
+  expect([when, weekly, long].map((one) => dayName(TUE, one))).toEqual([
+    "Tue, Jan 19",
+    "Tuesdays",
+    "Tuesdays from Jan 19",
+  ]);
+  expect(howOf({ ...other, minutes: 75 }, "America/New_York")).toBe(
+    "1 hour 15 min, every two weeks until Apr 30",
+  );
 });
 
 it("keeps the event in the block that was pointed at, where it fits", () => {

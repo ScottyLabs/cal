@@ -90,8 +90,6 @@ def _repeats(plan: Plan, repeats) -> dict | None:
     last = datetime.combine(plan.last_day, time(), zone)
     check_repeats(repeats, last)
     count, until = repeats.get("count"), repeats.get("until")
-    if not count and not until:
-        abort(400, "repeats needs a count or until")
     if until and parse_time(until) < last:
         abort(400, "It would end before last_day")
     return {

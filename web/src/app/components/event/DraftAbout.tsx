@@ -32,6 +32,7 @@ export default function DraftAbout({ draft, error, line, onChange }: Props) {
       isSet={!!text}
       notes={
         !line.isOpen &&
+        !draft.find &&
         kinds.length > 0 && <p>{kinds.map((kind) => KIND_NAMES[kind]).join(", ")}</p>
       }
     >

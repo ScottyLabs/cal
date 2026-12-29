@@ -1,8 +1,9 @@
 import { useCalendar } from "~/context/CalendarContext";
 import { daysOffIn } from "../../utils/academicDates";
 import { type Draft, repeatProblem } from "../../utils/draft";
+import { seriesFrom } from "../../utils/plan";
 import { choose, datesOf, describeRepeat } from "../../utils/recurrence";
-import RepeatFields from "../RepeatFields";
+import RepeatFields, { DaysOff } from "../RepeatFields";
 import Fact from "../ui/Fact";
 import { quietLink } from "../ui/links";
 import DraftLine, { type LineState } from "./DraftLine";
@@ -18,7 +19,7 @@ type Props = {
 
 /** Whether it repeats. Every week is one click, and anything else is inside. */
 export default function DraftRepeat({ draft, first, error, line, onChange }: Props) {
-  const { repeat, when } = draft;
+  const { repeat, when, find } = draft;
   const { academicDates } = useCalendar();
   if (!repeat) {
     return (
@@ -27,22 +28,24 @@ export default function DraftRepeat({ draft, first, error, line, onChange }: Pro
       </Fact>
     );
   }
-  if (!when.startDate) return null;
+  const last = find?.last_day;
+  const startDate = when.startDate || last;
+  if (!startDate) return null;
   const isOn = repeat.choice !== "none";
-  const off = daysOffIn(datesOf(repeat, when.startDate), academicDates);
+  const series = find ? seriesFrom(repeat, find) : [datesOf(repeat, startDate)];
   return (
     <DraftLine
       {...line}
       icon="calendar"
       label="Repeats"
-      text={isOn ? describeRepeat(repeat, when.startDate) : "Does not repeat"}
+      text={isOn ? describeRepeat(repeat, last ?? startDate, !!find) : "Does not repeat"}
       isSet={isOn}
       end={
         !isOn && (
           <button
             type="button"
             className={`${quietLink} flex-shrink-0`}
-            onClick={() => onChange({ repeat: choose(repeat, "weekly", when.startDate) })}
+            onClick={() => onChange({ repeat: choose(repeat, "weekly", startDate) })}
           >
             Repeat weekly
           </button>
@@ -51,29 +54,15 @@ export default function DraftRepeat({ draft, first, error, line, onChange }: Pro
       notes={
         <>
           {!isOn && first.repeat?.choice !== "none" && <p>Later dates will be removed.</p>}
-          {off && (
-            <p className="flex items-start gap-3">
-              <span className="min-w-0 flex-1">
-                {repeat.skipsDaysOff ? "Skips" : "Includes"} {off}
-              </span>
-              <button
-                type="button"
-                className={`${quietLink} flex-shrink-0`}
-                onClick={() =>
-                  onChange({ repeat: { ...repeat, skipsDaysOff: !repeat.skipsDaysOff } })
-                }
-              >
-                {repeat.skipsDaysOff ? "Include" : "Skip"}
-              </button>
-            </p>
-          )}
+          <DaysOff off={daysOffIn(series, academicDates)} repeat={repeat} onChange={(next) => onChange({ repeat: next })} />
         </>
       }
     >
       <RepeatFields
         repeat={repeat}
-        startDate={when.startDate}
-        problem={error ? repeatProblem(repeat, when.startDate) : undefined}
+        startDate={startDate}
+        last={last}
+        problem={error ? repeatProblem(repeat, last ?? startDate, !!find) : undefined}
         onChange={(next) => onChange({ repeat: next })}
       />
     </DraftLine>

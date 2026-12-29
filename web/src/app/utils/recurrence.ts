@@ -21,6 +21,12 @@ export type RecurrenceRule = {
   skips_days_off?: boolean;
 };
 
+/** How a plan repeats, as the API stores it: the days come with the time. */
+export type OpenRule = Pick<
+  RecurrenceRule,
+  "frequency" | "interval" | "count" | "until" | "skips_days_off"
+>;
+
 /** The day of a month: its number, "the second Thursday" or "the last Thursday". */
 export type MonthDay = "date" | "nth" | "last";
 
@@ -45,6 +51,11 @@ export type Repeat = {
   skipsDaysOff?: boolean;
 };
 
+const PRESETS: Record<Preset, Pick<Pattern, "frequency" | "interval">> = {
+  weekly: { frequency: "WEEKLY", interval: 1 },
+  biweekly: { frequency: "WEEKLY", interval: 2 },
+  monthly: { frequency: "MONTHLY", interval: 1 },
+};
 const NUMBERS = ["first", "second", "third", "fourth"];
 const UNITS = { DAILY: "day", WEEKLY: "week", MONTHLY: "month", YEARLY: "year" };
 
@@ -81,8 +92,7 @@ export const noRepeat = (startDate: string): Repeat => ({
 function patternOf(repeat: Repeat, startDate: string): Pattern {
   if (repeat.choice === "custom") return repeat.custom;
   return {
-    frequency: repeat.choice === "monthly" ? "MONTHLY" : "WEEKLY",
-    interval: repeat.choice === "biweekly" ? 2 : 1,
+    ...PRESETS[repeat.choice === "none" ? "weekly" : repeat.choice],
     days: [day(startDate).day()],
     monthDay: "nth",
   };
@@ -116,17 +126,23 @@ export function monthDays(startDate: string): { value: MonthDay; name: string }[
   return values.map((value) => ({ value, name: `On ${monthDayName(startDate, value)}` }));
 }
 
-export function presetName(preset: Preset, startDate: string): string {
-  if (preset === "monthly") return `Every month on ${monthDayName(startDate, "nth")}`;
-  const every = preset === "weekly" ? "Every week" : "Every two weeks";
+/** "Every two weeks" */
+function howOften({ frequency, interval }: Pick<Pattern, "frequency" | "interval">): string {
+  const unit = UNITS[frequency];
+  return interval === 1 ? `Every ${unit}` : `Every ${interval === 2 ? "two" : interval} ${unit}s`;
+}
+
+/** Without a date, the day is still to be chosen. */
+export function presetName(preset: Preset, startDate?: string): string {
+  const every = howOften(PRESETS[preset]);
+  if (!startDate) return `${every} on the day you choose`;
+  if (preset === "monthly") return `${every} on ${monthDayName(startDate, "nth")}`;
   return `${every} on ${DAYS[day(startDate).day()]}`;
 }
 
 function describePattern(pattern: Pattern, startDate: string): string {
   const { frequency, interval, days, monthDay } = pattern;
-  const unit = UNITS[frequency];
-  const every =
-    interval === 1 ? `Every ${unit}` : `Every ${interval === 2 ? "two" : interval} ${unit}s`;
+  const every = howOften(pattern);
   switch (frequency) {
     case "DAILY":
       return every;
@@ -144,14 +160,16 @@ function describePattern(pattern: Pattern, startDate: string): string {
   }
 }
 
-/** "Every Thursday until May 7" */
-export function describeRepeat(repeat: Repeat, startDate: string): string {
-  const pattern = describePattern(patternOf(repeat, startDate), startDate);
+/** "Every Thursday until May 7", or "Every week until May 7" while the day is still to be chosen. */
+export function describeRepeat(repeat: Repeat, startDate: string, isOpen = false): string {
+  const own = patternOf(repeat, startDate);
+  const pattern = isOpen ? howOften(own) : describePattern(own, startDate);
   if (repeat.choice === "custom" && repeat.ends === "after") {
     return `${pattern}, ${repeat.count} times`;
   }
-  if (repeat.goesOn) return pattern;
-  return `${pattern} until ${day(untilOf(repeat, startDate)).format("MMM D")}`;
+  const until = untilOf(repeat, startDate);
+  if (repeat.goesOn || !until) return pattern;
+  return `${pattern} until ${day(until).format("MMM D")}`;
 }
 
 /** Moving the first date to a day that is not in the pattern moves the pattern. */
@@ -188,6 +206,26 @@ export function toRule(repeat: Repeat, startDate: string, timeZone: string): Rec
     // Otherwise the API leaves that as it is.
     ...(repeat.skipsDaysOff !== undefined && { skips_days_off: repeat.skipsDaysOff }),
   };
+}
+
+/** The same if it starts on `date`, one of several days until `last`. It ends when it does for the last of them. */
+export const startingOn = (repeat: Repeat, date: string, last: string): Repeat => ({
+  ...repeat,
+  custom: { ...repeat.custom, days: [day(date).day()], monthDay: "nth" },
+  until: untilOf(repeat, last),
+});
+
+export function toOpenRule(repeat: Repeat, last: string, timeZone: string): OpenRule | null {
+  if (repeat.choice === "none") return null;
+  const { frequency, interval, count, until, skips_days_off } = toRule(repeat, last, timeZone);
+  return { frequency, interval, count, until, skips_days_off };
+}
+
+export function fromOpenRule(rule: OpenRule, date: string, timeZone: string): Repeat {
+  const none = noRepeat(date);
+  const custom = { ...none.custom, frequency: rule.frequency!, interval: rule.interval };
+  const own = toRule({ ...none, choice: "custom", custom }, date, timeZone);
+  return fromRule({ ...own, ...rule }, date, timeZone)!;
 }
 
 /** All of its dates that the API makes, with those that it leaves out. */

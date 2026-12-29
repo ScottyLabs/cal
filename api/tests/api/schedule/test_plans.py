@@ -373,7 +373,6 @@ def test_every_month_is_on_the_weekday_of_the_first_date(day, code):
         {"minutes": 7},
         {"title": ""},
         {"event_timezone": "Mars"},
-        {"repeats": {"frequency": "WEEKLY"}},
         {"repeats": {"frequency": "SOMETIMES", "count": 2}},
         {"repeats": {"frequency": "WEEKLY", "until": TODAY.isoformat()}},
     ],

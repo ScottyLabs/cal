@@ -21,11 +21,11 @@ import { planPath } from "../../utils/open";
 const HALF = 30;
 const MIDNIGHT = 24 * 60;
 
-/** The half hours of these events in the days and hours that are asked about. */
+/** The half hours of these events in the days and hours that are asked about. When the event repeats, only of those that do too. */
 function timesOf(sessions: Session[], plan: Plan) {
   const minutes = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
   return sessions
-    .filter((one) => one.going && hasHours(one))
+    .filter((one) => one.going && hasHours(one) && (!plan.repeats || one.repeats))
     .flatMap(({ start, end }) => {
       const [from, to] = [clockOf(start, plan.timezone), clockOf(end, plan.timezone)];
       return daysOf(plan).flatMap((day): { day: string; span: Span }[] => {

@@ -1,8 +1,8 @@
 import type { KeyboardEvent, ReactNode, Ref } from "react";
 import { useIsMobile } from "../../hooks/useIsMobile";
 import { fromKey } from "../../utils/days";
-import { daysOf, type PlanWhen } from "../../utils/plan";
-import { DayOfWeek } from "../calendar/DayNumber";
+import { daysOf, isWeekly, type PlanWhen } from "../../utils/plan";
+import { DayOfWeek, weekday } from "../calendar/DayNumber";
 import { formatHour } from "../../utils/dateService";
 
 /** How high an hour is at least. */
@@ -56,7 +56,11 @@ export default function Hours({ when, label, ref, onKeyDown, isLow, children }: 
   const days = daysOf(when);
   const isPhone = useIsMobile();
   const isNarrow = useIsMobile(LARGE_PHONE);
-  const isRoomy = days.length <= (isNarrow ? NARROW : isPhone ? ROOMY : WEEK);
+  // A date would say that it is only on that day.
+  const isEvery = isWeekly(when) && days.length <= WEEK;
+  const isRoomy =
+    isEvery ||
+    days.length <= (isNarrow ? NARROW : isPhone ? ROOMY : WEEK);
   const { day_start: start, day_end: end } = when;
   const step = end - start > 8 * 60 ? 120 : 60;
   const hours = Array.from({ length: (24 * 60) / step + 1 }, (_, i) => i * step).filter(
@@ -102,7 +106,11 @@ export default function Hours({ when, label, ref, onKeyDown, isLow, children }: 
               <div
                 className={`${head} sticky top-0 z-[2] mb-[5px] flex-shrink-0 whitespace-nowrap bg-surface shadow-[-5px_0_0_rgb(var(--surface)),5px_0_0_rgb(var(--surface))]`}
               >
-                <DayOfWeek date={fromKey(day)} isUnder={!isRoomy} />
+                {isEvery ? (
+                  <span className="text-muted">{weekday(fromKey(day))}</span>
+                ) : (
+                  <DayOfWeek date={fromKey(day)} isUnder={!isRoomy} />
+                )}
               </div>
               <div
                 className="relative flex-1 border-t border-line"
