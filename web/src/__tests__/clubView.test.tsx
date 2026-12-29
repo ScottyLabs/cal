@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { useRouter } from "next/navigation";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { forgetAll } from "../app/data/store";
@@ -20,7 +20,15 @@ vi.mock("../app/utils/api/schedules", async (importOriginal) => ({
 
 // oxlint-disable-next-line react-hooks/rules-of-hooks -- a mock, the same everywhere
 const auth = useAuth() as { isSignedIn: boolean; signIn: () => void };
-const Day = () => <output data-testid="day">{useCalendar().day}</output>;
+function Day() {
+  const { day, goTo } = useCalendar();
+  return (
+    <>
+      <output data-testid="day">{day}</output>
+      <button onClick={() => goTo(new Date(2027, 1, 22))}>A later day</button>
+    </>
+  );
+}
 
 type Options = { size?: "panel" | "page"; /** What the calendar knows. */ held?: Session[] };
 
@@ -155,8 +163,17 @@ describe("what comes up", () => {
 
   it("brings the calendar to the next date, but not on a phone", async () => {
     const upcoming = [weekly("2027-01-18T22:00:00Z")];
+    vi.spyOn(api, "put").mockResolvedValue({ data: "" });
     const { unmount } = open(clubOf({ upcoming }));
     await waitFor(() => expect(screen.getByTestId("day")).toHaveTextContent("2027-01-18"));
+    // Afterwards it stays where the person puts it, also with news of the club.
+    fireEvent.click(screen.getByRole("button", { name: "A later day" }));
+    const calls = vi.mocked(api.get).mock.calls.length;
+    vi.mocked(api.get).mockResolvedValue({ data: clubOf({ upcoming, followers: 3 }) });
+    fireEvent.click(await button("Go to Folding, Mon, Jan 18"));
+    await waitFor(() => expect(vi.mocked(api.get).mock.calls.length).toBeGreaterThan(calls));
+    await act(async () => {});
+    expect(screen.getByTestId("day")).toHaveTextContent("2027-02-22");
     unmount();
     forgetAll();
     window.innerWidth = 390;

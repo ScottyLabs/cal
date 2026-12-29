@@ -358,6 +358,9 @@ it("goes from an empty week to the first day of classes", async () => {
   press("Classes start Mon, Mar 8");
   expect(week().getByRole("heading")).toHaveTextContent("March 2027");
   expect(week().getByRole("button", { name: "Mon, Mar 8" })).toBeInTheDocument();
+  // On its Sunday there is no 2 AM, but on the other days.
+  press("Next week");
+  expect(week().getByText("2 AM")).toBeInTheDocument();
 });
 
 it("does not say that nothing is on when it is only not mine", async () => {
