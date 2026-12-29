@@ -1,12 +1,13 @@
-/* A poster as wide as a television, read from across a hall. Its sizes are shares of its width. */
+/* A poster as wide as a television, read from across a hall. Its sizes are in shares of its width, and larger where the list has all of it. */
 .screen {
+  --share: 1vw;
   --paper: #111215;
   --text: #f3ead2;
   --second: #b9b2a0;
   --rule: rgb(243 234 210 / 0.2);
   background: var(--paper);
   color: var(--text);
-  font-size: 1.1vw;
+  font-size: calc(1.1 * var(--share));
   line-height: 1.25;
   grid-template-columns: 47% minmax(0, 1fr);
   @apply grid h-full overflow-hidden;
@@ -36,47 +37,48 @@
 }
 
 .screen-credit {
-  right: 1vw;
-  bottom: 0.7vw;
-  font-size: 0.75vw;
+  right: var(--share);
+  bottom: calc(0.7 * var(--share));
+  font-size: calc(0.75 * var(--share));
   color: var(--second);
   @apply absolute;
 }
 
 .screen-clock {
-  left: 3vw;
-  top: 2.4vw;
-  gap: 1.3vw;
+  left: calc(3 * var(--share));
+  top: calc(2.4 * var(--share));
+  gap: calc(1.3 * var(--share));
   @apply absolute flex items-end;
 }
 
 .screen-clock time {
-  font-size: 8.6vw;
+  font-size: calc(8.6 * var(--share));
   line-height: 0.78;
   font-stretch: 78%;
   @apply font-bold tracking-tighter;
 }
 
 .screen-clock span {
-  font-size: 1.45vw;
+  font-size: calc(1.45 * var(--share));
   line-height: 1.2;
   color: var(--second);
 }
 
 .screen-list {
-  padding: 2.4vw 3vw 2vw 2vw;
+  padding: calc(2.4 * var(--share)) calc(3 * var(--share)) calc(2 * var(--share))
+    calc(2 * var(--share));
   @apply flex min-h-0 flex-col;
 }
 
 .screen-list h1 {
-  font-size: 1.45vw;
-  margin-bottom: 1.1vw;
+  font-size: calc(1.45 * var(--share));
+  margin-bottom: calc(1.1 * var(--share));
   color: var(--second);
   @apply font-medium;
 }
 
 .screen-empty {
-  font-size: 3vw;
+  font-size: calc(3 * var(--share));
   line-height: 1.1;
   font-stretch: 88%;
   @apply font-bold tracking-snug;
@@ -87,20 +89,20 @@
 }
 
 .screen-list li {
-  grid-template-columns: 7.2vw minmax(0, 1fr) 14.5vw;
-  column-gap: 1vw;
+  grid-template-columns: calc(7.2 * var(--share)) minmax(0, 1fr) calc(14.5 * var(--share));
+  column-gap: var(--share);
   border-top: 1px solid var(--rule);
-  margin: 0 -1vw;
-  padding: 0 1vw;
-  max-height: 6.4vw;
+  margin: 0 calc(-1 * var(--share));
+  padding: 0 var(--share);
+  flex: 0 1 calc(6.4 * var(--share));
   transition:
     background 0.4s,
     color 0.4s;
-  @apply grid flex-1 items-center;
+  @apply grid items-center;
 }
 
 .screen-list time {
-  font-size: 3vw;
+  font-size: calc(3 * var(--share));
   line-height: 1;
   font-stretch: 78%;
   color: var(--ink-of);
@@ -109,14 +111,14 @@
 }
 
 .screen-list b {
-  font-size: 1.75vw;
+  font-size: calc(1.75 * var(--share));
   line-height: 1.12;
   font-stretch: 88%;
   @apply block truncate font-bold tracking-snug;
 }
 
 .screen-list strong {
-  font-size: 1.2vw;
+  font-size: calc(1.2 * var(--share));
   @apply block truncate font-semibold;
 }
 
@@ -136,34 +138,45 @@
 }
 
 .screen-list footer {
-  gap: 1.3vw;
-  margin-top: 1.4vw;
-  padding-top: 1.4vw;
+  gap: calc(1.3 * var(--share));
+  margin-top: calc(1.4 * var(--share));
+  padding-top: calc(1.4 * var(--share));
   border-top: 1px solid var(--rule);
   @apply flex items-end;
 }
 
 .screen-list footer svg {
-  width: 7.4vw;
-  height: 7.4vw;
+  width: calc(7.4 * var(--share));
+  height: calc(7.4 * var(--share));
 }
 
 .screen-list footer a {
   @apply ml-auto font-semibold;
 }
 
-/* On a phone or a tall screen, the map is above the list. */
+/* Upright, the map is above the list and has what that leaves. */
 @media (max-aspect-ratio: 1/1) {
   .screen {
+    --share: 1.9vw;
+    grid-template: minmax(35%, 1fr) minmax(0, auto) / minmax(0, 1fr);
+  }
+
+  .screen-campus {
+    border: 0;
+    border-bottom: 1px solid var(--rule);
+  }
+}
+
+/* A phone scrolls. */
+@media (max-aspect-ratio: 1/1) and (max-width: 767px) {
+  .screen {
+    --share: 1vw;
     font-size: 3.4vw;
-    grid-template-columns: minmax(0, 1fr);
     @apply relative block overflow-y-auto;
   }
 
   .screen-campus {
     height: 100vw;
-    border: 0;
-    border-bottom: 1px solid var(--rule);
   }
 
   .screen-credit {
@@ -198,7 +211,7 @@
     grid-template-columns: 17vw minmax(0, 1fr);
     margin: 0 -5vw;
     padding: 3vw 5vw;
-    max-height: none;
+    flex: none;
   }
 
   .screen-list li div:last-child {
@@ -218,7 +231,6 @@
     font-size: 3.6vw;
   }
 
-  /* Whoever has a phone in hand is there already. */
   /* Nobody scans their own phone. */
   .screen-list footer svg,
   .screen-list footer p span {
