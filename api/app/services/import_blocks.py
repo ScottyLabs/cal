@@ -6,7 +6,7 @@ Whoever canceled last counts, by hand or as a source that says so. A source that
 import re
 from collections.abc import Iterable, Mapping
 from datetime import datetime, timezone
-from typing import Any, Protocol
+from typing import Any, Protocol, TypeVar
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -34,6 +34,9 @@ class Listed(Protocol):
     def event(self) -> Event: ...
 
 
+L = TypeVar("L", bound=Listed)
+
+
 def identity(event: Event | ImportBlock) -> tuple:
     """What events_unique_soc allows once."""
     return (
@@ -50,9 +53,9 @@ def words_of(title: str) -> set[str]:
     return set(re.findall(r"[a-z]+", title.casefold())) - _FILLER
 
 
-def same_words(words: set[str], others: set[str]) -> bool:
-    """One title has all words of the other, and at least two."""
-    return len(words & others) > 1 and (words <= others or others <= words)
+def same_words(words: set[str], others: set[str], least: int = 2) -> bool:
+    """One title has all words of the other, and at least so many."""
+    return len(words & others) >= least and (words <= others or others <= words)
 
 
 def block_import(db: Session, event: Event, was_canceled: bool) -> None:
@@ -115,7 +118,7 @@ class ImportBlocks:
             setattr(row, name, value)
         row.said_at = datetime.now(timezone.utc)
 
-    def find_news(self, off: Iterable[Listed]) -> list[Listed]:
+    def find_news(self, off: Iterable[L]) -> list[L]:
         """Those that the source did not say are canceled before."""
         news = []
         for listing in off:

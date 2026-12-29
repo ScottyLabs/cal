@@ -5,7 +5,7 @@ A source says what is listed now, and sync() makes the stored events equal to th
 
 import logging
 import re
-from collections import defaultdict
+from collections import Counter, defaultdict
 from collections.abc import Callable, Hashable, Iterable
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -15,28 +15,32 @@ from zoneinfo import ZoneInfo
 from sqlalchemy import (
     BigInteger,
     ColumnElement,
+    Select,
     and_,
     delete,
     false,
+    func,
     literal,
     or_,
     select,
 )
 from sqlalchemy.dialects.postgresql import insert
-from sqlalchemy.orm import Session, selectinload
+from sqlalchemy.orm import Session
 
 from app.models.cancellation import remember_canceled
 from app.models.dates import WEEKDAYS, dates_of
 from app.models.enums import FrequencyType
 from app.models.event_occurrence import (
+    WITH_RULES,
     Changes,
     build_occurrences,
     dates_in_rule,
+    go_only_on,
     move_to_clock,
     occurrences_of,
 )
 from app.models.goes_on import RUN_HERE, go_on_as, hand_over, split_here
-from app.models.going import day_of
+from app.models.going import anyone_goes, day_of
 from app.models.models import (
     AgentRun,
     Category,
@@ -128,6 +132,12 @@ class Listing:
         self.fields["place_in_text"] = None if is_known else place_in_text(*text)
         self.event = Event(**self.fields)
 
+    def dates(self, now: datetime) -> list[dict]:
+        """As occurrences_of() has those of a stored event."""
+        rules = [_rule(self.repeats)] if self.repeats else []
+        fields = {"kind": "event", **self.fields, "recurrence_rules": rules}
+        return occurrences_of(Event(**fields), now)
+
 
 # What says where an event is listed.
 FROM_SOURCE = (
@@ -138,6 +148,16 @@ FROM_SOURCE = (
     "also_at",
     "missing_since",
 )
+
+
+# From a calendar that its host linked, and from a site that the scraper reads.
+LINKED = Event.calendar_source_id.isnot(None)
+SCRAPED = Event.agent_run_id.isnot(None)
+
+
+def _is_coming(event: Event, now: datetime) -> bool:
+    """Whether one of its dates is still to come."""
+    return any(row["start_datetime"] > now for row in occurrences_of(event, now))
 
 
 def _is_ours(event: Event) -> bool:
@@ -216,7 +236,7 @@ def sync(
 ) -> None:
     """Make the stored events of a source equal to `listings`.
 
-    `source` finds the stored ones, and `keys` say which of them a listing is. An event that is no longer listed is deleted if it was still to come, or always when a source lists the `whole` of something, like a semester. If more than `most_gone` are missing the list is taken for incomplete, and nothing is deleted. `unsure` is for a row that may still be listed, and stays. `no_event` is for one that is listed as something else, such as a sale, and goes also when it has started. One that is `quiet` goes without a word to those who go. With a `rank`, what several sources have is kept from the best, and who goes to another goes to that. An event that is run here is better than any.
+    `source` finds the stored ones, and `keys` say which of them a listing is. An event that is no longer listed is deleted if it was still to come, or always when a source lists the `whole` of something, like a semester. If more than `most_gone` are missing the list is taken for incomplete, and nothing is deleted. `unsure` is for a row that may still be listed, and stays. `no_event` is for one that is listed as something else, such as a sale, and goes also when it has started. One that is `quiet` goes without a word to those who go. With a `rank`, what several sources have is kept from the best, and who goes to another goes to that. An event that is run here is better than any, and one from the calendar that its host linked is better than those of the scraper.
 
     The scraper has a `run`, and leaves alone what it did not add.
 
@@ -227,16 +247,7 @@ def sync(
     listings = [listing for listing in listings if not listing.is_canceled]
     stored = db.scalars(
         select(Event)
-        .options(
-            *(
-                selectinload(Event.recurrence_rules).selectinload(dates)
-                for dates in (
-                    RecurrenceRule.recurrence_exdates,
-                    RecurrenceRule.recurrence_rdates,
-                    RecurrenceRule.event_overrides,
-                )
-            )
-        )
+        .options(*WITH_RULES)
         .where(
             or_(
                 source,
@@ -276,41 +287,65 @@ def sync(
         exact = keys if rank or not run else (identity,)
         blocks.before = _find_before([*unstored, *off], blocks.own, exact, keys)
         news = [
-            listing.event
+            listing
             for listing in blocks.find_news(off)
             # Posted again, in another place.
             if not any(blocks.is_same(listing.event, x.event) for x in listings)
         ]
         called_off |= _of_others(db, news, stored, imported, rank)
-    doubled = {}
-    if rank:
-        run_here = set(db.scalars(select(Event.id).where(source, RUN_HERE)))
-        better = or_(_listed_at(rank.better), and_(_listed_at(rank.worse), RUN_HERE))
-        theirs = _doubles(db, listed, better)
-        doubled = _doubles(db, [r for r in imported if r.id not in run_here], better)
-        stay = {listing for listing, row in matched.items() if row.id in run_here}
-        left_out = {x for x in listings if x.event in theirs} - stay
-        listings = [x for x in listings if x not in left_out]
-        matched = {x: row for x, row in matched.items() if x in set(listings)}
-        _hand_over(db, doubled)
-        links = {theirs[x.event]: x.event.source_url for x in left_out}
-        was_here = Event.also_at.startswith(rank.site)
-        for row in db.scalars(select(Event).where(or_(Event.id.in_(links), was_here))):
-            if row not in called_off:
-                row.also_at = links.get(row.id)
-
     now = datetime.now(timezone.utc)
-    found = set(matched.values())
+    doubled, stay = {}, set()
+    if blocks:
+        run_here = set(db.scalars(select(Event.id).where(source, RUN_HERE)))
+        better: ColumnElement[bool] = false()
+        if rank:
+            at_worse = and_(_listed_at(rank.worse), RUN_HERE)
+            better = or_(_listed_at(rank.better), at_worse)
+        by_host = and_(
+            Event.id.not_in(ids),
+            Event.is_listed,
+            or_(RUN_HERE, LINKED if run else false()),
+        )
+        theirs = _doubles(db, listings, better, by_host)
+        own = {row for row in imported if row.id not in run_here}
+        away = {row for x, row in matched.items() if x not in theirs}
+        twins = _doubles(db, own - away, better, by_host)
+        doubled = _hand_over(db, twins)
+        stay = twins.keys() - doubled.keys()
+        # One that only now moves there is told so first.
+        left_out = {x for x in theirs if x not in matched or matched[x] in doubled}
+        listings = [x for x in listings if x not in left_out]
+        matched = {x: row for x, row in matched.items() if x not in left_out}
+        if rank:
+            # The soonest one, of a series that is listed there date by date.
+            links = {
+                theirs[x]: x.event.source_url
+                for x in sorted(left_out, key=lambda x: x.event.start_datetime)[::-1]
+            }
+            was_here = Event.also_at.startswith(rank.site)
+            for row in db.scalars(
+                select(Event).where(or_(Event.id.in_(links), was_here))
+            ):
+                if row not in called_off:
+                    row.also_at = links.get(row.id)
+
+    found = set(matched.values()) | stay
     gone = [
         row
         for row in imported
         if row not in found | called_off
-        and (whole or row.start_datetime > now or no_event(row))
+        and (whole or _is_coming(row, now) or no_event(row))
         and (row in doubled or not unsure(row))
     ]
     for row in [row for row in gone if row.also_at and row not in doubled]:
+        if row.recurrence_rules:
+            # The other site has each date of it by itself.
+            continue
         # From now on it is that of the other site, which finds it by its link.
         row.source_url, row.also_at = row.also_at, None
+        if not run:
+            row.calendar_source_id = row.ical_uid = None
+            row.agent_run_id = db.scalar(select(func.max(AgentRun.id)))
         gone.remove(row)
     if most_gone is None:
         most_gone = max(25, (len(listings) + len(gone)) // 5)
@@ -379,7 +414,7 @@ def sync(
             row.id
             for row in gone
             if row not in doubled
-            and (whole or row.start_datetime > now or row in called_off)
+            and (whole or _is_coming(row, now) or row in called_off)
             and not quiet(row)
         ],
     )
@@ -404,6 +439,15 @@ def sync(
             keep_going(db, row)
         if "event_timezone" in names:
             move_to_clock(db, row, listing.fields["event_timezone"])
+    # A host can have edited one since it was read, and then it is theirs.
+    locked = (
+        select(Event.id, Event.user_edited)
+        .where(Event.id.in_([row.id for row in changed if not row.is_class]))
+        .order_by(Event.id)
+        .with_for_update()
+    )
+    edited = {id for id, by in db.execute(locked) if by}
+    changed = {row: x for row, x in changed.items() if row.id not in edited}
     # What someone said about one date of a class follows it. The new rule does not say when it was.
     said = select(GoingDate.event_id).where(
         GoingDate.event_id.in_([row.id for row in changed if row.is_class])
@@ -425,17 +469,6 @@ def sync(
         _repeat(db, event, listing.repeats)
     db.flush()
 
-    if rank:
-        others = db.scalars(select(Event).where(_listed_at(rank.worse), ~RUN_HERE))
-        now_doubled = _doubles(db, others, source)
-        _hand_over(db, now_doubled)
-        for row, other in now_doubled.items():
-            db.get_one(Event, other).also_at = row.source_url
-        db.execute(
-            delete(Event).where(Event.id.in_([row.id for row in now_doubled])),
-            execution_options={"synchronize_session": False},
-        )
-
     _go_on(db, changed, [listing.event for listing in new])
     followed = {date.event_id for date in class_dates}
     build = [
@@ -454,6 +487,13 @@ def sync(
         changes.moves.extend(moves)
         changes.canceled.extend(dropped)
     tell_changes(db, build, changes)
+    if blocks:
+        if rank:
+            worse = select(Event).where(_listed_at(rank.worse), ~RUN_HERE)
+            _join(db, worse, source, false())
+            _join(db, select(Event).where(source, ~RUN_HERE), false(), by_host)
+        elif not run:
+            take_over(db, listed[0].org_id, source, SCRAPED)
     if run:
         run.count(
             found=len(listings), new=len(new), changed=len(changed), gone=len(gone)
@@ -469,45 +509,116 @@ def sync(
 
 def _of_others(
     db: Session,
-    canceled: list[Event],
+    canceled: list[Listing],
     stored: Iterable[Event],
     imported: list[Event],
     rank: Rank | None,
 ) -> set[Event]:
     """The same events as other sources have them, but for those that are run here."""
-    same = {identity(event) for event in canceled}
+    same = {identity(listing.event) for listing in canceled}
     ids = {row.id for row in stored if row not in imported and identity(row) in same}
     if rank:
         others = _listed_at((*rank.better, *rank.worse))
-        ids |= set(_doubles(db, canceled, others).values())
+        ids |= set(_doubles(db, canceled, others, false()).values())
     return set(db.scalars(select(Event).where(Event.id.in_(ids), ~RUN_HERE)))
 
 
+Listed = TypeVar("Listed", Listing, Event)
+
+
 def _doubles(
-    db: Session, events: Iterable[Event], others: ColumnElement[bool]
-) -> dict[Event, int]:
-    """{event: the id of the same one among the others}: it starts at the same time, and one title has all words of the other, and at least two."""
-    stored = defaultdict(list)
+    db: Session,
+    events: Iterable[Listed],
+    others: ColumnElement[bool],
+    by_host: ColumnElement[bool],
+) -> dict[Listed, int]:
+    """{event: the id of the same one} among the `others`, or among those `by_host` that have the same host. It is on at the same time, and one title has all words of the other, at least two of them if the hosts differ. One that repeats is only the same as another that does, on most of its dates until that ends."""
     now = datetime.now(timezone.utc)
-    for id, title, start in db.execute(
-        select(Event.id, Event.title, Event.start_datetime).where(
-            others, Event.start_datetime > now
+    stored, last = defaultdict(list), {}
+    for id, org_id, title, start, is_other, is_by_host in db.execute(
+        select(
+            Event.id,
+            Event.org_id,
+            EventOccurrence.title,
+            EventOccurrence.start_datetime,
+            others,
+            by_host,
         )
+        .join(Event.event_occurrences)
+        .where(or_(others, by_host), EventOccurrence.start_datetime > now)
     ):
-        stored[start].append((words_of(title), id))
+        host = org_id if is_by_host else None
+        stored[start].append((id, words_of(title), is_other, host))
+        last[id] = max(start, last.get(id, start))
     doubles = {}
-    for event in events:
-        words = words_of(event.title)
-        for theirs, id in stored.get(event.start_datetime, ()):
-            if same_words(words, theirs):
-                doubles[event] = id
+    for one in events if stored else ():
+        org_id = (one.event if isinstance(one, Listing) else one).org_id
+        dates = one.dates(now) if isinstance(one, Listing) else occurrences_of(one, now)
+        coming = [date for date in dates if date["start_datetime"] > now]
+        same = Counter()
+        for date in coming:
+            words = words_of(date["title"])
+            for id, theirs, is_other, host in stored.get(date["start_datetime"], ()):
+                is_theirs = host == org_id and same_words(words, theirs, least=1)
+                if is_theirs or is_other and same_words(words, theirs):
+                    same[id] += 1
+        for id, number in same.most_common(1):
+            during = sum(date["start_datetime"] <= last[id] for date in coming)
+            if len(coming) == 1 or number > 1 and 2 * number >= during:
+                doubles[one] = id
     return doubles
 
 
-def _hand_over(db: Session, doubles: dict[Event, int]) -> None:
+def _hand_over(db: Session, doubles: dict[Event, int]) -> dict[Event, int]:
+    """Gives their people to the better ones. Gives those that can be deleted: one stays for who goes to it, off all lists, when the better one takes sign-ups. Nobody signs them up, because the host would see their names."""
+    left = {}
     for event, other in doubles.items():
+        to = db.get_one(Event, other)
         keep_going(db, event)
+        if to.guest_list and not event.guest_list and anyone_goes(db, event):
+            event.is_listed = False
+            continue
+        if to.recurrence_rules and not event.recurrence_rules:
+            answers = db.query(GoingDate).filter_by(event_id=event.id).all()
+            day = day_of(event.start_datetime, to.event_timezone)
+            go_only_on(db, event, day, answers)
         hand_over(db, event, other)
+        left[event] = other
+    return left
+
+
+def _join(
+    db: Session,
+    events: Select[tuple[Event]],
+    others: ColumnElement[bool],
+    by_host: ColumnElement[bool],
+) -> None:
+    """Deletes those of the `events` that are there as a better one too, see _doubles()."""
+    coming = Event.event_occurrences.any(EventOccurrence.start_datetime > func.now())
+    rows = db.scalars(events.where(coming).options(*WITH_RULES)).all()
+    doubled = _doubles(db, rows, others, by_host)
+    gone = _hand_over(db, doubled)
+    for row, other in gone.items():
+        if not row.calendar_source_id:
+            db.get_one(Event, other).also_at = row.source_url
+    db.flush()
+    db.execute(
+        delete(Event).where(Event.id.in_([row.id for row in gone])),
+        execution_options={"synchronize_session": False},
+    )
+
+
+def take_over(
+    db: Session,
+    org_id: int,
+    better: ColumnElement[bool],
+    others: ColumnElement[bool] = or_(SCRAPED, LINKED),
+) -> None:
+    """What a host has itself is there once: the `others` of it that are the same go. Call it after `better` has its dates."""
+    weaker = select(Event).where(
+        Event.org_id == org_id, Event.kind == "event", others, ~RUN_HERE
+    )
+    _join(db, weaker, false(), and_(better, Event.is_listed))
 
 
 def _series_uid(event: Event) -> str:
@@ -612,10 +723,12 @@ def _repeat(db: Session, event: Event, repeats: Repeats | None) -> None:
         # The database deletes its dates with it.
         db.execute(delete(RecurrenceRule).where(RecurrenceRule.event_id == event.id))
         db.expire(event, ["recurrence_rules"])
-    if not repeats:
-        return
-    rule = RecurrenceRule(
-        event=event,
+    if repeats:
+        event.recurrence_rules.append(_rule(repeats))
+
+
+def _rule(repeats: Repeats) -> RecurrenceRule:
+    return RecurrenceRule(
         frequency=repeats.frequency and FrequencyType[repeats.frequency],
         interval=repeats.interval,
         start_datetime=repeats.start,
@@ -624,21 +737,19 @@ def _repeat(db: Session, event: Event, repeats: Repeats | None) -> None:
         by_day=list(repeats.by_day),
         by_month=repeats.by_month,
         by_month_day=repeats.by_month_day,
-    )
-    db.add(rule)
-    db.add_all(RecurrenceExdate(rrule=rule, exdate=date) for date in repeats.skip)
-    db.add_all(RecurrenceRdate(rrule=rule, rdate=date) for date in repeats.extra)
-    db.add_all(
-        EventOverride(
-            rrule=rule,
-            recurrence_date=change.date,
-            new_start=change.start,
-            new_end=change.end,
-            new_title=change.title,
-            new_description=change.description,
-            new_location=change.location,
-        )
-        for change in repeats.changes
+        recurrence_exdates=[RecurrenceExdate(exdate=date) for date in repeats.skip],
+        recurrence_rdates=[RecurrenceRdate(rdate=date) for date in repeats.extra],
+        event_overrides=[
+            EventOverride(
+                recurrence_date=change.date,
+                new_start=change.start,
+                new_end=change.end,
+                new_title=change.title,
+                new_description=change.description,
+                new_location=change.location,
+            )
+            for change in repeats.changes
+        ],
     )
 
 

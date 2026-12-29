@@ -465,6 +465,7 @@ def test_anyone_can_read_a_page_and_it_says_only_this(hosted, page, world):
         "cohost": None,
         "managed_by": ["Org One"],
         "asked": None,
+        "also_at": None,
         "source_url": None,
         "has_meeting": False,
         "meeting_url": None,

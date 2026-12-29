@@ -77,6 +77,7 @@ def starts(page):
         return [
             f"{datetime.fromisoformat(d['start']).astimezone(DEFAULT_TZ):%m-%d %H:%M}"
             for d in page(event_id, day)["next_dates"]
+            if d["event_id"] == event_id
         ]
 
     return get
@@ -494,6 +495,24 @@ def test_all_later_dates_are_also_those_of_a_later_series(
     for id_ in (event_id, *parts):
         assert "id" not in api("GET", f"/events/{id_}/page").json
     assert crossed_out(CAROL) == isos(*DATES[4:])
+
+
+def test_a_series_that_changed_is_still_one(
+    series, change, go, page, api, world, sessions
+):
+    event_id = series(org_id=world["org1"])
+    later = change(event_id, DATES[3], False, title="Chess")
+    for id_, day in ((event_id, DATES[1]), (later, DATES[4])):
+        found = [(d["event_id"], d["day"]) for d in page(id_, day)["next_dates"]]
+        parts = [event_id] * 3 + [later] * 3
+        assert found == list(zip(parts, isos(*DATES), strict=True))
+    [poster] = api("GET", f"/organizations/{world['org1']}/summary").json["upcoming"]
+    assert (poster["event_id"], poster["more_dates"]) == (event_id, 5)
+    # Every time is also from then on, and no longer going too.
+    for going in (True, False):
+        go(ALICE, event_id, going=going)
+        for id_ in (event_id, later):
+            assert {yes for yes, _ in sessions(id_, ALICE).values()} == {going}
 
 
 def test_a_series_that_no_longer_repeats_has_no_later_one(series, change, starts, api):

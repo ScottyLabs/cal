@@ -192,11 +192,15 @@ export default function EventView({ id, day, linkKey, size }: Props) {
     );
   }
 
-  const isMoved = day !== undefined && event.session.day !== day;
-  const notes = (isMoved || error) && (
+  const isAnotherDay = day !== undefined && event.session.day !== day;
+  const notes = (isAnotherDay || error) && (
     <div className="mb-4 pr-8">
-      {isMoved && (
-        <p className="text-muted">This event was moved from {formatLongDay(fromKey(day))}.</p>
+      {isAnotherDay && (
+        <p className="text-muted">
+          {event.page?.notOn
+            ? `This event isn't on ${formatLongDay(fromKey(day))}.`
+            : `This event was moved from ${formatLongDay(fromKey(day))}.`}
+        </p>
       )}
       {error && <LoadError onRetry={retry}>Couldn't load some details.</LoadError>}
     </div>

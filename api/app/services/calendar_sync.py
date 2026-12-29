@@ -8,7 +8,7 @@ from datetime import datetime, timedelta, timezone
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
-from app.errors.ical import ICalFetchError
+from app.errors.ical import Doubtful, ICalFetchError
 from app.models.models import CalendarSource, Event, Organization
 from app.services import course_page, ical
 from app.services.db import get_session
@@ -47,8 +47,12 @@ def _term_of(db: Session, source_id: int) -> dict[str, str]:
     return {}
 
 
-def import_calendar(source_id: int) -> None:
-    """Copies the events of a linked calendar, and records on the link how that went."""
+# That a calendar had lost most of its events when it was last read.
+DOUBTED = {"doubted": True}
+
+
+def import_calendar(source_id: int, is_asked: bool = False) -> None:
+    """Copies the events of a linked calendar, and records on the link how that went. A site can answer with an empty calendar for once, so most of its events are only gone when it says so twice, or when a person asked for it (`is_asked`)."""
     db = get_session()
     try:
         source = db.get(CalendarSource, source_id)
@@ -61,7 +65,8 @@ def import_calendar(source_id: int) -> None:
 
         error = None
         try:
-            known = source.page
+            was_doubted = source.page == DOUBTED
+            known = None if was_doubted else source.page
             if known and "term" not in known:
                 # Read before that was kept.
                 known = known | _term_of(db, source_id)
@@ -70,6 +75,9 @@ def import_calendar(source_id: int) -> None:
             feed, page = read_link(source.url, org, known, is_checked)
             # Another import of it can have saved the same events meanwhile.
             db.refresh(source, with_for_update=True)
+            if not page and not is_asked and not was_doubted:
+                if ical.lacks_most(db, source, feed):
+                    raise Doubtful("events in this calendar", DOUBTED)
             source.page = page
             ical.save(db, source, feed)
             source.last_sync_status = "ok"
@@ -77,7 +85,7 @@ def import_calendar(source_id: int) -> None:
         except ICalFetchError as reason:
             error = reason.message
             source.last_sync_status = "error"
-            if isinstance(reason, course_page.Doubtful):
+            if isinstance(reason, Doubtful):
                 source.page = reason.page
         source.last_error = error
         db.commit()

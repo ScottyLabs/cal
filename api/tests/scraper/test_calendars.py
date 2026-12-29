@@ -1,3 +1,5 @@
+from datetime import datetime, timedelta
+
 import pytest
 
 from app.models.models import Event, GoingDate, UserSavedEvent
@@ -24,7 +26,7 @@ def feed(*events):
             title=title,
             place=place,
             start=f"{day}T220000Z",
-            end=f"{last or day}T233000Z",
+            end=last if last and "T" in last else f"{last or day}T233000Z",
         )
         for number, (title, place, day, last) in enumerate(events)
     ]
@@ -80,3 +82,25 @@ def test_an_event_that_two_sources_have_is_one(db, agent_run, user_factory):
     assert save(FAIR, lecture) == [talk, club]
     for table in (UserSavedEvent, GoingDate):
         assert db.query(table.user_id, table.event_id).all() == [(student, club.id)]
+
+
+def test_a_series_that_its_source_drops_halfway_goes(db, agent_run):
+    """One that is over stays."""
+
+    def save(*events):
+        entries = calendars.parse(feed(*events))
+        calendars.save("computer-science", db, agent_run(), entries)
+        return {title for (title,) in db.query(Event.title)}
+
+    began = datetime.now(DEFAULT_TZ) - timedelta(days=8)
+    weekly, over = (
+        (
+            title,
+            "Gates 4401",
+            f"{began:%Y%m%d}",
+            f"{began:%Y%m%dT233000Z}\nRRULE:{rule}",
+        )
+        for title, rule in (("Tea", "FREQ=WEEKLY"), ("Talks", "FREQ=DAILY;COUNT=3"))
+    )
+    assert save(FAIR, weekly, over) == {FAIR[0], "Tea", "Talks"}
+    assert save(FAIR) == {FAIR[0], "Talks"}

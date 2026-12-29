@@ -69,7 +69,7 @@ from app.models.recurrence_rule import (
 )
 from app.services.calendar_file import calendar_file
 from app.services.import_blocks import block_import
-from app.services.save_events import keep_going
+from app.services.save_events import keep_going, take_over
 from app.services.updates import quote_of, tell_canceled, tell_changes, tell_spots
 from app.utils.auth import (
     can_answer_for,
@@ -365,6 +365,7 @@ def add_event(
         if repeats.get("skips_days_off"):
             skip_days_off(db, event)
     _build_dates(db, [event])
+    take_over(db, host.id, Event.id == event.id)
     return event
 
 
@@ -488,7 +489,9 @@ def update_event(event_id: int):
         each.last_updated_at = datetime.now(timezone.utc)
     changes = _build_dates(db, changed, message, known)
     changes.canceled.extend(_delete(db, gone, message))
-    tell_changes(db, [each.id for each in changed], changes, me(), message)
+    ids = [each.id for each in changed]
+    tell_changes(db, ids, changes, me(), message)
+    take_over(db, event.org_id, Event.id.in_(ids))
     if event.spots != spots:
         tell_spots(db, event, spots, me())
     db.commit()

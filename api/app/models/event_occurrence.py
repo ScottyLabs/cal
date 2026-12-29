@@ -30,6 +30,17 @@ from app.models.recurrence_rule import get_rrule_from_db_rule
 HORIZON = timedelta(days=180)
 
 
+# What says when an event is, in as few queries as there are tables.
+WITH_RULES = tuple(
+    selectinload(Event.recurrence_rules).selectinload(dates)
+    for dates in (
+        RecurrenceRule.recurrence_exdates,
+        RecurrenceRule.recurrence_rdates,
+        RecurrenceRule.event_overrides,
+    )
+)
+
+
 class Move(NamedTuple):
     """A date that is at another time or place now."""
 
@@ -71,17 +82,11 @@ def build_occurrences(
     db.flush()
     events = (
         db.query(Event)
-        .options(
-            *(
-                selectinload(Event.recurrence_rules).selectinload(dates)
-                for dates in (
-                    RecurrenceRule.recurrence_exdates,
-                    RecurrenceRule.recurrence_rdates,
-                    RecurrenceRule.event_overrides,
-                )
-            )
-        )
+        .options(*WITH_RULES)
         .filter(Event.id.in_(ids))
+        # A host and an import can both be at it, and the last one would write the dates of what it read before.
+        .order_by(Event.id)
+        .with_for_update(of=Event)
         .populate_existing()
         .all()
     )
@@ -293,7 +298,11 @@ def _move_answers(
             {a: days.get(a.day, None if a.day in moved else a.day) for a in answers},
         )
         return
-    day = next(iter(days.values()))
+    go_only_on(db, event, next(iter(days.values())), answers)
+
+
+def go_only_on(db, event: Event, day: date, answers: list[GoingDate]) -> None:
+    """Who said yes to an event with one date goes to a series on this day, and not every time. `answers`: all of the event."""
     said = {answer.user_id for answer in answers}
     _set_days(db, dict.fromkeys(answers, day))
     for saved in db.query(UserSavedEvent).filter_by(event_id=event.id):
@@ -309,6 +318,7 @@ def _move_answers(
                 )
             )
         db.delete(saved)
+    db.flush()
 
 
 def _move_check_ins(

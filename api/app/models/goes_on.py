@@ -5,6 +5,7 @@ from typing import Any
 
 from sqlalchemy import (
     BigInteger,
+    ColumnElement,
     and_,
     delete,
     exists,
@@ -151,11 +152,14 @@ def family(db: Session, event: Event) -> list[Event]:
     return [event, *db.scalars(later.order_by(Event.start_datetime))]
 
 
-def whole_series(db: Session, event: Event) -> list[Event]:
-    """Also those that it goes on with."""
+def in_series_of(event: Event) -> ColumnElement[bool]:
+    """Whether another is a part of the same series, before it or after."""
     first = event.follows_id or event.id
-    parts = select(Event).where(or_(Event.id == first, Event.follows_id == first))
-    return list(db.scalars(parts))
+    return or_(Event.id == first, Event.follows_id == first)
+
+
+def whole_series(db: Session, event: Event) -> list[Event]:
+    return list(db.scalars(select(Event).where(in_series_of(event))))
 
 
 def split_here(db: Session, event: Event) -> list[Event]:

@@ -12,7 +12,7 @@ import { overAt, onSameDay, type Session } from "../../utils/session";
 import type { EventPage, OrgSummary } from "../../utils/types";
 import { useScan } from "./useScan";
 
-/** An event that moved to another day is shown there. */
+/** One that is not on that day, and did not move from there, is shown on its next date. */
 const loadPage = async (event: { id: number; key?: string }, day?: string) => {
   try {
     const page = await fetchEventPage(event, day);
@@ -22,7 +22,7 @@ const loadPage = async (event: { id: number; key?: string }, day?: string) => {
     const date = next && "date" in next ? next.date : undefined;
     return { ...page, next: date && overAt(date) > campusNow() ? date : undefined };
   } catch (error) {
-    if (day && statusOf(error) === 404) return fetchEventPage(event);
+    if (day && statusOf(error) === 404) return { ...(await fetchEventPage(event)), notOn: day };
     throw error;
   }
 };

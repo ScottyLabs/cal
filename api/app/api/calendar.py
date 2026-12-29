@@ -1,9 +1,10 @@
 import re
+from collections import defaultdict
 from datetime import date, datetime, time, timezone
 
 from flask import Blueprint, abort, g, jsonify, request
-from sqlalchemy import and_, or_, select
-from sqlalchemy.orm import joinedload
+from sqlalchemy import and_, func, or_, select
+from sqlalchemy.orm import aliased, joinedload
 
 from app.api.request import body, day_arg, for_a_while, short_list
 from app.models.cancellation import canceled_sessions
@@ -246,6 +247,33 @@ def _answers_of(db, event: Event, day: date | None, value) -> Answers | None:
     return checked_answers(event, {} if value is None else value, before or {})
 
 
+def _with_later(db, changes: list[dict]) -> list[dict]:
+    """Every time is also in the series that go on with one since a change."""
+    whole = [change["event_id"] for change in changes if not change.get("day")]
+    if not whole:
+        return changes
+    later = aliased(Event)
+    goes_on = and_(
+        later.follows_id == func.coalesce(Event.follows_id, Event.id),
+        later.start_datetime > Event.start_datetime,
+    )
+    parts = defaultdict(list)
+    for event_id, part_id in db.execute(
+        select(Event.id, later.id)
+        .join(later, goes_on)
+        .where(Event.id.in_(whole), Event.kind == "event")
+    ):
+        parts[event_id].append(part_id)
+    return [
+        {**change, "event_id": event_id}
+        for change in changes
+        for event_id in (
+            change["event_id"],
+            *(() if change.get("day") else parts[change["event_id"]]),
+        )
+    ]
+
+
 def _at_door(event: Event, day: date | None, key) -> EventOccurrence | None:
     """The date whose code they scanned, if they did."""
     shown = find_date(event, day) if day and key else None
@@ -282,6 +310,8 @@ def put_going():
         schedule = current_schedule(db, me())
     elif not (schedule := find_schedule(db, me(), schedule_id)):
         abort(404, "Schedule not found")
+    asked = {change["event_id"] for change in changes}
+    changes = _with_later(db, changes)
     ids = {change["event_id"] for change in changes}
     # Two people can want the last spot, so they come one after the other. Always in the same order, or each could wait for the other.
     db.execute(
@@ -333,7 +363,7 @@ def put_going():
             save_said(db, event, day, me().id, answers)
         if not change["going"]:
             forget(db, event, day, me().id)
-        elif not (at_door and arrive(db, at_door, me().id)):
+        elif not (at_door and arrive(db, at_door, me().id)) and event.id in asked:
             confirm(db, event, day, me())
     tell_line(db, lines, load_lines(db, limited), me())
     db.commit()

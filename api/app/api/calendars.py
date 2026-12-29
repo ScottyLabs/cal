@@ -153,7 +153,9 @@ def link_calendar(org_id: int):
     source.next_due_at = next_sync(source)
     # Before the copy starts, which has a session of its own.
     db.commit()
-    threading.Thread(target=import_calendar, args=(source.id,), daemon=True).start()
+    threading.Thread(
+        target=import_calendar, args=(source.id, True), daemon=True
+    ).start()
     return jsonify({"id": source.id}), 201
 
 

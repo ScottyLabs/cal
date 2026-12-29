@@ -280,7 +280,14 @@ def split(db: Session, event: Event, shown: EventOccurrence) -> Event:
 def find_later(
     events: list[Event], day: date | None
 ) -> tuple[Event, EventOccurrence] | None:
-    """The date of these series on this day, or the one that moved from there. Without a day the next one."""
+    """The date of these series on this day, or the one that moved from there. Without a day the next one. A date that was left out did not move."""
+    if day and any(
+        day_of(left.exdate, event.event_timezone) == day
+        for event in events
+        for rule in event.recurrence_rules
+        for left in rule.recurrence_exdates
+    ):
+        return None
     dates = [(event, shown) for event in events for shown in event.event_occurrences]
     dates.sort(key=lambda pair: pair[1].start_datetime)
     if day is None:
