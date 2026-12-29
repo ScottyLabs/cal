@@ -42,34 +42,34 @@ const NUMERALS = [
 /** "122" of "15122". */
 const endOf = (number?: string) => (/^\d{5}$/.test(number ?? "") ? number!.slice(2) : undefined);
 
-/** Whether a word of the term starts a word. A numeral has to be one, and "122" is what people call 15-122. */
-function testOf(word: string) {
+/** Whether a word of the term is a word, or starts one. A numeral has to be one, and `isEnd` is for "122", which is what people call 15-122. */
+function testOf(word: string, isEnd: boolean) {
   const same = NUMERALS.find((numeral) => numeral.includes(word));
-  if (same) {
-    const isIn = (text: string) => same.some((numeral) => text.includes(` ${numeral} `));
-    return { inName: ({ names }: Findable<unknown>) => isIn(` ${names.join(" ")} `), isIn };
-  }
-  const isIn = (text: string) => text.includes(` ${word}`);
+  const isIn = same
+    ? (text: string) => same.some((numeral) => text.includes(` ${numeral} `))
+    : (text: string) => text.includes(` ${word}`);
+  const isWord = ({ names }: Findable<unknown>) =>
+    names.some((name) => name === word || same?.includes(name) || (isEnd && endOf(name) === word));
   return {
-    inName: ({ names, joined }: Findable<unknown>) =>
-      isIn(joined) || (word.length === 3 && names.some((name) => endOf(name) === word)),
     isIn,
+    isWord,
+    inName: (found: Findable<unknown>) => isWord(found) || (!same && isIn(found.joined)),
   };
 }
 
 /** From here on a word is not in the name. */
-const BESIDE = 3;
+const BESIDE = 5;
 
-/** How well it matches, from 0 for the best: the number, the start of the name, words of the name, then the other texts. */
+/** How well it matches, from 0 for the best: the number, whole words of the name, the start of words, then the other texts. What begins the name is before what is further on. */
 function rankOf<T>(found: Findable<T>, words: string[], tests: ReturnType<typeof testOf>[]) {
   const { number, names, joined, more } = found;
-  if (words.length === 1 && number && endOf(number) === words[0]) return 0;
+  if (words.length === 1 && endOf(number) === words[0] && tests[0]!.isWord(found)) return 0;
   const inName = tests.map(({ inName }) => inName(found));
   if (!inName.includes(false)) {
     const start = words.join("");
     const isStart =
       joined.startsWith(` ${start}`) || (number && names.slice(1).join("").startsWith(start));
-    return isStart ? 1 : 2;
+    return (tests.every(({ isWord }) => isWord(found)) ? 1 : 3) + (isStart ? 0 : 1);
   }
   const last = Math.max(
     ...tests.map(({ isIn }, i) => (inName[i] ? 0 : more.findIndex(isIn) + 1 || Infinity)),
@@ -104,7 +104,9 @@ function close<T>(list: Findable<T>[], words: string[]) {
   const whole = words.join("");
   if (whole.length < 5 || /^\d+$/.test(whole)) return [];
   const typos = ({ names }: Findable<T>) => {
-    if (joinedFrom(names).some((from) => typosIn(whole, from) <= allowedIn(whole))) return 0;
+    const asOne = Math.min(...joinedFrom(names).map((from) => typosIn(whole, from)));
+    if (asOne <= allowedIn(whole)) return asOne;
+    if (words.length === 1) return Infinity;
     let sum = 0;
     for (const word of words) {
       const fewest = Math.min(...names.map((name) => typosIn(word, name)));
@@ -126,7 +128,9 @@ const LONG = 8;
 /** What matches in each of these lists, the best first. Where nothing does in any of them, what comes close, and for a long word also when it is only in the text of something. */
 export function searchAll<L extends Findable<unknown>[][]>(lists: [...L], term: string) {
   const words = toWords(term);
-  const tests = words.map(testOf);
+  // "15-1" is on the way to 15-122, and not 69-151.
+  const typed = term.trim().split(/\s+/);
+  const tests = words.map((word) => testOf(word, word.length === 3 && typed.includes(word)));
   const ranked = lists.map((list) =>
     words.length === 0
       ? []

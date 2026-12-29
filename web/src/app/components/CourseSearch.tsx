@@ -1,6 +1,14 @@
 "use client";
 
-import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import {
+  useDeferredValue,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent,
+} from "react";
 import { useSchedule } from "~/context/ScheduleContext";
 import { type CourseName, shortName } from "../utils/api/organizations";
 import { useCourseNames } from "../data/useSearchable";
@@ -18,13 +26,14 @@ export default function CourseSearch({ autoFocus = false }: { autoFocus?: boolea
   const [isUsed, setIsUsed] = useState(false);
   const { data: courses, error, retry } = useCourseNames(isUsed);
   const [query, setQuery] = useState("");
+  const shown = useDeferredValue(query);
   const [active, setActive] = useState(0);
   const [adding, setAdding] = useState<number[]>([]);
   const box = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const listId = useId();
 
-  const results = useMemo(() => search(courses ?? [], query).slice(0, SHOWN), [courses, query]);
+  const results = useMemo(() => search(courses ?? [], shown).slice(0, SHOWN), [courses, shown]);
   const isSearching = query.trim() !== "";
 
   useEffect(() => {

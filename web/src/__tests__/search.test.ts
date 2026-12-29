@@ -7,9 +7,11 @@ import type { ClubListing } from "../app/utils/types";
 
 /** By number, each with how many sections it has. */
 const COURSES: [string, number][] = [
+  ["07-280 Artificial Intelligence", 40],
   ["09-122 Molecular Tools", 1],
   ["12-200 Challenges", 1],
   ["12-221 Environmental Chemistry", 1],
+  ["15-104 Computing for Creative Art", 1],
   ["15-122 Principles of Imperative Computation", 24],
   ["15-213 Introduction to Computer Systems", 30],
   ["15-251 Great Ideas in Theoretical Computer Science", 12],
@@ -20,6 +22,7 @@ const COURSES: [string, number][] = [
   ["33-141 Physics I for Engineering Students", 8],
   ["33-142 Physics II for Engineering Students", 8],
   ["69-136 Basketball Skills", 1],
+  ["69-151 Yoga", 60],
 ];
 const courses = COURSES.map(([name, size]) => toFindable(name, name, [], size));
 
@@ -62,6 +65,8 @@ describe("the one search", () => {
     ["15 122", ["15-122"]],
     ["15122", ["15-122"]],
     ["15-12", ["15-122"]],
+    ["15-1", ["15-122", "15-104"]],
+    ["art", ["15-104", "07-280"]],
     ["algor", ["15-451"]],
     // "1" is the first of several, not the start of a number.
     ["physics 1", ["33-141"]],

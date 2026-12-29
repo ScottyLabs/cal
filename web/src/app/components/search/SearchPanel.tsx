@@ -3,6 +3,7 @@
 import {
   type KeyboardEvent,
   type MouseEvent,
+  useDeferredValue,
   useEffect,
   useId,
   useMemo,
@@ -36,14 +37,15 @@ export default function SearchPanel({ onClose }: { onClose: () => void }) {
   const { courses, clubs } = useSchedule();
   const [term, setTerm] = useState("");
   const [active, setActive] = useState(0);
-  // Enter was pressed before there was something to search in, with or without the command key.
+  // Enter was pressed before what they typed was found, with or without the command key.
   const pending = useRef<{ wide: boolean } | null>(null);
   const list = useRef<HTMLDivElement>(null);
   const router = useRouter();
   const { show } = useOpen();
   const id = useId();
 
-  const query = term.trim();
+  // Typing stays fast while what is found follows.
+  const query = useDeferredValue(term.trim());
   const { academicDates: dates, goTo } = useCalendar();
   const { data: plans } = useData(isSignedIn ? "me/plans" : "", fetchPlans);
   const courseNames = useCourseNames();
@@ -74,8 +76,8 @@ export default function SearchPanel({ onClose }: { onClose: () => void }) {
   useEffect(() => {
     if (pending.current && lists && options[0]) choose(options[0], pending.current.wide);
     pending.current = null;
-    // oxlint-disable-next-line react-hooks/exhaustive-deps -- only when there is something to search in
-  }, [lists]);
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- only when something else is found
+  }, [lists, query]);
 
   const move = (index: number) => {
     setActive(index);
@@ -88,7 +90,7 @@ export default function SearchPanel({ onClose }: { onClose: () => void }) {
       e.preventDefault();
       const wide = e.metaKey || e.ctrlKey;
       const option = options[active];
-      if (query && !lists) pending.current = { wide };
+      if (term.trim() !== query || (query && !lists)) pending.current = { wide };
       else if (option) choose(option, wide);
     } else if (options.length > 0 && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
       e.preventDefault();
