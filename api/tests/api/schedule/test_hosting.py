@@ -184,6 +184,17 @@ def test_the_host_can_change_until_someone_goes(api, hosted, edit, go, page, wor
     assert edit(event_id, org_id=world["org1"]).status_code == 409
 
 
+def test_the_host_hears_how_many_followers_have_it(api, host, world):
+    schedule = api("GET", "/schedule", ALICE).json["schedule_id"]
+    api("PUT", f"/schedules/{schedule}/organizations/{world['org1']}", ALICE)
+    club = {"org_id": world["org1"]}
+    made = [
+        host(**fields).json["followers"]
+        for fields in (club, {**club, "title": "B", "is_listed": False}, {"title": "C"})
+    ]
+    assert made == [1, 0, 0]
+
+
 def test_the_form_knows_for_which_club_someone_hosted_last(api, hosted, world):
     def last():
         rows = api("GET", "/me/categories", BOB).json

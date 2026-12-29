@@ -566,7 +566,8 @@ export type Scanned = {
   is_full: boolean;
 };
 
-export type CreateEventResponse = { event_id: number; key: string | null };
+/** `followers`: how many have it on their calendar now. */
+export type CreateEventResponse = { event_id: number; key: string | null; followers?: number };
 
 export interface CalendarSourceType {
   id: number;

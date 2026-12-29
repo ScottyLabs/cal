@@ -505,6 +505,23 @@ describe("a new event", () => {
     expect(created()).toMatchObject({ org_id: "3", category_id: 7 });
   });
 
+  it.each([
+    [48, true, "Published. 48 followers see it on their calendar."],
+    [0, true, "Published. People can find it under Events."],
+    [48, false, "Published. Share the link with your guests."],
+  ])("says who has it once it is published: %i, %s", async (followers, isListed, text) => {
+    vi.mocked(createEvent).mockResolvedValue({ event_id: 7, key: null, followers });
+    await open("Host for Social");
+    type("Event name", "GBM");
+    if (!isListed) {
+      openLine("Who can come");
+      await onlyWithLink();
+      expect(screen.getByText(/You can list it later, and the link stays the same/)).toBeVisible();
+    }
+    click("Publish");
+    expect(await screen.findByText(text)).toBeInTheDocument();
+  });
+
   it("does not begin with the errors of the one before it", async () => {
     await open("Host");
     click("Publish");

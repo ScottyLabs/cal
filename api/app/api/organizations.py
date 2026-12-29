@@ -5,7 +5,7 @@ from collections import Counter
 from datetime import date, datetime, timedelta, timezone
 
 from flask import Blueprint, abort, g, jsonify, request
-from sqlalchemy import func, select
+from sqlalchemy import select
 
 from app.api.request import body, day_arg
 from app.models.cancellation import remember_canceled
@@ -21,9 +21,8 @@ from app.models.models import (
     Event,
     EventOccurrence,
     Organization,
-    Schedule,
-    ScheduleOrg,
 )
+from app.models.organization import count_followers
 from app.models.series import group_series
 from app.models.suggestions import is_for_everyone
 from app.services.updates import lines_move, tell_taken_down
@@ -156,7 +155,7 @@ def get_summary(org_id: int):
             "upcoming": upcoming,
             "past": past if admin or not upcoming else [],
             **({"others": _of_others(db, org, now)} if is_course else {}),
-            "followers": _count_followers(db, org_id) if admin else None,
+            "followers": count_followers(db, org_id) if admin else None,
         }
     )
 
@@ -223,20 +222,6 @@ def _count_past(
         for series in past:
             if (series["event_id"], series["day"]) == (event_id, day.isoformat()):
                 series |= count
-
-
-def _count_followers(db, org_id: int) -> int:
-    """In their newest schedule: everyone has one for each semester."""
-    newest = select(func.max(Schedule.id)).where(Schedule.semester.isnot(None))
-    followers = (
-        select(func.count())
-        .select_from(ScheduleOrg)
-        .where(
-            ScheduleOrg.org_id == org_id,
-            ScheduleOrg.schedule_id.in_(newest.group_by(Schedule.user_id)),
-        )
-    )
-    return db.scalar(followers)
 
 
 @orgs_bp.get("/organizations/<int:org_id>/free-times")

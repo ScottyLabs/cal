@@ -37,6 +37,7 @@ from app.models.models import (
     EventPicture,
     Organization,
 )
+from app.models.organization import count_followers
 from app.models.picture import new_secret, picture_path, poster_of
 from app.models.recurrence_rule import (
     recurrence_rule_to_dict,
@@ -91,7 +92,12 @@ def create_event():
     if host.type != "PERSON" and runs_event(db, event):
         go_as_host(db, me().id, event)
     db.commit()
-    return jsonify({"event_id": event.id, "key": event.key}), 201
+    # Who has it on their calendar from now on, so that the host knows what is left to do.
+    followers = 0
+    if host.type != "PERSON" and event.is_listed:
+        followers = count_followers(db, host.id)
+    made = {"event_id": event.id, "key": event.key, "followers": followers}
+    return jsonify(made), 201
 
 
 def _dates_arg(db, event: Event, data: dict) -> Dates | None:

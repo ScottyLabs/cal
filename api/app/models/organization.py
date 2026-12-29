@@ -1,6 +1,15 @@
 import re
 
-from app.models.models import Admin, Category, Organization, User
+from sqlalchemy import func, select
+
+from app.models.models import (
+    Admin,
+    Category,
+    Organization,
+    Schedule,
+    ScheduleOrg,
+    User,
+)
 from app.models.user import name_of
 
 
@@ -56,3 +65,17 @@ def default_category_id(db, org: Organization, user: User, title: str) -> int:
         db.add(category)
         db.flush()
     return category.id
+
+
+def count_followers(db, org_id: int) -> int:
+    """In their newest schedule: everyone has one for each semester."""
+    newest = select(func.max(Schedule.id)).where(Schedule.semester.isnot(None))
+    followers = (
+        select(func.count())
+        .select_from(ScheduleOrg)
+        .where(
+            ScheduleOrg.org_id == org_id,
+            ScheduleOrg.schedule_id.in_(newest.group_by(Schedule.user_id)),
+        )
+    )
+    return db.scalar(followers)

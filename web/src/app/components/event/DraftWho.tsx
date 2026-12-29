@@ -270,8 +270,9 @@ export default function DraftWho({
         </Setting>
         {!isListed && (
           <p>
-            Not listed on CMU Cal
-            {!isNew && first.isListed && ". Links you shared before stop working."}
+            {!isNew && first.isListed
+              ? "Not listed on CMU Cal. Links you shared before stop working."
+              : "Not listed on CMU Cal. You can list it later, and the link stays the same."}
           </p>
         )}
       </div>
