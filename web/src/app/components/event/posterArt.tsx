@@ -95,7 +95,7 @@ function DateArt({ event, height, shape }: ArtProps) {
 }
 
 /** Wider than a poster, because its paper can go on beside it. */
-const SEA = { x: -2 * W, width: 5 * W };
+const SEA = { x: -2 * W, width: 10 * W };
 
 /** The sky over the water at that hour: the sun on its way, or the moon. */
 function SkyArt({ event, height, text, shape, paper }: ArtProps) {
