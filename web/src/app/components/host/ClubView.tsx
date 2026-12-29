@@ -188,6 +188,8 @@ export default function ClubView({ id, size }: Props) {
           list="Clubs"
           calendar={`/?open=${toParam({ kind: "club", id })}`}
           manages={canManage ? id : undefined}
+          name={org?.name ?? "CMU Cal"}
+          path={`/clubs/${id}`}
         />
         {content}
       </div>

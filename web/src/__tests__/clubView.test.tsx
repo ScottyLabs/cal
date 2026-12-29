@@ -72,6 +72,15 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+it("has the link of its page, for officers and friends", async () => {
+  const writeText = vi.fn().mockResolvedValue(undefined);
+  vi.stubGlobal("navigator", { ...navigator, clipboard: { writeText } });
+  open(clubOf(), { size: "page" });
+  fireEvent.click(await button("Copy link"));
+  expect(writeText).toHaveBeenCalledWith(expect.stringMatching(/\/clubs\/4$/));
+  vi.unstubAllGlobals();
+});
+
 describe("what a club is", () => {
   it("says it, with where to join", async () => {
     open(clubOf());

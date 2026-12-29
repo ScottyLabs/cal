@@ -55,6 +55,8 @@ function Layout({ size, number, course, children }: LayoutProps) {
           list="Courses"
           calendar={`/?open=${number}`}
           manages={canManage ? course?.org_id : undefined}
+          name={number}
+          path={`/courses/${number}`}
         />
         {children}
       </div>
