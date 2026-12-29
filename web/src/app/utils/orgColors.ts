@@ -12,6 +12,14 @@ export const PALETTE = [
   "#941120",
 ] as const;
 
+/** Which of them look alike as a tint. */
+const FAMILIES = ["blue", "green", "gold", "green", "blue", "red", "green", "red"];
+const familyOf = (color: string) => FAMILIES[PALETTE.findIndex((one) => one === color)]!;
+/** Red comes last where another color has to be found, because it also means that something is wrong. */
+const OTHERS = PALETTE.toSorted(
+  (a, b) => Number(familyOf(a) === "red") - Number(familyOf(b) === "red"),
+);
+
 /** Of the buildings on the campus map, from the one with the most on. Two are too dark for a dark sheet. */
 export const INKS = {
   light: ["#c41230", "#0077ba", "#fdb515", "#1f4c4c", "#e98a3a", "#043673", "#719f94", "#ef3a47"],
@@ -67,7 +75,7 @@ export const colorOfHost = (id: number) => (id > 0 ? PALETTE[id % PALETTE.length
 
 type Colors = Map<number, string>;
 
-/** Their colors, all different for the first eight. Each keeps the one it had before, or the one that everyone sees who does not follow it. Only where another has that already does it get the first that is free. */
+/** Their colors, all different for the first eight. Each keeps the one it had before, or the one that everyone sees who does not follow it. Only where another looks like that already does it get one that looks different, or the first that is free. */
 export function assignOrgColors(orgIds: number[], before: Colors = new Map()): Colors {
   const colors: Colors = new Map(
     orgIds.flatMap((id) => (before.has(id) ? [[id, before.get(id)!]] : [])),
@@ -75,8 +83,11 @@ export function assignOrgColors(orgIds: number[], before: Colors = new Map()): C
   for (const id of orgIds) {
     if (colors.has(id)) continue;
     const taken = new Set(colors.values());
-    const own = colorOfHost(id);
-    colors.set(id, taken.has(own) ? (PALETTE.find((color) => !taken.has(color)) ?? own) : own);
+    const alike = new Set([...taken].map(familyOf));
+    const choice = [colorOfHost(id), ...OTHERS];
+    const color =
+      choice.find((one) => !alike.has(familyOf(one))) ?? choice.find((one) => !taken.has(one));
+    colors.set(id, color ?? choice[0]!);
   }
   return new Map(orgIds.map((id) => [id, colors.get(id)!]));
 }
