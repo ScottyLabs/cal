@@ -18,6 +18,7 @@ KEPT = (
     "/api/events/next",
     "/api/courses/names",
     "/api/academic-dates",
+    "/api/search",
 )
 # Not kept, but its first queries take a while.
 FIRST = "/api/courses/15-122"

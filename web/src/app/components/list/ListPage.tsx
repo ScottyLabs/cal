@@ -43,7 +43,7 @@ export default function ListPage(props: Props) {
     >
       <header className="sticky top-0 z-10 flex-shrink-0 border-b border-line bg-surface">
         <div
-          className={`flex min-h-[60px] items-center gap-1 pl-[22px] pr-4 max-md:min-h-14 max-md:pl-[18px] max-md:pr-2 ${back ? "max-md:flex-wrap max-md:pb-2.5 max-md:pt-3" : ""}`}
+          className={`relative flex min-h-[60px] items-center gap-1 pl-[22px] pr-4 max-md:min-h-14 max-md:pl-[18px] max-md:pr-2 ${back ? "max-md:flex-wrap max-md:pb-2.5 max-md:pt-3" : ""}`}
         >
           <h1
             className={`title ${views ? "flex-shrink-0" : "mr-auto min-w-0"} ${back ? "max-md:basis-full" : ""}`}
@@ -60,7 +60,7 @@ export default function ListPage(props: Props) {
           <SearchInput
             label={search.label}
             placeholder={search.placeholder}
-            className={`w-[220px] min-w-[120px] max-md:w-[164px] max-md:min-w-[76px] ${views ? "search-folds max-md:ml-auto" : "max-md:ml-2"}`}
+            className={`w-[220px] min-w-[120px] max-md:w-[164px] max-md:min-w-[76px] ${views ? "search-folds max-md:ml-auto max-md:focus-within:absolute max-md:focus-within:inset-x-[18px] max-md:focus-within:z-10 max-md:focus-within:w-auto max-md:focus-within:bg-surface" : "max-md:ml-2"}`}
             autoComplete="off"
             value={search.term}
             onChange={(e) => search.onChange(e.target.value)}

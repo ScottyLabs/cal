@@ -1,7 +1,8 @@
 import type { EventType } from "../types/EventType";
-import { placeText } from "./places";
+import { BUILDINGS } from "./buildings";
+import { placeText, whereOf } from "./places";
+import { toFindable } from "./search";
 import { hostNames, onSameDay, type Session } from "./session";
-import { wordsOf } from "./helpers";
 
 const isFromCatalog = (event: Pick<EventType, "source_url">) =>
   !!event.source_url?.includes("/SOCServlet/");
@@ -36,7 +37,9 @@ export type ListedEvent = Pick<
   | "poster"
   | "picture"
 > &
-  Pick<Session, "cohost"> & { /** Of the club that holds it. */ logo?: string | null };
+  Pick<Session, "cohost" | "place_in_text" | "topics"> & {
+    /** Of the club that holds it. */ logo?: string | null;
+  };
 
 /** An event of a search or a list, until the calendar has loaded its week and knows more. */
 export function toSession(event: ListedEvent): Session {
@@ -53,6 +56,8 @@ export function toSession(event: ListedEvent): Session {
     all_day: event.is_all_day,
     timezone,
     location: event.location,
+    place_in_text: event.place_in_text,
+    topics: event.topics,
     host_id: hostId,
     host: event.org ?? "",
     logo: event.logo,
@@ -76,17 +81,21 @@ export function plainText(description: string) {
   return new DOMParser().parseFromString(html, "text/html").body.textContent?.trim() ?? "";
 }
 
-/** Whether every word of `term` starts a word of the title, host, topics or place. Case, accents and apostrophes do not matter. */
-export function matches(session: Session, term: string) {
-  const place = placeText(session.location);
-  // "DH 1211" is also found as "Doherty Hall 1211", when that is how it was written.
-  const words = wordsOf(
-    [
-      session.title,
-      hostNames(session),
-      ...(session.topics ?? []),
-      place ? `${place} ${session.location}` : session.place_in_text,
-    ].join(" "),
-  );
-  return wordsOf(term).every((wanted) => words.some((word) => word.startsWith(wanted)));
+/** The same thing on other dates has the same. */
+export const titleKey = ({ host_id, title }: Pick<Session, "host_id" | "title">) =>
+  `${host_id}/${title}`;
+
+/** To find it by its title, its hosts, its topics and place, and by the `words` of its description. "DH 1211" is also "Doherty Hall 1211". */
+export function toFindableEvent(session: Session, words = "") {
+  const { building } = whereOf(session);
+  const where = [
+    placeText(session.location) ? session.location : session.place_in_text,
+    building,
+    ...(building ? BUILDINGS[building]!.names : []),
+  ];
+  return toFindable(session, session.title, [
+    hostNames(session),
+    [...(session.topics ?? []), ...where].join(" "),
+    words,
+  ]);
 }

@@ -1,14 +1,13 @@
 import { campusNow } from "../../utils/clock";
 import type { Club, Course } from "../../utils/types";
 import type { OpenPlan } from "../../utils/api/plans";
-import type { SearchResults } from "../../utils/api/search";
-import { shortName } from "../../utils/api/organizations";
+import type { SearchIndex } from "../../utils/api/search";
+import { type CourseName, shortName } from "../../utils/api/organizations";
+import type { AcademicDate } from "../../utils/academicDates";
 import { formatDay, formatStart } from "../../utils/calendarUtils";
-import { addDays, dayKey } from "../../utils/days";
-import { type ListedEvent, toSession } from "../../utils/event";
-import { loadClubNames, loadCourseNames } from "../../utils/names";
+import { addDays, dayKey, fromKey } from "../../utils/days";
 import { FIND_PATH, type Open, openOf, pathOf, planPath } from "../../utils/open";
-import { findOrgs, toOption } from "../../utils/orgSearch";
+import { type Findable, searchAll, toFindable } from "../../utils/search";
 import { endOf, hasHours, type Session, startOf } from "../../utils/session";
 import { weekday } from "../calendar/DayNumber";
 
@@ -23,8 +22,8 @@ export type Option = {
       /** Whose number or logo it starts with. */
       host: { id: number; name: string; logo?: string | null };
     }
-  /** An event that has no time yet, which only has a page. */
-  | { path: string }
+  /** An event that has no time yet, or a day of the calendar. */
+  | { path: string; day?: string }
 );
 
 /** The page of its own. */
@@ -36,10 +35,11 @@ const planOption = ({ token, title }: OpenPlan): Option => ({
   note: "Find a time",
 });
 
+const monthDay = (date: Date) => formatDay(date).replace(/^\w+, /u, "");
+
 /** "Sun 11:30 AM" in the coming days, then "Jan 28, 6:30 PM". What has been going on for days says until when. */
 function whenOf(session: Session) {
   const start = startOf(session);
-  const monthDay = (date: Date) => formatDay(date).replace(/^\w+, /u, "");
   const isSoon = start.getTime() < addDays(campusNow(), 6).getTime();
   if (hasHours(session)) {
     return `${isSoon ? weekday(start) : `${monthDay(start)},`} ${formatStart(start)}`;
@@ -67,15 +67,19 @@ const clubOption = (id: number, name: string, logo: string | null): Option => ({
   note: "Club",
 });
 
-function eventOption(event: ListedEvent): Option {
-  const session = toSession(event);
-  return {
-    to: openOf(session),
-    host: { id: session.host_id, name: session.host, logo: session.logo },
-    title: session.title,
-    note: whenOf(session),
-  };
-}
+const eventOption = (session: Session): Option => ({
+  to: openOf(session),
+  host: { id: session.host_id, name: session.host, logo: session.logo },
+  title: session.title,
+  note: whenOf(session),
+});
+
+const dateOption = ({ day, name }: AcademicDate): Option => ({
+  path: `/?day=${day}`,
+  day,
+  title: name,
+  note: monthDay(fromKey(day)),
+});
 
 export const ownOptions = (courses: Course[], clubs: Club[], plans: OpenPlan[]): Option[] => [
   ...plans.map(planOption),
@@ -83,24 +87,34 @@ export const ownOptions = (courses: Course[], clubs: Club[], plans: OpenPlan[]):
   ...clubs.map(({ org_id, name, logo }) => clubOption(org_id, name, logo)),
 ];
 
-/** Courses and clubs whose name comes close, for a term with a typo. */
-export async function closeOptions(term: string): Promise<Option[]> {
-  const [courses, clubs] = await Promise.all([loadCourseNames(), loadClubNames()]);
-  const logos = new Map(clubs.map(({ id, logo }) => [id, logo]));
-  const names = clubs.map(({ id, name }) => toOption(id, name));
+/** What the search looks through. */
+type Sources = {
+  courses: Findable<CourseName>[];
+  events: Findable<Session>[];
+  hosts: SearchIndex["hosts"];
+  dates: AcademicDate[];
+  plans: OpenPlan[];
+};
+
+/** Ready to be searched, once for all that is typed. */
+export function toLists({ courses, events, hosts, dates, plans }: Sources) {
+  const today = dayKey(campusNow());
+  const seen = new Set<string>();
+  // Of a break the first day that is left.
+  const toCome = dates.filter(({ day, name }) => {
+    if (day < today || seen.has(name)) return false;
+    seen.add(name);
+    return true;
+  });
   return [
-    ...findOrgs(names, term, 4).map(({ id, name }) => clubOption(id, name, logos.get(id) ?? null)),
-    ...findOrgs(courses, term, 4).map(({ id, name }) => courseOption(id, name)),
-  ];
+    courses,
+    // "15-440" is the course before it is the project.
+    plans.map((plan) => toFindable(planOption(plan), plan.title)),
+    toCome.map((date) => toFindable(date, date.name)),
+    events,
+    hosts.map((host) => toFindable(host, host.name, [host.tags.join(" "), host.words])),
+  ] as const;
 }
-
-export const foundOptions = ({ courses, clubs, events }: SearchResults): Option[] => [
-  ...courses.map(({ id, number, name }) => courseOption(id, `${number} ${name}`)),
-  ...events.map(eventOption),
-  ...clubs.map(({ id, name, logo }) => clubOption(id, name, logo)),
-];
-
-const isCourse = (option: Option) => "to" in option && option.to.kind === "course";
 
 const FIND: Option = { path: FIND_PATH, title: "Find a time", note: "With others" };
 /** What else it is called. */
@@ -110,11 +124,16 @@ const FIND_NAMES = ["find a time", "when2meet", "doodle", "availability", "sched
 export const findOption = (term: string): Option[] =>
   term.length > 3 && FIND_NAMES.some((name) => name.startsWith(term.toLowerCase())) ? [FIND] : [];
 
-/** With those of the person's own plans that have this name. "15-440" is the course before it is the project. */
-export function withPlans(options: Option[], plans: OpenPlan[], term: string): Option[] {
-  const names = plans.map(({ title }, index) => toOption(index, title));
-  const found = findOrgs(names, term).map(({ id }) => planOption(plans[id]!));
-  const first = options.findIndex((option) => !isCourse(option));
-  const at = first < 0 ? options.length : first;
-  return [...options.slice(0, at), ...found, ...options.slice(at)];
+const MOST = 6;
+
+/** The best of each kind. */
+export function findOptions(lists: ReturnType<typeof toLists>, term: string): Option[] {
+  const [courses, plans, dates, events, hosts] = searchAll([...lists], term);
+  return [
+    ...courses.slice(0, MOST).map(({ id, name }) => courseOption(id, name)),
+    ...plans.slice(0, MOST),
+    ...dates.slice(0, MOST).map(dateOption),
+    ...events.slice(0, MOST).map(eventOption),
+    ...hosts.slice(0, MOST).map(({ id, name, logo }) => clubOption(id, name, logo)),
+  ];
 }

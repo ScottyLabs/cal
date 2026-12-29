@@ -169,12 +169,9 @@ def delete_plan(token: str):
     return "", 204
 
 
-@plans_bp.put("/plans/<token>/answer")
-def put_answer(token: str):
-    """When the caller cannot, besides what is in their schedule: {"busy": {"2027-01-19": [[540, 660]]}}, in minutes from midnight."""
-    db = g.db
-    busy = body().get("busy")
-    if not isinstance(busy, dict) or not all(
+def _times(name: str) -> dict:
+    times = body().get(name, {})
+    if not isinstance(times, dict) or not all(
         isinstance(spans, list)
         and len(spans) <= MAX_SPANS
         and all(
@@ -184,14 +181,25 @@ def put_answer(token: str):
             and span[0] < span[1]
             for span in spans
         )
-        for spans in busy.values()
+        for spans in times.values()
     ):
-        abort(400, "busy must have a list of times for each day")
+        abort(400, f"{name} must have a list of times for each day")
+    return times
+
+
+@plans_bp.put("/plans/<token>/answer")
+def put_answer(token: str):
+    """When the caller cannot, besides what is in their schedule: {"busy": {"2027-01-19": [[540, 660]]}}, in minutes from midnight. `skips`: the same for when they can although something of theirs is on."""
+    db = g.db
+    times = {what: _times(what) for what in ("busy", "skips")}
     plan = _find_open(db, token)
     if is_over(plan):
         abort(409, "These days are over")
     # The days can have changed since the page was opened.
-    busy = {day: merged(busy[day]) for day in days_of(plan) if busy.get(day)}
+    busy, skips = (
+        {day: merged(spans[day]) for day in days_of(plan) if spans.get(day)}
+        for spans in times.values()
+    )
     answer = db.get(PlanAnswer, (plan.id, me().id))
     if not answer:
         count = select(func.count()).where(PlanAnswer.plan_id == plan.id)
@@ -199,7 +207,7 @@ def put_answer(token: str):
             abort(409, f"{MAX_PEOPLE} people have answered already")
         answer = PlanAnswer(plan_id=plan.id, user_id=me().id)
         db.add(answer)
-    answer.busy, answer.asked = busy, asked_now(plan)
+    answer.busy, answer.skips, answer.asked = busy, skips, asked_now(plan)
     answer.answered_at = datetime.now(timezone.utc)
     db.commit()
     return "", 204

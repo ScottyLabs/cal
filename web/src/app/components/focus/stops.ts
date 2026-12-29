@@ -40,6 +40,7 @@ export function stopsOn(sessions: Session[], day: string): Stop[] {
     const last = stops.at(-1);
     if (last && stop.start < last.end) {
       last.name += `, ${stop.name}`;
+      last.place = [...new Set([last.place, stop.place])].filter(Boolean).join(", ");
       last.end = new Date(Math.max(last.end.getTime(), stop.end.getTime()));
     } else stops.push(stop);
   }

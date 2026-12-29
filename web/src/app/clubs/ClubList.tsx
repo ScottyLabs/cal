@@ -6,9 +6,10 @@ import { Empty } from "@components/ui/States";
 import { useOpen } from "../hooks/useOpen";
 import { isThisWeek } from "../utils/days";
 import { startsAt } from "../utils/meetings";
+import { useFindableClubs } from "../data/useSearchable";
 import type { ClubListing } from "../utils/types";
 import ClubRow from "./ClubRow";
-import { findClubs, type Kind, toSearchable } from "./search";
+import { findClubs, type Kind } from "./search";
 
 const isMeeting = ({ next }: ClubListing) => !!next && isThisWeek(startsAt(next));
 
@@ -21,7 +22,7 @@ export default function ClubList({ clubs, term, kind, view }: Props) {
   // A club that is followed here keeps its place, so that the list does not move under the pointer.
   const [own] = useState(followed);
 
-  const searchable = useMemo(() => {
+  const all = useMemo(() => {
     const listed = new Set(clubs.map(({ id }) => id));
     // Campus groups can be followed too, but the directory only has clubs.
     const groups = own
@@ -35,12 +36,13 @@ export default function ClubList({ clubs, term, kind, view }: Props) {
         managed: false,
         next: null,
       }));
-    return [...groups, ...clubs].map(toSearchable);
+    return [...groups, ...clubs];
   }, [clubs, own]);
+  const { findable, isComplete } = useFindableClubs(all, !!term.trim());
 
   const [meeting, others] = useMemo(() => {
     const ownIds = new Set(own.map(({ org_id }) => org_id));
-    const found = findClubs(searchable, term, kind);
+    const found = findClubs(findable, term, kind);
     const ownFirst = (list: ClubListing[]) => [
       ...list.filter(({ id }) => ownIds.has(id)),
       ...list.filter(({ id }) => !ownIds.has(id)),
@@ -48,7 +50,7 @@ export default function ClubList({ clubs, term, kind, view }: Props) {
     // Of a search the best match comes first.
     const inOrder = term.trim() ? (list: ClubListing[]) => list : ownFirst;
     return [inOrder(found.filter(isMeeting)), inOrder(found.filter((club) => !isMeeting(club)))];
-  }, [searchable, own, term, kind]);
+  }, [findable, own, term, kind]);
 
   const row = (club: ClubListing) => (
     <ClubRow key={club.id} club={club} isOpen={open?.kind === "club" && open.id === club.id} />
@@ -69,7 +71,7 @@ export default function ClubList({ clubs, term, kind, view }: Props) {
           </LongList>
         </ListSection>
       )}
-      {meeting.length + others.length === 0 && (
+      {isComplete && meeting.length + others.length === 0 && (
         <ListSection className="pt-3">
           <Empty>
             {term.trim() ? `No clubs match "${term.trim()}"` : "No clubs in this category"}

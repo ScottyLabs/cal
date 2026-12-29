@@ -5,6 +5,8 @@ import { useSchedule } from "~/context/ScheduleContext";
 import { finishSetup } from "./api/schedules";
 import { inTab } from "./kept";
 import { isPlanPath } from "./open";
+import { isUndecided } from "./sections";
+import type { Club, Course } from "./types";
 
 /** "term" is for someone who comes back in a new semester, and only has to add courses. */
 const STEPS = ["courses", "clubs", "google", "term"] as const;
@@ -64,11 +66,22 @@ function remember(from: SetupStep | null, to: SetupStep) {
   window.history.pushState(withEntry({ step: to, before: before + 1 }), "");
 }
 
+/** Where someone goes on who stopped in the middle, maybe on another device: the first step that is not done. */
+function firstStep(setup: "first" | "term" | null, courses: Course[], clubs: Club[]) {
+  if (setup === "term") {
+    const hasClasses = courses.some(({ terms }) => terms.some(({ chosen }) => chosen.length > 0));
+    return hasClasses ? null : "term";
+  }
+  if (!setup) return null;
+  if (courses.length === 0 || courses.some(isUndecided)) return "courses";
+  return clubs.length === 0 ? "clubs" : "google";
+}
+
 /** The step to show, or null for everyone who is not setting up, and a way to another step. */
 export function useSetup() {
   const user = useAuth().user?.sub ?? "";
   const pathname = usePathname();
-  const { currentScheduleId, setup } = useSchedule();
+  const { currentScheduleId, setup, courses, clubs } = useSchedule();
   const isAdding = useSyncExternalStore(
     subscribe,
     () => adding === pathname,
@@ -79,7 +92,7 @@ export function useSetup() {
     () => (user && welcomed === user ? "welcome" : inTab.get(key(user))),
     () => null,
   );
-  const first = setup && (setup === "first" ? "courses" : "term");
+  const first = firstStep(setup, courses, clubs);
   let step: SetupStep | null = STEPS.find((one) => one === (saved ?? first)) ?? null;
   if (saved === "welcome") step = saved;
   // A friend asked a question there, which comes first.

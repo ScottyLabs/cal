@@ -262,8 +262,9 @@
   @apply block whitespace-nowrap font-extrabold;
 }
 
+/* Above the buttons of the page. */
 .focus-leave p:last-child {
-  bottom: 5vh;
+  bottom: max(5vh, 60px);
   left: 3vw;
   @apply absolute;
 }

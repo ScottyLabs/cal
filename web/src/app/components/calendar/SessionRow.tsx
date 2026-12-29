@@ -25,7 +25,7 @@ type Props = {
   to?: Open;
   /** Under the title. Its host and place when left out. */
   children?: ReactNode;
-  /** What the person goes to at that time, said while they do not go to this. */
+  /** What the person goes to at that time. Said while they do not go to this, and on a day. */
   overlap?: Session;
   /** See GoButton. */
   onGo?: () => void;
@@ -82,7 +82,9 @@ export default function SessionRow(props: Props) {
       {canceled && <span className="block font-semibold text-now">Canceled</span>}
       {moved && <span className="block font-semibold text-now">{moved}</span>}
       {lastDay && <span className="block">Until {lastDay}</span>}
-      {overlap && !going && <span className="block text-now">Overlaps {fullName([overlap])}</span>}
+      {overlap && (isOnDay || !going) && (
+        <span className="block text-now">Overlaps {fullName([overlap])}</span>
+      )}
     </Row>
   );
 }

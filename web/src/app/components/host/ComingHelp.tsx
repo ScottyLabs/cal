@@ -30,11 +30,10 @@ type Props = {
 export const isCourseEvent = (event: { title: string }, help: HelpHours[]) =>
   !isOfficeHours(event) && !help.some(({ title }) => title === event.title);
 
-/** The office hours of the next seven days, to go to one of them. Where there are usual ones, others in four weeks. */
-export default function ComingHelp({ courseId, number, help, isPage, children }: Props) {
-  const [isAll, setIsAll] = useState(false);
+/** The office hours of the next seven days. Where there are usual ones, others in four weeks. */
+export function useComingHelp(courseId: number, help: HelpHours[]) {
   const now = campusNow();
-  const { sessions, loading, failed, retry } = useSessions(
+  const { sessions, ...rest } = useSessions(
     dayKey(now),
     dayKey(addDays(now, help.length > 0 ? 28 : 7)),
   );
@@ -48,6 +47,13 @@ export default function ComingHelp({ courseId, number, help, isPage, children }:
         (session.host_id !== courseId || isOfficeHours(session)),
     )
     .sort((a, b) => a.start.localeCompare(b.start));
+  return { coming, ...rest };
+}
+
+/** The dates, to go to one of them. */
+export default function ComingHelp({ courseId, number, help, isPage, children }: Props) {
+  const [isAll, setIsAll] = useState(false);
+  const { coming, loading, failed, retry } = useComingHelp(courseId, help);
 
   if (loading) return null;
   return (

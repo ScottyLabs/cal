@@ -125,7 +125,7 @@ def test_an_exam_is_not_a_section(
     # Nor is it an office hour, and a screen in a hallway does not invite to it.
     assert course["help"] == []
     assert client.get("/api/events/next").get_json() == []
-    assert client.get("/api/search?term=final exam").get_json()["events"] == []
+    assert client.get("/api/search").get_json()["events"] == []
     page = client.get(f"/api/events/{exam.id}/page").get_json()
     assert page == {"class_of": "15-122"}
     change = client.patch(

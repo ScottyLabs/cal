@@ -57,6 +57,19 @@ def merged(spans: Iterable[Iterable[int]]) -> list[list[int]]:
     return found
 
 
+def without(span: list[int], gaps: list[list[int]]) -> Iterator[list[int]]:
+    """What is left of it. `gaps`: as from merged()."""
+    start, end = span
+    for first, last in gaps:
+        if first >= end or last <= start:
+            continue
+        if start < first:
+            yield [start, first]
+        start = last
+    if start < end:
+        yield [start, end]
+
+
 def _on_days(
     plan: Plan, start: datetime, end: datetime
 ) -> Iterator[tuple[str, int, int]]:
@@ -179,9 +192,9 @@ def answers_of(db: Session, plan: Plan, user: User) -> dict:
         for found in db.scalars(select(User).where(User.id.in_(ids)))
     }
 
-    def marked(user_id: int) -> Busy:
-        busy = answers[user_id].busy if user_id in answers else {}
-        return {day: busy[day] for day in days_of(plan) if day in busy}
+    def marked(user_id: int, what: str) -> Busy:
+        times = getattr(answers[user_id], what) if user_id in answers else {}
+        return {day: times[day] for day in days_of(plan) if day in times}
 
     def asked_of(user_id: int) -> dict[str, list[int]]:
         """What they answered about of what is asked now."""
@@ -189,9 +202,12 @@ def answers_of(db: Session, plan: Plan, user: User) -> dict:
         return {day: asked[day] for day in days_of(plan) if day in asked}
 
     def busy_of(user_id: int) -> Busy:
-        spans = defaultdict(list, {d: list(s) for d, s in marked(user_id).items()})
+        busy = marked(user_id, "busy")
+        spans = defaultdict(list, {day: list(times) for day, times in busy.items()})
+        skips = marked(user_id, "skips")
         for day, sessions in taken[user_id].items():
-            spans[day] += [[s["start"], s["end"]] for s in sessions]
+            for one in sessions:
+                spans[day] += without([one["start"], one["end"]], skips.get(day, []))
         busy = {}
         for day, (first, last) in asked_of(user_id).items():
             asked = [
@@ -211,7 +227,8 @@ def answers_of(db: Session, plan: Plan, user: User) -> dict:
         "is_yours": plan.user_id == user.id,
         "you": {
             "taken": taken[user.id],
-            "marked": marked(user.id) if user.id in answers else None,
+            "marked": marked(user.id, "busy") if user.id in answers else None,
+            "skips": marked(user.id, "skips"),
             "has_classes": user.id in with_classes,
         },
         "people": [

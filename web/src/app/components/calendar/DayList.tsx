@@ -96,8 +96,8 @@ export default function DayList({ day, sessions, isOwn = false }: Props) {
     if (entry.kind === "free") {
       const { start, end } = entry;
       const free = { day, free: { start, end } };
-      if (!isOwn) return <FreeRow key={`free/${start}`} {...free} />;
       if (!knowsWhenFree) return null;
+      if (!isOwn) return <FreeRow key={`free/${start}`} {...free} />;
       const isAll = list.length + underWay.length === 1;
       return <OwnFreeRow key={`free/${start}`} {...free} sessions={sessions} isAll={isAll} />;
     }

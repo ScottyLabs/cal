@@ -113,6 +113,21 @@ def test_only_you_see_what_is_in_your_way(api, host, lecture, plan, answer, busy
     assert you["marked"] == {DAY.isoformat(): [[660, 720], [900, 930]]}
 
 
+def test_what_someone_would_skip_does_not_keep_them_busy(api, lecture, plan, busy):
+    def skip(*spans):
+        times = {DAY.isoformat(): list(spans)}
+        return api("PUT", f"{plan}/answer", ALICE, busy={}, skips=times).status_code
+
+    assert skip([600, 660]) == 204
+    assert busy() == [[], []]
+    assert api("GET", plan, ALICE).json["you"]["skips"] == {
+        DAY.isoformat(): [[600, 660]]
+    }
+    skip([540, 615], [630, 645])
+    assert busy() == [[], [[615, 630], [645, 660]]]
+    assert skip([600]) == 400
+
+
 def test_a_class_that_moves_moves_in_the_answer(db, lecture, answer, busy):
     answer(ALICE)
     lecture.start_datetime, lecture.end_datetime = at(DAY, 13), at(DAY, 13, 50)

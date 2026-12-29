@@ -1,10 +1,11 @@
+import { useState } from "react";
 import { useSchedule } from "~/context/ScheduleContext";
 import { useWhenFree } from "../../hooks/useWhenFree";
 import { campusNow } from "../../utils/clock";
 import type { EventPage } from "../../utils/types";
 import { hasPage } from "../../utils/event";
 import { whereOf } from "../../utils/places";
-import { overAt, hasHours, saidYes, type Session } from "../../utils/session";
+import { hasHours, keyOf, overAt, saidYes, type Session } from "../../utils/session";
 import Place from "../Place";
 import { isOnMap } from "../place/PlaceMap";
 import Fact from "../ui/Fact";
@@ -57,7 +58,15 @@ export default function Facts(props: Props) {
   const place = whereOf(session);
   const whenFree = useWhenFree();
   const { loading: isStarting } = useSchedule();
-  const fit = isOver || !sessions ? undefined : fitOf(session, sessions, whenFree === "known");
+  const fitWith = (one: Session) =>
+    isOver || !sessions ? undefined : fitOf(one, sessions, whenFree === "known");
+  const fit = fitWith(session);
+  // Pressing "Go" does not move the button: the line keeps its place, and whoever went before gets none.
+  const [opened, setOpened] = useState({ key: keyOf(session), going: session.going });
+  if (opened.key !== keyOf(session)) {
+    setOpened({ key: keyOf(session), going: session.going });
+  }
+  const isKept = !fit && !opened.going && !!fitWith({ ...session, going: false });
   // Its line is there from the beginning, so that the buttons below do not move.
   const isFitLoading =
     !fit &&
@@ -102,7 +111,14 @@ export default function Facts(props: Props) {
           <Skeleton className="my-0.5 h-3.5 w-20" />
         </Fact>
       )}
-      {!isHosting && fit && (
+      {!isHosting && isKept && (
+        <Fact>
+          <span aria-hidden className="invisible">
+            You're free
+          </span>
+        </Fact>
+      )}
+      {!isHosting && fit && (fit.overlap || !opened.going) && (
         <Fact>
           <span
             className={fit.overlap ? "text-now" : ""}

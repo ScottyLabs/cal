@@ -1,4 +1,4 @@
-import type { Busy, Person, PlanWhen, Taken } from "../plan";
+import type { Busy, Marks, MyDays, Person, PlanWhen } from "../plan";
 import type { CreateEventResponse } from "../types";
 import { api, apiDelete, apiGet, apiPatch, apiPost } from "./api";
 
@@ -22,9 +22,11 @@ export type Plan = PlanAbout & {
   is_yours: boolean;
   you: {
     /** Their own classes and events. Nobody else gets these. */
-    taken: Record<string, Taken[]>;
+    taken: MyDays;
     /** What they marked. Null until they answered. */
     marked: Busy | null;
+    /** When they are free although something of theirs is on. */
+    skips: Busy;
     has_classes: boolean;
   };
   people: Person[];
@@ -61,8 +63,7 @@ export const changePlan = (token: string, when: PlanWhen) => apiPatch(`/plans/${
 
 export const deletePlan = (token: string) => apiDelete(`/plans/${token}`);
 
-export const saveAnswer = (token: string, busy: Busy) =>
-  api.put(`/plans/${token}/answer`, { busy });
+export const saveAnswer = (token: string, marks: Marks) => api.put(`/plans/${token}/answer`, marks);
 
 export const deleteAnswer = (token: string, userId: number) =>
   apiDelete(`/plans/${token}/answers/${userId}`);

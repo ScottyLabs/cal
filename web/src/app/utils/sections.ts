@@ -1,3 +1,4 @@
+import { shortName } from "./api/organizations";
 import { campusNow } from "./clock";
 import { addDays, dayKey, fromKey, startOfWeek } from "./days";
 import { groupBy } from "./helpers";
@@ -67,6 +68,13 @@ export const isUndecided = ({ terms }: Course) => terms.some(({ needs }) => need
 const missingKind = ({ needs, chosen }: Pick<CourseTerm, "needs" | "chosen">) =>
   needs === "section" && chosen.some(isLecture) ? "recitation" : needs;
 
+/** What of a course is not on the calendar until they choose: all of it, or "the 21-127 recitation". */
+export function leftOut({ name, terms }: Course) {
+  const number = shortName(name);
+  const term = terms.find(({ needs, chosen }) => needs && chosen.length > 0);
+  return term ? `the ${number} ${missingKind(term)}` : number;
+}
+
 /** "Choose your lecture", said wherever a course has its sections. */
 export const askFor = (term: Pick<CourseTerm, "needs" | "chosen">) =>
   `Choose your ${missingKind(term)}`;
@@ -82,6 +90,33 @@ export function choiceOf({ terms }: Course) {
         .filter(({ name }) => term.chosen.includes(name))
         .map((section) => sectionName(section.name, haveLectures(term.sections)) + timeTba(section))
         .join(", ");
+}
+
+/** The sections that the person is in. */
+const ownSections = (courses: Course[]) =>
+  courses.flatMap(({ terms }) =>
+    terms.flatMap(({ sections, chosen }) => sections.filter(({ name }) => chosen.includes(name))),
+  );
+
+const firstOf = (sections: ClassSection[]) => sections.map(({ first_day }) => first_day).sort()[0];
+
+/** The first day (YYYY-MM-DD) with one of their classes. */
+export const firstDayOf = (courses: Course[]) => firstOf(ownSections(courses));
+
+/** The Sunday of the first week after that of `sunday` that has classes of theirs. */
+export function nextWeekOf(courses: Course[], sunday: Date) {
+  const next = addDays(sunday, 7);
+  const first = firstOf(ownSections(courses).filter(({ last_day }) => last_day >= dayKey(next)));
+  if (!first) return undefined;
+  return first > dayKey(next) ? startOfWeek(fromKey(first)) : next;
+}
+
+const STARTS = { Spring: [0, 20], Summer: [4, 20], Fall: [7, 31] };
+
+/** About when "Fall 2026" began, for a semester without classes. */
+export function startOfTerm(term: string) {
+  const [month, day] = STARTS[term.split(" ")[0] as keyof typeof STARTS] ?? STARTS.Spring;
+  return new Date(Number(term.slice(-4)), month!, day);
 }
 
 /** Those in Pittsburgh, if there are any: other campuses begin their terms on other days. */

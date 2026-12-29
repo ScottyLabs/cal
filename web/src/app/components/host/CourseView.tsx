@@ -136,7 +136,7 @@ function Course({ course, event, day, size }: Omit<Props, "number"> & { course: 
                 ? `Not offered this semester. Last offered ${semesterName(last_offered)}.`
                 : "No sections listed"}
             </p>
-            {help.length > 0 && <HelpFacts size="panel" help={help} />}
+            {help.length > 0 && <HelpFacts courseId={org_id} size="panel" help={help} />}
           </>
         )}
       </div>

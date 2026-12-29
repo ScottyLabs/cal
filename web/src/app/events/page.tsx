@@ -1,6 +1,6 @@
 "use client";
 
-import { useDeferredValue, useMemo, useState } from "react";
+import { type ReactNode, useDeferredValue, useMemo, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useAuth } from "~/context/AuthContext";
@@ -10,16 +10,19 @@ import HostEventButton from "@components/HostEventButton";
 import ListPage from "@components/list/ListPage";
 import ListSection from "@components/list/ListSection";
 import { buttonClass } from "@components/ui/Button";
-import { Empty } from "@components/ui/States";
+import { Empty, LoadError } from "@components/ui/States";
 import { useHasPanel, useIsMobile } from "../hooks/useIsMobile";
 import { useWhenFree } from "../hooks/useWhenFree";
 import { useOpen } from "../hooks/useOpen";
 
 import { useRemembered } from "../hooks/useRemembered";
 import { useAcademicDates } from "../data/useAcademicDates";
+import { useFindableEvents } from "../data/useSearchable";
 import { dayKey } from "../utils/days";
 import { campusNow } from "../utils/clock";
+import { titleKey } from "../utils/event";
 import { isMapView } from "../utils/open";
+import { search } from "../utils/search";
 import { useSetup } from "../utils/setup";
 import AskForCourses from "./AskForCourses";
 import { ALL, type Filter } from "./days";
@@ -43,6 +46,12 @@ export default function EventsPage() {
   const { isSignedIn } = useAuth();
   // Typing stays fast while the list follows.
   const shown = { term: useDeferredValue(term), filter: useDeferredValue(filter) };
+  const isSearching = !!shown.term.trim();
+  const searchable = useFindableEvents(isSearching);
+  const matching = useMemo(() => {
+    if (!isSearching) return undefined;
+    return searchable.events ? new Set(search(searchable.events, shown.term).map(titleKey)) : null;
+  }, [isSearching, searchable.events, shown.term]);
   const { whose = "", what = "" } = shown.filter;
   const none = { courses: courses.length === 0, clubs: clubs.length === 0 };
   const isEmpty = !loading && !failed && whose in none && none[whose as keyof typeof none];
@@ -62,10 +71,12 @@ export default function EventsPage() {
   const hasAside = isBeside && (isMap || hasDay) && !(hasPanel && (open || step));
   const isPhone = useIsMobile();
 
-  const nothing = isAsked ? (
-    <AskForCourses />
-  ) : (
-    isEmpty && (
+  let nothing: ReactNode;
+  if (matching === null && searchable.failed) {
+    nothing = <LoadError onRetry={searchable.retry}>Couldn't load events.</LoadError>;
+  } else if (isAsked) nothing = <AskForCourses />;
+  else if (isEmpty) {
+    nothing = (
       <Empty
         action={
           <Link href={`/${whose}`} className={buttonClass({ variant: "primary" })}>
@@ -75,8 +86,8 @@ export default function EventsPage() {
       >
         {`Follow ${whose} to see their ${whose === "courses" ? "office hours" : "events"} here.`}
       </Empty>
-    )
-  );
+    );
+  }
   const { data: dates } = useAcademicDates();
   const daysOff = useMemo(
     () => new Map(dates?.filter(({ is_off }) => is_off).map(({ day, name }) => [day, name])),
@@ -89,6 +100,7 @@ export default function EventsPage() {
       {!isSignedIn && <SignInLine className="px-[22px] py-3.5 max-md:px-[18px]" />}
       <EventDays
         {...shown}
+        matching={matching}
         daysOff={daysOff}
         onAll={() => setFilter(ALL)}
         onReach={hasAside ? setTop : undefined}
@@ -114,7 +126,15 @@ export default function EventsPage() {
         isFull={isMap}
       >
         {isMap
-          ? day && <MapView {...shown} isBeside={isBeside} aside={aside} nothing={nothing} />
+          ? day && (
+              <MapView
+                {...shown}
+                matching={matching}
+                isBeside={isBeside}
+                aside={aside}
+                nothing={nothing}
+              />
+            )
           : list}
       </ListPage>
       {hasAside && (

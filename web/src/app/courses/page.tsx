@@ -10,7 +10,7 @@ import { Empty, LoadError, Skeleton } from "@components/ui/States";
 import { useCourses } from "../hooks/useCourses";
 import { useOpen } from "../hooks/useOpen";
 import { useRemembered } from "../hooks/useRemembered";
-import { findOrgs, toOption } from "../utils/orgSearch";
+import { search, toFindable } from "../utils/search";
 import { semesterName } from "../utils/sections";
 import type { ListedCourse } from "../utils/types";
 import CourseRow from "./CourseRow";
@@ -23,15 +23,14 @@ const NONE: ListedCourse[] = [];
 
 /** Those that match, best first. All of them without a search. */
 function useFound(courses: ListedCourse[], term: string) {
-  const options = useMemo(
-    () => courses.map(({ org_id, number, name }) => toOption(org_id, `${number} ${name}`)),
+  const findable = useMemo(
+    () =>
+      courses.map((course) =>
+        toFindable(course, `${course.number} ${course.name}`, [], course.sections.length),
+      ),
     [courses],
   );
-  return useMemo(() => {
-    if (!term.trim()) return courses;
-    const byId = new Map(courses.map((course) => [course.org_id, course]));
-    return findOrgs(options, term, Infinity).map(({ id }) => byId.get(id)!);
-  }, [courses, options, term]);
+  return useMemo(() => (term.trim() ? search(findable, term) : courses), [courses, findable, term]);
 }
 
 /** Every course of the semester: the person's own, then by department, or those that match a search. */

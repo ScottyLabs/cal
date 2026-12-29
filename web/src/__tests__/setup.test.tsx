@@ -81,7 +81,7 @@ const directory = [
 ];
 
 let added: number[];
-/** What the account still asks, until there are classes. */
+/** What the account still asks, until they finish. */
 let asks: "first" | "term" | null;
 
 function InView() {
@@ -154,6 +154,7 @@ beforeEach(() => {
             id: org_id,
             name,
           })),
+          "/search": { hosts: [], events: [] },
           "/clubs": directory,
         }[path] ?? [],
     }),
@@ -163,11 +164,10 @@ beforeEach(() => {
     .mockReset()
     .mockImplementation(() => {
       const courses = added.flatMap((org) => offered.filter(({ org_id }) => org_id === org));
-      const hasClasses = courses.some(({ terms }) => terms.some(({ chosen }) => chosen.length > 0));
       return Promise.resolve({
         schedule_id: 5,
         name: "Spring 2027",
-        setup: hasClasses ? null : asks,
+        setup: asks,
         courses,
         clubs: directory
           .filter((listed) => added.includes(listed.id))
@@ -207,19 +207,19 @@ const isQuiet = async () => {
   forgetAll();
 };
 
-it("is there on every device until there are classes, which do not end it here", async () => {
-  await start();
-  await add("15-122");
-  cleanup();
-  forgetAll();
-  elsewhere();
-  await heading("Add your courses");
-  await add("99-101");
-  press("Next");
-  press("Continue anyway");
-  await heading("Follow clubs");
-  cleanup();
-  forgetAll();
+it.each([
+  ["a course without its section", "first", [1, 3], "Add your courses"],
+  ["courses, but no clubs", "first", [3], "Follow clubs"],
+  ["courses and clubs", "first", [3, 100], "Connect Google Calendar"],
+  ["what goes on from last semester", "term", [100], "Add your courses"],
+] as const)("goes on where it stopped, on another device with %s", async (_, asked, has, step) => {
+  [asks, added] = [asked, [...has]];
+  show();
+  await heading(step);
+});
+
+it("does not ask someone in a new semester who has classes", async () => {
+  [asks, added] = ["term", [3]];
   await isQuiet();
 });
 
@@ -326,7 +326,7 @@ it("points out a course without a section once, and lets people go on", async ()
   await waitFor(() => expect(inView("Host")).toHaveTextContent("1"));
   press("Next");
   expect(
-    screen.getByText("Without a section, 15-122 won't be on your calendar."),
+    screen.getByText("Your calendar won't have 15-122 until you choose a section."),
   ).toBeInTheDocument();
   await heading("Add your courses");
   press("Continue anyway");

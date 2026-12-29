@@ -1,10 +1,10 @@
-import { useState } from "react";
-import { LIST, useData } from "../../data/useData";
+import { useMemo, useState } from "react";
 import { askHost, removeHost } from "../../utils/api/events";
 import type { Cohost as SecondHost } from "../../utils/draft";
 import { shortName } from "../../utils/api/organizations";
-import { loadClubNames, loadCourseNames } from "../../utils/names";
-import { findOrgs, toOption } from "../../utils/orgSearch";
+import { useClubs } from "../../hooks/useClubs";
+import { useCourseNames } from "../../data/useSearchable";
+import { searchAll, toFindable } from "../../utils/search";
 import HostMark from "../host/HostMark";
 import Modal from "../Modal";
 import Field, { inputClass } from "../ui/Field";
@@ -19,15 +19,6 @@ export const saveCohost = (eventId: number, cohost?: SecondHost | null) => {
     eventId,
     cohost.id === undefined ? { andrew_id: cohost.andrewId } : { org_id: cohost.id },
   );
-};
-
-const load = async () => {
-  const [clubs, courses] = await Promise.all([loadClubNames(), loadCourseNames()]);
-  return {
-    clubs: clubs.map(({ id, name, managed }) => ({ ...toOption(id, name), managed })),
-    courses,
-    logos: new Map(clubs.map(({ id, logo }) => [id, logo])),
-  };
 };
 
 const nobody = (name: string) =>
@@ -46,12 +37,14 @@ type ChooseProps = {
 /** Whom to ask. They hear of it once the event is saved. */
 export function ChooseCohost({ hostId, onChoose, onClose }: ChooseProps) {
   const [term, setTerm] = useState("");
-  const { data, error, retry } = useData("all/hosts", load, LIST);
-  const found = data
-    ? [...findOrgs(data.clubs, term, 5), ...findOrgs(data.courses, term, 3)].filter(
-        ({ id }) => id !== hostId,
-      )
-    : [];
+  const { clubs, failed, retry } = useClubs();
+  const { data: courses, error, retry: retryCourses } = useCourseNames();
+  const findable = useMemo(() => clubs?.map((club) => toFindable(club, club.name)), [clubs]);
+  const found = useMemo(() => {
+    if (!findable || !courses) return [];
+    const [ofClubs, ofCourses] = searchAll([findable, courses], term);
+    return [...ofClubs.slice(0, 5), ...ofCourses.slice(0, 3)].filter(({ id }) => id !== hostId);
+  }, [findable, courses, term, hostId]);
   const andrewId = term
     .trim()
     .toLowerCase()
@@ -78,9 +71,13 @@ export function ChooseCohost({ hostId, onChoose, onClose }: ChooseProps) {
           />
         )}
       </Field>
-      {error && <LoadError onRetry={retry}>Couldn't load clubs and courses.</LoadError>}
+      {(failed || error) && (
+        <LoadError onRetry={failed ? retry : retryCourses}>
+          Couldn't load clubs and courses.
+        </LoadError>
+      )}
       <ul aria-label="Matching hosts" className="-mx-2 mt-3">
-        {found.map(({ id, name, managed }) => (
+        {found.map(({ id, name, managed, ...host }) => (
           <li key={id}>
             <button
               type="button"
@@ -88,7 +85,12 @@ export function ChooseCohost({ hostId, onChoose, onClose }: ChooseProps) {
               onClick={() => onChoose({ id, name, isManaged: managed })}
             >
               <span className="flex-shrink-0 whitespace-nowrap">
-                <HostMark id={id} name={name} logo={data?.logos.get(id)} size={26} />
+                <HostMark
+                  id={id}
+                  name={name}
+                  logo={"logo" in host ? host.logo : undefined}
+                  size={26}
+                />
               </span>
               <span className="min-w-0">
                 <span className="block truncate font-semibold">

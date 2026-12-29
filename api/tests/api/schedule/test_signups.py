@@ -608,7 +608,7 @@ def test_those_same_lists_have_it_when_it_is_listed(client, db, unlisted):
         "/events/campus",
         "/events/next",
         "/clubs",
-        "/search?term=soiree",
+        "/search",
         f"/organizations/{club}/summary",
         "/courses/15122",
     )

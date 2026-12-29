@@ -1,6 +1,6 @@
 import { campusNow } from "../utils/clock";
 import { addDays, dayKey, fromKey, isThisWeek } from "../utils/days";
-import { matches } from "../utils/event";
+import { titleKey } from "../utils/event";
 import { groupBy } from "../utils/helpers";
 import { isKind, type Kind, KIND_NAMES } from "../utils/kinds";
 import {
@@ -57,7 +57,8 @@ export type Day = {
 };
 
 type Wanted = {
-  term: string;
+  /** By `titleKey` what a search has found. Everything without one. */
+  matching?: Set<string>;
   filter: Filter;
   /** Ids of the courses and clubs the person follows. */
   followed: Set<number>;
@@ -75,13 +76,11 @@ function dayOf(session: Session, today: string) {
   return day < today ? today : day;
 }
 
-const titleKey = ({ host_id, title }: Session) => `${host_id}/${title}`;
-
 /** Whether the person could go: they are free then, and not far away. */
 export const fits = ({ session, overlap }: Listed) => !overlap && !session.is_far;
 
 /** What the search and the filter leave of everything on campus, and of the office hours of the person's courses. */
-export function listed(sessions: Session[], { term, filter, followed }: Wanted): Listed[] {
+export function listed(sessions: Session[], { matching, filter, followed }: Wanted): Listed[] {
   const { whose, what } = filter;
   const going = sessions.filter((session) => session.going);
   const isListed = (session: Session) => {
@@ -93,7 +92,7 @@ export function listed(sessions: Session[], { term, filter, followed }: Wanted):
     if (isHelp && !isTheirs && !saidYes(session)) return false;
     if (whose === "courses" && !isHelp && !followed.has(session.about_course ?? 0)) return false;
     if (whose === "clubs" && (isHelp || !isTheirs)) return false;
-    return matches(session, term);
+    return !matching || matching.has(titleKey(session));
   };
   return sessions
     .filter(isListed)

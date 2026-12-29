@@ -108,6 +108,13 @@ def test_the_reason_is_what_they_have_in_common(alice, held, follow, go, suggest
     ]
 
 
+def test_a_club_about_everything_is_like_nothing(held, follow, suggested):
+    every = held(tags=["Gaming", "Technology", "Dance-focused", "Music-focused"])
+    held("Cards", host="Bridge", tags=["Gaming"], start=at(SOON, 12), audience=None)
+    follow(every.org_id)
+    assert suggested() == [("Game night", "You follow Chess")]
+
+
 def test_a_second_host_is_a_reason_too(db, alice, held, follow, org_factory, suggested):
     event = held(audience=None)
     origami = org_factory(name="Origami", type="CLUB")

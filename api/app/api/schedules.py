@@ -45,7 +45,7 @@ def get_schedules():
 
 @schedules_bp.get("/schedule")
 def get_schedule():
-    """The one with `schedule_id`, or else that of this semester. `setup`: what to ask the person, "first" or "term", as long as there are no classes in it."""
+    """The one with `schedule_id`, or else that of this semester. `setup`: what to ask the person, "first" or "term", until they finish or skip it."""
     db = g.db
     schedule_id = request.args.get("schedule_id", type=int)
     schedule = find_schedule(db, me(), schedule_id) if schedule_id else None
@@ -59,14 +59,13 @@ def get_schedule():
             courses.append({**host, "terms": terms_by_org[org.id]})
         else:
             clubs.append({**host, "logo": org.logo_url})
-    has_classes = any(term["chosen"] for course in courses for term in course["terms"])
     return jsonify(
         {
             "courses": courses,
             "clubs": clubs,
             "schedule_id": schedule.id,
             "name": term_name(schedule.semester or ""),
-            "setup": None if has_classes else schedule.setup,
+            "setup": schedule.setup,
         }
     )
 

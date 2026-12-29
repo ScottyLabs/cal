@@ -1,5 +1,5 @@
-import { hash, wordsOf } from "../utils/helpers";
-import { findOrgs, toOption } from "../utils/orgSearch";
+import { hash } from "../utils/helpers";
+import { type Findable, search, toFindable } from "../utils/search";
 import type { ClubListing } from "../utils/types";
 
 /** What people look for, and the TartanConnect categories that are it. */
@@ -92,58 +92,18 @@ export function suggestClubs(clubs: ClubListing[], person: string, count: number
   return found;
 }
 
-// With a space before every word, to find the start of one.
-const toKey = (words: string[]) => words.map((word) => ` ${word}`).join("");
+/** `words`: those of all it says about itself, of which the list has the first sentence. */
+export const toFindableClub = (club: ClubListing, words = "") =>
+  toFindable(club, club.name, [
+    namesOf(club.tags).concat(club.tags).join(" "),
+    `${club.about ?? ""} ${words}`,
+  ]);
 
-type SearchableClub = {
-  club: ClubListing;
-  kinds: Kind[];
-  nameKey: string;
-  /** The name from each of its words on, without spaces: "boardgame" and "acappella" are in it. */
-  joinedKey: string;
-  tagKey: string;
-  aboutKey: string;
-};
+const isOf = (kind: Kind) => (club: ClubListing) =>
+  !kind || KINDS[kind].some((tag) => club.tags.includes(tag));
 
-export function toSearchable(club: ClubListing): SearchableClub {
-  const kinds = NAMES.filter((kind) => KINDS[kind].some((tag) => club.tags.includes(tag)));
-  const name = wordsOf(club.name);
-  return {
-    club,
-    kinds,
-    nameKey: toKey(name),
-    joinedKey: toKey(name.map((_, i) => name.slice(i).join(""))),
-    tagKey: toKey(wordsOf([...club.tags, ...kinds].join(" "))),
-    aboutKey: toKey(wordsOf(club.about ?? "")),
-  };
-}
-
-/** The clubs of a kind that have every word of `term`: in their name first, then in their tags, then in what they say about themselves. */
-export function findClubs(clubs: SearchableClub[], term: string, kind: Kind) {
-  const words = wordsOf(term);
-  const rank = ({ nameKey, joinedKey, tagKey, aboutKey }: SearchableClub) => {
-    const places = [
-      (word: string) => joinedKey.includes(` ${word}`),
-      (word: string) => nameKey.includes(word),
-      (word: string) => tagKey.includes(` ${word}`),
-      (word: string) => aboutKey.includes(` ${word}`),
-    ];
-    const found = words.map((word) => places.findIndex((isIn) => isIn(word)));
-    return found.includes(-1) ? -1 : Math.max(0, ...found);
-  };
-
-  const ranked: ClubListing[][] = [[], [], [], []];
-  for (const club of clubs) {
-    if (!kind || club.kinds.includes(kind)) ranked[rank(club)]?.push(club.club);
-  }
-  const found = ranked.flat();
-  if (found.length > 0 || words.length === 0) return found;
-  // With a typo, what comes close.
-  const ofKind = clubs.filter(({ kinds }) => !kind || kinds.includes(kind)).map(({ club }) => club);
-  const close = findOrgs(
-    ofKind.map(({ id, name }) => toOption(id, name)),
-    term,
-    Infinity,
-  );
-  return close.map(({ id }) => ofKind.find((club) => club.id === id)!);
+/** The clubs of a kind that match, or all of them without a term. */
+export function findClubs(clubs: Findable<ClubListing>[], term: string, kind: Kind) {
+  const ofKind = clubs.filter(({ item }) => isOf(kind)(item));
+  return term.trim() ? search(ofKind, term) : ofKind.map(({ item }) => item);
 }

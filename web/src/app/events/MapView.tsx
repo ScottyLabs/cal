@@ -79,6 +79,7 @@ function useScale() {
 
 type Props = {
   term: string;
+  matching?: Set<string> | null;
   filter: Filter;
   /** There is room for the list beside the map, and else it is below. */
   isBeside: boolean;
@@ -89,7 +90,7 @@ type Props = {
 };
 
 /** Campus at any time: what is on lights up its building. */
-export default function MapView({ term, filter, isBeside, aside, nothing }: Props) {
+export default function MapView({ term, matching, filter, isBeside, aside, nothing }: Props) {
   const { followed } = useSchedule();
   const { selected } = useCalendar();
   const pointed = usePointed();
@@ -109,8 +110,8 @@ export default function MapView({ term, filter, isBeside, aside, nothing }: Prop
   const [start, end] = partOf(chosen?.day ?? dayKey(now), now);
   const { sessions, loading, failed, retry } = useSessions(start, end, { isPublic: true });
   const events = useMemo(
-    () => listed(sessions, { term, filter, followed }),
-    [sessions, term, filter, followed],
+    () => listed(sessions, { matching: matching ?? undefined, filter, followed }),
+    [sessions, matching, filter, followed],
   );
   const { day, minutes: wanted } = useMemo(
     () => chosen ?? openingAt(events, now),
@@ -119,7 +120,7 @@ export default function MapView({ term, filter, isBeside, aside, nothing }: Prop
 
   const { first, buildings, inks, darkInks } = useMemo(() => {
     // The hours and the inks are those of the whole day, so a search or a filter does not change them.
-    const all = placedOn(listed(sessions, { term: "", filter: ALL, followed }), day);
+    const all = placedOn(listed(sessions, { filter: ALL, followed }), day);
     const codes = ranked(all);
     const darkInks = inksOf(codes, INKS.dark);
     const inks = resolvedTheme === "dark" ? darkInks : inksOf(codes, INKS.light);
@@ -169,7 +170,7 @@ export default function MapView({ term, filter, isBeside, aside, nothing }: Prop
   let instead: ReactNode;
   if (nothing) instead = nothing;
   else if (failed) instead = <LoadError onRetry={retry}>Couldn't load events.</LoadError>;
-  else if (loading) {
+  else if (loading || matching === null) {
     instead = <RowsLoading />;
   }
 

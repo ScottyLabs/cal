@@ -33,6 +33,7 @@ import { RowsLoading } from "./DayPanel";
 import MonthGrid from "./MonthGrid";
 import { isOpenHelp } from "./placement";
 import TimeGrid from "./TimeGrid";
+import MissingSections from "./MissingSections";
 import Updates from "./Updates";
 import { useSwipe } from "./useSwipe";
 import WeekStrip from "./WeekStrip";
@@ -97,7 +98,7 @@ function useView() {
 /** The person's week, a day in order of time on phones, or a month. */
 export default function Calendar() {
   const { day: inView, goTo, host, selected, isWaitingForDates } = useCalendar();
-  const { followed, courses, loading: isStarting } = useSchedule();
+  const { followed, courses, term, chosenId, loading: isStarting } = useSchedule();
   const { step: setupStep, go: setUp } = useSetup();
   const { updates } = useUpdates();
   const { open, show, close } = useOpen();
@@ -186,6 +187,7 @@ export default function Calendar() {
           {updates && (
             <>
               <Updates />
+              <MissingSections />
               <DatesOfDay day={inView} />
             </>
           )}
@@ -245,6 +247,7 @@ export default function Calendar() {
         onView={setView}
         onStep={step(view)}
         onToday={() => goTo(campusNow())}
+        semester={chosenId === null ? undefined : term}
         onUpdates={
           !isList && !hasPanel && updates?.length
             ? () => (isPhone ? setView("day") : show({ kind: "day" }))

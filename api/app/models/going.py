@@ -542,5 +542,8 @@ def choose_section(
         [] if name is None else pick_section(sections, picked.get(semester, []), name)
     )
     link.sections = {**picked, semester: picks}
+    # Their courses are all that a new semester asks for.
+    if picks and schedule.setup == "term":
+        schedule.setup = None
     forget_class_dates(db, schedule.user_id, org_id)
     return picks

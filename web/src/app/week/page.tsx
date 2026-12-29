@@ -11,6 +11,8 @@ import { Empty, LoadError } from "@components/ui/States";
 import Switch from "@components/ui/Switch";
 import { useAuth } from "~/context/AuthContext";
 import { useCalendar, useSessions } from "~/context/CalendarContext";
+import { useSchedule } from "~/context/ScheduleContext";
+import { Arrows } from "@components/calendar/CalendarBar";
 import { useToast } from "~/context/ToastContext";
 import { useHostColor } from "../hooks/useHostColor";
 import { useWhenFree } from "../hooks/useWhenFree";
@@ -19,6 +21,8 @@ import { formatLongDay } from "../utils/calendarUtils";
 import { campusNow } from "../utils/clock";
 import { addDays, dayKey, daysFrom, fromKey, startOfWeek } from "../utils/days";
 import { onPaper, PALETTE } from "../utils/orgColors";
+import type { Session } from "../utils/session";
+import { nextWeekOf } from "../utils/sections";
 import { askForCourses } from "../utils/setup";
 
 const DETAILS: Record<Detail, string> = {
@@ -63,9 +67,24 @@ const Heading = () => (
   </h1>
 );
 
-/** The week that the calendar shows, as a poster to save or send. */
-export default function WeekPage() {
+/** The Sunday of the week to share: that of the calendar, or when nothing of theirs is on then, as before a semester, the next one with classes. */
+function useSunday() {
   const { day } = useCalendar();
+  const { courses, loading: isStarting } = useSchedule();
+  const [chosen, setChosen] = useState<Date>();
+  const first = startOfWeek(fromKey(day || dayKey(campusNow())));
+  const { sessions, loading } = useSessions(day && dayKey(first), dayKey(addDays(first, 7)));
+  const isEmpty = !loading && !hasAnything(first, sessions);
+  const sunday = chosen ?? (isEmpty ? nextWeekOf(courses, first) : undefined) ?? first;
+  return { sunday, isKnown: !!chosen || (!!day && !loading && !isStarting), setSunday: setChosen };
+}
+
+const hasAnything = (sunday: Date, sessions: Session[]) =>
+  weekOf(daysFrom(sunday, 7), sessions, true).days.some(({ blocks }) => blocks[0]);
+
+/** Their week as a poster, to save or send. */
+export default function WeekPage() {
+  const { sunday, isKnown, setSunday } = useSunday();
   const { user } = useAuth();
   const toast = useToast();
   const router = useRouter();
@@ -77,24 +96,21 @@ export default function WeekPage() {
   const [withEvents, setWithEvents] = useRemembered("week.events", true);
   const [hasFont, setHasFont] = useState(false);
   const [verb, setVerb] = useState("save");
-  const sunday = startOfWeek(fromKey(day || dayKey(campusNow())));
   const start = dayKey(sunday);
-  const { sessions, loading, failed, retry } = useSessions(
-    day && start,
-    dayKey(addDays(sunday, 7)),
-  );
+  const found = useSessions(isKnown ? start : "", dayKey(addDays(sunday, 7)));
+  const { sessions, failed, retry } = found;
+  const loading = !isKnown || found.loading;
 
   const week = useMemo(
     () => weekOf(daysFrom(fromKey(start), 7), sessions, withEvents),
     [start, sessions, withEvents],
   );
   const hasSunday = week.days[0]?.name === "Sun";
-  const title = `Week of ${formatLongDay(addDays(sunday, hasSunday ? 0 : 1)).replace(/^\w+, /, "")}`;
-  const hasSomething = useMemo(
-    () => weekOf(daysFrom(fromKey(start), 7), sessions, true).days.some(({ blocks }) => blocks[0]),
-    [start, sessions],
-  );
+  const firstDay = formatLongDay(addDays(sunday, hasSunday ? 0 : 1)).replace(/^\w+, /, "");
+  const title = `Week of ${firstDay}`;
+  const hasSomething = useMemo(() => hasAnything(fromKey(start), sessions), [start, sessions]);
   const colorOf = useHostColor();
+  const isThis = start === dayKey(startOfWeek(campusNow()));
 
   const name = withName ? user?.name : undefined;
 
@@ -141,7 +157,7 @@ export default function WeekPage() {
           )
         }
       >
-        Nothing on your calendar this week
+        Nothing on your calendar {isThis ? "this week" : `in the week of ${firstDay}`}
       </Empty>
     );
   }
@@ -153,6 +169,9 @@ export default function WeekPage() {
           <Icon name="left" />
           Calendar
         </Link>
+        <span className="ml-auto flex">
+          <Arrows view="week" onStep={(way) => setSunday(addDays(sunday, way * 7))} />
+        </span>
       </div>
       {nothing ? (
         <div key="nothing" className="mx-auto w-full max-w-[460px] pt-3">

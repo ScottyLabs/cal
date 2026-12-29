@@ -5,13 +5,13 @@ import { useAuth } from "~/context/AuthContext";
 import { useCalendar, useOpenHost } from "~/context/CalendarContext";
 import { useGoogle } from "~/context/GoogleContext";
 import { useSchedule } from "~/context/ScheduleContext";
-import { suggestClubs } from "../clubs/search";
+import { findClubs, suggestClubs } from "../clubs/search";
+import { useFindableClubs } from "../data/useSearchable";
 import { useClubs } from "../hooks/useClubs";
 import { useShowClasses } from "../hooks/useShowClasses";
 import { shortName } from "../utils/api/organizations";
 import { formatTimeRange } from "../utils/dateService";
-import { findOrgs, toOption } from "../utils/orgSearch";
-import { choiceOf, hasChoice, isUndecided } from "../utils/sections";
+import { choiceOf, hasChoice, isUndecided, leftOut } from "../utils/sections";
 import { type Question, type SetupStep, useBackInSetup, useSetup } from "../utils/setup";
 import type { ClubListing, Course } from "../utils/types";
 import CourseSearch from "./CourseSearch";
@@ -32,6 +32,7 @@ import { connectGoogle } from "./useConnectGoogle";
 import { textLink } from "./ui/links";
 
 const CLUBS_SHOWN = 10;
+const NO_CLUBS: ClubListing[] = [];
 const ORDER: Question[] = ["courses", "clubs", "google"];
 const TITLES = {
   courses: "Add your courses",
@@ -124,15 +125,13 @@ function ClubsStep() {
   const { user } = useAuth();
   const { followed } = useSchedule();
   const [query, setQuery] = useState("");
-  const all = clubs ?? [];
+  const all = clubs ?? NO_CLUBS;
   const suggested = useMemo(
     () => suggestClubs(clubs ?? [], user?.sub ?? "", CLUBS_SHOWN),
     [clubs, user?.sub],
   );
-  const found = findOrgs(
-    all.map(({ id, name, tags, about }) => toOption(id, name, [...tags, about].join(" "))),
-    query,
-  ).map(({ id }) => all.find((club) => club.id === id)!);
+  const { findable, isComplete } = useFindableClubs(all, !!query.trim());
+  const found = findClubs(findable, query, "").slice(0, CLUBS_SHOWN);
   // Those found by searching stay in sight, and following one of the others does not move it.
   const chosen = all.filter((club) => followed.has(club.id) && !suggested.includes(club));
   const shown = query.trim() ? found : [...chosen, ...suggested];
@@ -162,7 +161,9 @@ function ClubsStep() {
           ))}
         </Rows>
       </div>
-      {clubs && shown.length === 0 && <Empty>{`No clubs match "${query.trim()}"`}</Empty>}
+      {clubs && isComplete && shown.length === 0 && (
+        <Empty>{`No clubs match "${query.trim()}"`}</Empty>
+      )}
     </>
   );
 }
@@ -276,7 +277,7 @@ function Questions({ step }: { step: Question }) {
     <PanelFooter
       note={
         isWarning &&
-        `Without a section, ${listFormat.format(undecided.map(({ name }) => shortName(name)))} won't be on your calendar.`
+        `Your calendar won't have ${listFormat.format(undecided.map(leftOut))} until you choose a section.`
       }
       of={`${step} ${isWarning}`}
     >

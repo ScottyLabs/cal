@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import ClubsPage from "../app/clubs/page";
-import { findClubs, type Kind, similarTo, suggestClubs, toSearchable } from "../app/clubs/search";
+import { similarTo, suggestClubs } from "../app/clubs/search";
 import { memory } from "../app/hooks/useRemembered";
 import { api } from "../app/utils/api/api";
 import { getSchedule } from "../app/utils/api/schedules";
@@ -41,9 +41,6 @@ const agape = club("Agap\u00E9 Ministry", { tags: ["Religious/Spiritual"] });
 const anime = club("Vermillion Anime Club", { about: "We watch films and play video games." });
 const clubs = [games, polo, agape, anime];
 
-const names = (term: string, kind: Kind = "", from = clubs) =>
-  findClubs(from.map(toSearchable), term, kind).map(({ name }) => name);
-
 describe("similarTo", () => {
   const dance = (name: string) => club(name, { tags: ["Dance", "Social"] });
   const many = Array.from({ length: 20 }, (_, i) => club(`Social ${i}`, { tags: ["Social"] }));
@@ -58,36 +55,6 @@ describe("similarTo", () => {
   it("names none when all they share is what every club says", () => {
     const only = dance("Bhangra");
     expect(similarTo(only.id, [only, ...many])).toEqual([]);
-  });
-});
-
-describe("findClubs", () => {
-  it("puts a match in the name before one in the tags, and those before the description", () => {
-    const list = [
-      club("The Tartan", { about: "We write about music." }),
-      club("Tartan Tap", { tags: ["Music-focused"] }),
-      club("Computer Music Club"),
-    ];
-    expect(names("music", "", list)).toEqual(["Computer Music Club", "Tartan Tap", "The Tartan"]);
-  });
-
-  it.each([
-    ["mens", "Men's Water Polo"],
-    ["agape", "Agap\u00E9 Ministry"],
-    ["boardgame", "Board Game Club"],
-  ])("finds %s", (term, name) => {
-    expect(names(term)[0]).toBe(name);
-  });
-
-  it("needs every word, and does not match across words or inside a description", () => {
-    expect(names("anime polo")).toEqual([]);
-    expect(names("deo")).toEqual([]);
-    expect(names("dg")).toEqual([]);
-  });
-
-  it("narrows by kind", () => {
-    expect(names("", "Sports")).toEqual(["Men's Water Polo"]);
-    expect(names("board", "Sports")).toEqual([]);
   });
 });
 
@@ -112,7 +79,9 @@ describe("ClubsPage", () => {
 
   const open = (answer: Promise<{ data: unknown }> = Promise.resolve({ data: clubs })) => {
     vi.spyOn(api, "get").mockImplementation((path) =>
-      path.endsWith("/clubs") ? answer : Promise.resolve({ data: [] }),
+      path.endsWith("/clubs")
+        ? answer
+        : Promise.resolve({ data: path === "/search" ? { hosts: [], events: [] } : [] }),
     );
     return render(
       <Providers>

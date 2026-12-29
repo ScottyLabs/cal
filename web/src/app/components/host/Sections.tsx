@@ -188,8 +188,12 @@ function Week(props: WeekProps) {
   const [missing, ...more] = week.kinds.filter(isUndecided);
   const what = missing && more.length === 0 ? missing.name.toLowerCase() : "section";
   const ask = isAskedAbove ? undefined : `Choose your ${what}`;
-  const title = name ?? (isOpen ? ask : "All sections");
-  const about = when ?? (name ? undefined : semesterName(semester));
+  const title = name ?? (isOpen && all.length > 1 ? ask : "All sections");
+  // Beside sections of this mini there can be some of the next one.
+  const saturday = dayKey(addDays(sunday, 6));
+  const isAllNow = all.every((s) => s.first_day <= saturday && s.last_day >= dayKey(sunday));
+  const isOfWeek = isPage || isAllNow || !isNow;
+  const about = (isOfWeek && when) || (name ? undefined : semesterName(semester));
   // The map still has its sections, to choose among them.
   const off = when && week.timezone === CLOCK ? daysOffWith(week, sunday, academicDates) : "";
   // The hours are on the clock of the campus, which can be another one than that of the person looking.
@@ -315,7 +319,7 @@ function Week(props: WeekProps) {
                 instead={insteadOf(kind)}
               />
             ))}
-          {help && <HelpFacts size={size} help={help} />}
+          {help && <HelpFacts courseId={orgId} size={size} help={help} />}
           {exams && <ExamFact size={size} exams={exams} week={week} chosen={chosen} />}
         </div>
       </div>

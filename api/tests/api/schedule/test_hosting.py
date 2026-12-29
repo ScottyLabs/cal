@@ -145,8 +145,8 @@ def test_people_are_in_no_list_of_hosts_but_their_events_are_found(
 
     assert [c["id"] for c in api("GET", "/clubs").json] == [club.id]
     assert api("GET", "/courses/names").json == []
-    found = api("GET", "/search?term=test").json
-    assert [c["id"] for c in found["clubs"]] == [club.id]
+    found = api("GET", "/search").json
+    assert [c["id"] for c in found["hosts"]] == [club.id]
     assert [e["id"] for e in found["events"]] == [event_id]
     assert [(s["host"], s["kind"]) for s in calendar(None)] == [("Test User", "event")]
     # Nor does hosting make someone a manager.

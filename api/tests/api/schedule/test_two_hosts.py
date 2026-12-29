@@ -125,7 +125,9 @@ def test_everything_that_lists_events_by_host_has_it_for_both(
             "directory": bool(directory[clubs[1]]),
             "search": event_id
             in [
-                e["id"] for e in api("GET", f"/search?term={name} Gala").json["events"]
+                e["id"]
+                for e in api("GET", "/search").json["events"]
+                if name in (e["cohost"] or {}).get("name", "")
             ],
         }
 

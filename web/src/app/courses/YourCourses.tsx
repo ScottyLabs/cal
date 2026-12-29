@@ -29,7 +29,8 @@ function helpText(session: Session, now: Date) {
 
 /** The week of each course the person follows, with their sections and the next office hours. */
 export default function YourCourses() {
-  const { courses, loading, failed, reloadSchedule } = useSchedule();
+  const { courses, loading, failed, reloadSchedule, chosenId, term } = useSchedule();
+  const title = chosenId !== null && term ? `Your courses in ${term}` : "Your courses";
   const now = useNow();
   // Two weeks back, to know which courses have some.
   const { sessions } = useSessions(dayKey(addDays(now, -14)), dayKey(addDays(now, 7)));
@@ -37,14 +38,14 @@ export default function YourCourses() {
 
   if (failed) {
     return (
-      <ListSection title="Your courses">
+      <ListSection title={title}>
         <LoadError onRetry={() => void reloadSchedule()}>Couldn't load your courses.</LoadError>
       </ListSection>
     );
   }
   if (loading) {
     return (
-      <ListSection title="Your courses">
+      <ListSection title={title}>
         <div aria-busy className={GRID}>
           {[0, 1, 2, 3].map((card) => (
             <div key={card} className="pr-3.5">
@@ -59,7 +60,7 @@ export default function YourCourses() {
   }
   if (courses.length === 0) return null;
   return (
-    <ListSection title="Your courses">
+    <ListSection title={title}>
       <ul className={GRID}>
         {courses.map((course) => {
           const all = sessions.filter(
