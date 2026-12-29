@@ -5,6 +5,8 @@ import EventsPage from "../app/events/page";
 import { memory } from "../app/hooks/useRemembered";
 import { api } from "../app/utils/api/api";
 import type { Session } from "../app/utils/session";
+import type { Crowd } from "../app/utils/types";
+import { forgetAll } from "../app/data/store";
 import { getSchedule } from "../app/utils/api/schedules";
 import { section, term } from "./hosts";
 import Providers from "../app/components/frame/Providers";
@@ -35,7 +37,9 @@ function session(title: string, start: Date, hours = 1, more: Partial<Session> =
   };
 }
 
+type Crowds = Record<string, Crowd>;
 let campus: Session[];
+let crowds: Promise<Crowds>;
 let failing: boolean;
 let reachEnd: (() => void) | undefined;
 /** The same for each thing that is watched. */
@@ -51,6 +55,8 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"], now: at("2027-02-02", "10:00") });
   memory.clear();
   campus = [];
+  crowds = Promise.resolve({});
+  forgetAll();
   failing = false;
   reachEnd = undefined;
   reached.clear();
@@ -83,6 +89,7 @@ beforeEach(() => {
   // Like the API: everything that touches the days asked for.
   vi.spyOn(api, "get").mockImplementation((path, config) => {
     if (path === "/search") return Promise.resolve({ data: { hosts: [], events: [] } });
+    if (path === "/events/crowds") return crowds.then((data) => ({ data }));
     if (path !== "/calendar") return Promise.resolve({ data: [] });
     if (failing) return Promise.reject(new Error("500"));
     const { start, end } = config!.params as { start: string; end: string };
@@ -181,7 +188,7 @@ it("says once what goes on for weeks, and until when", async () => {
 
   expect(list()).toEqual([
     ["Today, February 2", "Lunch, Tue, Feb 2, 12 - 1 PM, KGB"],
-    ["Happening now", "Merch saleUntil Wed, Mar 31"],
+    ["Happening now", "Merch saleKGB, until Wed, Mar 31"],
     ["Friday, February 5", "Hackathon, Fri, Feb 5, KGBUntil Sun, Feb 7"],
     ["Monday, February 8", "No classes, Mon, Feb 8, KGB"],
     ["Friday, March 5", "Late show, Fri, Mar 5, 11 PM - 2 AM, KGB"],
@@ -198,10 +205,58 @@ it("has a poster for a weekly meeting this week, and then only a line", async ()
   expect(list().map(([, text]) => text)).toEqual([
     "Practice, Tue, Feb 2, 7 - 8 PM, KGB",
     "Practice, Fri, Feb 5, 7 - 8 PM, KGB",
-    "Practice7 - 8 PM",
-    "Practice7 - 8 PM",
-    "Practice7 - 8 PM",
+    "PracticeKGB, 7 - 8 PM",
+    "PracticeKGB, 7 - 8 PM",
+    "PracticeKGB, 7 - 8 PM",
   ]);
+});
+
+it("says under a poster where it is, and of how many go or how often it is only the first", async () => {
+  const start = at("2027-02-02", "18:00");
+  const place = { location: "DH 1212" };
+  const events = [
+    session("Chess", start, 1, { ...place, repeats: "weekly" }),
+    session("Dance", start, 1, { ...place, repeats: "weekly" }),
+    session("Film", start, 1, { ...place, guest_list: true }),
+    session("Forum", start, 1, place),
+    session("Gala", at("2027-02-02", "17:00"), 1, { ...place, guest_list: true, going: true }),
+    session("Hike", start, 1, { repeats: "weekly" }),
+  ];
+  campus = events;
+  const key = (n: number) => `${events[n]!.event_id}/2027-02-02`;
+  crowds = Promise.resolve({
+    [key(1)]: { going: 34 },
+    [key(2)]: { left: 1 },
+    [key(3)]: { left: 0 },
+    [key(4)]: { left: 0 },
+  });
+  open();
+  await screen.findByRole("link", { name: /34 going/ });
+  expect(list()[0]!.slice(1).map((text) => text.split("KGB")[1])).toEqual([
+    "DH 1212",
+    "DH 1212, every week",
+    "DH 1212, 34 going",
+    "DH 1212, 1 spot left",
+    "DH 1212, full",
+    "Every week",
+  ]);
+});
+
+it("makes no new line for how many go when that comes after the list", async () => {
+  const events = [
+    session("Chess", at("2027-02-02", "18:00")),
+    session("Dance", at("2027-02-02", "18:00"), 1, { location: "DH 1212" }),
+  ];
+  campus = events;
+  let come: (found: Crowds) => void = () => undefined;
+  crowds = new Promise((resolve) => (come = resolve));
+  open();
+  await screen.findByRole("link", { name: /Dance/ });
+  await act(async () =>
+    come(Object.fromEntries(events.map((one) => [`${one.event_id}/${one.day}`, { going: 34 }]))),
+  );
+  expect(await screen.findByRole("link", { name: /Dance/ })).toHaveTextContent("DH 1212, 34 going");
+  expect(screen.getByRole("link", { name: /Chess/ })).not.toHaveTextContent("going");
 });
 
 it("has the office hours of the person's courses above the posters, one line for each course", async () => {

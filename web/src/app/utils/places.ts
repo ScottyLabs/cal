@@ -197,9 +197,9 @@ export function apartFrom(session: Located) {
   return "Other locations";
 }
 
-/** The same in a line of a list. */
+/** The same in a line of a list, where the end can be cut. */
 export function whereText(session: Located) {
   const place = whereOf(session);
   if (!isKnown(place)) return "";
-  return place.isInText ? `${place.text} (from the description)` : place.text;
+  return place.isInText ? `Probably ${place.text}` : place.text;
 }

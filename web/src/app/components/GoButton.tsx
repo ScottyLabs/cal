@@ -5,7 +5,7 @@ import { useHostColor } from "../hooks/useHostColor";
 import { formatDay } from "../utils/calendarUtils";
 import { openOf } from "../utils/open";
 import { hostStyle } from "../utils/orgColors";
-import { belongsTo, isSignUp, type Session, startOf } from "../utils/session";
+import { belongsTo, isClosed, isSignUp, type Session, startOf } from "../utils/session";
 import { focusIfWanted } from "../utils/wanted";
 import OpenLink from "./OpenLink";
 import Button, { buttonClass } from "./ui/Button";
@@ -37,7 +37,10 @@ export default function GoButton({ session, name, onGo }: Props) {
       </OpenLink>
     );
   }
-  if (isSignUp(session)) {
+  if (isClosed(session)) return null;
+  // Where they sign up elsewhere, the event leads there. Whoever did says so with "Go", also there.
+  const isElsewhere = !!session.signup_url && !going && !session.hosting;
+  if (isSignUp(session) || isElsewhere) {
     return (
       <OpenLink
         to={openOf(session)}

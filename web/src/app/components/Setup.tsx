@@ -5,12 +5,12 @@ import { useAuth } from "~/context/AuthContext";
 import { useCalendar, useOpenHost } from "~/context/CalendarContext";
 import { useGoogle } from "~/context/GoogleContext";
 import { useSchedule } from "~/context/ScheduleContext";
+import { nextOf } from "../clubs/next";
 import { findClubs, suggestClubs } from "../clubs/search";
 import { useFindableClubs } from "../data/useSearchable";
 import { useClubs } from "../hooks/useClubs";
 import { useShowClasses } from "../hooks/useShowClasses";
 import { shortName } from "../utils/api/organizations";
-import { formatTimeRange } from "../utils/dateService";
 import { choiceOf, hasChoice, isUndecided, leftOut } from "../utils/sections";
 import { type Question, type SetupStep, useBackInSetup, useSetup } from "../utils/setup";
 import type { ClubListing, Course } from "../utils/types";
@@ -109,11 +109,7 @@ function ClubRow({ club: { id, name, logo, about, next } }: { club: ClubListing 
       end={<FollowButton orgId={id} name={name} />}
     >
       {about && <span className="line-clamp-2">{about}</span>}
-      {next && (
-        <span className="block text-faint">
-          {`Next ${formatTimeRange(next.start_datetime, next.start_datetime, next.event_timezone, next.is_all_day)}`}
-        </span>
-      )}
+      {next && <span className="block truncate text-faint">{nextOf(next).text}</span>}
     </Row>
   );
 }

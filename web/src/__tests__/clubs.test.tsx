@@ -101,7 +101,7 @@ describe("ClubsPage", () => {
   it("has the clubs that meet this week, then the others with those of the person first", async () => {
     open();
     expect(rows(await section("Meeting this week"))).toEqual([
-      "Board Game ClubSaturday, 1 PMWe play games.",
+      "Board Game ClubSaturdays, 1 PMWe play games.",
     ]);
     expect(rows(await section("More clubs"))).toEqual([
       // A campus group is not in the list of clubs, but can be followed.
@@ -113,13 +113,17 @@ describe("ClubsPage", () => {
   });
 
   it.each([
-    ["2026-12-23T23:00:00Z", false, "Today, 6 PM"],
-    ["2026-12-23T16:30:00Z", false, "Now"],
-    ["2026-12-20T05:00:00Z", true, "Now"],
-    ["2026-12-23T05:00:00Z", true, "Today"],
-    ["2027-01-15T23:00:00Z", false, "Fri, Jan 15, 6 PM"],
-  ])("says when a club is next: %s", async (start_datetime, is_all_day, text) => {
-    const next = { ...games.next!, start_datetime, is_all_day };
+    ["2026-12-23T23:00:00Z", "Today, 6 PM, Chess night"],
+    ["2026-12-23T16:30:00Z", "Now, Chess night"],
+    ["2026-12-20T05:00:00Z", "Now, Chess night", { is_all_day: true }],
+    ["2026-12-23T05:00:00Z", "Today, Chess night", { is_all_day: true }],
+    ["2027-01-15T23:00:00Z", "Fri, Jan 15, 6 PM, Chess night"],
+    ["2026-12-23T23:00:00Z", "Today, 6 PM, every week", { repeats: "weekly" as const }],
+    ["2026-12-25T23:00:00Z", "Fridays, 6 PM", { repeats: "weekly" as const }],
+    ["2027-01-15T23:00:00Z", "Fridays, 6 PM, from Jan 15", { repeats: "weekly" as const }],
+  ])("says when a club is next, and what: %s %s", async (start_datetime, text, more?: object) => {
+    const own = { title: "Chess night", repeats: null, start_datetime };
+    const next = { ...games.next!, ...own, ...more };
     open(Promise.resolve({ data: [{ ...games, about: null, next }] }));
     expect(await screen.findByRole("link", { name: /Board Game/ })).toHaveTextContent(
       `Board Game Club${text}`,

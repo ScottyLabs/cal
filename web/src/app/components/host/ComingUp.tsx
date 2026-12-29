@@ -10,11 +10,13 @@ import type { OrgSummary, Series } from "../../utils/types";
 import { whereText } from "../../utils/places";
 import CampusTime from "../ui/CampusTime";
 import { LoadError, Skeleton } from "../ui/States";
+import Line from "../ui/Line";
 import More from "../ui/More";
 import Row from "../ui/Row";
 import Part from "../ui/Part";
 import { inSpans, nextDay, sessionOf, SPAN } from "./upcoming";
 import { DateMark } from "../calendar/DayNumber";
+import { crowdText } from "../event/signUp";
 import SessionRow from "../calendar/SessionRow";
 
 const SHOWN = 6;
@@ -67,7 +69,9 @@ function Span({ org, upcoming }: { org: OrgSummary; upcoming: Series[] }) {
         canGo={!isSignedIn || sessions.includes(session)}
       >
         <span className="block">{[hours, rhythmOf(series)].filter(Boolean).join(", ")}</span>
-        {[series.host && hostNames(session), whereText(session)].filter(Boolean).join(", ")}
+        <Line end={crowdText(session, series.crowd)}>
+          {[series.host && hostNames(session), whereText(session)].filter(Boolean).join(", ")}
+        </Line>
       </SessionRow>
     );
   });

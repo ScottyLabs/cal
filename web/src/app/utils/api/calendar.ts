@@ -1,6 +1,6 @@
 import { api, apiGet, apiPost, LONG, patiently } from "./api";
 import { type Change, onSameDay, type Session } from "../session";
-import type { Answers } from "../types";
+import type { Answers, Crowd } from "../types";
 
 /** One that a browser cannot read does not take the others with it. */
 function readable<T extends Session>(session: T): T[] {
@@ -23,6 +23,9 @@ export const fetchSessions = async (params: {
 /** What clubs and the university hold from `start` up to `end`, for someone who is not signed in. */
 export const fetchCampusSessions = async (params: { start: string; end: string }) =>
   (await apiGet<Session[]>("/calendar/campus", { params })).flatMap(readable);
+
+/** By event and day, "41737/2027-01-18", and only where there is something to say. */
+export const fetchCrowds = () => apiGet<Record<string, Crowd>>("/events/crowds");
 
 /** `reason`: what they have in common with it, or why anyone would go. */
 export type Suggested = Session & { reason: string };

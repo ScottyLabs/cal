@@ -150,7 +150,7 @@ describe("Place", () => {
     const { container } = render(<Place place={whereOf(session)} />);
     expect(container).toHaveTextContent("From the description");
     expect(whereOf(session).building).toBe("CUC");
-    expect(whereText(session)).toBe("Class of '89 Room, CUC (from the description)");
+    expect(whereText(session)).toBe("Probably Class of '89 Room, CUC");
     // What the source says wins.
     expect(whereText({ ...session, location: "DH 1212" })).toBe("DH 1212");
   });

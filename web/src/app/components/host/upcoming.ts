@@ -46,6 +46,8 @@ export function sessionOf(series: Series, org: OrgSummary, sessions: Session[] =
       key: series.key,
       repeats: series.repeats,
       guest_list: series.guest_list,
+      signup_url: series.signup_url,
+      signup_closes: series.signup_closes,
       cohost: series.cohost,
     }
   );

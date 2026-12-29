@@ -2,28 +2,14 @@ import { useSchedule } from "~/context/ScheduleContext";
 import FollowButton from "@components/FollowButton";
 import { ClubLogo } from "@components/host/HostMark";
 import OpenLink from "@components/OpenLink";
-import { dayName, formatDay, formatStart } from "../utils/calendarUtils";
-import { campusNow } from "../utils/clock";
-import { dayKey, fromKey, isThisWeek } from "../utils/days";
-import { startsAt } from "../utils/meetings";
 import type { ClubListing } from "../utils/types";
-
-type Next = NonNullable<ClubListing["next"]>;
-
-/** "Saturday, 5 PM", or "Now" while it is on. */
-function nextText(next: Next) {
-  const start = startsAt(next);
-  const now = campusNow();
-  const today = fromKey(dayKey(now));
-  if (next.is_all_day ? start < today : start <= now) return "Now";
-  const day = isThisWeek(start) ? dayName(start, now) : formatDay(start);
-  return next.is_all_day ? day : `${day}, ${formatStart(start)}`;
-}
+import { nextOf } from "./next";
 
 type Props = { club: ClubListing; isOpen: boolean };
 
 export default function ClubRow({ club: { id, name, logo, next, about }, isOpen }: Props) {
   const { followed } = useSchedule();
+  const coming = next && nextOf(next);
   return (
     <li className="relative grid grid-cols-[54px_minmax(0,1fr)] gap-x-3.5 border-t border-line py-[15px]">
       <ClubLogo id={id} name={name} logo={logo} size={54} />
@@ -37,11 +23,11 @@ export default function ClubRow({ club: { id, name, logo, next, about }, isOpen 
         >
           {name}
         </span>
-        {next && (
+        {coming && (
           <span
-            className={`block leading-[18px] ${nextText(next) === "Now" ? "font-semibold text-now" : isThisWeek(startsAt(next)) ? "font-semibold text-ink" : "text-faint"}`}
+            className={`block truncate leading-[18px] ${coming.isOn ? "font-semibold text-now" : coming.isSoon ? "font-semibold text-ink" : "text-faint"}`}
           >
-            {nextText(next)}
+            {coming.text}
           </span>
         )}
         {about && <span className="mt-[3px] line-clamp-2 text-muted">{about}</span>}

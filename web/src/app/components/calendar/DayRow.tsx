@@ -1,8 +1,10 @@
-import { formatStart, unbroken } from "../../utils/calendarUtils";
+import { formatStart } from "../../utils/calendarUtils";
 import { openOf } from "../../utils/open";
-import { whereOf, whereText } from "../../utils/places";
+import { whereText } from "../../utils/places";
 import { belongsTo, hasHours, hostNames, type Session, startOf } from "../../utils/session";
+import WhereLine from "../event/WhereLine";
 import { ClubLogo, CourseNumber } from "../host/HostMark";
+import Line from "../ui/Line";
 import { courseNumber, fullName, helpName, hoursOf } from "./names";
 import SessionRow from "./SessionRow";
 import { useSectionName } from "./useSectionName";
@@ -28,11 +30,9 @@ export default function DayRow({ sessions, time, isSameTime, overlap }: Props) {
   let about = kind === "class" ? sectionName(session) : hostNames(session);
   if (kind === "help") about = helpName(sessions);
   const { start, end } = hoursOf(sessions);
-  if ((going || kind === "help") && hasHours(session) && end > start) {
-    about = [about, `until ${formatStart(end)}`].filter(Boolean).join(", ");
-  }
+  const until = hasHours(session) && end > start ? `until ${formatStart(end)}` : undefined;
   const places = new Set(sessions.map(whereText));
-  const place = places.size === 1 ? [...places][0] : "";
+  const place = places.size === 1 ? [...places][0]! : "";
 
   let title;
   if (isCourse) {
@@ -58,13 +58,8 @@ export default function DayRow({ sessions, time, isSameTime, overlap }: Props) {
       isOnDay
       canGo={sessions.length === 1 && (kind === "help" || kind === "event")}
     >
-      {about && (
-        <span className="block">{unbroken(about.charAt(0).toUpperCase() + about.slice(1))}</span>
-      )}
-      {place && (
-        // The mark at its end has to stay in view.
-        <span className={`block ${whereOf(session).isInText ? "" : "truncate"}`}>{place}</span>
-      )}
+      <Line end={until}>{about.charAt(0).toUpperCase() + about.slice(1)}</Line>
+      <WhereLine session={session} place={place} />
     </SessionRow>
   );
 }
