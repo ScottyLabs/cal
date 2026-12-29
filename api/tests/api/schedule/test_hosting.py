@@ -161,6 +161,41 @@ def test_only_you_can_host_under_your_name(host, hosted, page, world):
     assert host(user=BOB, org_id=str(person), title="Chess").status_code == 201
 
 
+def test_the_host_can_change_until_someone_goes(api, hosted, edit, go, page, world, db):
+    event_id = hosted(weekly=True)
+
+    def host():
+        db.expire_all()
+        event = db.get(Event, event_id)
+        assert {date_.org_id for date_ in event.event_occurrences} == {event.org_id}
+        movable = api("GET", f"/events/{event_id}", BOB).json["can_move"]
+        return event.org_id == world["org1"], movable
+
+    assert host() == (False, True)
+    # Bob does not run this one.
+    assert edit(event_id, org_id=world["org2"]).status_code == 403
+    assert edit(event_id, org_id=world["org1"], title="Chess").status_code == 200
+    assert host() == (True, True)
+    assert page(event_id, user=BOB)["you"]["going"]
+    assert edit(event_id, org_id=None).status_code == 200
+    assert host() == (False, True)
+    go(ALICE, event_id, FIRST + 3 * WEEK)
+    assert host() == (False, False)
+    assert edit(event_id, org_id=world["org1"]).status_code == 409
+
+
+def test_the_form_knows_for_which_club_someone_hosted_last(api, hosted, world):
+    def last():
+        rows = api("GET", "/me/categories", BOB).json
+        return {row["org_id"] for row in rows if row["is_last"]}
+
+    hosted()
+    assert last() == set()
+    hosted(org_id=world["org1"], title="Chess")
+    hosted(title="Dinner")
+    assert last() == {world["org1"]}
+
+
 def test_an_event_goes_into_the_first_category_that_its_host_may_use(hosted, world, db):
     scoped = db.get(Admin, (world["carol"], world["org1"]))
     scoped.category_id = world["cat1b"]

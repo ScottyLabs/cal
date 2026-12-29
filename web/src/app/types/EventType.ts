@@ -40,4 +40,6 @@ export type EventType = {
   /** Of an event that repeats, the date that is edited: YYYY-MM-DD. */
   day?: string;
   calendar_source_id?: number | null;
+  /** It can get another host, because nobody goes yet. */
+  can_move?: boolean;
 };

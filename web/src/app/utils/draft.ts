@@ -36,8 +36,8 @@ import {
 /** An event as it is being written. */
 export type Draft = {
   title: string;
-  /** Where it goes when a club or course hosts it. Without one, the person does. Of an event that is there already, only once another one is chosen. */
-  category?: CategoryOrg;
+  /** Where it goes when a club or course hosts it. Without one, the person does. Of an event that is there already, only once another one is chosen: null for the person. */
+  category?: CategoryOrg | null;
   when: When;
   /** Instead of `when`: people are asked when they are free. */
   find?: PlanWhen;
@@ -371,7 +371,7 @@ const ruleOf = ({ repeat, when, timeZone }: Draft) =>
   repeat && repeat.choice !== "none" ? toRule(repeat, when.startDate, timeZone) : null;
 
 const hostOf = ({ category }: Draft) =>
-  category && { org_id: category.org_id, category_id: category.id };
+  !!category && { org_id: category.org_id, category_id: category.id };
 
 export function toCreate(draft: Draft): Parameters<typeof createEvent>[0] {
   const rule = ruleOf(draft);
@@ -419,6 +419,7 @@ export function toUpdate(draft: Draft, first: Draft): Parameters<typeof updateEv
     ...fieldsOf(one),
     ...signUpOf(one),
     category_id: one.category?.id,
+    org_id: one.category === null ? null : one.category?.org_id,
   });
   const before = allOf(first);
   const now = Object.entries(allOf(draft));

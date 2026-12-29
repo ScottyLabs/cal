@@ -59,7 +59,7 @@ function hostOf(draft: Draft, event?: EventType): Host | undefined {
   if (draft.category) {
     return { id: Number(draft.category.org_id), name: draft.category.organization_name };
   }
-  if (event?.org && event.org_type !== "PERSON") {
+  if (draft.category !== null && event?.org && event.org_type !== "PERSON") {
     return { id: Number(event.org_id), name: event.org };
   }
 }

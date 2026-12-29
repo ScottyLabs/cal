@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import { useRouter } from "next/navigation";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api, ApiError } from "../app/utils/api/api";
+import { forgetAll } from "../app/data/store";
 import OpenPanel from "../app/components/frame/OpenPanel";
 import OpenLink from "../app/components/OpenLink";
 import type { EventType } from "../app/types/EventType";
@@ -426,12 +427,36 @@ describe("a new event", () => {
     expect(screen.getByRole("button", { name: "Host: You" })).toBeInTheDocument();
   });
 
-  it("does not guess between two clubs", async () => {
+  it("starts with the club for which the person hosted last, and does not guess before that", async () => {
     const other = { ...meetings, id: 7, org_id: "3", organization_name: "Origami Club" };
     vi.mocked(getMyCategories).mockResolvedValue([meetings, other]);
     await open("Host");
     click("Host: You");
     expect(await screen.findByRole("menuitem", { name: /Origami Club$/ })).toBeInTheDocument();
+    cleanup();
+    forgetAll();
+    sessionStorage.clear();
+    vi.mocked(getMyCategories).mockResolvedValue([meetings, { ...other, is_last: true }]);
+    await open("Host");
+    expect(await screen.findByRole("button", { name: "Host: Origami Club" })).toBeInTheDocument();
+  });
+
+  it("can get another host while nobody goes", async () => {
+    vi.mocked(getMyCategories).mockResolvedValue([meetings]);
+    await edit({ org_id: "8", org: "Amy Lin", org_type: "PERSON", can_move: true });
+    await pick(/^Host:/, /ScottyLabs$/);
+    click("Save");
+    await waitFor(() => expect(updateEvent).toHaveBeenCalled());
+    expect(updated()).toEqual({ org_id: "2", category_id: 5 });
+  });
+
+  it("can be given back to the person who hosts it", async () => {
+    await edit({ can_move: true });
+    await pick(/^Host:/, /You$/);
+    expect(screen.getByRole("button", { name: "Host: You" })).toBeInTheDocument();
+    click("Save");
+    await waitFor(() => expect(updateEvent).toHaveBeenCalled());
+    expect(updated()).toEqual({ org_id: null });
   });
 
   it("is another one again, with the same poster, in the first week to come", async () => {

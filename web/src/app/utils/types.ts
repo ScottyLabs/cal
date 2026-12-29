@@ -47,8 +47,8 @@ export interface EventPayloadType {
   is_all_day: boolean;
   event_timezone: string;
   location: string;
-  /** Without a host, the person holds it under their own name. Without a category, it goes into the first one of the host. */
-  org_id?: string;
+  /** Without a host, the person holds it under their own name. Without a category, it goes into the first one of the host. Null gives an event back to the person. */
+  org_id?: string | null;
   category_id?: number;
   /** Going is signing up, and the people who run the host see who goes. */
   guest_list?: boolean;
@@ -76,6 +76,8 @@ export interface CategoryOrg {
   name?: string;
   org_id: string;
   organization_name: string;
+  /** The person hosted for this club or course the last time. */
+  is_last?: boolean;
 }
 
 /** A course or club in a schedule. */

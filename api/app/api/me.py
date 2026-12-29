@@ -5,7 +5,7 @@ import re
 from datetime import datetime, timedelta, timezone
 
 from flask import Blueprint, abort, g, jsonify, session
-from sqlalchemy import or_
+from sqlalchemy import any_, literal, or_, select
 
 from app.api.request import body
 from app.models.event_page import find_date
@@ -108,12 +108,24 @@ def get_my_organizations():
 
 @me_bp.get("/me/categories")
 def get_my_categories():
-    """Where the caller can put an event, by the same rule as can_edit_category"""
+    """Where the caller can put an event, by the same rule as can_edit_category. `is_last`: they hosted for this club or course the last time."""
     rows = _run_by_me(
         g.db.query(Category, Organization.name)
         .join(Organization, Organization.id == Category.org_id)
         .join(Admin, Admin.org_id == Category.org_id)
     ).filter(or_(Admin.category_id.is_(None), Admin.category_id == Category.id))
+    last = g.db.scalar(
+        select(Event.org_id)
+        .join(Organization, Organization.id == Event.org_id)
+        .where(
+            literal(me().id) == any_(Event.user_edited),
+            Event.source_url.is_(None),
+            Event.calendar_source_id.is_(None),
+            Organization.type != "PERSON",
+        )
+        .order_by(Event.id.desc())
+        .limit(1)
+    )
     return jsonify(
         [
             {
@@ -121,6 +133,7 @@ def get_my_categories():
                 "name": category.name,
                 "org_id": category.org_id,
                 "organization_name": name,
+                "is_last": category.org_id == last,
             }
             for category, name in rows.order_by(Organization.name, Category.id)
         ]
