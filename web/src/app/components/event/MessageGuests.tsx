@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useToast } from "~/context/ToastContext";
+import { changed } from "../../data/store";
 import { statusOf } from "../../utils/api/api";
 import { messageGuests } from "../../utils/api/events";
 import { people } from "../../utils/dates";
@@ -79,6 +80,8 @@ export default function MessageGuests({
               can_reply: canReply,
             });
             setMessage("");
+            // It is on the page now.
+            void changed("event/");
             toast({ message: `Sent to ${people(sent)}` });
           }}
         >
