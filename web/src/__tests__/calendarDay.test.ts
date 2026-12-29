@@ -285,6 +285,15 @@ describe("the list of a day", () => {
     expect(today.next).toEqual({ session: mine, minutes: 48 });
   });
 
+  test("leaves out what is on another campus, but not what is theirs", () => {
+    const far = { is_far: true };
+    const theirs = [session(9, 10, { ...far, ...going }), session(11, 12, { ...far, host_id: 1 })];
+    const { coming } = summary(MONDAY, [session(8, 9, { ...far, host_id: 77 }), ...theirs]);
+    expect(coming.filter((entry) => typeof entry === "number")).toEqual(
+      theirs.map(({ event_id }) => event_id),
+    );
+  });
+
   test("another day has all of it and no next", () => {
     const { underWay, coming, next } = summary(MONDAY);
     expect(underWay).toEqual([]);

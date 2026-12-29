@@ -32,7 +32,9 @@ export function agendaOf(sessions: Session[], day: Date, { now, followed, walks 
   const passed = minutesOn(day, now);
   const isHere = (session: Session) =>
     saidYes(session) ||
-    ["event", "own"].includes(session.kind) ||
+    session.kind === "own" ||
+    // On another campus than their classes it is only on Events.
+    (session.kind === "event" && (!session.is_far || isFollowed(session, followed))) ||
     isSkipped(session, sessions) ||
     (session.kind === "help" && isFollowed(session, followed));
   const there = during(sessions, day)
