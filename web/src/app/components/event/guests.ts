@@ -1,9 +1,9 @@
 import { formatStart } from "../../utils/calendarUtils";
 import { onCampus } from "../../utils/clock";
 import type { Session } from "../../utils/session";
-import type { GuestList, Question, Said } from "../../utils/types";
+import type { Guest, Question, Said } from "../../utils/types";
 
-type Guests = GuestList["guests"];
+type Guests = Guest[];
 
 /** What someone said to one question, as a list. */
 export const picksOf = (said?: Said | null) => (said ? [said].flat() : []);

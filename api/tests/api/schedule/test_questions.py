@@ -2,12 +2,21 @@
 
 # ruff: noqa: F401, F811
 
-from datetime import timedelta
+from datetime import date, timedelta
 
 import pytest
 from sqlalchemy import select
 
-from app.models.models import GoingDate, UserSavedEvent
+from app.models.models import (
+    CheckIn,
+    Event,
+    EventOccurrence,
+    GoingDate,
+    RecurrenceRule,
+    User,
+    UserSavedEvent,
+)
+from app.services.clean_up import clean_up
 
 from ..conftest import ALICE, BOB, SITE_ADMIN
 from .test_hosting import WEEK, api, at, edit, go, host, hosted, page
@@ -219,3 +228,65 @@ def test_nothing_is_left_of_an_account(api, asks, join, stored):
     assert len(stored()) == 2
     assert api("DELETE", "/me", A).status_code == 204
     assert stored() == []
+
+
+@pytest.fixture
+def earlier(db):
+    """Moves an event back with all that people said about it, because nobody signs up for one that is over."""
+
+    def move(event_id, by):
+        for table in (Event, EventOccurrence, RecurrenceRule):
+            its = table.id if table is Event else table.event_id
+            row = {"start_datetime": table.start_datetime - by}
+            if table is not RecurrenceRule:
+                row["end_datetime"] = table.end_datetime - by
+            db.query(table).filter(its == event_id).update(row)
+        for table in (GoingDate, CheckIn):
+            db.query(table).filter(table.event_id == event_id).update(
+                {"day": table.day - by.days}
+            )
+        db.commit()
+
+    return move
+
+
+@pytest.mark.parametrize(("days", "is_named"), [(364, True), (366, False)])
+def test_hosts_see_names_and_answers_for_a_year(
+    api, db, asks, join, stored, page, earlier, days, is_named
+):
+    event_id = asks(spots=1)
+    for user in (A, C):
+        assert join(user, event_id, food="Vegan") == 204
+    student = db.scalar(select(User.id).where(User.email == A["email"]))
+    row = CheckIn(event_id=event_id, day=SOON, user_id=student, at=at(SOON))
+    db.add(row)
+    db.flush()
+    earlier(event_id, timedelta(days=(SOON - date.today()).days + days))
+
+    found = api("GET", f"/events/{event_id}/guests", BOB)
+    assert (A["email"] in found.text) == ("Vegan" in found.text) == is_named
+    counts = {"signed_up": 1, "waiting": 1, "here": 1, "of": 1}
+    assert found.json.get("counts") == (None if is_named else counts)
+    clean_up(db)
+    db.commit()
+    assert len(stored()) == (2 if is_named else 0)
+    # What they went to stays theirs.
+    assert page(event_id, user=A)["you"]["going"]
+
+
+def test_an_answer_for_every_date_stays_until_the_last_is_old(
+    db, api, asks, join, stored, earlier
+):
+    event_id = asks(weekly=True)
+    assert join(A, event_id, food="Vegan") == 204
+    assert join(C, event_id, SOON, food="None") == 204
+    earlier(event_id, 54 * WEEK)
+    first = SOON - 54 * WEEK
+    old, recent = (
+        api("GET", f"/events/{event_id}/guests?day={day}", BOB).json["guests"]
+        for day in (first, first + 5 * WEEK)
+    )
+    assert (old, len(recent)) == (None, 1)
+    clean_up(db)
+    db.commit()
+    assert stored() == [{"food": "Vegan"}]

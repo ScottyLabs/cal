@@ -1,7 +1,7 @@
 import { type ReactNode, useState } from "react";
 import { formatStart } from "../../utils/calendarUtils";
 import { onCampus } from "../../utils/clock";
-import type { Guest, GuestList, Question } from "../../utils/types";
+import type { Guest, Question } from "../../utils/types";
 import Icon from "../ui/Icon";
 import { quietLink } from "../ui/links";
 import More from "../ui/More";
@@ -66,7 +66,9 @@ function Here({ guest: { name, here }, onCheck }: { guest: Guest; onCheck?: () =
 
 const SHOWN = 4;
 
-type Props = Pick<GuestList, "guests" | "questions"> & {
+type Props = {
+  guests: Guest[];
+  questions: Question[];
   /** All of them, as of a search. */
   isFound: boolean;
   /** While people can be checked in. */

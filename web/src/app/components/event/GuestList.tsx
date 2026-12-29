@@ -9,7 +9,7 @@ import { overAt } from "../../utils/session";
 import { SearchInput } from "../ui/Field";
 import { quietLink } from "../ui/links";
 import { Empty, LoadError, Skeleton } from "../ui/States";
-import { cameOf, isDoorOpen } from "./checkIn";
+import { countGuests, isDoorOpen } from "./checkIn";
 import { countAnswers, fileName, toCsv, toLines } from "./guests";
 import Part from "../ui/Part";
 import GuestNames, { Said } from "./GuestNames";
@@ -94,7 +94,9 @@ export default function GuestList({
   }
   if (!data) return <Skeleton className="mt-7 h-[34px] w-44" />;
 
-  const { guests, questions, has_email: hasEmail } = data;
+  const { questions, has_email: hasEmail } = data;
+  const guests = data.guests ?? [];
+  const { signed_up: signedUp, waiting, here, of } = data.counts ?? countGuests(guests);
   const coming = guests.filter(({ waiting }) => !waiting);
   const inLine = guests.filter(({ waiting }) => waiting);
   const counts = questions.map((question, i) =>
@@ -103,29 +105,27 @@ export default function GuestList({
       coming.map(({ answers }) => answers[i] ?? null),
     ),
   );
-  const { here, of } = cameOf(guests);
   const isOver = overAt(session) < now;
   // First who signed up, then who is here, and in the end who came.
   const isAfter = isOver && here > 0;
   const isArriving = isOpen && !isOver && of > 0;
-  const left = spots === null ? 0 : spots - coming.length;
+  const left = spots === null ? 0 : spots - signedUp;
   // Of the first event of a club it says nothing.
-  const areNew = !!firstTime && firstTime < coming.length && firstTime;
+  const areNew = !!firstTime && firstTime < signedUp && firstTime;
   let count = [
     `${spots === null ? "" : `of ${spots} `}signed up`,
-    inLine.length > 0 && `${inLine.length} on the waitlist`,
+    waiting > 0 && `${waiting} on the waitlist`,
     areNew && `${areNew} for the first time`,
   ];
   if (isArriving) {
     count = [
       `of ${of} here`,
       left > 0 && `${left} spot${left === 1 ? "" : "s"} left`,
-      inLine.length > 0 && `${inLine.length} on the waitlist`,
+      waiting > 0 && `${waiting} on the waitlist`,
     ];
   }
   if (isAfter) count = [`of ${of} came`, areNew && `${areNew} signed up for the first time`];
-  const marks =
-    isArriving || isAfter ? { taken: here, spots: of } : { taken: coming.length, spots };
+  const marks = isArriving || isAfter ? { taken: here, spots: of } : { taken: signedUp, spots };
 
   const wanted = term.trim().toLowerCase();
   const find = (list: Guest[]) =>
@@ -141,7 +141,7 @@ export default function GuestList({
         key,
         (list) => ({
           ...list,
-          guests: list.guests.map((one) => (one.id === guest.id ? { ...one, here: at } : one)),
+          guests: list.guests!.map((one) => (one.id === guest.id ? { ...one, here: at } : one)),
         }),
         () => saveHere(id, day, guest.id, !!at),
         ["door/"],
@@ -173,12 +173,15 @@ export default function GuestList({
       <section aria-label="Guest list" className="mt-7">
         <p className="flex items-baseline gap-2">
           <span className="num text-40 leading-[34px] compressed">
-            {isAfter || isArriving ? here : coming.length}
+            {isAfter || isArriving ? here : signedUp}
           </span>
           <span className="min-w-0 text-14 leading-[18px]">{count.filter(Boolean).join(", ")}</span>
         </p>
         {marks.spots !== null && (
-          <Marks {...marks} spots={marks.spots} waiting={isAfter ? 0 : inLine.length} />
+          <Marks {...marks} spots={marks.spots} waiting={isAfter ? 0 : waiting} />
+        )}
+        {!data.guests && (
+          <p className="mt-3 text-muted">Names are shown for a year after an event.</p>
         )}
         {guests.length > 0 && (
           <div className="mt-3.5 flex flex-wrap items-center gap-x-4">

@@ -17,6 +17,7 @@ from app.models.models import (
     Plan,
     Update,
 )
+from app.models.questions import forget_old
 
 KEEP = timedelta(days=90)
 KEEP_PLANS = timedelta(days=30)
@@ -41,3 +42,4 @@ def clean_up(db: Session) -> None:
     ):
         db.execute(old)
     forget_pictures(db)
+    forget_old(db)

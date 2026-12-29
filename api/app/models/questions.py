@@ -1,20 +1,41 @@
 """What a host asks people when they sign up, and what they said. An answer is in the row that says that they go, so it moves with that and is gone with it."""
 
 import re
-from datetime import date
+from datetime import date, datetime, timedelta, timezone
 from typing import Any
 
 from flask import abort
-from sqlalchemy import ARRAY, Date, Text, cast, null, select, true, union_all, update
+from sqlalchemy import (
+    ARRAY,
+    Date,
+    Text,
+    and_,
+    cast,
+    exists,
+    null,
+    or_,
+    select,
+    true,
+    union_all,
+    update,
+)
 from sqlalchemy.orm import Session
 
-from app.models.models import Event, GoingDate, UserSavedEvent
+from app.models.models import (
+    Event,
+    EventOccurrence,
+    GoingDate,
+    RecurrenceRule,
+    UserSavedEvent,
+)
 
 MAX_QUESTIONS = 3
 MAX_QUESTION = 100
 MAX_CHOICES = 8
 MAX_CHOICE = 40
 MAX_ANSWER = 200
+# For so long after a date its hosts see who signed up and what they said.
+NAMED_FOR = timedelta(days=365)
 
 # {id of a question: what someone said}, a list where they could choose several
 Answers = dict[str, str | list[str]]
@@ -146,4 +167,25 @@ def forget_said(db: Session, event: Event, before: list[dict] | None) -> None:
             .where(table.event_id == event.id, table.answers.isnot(None))
             .values(answers=table.answers.op("-")(cast(gone, ARRAY(Text)))),
             execution_options={"synchronize_session": "fetch"},
+        )
+
+
+def forget_old(db: Session) -> None:
+    """What was said about dates that are over for longer than NAMED_FOR. That someone was going stays, for themselves."""
+    limit = datetime.now(timezone.utc) - NAMED_FOR
+    for table in (UserSavedEvent, GoingDate):
+        # Whoever goes every time said it once for all dates.
+        is_over = ~exists().where(
+            EventOccurrence.event_id == table.event_id,
+            EventOccurrence.end_datetime >= limit,
+        )
+        if table is GoingDate:
+            # The day of an event with one date can be from before it moved.
+            repeats = exists().where(RecurrenceRule.event_id == table.event_id)
+            is_over = or_(is_over, and_(repeats, table.day < limit.date()))
+        db.execute(
+            update(table)
+            .where(table.answers.isnot(None), is_over)
+            .values(answers=null()),
+            execution_options={"synchronize_session": False},
         )

@@ -27,8 +27,8 @@ export default function PrivacyPage() {
         </p>
         <p>
           The courses, sections and clubs you follow, the events you're going to, and what you
-          answer when hosts ask questions at sign-up. If you give up your spot, we delete those
-          answers.
+          answer when hosts ask questions at sign-up. We delete those answers if you give up your
+          spot, and otherwise a year after the event.
         </p>
         <p>
           Events you host and their posters, messages you send to guests, requests to manage a club,
@@ -48,8 +48,8 @@ export default function PrivacyPage() {
         </p>
         <p>
           When you sign up for an event on CMU Cal, its hosts see your name and email, and what you
-          answer if they ask questions. They can still see it after the event. We tell you before
-          you sign up, and again if a co-host joins later.
+          answer if they ask questions. They can see it for a year after the event. We tell you
+          before you sign up, and again if a co-host joins later.
         </p>
         <p>
           If you check in at the door, the hosts see when. Their screen there shows your first name

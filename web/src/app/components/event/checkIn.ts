@@ -1,7 +1,7 @@
 import { formatLongDay, formatStart } from "../../utils/calendarUtils";
 import { dayKey } from "../../utils/days";
 import { overAt, type Session, startOf } from "../../utils/session";
-import type { Guest } from "../../utils/types";
+import type { Guest, GuestCounts } from "../../utils/types";
 
 /** As in the API: before it starts and after it ends. */
 const AROUND = 2 * 3_600_000;
@@ -19,8 +19,13 @@ export function whenOpen(session: Session, now: Date) {
   return `Check-in opens ${day ? `on ${day}` : "at "}${formatStart(opens)}`;
 }
 
-/** How many came, of how many. Whoever was let in from the waitlist is in both. */
-export function cameOf(guests: Guest[]) {
-  const here = guests.filter((guest) => guest.here).length;
-  return { here, of: guests.filter((guest) => guest.here || !guest.waiting).length };
+/** Whoever was let in from the waitlist is here, and one of all. */
+export function countGuests(guests: Guest[]): GuestCounts {
+  const count = (is: (guest: Guest) => unknown) => guests.filter(is).length;
+  return {
+    signed_up: count(({ waiting }) => !waiting),
+    waiting: count(({ waiting }) => waiting),
+    here: count(({ here }) => here),
+    of: count(({ here, waiting }) => here || !waiting),
+  };
 }

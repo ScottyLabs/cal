@@ -818,6 +818,24 @@ describe("a guest list", () => {
     expect(shown.queryByText(/waitlist|first time/)).not.toBeInTheDocument();
   });
 
+  it("has only the numbers once an event is over for a year", async () => {
+    isHosted(23, 0, { first_time: 0 });
+    vi.mocked(fetchGuests).mockResolvedValue({
+      day: "2027-02-06",
+      has_email: false,
+      questions: [],
+      guests: null,
+      counts: { signed_up: 23, waiting: 4, here: 0, of: 23 },
+    });
+    await openPanel();
+    const shown = await list();
+    expect(shown.getByText("23").parentElement).toHaveTextContent(
+      "23of 40 signed up, 4 on the waitlist",
+    );
+    expect(shown.getByText("Names are shown for a year after an event.")).toBeInTheDocument();
+    expect(shown.queryByRole("button")).not.toBeInTheDocument();
+  });
+
   it("has the names in order, with those who wait apart", async () => {
     isHosted(40, 2);
     await openPanel();
