@@ -30,7 +30,7 @@ import HostMark, { CourseNumber } from "../host/HostMark";
 import OpenLink from "../OpenLink";
 import Icon from "../ui/Icon";
 import { LoadError } from "../ui/States";
-import { dayOption, findOptions, type Option, ownOptions, pageOf, toLists } from "./options";
+import { dayOptions, findOptions, type Option, ownOptions, pageOf, toLists } from "./options";
 import { useAppOptions } from "./useAppOptions";
 
 export const LABEL = "Search courses, clubs and events";
@@ -66,7 +66,7 @@ export default function SearchPanel({ onClose }: { onClose: () => void }) {
   }, [courseNames.data, events, past, index.data, dates, plans]);
   const ofApp = useAppOptions(query);
   const results = useMemo(
-    () => query && lists && [...(isSignedIn ? dayOption(query) : []), ...findOptions(lists, query)],
+    () => query && lists && [...dayOptions(query, isSignedIn), ...findOptions(lists, query)],
     [query, lists, isSignedIn],
   );
   const found = results && [...ofApp, ...results];

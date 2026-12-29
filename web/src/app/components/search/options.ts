@@ -146,7 +146,10 @@ const MOST = 6;
 /** The best of each kind. A number is a course. With words people look for an event or a club, and a course only has them in its title. */
 export function findOptions(lists: ReturnType<typeof toLists>, typed: string): Option[] {
   const { term } = inCourse(typed);
-  const [ofCourses, ofPlans, ofDates, ofEvents, ofHosts, ofPast] = findAll([...lists], term);
+  // "Tonight" is not a typo of "to Lighting".
+  const isDate = !!dateIn(typed, campusNow());
+  const found = findAll([...lists], term, isDate);
+  const [ofCourses, ofPlans, ofDates, ofEvents, ofHosts, ofPast] = found;
   const courses = split(ofCourses, ({ id, name }) => courseOption(id, name)).named;
   const plans = ofPlans.slice(0, MOST).map(({ item }) => item);
   const dates = split(ofDates, dateOption).named;
@@ -167,11 +170,16 @@ export function findOptions(lists: ReturnType<typeof toLists>, typed: string): O
   ];
 }
 
-/** A day that is typed: "oct 14", "saturday", "tonight". */
-export function dayOption(term: string): Option[] {
+/** A day that is typed: "oct 14", "saturday", "tonight". Events begin with today. Someone who is not signed in has no days of their own. */
+export function dayOptions(term: string, isSignedIn: boolean): Option[] {
   const now = campusNow();
   const date = dateIn(term, now);
   if (!date) return [];
   const day = dayKey(date);
-  return [{ path: `/?day=${day}`, day, title: withYear(date, formatDay(date)), note: "Your day" }];
+  const title = withYear(date, formatDay(date));
+  const events: Option = { path: "/events", icon: "events", title: "Events today", note: title };
+  return [
+    ...(day === dayKey(now) ? [events] : []),
+    ...(isSignedIn ? [{ path: `/?day=${day}`, day, title, note: "Your day" }] : []),
+  ];
 }

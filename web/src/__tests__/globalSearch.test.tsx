@@ -230,6 +230,20 @@ it("goes to a day that is typed", async () => {
   expect(selected()).toHaveAttribute("href", "/?day=2027-10-14");
 });
 
+it("leads tonight to the events of today first, and to nothing that only sounds like it", async () => {
+  vi.useFakeTimers({ now: new Date("2027-01-25T20:00:00Z"), toFake: ["Date"] });
+  names.push({ id: 7, name: "54-252 Introduction to Lighting", managed: false, sections: 1 });
+  const box = await openSearch();
+  await screen.findByRole("option", { name: /Origami Club/ });
+  type(box, "tonight");
+  await waitFor(async () =>
+    expect(await texts()).toEqual(["Events todayMon, Jan 25", "Mon, Jan 25Your day"]),
+  );
+  expect(selected()).toHaveAttribute("href", "/events");
+  names.pop();
+  vi.useRealTimers();
+});
+
 it("has what I went to after what is to come, with its day", async () => {
   const over = { kind: "event", title: "Chess talk", host: "KGB", going: true } as const;
   past = [
