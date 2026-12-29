@@ -8,13 +8,11 @@ import { keyOf, type Session } from "../../utils/session";
 import OpenLink from "../OpenLink";
 import { Skeleton } from "../ui/States";
 import { type Free, freeOn } from "./free";
-import { down } from "./hours";
+import { useHours } from "./hours";
 import { isOpenHelp, layoutDay } from "./placement";
 import Shading from "./Shading";
 import SessionBlock, { Ghost, HelpBracket } from "./SessionBlock";
 import { usePointed } from "../../hooks/usePointed";
-
-const between = ({ start, end }: Free) => ({ top: down(start), height: down(end - start) });
 
 /** From one bracket to the next, and between them and the blocks. */
 const LANE = 6;
@@ -45,6 +43,7 @@ const LOADING: Free[][] = [
 ];
 
 function FreeTime({ day, free }: { day: Date; free: Free }) {
+  const { between } = useHours();
   const hours = formatBlockHours(timeOn(day, free.start), timeOn(day, free.end));
   return (
     // Not in the way of the Tab key: the day beside the calendar has the same.
@@ -76,6 +75,7 @@ type Props = {
 
 /** What is pointed at in a list and is not on the calendar. */
 function Ghosts({ day, shown, all, most }: Pick<Props, "day" | "shown" | "all" | "most">) {
+  const { between } = useHours();
   const pointed = usePointed();
   const ghosts = all.filter(
     (session) => pointed.includes(keyOf(session)) && !shown.includes(session),
@@ -89,6 +89,7 @@ function Ghosts({ day, shown, all, most }: Pick<Props, "day" | "shown" | "all" |
 /** The hours of one day. */
 export default function DayColumn(props: Props) {
   const { day, now, shown, all, isLoading, failed, most, onDay } = props;
+  const { down, between } = useHours();
   const { open } = useOpen();
   const { block, freeTimes, place } = useDraft();
   const { host, selected } = useCalendar();

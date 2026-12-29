@@ -15,6 +15,13 @@
   @apply w-full;
 }
 
+/* At the right edge wherever it is not as wide as the page. */
+@container (min-width: 560px) {
+  .host-follow {
+    @apply ml-auto w-[150px] flex-shrink-0;
+  }
+}
+
 .host-title {
   font-size: 54px;
   line-height: 52px;
@@ -89,10 +96,6 @@
     @apply min-h-[166px] flex-nowrap gap-6 pb-[34px] pt-3.5;
   }
 
-  .host-follow {
-    @apply ml-auto w-[150px] flex-shrink-0;
-  }
-
   /* So that the longest of its words fits beside the logo and the button. */
   .host-title {
     --fits: calc((100cqi - 390px) / (var(--letters) * 0.46));
@@ -123,6 +126,54 @@
   .host-columns {
     grid-template-columns: minmax(0, 1fr) 230px;
     @apply gap-11;
+  }
+}
+
+/* One of the few events of a club. On a phone what does not fit beside the poster goes below it. */
+.host-next {
+  container: next / inline-size;
+}
+
+.host-next > div {
+  grid-template: "poster when" 1fr "poster go" "facts facts" "dates dates" / 150px minmax(0, 1fr);
+  @apply grid gap-x-4;
+}
+
+.host-next-day {
+  font-stretch: 88%;
+  text-wrap: balance;
+  @apply text-24 font-bold leading-[27px] tracking-tight;
+}
+
+.host-next-long {
+  @apply hidden;
+}
+
+@container next (min-width: 560px) {
+  .host-next > div {
+    grid-template: "poster when" 1fr "poster facts" "poster go" "poster dates" / 300px minmax(
+        0,
+        1fr
+      );
+    @apply gap-x-[30px] text-15 leading-[21px];
+  }
+
+  .host-next-day {
+    @apply text-28 leading-8;
+  }
+
+  .host-next-long {
+    @apply inline;
+  }
+
+  .host-next-short {
+    @apply hidden;
+  }
+}
+
+@container next (min-width: 780px) {
+  .host-next-day {
+    @apply text-40 leading-[42px] tracking-tighter;
   }
 }
 

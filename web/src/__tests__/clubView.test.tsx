@@ -190,27 +190,44 @@ describe("what comes up", () => {
 });
 
 describe("the page", () => {
-  const folding = weekly("2026-12-28T22:00:00Z");
+  const folding = weekly("2026-12-28T22:00:00Z", {
+    next_dates: [{ event_id: 77, day: "2027-01-04", start: "2027-01-04T22:00:00Z" }],
+  });
 
   it.each([
-    // One meeting that fits is all on its poster.
+    // One meeting that fits is all there is to say.
     { at: "13:00", fits: "You're free", isDrawn: false },
     { at: "17:00", fits: "Overlaps 21-241 A", isDrawn: true },
-  ])("says on the poster: $fits, and draws the week when something is in the way", async (one) => {
-    const other = classSession(50, `2026-12-28T${one.at}`, {
-      host_id: 9,
-      host: "21-241 Matrices",
-      section: "A",
-      going: true,
-    });
-    vi.mocked(getSchedule).mockResolvedValue(WITH_CLASSES);
-    open(clubOf({ upcoming: [folding] }), { size: "page", held: [sessionOf(folding), other] });
+  ])(
+    "says beside the poster: $fits, and draws the week when something is in the way",
+    async (one) => {
+      const other = classSession(50, `2026-12-28T${one.at}`, {
+        host_id: 9,
+        host: "21-241 Matrices",
+        section: "A",
+        going: true,
+      });
+      vi.mocked(getSchedule).mockResolvedValue(WITH_CLASSES);
+      open(clubOf({ upcoming: [folding] }), { size: "page", held: [sessionOf(folding), other] });
+      const poster = await screen.findByRole("link", { name: "Folding, Mon, Dec 28, 5 PM" });
+      const item = poster.closest("li")!;
+      await waitFor(() => expect(item).toHaveTextContent(`Most MondaysDH 1211${one.fits}Go`));
+      expect(within(item).getByRole("link", { name: "Mon, Jan 4" })).toHaveAttribute(
+        "href",
+        expect.stringContaining("77"),
+      );
+      expect(
+        screen.queryAllByRole("link", { name: "Folding, Mon, Dec 28, 5 - 6 PM" }),
+      ).toHaveLength(one.isDrawn ? 1 : 0);
+    },
+  );
+
+  it("has small posters once there are more than two events", async () => {
+    const all = [folding, ...["A", "B"].map((name) => series(name, "2026-12-29T22:00:00Z"))];
+    open(clubOf({ upcoming: all }), { size: "page" });
     const poster = await screen.findByRole("link", { name: "Folding, Mon, Dec 28, 5 PM" });
-    const item = poster.closest("li")!;
-    await waitFor(() => expect(item).toHaveTextContent(`${one.fits}GoMost Mondays, DH 1211`));
-    expect(screen.queryAllByRole("link", { name: "Folding, Mon, Dec 28, 5 - 6 PM" })).toHaveLength(
-      one.isDrawn ? 1 : 0,
-    );
+    await waitFor(() => expect(poster.closest("li")).toHaveTextContent("Most Mondays, DH 1211"));
+    expect(screen.queryByText("More dates")).not.toBeInTheDocument();
   });
 
   it("is there for someone who is not signed in, who signs in to go", async () => {

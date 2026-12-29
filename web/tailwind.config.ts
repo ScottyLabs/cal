@@ -11,7 +11,8 @@ export default {
   content: ["./src/**/*.{ts,tsx}"],
   // Only what docs/design.md names. Nothing here extends the defaults, so other sizes, corners and colors do not exist.
   theme: {
-    screens: { sm: "640px", md: "768px", lg: "1024px", xl: "1280px" },
+    // Below `wide` a page has all the room, as in frame.css.
+    screens: { sm: "640px", md: "768px", lg: "1024px", wide: "1100px", xl: "1280px" },
     // By their pixels. 16 is for fields on phones: below it, iOS zooms in on focus.
     fontSize: Object.fromEntries(
       [11, 12, 13, 14, 15, 16, 17, 20, 24, 28, 40].map((size) => [size, `${size}px`]),

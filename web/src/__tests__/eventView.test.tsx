@@ -133,6 +133,7 @@ const club = {
       source_url: null,
       repeats: null,
       more_dates: 0,
+      next_dates: [],
       usual_days: [],
     },
   ],

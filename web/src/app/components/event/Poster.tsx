@@ -21,7 +21,7 @@ type Props = {
   tall?: boolean;
   /** It does not happen: its title is crossed out, and it fades. */
   isCanceled?: boolean;
-  /** Over it on a phone, on the same paper. */
+  /** Over it in a band, on the same paper. */
   above?: ReactNode;
   className?: string;
 };
@@ -40,11 +40,11 @@ export default function Poster({
   const height = tall ? 620 : 500;
   const Art = ART[kind];
   const { title, start, end, allDay, picture } = event;
-  // On a phone it keeps its shape, on paper that goes on around it.
+  // In a band it keeps its shape, on paper that goes on around it.
   const onPaper = (poster: ReactNode) =>
     tall ? (
       <span
-        className={`host-full block overflow-hidden md:h-full ${isCanceled ? "opacity-40" : ""}`}
+        className={`poster-paper host-full block overflow-hidden wide:h-full ${isCanceled ? "opacity-40" : ""}`}
         style={{
           ...hostStyle(picture ? paperOf(picture) : paper),
           ...(!picture && { color: text }),
@@ -60,7 +60,7 @@ export default function Poster({
     return onPaper(
       <span
         aria-hidden
-        className={`poster ${tall ? "poster-tall mx-auto" : isCanceled ? "opacity-40" : ""} ${className}`}
+        className={`poster ${tall ? "poster-tall max-wide:!aspect-auto max-wide:!w-full" : isCanceled ? "opacity-40" : ""} ${className}`}
         style={{ background: paperOf(picture) }}
       >
         <img src={pictureUrl(picture)} alt="" className="poster-picture" />

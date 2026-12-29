@@ -198,18 +198,15 @@ button.academic-date:hover {
   }
 }
 
-/* A club is known by its logo. A number goes on in a second line, and what has no room below it goes to another column, which is out of sight. */
+/* A club is known by its logo. */
 @container block (max-width: 40px) {
   .session-text {
-    @apply flex-wrap pl-0.5 pr-0;
-  }
-
-  .session-text > * {
-    @apply w-full;
+    @apply px-0.5;
   }
 
   .session-number {
-    @apply whitespace-normal text-clip leading-3;
+    font-stretch: 72%;
+    @apply text-clip;
   }
 
   .session-long {
@@ -225,6 +222,13 @@ button.academic-date:hover {
   }
 
   .session-logo + .session-text {
+    @apply hidden;
+  }
+}
+
+/* A number is there as a whole, or not at all. */
+@container block (max-width: 32px) {
+  .session-course {
     @apply hidden;
   }
 }

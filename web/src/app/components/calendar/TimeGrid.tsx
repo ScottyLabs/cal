@@ -12,15 +12,13 @@ import { DatesRow } from "./AcademicDates";
 import DayColumn from "./DayColumn";
 import DayHead from "./DayHead";
 import DraftBlock from "./DraftBlock";
-import { down, HOUR } from "./hours";
+import { HourHeight, useHourHeight } from "./hours";
 import { allDayOn } from "./placement";
 import { SessionLine } from "./SessionBlock";
 import { useZone } from "./useZone";
 import { formatHour } from "../../utils/dateService";
 
 const HOURS = Array.from({ length: 23 }, (_, i) => i + 1);
-/** Most classes are after 8. */
-const FIRST_HOUR = 7.65;
 /** Earlier than this is a late night, not a class. */
 const DAWN = 4 * 60;
 /** So near an hour, the time in red takes the place of its name. */
@@ -55,9 +53,7 @@ export default function TimeGrid({ days, shown, all, isLoading, failed, onDay }:
   const today = days.findIndex((day) => dayKey(day) === dayKey(now));
   const passed = minutesOn(days[Math.max(0, today)]!, now);
 
-  useLayoutEffect(() => {
-    scroller.current!.scrollTop = FIRST_HOUR * HOUR;
-  }, []);
+  const hourHeight = useHourHeight(scroller, above);
 
   // Practice can be at 6. Its week begins there.
   const earliest = Math.min(
@@ -69,7 +65,7 @@ export default function TimeGrid({ days, shown, all, isLoading, failed, onDay }:
     ),
   );
   useEffect(() => {
-    const top = (earliest / 60) * HOUR - NEAR;
+    const top = (earliest / 60) * hourHeight - NEAR;
     if (!isLoading && top < scroller.current!.scrollTop) scroller.current!.scrollTop = top;
     // oxlint-disable-next-line react-hooks/exhaustive-deps -- only for another week, not while someone scrolls
   }, [isLoading, first]);
@@ -133,44 +129,46 @@ export default function TimeGrid({ days, shown, all, isLoading, failed, onDay }:
             </div>
           )}
         </div>
-        <div className="relative" style={{ height: 24 * HOUR }}>
-          <div aria-hidden className="absolute inset-0">
-            {HOURS.map((hour) => (
-              <div key={hour} className="hour" style={{ top: hour * HOUR }}>
-                {(today < 0 || Math.abs(hour * 60 - passed) > NEAR) && (
-                  <span>{formatHour(hour * 60)}</span>
-                )}
-              </div>
-            ))}
-          </div>
-          <div key={first} className="hours-row slides h-full">
-            {days.map((day) => (
-              <DayColumn
-                key={dayKey(day)}
-                day={day}
-                now={now}
-                shown={shown}
-                all={all}
-                isLoading={isLoading}
-                failed={failed}
-                most={days.length > 1 ? 3 : 8}
-                onDay={onDay}
-              />
-            ))}
-          </div>
-          <DraftBlock days={days} />
-          {today >= 0 && (
-            <div aria-hidden className="now-line" style={{ top: down(passed) }}>
-              <b>{formatStart(now).replace(/ .M/, "")}</b>
-              <i
-                style={{
-                  left: `${(today / days.length) * 100}%`,
-                  width: `${100 / days.length}%`,
-                }}
-              />
+        <HourHeight.Provider value={hourHeight}>
+          <div className="relative" style={{ height: 24 * hourHeight }}>
+            <div aria-hidden className="absolute inset-0">
+              {HOURS.map((hour) => (
+                <div key={hour} className="hour" style={{ top: hour * hourHeight }}>
+                  {(today < 0 || Math.abs(hour * 60 - passed) > NEAR) && (
+                    <span>{formatHour(hour * 60)}</span>
+                  )}
+                </div>
+              ))}
             </div>
-          )}
-        </div>
+            <div key={first} className="hours-row slides h-full">
+              {days.map((day) => (
+                <DayColumn
+                  key={dayKey(day)}
+                  day={day}
+                  now={now}
+                  shown={shown}
+                  all={all}
+                  isLoading={isLoading}
+                  failed={failed}
+                  most={days.length > 1 ? 3 : 8}
+                  onDay={onDay}
+                />
+              ))}
+            </div>
+            <DraftBlock days={days} />
+            {today >= 0 && (
+              <div aria-hidden className="now-line" style={{ top: (passed / 60) * hourHeight }}>
+                <b>{formatStart(now).replace(/ .M/, "")}</b>
+                <i
+                  style={{
+                    left: `${(today / days.length) * 100}%`,
+                    width: `${100 / days.length}%`,
+                  }}
+                />
+              </div>
+            )}
+          </div>
+        </HourHeight.Provider>
       </div>
     </div>
   );

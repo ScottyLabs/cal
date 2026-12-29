@@ -141,6 +141,8 @@ export interface Series {
   guest_list: boolean;
   /** How many dates come after this one. */
   more_dates: number;
+  /** The first of them. */
+  next_dates: DateLink[];
   /** The days it is on in most weeks. "13:00", or null when the time varies. */
   usual_days: { day: Weekday; time: string | null }[];
   /** The other host, if two hold it together. */
@@ -353,13 +355,17 @@ export type CalendarPreview = {
 export type CalendarImport = { status: string; events: number };
 
 /** One date of an event. A meeting that is posted date by date has another event for each. */
-export interface EventDate {
+/** One date of an event, enough to open it. */
+export type DateLink = {
   event_id: number;
   /** In the link of an event that only people with the link can see. */
   key?: string | null;
   /** YYYY-MM-DD in the event's timezone. */
   day: string;
   start: string;
+};
+
+export interface EventDate extends DateLink {
   end: string;
   location: string;
   /** The place that its text names, when `location` does not say where it is. */

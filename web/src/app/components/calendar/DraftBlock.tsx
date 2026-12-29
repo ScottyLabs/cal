@@ -2,7 +2,7 @@ import { type CSSProperties, type PointerEvent, useRef, useState } from "react";
 import { useDraft } from "~/context/DraftContext";
 import { formatBlockHours } from "../../utils/calendarUtils";
 import { dayKey, minutesOn, timeOn } from "../../utils/days";
-import { down, HOUR } from "./hours";
+import { useHours } from "./hours";
 
 /** What is moved snaps to this, in minutes. */
 const STEP = 15;
@@ -21,6 +21,7 @@ type Grip = {
 /** The event being written, in the week. It is dragged to another time, and longer or shorter by its lower edge. The form beside it has the same for the keyboard. */
 export default function DraftBlock({ days }: { days: Date[] }) {
   const { block, place } = useDraft();
+  const { hour, down } = useHours();
   const layer = useRef<HTMLDivElement>(null);
   const [grip, setGrip] = useState<Grip>();
   const index = block ? days.findIndex((day) => dayKey(day) === dayKey(block.start)) : -1;
@@ -36,7 +37,7 @@ export default function DraftBlock({ days }: { days: Date[] }) {
   const at = (e: PointerEvent) => {
     const box = layer.current!.getBoundingClientRect();
     return {
-      minutes: ((e.clientY - box.top) / HOUR) * 60,
+      minutes: ((e.clientY - box.top) / hour) * 60,
       column: Math.floor(((e.clientX - box.left) / box.width) * days.length),
     };
   };
