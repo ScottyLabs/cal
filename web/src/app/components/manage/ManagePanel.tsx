@@ -10,7 +10,7 @@ import { getOrgSummary, getPeople, shortName } from "../../utils/api/organizatio
 import type { AdminInOrg, CalendarSourceType, OrgSummary } from "../../utils/types";
 import { reloadManaged } from "../frame/Account";
 import { LoadError, Skeleton } from "../ui/States";
-import AboutClub from "./AboutClub";
+import AboutHost from "./AboutHost";
 import Calendars from "./Calendars";
 import DeleteClub from "./DeleteClub";
 import { isSyncing } from "./links";
@@ -106,7 +106,7 @@ export default function ManagePanel({ id }: { id: number }) {
     <>
       <Calendars {...parts} />
       <People {...parts} onLeft={close} />
-      {canManage && isClub && <AboutClub {...parts} />}
+      {canManage && <AboutHost {...parts} />}
       {canManage && isClub && <Logo {...parts} />}
       {canDelete && isClub && <DeleteClub {...parts} />}
     </>

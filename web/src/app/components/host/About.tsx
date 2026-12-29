@@ -24,7 +24,9 @@ export default function About({ org, lead, children }: Props) {
   const joinUrl = type === "CLUB" && org.join_url;
 
   const links = [
-    ...(joinUrl ? [["Join on TartanConnect", joinUrl]] : []),
+    ...(joinUrl
+      ? [[joinUrl.includes("tartanconnect") ? "Join on TartanConnect" : "Join", joinUrl]]
+      : []),
     ...(website ? [["Website", website]] : []),
   ];
   const isLarge = lead === "page";

@@ -11,6 +11,7 @@ from app.models.models import (
     User,
 )
 from app.models.user import name_of
+from scraper.tartanconnect_groups import name_key
 
 
 def own_host_name(user_id: int) -> str:
@@ -36,6 +37,15 @@ def own_host(db, user: User) -> Organization:
 def find_own_host(db, user_id: int) -> Organization | None:
     name = own_host_name(user_id)
     return db.query(Organization).filter_by(unique_name=name).first()
+
+
+def find_host(db, name: str) -> Organization | None:
+    """The one that has this name in any spelling, as the TartanConnect import compares them."""
+    key = name_key(name)
+    for org in db.query(Organization.id, Organization.name, Organization.type):
+        if name_key(org.name) == key:
+            return org
+    return None
 
 
 def first_category(db, org_id: int) -> Category:

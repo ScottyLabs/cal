@@ -7,7 +7,7 @@ from datetime import date, datetime, timedelta, timezone
 from flask import Blueprint, abort, g, jsonify, request
 from sqlalchemy import select
 
-from app.api.request import body, day_arg
+from app.api.request import body, day_arg, short_list
 from app.models.cancellation import remember_canceled
 from app.models.check_in import attendance
 from app.models.claim import host_standing
@@ -22,7 +22,7 @@ from app.models.models import (
     EventOccurrence,
     Organization,
 )
-from app.models.organization import count_followers
+from app.models.organization import count_followers, find_host
 from app.models.series import group_series
 from app.models.suggestions import is_for_everyone
 from app.services.updates import lines_move, tell_taken_down
@@ -40,6 +40,10 @@ from app.utils.text import course_in
 from scraper.tartanconnect_groups import BASE_URL as TARTANCONNECT_URL
 
 MAX_DESCRIPTION = 2000
+MAX_NAME_LENGTH = 200
+MAX_TAGS = 20
+# Of a club that was added here. All others have them from where they come from.
+OF_ITS_OWN = {"name", "tags", "join_url"}
 
 orgs_bp = Blueprint("organizations", __name__)
 
@@ -66,20 +70,35 @@ def is_imported(org: Organization) -> bool:
 
 @orgs_bp.patch("/organizations/<int:org_id>")
 def update_organization(org_id: int):
-    """What the page says about a club: its `description` and `website`. An import fills in only what is empty here."""
+    """What the page says: its `website`, of a club also its `description`, and of one that no import knows its `name`, `tags` and `join_url`. An import fills in only what is empty here."""
     db = g.db
     if not can_manage_org(db, org_id):
         abort(403)
     org = find_org(db, org_id)
     data = body()
-    description, website = (
-        str(data.get(name) or "").strip() for name in ("description", "website")
-    )
-    if len(description) > MAX_DESCRIPTION:
+    texts = {
+        name: str(data.get(name) or "").strip()
+        for name in ("description", "website", "join_url", "name")
+        if name in data
+    }
+    if data.keys() & OF_ITS_OWN and (org.type != "CLUB" or on_tartanconnect(org)):
+        abort(400, f"{', '.join(sorted(OF_ITS_OWN))} come from TartanConnect")
+    if len(texts.get("description", "")) > MAX_DESCRIPTION:
         abort(400, f"description can have at most {MAX_DESCRIPTION} characters")
-    if website and not re.fullmatch(r"https?://[^\s<>\"]{1,500}", website):
-        abort(400, "website must be a link")
-    org.description, org.website = description or None, website or None
+    for name in ("website", "join_url"):
+        link = texts.get(name)
+        if link and not re.fullmatch(r"https?://[^\s<>\"]{1,500}", link):
+            abort(400, f"{name} must be a link")
+    if (name := texts.pop("name", None)) is not None and name != org.name:
+        if not 0 < len(name) <= MAX_NAME_LENGTH:
+            abort(400, f"name must have 1 to {MAX_NAME_LENGTH} characters")
+        if (same := find_host(db, name)) and same.id != org_id:
+            abort(409, f"{same.name} is already on CMU Cal")
+        org.name = name
+    if "tags" in data:
+        org.tags = [tag[:60] for tag in short_list(data, "tags", str, MAX_TAGS)]
+    for name, text in texts.items():
+        setattr(org, name, text or None)
     db.commit()
     return "", 204
 

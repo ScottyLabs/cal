@@ -16,6 +16,7 @@ import {
   getOrgSummary,
   getPeople,
   removePerson,
+  updateOrganization,
   updatePerson,
 } from "../app/utils/api/organizations";
 import type { AdminInOrg, CalendarSourceType, Org, OrgSummary } from "../app/utils/types";
@@ -33,6 +34,7 @@ vi.mock("../app/utils/api/organizations", async (importOriginal) => ({
   getOrgSummary: vi.fn(),
   getPeople: vi.fn(),
   removePerson: vi.fn(),
+  updateOrganization: vi.fn(),
   updatePerson: vi.fn(),
 }));
 
@@ -129,6 +131,23 @@ describe("who may do what", () => {
     await open({ host: clubOf({ type: "COURSE", name: "15-122 Principles" }) });
     expect(screen.getByRole("heading", { name: "Manage 15-122" })).toBeInTheDocument();
     expect(there()).toEqual(["Add people"]);
+    expect(button("Edit website")).toBeInTheDocument();
+  });
+
+  it("lets a club that was added here say what it is called, its kind and how to join", async () => {
+    await open({ host: clubOf({ source: null, tags: ["Social"], join_url: null }) });
+    fireEvent.click(button("Edit description"));
+    const dialog = within(await screen.findByRole("dialog"));
+    fireEvent.change(dialog.getByLabelText("Club name"), { target: { value: "Folders" } });
+    fireEvent.click(dialog.getByRole("button", { name: "Making" }));
+    fireEvent.change(dialog.getByLabelText("Link to join"), { target: { value: "discord.gg/x" } });
+    fireEvent.click(dialog.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(updateOrganization).toHaveBeenCalled());
+    expect(vi.mocked(updateOrganization).mock.lastCall![1]).toMatchObject({
+      name: "Folders",
+      tags: ["Social", "Maker Activities"],
+      join_url: "https://discord.gg/x",
+    });
   });
 
   it("says no to someone who does not run it", async () => {
