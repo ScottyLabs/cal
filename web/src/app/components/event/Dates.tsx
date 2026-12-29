@@ -18,7 +18,10 @@ import {
 import type { DateLink, EventPage, OrgSummary, Series } from "../../utils/types";
 import { DateMark } from "../calendar/DayNumber";
 import SessionRow from "../calendar/SessionRow";
+import { Came } from "../host/ComingUp";
+import { quietLink } from "../ui/links";
 import Part from "../ui/Part";
+import Row, { Rows } from "../ui/Row";
 import OpenLink from "../OpenLink";
 import { buttonClass } from "../ui/Button";
 import More from "../ui/More";
@@ -152,19 +155,52 @@ export const DateChips = ({ dates }: { dates: DateLink[] }) => (
 
 const FIRST = 4;
 
+/** For the people who hold it: when it was, and how many came. */
+function EarlierDates({ dates }: { dates: EventPage["past_dates"] }) {
+  const [isOpen, setIsOpen] = useState(false);
+  if (dates.length === 0) return null;
+  return (
+    <>
+      <button
+        type="button"
+        aria-expanded={isOpen}
+        className={`${quietLink} mt-2.5 first:mt-0`}
+        onClick={() => setIsOpen(!isOpen)}
+      >
+        Earlier dates
+      </button>
+      {isOpen && (
+        <Rows>
+          {dates.map(({ event_id: id, key, day, start, ...count }) => (
+            <Row
+              key={start}
+              isFlush
+              title={formatDay(onCampus(start))}
+              to={{ kind: "event", id, day, key }}
+              end={<Came {...count} />}
+            />
+          ))}
+        </Rows>
+      )}
+    </>
+  );
+}
+
 /** When it is again. */
 export function MoreDates({ page }: { page: EventPage }) {
   const [all, setAll] = useState(false);
   const dates = page.next_dates.filter(({ start }) => start !== page.date.start);
-  if (dates.length === 0) return null;
+  const past = (page.past_dates ?? []).filter(({ start }) => start !== page.date.start);
+  if (dates.length + past.length === 0) return null;
   // Those after the one that is open, and near the end the last ones.
   const next = dates.findIndex(({ start }) => start > page.date.start);
   const from = Math.max(0, Math.min(next < 0 ? Infinity : next, dates.length - FIRST));
   const shown = all ? dates : dates.slice(from, from + FIRST);
   return (
     <Part title="More dates">
-      <DateChips dates={shown} />
+      {shown.length > 0 && <DateChips dates={shown} />}
       <More count={dates.length - shown.length} onClick={() => setAll(true)} />
+      <EarlierDates dates={past} />
     </Part>
   );
 }

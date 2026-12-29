@@ -2,7 +2,7 @@ import { formatDay, formatLongDay, formatStart } from "./calendarUtils";
 import { DAYS, fromKey } from "./days";
 import { type Draft, filledQuestions, keepsPattern } from "./draft";
 import { describeRepeat, type Repeat } from "./recurrence";
-import type { Tells } from "./types";
+import type { Attendance, Tells } from "./types";
 
 /** Which dates of an event a change is for: `from` that day (YYYY-MM-DD), and `only` that one or all later ones too. */
 export type Dates = { from: string; only: boolean };
@@ -103,6 +103,10 @@ export function describeLater(draft: Draft, first: Draft) {
 
 /** "Only Friday, January 22" */
 export const onlyOn = (day: string) => `Only ${formatLongDay(fromKey(day))}`;
+
+/** "34 came". Nothing where nobody was. */
+export const attendanceOf = ({ came, going }: Attendance) =>
+  came ? `${came} came` : going ? `${going} going` : undefined;
 
 export const NOBODY: Tells = { date: 0, later: 0 };
 

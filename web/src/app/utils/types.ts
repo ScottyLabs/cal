@@ -128,8 +128,11 @@ export type Tells = { date: number; later: number; by_email?: boolean };
 /** How many go, from ten on, or how many spots are left, when that is few. */
 export type Crowd = { going: number } | { left: number };
 
+/** How many were there, or else how many said that they go. */
+export type Attendance = { came?: number; going?: number };
+
 /** Something a club holds, however often, with the next of its dates or the last one. */
-export interface Series {
+export interface Series extends Attendance {
   event_id: number;
   /** In the link of an event that only people with the link can see. */
   key?: string | null;
@@ -452,6 +455,8 @@ export interface EventPage {
   messages: { text: string; by: string }[];
   /** All that are still to come, soonest first. */
   next_dates: EventDate[];
+  /** Those that are over, the latest first, for the people who hold it. */
+  past_dates: (DateLink & Attendance)[];
   /** Going is signing up, and the people who run the host see the name and email. Say so before they do. */
   guest_list: boolean;
   /** How many can sign up, how many of those are taken, and how many people wait for one. Null for no limit. */

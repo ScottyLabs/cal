@@ -1,15 +1,16 @@
 """Who was there: guests who scanned the code on the screen at the door, and those whom a host checked in by hand."""
 
 import time
-from datetime import datetime, timedelta, timezone
+from collections.abc import Iterable
+from datetime import date, datetime, timedelta, timezone
 
 from flask import current_app
 from itsdangerous import Signer
-from sqlalchemy import ColumnElement, and_, delete, select
+from sqlalchemy import ColumnElement, and_, delete, func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
-from app.models.going import day_of, who_goes
+from app.models.going import day_key, day_of, load_answers, who_goes
 from app.models.models import CheckIn, EventOccurrence
 from app.utils.auth import has_key
 
@@ -77,6 +78,32 @@ def load_here(db: Session, shown: EventOccurrence) -> dict[int, datetime]:
     """{user id: since when}"""
     rows = db.execute(select(CheckIn.user_id, CheckIn.at).where(_of(shown)))
     return {user_id: at for user_id, at in rows}
+
+
+def attendance(
+    db: Session, dates: Iterable[EventOccurrence]
+) -> dict[tuple[int, date], dict[str, int]]:
+    """How many were there, by event and day: {"came": 34} where someone was checked in, or else {"going": 40}."""
+    dates = list(dates)
+    ids = {shown.event_id for shown in dates}
+    came = {
+        (event_id, day): count
+        for event_id, day, count in db.execute(
+            select(CheckIn.event_id, CheckIn.day, func.count())
+            .where(CheckIn.event_id.in_(ids))
+            .group_by(CheckIn.event_id, CheckIn.day)
+        )
+    }
+    in_line = load_answers(db, ids)
+    found = {}
+    for shown in dates:
+        key = shown.event_id, _day(shown)
+        if key in came:
+            found[key] = {"came": came[key]}
+        else:
+            people = len(in_line(shown.event_id, day_key(shown)))
+            found[key] = {"going": min(people, shown.event.spots or people)}
+    return found
 
 
 def check_in(

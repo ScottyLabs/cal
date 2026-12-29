@@ -7,7 +7,7 @@ from datetime import datetime, timedelta
 import pytest
 
 from app.models import check_in
-from app.models.models import CheckIn, Email, User
+from app.models.models import CheckIn, Email, GoingDate, User
 from app.utils.date import DEFAULT_TZ
 
 from ..conftest import ALICE, BOB, CAROL, SITE_ADMIN
@@ -288,6 +288,42 @@ def test_who_came_when_an_event_moves(event, sign_up, scan, edit, here, by, came
     scan(event_id, A)
     assert edit(event_id, **times(START + by)).status_code == 200
     assert here(event_id, (START + by).date()) == came
+
+
+def test_its_people_see_how_many_came_to_each_date(
+    event, sign_up, page, api, db, world
+):
+    first = START - 2 * WEEK
+    event_id = event(start=first, weekly=True, org_id=world["org1"], title="Chess")
+    ended = event(start=first, org_id=world["org1"], title="Opening")
+    days = [(first + n * WEEK).date() for n in range(2)]
+    # Makes them users.
+    sign_up(event_id, A, B, C, day=(first + 3 * WEEK).date())
+    ids = [db.query(User.id).filter_by(email=x["email"]).scalar() for x in (A, B, C)]
+    for id_, day, people in (
+        (event_id, days[0], 2),
+        (event_id, days[1], 3),
+        (ended, days[0], 2),
+    ):
+        for user in ids[:people]:
+            db.add(GoingDate(event_id=id_, day=day, user_id=user, going=True))
+    db.add(CheckIn(event_id=event_id, day=days[0], user_id=ids[0]))
+    db.commit()
+
+    def past(user):
+        dates = page(event_id, user=user)["past_dates"]
+        return [(d["day"], d.get("came"), d.get("going")) for d in dates]
+
+    assert past(BOB) == [
+        (days[1].isoformat(), None, 3),
+        (days[0].isoformat(), 1, None),
+    ]
+    assert past(A) == []
+
+    path = f"/organizations/{world['org1']}/summary"
+    for user, going in ((BOB, 2), (SITE_ADMIN, None)):
+        last = api("GET", path, user).json["past"]
+        assert [s["going"] for s in last] == ([going] if going else [])
 
 
 def test_who_came_is_not_forgotten_when_they_leave_the_series(

@@ -9,6 +9,7 @@ from sqlalchemy import func, select
 
 from app.api.request import body, day_arg
 from app.models.cancellation import remember_canceled
+from app.models.check_in import attendance
 from app.models.claim import host_standing
 from app.models.dates import dates_of
 from app.models.event_page import host_to_dict
@@ -18,6 +19,7 @@ from app.models.hosts import held_by, other_host
 from app.models.models import (
     Admin,
     Event,
+    EventOccurrence,
     Organization,
     Schedule,
     ScheduleOrg,
@@ -131,6 +133,7 @@ def get_summary(org_id: int):
         series["cohost"] = other_host(events[series["event_id"]], org_id)
     if admin:
         _count_going(db, events, admin, upcoming)
+        _count_past(db, dates, admin, past)
     said = crowds(db, Event.id.in_({series["event_id"] for series in upcoming}))
     for series in upcoming:
         day = date.fromisoformat(series["day"])
@@ -203,6 +206,23 @@ def _count_going(
             "spots": event.spots,
             "is_listed": event.is_listed,
         }
+
+
+def _count_past(
+    db, dates: list[EventOccurrence], admin: Admin, past: list[dict]
+) -> None:
+    """Adds to each of them how many were there the last time."""
+    last = {(series["event_id"], series["start_datetime"]): series for series in past}
+    shown = [
+        date_
+        for date_ in dates
+        if (date_.event_id, date_.start_datetime.isoformat()) in last
+        and admin.category_id in (None, date_.event.category_id)
+    ]
+    for (event_id, day), count in attendance(db, shown).items():
+        for series in past:
+            if (series["event_id"], series["day"]) == (event_id, day.isoformat()):
+                series |= count
 
 
 def _count_followers(db, org_id: int) -> int:

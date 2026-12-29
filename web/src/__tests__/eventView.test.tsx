@@ -73,6 +73,7 @@ const page: EventPage = {
   repeats: "weekly",
   date: date(6),
   next_dates: [date(6), date(13), date(20)],
+  past_dates: [],
   guest_list: false,
   spots: null,
   taken: null,
@@ -1277,6 +1278,17 @@ describe("at the door", () => {
       await screen.findByText(/^This event is full. Join the waitlist, and a host can still/),
     ).toBeInTheDocument();
     expect(button("Join waitlist")).toBeInTheDocument();
+  });
+
+  it("has its earlier dates with how many came, for the people who hold it", async () => {
+    const past = [
+      { event_id: 5, day: "2027-01-23", start: at(23, 13).replace("-02-", "-01-"), came: 34 },
+    ];
+    isListed({ past_dates: past, you: { ...page.you!, hosting: true } });
+    await openPanel();
+    fireEvent.click(await screen.findByRole("button", { name: "Earlier dates" }));
+    const row = screen.getByRole("link", { name: /Jan 23$/ }).closest("li");
+    expect(row).toHaveTextContent("Sat, Jan 2334 came");
   });
 
   describe("for its hosts", () => {

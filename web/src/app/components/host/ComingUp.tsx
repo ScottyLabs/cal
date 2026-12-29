@@ -3,10 +3,11 @@ import { useSchedule } from "~/context/ScheduleContext";
 import { useAuth } from "~/context/AuthContext";
 import { useSessions } from "~/context/CalendarContext";
 import { formatBlockHours } from "../../utils/calendarUtils";
+import { attendanceOf } from "../../utils/dates";
 import { addDays, dayKey } from "../../utils/days";
 import { rhythmOf, startsAt } from "../../utils/meetings";
 import { endOf, hasHours, hostNames, overlapOf, startOf } from "../../utils/session";
-import type { OrgSummary, Series } from "../../utils/types";
+import type { Attendance, OrgSummary, Series } from "../../utils/types";
 import { whereShort } from "../../utils/places";
 import CampusTime from "../ui/CampusTime";
 import { LoadError, Skeleton } from "../ui/States";
@@ -124,6 +125,12 @@ export function NoEvents({ org }: { org: OrgSummary }) {
   );
 }
 
+/** At the end of a row, for its own people: "34 came". */
+export function Came(count: Attendance) {
+  const text = attendanceOf(count);
+  return text && <span className="pr-2.5 text-muted">{text}</span>;
+}
+
 /** What a quiet club did, which says what to expect of it. */
 export function Lately({ past }: { past: Series[] }) {
   const [isAll, setIsAll] = useState(false);
@@ -136,6 +143,7 @@ export function Lately({ past }: { past: Series[] }) {
             key={series.event_id}
             when={<DateMark date={startsAt(series)} />}
             title={series.title}
+            end={<Came {...series} />}
             to={{ kind: "event", id: series.event_id, day: series.day, key: series.key }}
           />
         ))}
