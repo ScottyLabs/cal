@@ -55,12 +55,13 @@ export default function Panel({ label, children }: Props) {
       ref={panel}
       tabIndex={-1}
       aria-label={label}
-      className="relative h-full focus-visible:ring-0 focus-visible:ring-offset-0"
+      className="panel relative h-full focus-visible:ring-0 focus-visible:ring-offset-0"
       onScrollCapture={(e) => {
         const { clientWidth, scrollTop } = e.target as HTMLElement;
         // Lists and fields in it scroll too.
         if (clientWidth < e.currentTarget.clientWidth) return;
         head.current!.style.height = `${scrollTop}px`;
+        e.currentTarget.toggleAttribute("data-scrolled", scrollTop > 0);
       }}
     >
       {/* What scrolls ends below the button, and does not go on beside it. */}

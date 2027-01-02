@@ -5,12 +5,14 @@ import { notFound } from "next/navigation";
 import { useAuth } from "~/context/AuthContext";
 import { useCalendar, useOpenHost, useSessions } from "~/context/CalendarContext";
 import { useSchedule } from "~/context/ScheduleContext";
+import { useHostColor } from "../../hooks/useHostColor";
 import { useIsMobile } from "../../hooks/useIsMobile";
 import { useData } from "../../data/useData";
 import { useShowClasses } from "../../hooks/useShowClasses";
 import { getCourse, getOrgSummary } from "../../utils/api/organizations";
 import { campusNow } from "../../utils/clock";
 import { addDays, dayKey, startOfWeek } from "../../utils/days";
+import { coverStyle } from "../../utils/orgColors";
 import { semesterName } from "../../utils/sections";
 import type { CourseSummary } from "../../utils/types";
 import FollowButton from "../FollowButton";
@@ -42,49 +44,63 @@ function useCanManage(course?: CourseSummary) {
   return !!course && (course.yours || dbUser?.is_site_admin === true);
 }
 
-/** The same parts under each other in a panel, and side by side on a page. */
-type LayoutProps = { size: Size; number: string; course?: CourseSummary; children: ReactNode };
+type LayoutProps = { size: Size; children: ReactNode };
 
-function Layout({ size, number, course, children }: LayoutProps) {
-  const canManage = useCanManage(course);
-  if (size === "panel") return children;
-  return (
+/** The same parts under each other in a panel, and side by side on a page. */
+const Layout = ({ size, children }: LayoutProps) =>
+  size === "panel" ? (
+    children
+  ) : (
     <div className="host-page">
-      <div className="host-inner">
-        <PageBar
-          list="Courses"
-          calendar={`/?open=${number}`}
-          manages={canManage ? course?.org_id : undefined}
-          name={number}
-          path={`/courses/${number}`}
-        />
-        {children}
-      </div>
+      <div className="host-inner">{children}</div>
     </div>
+  );
+
+function Bar({ number, course }: { number: string; course?: CourseSummary }) {
+  const canManage = useCanManage(course);
+  return (
+    <PageBar
+      list="Courses"
+      calendar={`/?open=${number}`}
+      manages={canManage ? course?.org_id : undefined}
+      name={number}
+      path={`/courses/${number}`}
+    />
   );
 }
 
-function Heading({
-  size,
-  number,
-  name,
-  follow,
-}: Pick<Props, "size" | "number"> & { name: ReactNode; follow: ReactNode }) {
+type HeadingProps = Pick<Props, "size" | "number"> & {
+  course?: CourseSummary;
+  name: ReactNode;
+  follow: ReactNode;
+};
+
+/** Its number as large as it goes, on its color. */
+function Heading({ size, number, course, name, follow }: HeadingProps) {
+  const colorOf = useHostColor();
+  const style = course ? coverStyle(colorOf(course.org_id)) : undefined;
+  const cover = style ? "host-cover" : "";
   if (size === "page") {
     return (
-      <header className="host-header">
-        <div className="min-w-0">
-          <h1 className="host-title host-title-number">{number}</h1>
-          <div className="host-subtitle">{name}</div>
-        </div>
-        <div className="host-follow">{follow}</div>
-      </header>
+      <div className={`host-cover-page ${cover}`} style={style}>
+        <Bar number={number} course={course} />
+        <header className="host-header">
+          <div className="min-w-0">
+            <h1 className="host-title host-title-number">{number}</h1>
+            <div className="host-subtitle">{name}</div>
+          </div>
+          <div className="host-follow">{follow}</div>
+        </header>
+      </div>
     );
   }
   return (
-    <header className="mb-3.5 pr-10">
-      <h1 className="num text-40 leading-10 condensed [letter-spacing:-0.015em]">{number}</h1>
-      <div className="mt-[5px] text-15 leading-[19px] text-muted">{name}</div>
+    <header className={`host-cover-panel ${cover}`} style={style}>
+      <h1 className="num pr-9 text-[64px] font-extrabold leading-[52px] tracking-tighter compressed">
+        {number}
+      </h1>
+      <div className="mt-3 text-15 font-semibold leading-[19px]">{name}</div>
+      <div className="mt-4">{follow}</div>
     </header>
   );
 }
@@ -122,17 +138,12 @@ function Course({ course, event, day, size }: Omit<Props, "number"> & { course: 
   const follow = <FollowButton orgId={org_id} name={number} primary />;
   return (
     <>
-      <Heading size={size} number={number} name={name} follow={follow} />
+      <Heading
+        {...{ size, number, course, name }}
+        follow={isInClass && !isPage ? <FollowButton orgId={org_id} name={number} /> : follow}
+      />
       {hasMeeting && <ClassMeeting course={open} event={event} day={day} />}
-      {!isPage && (
-        <>
-          {!isInClass && <div className="mt-2">{follow}</div>}
-          <div className="flex items-baseline justify-between">
-            <PageLink to={{ kind: "course", number }}>View course page</PageLink>
-            {isInClass && <FollowButton orgId={org_id} name={number} />}
-          </div>
-        </>
-      )}
+      {!isPage && <PageLink to={{ kind: "course", number }}>View course page</PageLink>}
       <div className={isPage ? "" : "mt-[26px]"}>
         {terms.length > 0 ? (
           <Sections {...{ size, exams, help }} course={open} examsUnknown={course.exams_unknown} />
@@ -194,7 +205,6 @@ function Loading({ size, number }: Pick<Props, "size" | "number">) {
         name={<Skeleton className="my-0.5 h-[1em] w-56 max-w-full" />}
         follow={<Skeleton className="h-[42px] max-md:h-12" />}
       />
-      {size === "panel" && <Skeleton className="h-[42px] max-md:h-12" />}
       <Skeleton className={size === "page" ? "h-[480px]" : "mt-[70px] h-[270px]"} />
     </div>
   );
@@ -212,10 +222,11 @@ export default function CourseView({ number, event, day, size }: Props) {
 
   if (error === "missing" && size === "page") notFound();
   return (
-    <Layout size={size} number={course?.number ?? number} course={course}>
+    <Layout size={size}>
       {course && !isStarting && (
         <Course key={course.org_id} course={course} event={event} day={day} size={size} />
       )}
+      {error && size === "page" && <Bar number={number} />}
       {error === "missing" && <Empty>Course not found</Empty>}
       {error === "failed" && <LoadError onRetry={retry}>Couldn't load this course.</LoadError>}
       {(!course || isStarting) && !error && <Loading size={size} number={number} />}

@@ -13,6 +13,8 @@ type Props = {
   gap: number;
   line: number;
   color: string;
+  /** On paper of that color, where it is drawn in the color of text. */
+  isOnColor?: boolean;
   className?: string;
 };
 
@@ -24,6 +26,7 @@ export default function CourseWeek({
   gap,
   line,
   color,
+  isOnColor = false,
   className = "",
 }: Props) {
   const days = [0, 1, 2, 3, 4, 5, 6].filter(
@@ -53,15 +56,20 @@ export default function CourseWeek({
         }
         return (
           <g key={day} transform={`translate(${(i * (column + gap)).toFixed(2)} 0)`}>
-            <rect width={column} height={height} className="fill-fill" />
+            <rect
+              width={column}
+              height={height}
+              className={isOnColor ? "opacity-[.13]" : "fill-fill"}
+              fill={isOnColor ? "currentColor" : undefined}
+            />
             {[...times].map(([key, { start, end, chosen }]) => (
               <rect
                 key={key}
                 y={Math.min(y(start), height - 2.5)}
                 width={column}
                 height={Math.max(2.5, y(end) - y(start) - line)}
-                fill={color}
-                opacity={chosen || !hasChosen ? 1 : 0.3}
+                fill={isOnColor ? "currentColor" : color}
+                opacity={chosen || !hasChosen ? 1 : 0.34}
               />
             ))}
           </g>

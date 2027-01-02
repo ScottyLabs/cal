@@ -3,9 +3,7 @@
 import { useState } from "react";
 import { useAuth } from "~/context/AuthContext";
 import { useSchedule } from "~/context/ScheduleContext";
-import { useHostColor } from "../hooks/useHostColor";
 import { shortName } from "../utils/api/organizations";
-import { hostStyle } from "../utils/orgColors";
 import Button from "./ui/Button";
 import Icon from "./ui/Icon";
 
@@ -20,7 +18,6 @@ type Props = {
 export default function FollowButton({ orgId, name, primary = false }: Props) {
   const { followed, loading, failed, follow, unfollow } = useSchedule();
   const { isSignedIn } = useAuth();
-  const color = useHostColor()(orgId);
   const [saving, setSaving] = useState(false);
   const isFollowed = followed.has(orgId);
   const label = isFollowed ? "Following" : "Follow";
@@ -41,13 +38,7 @@ export default function FollowButton({ orgId, name, primary = false }: Props) {
   };
   if (primary) {
     return (
-      <Button
-        variant={isFollowed ? "host" : "primary"}
-        size="lg"
-        className="w-full"
-        style={hostStyle(color)}
-        {...props}
-      >
+      <Button variant={isFollowed ? "outline" : "primary"} size="lg" className="w-full" {...props}>
         {isFollowed && <Icon name="check" />}
         {isSignedIn ? label : "Sign in to follow"}
       </Button>

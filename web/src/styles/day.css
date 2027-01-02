@@ -1,0 +1,103 @@
+/* A day as a small poster above its list. It is Focus, seen from further away: see focus.css. */
+.day-poster {
+  --ground: 30px;
+  background: var(--paper);
+  color: var(--text);
+  @apply relative block h-[204px] w-full overflow-hidden text-left focus-visible:ring-inset focus-visible:ring-offset-0;
+}
+
+.day-words {
+  @apply absolute inset-x-5 top-[17px] z-[2] block max-md:inset-x-[18px] max-md:top-4;
+}
+
+.day-date {
+  @apply mb-1.5 block text-13 font-semibold leading-4;
+}
+
+.day-words > b {
+  font-size: 35px;
+  line-height: 0.95;
+  font-stretch: 80%;
+  letter-spacing: -0.03em;
+  text-wrap: balance;
+  color: var(--time);
+  @apply block font-extrabold;
+}
+
+.day-words > b.is-short {
+  font-size: 47px;
+}
+
+.day-words > b.is-long {
+  font-size: 26px;
+  line-height: 1;
+}
+
+.day-next {
+  @apply mt-2 line-clamp-2 text-14 font-semibold leading-[18px];
+}
+
+.day-sky {
+  bottom: var(--ground);
+  border-bottom: 2px solid var(--text);
+  @apply absolute inset-x-0 top-0 overflow-hidden;
+}
+
+.day-sun,
+.day-moon {
+  left: var(--here);
+  bottom: var(--up);
+  transform: translate(-50%, 50%);
+  @apply absolute h-[104px] w-[104px] rounded-full;
+}
+
+.day-sun {
+  background: var(--light);
+}
+
+.day-moon {
+  fill: var(--light);
+  @apply h-16 w-16;
+}
+
+.day-moon circle {
+  fill: color-mix(in oklab, var(--text) 9%, var(--paper));
+}
+
+.day-horizon {
+  top: calc(100% - var(--ground));
+  @apply absolute inset-x-0 z-[1];
+}
+
+.day-stop {
+  @apply absolute min-w-[15px];
+}
+
+.day-stop svg {
+  @apply absolute bottom-full left-0 h-[58px] w-full;
+}
+
+.day-stop > b {
+  font-stretch: 78%;
+  @apply mt-[7px] block text-14 font-bold leading-4;
+}
+
+.day-stop .walls {
+  fill: var(--building);
+}
+
+.day-stop .windows {
+  fill: var(--paper);
+}
+
+.day-stop.is-now .windows {
+  fill: var(--light);
+}
+
+.day-stop.is-over .walls {
+  fill: color-mix(in oklab, var(--building) 30%, var(--paper));
+}
+
+.day-stop.is-over > b {
+  color: color-mix(in oklab, var(--text) 50%, var(--paper));
+}

@@ -71,9 +71,6 @@ export default function CalendarBar(props: Props) {
           Updates
         </Button>
       )}
-      <Link href="/focus" className={CONTROL}>
-        Focus
-      </Link>
       <span className="relative flex-shrink-0">
         <select
           aria-label="View"
@@ -124,11 +121,6 @@ export function PhoneBar(props: Props) {
           <Button variant="quiet" size="sm" onClick={onToday}>
             Today
           </Button>
-        )}
-        {isToday && view === "day" && (
-          <Link href="/focus" className={CONTROL}>
-            Focus
-          </Link>
         )}
         {view === "month" && <Arrows view={view} onStep={onStep} />}
         <GlobalSearch />

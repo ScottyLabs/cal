@@ -25,9 +25,9 @@ PALETTE = (
     "#e0a100",
     "#00803d",
     "#4b5fa8",
-    "#d42a39",
+    "#8b4a9c",
     "#719f94",
-    "#941120",
+    "#b5532a",
 )
 HOUR = 26
 # Room for a line of text.

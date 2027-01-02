@@ -7,6 +7,25 @@
   @apply px-[18px] pb-10;
 }
 
+/* The head of a course or club, on its color from edge to edge, as the cover of it. */
+.host-cover {
+  background: rgb(var(--surface));
+  @apply text-ink;
+}
+
+.host-cover-page {
+  @apply -mx-[18px] mb-6 px-[18px];
+}
+
+.host-cover-panel {
+  @apply -mx-5 -mt-[17px] mb-3 px-5 pb-5 pt-5 max-md:-mx-[18px] max-md:px-[18px];
+}
+
+/* The cross stands on it until the panel is scrolled. */
+.panel:has(.host-cover-panel.host-cover):not([data-scrolled]) > button:not(:hover) {
+  color: white;
+}
+
 .host-header {
   @apply flex flex-wrap items-end gap-4 pb-[22px] pt-1;
 }
@@ -89,6 +108,10 @@
 
   .host-inner {
     @apply px-10;
+  }
+
+  .host-cover-page {
+    @apply -mx-10 mb-[30px] px-10;
   }
 
   /* As high with the number of followers as without it. */

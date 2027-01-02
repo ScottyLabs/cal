@@ -37,6 +37,7 @@ import TimeGrid from "./TimeGrid";
 import MissingSections from "./MissingSections";
 import Updates from "./Updates";
 import { useSwipe } from "./useSwipe";
+import DayPoster from "../day/DayPoster";
 import WeekStrip from "./WeekStrip";
 import { textLink } from "../ui/links";
 
@@ -179,8 +180,14 @@ export default function Calendar() {
     body = (
       <div
         key={inView}
-        className="relative slides h-full overflow-y-auto px-[18px] pb-10 pt-2 no-scrollbar"
+        className="relative slides h-full overflow-y-auto px-[18px] pb-10 no-scrollbar"
       >
+        <DayPoster
+          day={inView}
+          sessions={sessions}
+          isLoading={loading || failed}
+          className="-mx-[18px] mb-3 !w-[calc(100%+36px)]"
+        />
         <div className="mx-auto max-w-[640px]">
           {updates && (
             <>

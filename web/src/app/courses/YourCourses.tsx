@@ -9,6 +9,7 @@ import { LoadError, Skeleton } from "@components/ui/States";
 import { retry } from "../data/store";
 import { useNow } from "../hooks/useNow";
 import { useHostColor } from "../hooks/useHostColor";
+import { hostStyle } from "../utils/orgColors";
 import { shortName } from "../utils/api/organizations";
 import { dayName, formatStart } from "../utils/calendarUtils";
 import { addDays, dayKey } from "../utils/days";
@@ -50,9 +51,8 @@ export default function YourCourses() {
         <div aria-busy className={GRID}>
           {[0, 1, 2, 3].map((card) => (
             <div key={card} className="pr-3.5">
-              <Skeleton className="aspect-[200/128]" />
-              <Skeleton className="mb-1 mt-3 h-7 w-20" />
-              <Skeleton className="h-[34px] w-4/5" />
+              <Skeleton className="aspect-[4/5]" />
+              <Skeleton className="mt-[9px] h-3 w-4/5" />
             </div>
           ))}
         </div>
@@ -72,22 +72,30 @@ export default function YourCourses() {
             <li key={course.org_id} className="min-w-0 pr-3.5">
               <OpenLink
                 to={{ kind: "course", number: shortName(course.name) }}
-                className="block rounded"
+                className="group block rounded"
               >
-                <CourseWeek
-                  meetings={weekOfFollowed(course)}
-                  width={200}
-                  height={128}
-                  gap={6}
-                  line={1.5}
-                  color={colorOf(course.org_id)}
-                  className="mb-3 h-auto w-full"
-                />
-                <span className="num block text-28 leading-8 tracking-tight condensed">
-                  {shortName(course.name)}
+                <span
+                  className="host-full flex aspect-[4/5] flex-col overflow-hidden rounded px-3 pb-3 pt-2.5 transition-transform duration-200 group-hover:-translate-y-[3px]"
+                  style={hostStyle(colorOf(course.org_id))}
+                >
+                  <span className="num block text-40 font-extrabold leading-[38px] tracking-tighter condensed">
+                    {shortName(course.name)}
+                  </span>
+                  <span className="mt-1 line-clamp-2 block font-semibold leading-[17px]">
+                    {choiceOf(course)}
+                  </span>
+                  <CourseWeek
+                    meetings={weekOfFollowed(course)}
+                    width={200}
+                    height={142}
+                    gap={6}
+                    line={1.5}
+                    color=""
+                    isOnColor
+                    className="mt-auto h-auto w-full"
+                  />
                 </span>
-                <span className="mt-px block text-muted">{choiceOf(course)}</span>
-                <span className="mt-px block min-h-[18px] text-muted">
+                <span className="mt-[7px] block min-h-[18px] text-muted">
                   {help && helpText(help, now)}
                   {!help && all.length > 0 && "No office hours posted this week"}
                 </span>

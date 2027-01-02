@@ -4,8 +4,9 @@ import { usePathname } from "next/navigation";
 import { useCalendar, type useSessions } from "~/context/CalendarContext";
 import { useUpdates } from "~/context/UpdatesContext";
 import { useNow } from "../../hooks/useNow";
-import { dayName, formatLongDay } from "../../utils/calendarUtils";
+import { dayName } from "../../utils/calendarUtils";
 import { fromKey } from "../../utils/days";
+import DayPoster from "../day/DayPoster";
 import PanelBody from "../ui/PanelBody";
 import { LoadError, Skeleton } from "../ui/States";
 import { DatesOfDay } from "./AcademicDates";
@@ -62,15 +63,19 @@ export default function DayPanel() {
     );
   }
   const name = dayName(fromKey(day), now);
-  const longDay = formatLongDay(fromKey(day));
 
   return (
     <section aria-label="Day" className="h-full">
       <PanelBody>
+        <h2 className="sr-only">{name}</h2>
+        <DayPoster
+          day={day}
+          sessions={week.sessions}
+          isLoading={week.loading || week.failed}
+          withDate
+          className="-mx-5 -mt-[17px] mb-4 !w-[calc(100%+40px)]"
+        />
         {isCalendar && <Updates />}
-        <h2 className="title">{name}</h2>
-        {/* "February 5" under "Friday" */}
-        <p className="mb-3.5 mt-[3px] text-muted">{longDay.replace(`${name}, `, "")}</p>
         <MissingSections />
         {/* The calendar says that itself. */}
         {!(isCalendar && week.failed) && <Day day={day} {...week} />}

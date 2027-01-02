@@ -4,11 +4,13 @@ import { type CSSProperties, useEffect } from "react";
 import { notFound, useRouter } from "next/navigation";
 import { useAuth } from "~/context/AuthContext";
 import { useCalendar, useOpenHost } from "~/context/CalendarContext";
+import { useHostColor } from "../../hooks/useHostColor";
 import { useIsMobile } from "../../hooks/useIsMobile";
 import { useOpen } from "../../hooks/useOpen";
 import { useData } from "../../data/useData";
 import { coursePath, getOrgSummary, shortName } from "../../utils/api/organizations";
 import { toParam } from "../../utils/open";
+import { coverStyle } from "../../utils/orgColors";
 import type { OrgSummary } from "../../utils/types";
 import FollowButton from "../FollowButton";
 import HostStatus from "../HostStatus";
@@ -34,6 +36,21 @@ function titleSize({ length }: string) {
 /** Letters of its longest word, which would break if it was too large. */
 const lettersOf = (name: string) => Math.max(...name.split(/\s|(?<=-)/).map((word) => word.length));
 
+/** The way back, and what its people can change. */
+function Bar({ id, org }: { id: number; org?: OrgSummary }) {
+  const { dbUser } = useAuth();
+  const canManage = org && org.type !== "PERSON" && (org.yours || dbUser?.is_site_admin);
+  return (
+    <PageBar
+      list="Clubs"
+      calendar={`/?open=${toParam({ kind: "club", id })}`}
+      manages={canManage ? id : undefined}
+      name={org?.name ?? "CMU Cal"}
+      path={`/clubs/${id}`}
+    />
+  );
+}
+
 function Club({ org, size }: { org: OrgSummary; size: Size }) {
   const { org_id, name, type, logo, yours, followers } = org;
   const { goTo } = useCalendar();
@@ -42,6 +59,7 @@ function Club({ org, size }: { org: OrgSummary; size: Size }) {
   // Someone who hosts under their own name.
   const isPerson = type === "PERSON";
   const next = org.upcoming[0];
+  const style = coverStyle(useHostColor()(org_id));
   useOpenHost(org_id, false);
 
   // Only on opening: afterwards the calendar stays where the person puts it. Phones have none beside this.
@@ -61,42 +79,47 @@ function Club({ org, size }: { org: OrgSummary; size: Size }) {
   if (isPage) {
     return (
       <>
-        <header className="host-header">
-          {!isPerson && (
-            <ClubLogo
-              id={org_id}
-              name={name}
-              logo={logo}
-              size={name.length > 26 ? 92 : 112}
-              isLarge
-            />
-          )}
-          <div className="min-w-0">
-            <h1
-              className={`host-title ${titleSize(name)}`}
-              style={{ "--letters": lettersOf(name) } as CSSProperties}
-            >
-              {name}
-            </h1>
-            {!!followers && (
-              <p className="mt-2 text-muted">
-                {followers === 1 ? "1 follower" : `${followers} followers`}
-              </p>
+        <div className="host-cover-page host-cover" style={style}>
+          <Bar id={org_id} org={org} />
+          <header className="host-header">
+            {!isPerson && (
+              <ClubLogo
+                id={org_id}
+                name={name}
+                logo={logo}
+                size={name.length > 26 ? 92 : 112}
+                isLarge
+              />
             )}
-          </div>
-          {follow && <div className="host-follow">{follow}</div>}
-        </header>
+            <div className="min-w-0">
+              <h1
+                className={`host-title ${titleSize(name)}`}
+                style={{ "--letters": lettersOf(name) } as CSSProperties}
+              >
+                {name}
+              </h1>
+              {!!followers && (
+                <p className="mt-2 text-muted">
+                  {followers === 1 ? "1 follower" : `${followers} followers`}
+                </p>
+              )}
+            </div>
+            {follow && <div className="host-follow">{follow}</div>}
+          </header>
+        </div>
         <ClubPage org={org} status={status} />
       </>
     );
   }
   return (
     <>
-      <header className="mb-3.5 pr-10">
-        {!isPerson && <ClubLogo id={org_id} name={name} logo={logo} size={84} />}
-        <h1 className="title mt-4 break-words first:mt-0">{name}</h1>
+      <header className="host-cover-panel host-cover" style={style}>
+        {!isPerson && <ClubLogo id={org_id} name={name} logo={logo} size={64} />}
+        <h1 className="num mt-4 text-balance break-words pr-4 text-28 font-extrabold leading-7 tracking-tight first:mt-0">
+          {name}
+        </h1>
+        {follow && <div className="mt-4">{follow}</div>}
       </header>
-      {follow}
       <PageLink to={{ kind: "club", id: org_id }}>
         {type === "CLUB" ? "View club page" : "View page"}
       </PageLink>
@@ -159,7 +182,6 @@ function Loading({ size }: { size: Size }) {
 export default function ClubView({ id, size }: Props) {
   const isPage = size === "page";
   const { data: org, error, retry } = useData(`host/${id}`, () => getOrgSummary(String(id)));
-  const { dbUser } = useAuth();
   const { replace } = useOpen();
   const router = useRouter();
   const isCourse = org?.type === "COURSE";
@@ -180,17 +202,10 @@ export default function ClubView({ id, size }: Props) {
     </>
   );
   if (!isPage) return content;
-  const canManage = org && org.type !== "PERSON" && (org.yours || dbUser?.is_site_admin);
   return (
     <div className="host-page">
       <div className="host-inner">
-        <PageBar
-          list="Clubs"
-          calendar={`/?open=${toParam({ kind: "club", id })}`}
-          manages={canManage ? id : undefined}
-          name={org?.name ?? "CMU Cal"}
-          path={`/clubs/${id}`}
-        />
+        {(!org || isCourse) && <Bar id={id} />}
         {content}
       </div>
     </div>
