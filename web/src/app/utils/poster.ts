@@ -18,8 +18,31 @@ export const pictureUrl = (picture: string) =>
   picture.startsWith("data:") ? picture : `${process.env.NEXT_PUBLIC_API_URL}/pictures/${picture}`;
 
 export const POSTER_WIDTH = 400;
-const KINDS = ["week", "clock", "date", "sky"] as const;
+const KINDS = ["subject", "clock", "date", "sky"] as const;
 type Kind = (typeof KINDS)[number];
+/** What is drawn from the time alone. */
+const TIMES = KINDS.slice(1);
+
+/** What a title says for certain that an event is. A word that can mean two things is not here: a drawing that is wrong is worse than none. */
+const SUBJECTS = {
+  basketball: "basketball",
+  music: "concert|opera|orchestra|recital|philharmonic|choir|(?:wind|contemporary|jazz) ensemble",
+  chess: "chess",
+  games: "board games?|game night",
+  film: "film|movie|screening",
+  food: "lunch|dinner|brunch|breakfast|potluck",
+  book: "bible study|book club",
+  writing: "writing",
+  career: "career|resume|internships?",
+  meeting: "meeting",
+} as const;
+export type Subject = keyof typeof SUBJECTS;
+
+const WORDS = Object.entries(SUBJECTS).map(
+  ([subject, words]) => [subject as Subject, new RegExp(`\\b(?:${words})\\b`, "i")] as const,
+);
+
+export const subjectOf = (title: string) => WORDS.find(([, words]) => words.test(title))?.[0];
 
 /** Paper, text, and the one shape. */
 const INKS = [
@@ -44,14 +67,26 @@ export const posterNumber = ({ title, poster }: Pick<PosterEvent, "title" | "pos
   poster ?? hash(title) % POSTERS;
 
 /** Each time another picture in other inks, until all were shown. */
-export const anotherPoster = (event: PosterEvent) => (posterNumber(event) + 5) % POSTERS;
+export function anotherPoster(event: PosterEvent) {
+  const next = (posterNumber(event) + 5) % POSTERS;
+  // Without a subject that one is a clock again.
+  const isAgain = KINDS[next % KINDS.length] === "subject" && !subjectOf(event.title);
+  return isAgain ? (next + 5) % POSTERS : next;
+}
 
 export function posterStyle(event: PosterEvent) {
   const seed = posterNumber(event);
+  const subject = subjectOf(event.title);
+  let kind: Kind = KINDS[seed % KINDS.length]!;
+  // What it is says more than when, which is below it. Only a host who wants another one gets that.
+  if (subject && event.poster == null) kind = "subject";
   // An event without hours has nothing to show on a clock or in the sky.
-  const kind: Kind = event.allDay ? "date" : KINDS[seed % KINDS.length]!;
+  else if (event.allDay) kind = subject && kind === "subject" ? kind : "date";
+  else if (!subject && kind === "subject") {
+    kind = event.poster == null ? TIMES[hash(event.title) % TIMES.length]! : "clock";
+  }
   const [paper, text, shape] = INKS[(seed >>> 2) % INKS.length]!;
-  return { kind, paper, text, shape };
+  return { kind, subject, look: hash(event.title) >>> 5, paper, text, shape };
 }
 
 /** Letters that are as wide as they are high, such as Chinese ones. */

@@ -50,7 +50,7 @@ it("keeps the hours that someone marked until they are saved or given up", async
   vi.mocked(saveAnswer).mockResolvedValue({} as never);
   const saved = { ...plan, you: { ...plan.you, marked } } as unknown as Plan;
   vi.mocked(fetchPlan).mockResolvedValue(saved);
-  fireEvent.click(await button("Share availability"));
+  fireEvent.click(await button("Send response"));
   await waitFor(() => expect(saveAnswer).toHaveBeenCalledWith("abc", { busy: marked, skips: {} }));
   await waitFor(() => expect(sessionStorage).toHaveLength(0));
 });

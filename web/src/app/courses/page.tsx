@@ -1,16 +1,20 @@
 "use client";
 
 import { useDeferredValue, useMemo } from "react";
+import { useAuth } from "~/context/AuthContext";
 import { useSchedule } from "~/context/ScheduleContext";
 import ListPage from "@components/list/ListPage";
 import ListSection from "@components/list/ListSection";
 import LongList, { COLUMNS } from "@components/list/LongList";
-import { buttonClass } from "@components/ui/Button";
+import Button, { buttonClass } from "@components/ui/Button";
+import Icon from "@components/ui/Icon";
 import { Empty, LoadError, Skeleton } from "@components/ui/States";
 import { useCourses } from "../hooks/useCourses";
+import { useIsMobile } from "../hooks/useIsMobile";
 import { useOpen } from "../hooks/useOpen";
 import { useRemembered } from "../hooks/useRemembered";
 import { search, toFindable } from "../utils/search";
+import { askForCourses, useSetup } from "../utils/setup";
 import { semesterName } from "../utils/sections";
 import type { ListedCourse } from "../utils/types";
 import CourseRow from "./CourseRow";
@@ -20,6 +24,25 @@ import { departmentName, departmentOf } from "./departmentNames";
 import YourCourses from "./YourCourses";
 
 const NONE: ListedCourse[] = [];
+
+/** By number and section, or from their schedule in SIO, beside this page. */
+function AddCourses() {
+  const { isSignedIn } = useAuth();
+  const { step } = useSetup();
+  const isMobile = useIsMobile();
+  if (!isSignedIn) return null;
+  return (
+    <Button
+      variant={isMobile ? "quiet" : "primary"}
+      size={isMobile ? "icon" : undefined}
+      aria-label="Add courses"
+      disabled={!!step}
+      onClick={() => askForCourses("/courses")}
+    >
+      {isMobile ? <Icon name="plus" size={19} /> : "Add courses"}
+    </Button>
+  );
+}
 
 /** Those that match, best first. All of them without a search. */
 function useFound(courses: ListedCourse[], term: string) {
@@ -72,6 +95,7 @@ export default function CoursesPage() {
         term,
         onChange: setTerm,
       }}
+      action={<AddCourses />}
       view={view}
       hasTimes={!isList && (isStarting || own.length > 0)}
     >

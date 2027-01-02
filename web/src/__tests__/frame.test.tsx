@@ -55,6 +55,7 @@ it.each([390, 1280])("has one menu with everything, %i wide", async (width) => {
     "15-122",
     "Theme System",
     "Send feedback",
+    "Privacy",
     "Sign out test",
     "Delete account",
   ]);

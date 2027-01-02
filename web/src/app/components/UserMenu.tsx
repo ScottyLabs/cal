@@ -119,6 +119,7 @@ export default function UserMenu(props: Props) {
             {hasEmail && <MenuItem onClick={() => onAsk("email")}>Email</MenuItem>}
             <ThemeItem />
             <MenuItem onClick={() => onAsk("feedback")}>Send feedback</MenuItem>
+            <MenuItem href="/privacy">Privacy</MenuItem>
           </MenuGroup>
           <MenuGroup>
             <MenuItem

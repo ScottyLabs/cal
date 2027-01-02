@@ -69,9 +69,14 @@
   @apply flex-shrink-0 text-center;
 }
 
+/* As at the door: dark on white, with the empty edge that it needs. */
 .print-code svg {
-  width: 15cqw;
-  @apply mb-[1cqw] block;
+  width: 18cqw;
+  padding: 1.5cqw;
+  background: white;
+  color: black;
+  print-color-adjust: exact;
+  @apply mb-[1cqw] block rounded;
 }
 
 @media print {

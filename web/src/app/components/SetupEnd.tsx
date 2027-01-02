@@ -12,11 +12,13 @@ import { addDays, dayKey, daysFrom, fromKey, startOfWeek } from "../utils/days";
 import { openOf } from "../utils/open";
 import { whereText } from "../utils/places";
 import { endOf, keyOf, overlapOf, startOf } from "../utils/session";
+import { isUndecided } from "../utils/sections";
 import { useIsFilling, useSetup } from "../utils/setup";
 import type { Club, Course } from "../utils/types";
 import { EmailSwitches, useMyEmails } from "./EmailSettings";
 import { weekday } from "./calendar/DayNumber";
 import DayShape from "./calendar/DayShape";
+import MissingSections from "./calendar/MissingSections";
 import { useWeek } from "./calendar/useWeek";
 import Poster from "./event/Poster";
 import PosterMark from "./event/PosterMark";
@@ -40,7 +42,10 @@ function haveText(courses: Course[], clubs: Club[]) {
   const classes = withClasses(courses);
   const follow = `ou follow ${count(clubs.length, "club", "clubs")}.`;
   if (classes.length > 0) {
-    const have = `${count(classes.length, "class is", "classes are")} on your calendar`;
+    const isAll = classes.length === courses.length;
+    const have = isAll
+      ? `${count(classes.length, "course is", "courses are")} on your calendar`
+      : `${classes.length} of ${courses.length} courses ${classes.length === 1 ? "is" : "are"} on your calendar`;
     return clubs.length > 0 ? `${have}, and y${follow}` : `${have}.`;
   }
   if (clubs.length > 0) return `Y${follow}`;
@@ -111,7 +116,13 @@ function Events() {
   const shown = found.filter((session) => !overlapOf(session, own)).slice(0, SHOWN);
   if (loading || shown.length === 0) return null;
   return (
-    <Part title={withClasses(courses).length > 0 ? "Events when you're free" : "Upcoming events"}>
+    <Part
+      title={
+        withClasses(courses).length > 0 && !courses.some(isUndecided)
+          ? "Events when you're free"
+          : "Upcoming events"
+      }
+    >
       <Rows>
         {inOrder
           .filter((session) => shown.includes(session))
@@ -163,6 +174,9 @@ export default function SetupEnd() {
         Welcome to CMU Cal{greet(user?.givenName)}
       </h1>
       <p className="mt-3 text-balance text-14 leading-5 text-muted">{haveText(courses, clubs)}</p>
+      <div className="mt-2 [&>p]:mb-0">
+        <MissingSections />
+      </div>
       {isMobile && <SmallWeek />}
       <Events />
       <WeeklyEmail />

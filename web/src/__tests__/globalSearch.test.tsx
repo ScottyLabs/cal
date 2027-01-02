@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useRouter } from "next/navigation";
 import { beforeEach, expect, it, vi } from "vitest";
 
@@ -105,24 +105,30 @@ it("opens with / or Cmd+K, but leaves a slash typed in a field alone", async () 
   expect(await screen.findByRole("combobox")).toBeInTheDocument();
 });
 
-it("has the person's own courses and clubs before they type", async () => {
+it("has what the app can do before they type, and on a phone first their courses and clubs", async () => {
+  await openSearch();
+  const start = ["Map of campus", "Find a time", "Host an event", "Focus", "Share your week"];
+  await screen.findByRole("option", { name: /Focus/ });
+  const titles = () =>
+    screen.getAllByRole("option").map((option) => option.querySelector(".truncate")!.textContent);
+  expect(titles()).toEqual(start);
+  cleanup();
+
+  vi.stubGlobal("innerWidth", 390);
   const box = await openSearch();
   await screen.findByRole("option", { name: /Origami Club/ });
-  expect(screen.getAllByRole("option").map((option) => option.textContent)).toEqual([
-    "15-122\u2002Imperative ComputationCourse",
-    "OOrigami ClubClub",
-  ]);
-
+  expect(titles()).toEqual(["15-122\u2002Imperative Computation", "Origami Club", ...start]);
   fireEvent.keyDown(box, { key: "Enter" });
   expect(inPanel()).toBe("15-122");
+  vi.stubGlobal("innerWidth", 1024);
 });
 
-it("says what each thing is, or when, and to a screen reader who holds it", async () => {
+it("says of an event when it is and who holds it", async () => {
   await searchChess();
   expect(screen.getAllByRole("option").map((option) => option.textContent)).toEqual([
     "TChess open, TepperJan 28, 6:30 PM",
-    "Chess ClubClub",
-    "98-100\u2002ChessCourse",
+    "Chess Club",
+    "98-100\u2002Chess",
   ]);
   expect(document.querySelector('[role="option"] img')).toHaveAttribute("src", "/chess.png");
 });
@@ -134,7 +140,7 @@ it("leads back to what still has no time, also by its name", async () => {
   expect(selected()).toHaveAttribute("href", "/events/find/abc");
 
   type(box, "98-100");
-  await screen.findByText("Course");
+  await waitFor(() => expect(screen.getAllByRole("option")).toHaveLength(2));
   expect(screen.getAllByRole("option").map((option) => option.getAttribute("href"))).toEqual([
     "/courses/98-100",
     "/events/find/abc",
@@ -200,7 +206,7 @@ it("leads to the next day of what the university says", async () => {
   const days = ["2020-03-02", "2027-03-01", "2027-10-01"];
   vi.mocked(fetchAcademicDates).mockResolvedValue(days.map(on));
   const box = await openSearch();
-  await screen.findByRole("option", { name: /Origami Club/ });
+  await screen.findByRole("option", { name: /Focus/ });
   type(box, "drop dead");
   expect((await screen.findAllByRole("option")).map((option) => option.textContent)).toEqual([
     "Drop deadlineMar 1",
@@ -217,25 +223,27 @@ it("says when nothing matches, and when the search failed", async () => {
   fireEvent.click(retry);
   expect(await screen.findByText("Chess Club")).toBeInTheDocument();
   type(box, "zzz");
-  expect(await screen.findByText("No results")).toBeInTheDocument();
+  expect(await screen.findByText('No results for "zzz"')).toBeInTheDocument();
 });
 
 const texts = async () =>
   (await screen.findAllByRole("option")).map((option) => option.textContent);
 
 it("goes to a day that is typed", async () => {
+  vi.useFakeTimers({ now: new Date("2026-12-28T20:00:00Z"), toFake: ["Date"] });
   const box = await openSearch();
-  await screen.findByRole("option", { name: /Origami Club/ });
+  await screen.findByRole("option", { name: /Focus/ });
   type(box, "oct 14 2027");
   await waitFor(async () => expect(await texts()).toEqual(["Thu, Oct 14, 2027Your day"]));
   expect(selected()).toHaveAttribute("href", "/?day=2027-10-14");
+  vi.useRealTimers();
 });
 
 it("leads tonight to the events of today first, and to nothing that only sounds like it", async () => {
   vi.useFakeTimers({ now: new Date("2027-01-25T20:00:00Z"), toFake: ["Date"] });
   names.push({ id: 7, name: "54-252 Introduction to Lighting", managed: false, sections: 1 });
   const box = await openSearch();
-  await screen.findByRole("option", { name: /Origami Club/ });
+  await screen.findByRole("option", { name: /Focus/ });
   type(box, "tonight");
   await waitFor(async () =>
     expect(await texts()).toEqual(["Events todayMon, Jan 25", "Mon, Jan 25Your day"]),
@@ -265,9 +273,12 @@ it.each([
   ["settings", "Connect Google Calendar"],
   ["export", "Add to another calendar"],
   ["add drop", "Your courses"],
+  ["focus", "Focus"],
+  ["map", "Map of campus"],
+  ["privacy", "Privacy"],
 ])("knows the app: %s", async (typed, title) => {
   const box = await openSearch();
-  await screen.findByRole("option", { name: /Origami Club/ });
+  await screen.findByRole("option", { name: /Focus/ });
   type(box, typed);
   await waitFor(() => expect(selected()).toHaveTextContent(title));
   // "Getting Started" only looks like "settings".
@@ -276,7 +287,7 @@ it.each([
 
 it("opens the dialog of what it found", async () => {
   const box = await openSearch();
-  await screen.findByRole("option", { name: /Origami Club/ });
+  await screen.findByRole("option", { name: /Focus/ });
   type(box, "feedback");
   await screen.findByRole("option", { name: /^Send feedback/ });
   fireEvent.keyDown(box, { key: "Enter" });

@@ -23,6 +23,8 @@ export default function DayHead({ day, now, sessions, isShown, onDay }: Props) {
   const inView = useCalendar().day;
   const events = sessionsOn(sessions, day).filter(({ kind }) => kind === "event");
   const hosts = [...new Map(events.map((event) => [event.host_id, event])).values()];
+  // The number of the others has room in place of the last one.
+  const shown = hosts.length > LOGOS ? LOGOS - 1 : LOGOS;
   const isPast = dayKey(day) < dayKey(now);
   const count = `${events.length} ${events.length === 1 ? "event" : "events"} on campus`;
 
@@ -37,10 +39,10 @@ export default function DayHead({ day, now, sessions, isShown, onDay }: Props) {
       <DayOfWeek date={day} isPast={isPast} size="text-24 leading-[26px]" />
       {hosts.length > 0 && (
         <span className={`day-logos ${isPast ? "opacity-40" : ""}`}>
-          {hosts.slice(0, LOGOS).map(({ host_id, host, logo }) => (
+          {hosts.slice(0, shown).map(({ host_id, host, logo }) => (
             <ClubLogo key={host_id} id={host_id} name={host} logo={logo} size={18} />
           ))}
-          {hosts.length > LOGOS && <span className="ml-0.5">+{hosts.length - LOGOS}</span>}
+          {hosts.length > shown && <span className="ml-0.5">+{hosts.length - shown}</span>}
         </span>
       )}
     </button>

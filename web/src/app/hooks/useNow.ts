@@ -24,7 +24,7 @@ export function useNow() {
 const today = () => dayKey(campusNow());
 
 /** The day it is, YYYY-MM-DD, also in a tab that is left open overnight. */
-const useToday = () => useSyncExternalStore(onTick, today, today);
+export const useToday = () => useSyncExternalStore(onTick, today, today);
 
 /** Calls `onNewDay` when the day changes while the page is open. */
 export function useNewDay(onNewDay: (today: string, before: string) => void) {

@@ -6,7 +6,7 @@ import { useNow } from "../../hooks/useNow";
 import { useWalks } from "../../hooks/useWalks";
 import { CAMPUS_TIME } from "../../utils/clock";
 import { formatBlockHours, formatLength } from "../../utils/calendarUtils";
-import { dayKey, timeOn } from "../../utils/days";
+import { dayKey, minutesOn, timeOn } from "../../utils/days";
 import { keyOf, saidYes, type Session } from "../../utils/session";
 import OpenLink from "../OpenLink";
 import Row from "../ui/Row";
@@ -75,7 +75,7 @@ type Props = {
   isOwn?: boolean;
 };
 
-/** A day in order of time, with a red line at now. */
+/** A day in order of time. Under a red line at now is what is on, then what comes. */
 export default function DayList({ day, sessions, isOwn = false }: Props) {
   const { followed } = useSchedule();
   const knowsWhenFree = useKnowsWhenFree();
@@ -97,7 +97,12 @@ export default function DayList({ day, sessions, isOwn = false }: Props) {
       const { start, end } = entry;
       const free = { day, free: { start, end } };
       if (!knowsWhenFree) return null;
-      if (!isOwn) return <FreeRow key={`free/${start}`} {...free} />;
+      if (!isOwn) {
+        const isSaid = isToday
+          ? start <= minutesOn(day, now) + 30
+          : start === DAY.start && end === DAY.end;
+        return isSaid ? null : <FreeRow key={`free/${start}`} {...free} />;
+      }
       const isAll = list.length + underWay.length === 1;
       return <OwnFreeRow key={`free/${start}`} {...free} sessions={sessions} isAll={isAll} />;
     }
@@ -118,6 +123,7 @@ export default function DayList({ day, sessions, isOwn = false }: Props) {
     );
   };
 
+  const soon = next && next.minutes <= SOON ? next : undefined;
   const isSomething = coming.some(({ kind }) => kind === "session");
   return (
     <>
@@ -128,20 +134,19 @@ export default function DayList({ day, sessions, isOwn = false }: Props) {
         {allDay.map((session) => (
           <DayRow key={keyOf(session)} sessions={[session]} time={timeOf(session, day)} />
         ))}
-        {underWay.map(toRow)}
-        {isToday && isSomething && !isOwn && (
+        {isToday && (underWay.length > 0 || isSomething) && !isOwn && (
           <li className="!my-2 flex items-center gap-2 text-12 font-semibold leading-[14px] text-now after:h-[1.5px] after:flex-1 after:bg-now">
-            {next && next.minutes <= SOON
-              ? [
-                  `${fullName([next.session])} in ${formatLength(next.minutes)}`,
-                  // Too long a one has a line of its own.
-                  next.walk && !next.walk.isTooFar && `${next.walk.minutes} min walk`,
-                ]
-                  .filter(Boolean)
-                  .join(", ")
-              : "Now"}
+            {[
+              "Now",
+              soon && `${fullName([soon.session])} in ${formatLength(soon.minutes)}`,
+              // Too long a one has a line of its own.
+              soon?.walk && !soon.walk.isTooFar && `${soon.walk.minutes} min walk`,
+            ]
+              .filter(Boolean)
+              .join(", ")}
           </li>
         )}
+        {underWay.map(toRow)}
         {coming.map(toRow)}
       </ul>
       {zone && <p className="mt-4 text-12 text-faint">{CAMPUS_TIME}</p>}

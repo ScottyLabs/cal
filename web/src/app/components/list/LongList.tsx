@@ -6,7 +6,7 @@ const STEP = 60;
 
 /** Three columns at most, and one on a phone. */
 export const COLUMNS =
-  "grid grid-cols-[repeat(auto-fill,minmax(min(100%,max(210px,30%)),1fr))] gap-x-[26px]";
+  "grid grid-cols-[repeat(auto-fill,minmax(min(100%,max(240px,30%)),1fr))] gap-x-[26px]";
 
 type Props<T> = {
   /** What is shown. Each remembers how far it has been read. */

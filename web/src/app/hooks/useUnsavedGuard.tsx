@@ -55,6 +55,7 @@ export function useUnsavedGuard(isUnsaved: boolean, options: Options): ReactNode
   const close = () => setAsking(undefined);
   return (
     <Modal
+      isAboutLeaving
       show={!!asking}
       onClose={close}
       title={title}

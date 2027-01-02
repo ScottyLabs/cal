@@ -6,7 +6,7 @@ import { useCalendar, useOpenHost } from "~/context/CalendarContext";
 import { useGoogle } from "~/context/GoogleContext";
 import { useSchedule } from "~/context/ScheduleContext";
 import { nextOf } from "../clubs/next";
-import { findClubs, suggestClubs } from "../clubs/search";
+import { findClubs, type Kind, KIND_OPTIONS, suggestClubs } from "../clubs/search";
 import { useFindableClubs } from "../data/useSearchable";
 import { useClubs } from "../hooks/useClubs";
 import { useShowClasses } from "../hooks/useShowClasses";
@@ -17,6 +17,7 @@ import type { ClubListing, Course } from "../utils/types";
 import CourseSearch from "./CourseSearch";
 import FollowButton from "./FollowButton";
 import { ClubLogo, CourseNumber } from "./host/HostMark";
+import Filters from "./list/Filters";
 import Sections from "./host/Sections";
 import ScanSchedule from "./ScanSchedule";
 import SetupEnd from "./SetupEnd";
@@ -39,12 +40,13 @@ const TITLES = {
   term: "Add your courses",
   add: "Add your courses",
 };
+const BY_NUMBER = "Type a course, with your section if you know it: 15-122\u00A01\u00A0A";
 const HINTS = {
-  courses: "See your classes on your calendar.",
+  courses: BY_NUMBER,
   clubs: "See their meetings and events on your calendar.",
   google: "",
-  term: "See your classes on your calendar.",
-  add: "See your classes on your calendar.",
+  term: BY_NUMBER,
+  add: BY_NUMBER,
 };
 
 const listFormat = new Intl.ListFormat("en-US");
@@ -119,16 +121,17 @@ function ClubsStep() {
   const { user } = useAuth();
   const { followed } = useSchedule();
   const [query, setQuery] = useState("");
+  const [kind, setKind] = useState<Kind>("");
   const all = clubs ?? NO_CLUBS;
   const suggested = useMemo(
     () => suggestClubs(clubs ?? [], user?.sub ?? "", CLUBS_SHOWN),
     [clubs, user?.sub],
   );
-  const { findable, isComplete } = useFindableClubs(all, !!query.trim());
-  const found = findClubs(findable, query, "").slice(0, CLUBS_SHOWN);
+  const { findable, isComplete } = useFindableClubs(all, !!query.trim() || !!kind);
+  const found = findClubs(findable, query, kind).slice(0, CLUBS_SHOWN);
   // Those found by searching stay in sight, and following one of the others does not move it.
   const chosen = all.filter((club) => followed.has(club.id) && !suggested.includes(club));
-  const shown = query.trim() ? found : [...chosen, ...suggested];
+  const shown = query.trim() || kind ? found : [...chosen, ...suggested];
 
   return (
     <>
@@ -140,6 +143,9 @@ function ClubsStep() {
         value={query}
         onChange={(event) => setQuery(event.target.value)}
       />
+      <div className="-mx-[22px] mt-4 max-md:-mx-[18px]">
+        <Filters label="Category" options={KIND_OPTIONS} value={kind} onChange={setKind} />
+      </div>
       {failed && <LoadError onRetry={retry}>Couldn't load clubs.</LoadError>}
       {!failed && !clubs && (
         <div aria-busy className="space-y-5 pt-4">
@@ -156,7 +162,7 @@ function ClubsStep() {
         </Rows>
       </div>
       {clubs && isComplete && shown.length === 0 && (
-        <Empty>{`No clubs match "${query.trim()}"`}</Empty>
+        <Empty>{query.trim() ? `No clubs match "${query.trim()}"` : "No clubs"}</Empty>
       )}
     </>
   );

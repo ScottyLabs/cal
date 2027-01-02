@@ -28,7 +28,7 @@ export default function ClubsPage() {
       title="Clubs"
       search={{ label: "Search clubs", placeholder: "Search clubs", term, onChange: setTerm }}
       filters={<Filters label="Category" options={KIND_OPTIONS} value={kind} onChange={setKind} />}
-      action={<AddClub term={shown.term.trim()} />}
+      action={<AddClub term={shown.term.trim()} className="max-md:hidden" />}
       view={view}
       hasTimes
     >

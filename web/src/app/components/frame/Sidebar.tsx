@@ -17,6 +17,7 @@ import { weekday } from "../calendar/DayNumber";
 import { ClubLogo, CourseNumber } from "../host/HostMark";
 import OpenLink from "../OpenLink";
 import GlobalSearch from "../search/GlobalSearch";
+import { askForCourses } from "../../utils/setup";
 import Icon from "../ui/Icon";
 import { textLink } from "../ui/links";
 import { Skeleton } from "../ui/States";
@@ -24,6 +25,11 @@ import { Account, useManaged } from "./Account";
 import { hrefFrom, PLACES, placeOf } from "./places";
 
 const HOUR = 3_600_000;
+/** Past the sidebar, and past the week as well. */
+const SKIPS = [
+  { to: "#main", name: "Skip to content" },
+  { to: "#beside", name: "Skip to the side panel" },
+];
 const NEXT = "text-12 leading-[17px] text-muted";
 
 /** When something of a host is next: "in 25 min", "3 PM" today, "Thu 3 PM" later. */
@@ -49,7 +55,7 @@ function useNextOfHosts(now: Date) {
     const next = new Map<number, Session>();
     for (const session of sessions) {
       const isTheirs = session.kind === "event" || session.going;
-      if (!isTheirs || !hasHours(session) || overAt(session) <= now) continue;
+      if (!isTheirs || session.canceled || !hasHours(session) || overAt(session) <= now) continue;
       for (const id of hostIds(session)) {
         const first = next.get(id);
         if (!first || startOf(session) < startOf(first)) next.set(id, session);
@@ -59,13 +65,16 @@ function useNextOfHosts(now: Date) {
   }, [sessions, now]);
 }
 
-function SectionTitle({ title, href, add }: { title: string; href: string; add: string }) {
+type TitleProps = { title: string; href: string; add: string; onAdd?: () => void };
+
+function SectionTitle({ title, href, add, onAdd }: TitleProps) {
   return (
     <div className="mb-1.5 mt-[22px] flex h-5 items-center text-12 text-faint">
       <h2>{title}</h2>
       <Link
         href={href}
         aria-label={add}
+        onClick={onAdd}
         className="-m-1.5 ml-auto rounded-control p-1.5 hover:text-ink"
       >
         <Icon name="plus" />
@@ -132,17 +141,20 @@ export default function Sidebar() {
 
   return (
     <aside className="relative flex min-h-0 flex-col pl-3.5 pr-3 pt-1.5">
-      <a
-        href="#main"
-        className="sr-only z-10 rounded-control bg-ink font-semibold text-surface focus:not-sr-only focus:absolute focus:left-3 focus:top-2.5 focus:px-3 focus:py-2"
-        onClick={(e) => {
-          // The address already says what is open.
-          e.preventDefault();
-          document.querySelector<HTMLElement>("#main")?.focus();
-        }}
-      >
-        Skip to content
-      </a>
+      {SKIPS.map(({ to, name }) => (
+        <a
+          key={to}
+          href={to}
+          className="sr-only z-10 rounded-control bg-ink font-semibold text-surface focus:not-sr-only focus:absolute focus:left-3 focus:top-2.5 focus:px-3 focus:py-2"
+          onClick={(e) => {
+            // The address already says what is open.
+            e.preventDefault();
+            document.querySelector<HTMLElement>(to)?.focus();
+          }}
+        >
+          {name}
+        </a>
+      ))}
       <div className="flex h-[38px] flex-shrink-0 items-center">
         <Link href="/" className="flex items-center gap-[9px] rounded-control">
           <img src="/logo.svg" alt="" className="h-[21px] w-[21px]" />
@@ -169,7 +181,12 @@ export default function Sidebar() {
       </nav>
 
       <div className="relative no-scrollbar -mx-2.5 min-h-0 flex-1 overflow-y-auto px-2.5 pb-3">
-        <SectionTitle title="Your courses" href="/courses" add="Browse courses" />
+        <SectionTitle
+          title="Your courses"
+          href="/courses"
+          add="Add courses"
+          onAdd={() => askForCourses("/courses")}
+        />
         {!courses && <HostsLoading />}
         <ul>
           {courses?.map(({ id, name, about }) => {

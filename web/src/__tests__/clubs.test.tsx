@@ -172,7 +172,8 @@ describe("ClubsPage", () => {
 
     search("chess");
     expect(await screen.findByText('No clubs match "chess"')).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Add a club" })).toBeInTheDocument();
+    // Beside the search, and on a phone below the list.
+    expect(screen.getAllByRole("button", { name: "Add a club" })).toHaveLength(2);
   });
 });
 

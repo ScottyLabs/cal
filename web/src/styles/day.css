@@ -101,3 +101,39 @@
 .day-stop.is-over > b {
   color: color-mix(in oklab, var(--text) 50%, var(--paper));
 }
+
+/* The front page, as the poster of CMU Cal: our red, in the inks of the posters. */
+.front-poster {
+  --surface: 196 18 48;
+  --ink: 243 234 210;
+  background: rgb(var(--surface));
+  color: rgb(var(--ink));
+}
+
+.skyline {
+  container-type: inline-size;
+  /* The sun goes down behind it. */
+  clip-path: inset(-100vh 0 0);
+  @apply relative mt-8 flex h-[24cqw] max-h-[21vh] min-h-[110px] items-end px-[2%];
+}
+
+.skyline > span {
+  @apply relative block;
+}
+
+.skyline svg {
+  @apply block h-full w-full;
+}
+
+.skyline .walls {
+  fill: var(--building);
+}
+
+.skyline .windows {
+  fill: #fdb515;
+}
+
+.skyline-sun {
+  background: #fdb515;
+  @apply absolute bottom-0 right-[9%] aspect-square h-[175%] translate-y-[34%] rounded-full;
+}

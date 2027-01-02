@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { Fragment, useMemo } from "react";
 import dynamic from "next/dynamic";
 import { BUILDINGS } from "../../utils/buildings";
 import { MAP, MAP_BOX } from "../../utils/campusMap";
@@ -21,6 +21,8 @@ const SIZE: [number, number] = [320, 148];
 type Props = {
   /** The buildings that stand out, each with its color. */
   lit?: Record<string, string>;
+  /** Below the code of a lit building: when something begins there. */
+  notes?: ReadonlyMap<string, string>;
   /** Shows only the part of campus around this building. */
   around?: string;
   /** With `around`: the width and height of its box in pixels. In a wider one it grows, and a narrower one cuts off its sides. */
@@ -39,6 +41,7 @@ type Props = {
 /** Our drawing of campus. What it shows is also said in words next to it, so screen readers skip it. */
 export default function CampusMap({
   lit,
+  notes,
   around,
   size: [width, height] = SIZE,
   withCodes,
@@ -119,18 +122,36 @@ export default function CampusMap({
         const isOnColor = color && fits && !isFaded(code);
         let ink = "fill-muted";
         if (color && !isFaded(code)) ink = fits && color === INK ? "fill-surface" : "fill-ink";
+        // A light one is like paper, and has the color of text.
+        const style = isOnColor && color.startsWith("#") ? { fill: textOn(color) } : undefined;
+        const note = notes?.get(code);
+        // With a time below it, both together are in the middle.
+        const line = y + size * 0.36 - (note && fits ? fontSize * 0.55 : 0);
         return (
-          <text
-            key={code}
-            x={x}
-            y={y + size * 0.36}
-            textAnchor="middle"
-            fontSize={size}
-            className={`num ${ink}`}
-            style={isOnColor && color !== INK ? { fill: textOn(color) } : undefined}
-          >
-            {code}
-          </text>
+          <Fragment key={code}>
+            <text
+              x={x}
+              y={line}
+              textAnchor="middle"
+              fontSize={size}
+              className={`num ${ink}`}
+              style={style}
+            >
+              {code}
+            </text>
+            {note && (
+              <text
+                x={x}
+                y={line + fontSize * 1.15}
+                textAnchor="middle"
+                fontSize={fontSize}
+                className={`num ${ink}`}
+                style={style}
+              >
+                {note}
+              </text>
+            )}
+          </Fragment>
         );
       })}
     </svg>

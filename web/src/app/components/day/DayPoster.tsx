@@ -4,10 +4,14 @@ import { type CSSProperties, type ReactNode, useMemo } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import "~/styles/day.css";
+import { useSchedule } from "~/context/ScheduleContext";
 import { useNow } from "../../hooks/useNow";
+import { useOpen } from "../../hooks/useOpen";
 import { useWhenFree } from "../../hooks/useWhenFree";
+import { shortName } from "../../utils/api/organizations";
 import { dayName, formatLongDay, formatStart } from "../../utils/calendarUtils";
 import { addDays, dayKey, fromKey } from "../../utils/days";
+import { isUndecided } from "../../utils/sections";
 import type { Session } from "../../utils/session";
 import { askForCourses } from "../../utils/setup";
 import { moonPath, moonPhase } from "../../utils/sky";
@@ -24,6 +28,7 @@ const WIDE = 360;
 /** More letters are set smaller. */
 const [SHORT, LONG] = [15, 27];
 
+const listFormat = new Intl.ListFormat("en-US");
 const hourOf = (date: Date) => date.getHours() + date.getMinutes() / 60;
 const clock = (date: Date) => formatStart(date).replace(/ [AP]M/, "");
 
@@ -64,6 +69,8 @@ export default function DayPoster({ day, sessions, isLoading, withDate, classNam
   const clockNow = useNow();
   const router = useRouter();
   const whenFree = useWhenFree();
+  const { courses } = useSchedule();
+  const { show } = useOpen();
   const date = fromKey(day);
   const now = dayKey(clockNow) === day ? clockNow : undefined;
   const stops = useMemo(() => stopsOn(sessions, day), [sessions, day]);
@@ -146,6 +153,7 @@ export default function DayPoster({ day, sessions, isLoading, withDate, classNam
         className={look}
         style={style}
         onClick={() => {
+          if (numbers[0]) return show({ kind: "course", number: numbers[0] });
           askForCourses("/");
           router.push("/");
         }}
@@ -161,12 +169,7 @@ export default function DayPoster({ day, sessions, isLoading, withDate, classNam
       </div>
     );
   return (
-    <Link
-      href="/focus"
-      aria-label={`${[said.large].join("")}, open Focus`}
-      className={look}
-      style={style}
-    >
+    <Link href="/focus" aria-label={`${said.large}. Open Focus`} className={look} style={style}>
       {inside}
     </Link>
   );

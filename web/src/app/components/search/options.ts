@@ -9,7 +9,8 @@ import { dateIn } from "../../utils/dateIn";
 import { addDays, dayKey, fromKey } from "../../utils/days";
 import { type Open, openOf, pathOf, planPath } from "../../utils/open";
 import { type Findable, inCourse, findAll, toFindable } from "../../utils/search";
-import { endOf, hasHours, type Session, startOf } from "../../utils/session";
+import { whereShort } from "../../utils/places";
+import { endOf, hasHours, hostNames, type Session, startOf } from "../../utils/session";
 import type { IconName } from "../ui/Icon";
 import { weekday } from "../calendar/DayNumber";
 
@@ -18,6 +19,8 @@ export type Option = {
   title: string;
   /** At the end of the line: what it is, or when. */
   note: string;
+  /** Below it: where it is and who holds it. */
+  about?: string;
 } & (
   | {
       to: Open;
@@ -61,7 +64,7 @@ const courseOption = (id: number, name: string): Option => {
     to: { kind: "course", number },
     host: { id, name },
     title: name.slice(number.length + 1),
-    note: "Course",
+    note: "",
   };
 };
 
@@ -69,7 +72,7 @@ const clubOption = (id: number, name: string, logo: string | null): Option => ({
   to: { kind: "club", id },
   host: { id, name, logo },
   title: name,
-  note: "Club",
+  note: "",
 });
 
 const eventOption = (session: Session): Option => ({
@@ -77,6 +80,7 @@ const eventOption = (session: Session): Option => ({
   host: { id: session.host_id, name: session.host, logo: session.logo },
   title: session.title,
   note: whenOf(session),
+  about: [whereShort(session), hostNames(session)].filter(Boolean).join(", "),
 });
 
 const withYear = (date: Date, text: string) =>
@@ -167,7 +171,8 @@ export function findOptions(
     ...clubs.named,
     ...(isNumber ? [] : courses),
     ...events.beside,
-    ...clubs.beside,
+    // Hiking is in the text of a club that is not called so, and operations are no opera.
+    ...(events.named.length + clubs.named.length > 0 ? [] : clubs.beside),
     ...past,
   ];
 }

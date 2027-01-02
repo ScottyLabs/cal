@@ -4,8 +4,8 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useTheme } from "next-themes";
 import { useCalendar, useSessions } from "~/context/CalendarContext";
 import { useSchedule } from "~/context/ScheduleContext";
-import { Arrows } from "@components/calendar/CalendarBar";
 import { RowsLoading } from "@components/calendar/DayPanel";
+import { weekday } from "@components/calendar/DayNumber";
 import { useSwipe } from "@components/calendar/useSwipe";
 import CampusMap, { INK } from "@components/place/CampusMap";
 import { CAMPUS, isNight } from "@components/place/drawing";
@@ -14,29 +14,29 @@ import CampusTime from "@components/ui/CampusTime";
 import { LoadError, Skeleton } from "@components/ui/States";
 import { useNewDay, useNow } from "../hooks/useNow";
 import { useOpen } from "../hooks/useOpen";
-import { formatLongDay, formatStart } from "../utils/calendarUtils";
-import { addDays, dayKey, fromKey, timeOn } from "../utils/days";
+import { dayName, formatLongDay, formatStart } from "../utils/calendarUtils";
+import { addDays, dayKey, fromKey, minutesOn, timeOn } from "../utils/days";
 import { INKS } from "../utils/orgColors";
 import { keyOf } from "../utils/session";
 import DayBars from "./DayBars";
+import DaysRow from "./DaysRow";
 import { ALL, type Filter, listed, partOf } from "./days";
 import {
   allDayOn,
   barsOf,
-  byBuilding,
   counted,
   firstOf,
-  fromAddress,
   inksOf,
+  fromAddress,
   isOn,
+  litOf,
   type Moment,
-  openingAt,
   placedOn,
   ranked,
   withMoment,
   within,
 } from "./onCampus";
-import PlaceList from "./PlaceList";
+import MapList from "./MapList";
 import { usePointed } from "../hooks/usePointed";
 
 /** In pixels: how large the code of a building is, and of one that is lit at most. */
@@ -45,6 +45,7 @@ const MAP =
   "absolute inset-0 h-full w-full [&_path[style]]:cursor-pointer [&_path]:transition-[fill,stroke,opacity] [&_path]:duration-150 [&_text]:pointer-events-none";
 /** Browsers allow only so many changes of the address in a row. */
 const SETTLED = 300;
+const NOON = 12 * 60;
 
 /** Keeps the moment in the address, so that a reload and a link come back to it. Now is not in it. */
 function useMomentInAddress(moment: Moment | undefined) {
@@ -85,12 +86,22 @@ type Props = {
   isBeside: boolean;
   /** Where the list goes then, unless something is open in its place. */
   aside: HTMLElement | null;
+  /** Where the row of days goes, above the map. */
+  above: HTMLElement | null;
   /** In place of the events, for a filter that has none yet. */
   nothing?: ReactNode;
 };
 
-/** Campus at any time: what is on lights up its building. */
-export default function MapView({ term, matching, filter, isBeside, aside, nothing }: Props) {
+/** Campus on a day: where something is on has its light on, and where it begins later a paler one, with the time. Or at any time of it. */
+export default function MapView({
+  term,
+  matching,
+  filter,
+  isBeside,
+  aside,
+  above,
+  nothing,
+}: Props) {
   const { followed } = useSchedule();
   const { selected } = useCalendar();
   const pointed = usePointed();
@@ -99,7 +110,7 @@ export default function MapView({ term, matching, filter, isBeside, aside, nothi
   const router = useRouter();
   const now = useNow();
   const params = useSearchParams();
-  // Until the person moves it, the time is now.
+  // Until the person chooses, it is all of today.
   const [chosen, setChosen] = useState(() => fromAddress(params));
   useNewDay((today) => setChosen((prev) => (prev && prev.day < today ? undefined : prev)));
   const [only, setOnly] = useState<string>();
@@ -113,13 +124,12 @@ export default function MapView({ term, matching, filter, isBeside, aside, nothi
     () => listed(sessions, { matching: matching ?? undefined, filter, followed }),
     [sessions, matching, filter, followed],
   );
-  const { day, minutes: wanted } = useMemo(
-    () => chosen ?? openingAt(events, now),
-    [chosen, events, now],
-  );
+  const { day, minutes: wanted } = chosen ?? { day: dayKey(now) };
+  const isToday = day === dayKey(now);
+  const passed = isToday ? minutesOn(fromKey(day), now) : undefined;
 
+  // The hours and the inks are those of the whole day, so a search or a filter does not change them.
   const { first, buildings, inks, darkInks } = useMemo(() => {
-    // The hours and the inks are those of the whole day, so a search or a filter does not change them.
     const all = placedOn(listed(sessions, { filter: ALL, followed }), day);
     const codes = ranked(all);
     const darkInks = inksOf(codes, INKS.dark);
@@ -127,31 +137,43 @@ export default function MapView({ term, matching, filter, isBeside, aside, nothi
     return { first: firstOf(all), buildings: codes, inks, darkInks };
   }, [sessions, followed, day, resolvedTheme]);
   const placed = useMemo(() => placedOn(events, day), [events, day]);
-  const bars = useMemo(() => barsOf(placed, first), [placed, first]);
+  const bars = useMemo(() => barsOf(placed, first, buildings), [placed, first, buildings]);
   const allDay = useMemo(() => allDayOn(events, day), [events, day]);
 
-  // The time to begin with is that of the next event, so until those are there it would only jump.
-  const isWaiting = !chosen && loading;
-
-  const minutes = within(wanted, first);
-  const at = timeOn(fromKey(day), minutes);
-  const time = formatStart(at);
-  const isDark = isNight(at);
-  const paper = `transition-colors duration-300 ${isDark ? "campus-night" : ""}`;
-  const isNow = placed.filter(isOn(minutes));
-  const shown = only ? isNow.filter(({ building }) => building === only) : isNow;
-  const lit = Object.fromEntries(
-    isNow.flatMap(({ building }) =>
-      building ? [[building, (isDark ? darkInks : inks).get(building) ?? INK]] : [],
-    ),
+  const minutes = wanted === undefined ? undefined : within(wanted, first);
+  const at = timeOn(fromKey(day), minutes ?? passed ?? NOON);
+  // The dark app has no cream paper.
+  const isDark = isNight(at) || resolvedTheme === "dark";
+  const paper = `transition-colors duration-300 ${isDark ? "campus-night" : "campus-paper"}`;
+  // On another day nothing is on yet.
+  const moment = minutes ?? passed ?? -Infinity;
+  const isOnNow = isOn(moment);
+  // At a time what is on then, and else what is not over.
+  const isShown = placed.filter((event) =>
+    minutes === undefined ? event.end > (passed ?? 0) : isOnNow(event),
   );
+  const shown = only ? isShown.filter(({ building }) => building === only) : isShown;
+  const inkOf = (building?: string) =>
+    building && ((isDark ? darkInks : inks).get(building) ?? INK);
+  const { now: onNow, later } = litOf(isShown, moment);
+  // As in the week: strong is now, and light is what is still open.
+  const light = (ink: string) => `color-mix(in oklab, ${ink} ${isDark ? 45 : 48}%, var(--walls))`;
+  const lit = Object.fromEntries([
+    ...[...later.keys()].map((building) => [building, light(inkOf(building)!)]),
+    ...[...onNow].map((building) => [building, inkOf(building)!]),
+  ]);
+  const startsAt = (start: number) => formatStart(timeOn(fromKey(day), start));
+  const notes = new Map(
+    [...later].map(([building, start]) => [building, startsAt(Math.max(0, start))]),
+  );
+
   // What is open stands out as long as it is on.
   const keys = new Set([
     ...pointed,
     ...(selected && pointed.length === 0 ? [keyOf(selected)] : []),
   ]);
   const outstanding =
-    isNow.find(({ session, building }) => building && keys.has(keyOf(session)))?.building ?? only;
+    isShown.find(({ session, building }) => building && keys.has(keyOf(session)))?.building ?? only;
 
   useEffect(() => {
     if (!only) return;
@@ -160,7 +182,11 @@ export default function MapView({ term, matching, filter, isBeside, aside, nothi
   }, [only]);
 
   const move = (to: number) => setChosen({ day, minutes: to });
-  const step = (way: 1 | -1) => setChosen({ day: dayKey(addDays(fromKey(day), way)), minutes });
+  const goTo = (to: string) =>
+    setChosen(to === dayKey(now) && minutes === undefined ? undefined : { day: to, minutes });
+  // Backwards from today there is nothing to go to.
+  const step = (way: 1 | -1) =>
+    (way > 0 || day > dayKey(now)) && goTo(dayKey(addDays(fromKey(day), way)));
   const swipe = useSwipe(step);
   const onTap = (e: MouseEvent) => {
     const building = (e.target as Element).closest<SVGElement>("[data-building]")?.dataset.building;
@@ -177,38 +203,48 @@ export default function MapView({ term, matching, filter, isBeside, aside, nothi
     instead = <RowsLoading />;
   }
 
+  const time = minutes === undefined ? undefined : formatStart(at);
   const places = (
-    <div ref={list} className="scroll-mt-[120px]">
-      <PlaceList
-        groups={byBuilding(shown, buildings)}
-        inks={inks}
+    <div ref={list} className="scroll-mt-[150px]">
+      <MapList
+        title={time ?? dayName(fromKey(day), now)}
+        events={shown}
+        isNow={(event) => isToday && minutes === undefined && isOn(passed!)(event)}
+        inkOf={(building) => building && inks.get(building)}
         allDay={nothing ? [] : allDay}
-        isToday={day === dayKey(now)}
+        day={day}
+        isToday={isToday}
         filter={filter}
         term={term.trim()}
         only={only}
         onAll={() => setOnly(undefined)}
       >
         {instead}
-      </PlaceList>
+      </MapList>
     </div>
   );
 
-  const [clock, half] = time.split(" ");
+  const [clock, half] = formatStart(at).split(" ");
+  // Another day has no time until someone chooses one.
+  const large =
+    isToday || time
+      ? [clock!.includes(":") ? clock : `${clock}:00`, half]
+      : [at.getDate(), weekday(at)];
   return (
     <>
+      {above && createPortal(<DaysRow day={day} onDay={goTo} />, above)}
       <div
         className={`relative flex flex-shrink-0 touch-pan-y flex-col overflow-hidden pt-[60px] max-md:pt-[66px] ${paper} ${isBeside ? "min-h-[440px] flex-1" : ""}`}
         {...swipe}
       >
         <p className="pointer-events-none absolute z-[1] left-[22px] top-[18px] max-md:left-[18px] max-md:top-3.5">
           <span className="num block text-[clamp(60px,6.1vw,88px)] leading-[0.8] tracking-tighter compressed">
-            {isWaiting ? (
+            {loading && !chosen ? (
               <Skeleton className="h-[0.8em] w-[2em]" />
             ) : (
               <>
-                {clock!.includes(":") ? clock : `${clock}:00`}
-                <span className="ml-1.5 text-28 tracking-tight"> {half}</span>
+                {large[0]}
+                <span className="ml-1.5 text-28 tracking-tight"> {large[1]}</span>
               </>
             )}
           </span>
@@ -218,9 +254,13 @@ export default function MapView({ term, matching, filter, isBeside, aside, nothi
           <CampusTime className="mt-0.5 block" />
         </p>
         <div className="absolute right-3 top-3.5 z-[1] flex items-center max-md:right-2 max-md:top-2">
-          {chosen && (
-            <Button variant="quiet" size="sm" onClick={() => setChosen(undefined)}>
-              Now
+          {time && (
+            <Button
+              variant="quiet"
+              size="sm"
+              onClick={() => setChosen(isToday ? undefined : { day })}
+            >
+              Whole day
             </Button>
           )}
           {/* For a television. A phone shows the same as a list. */}
@@ -236,17 +276,17 @@ export default function MapView({ term, matching, filter, isBeside, aside, nothi
           >
             Full screen
           </Button>
-          <Arrows view="day" onStep={step} />
         </div>
         <div
           ref={stage}
           // Screen readers and the keyboard have the same in the list.
           role="presentation"
-          className={`relative w-full ${isBeside ? "min-h-0 flex-1" : "aspect-[634/560] max-h-[calc(100dvh-330px)] min-h-[280px]"}`}
+          className={`relative w-full ${isBeside ? "min-h-0 flex-1" : "aspect-[634/560] max-h-[calc(100dvh-550px)] min-h-[250px]"}`}
           onClick={onTap}
         >
           <CampusMap
             lit={lit}
+            notes={notes}
             withCodes
             codeSize={[CODE[0] * scale, CODE[1] * scale]}
             chosen={outstanding}
@@ -269,10 +309,12 @@ export default function MapView({ term, matching, filter, isBeside, aside, nothi
       >
         <DayBars
           minutes={minutes}
+          now={passed}
           first={first}
           bars={bars}
-          count={counted(isNow.length)}
-          isWaiting={isWaiting}
+          inkOf={inkOf}
+          count={counted(isShown.length)}
+          isWaiting={loading}
           onMove={move}
         />
       </div>

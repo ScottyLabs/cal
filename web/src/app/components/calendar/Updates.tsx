@@ -292,13 +292,39 @@ const isUrgent = (update: Update) =>
   isAsked(update) ||
   update.changes.some((change) => change.kind === "feedback" && change.unsafe > 0);
 
+const moveOf = ({ changes }: Update) =>
+  changes.length === 1 && changes[0]!.kind === "moved" ? changes[0] : undefined;
+
+/** A series that its source lists as single events moves as one. */
+function joined(updates: Update[]) {
+  const all: Update[] = [];
+  for (const update of updates) {
+    const change = moveOf(update);
+    const at = all.findIndex(
+      (other) =>
+        change &&
+        moveOf(other) &&
+        other.title === update.title &&
+        other.host?.id === update.host?.id,
+    );
+    if (at < 0) all.push(update);
+    else {
+      const first = all[at]!;
+      const changes = [{ ...moveOf(first)!, later: true }];
+      all[at] = { ...first, ids: [...first.ids, ...update.ids], changes };
+    }
+  }
+  return all;
+}
+
 const NONE: Update[] = [];
 /** More would push the day out of sight. */
 const MOST = 3;
 
 /** What changed for the person, above the day. What waits for an answer comes first. Nothing at all when nothing did. */
 export default function Updates() {
-  const { updates = NONE, see } = useUpdates();
+  const { updates: each = NONE, see } = useUpdates();
+  const updates = useMemo(() => joined(each), [each]);
   const [isAll, setIsAll] = useState(false);
   const shown = useMemo(() => {
     const inOrder = [...updates.filter(isUrgent), ...updates.filter((update) => !isUrgent(update))];

@@ -164,6 +164,21 @@
     @apply flex-shrink-0 max-lg:mt-5;
   }
 
+  /* On a phone its button stays in sight, whatever is above it. */
+  @media (max-width: 767px) {
+    .plan-aside {
+      display: contents;
+    }
+
+    .plan-days {
+      @apply mb-4 flex-none;
+    }
+
+    .plan-action {
+      @apply sticky bottom-0 z-[5] -mx-[18px] border-t border-line bg-surface px-[18px] py-3;
+    }
+  }
+
   @screen lg {
     .plan {
       @apply grid h-full pr-0;

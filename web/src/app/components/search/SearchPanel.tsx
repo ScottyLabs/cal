@@ -15,6 +15,7 @@ import { useRouter } from "next/navigation";
 import { useAuth } from "~/context/AuthContext";
 import { useCalendar } from "~/context/CalendarContext";
 import { useSchedule } from "~/context/ScheduleContext";
+import { useIsMobile } from "../../hooks/useIsMobile";
 import { useOpen } from "../../hooks/useOpen";
 import { useData } from "../../data/useData";
 import {
@@ -28,6 +29,7 @@ import { fetchPlans } from "../../utils/api/plans";
 import { leave } from "../../utils/leaving";
 import HostMark, { CourseNumber } from "../host/HostMark";
 import OpenLink from "../OpenLink";
+import Button from "../ui/Button";
 import Icon from "../ui/Icon";
 import { LoadError } from "../ui/States";
 import { dayOptions, findOptions, type Option, ownOptions, pageOf, toLists } from "./options";
@@ -37,7 +39,7 @@ export const LABEL = "Search courses, clubs and events";
 
 const NOTHING: Option[] = [];
 
-/** The search box and what it finds. Until something is typed, the person's own courses and clubs, and what they still have to find a time for. */
+/** The search box and what it finds. Until something is typed, what they still have to find a time for, what the app can do, and on a phone their courses and clubs. */
 export default function SearchPanel({ onClose }: { onClose: () => void }) {
   const { isSignedIn } = useAuth();
   const { courses, clubs } = useSchedule();
@@ -58,7 +60,12 @@ export default function SearchPanel({ onClose }: { onClose: () => void }) {
   const index = useSearchIndex();
   const { events } = useFindableEvents();
   const past = usePastEvents(isSignedIn, events);
-  const own = useMemo(() => ownOptions(courses, clubs, plans ?? []), [courses, clubs, plans]);
+  // On a computer the courses and clubs are beside it already.
+  const isMobile = useIsMobile();
+  const own = useMemo(
+    () => (isMobile ? ownOptions(courses, clubs, plans ?? []) : ownOptions([], [], plans ?? [])),
+    [isMobile, courses, clubs, plans],
+  );
   const lists = useMemo(() => {
     if (!courseNames.data || !events || !index.data) return undefined;
     const { hosts } = index.data;
@@ -72,7 +79,7 @@ export default function SearchPanel({ onClose }: { onClose: () => void }) {
     [query, lists, isKnown],
   );
   const found = results && [...ofApp, ...days, ...results];
-  const options = found || (query ? NOTHING : own);
+  const options = found || (query ? NOTHING : [...own, ...ofApp]);
   const failed = query !== "" && !lists && !!(courseNames.error || index.error);
   const optionId = (index: number) => `${id}-${index}`;
 
@@ -112,28 +119,33 @@ export default function SearchPanel({ onClose }: { onClose: () => void }) {
 
   return (
     <>
-      <input
-        autoFocus
-        role="combobox"
-        aria-label={LABEL}
-        aria-expanded={options.length > 0}
-        aria-controls={`${id}-list`}
-        aria-activedescendant={options.length > 0 ? optionId(active) : undefined}
-        aria-autocomplete="list"
-        autoComplete="off"
-        spellCheck={false}
-        enterKeyHint="go"
-        maxLength={100}
-        placeholder="Search"
-        value={term}
-        onChange={(e) => {
-          pending.current = null;
-          setTerm(e.target.value);
-          setActive(0);
-        }}
-        onKeyDown={onKeyDown}
-        className="block h-14 w-full border-b border-line bg-transparent px-5 text-17 text-ink placeholder:text-faint focus-visible:ring-0 focus-visible:ring-offset-0 max-md:text-16"
-      />
+      <div className="flex items-center border-b border-line">
+        <input
+          autoFocus
+          role="combobox"
+          aria-label={LABEL}
+          aria-expanded={options.length > 0}
+          aria-controls={`${id}-list`}
+          aria-activedescendant={options.length > 0 ? optionId(active) : undefined}
+          aria-autocomplete="list"
+          autoComplete="off"
+          spellCheck={false}
+          enterKeyHint="go"
+          maxLength={100}
+          placeholder="Search"
+          value={term}
+          onChange={(e) => {
+            pending.current = null;
+            setTerm(e.target.value);
+            setActive(0);
+          }}
+          onKeyDown={onKeyDown}
+          className="block h-14 min-w-0 flex-1 bg-transparent px-5 text-17 text-ink placeholder:text-faint focus-visible:ring-0 focus-visible:ring-offset-0 max-md:text-16"
+        />
+        <Button variant="quiet" className="mr-1.5 md:hidden" onClick={onClose}>
+          Cancel
+        </Button>
+      </div>
       {failed ? (
         <div className="px-5 py-2">
           <LoadError onRetry={index.retry}>Couldn't load results.</LoadError>
@@ -143,7 +155,7 @@ export default function SearchPanel({ onClose }: { onClose: () => void }) {
           ref={list}
           id={`${id}-list`}
           role="listbox"
-          aria-label={query ? "Results" : "Your courses and clubs"}
+          aria-label={query ? "Results" : "Suggestions"}
           className="relative max-h-[min(560px,76vh)] overflow-y-auto p-1.5 empty:hidden"
         >
           {options.map((option, index) => {
@@ -210,7 +222,12 @@ export default function SearchPanel({ onClose }: { onClose: () => void }) {
                     </>
                   )}
                   {title}
-                  {to.kind === "event" && <span className="sr-only">, {host.name}</span>}
+                  {option.about && (
+                    <span className="block truncate text-12 font-normal leading-4 text-muted">
+                      <span className="sr-only">, </span>
+                      {option.about}
+                    </span>
+                  )}
                 </span>
                 {end}
               </OpenLink>
@@ -220,7 +237,7 @@ export default function SearchPanel({ onClose }: { onClose: () => void }) {
       )}
       {!failed && found && options.length === 0 && (
         <p role="status" className="px-5 py-5 text-muted">
-          No results
+          {`No results for "${query}"`}
         </p>
       )}
     </>

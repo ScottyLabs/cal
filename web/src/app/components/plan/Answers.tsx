@@ -139,6 +139,11 @@ export default function Answers({ token, plan, reload, onEdit }: Props) {
         />
       </div>
       <aside className="plan-aside">
+        {!isYours && people.some(({ is_you }) => is_you) && (
+          <p className="mb-4">
+            {`${plan.asks} will choose a time. You'll see it on your calendar.`}
+          </p>
+        )}
         {people.length > 1 ? (
           <Part title="Best times">
             {best.length === 0 && (
@@ -187,7 +192,7 @@ export default function Answers({ token, plan, reload, onEdit }: Props) {
         )}
         {chosen && isYours && (
           <>
-            <div className="mt-4 flex">
+            <div className={`mt-4 flex ${people.length < 2 ? "" : "plan-action"}`}>
               <Button
                 variant={people.length < 2 ? "outline" : "primary"}
                 size="lg"

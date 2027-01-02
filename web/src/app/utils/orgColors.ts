@@ -8,7 +8,7 @@ export const PALETTE = [
   "#e0a100",
   "#00803d",
   "#4b5fa8",
-  "#8b4a9c",
+  "#82407c",
   "#719f94",
   "#b5532a",
 ] as const;

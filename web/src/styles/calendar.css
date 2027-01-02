@@ -57,7 +57,7 @@ button.academic-date:hover {
 }
 
 .now-line {
-  @apply pointer-events-none absolute left-[54px] right-2.5 z-[6];
+  @apply pointer-events-none absolute left-[54px] right-2.5;
 }
 
 .now-line b {
@@ -67,6 +67,15 @@ button.academic-date:hover {
 
 .now-line i {
   @apply absolute -top-px h-0.5 bg-now;
+}
+
+/* At the edge of its day, over what is on then. */
+.now-line.is-dot {
+  @apply z-[6];
+}
+
+.now-line.is-dot i {
+  @apply -left-1 -top-1 h-2 w-2 rounded-full;
 }
 
 /* One thing on the calendar, in the color of its host. */

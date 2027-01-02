@@ -140,6 +140,17 @@ export default function TimeGrid({ days, shown, all, isLoading, failed, onDay }:
                 </div>
               ))}
             </div>
+            {today >= 0 && (
+              <div aria-hidden className="now-line" style={{ top: (passed / 60) * hourHeight }}>
+                <b>{formatStart(now).replace(/ .M/, "")}</b>
+                <i
+                  style={{
+                    left: `${(today / days.length) * 100}%`,
+                    width: `calc(${100 / days.length}% - 4px)`,
+                  }}
+                />
+              </div>
+            )}
             <div key={first} className="hours-row slides h-full">
               {days.map((day) => (
                 <DayColumn
@@ -157,14 +168,12 @@ export default function TimeGrid({ days, shown, all, isLoading, failed, onDay }:
             </div>
             <DraftBlock days={days} />
             {today >= 0 && (
-              <div aria-hidden className="now-line" style={{ top: (passed / 60) * hourHeight }}>
-                <b>{formatStart(now).replace(/ .M/, "")}</b>
-                <i
-                  style={{
-                    left: `${(today / days.length) * 100}%`,
-                    width: `${100 / days.length}%`,
-                  }}
-                />
+              <div
+                aria-hidden
+                className="now-line is-dot"
+                style={{ top: (passed / 60) * hourHeight }}
+              >
+                <i style={{ marginLeft: `${(today / days.length) * 100}%` }} />
               </div>
             )}
           </div>

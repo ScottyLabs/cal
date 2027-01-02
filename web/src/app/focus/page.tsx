@@ -11,7 +11,7 @@ import { useSessions } from "~/context/CalendarContext";
 import { useWhenFree } from "../hooks/useWhenFree";
 import { useNow } from "../hooks/useNow";
 import { useWalks } from "../hooks/useWalks";
-import { addDays, dayKey, fromKey } from "../utils/days";
+import { addDays, dayKey, daysFrom, fromKey } from "../utils/days";
 import { keyOf } from "../utils/session";
 import { askForCourses } from "../utils/setup";
 import { walkTo } from "../utils/walk";
@@ -19,6 +19,8 @@ import "~/styles/focus.css";
 
 /** In minutes, before something starts: when the walk is not known, and beside the walk. */
 const TIME_TO_GO = 10;
+/** How many days it looks ahead. */
+const AHEAD = 7;
 const TO_SPARE = 3;
 
 /** The middle of its building, in percent of the width. */
@@ -46,18 +48,21 @@ export default function FocusPage() {
   const whenFree = useWhenFree();
 
   const today = dayKey(now);
-  const tomorrow = dayKey(addDays(fromKey(today), 1));
   const { isSignedIn, signIn } = useAuth();
   const { sessions, loading, failed, retry } = useSessions(
     today,
-    dayKey(addDays(fromKey(today), 2)),
+    dayKey(addDays(fromKey(today), AHEAD)),
     { isPublic: true },
   );
   const stops = useMemo(
     () => (isSignedIn ? stopsOn(sessions, today) : campusOn(sessions, today)),
     [isSignedIn, sessions, today],
   );
-  const first = useMemo(() => stopsOn(sessions, tomorrow)[0], [sessions, tomorrow]);
+  // After a Friday that is on Monday.
+  const first = useMemo(() => {
+    const days = daysFrom(addDays(fromKey(today), 1), AHEAD - 1);
+    return days.map((day) => stopsOn(sessions, dayKey(day))[0]).find(Boolean);
+  }, [sessions, today]);
   const isBusy = stops.some(({ start, end }) => start <= now && end > now);
   const walks = useWalks(isSignedIn);
   const leaving = (isSignedIn ? stops : []).find(({ key, start }) => {
@@ -111,7 +116,7 @@ export default function FocusPage() {
       <Horizon
         now={now}
         stops={stops}
-        tomorrow={first}
+        upcoming={first}
         tonight={tonightOf(sessions, now)}
         shape={shape}
         title={title}

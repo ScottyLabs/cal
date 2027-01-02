@@ -8,17 +8,45 @@ import type { Option } from "./options";
 /** What people call it, beside its title. */
 type Named = Option & { names: string[] };
 
+/** Before anything is typed. */
+const FIRST = new Set([
+  "Map of campus",
+  "Find a time",
+  "Host an event",
+  "Focus",
+  "Share your week",
+]);
+
 /** Below this it is still the start of too many other words. */
 const SHORTEST = 4;
 
-/** What the app itself can do, for who types the start of a name of it. */
+/** What everyone can see. */
+const PAGES: Named[] = [
+  {
+    title: "Events",
+    note: "",
+    icon: "events",
+    path: "/events",
+    names: ["events", "what's on", "whats on", "happening"],
+  },
+  {
+    title: "Map of campus",
+    note: "What's on, by building",
+    icon: "pin",
+    path: "/events?view=map",
+    names: ["map", "campus map", "buildings"],
+  },
+  { title: "Privacy", note: "", icon: "more", path: "/privacy", names: ["privacy", "data"] },
+];
+
+/** What the app itself can do: for who types the start of a name of it, and before that what it is good for. */
 export function useAppOptions(term: string): Option[] {
   const account = useAccount();
   const { signOut } = useAuth();
   const { theme = "", next } = useNextTheme();
 
   const all = useMemo<Named[]>(() => {
-    if (!account) return [];
+    if (!account) return PAGES;
     const { google, schedules, hasEmail, onAsk } = account;
     const email: Named = {
       title: "Email",
@@ -28,6 +56,7 @@ export function useAppOptions(term: string): Option[] {
       names: ["reminders", "notifications", "settings", "unsubscribe"],
     };
     return [
+      ...PAGES,
       {
         title: "Find a time",
         note: "With others",
@@ -40,6 +69,13 @@ export function useAppOptions(term: string): Option[] {
         icon: "plus",
         path: "/?open=draft",
         names: ["create event", "create an event", "add event", "add an event", "new event"],
+      },
+      {
+        title: "Focus",
+        note: "Your day, full screen",
+        icon: "clock",
+        path: "/focus",
+        names: ["focus", "full screen", "timer"],
       },
       {
         title: "Your courses",
@@ -102,7 +138,8 @@ export function useAppOptions(term: string): Option[] {
   }, [account, signOut, theme, next]);
 
   const typed = term.toLowerCase();
-  if (typed.length < SHORTEST) return [];
+  if (!typed) return all.filter(({ title }) => FIRST.has(title));
+  if (typed.length < SHORTEST && !all.some(({ names }) => names.includes(typed))) return [];
   return all.filter(({ title, names }) =>
     [title.toLowerCase(), ...names].some((name) => name.startsWith(typed)),
   );

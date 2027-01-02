@@ -1,5 +1,5 @@
 import type { CSSProperties, ReactNode } from "react";
-import { formatStart } from "../../utils/calendarUtils";
+import { dayName, formatStart } from "../../utils/calendarUtils";
 import { moonPath, moonPhase } from "../../utils/sky";
 import Building from "../skyline/Building";
 import { inksAt, paperStyle, skyOf, sunAt } from "../skyline/inks";
@@ -27,8 +27,8 @@ type Props = {
   now: Date;
   /** Of today, in order. */
   stops: Stop[];
-  /** The first thing of tomorrow. */
-  tomorrow?: Stop;
+  /** The first thing of the next day that has one. */
+  upcoming?: Stop;
   /** Keys of what is still to come on campus tonight. Each is a star. */
   tonight: string[];
   /** Of the screen: how wide for its height. */
@@ -40,7 +40,7 @@ type Props = {
 };
 
 /** The day as a poster that draws itself. What the person goes to stands on the horizon as its building, and the sun is over the time it is. */
-export default function Horizon({ now, stops, tomorrow, tonight, shape, title, ask }: Props) {
+export default function Horizon({ now, stops, upcoming, tonight, shape, title, ask }: Props) {
   const sky = skyOf(now);
   const isNight = sky === "night";
   const height = sunAt(now);
@@ -60,7 +60,7 @@ export default function Horizon({ now, stops, tomorrow, tonight, shape, title, a
 
   const current = stops.find(({ start, end }) => start <= now && end > now);
   const next = stops.find(({ start }) => start > now);
-  const later = next ?? tomorrow;
+  const later = next ?? upcoming;
   // Here the sun gets up to 73 degrees in summer. The moon has a place of its own.
   const up = isNight ? 38 : height * 0.75 + (height > 0 ? 4 : 0);
 
@@ -81,7 +81,7 @@ export default function Horizon({ now, stops, tomorrow, tonight, shape, title, a
         <b>{title ?? words}</b>
         {title === undefined && later && (current || ask || !next) && (
           <span>
-            {next ? "Next" : "Tomorrow"}: {later.name}, {formatStart(later.start)}
+            {next ? "Next" : dayName(later.start, now)}: {later.name}, {formatStart(later.start)}
           </span>
         )}
       </p>

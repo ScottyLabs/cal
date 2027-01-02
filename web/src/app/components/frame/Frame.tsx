@@ -19,7 +19,7 @@ export default function Frame({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const isPlan = isPlanPath(pathname);
   const { step } = useSetup();
-  const isSetup = !!step && (pathname === "/" || isPlan);
+  const isSetup = !!step && (pathname === "/" || isPlan || step === "add");
   const isCovered = !!open && !isWide;
   // Events have a list of their own beside them, until something is open.
   const hasPanel = isWide ? isPlan && !!step : pathname !== "/events" || !!open || !!step;
@@ -69,7 +69,11 @@ export default function Frame({ children }: { children: ReactNode }) {
             {children}
           </main>
           {hasPanel && (
-            <div className={`sheet ${open || step ? "panel-open" : "panel-idle"}`}>
+            <div
+              id="beside"
+              tabIndex={-1}
+              className={`sheet outline-none focus-visible:ring-0 focus-visible:ring-offset-0 ${open || step ? "panel-open" : "panel-idle"}`}
+            >
               <OpenPanel />
             </div>
           )}

@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { useSchedule } from "~/context/ScheduleContext";
 import ListSection from "@components/list/ListSection";
 import LongList from "@components/list/LongList";
+import AddClub from "@components/AddClub";
 import { Empty } from "@components/ui/States";
 import { useOpen } from "../hooks/useOpen";
 import { isThisWeek } from "../utils/days";
@@ -77,6 +78,12 @@ export default function ClubList({ clubs, term, kind, view }: Props) {
             {term.trim() ? `No clubs match "${term.trim()}"` : "No clubs in this category"}
           </Empty>
         </ListSection>
+      )}
+      {/* Where there is no room for it beside the search. */}
+      {isComplete && (term.trim() || others.length > 0) && (
+        <div className="px-1.5 pb-8 md:hidden">
+          <AddClub term={term.trim()} />
+        </div>
       )}
     </>
   );

@@ -1,3 +1,4 @@
+import { Menu, MenuButton } from "@headlessui/react";
 import { type ReactNode, useRef, useState } from "react";
 import { useToast } from "~/context/ToastContext";
 import { changed, propose } from "../../data/store";
@@ -10,6 +11,7 @@ import { overAt } from "../../utils/session";
 import FormModal from "../FormModal";
 import { SearchInput } from "../ui/Field";
 import { quietLink } from "../ui/links";
+import { MenuItem, MenuItems } from "../ui/Menu";
 import { Empty, LoadError, Skeleton } from "../ui/States";
 import { countGuests, isDoorOpen } from "./checkIn";
 import { countAnswers, fileName, toCsv, toLines } from "./guests";
@@ -199,34 +201,31 @@ export default function GuestList({
                 hasEmail={hasEmail}
               />
             )}
-            <button
-              type="button"
-              className={quietLink}
-              onClick={() => void copy(toLines(guests, questions), "Guest list copied")}
-            >
-              Copy list
-            </button>
-            {coming.length > 0 && (
-              <button
-                type="button"
-                className={quietLink}
-                onClick={() =>
-                  void copy(
-                    coming.map(({ email }) => email).join(", "),
-                    `Copied ${coming.length} email${coming.length === 1 ? "" : "s"}`,
-                  )
-                }
-              >
-                Copy emails
-              </button>
-            )}
-            <button
-              type="button"
-              className={quietLink}
-              onClick={() => download(fileName(session), toCsv(guests, questions))}
-            >
-              Download list
-            </button>
+            <Menu>
+              <MenuButton className={quietLink}>Copy or download</MenuButton>
+              <MenuItems>
+                {coming.length > 0 && (
+                  <MenuItem
+                    onClick={() =>
+                      void copy(
+                        coming.map(({ email }) => email).join(", "),
+                        `Copied ${coming.length} email${coming.length === 1 ? "" : "s"}`,
+                      )
+                    }
+                  >
+                    Copy emails
+                  </MenuItem>
+                )}
+                <MenuItem
+                  onClick={() => void copy(toLines(guests, questions), "Guest list copied")}
+                >
+                  Copy list
+                </MenuItem>
+                <MenuItem onClick={() => download(fileName(session), toCsv(guests, questions))}>
+                  Download list
+                </MenuItem>
+              </MenuItems>
+            </Menu>
           </div>
         )}
         <div className="mt-3 empty:hidden">

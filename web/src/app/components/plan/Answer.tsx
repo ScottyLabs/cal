@@ -152,7 +152,7 @@ export default function Answer({ token, plan, onDone, reload }: Props) {
             </button>
           )}
         </p>
-        <div className="mt-4 flex gap-2">
+        <div className="plan-action mt-4 flex gap-2">
           <Button
             variant="primary"
             size="lg"
@@ -160,7 +160,7 @@ export default function Answer({ token, plan, onDone, reload }: Props) {
             disabled={status === "saving"}
             onClick={() => void send(() => saveAnswer(token, marks))}
           >
-            {hasAnswered ? "Save" : "Share availability"}
+            {hasAnswered ? "Save" : "Send response"}
           </Button>
           {hasAnswered && (
             <Button

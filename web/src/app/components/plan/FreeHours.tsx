@@ -1,7 +1,7 @@
 import { type CSSProperties, type MouseEvent, useState } from "react";
 import { useTheme } from "next-themes";
 import { formatMinutes } from "../../utils/dateService";
-import { hostStyle, INKS } from "../../utils/orgColors";
+import { hostStyle } from "../../utils/orgColors";
 import {
   type Block,
   blocksOn,
@@ -18,8 +18,8 @@ import Hours, { boxOf, moveFocus } from "./Hours";
 
 /** With more days than this, there is no room for AM and PM. */
 const ROOMY = 5;
-/** The navy of the campus map. */
-const NAVY = 5;
+/** Navy, as the campus map at night. */
+const NAVY = { light: "#043673", dark: "#7c8fe0" };
 /** Shorter blocks, in minutes, are too low for their hours, for a large number, or for any. */
 const [WITH_HOURS, LARGE, LOWEST] = [60, 45, 30];
 const SMALL = "text-15 max-md:text-13";
@@ -44,7 +44,7 @@ export default function FreeHours({ when, people, chosen, onChoose, onPoint }: P
   // One person is not a crowd: their own hours stay light.
   const most = Math.max(...[...blocks.values()].flat().map(({ free }) => free.length));
   const isAllPossible = all > 1 && most === all;
-  const ink = INKS[resolvedTheme === "dark" ? "dark" : "light"][NAVY];
+  const ink = NAVY[resolvedTheme === "dark" ? "dark" : "light"];
 
   const depth = (free: number) => (all < 2 ? free * 30 : depthOf(free, all, isAllPossible));
   const look = (free: number): CSSProperties =>

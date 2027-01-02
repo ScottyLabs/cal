@@ -236,7 +236,7 @@ it("asks someone who comes back in a new semester only for their courses", async
   show();
   await heading("Add your courses");
   expect(screen.queryByText(/^Step/)).not.toBeInTheDocument();
-  expect(screen.getByText("See your classes on your calendar.")).toBeInTheDocument();
+  expect(screen.getByText(/^Type a course, and your section/)).toBeInTheDocument();
   await add("99-101");
   press("Done");
   await isOver();
@@ -275,7 +275,7 @@ it("goes on where it was after a reload, and ends with a welcome that is there o
   await heading("Connect Google Calendar");
   press("Not now");
   await heading("Welcome to CMU Cal");
-  await screen.findByText("1 class is on your calendar, and you follow 1 club.");
+  await screen.findByText("1 course is on your calendar, and you follow 1 club.");
   fireEvent.click(await screen.findByRole("button", { name: /^Go to Folding night/ }));
   await waitFor(() =>
     expect(api.put).toHaveBeenCalledWith("/calendar/going", {

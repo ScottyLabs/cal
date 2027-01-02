@@ -26,6 +26,7 @@ import { search } from "../utils/search";
 import { useSetup } from "../utils/setup";
 import AskForCourses from "./AskForCourses";
 import { ALL, type Filter } from "./days";
+import DaysRow from "./DaysRow";
 import EventDays from "./EventDays";
 import EventFilters from "./EventFilters";
 import MapView from "./MapView";
@@ -36,7 +37,14 @@ import YourDay from "./YourDay";
 /** From here on there is room for a list beside the map. */
 const ROOM = 1000;
 
-/** Everything happening on campus: day by day from today, or on a map at a time. */
+/** To that day in the list, or to the next one that has something. */
+function goToDay(day: string) {
+  const days = [...document.querySelectorAll<HTMLElement>("[data-day]")];
+  const section = days.find(({ dataset }) => dataset.day! >= day) ?? days.at(-1);
+  section?.scrollIntoView({ block: "start" });
+}
+
+/** Everything happening on campus: day by day from today, or a day on a map. */
 export default function EventsPage() {
   const { open } = useOpen();
   const [term, setTerm] = useRemembered("events.term", "");
@@ -60,6 +68,7 @@ export default function EventsPage() {
   // Empty until the browser says what day it is, which the server does not know.
   const { day } = useCalendar();
   const [aside, setAside] = useState<HTMLElement | null>(null);
+  const [above, setAbove] = useState<HTMLElement | null>(null);
   const [top, setTop] = useState<string>();
   const { step } = useSetup();
   const hasPanel = useHasPanel();
@@ -103,7 +112,7 @@ export default function EventsPage() {
         matching={matching}
         daysOff={daysOff}
         onAll={() => setFilter(ALL)}
-        onReach={hasAside ? setTop : undefined}
+        onReach={setTop}
       />
     </>
   );
@@ -120,7 +129,16 @@ export default function EventsPage() {
           onChange: setTerm,
         }}
         action={<HostEventButton />}
-        filters={<EventFilters filter={filter} onChange={setFilter} />}
+        filters={
+          <>
+            <EventFilters filter={filter} onChange={setFilter} />
+            <div ref={setAbove}>
+              {!isMap && day && !nothing && (
+                <DaysRow day={top ?? dayKey(campusNow())} onDay={goToDay} />
+              )}
+            </div>
+          </>
+        }
         view={isMap ? "events/map" : ["events", whose, what, shown.term.trim()].join("/")}
         hasTimes={!isMap}
         isFull={isMap}
@@ -132,6 +150,7 @@ export default function EventsPage() {
                 matching={matching}
                 isBeside={isBeside}
                 aside={aside}
+                above={above}
                 nothing={nothing}
               />
             )

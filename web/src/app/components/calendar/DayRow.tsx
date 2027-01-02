@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { formatStart } from "../../utils/calendarUtils";
 import { openOf } from "../../utils/open";
 import { whereShort } from "../../utils/places";
@@ -12,12 +13,14 @@ type Props = {
   /** Several office hours that overlap are one row, which opens the course. */
   sessions: Session[];
   time: string;
+  /** In place of the logo of who holds it. */
+  mark?: ReactNode;
   /** What the person goes to at that time. */
   overlap?: Session;
 };
 
 /** Something on a day, with its time. */
-export default function DayRow({ sessions, time, overlap }: Props) {
+export default function DayRow({ sessions, time, mark, overlap }: Props) {
   const sectionName = useSectionName();
   const session = sessions[0]!;
   const { kind, going, every, host_id, host, logo } = session;
@@ -57,7 +60,8 @@ export default function DayRow({ sessions, time, overlap }: Props) {
       sessions={sessions}
       when={hours}
       mark={
-        kind === "event" && !going && <ClubLogo id={host_id} name={host} logo={logo} size={30} />
+        mark ??
+        (kind === "event" && !going && <ClubLogo id={host_id} name={host} logo={logo} size={30} />)
       }
       title={title}
       name={isCourse ? fullName(sessions) : session.title}

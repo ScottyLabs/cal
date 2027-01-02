@@ -5,10 +5,9 @@ import { useAuth } from "~/context/AuthContext";
 import { useToast } from "~/context/ToastContext";
 import ClaimDialog from "./ClaimDialog";
 import Button from "./ui/Button";
-import Icon from "./ui/Icon";
 
 /** Beside the search for clubs. `term` is what the person looked for. */
-export default function AddClub({ term }: { term?: string }) {
+export default function AddClub({ term, className }: { term?: string; className?: string }) {
   const { isSignedIn } = useAuth();
   const toast = useToast();
   const [isAdding, setIsAdding] = useState(false);
@@ -16,15 +15,8 @@ export default function AddClub({ term }: { term?: string }) {
   if (!isSignedIn) return null;
   return (
     <>
-      <Button
-        variant="quiet"
-        size="sm"
-        aria-label="Add a club"
-        className="max-md:w-10 max-md:px-0"
-        onClick={() => setIsAdding(true)}
-      >
-        <span className="max-md:hidden">Add a club</span>
-        <Icon name="plus" size={19} className="md:hidden" />
+      <Button variant="quiet" size="sm" className={className} onClick={() => setIsAdding(true)}>
+        Add a club
       </Button>
       {isAdding && (
         <ClaimDialog

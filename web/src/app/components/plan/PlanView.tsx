@@ -42,7 +42,7 @@ function Head({ about, isYours }: { about: PlanAbout; isYours: boolean }) {
       <p className="text-muted">
         {isYours
           ? `Find a time, ${what}`
-          : `${asks}${host ? `, ${shortName(host)},` : ""} wants to find a time`}
+          : `${asks}${host ? ` from ${shortName(host)}` : ""} wants to find a time`}
       </p>
       <h1 className={`num mt-2 break-words tracking-tighter compressed ${look}`}>{title}</h1>
       {below && <p className="mt-2">{below}</p>}

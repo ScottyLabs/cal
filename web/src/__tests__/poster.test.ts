@@ -1,25 +1,47 @@
 import { expect, it } from "vitest";
 import { ART } from "../app/components/event/posterArt";
-import { anotherPoster, paperOf, posterNumber, posterStyle, sizeOf } from "../app/utils/poster";
+import {
+  anotherPoster,
+  paperOf,
+  posterNumber,
+  posterStyle,
+  sizeOf,
+  subjectOf,
+} from "../app/utils/poster";
 
-const event = {
-  title: "Board Games",
+const timed = {
   start: new Date("2027-02-06T13:00"),
   end: new Date("2027-02-06T15:00"),
   allDay: false,
 };
+const event = { ...timed, title: "Board Games" };
 
-it("shows every poster once before the first comes back", () => {
+it.each([
+  ["Women's Basketball vs. Chicago", "basketball"],
+  ["Carnegie Mellon Opera: Hansel und Gretel", "music"],
+  ["Ignite Bible Study", "book"],
+  ["KGB General Body Meeting", "meeting"],
+  ["CMU/Pitt AstroLunch: Aditya Vijaykumar", undefined],
+  ["Men's Water Polo Weekly Practice", undefined],
+])("knows what %s is only when that is certain", (title, subject) => {
+  expect(subjectOf(title)).toBe(subject);
+});
+
+it.each([
+  ["Board Games", 32],
+  ["Lightsaber Training", 24],
+])("shows every poster of %s once before the first comes back", (title, count) => {
+  const event = { ...timed, title };
   const seen = new Set<number>();
   let poster = anotherPoster(event);
   while (!seen.has(poster)) {
     seen.add(poster);
     poster = anotherPoster({ ...event, poster });
   }
-  expect(seen.size).toBe(32);
+  expect(seen.size).toBe(count);
   expect(
     new Set([...seen].map((one) => JSON.stringify(posterStyle({ ...event, poster: one })))),
-  ).toHaveProperty("size", 32);
+  ).toHaveProperty("size", count);
 });
 
 it("gives a title the poster that the API finds for it too", () => {

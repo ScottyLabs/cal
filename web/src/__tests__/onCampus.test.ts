@@ -2,14 +2,11 @@ import { describe, expect, it } from "vitest";
 import {
   allDayOn,
   barsOf,
-  byBuilding,
   firstOf,
   fromAddress,
-  inksOf,
   isOn,
-  openingAt,
+  litOf,
   placedOn,
-  ranked,
   timeAt,
   withMoment,
   within,
@@ -106,31 +103,6 @@ describe("what is on", () => {
   });
 });
 
-describe("the time it opens at", () => {
-  const now = new Date("2027-01-22T19:14");
-
-  it("is now while something is on, in steps of ten minutes", () => {
-    expect(openingAt([event("Talk", `${DAY} 19:00`)], now)).toEqual({
-      day: DAY,
-      minutes: 19 * HOUR + 10,
-    });
-  });
-
-  it("is else the next time that something is", () => {
-    const events = [
-      event("Over", `${DAY} 18:00`),
-      event("Sale", "2027-01-04 09:00", 24 * 40),
-      event("Brunch", "2027-01-23 10:15"),
-      event("Dinner", "2027-01-23 18:00"),
-    ];
-    expect(openingAt(events, now)).toEqual({ day: "2027-01-23", minutes: 10 * HOUR + 20 });
-  });
-
-  it("is now when nothing is coming", () => {
-    expect(openingAt([], now)).toEqual({ day: DAY, minutes: 19 * HOUR + 10 });
-  });
-});
-
 describe("the bars", () => {
   it("count what is on in each quarter of an hour, from 8 to midnight", () => {
     const events = placedOn(
@@ -171,26 +143,20 @@ describe("the buildings", () => {
     DAY,
   );
 
-  it("are in the order of how much is on that day", () => {
-    expect(ranked(events)).toEqual(["DH", "TEP", "WEH"]);
-  });
-
-  it("have an ink of their own, as long as there are some", () => {
-    expect([...inksOf(ranked(events), ["red", "blue"])]).toEqual([
-      ["DH", "red"],
-      ["TEP", "blue"],
-    ]);
-  });
-
-  it("are listed in that order, and last what is somewhere else", () => {
-    const noon = events.filter(isOn(12 * HOUR));
-    expect(
-      byBuilding(noon, ranked(events)).map((group) => [group.building, titles(group.events)]),
-    ).toEqual([
-      ["TEP", ["B"]],
-      ["WEH", ["C"]],
-      [undefined, ["E"]],
-    ]);
+  it("are lit while something is on, and say when it begins later", () => {
+    expect(litOf(events, 12 * HOUR)).toEqual({
+      now: new Set(["TEP", "WEH"]),
+      later: new Map([["DH", 19 * HOUR]]),
+    });
+    // On another day nothing is on yet, and the first one counts.
+    expect(litOf(events, -Infinity)).toEqual({
+      now: new Set(),
+      later: new Map([
+        ["DH", 9 * HOUR],
+        ["TEP", 12 * HOUR],
+        ["WEH", 12 * HOUR],
+      ]),
+    });
   });
 
   it("all have room on the map", () => {
@@ -218,15 +184,11 @@ describe("the address", () => {
     expect(withMoment(url.href).search).toBe("?view=map&open=club-3");
   });
 
-  it("is now when it has no time that makes sense", () => {
+  it("is all of the day without a time that makes sense, and today without a day", () => {
     expect(read(`day=${DAY}&time=19:17`)).toEqual({ day: DAY, minutes: 19 * HOUR + 10 });
-    for (const search of [
-      "",
-      `day=${DAY}`,
-      "time=19:10",
-      `day=${DAY}&time=25:00`,
-      "day=2027-13-40&time=19:10",
-    ]) {
+    expect(withMoment("https://cmucal.com/events", { day: DAY }).search).toBe(`?day=${DAY}`);
+    for (const time of ["", "&time=25:00"]) expect(read(`day=${DAY}${time}`)).toEqual({ day: DAY });
+    for (const search of ["", "time=19:10", "day=2027-13-40&time=19:10"]) {
       expect(read(search)).toBeUndefined();
     }
   });

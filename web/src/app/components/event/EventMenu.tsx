@@ -90,7 +90,7 @@ export default function EventMenu({ event, size, isCopyMain, withEdit }: Props) 
               Add to Google Calendar
             </MenuItem>
           )}
-          {canKeep && <MenuItem href={eventFile(session)}>Add to another calendar</MenuItem>}
+          {canKeep && <MenuItem href={eventFile(session)}>Download for another calendar</MenuItem>}
           {canPrint && (
             <MenuItem href={print} isNewTab>
               Print poster

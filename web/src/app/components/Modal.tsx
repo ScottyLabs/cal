@@ -1,5 +1,6 @@
 import { type ReactNode, useEffect, useRef } from "react";
 import { Dialog, DialogBackdrop, DialogPanel, DialogTitle } from "@headlessui/react";
+import { useBackCloses } from "../hooks/useBackCloses";
 import { useSecondTap } from "../hooks/useSecondTap";
 import Button from "./ui/Button";
 import Icon from "./ui/Icon";
@@ -11,15 +12,25 @@ type ModalProps = {
   children: ReactNode;
   /** Stays at the bottom while the content scrolls. */
   footer?: ReactNode;
+  /** It asks about Back itself, so that does not close it. */
+  isAboutLeaving?: boolean;
 };
 
 /** A menu gives the keyboard back to its button when it closes, a moment after the dialog that it opened had it. */
 const MENU_CLOSED = 50;
 
 /** A dialog in the middle of the screen, or a sheet from the bottom on phones. */
-export default function Modal({ show, onClose, title, children, footer }: ModalProps) {
+export default function Modal({
+  show,
+  onClose,
+  title,
+  children,
+  footer,
+  isAboutLeaving,
+}: ModalProps) {
   const panel = useRef<HTMLDivElement>(null);
   useSecondTap(show);
+  useBackCloses(show && !isAboutLeaving, onClose);
   useEffect(() => {
     if (!show) return;
     const timer = setTimeout(() => {

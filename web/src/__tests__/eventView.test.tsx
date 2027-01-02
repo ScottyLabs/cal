@@ -907,7 +907,8 @@ describe("a guest list", () => {
     isHosted(2, 1);
     await openPanel();
     await list();
-    click("Copy emails");
+    click("Copy or download");
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Copy emails" }));
     expect(writeText).toHaveBeenCalledWith("guest1@andrew.cmu.edu, guest2@andrew.cmu.edu");
     expect(await screen.findByText("Copied 2 emails")).toBeVisible();
     vi.unstubAllGlobals();
@@ -919,7 +920,8 @@ describe("a guest list", () => {
     isHosted(1, 1);
     await openPanel();
     await list();
-    click("Copy list");
+    click("Copy or download");
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Copy list" }));
     expect(writeText).toHaveBeenCalledWith(
       "Name\tEmail\tStatus\nGuest 1\tguest1@andrew.cmu.edu\tSigned up\nGuest 2\tguest2@andrew.cmu.edu\tOn the waitlist",
     );
@@ -1037,7 +1039,9 @@ describe("the page of an event", () => {
       "href",
       google,
     );
-    expect(screen.getByRole("menuitem", { name: "Add to another calendar" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("menuitem", { name: "Download for another calendar" }),
+    ).toBeInTheDocument();
   });
 
   it("copies a link to this date, and on a phone opens the share sheet", async () => {

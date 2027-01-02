@@ -80,7 +80,7 @@ export default function CourseSearch({ autoFocus = false }: { autoFocus?: boolea
       <SearchInput
         ref={input}
         label="Add a course"
-        placeholder="Add a course"
+        placeholder="Course number or name"
         autoFocus={autoFocus}
         autoComplete="off"
         role="combobox"

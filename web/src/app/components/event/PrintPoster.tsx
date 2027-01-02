@@ -30,7 +30,7 @@ export default function PrintPoster({ page, link }: Props) {
   // It hangs all semester, so it says every week and not only the next one.
   const isWeekly = page.repeats === "weekly" && page.next_dates.length > 1;
   const { kind: usual, paper, text, shape } = posterStyle(event);
-  const kind = isWeekly && usual === "date" ? "week" : usual;
+  const kind = isWeekly && usual === "date" ? "clock" : usual;
   const { title, start, end, allDay, picture } = event;
   const Art = ART[kind];
   const now = campusNow();

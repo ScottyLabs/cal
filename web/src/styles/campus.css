@@ -1,19 +1,25 @@
-/* Our drawing of campus: flat inks for the ground, quiet enough that only what is lit has a color. */
+/* Our drawing of campus: flat inks on paper, quiet enough that only what is lit has a color. */
 .campus {
-  --lawn: #edf2ea;
-  --field: #e3ecdf;
-  --path: #ffffff;
-  --road: #f1f1f3;
-  --walls: #e1e2e5;
-  --shade: #cfd0d6;
+  --lawn: #e3e0c4;
+  --field: #d9dbba;
+  --path: #f9f3e2;
+  --road: #fbf6e8;
+  --walls: #ddcfae;
+  --shade: #c6b590;
 }
 
-/* On gray, where the edges of the map have to be seen. */
+/* The sheet that the large one lies on, also in a light app. */
+.campus-paper {
+  --surface: 243 234 210;
+  --ink: 4 54 115;
+  --muted: 82 88 102;
+  --faint: 98 92 76;
+  background: rgb(var(--surface));
+  color: rgb(var(--ink));
+}
+
 .campus-around {
-  --lawn: #e7ece4;
-  --field: #dfe7da;
-  --road: #ffffff;
-  --walls: #dadbdf;
+  background: #f3ead2;
 }
 
 .dark .campus {

@@ -3,8 +3,10 @@ import {
   hoursOf,
   POSTER_WIDTH as W,
   type PosterEvent,
+  posterStyle,
   sizeOf,
 } from "../../utils/poster";
+import { subjectArt } from "./posterSubjects";
 
 type ArtProps = {
   event: PosterEvent;
@@ -13,38 +15,6 @@ type ArtProps = {
   shape: string;
   paper: string;
 };
-
-/** The week, with its hours marked. */
-function WeekArt({ event, height, text, shape }: ArtProps) {
-  const top = height * 0.36;
-  const bottom = height * 0.8;
-  const column = (W - 40) / 7;
-  const y = (hour: number) => top + ((hour - 8) / 16) * height * 0.52;
-  const from = Math.max(top, y(hoursOf(event.start)));
-  const until = y(hoursOf(event.start) + (event.end.getTime() - event.start.getTime()) / 3_600_000);
-  return (
-    <>
-      {[0, 1, 2, 3, 4, 5, 6].map((day) => (
-        <rect
-          key={day}
-          x={20 + (day + 0.5) * column - 1}
-          y={top}
-          width={2}
-          height={bottom - top}
-          fill={text}
-          opacity={0.5}
-        />
-      ))}
-      <rect
-        x={20 + event.start.getDay() * column + 3}
-        y={Math.min(from, bottom - 20)}
-        width={column - 6}
-        height={Math.max(20, Math.min(bottom, until) - from)}
-        fill={shape}
-      />
-    </>
-  );
-}
 
 /** A clock, showing when and for how long. */
 function ClockArt({ event, height, text, shape }: ArtProps) {
@@ -127,5 +97,11 @@ function SkyArt({ event, height, text, shape, paper }: ArtProps) {
   );
 }
 
-/** What is drawn on a poster, from its day and time. */
-export const ART = { week: WeekArt, clock: ClockArt, date: DateArt, sky: SkyArt };
+/** What the title says that it is. */
+function TopicArt({ event, ...rest }: ArtProps) {
+  const { subject, look } = posterStyle(event);
+  return subject && subjectArt({ subject, look, title: event.title, ...rest });
+}
+
+/** What is drawn on a poster, from its title, or from its day and time. */
+export const ART = { subject: TopicArt, clock: ClockArt, date: DateArt, sky: SkyArt };

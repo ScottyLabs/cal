@@ -11,13 +11,20 @@ import { EventRow, HelpRow, ROWS } from "./Row";
 const POSTERS =
   "mb-[18px] grid grid-cols-[repeat(auto-fill,minmax(min(100%,158px),1fr))] gap-x-3.5 gap-y-4 last:mb-0 max-md:grid-cols-2";
 
-type SectionProps = { ref?: Ref<HTMLElement>; heading: ReactNode; children: ReactNode };
+type SectionProps = {
+  ref?: Ref<HTMLElement>;
+  /** YYYY-MM-DD, by which the row of days finds it. */
+  day?: string;
+  heading: ReactNode;
+  children: ReactNode;
+};
 
-function Section({ ref, heading, children }: SectionProps) {
+function Section({ ref, day, heading, children }: SectionProps) {
   return (
     <section
       ref={ref}
-      className="grid grid-cols-[104px_minmax(0,1fr)] border-t border-line px-[22px] pb-[26px] pt-[22px] first:border-0 max-lg:grid-cols-1 max-lg:gap-3 max-md:p-[18px]"
+      data-day={day}
+      className="scroll-mt-[131px] max-md:scroll-mt-[143px] grid grid-cols-[104px_minmax(0,1fr)] border-t border-line px-[22px] pb-[26px] pt-[22px] first:border-0 max-lg:grid-cols-1 max-lg:gap-3 max-md:p-[18px]"
     >
       {heading}
       <div className="min-w-0">{children}</div>
@@ -37,7 +44,9 @@ function DayHeading({ date, off }: { date: Date; off?: string }) {
       <span className="num block text-40 leading-10 tracking-tight compressed max-md:text-28 max-md:leading-8">
         {date.getDate()}
       </span>
-      <span className={`block max-md:text-15 ${name === "Today" ? "" : "text-muted"}`}>{name}</span>
+      <span className={`block max-md:text-15 ${name === "Today" ? "font-semibold" : "text-muted"}`}>
+        {name}
+      </span>
       {/* From a week on, the day of the week alone does not say which one. */}
       {!isThisWeek(date) && <span className="block text-faint max-md:text-15">{month(date)}</span>}
       {off && (
@@ -84,7 +93,7 @@ export default function DaySection({ day: { key, help, posters, again }, off, on
     return () => observer.disconnect();
   }, [key, onReach]);
   return (
-    <Section ref={section} heading={<DayHeading date={fromKey(key)} off={off} />}>
+    <Section ref={section} day={key} heading={<DayHeading date={fromKey(key)} off={off} />}>
       {help.length > 0 && (
         <ul className={ROWS}>
           {help.map((row) => (

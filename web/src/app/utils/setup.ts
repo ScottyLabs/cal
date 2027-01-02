@@ -73,8 +73,10 @@ function firstStep(setup: "first" | "term" | null, courses: Course[], clubs: Clu
     return hasClasses ? null : "term";
   }
   if (!setup) return null;
-  if (courses.length === 0 || courses.some(isUndecided)) return "courses";
-  return clubs.length === 0 ? "clubs" : "google";
+  if (courses.some(isUndecided)) return "courses";
+  // Whoever follows a club has been past the courses, also without one.
+  if (clubs.length > 0) return "google";
+  return courses.length === 0 ? "courses" : "clubs";
 }
 
 /** The step to show, or null for everyone who is not setting up, and a way to another step. */

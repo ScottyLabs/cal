@@ -262,7 +262,7 @@ it("says how many fit on a page, in the week it is", async () => {
   expect(screen.getByText("2 of 2 fit your schedule")).toBeInTheDocument();
   expect(screen.getByText("Lec 2", { selector: "strong" })).toBeInTheDocument();
   expect(screen.getByText("Wed").parentElement).toHaveTextContent("13Wed");
-  expect(screen.getByText("Wed").parentElement).toHaveClass("text-now");
+  expect(screen.getByText("13")).toHaveClass("text-now");
 });
 
 it("offers a section whose time is not known yet", async () => {

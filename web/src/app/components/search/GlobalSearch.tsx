@@ -2,6 +2,7 @@
 
 import { type FocusEvent, useEffect, useState, useSyncExternalStore } from "react";
 import { Dialog, DialogBackdrop, DialogPanel } from "@headlessui/react";
+import { useBackCloses } from "../../hooks/useBackCloses";
 import { useIsMobile } from "../../hooks/useIsMobile";
 import { useSecondTap } from "../../hooks/useSecondTap";
 import Button from "../ui/Button";
@@ -41,6 +42,8 @@ export default function GlobalSearch() {
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
   }, []);
+
+  useBackCloses(isOpen, () => setIsOpen(false));
 
   return (
     <>

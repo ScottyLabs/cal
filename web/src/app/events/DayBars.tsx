@@ -14,12 +14,16 @@ const KEYS: Record<string, number> = {
 };
 
 type Props = {
-  /** The time, after midnight. */
-  minutes: number;
+  /** The time that is chosen, after midnight, or else the whole day is shown. */
+  minutes?: number;
+  /** The time it is, if that is on this day. */
+  now?: number;
   /** In minutes after midnight. */
   first: number;
-  /** How much is on in each quarter of an hour. */
-  bars: number[];
+  /** Where something is on in each quarter of an hour. */
+  bars: (string | undefined)[][];
+  /** The ink of a building. */
+  inkOf: (building?: string) => string | undefined;
   /** "11 events" */
   count: string;
   /** Not known yet, and only its room is there. */
@@ -27,15 +31,30 @@ type Props = {
   onMove: (minutes: number) => void;
 };
 
-/** The day as bars, and a red line at the time. Dragging along them or the arrow keys move it. */
-export default function DayBars({ minutes, first, bars, count, isWaiting, onMove }: Props) {
+/** The day as bars, each building in its ink, strong where the map shows them, and a red line at the time. Dragging along them or the arrow keys move it. */
+export default function DayBars({
+  minutes,
+  now,
+  first,
+  bars,
+  inkOf,
+  count,
+  isWaiting,
+  onMove,
+}: Props) {
   const share = (time: number) => `${((time - first) / (MIDNIGHT - first)) * 100}%`;
-  const most = Math.max(1, ...bars);
+  const most = Math.max(1, ...bars.map((bar) => bar.length));
   const hours = (MIDNIGHT - first) / 60;
   const every = hours > 18 ? 4 : 2;
   const labels = Array.from({ length: hours + 1 }, (_, i) => first + i * 60).filter(
     (time) => (time / 60) % every === 0,
   );
+
+  const at = minutes ?? now;
+  const isShown = (time: number) =>
+    minutes === undefined
+      ? time + BAR > (now ?? 0)
+      : Math.floor(time / 60) === Math.floor(minutes / 60);
 
   const move = (next: number) => {
     if (next !== minutes) onMove(next);
@@ -48,7 +67,7 @@ export default function DayBars({ minutes, first, bars, count, isWaiting, onMove
     const step = KEYS[e.key];
     if (!step || e.metaKey || e.ctrlKey || e.altKey) return;
     e.preventDefault();
-    move(within(minutes + step, first));
+    move(within(Math.round((at ?? MIDNIGHT / 2) / STEP) * STEP + step, first));
   };
 
   return (
@@ -58,8 +77,8 @@ export default function DayBars({ minutes, first, bars, count, isWaiting, onMove
       aria-label="Time"
       aria-valuemin={first}
       aria-valuemax={MIDNIGHT - STEP}
-      aria-valuenow={minutes}
-      aria-valuetext={`${formatHour(minutes)}, ${count}`}
+      aria-valuenow={at ?? first}
+      aria-valuetext={`${minutes === undefined ? "Whole day" : formatHour(minutes)}, ${count}`}
       className={`relative cursor-ew-resize touch-none select-none rounded pt-3 ${isWaiting ? "invisible" : ""}`}
       onPointerDown={(e) => {
         if (e.button !== 0) return;
@@ -74,21 +93,30 @@ export default function DayBars({ minutes, first, bars, count, isWaiting, onMove
       <div className="relative flex h-[62px] items-end gap-0.5 max-md:h-12 max-md:gap-px">
         {bars.map((bar, i) => {
           const time = first + i * BAR;
-          const isHour = Math.floor(time / 60) === Math.floor(minutes / 60);
           return (
             <span
               key={time}
-              data-bar={bar}
-              // With nothing on, only the ground is left.
-              className={`min-h-px flex-1 ${isHour ? "bg-ink" : "bg-fill-strong"}`}
-              style={{ height: `${(bar / most) * 100}%` }}
-            />
+              data-bar={bar.length}
+              className={`flex h-full min-w-0 flex-1 flex-col-reverse transition-opacity ${isShown(time) ? "" : "opacity-30"}`}
+            >
+              {/* With nothing on, only the ground is left. */}
+              <i className="h-px flex-shrink-0 bg-line-strong" />
+              {bar.map((building, at) => (
+                <i
+                  key={at}
+                  className={inkOf(building) ? "" : "bg-ink opacity-30"}
+                  style={{ height: `${100 / most}%`, background: inkOf(building) }}
+                />
+              ))}
+            </span>
           );
         })}
-        <span
-          className="absolute -bottom-1 -top-3 w-0.5 -translate-x-px bg-now"
-          style={{ left: share(minutes) }}
-        />
+        {at !== undefined && (
+          <span
+            className="absolute -bottom-1 -top-3 w-0.5 -translate-x-px bg-now"
+            style={{ left: share(at) }}
+          />
+        )}
       </div>
       <div className="relative mt-1.5 h-4 text-11 leading-4 text-faint">
         {labels.map((time) => {

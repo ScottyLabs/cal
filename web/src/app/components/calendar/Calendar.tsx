@@ -228,11 +228,6 @@ export default function Calendar() {
           Classes start {formatDay(nextClass)}
         </button>
       )}
-      {courses.length === 0 && !setupStep && (
-        <button type="button" className={textLink} onClick={() => setUp("add")}>
-          Add your courses
-        </button>
-      )}
       {toCome > 0 && (
         <Link href="/events" className={textLink}>
           See {toCome === 1 ? "1 event" : `${toCome} events`} on campus

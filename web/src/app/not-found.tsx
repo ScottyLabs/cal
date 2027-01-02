@@ -10,7 +10,9 @@ export default function NotFound() {
         404
       </p>
       <h1 className="title mt-5">Page not found</h1>
-      <p className="mt-1 text-muted">This page may have moved, or the link is incorrect.</p>
+      <p className="mt-1 text-muted">
+        The link may be old or incorrect. An event that ended long ago, or was deleted, has no page.
+      </p>
       <Link href="/" className={`${buttonClass({ variant: "primary" })} mt-5`}>
         Go to calendar
       </Link>
